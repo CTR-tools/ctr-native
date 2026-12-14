@@ -41,26 +41,13 @@ static struct TrigPair DrawConfetti_TrigAngleSinCos(int angle)
 	return pair;
 }
 
-static u32 DrawConfetti_NextRngByte(u32 *state0, u32 *state1)
-{
-	u32 state1Shifted = *state1 >> 8;
-	u32 mixed = *state0 + state1Shifted;
-
-	*state0 = (*state0 >> 8) | (*state1 << 24);
-	mixed += *state0 >> 8;
-	mixed <<= 24;
-	*state1 = state1Shifted | mixed;
-
-	return mixed;
-}
-
 static struct DrawConfettiRng DrawConfetti_NextRng(u32 *state0, u32 *state1)
 {
 	struct DrawConfettiRng rng;
 
-	rng.x = DrawConfetti_NextRngByte(state0, state1);
-	rng.y = DrawConfetti_NextRngByte(state0, state1);
-	rng.z = DrawConfetti_NextRngByte(state0, state1);
+	rng.x = CTR_NextEffectRngByte(state0, state1);
+	rng.y = CTR_NextEffectRngByte(state0, state1);
+	rng.z = CTR_NextEffectRngByte(state0, state1);
 
 	return rng;
 }

@@ -1,4 +1,5 @@
 #include <common.h>
+#include "RenderWeather_common.h"
 
 #ifdef CTR_NATIVE
 
@@ -24,50 +25,17 @@ static s8 RedBeaker_ReadS8(const void *base, int offset)
 	return *(const s8 *)(const void *)((const char *)base + offset);
 }
 
-static u32 RedBeaker_NextRngByte(u32 *state0, u32 *state1)
-{
-	u32 state1Shifted = *state1 >> 8;
-	u32 mixed = *state0 + state1Shifted;
-
-	*state0 = (*state0 >> 8) | (*state1 << 24);
-	mixed += *state0 >> 8;
-	mixed <<= 24;
-	*state1 = state1Shifted | mixed;
-
-	return mixed;
-}
-
 static struct RedBeakerRng RedBeaker_NextRng(u32 *state0, u32 *state1)
 {
-	u32 xSeed = RedBeaker_NextRngByte(state0, state1);
-	u32 ySeed = RedBeaker_NextRngByte(state0, state1);
-	u32 zSeed = RedBeaker_NextRngByte(state0, state1);
+	u32 xSeed = CTR_NextEffectRngByte(state0, state1);
+	u32 ySeed = CTR_NextEffectRngByte(state0, state1);
+	u32 zSeed = CTR_NextEffectRngByte(state0, state1);
 	struct RedBeakerRng rng;
 
 	rng.xy = ((u32)((s32)xSeed >> 24) & 0xffff) | (u32)((s32)ySeed >> 7);
 	rng.z = (s32)zSeed >> 23;
 
 	return rng;
-}
-
-static int RedBeaker_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBounds)
-{
-	u32 overlap;
-	u32 bounds;
-
-	if ((s32)(gteFlag << 14) < 0)
-	{
-		return 0;
-	}
-
-	overlap = sxy0 & sxy1;
-	bounds = ~((sxy0 - screenBounds) | (sxy1 - screenBounds)) | overlap;
-	if ((s32)bounds < 0)
-	{
-		return 0;
-	}
-
-	return (s32)(bounds << 16) >= 0;
 }
 
 static void RedBeaker_EmitLine(u32 **primCursor, u32 *ot, u32 color)
@@ -144,7 +112,7 @@ static void RedBeaker_RenderPass(u32 **primCursor, u32 *ot, u32 color, u32 drawM
 				gteFlag = CFC2(31);
 				sxy1 = MFC2(13);
 
-				if (RedBeaker_IsVisible(gteFlag, sxy0, sxy1, screenBounds))
+				if (RenderWeather_IsSegmentVisible(gteFlag, sxy0, sxy1, screenBounds))
 				{
 					RedBeaker_EmitLine(primCursor, ot, color);
 				}

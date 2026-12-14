@@ -201,6 +201,19 @@ static inline s32 CTR_NegateS32(s32 value)
 {
 	return -value;
 }
+
+static inline u32 CTR_NextEffectRngByte(u32 *state0, u32 *state1)
+{
+	u32 state1Shifted = *state1 >> 8;
+	u32 mixed = *state0 + state1Shifted;
+
+	*state0 = (*state0 >> 8) | (*state1 << 24);
+	mixed += *state0 >> 8;
+	mixed <<= 24;
+	*state1 = state1Shifted | mixed;
+
+	return mixed;
+}
 #endif
 
 static inline u32 CTR_PackS16Pair(s32 lo, s32 hi)

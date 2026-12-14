@@ -1,4 +1,5 @@
 #include <common.h>
+#include "RenderWeather_common.h"
 
 #ifdef CTR_NATIVE
 
@@ -34,47 +35,14 @@ static struct TrigPair RenderWeather_TrigAngleSinCos(int angle)
 	return pair;
 }
 
-static u32 RenderWeather_NextRngByte(u32 *state0, u32 *state1)
-{
-	u32 state1Shifted = *state1 >> 8;
-	u32 mixed = *state0 + state1Shifted;
-
-	*state0 = (*state0 >> 8) | (*state1 << 24);
-	mixed += *state0 >> 8;
-	mixed <<= 24;
-	*state1 = state1Shifted | mixed;
-
-	return mixed;
-}
-
 static void RenderWeather_NextRng(u32 *state0, u32 *state1, u32 *xy, u32 *z)
 {
-	u32 xSeed = RenderWeather_NextRngByte(state0, state1);
-	u32 ySeed = RenderWeather_NextRngByte(state0, state1);
-	u32 zSeed = RenderWeather_NextRngByte(state0, state1);
+	u32 xSeed = CTR_NextEffectRngByte(state0, state1);
+	u32 ySeed = CTR_NextEffectRngByte(state0, state1);
+	u32 zSeed = CTR_NextEffectRngByte(state0, state1);
 
 	*xy = (u32)(((s32)xSeed >> 21) & 0xffff) | (u32)((s32)ySeed >> 5);
 	*z = zSeed >> 21;
-}
-
-static int RenderWeather_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBounds)
-{
-	u32 overlap;
-	u32 bounds;
-
-	if ((s32)(gteFlag << 14) < 0)
-	{
-		return 0;
-	}
-
-	overlap = sxy0 & sxy1;
-	bounds = ~((sxy0 - screenBounds) | (sxy1 - screenBounds)) | overlap;
-	if ((s32)bounds < 0)
-	{
-		return 0;
-	}
-
-	return (s32)(bounds << 16) >= 0;
 }
 
 void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBuffer *rainBuffer, u8 numPlyr, int gameMode1)
@@ -269,7 +237,7 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 				gteFlag = CFC2(31);
 				sxy1 = MFC2(13);
 
-				if (RenderWeather_IsVisible(gteFlag, sxy0, sxy1, screenBounds))
+				if (RenderWeather_IsSegmentVisible(gteFlag, sxy0, sxy1, screenBounds))
 				{
 					LINE_G2 *line = (LINE_G2 *)prim;
 

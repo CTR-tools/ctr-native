@@ -2448,10 +2448,6 @@ void BOTS_ThTick_Drive(struct Thread *botThread)
 
 	// local_34 = GAME_TRACKER->elapsedTimeMS;
 
-#if 0
-	if(botDriver->driverID != 0)
-		return;
-#endif
 
 	botDriver->turbo_MeterRoomLeft = 0;
 	botDriver->forwardDir = 0;
@@ -3803,16 +3799,6 @@ DriveAdvanceNavAfterStartGate:;
 					int iVar3 = navFrameCurr->distToNextNavXZ;
 					if (iVar3 != 0)
 					{
-#if 0
-						if (iVar3 == 0)
-						{
-							trap(0x1c00);
-						}
-						if ((iVar3 == -1) && (deltaPosThisFrame * navFrameCurr->distToNextNavXYZ == -0x80000000))
-						{
-							trap(0x1800);
-						}
-#endif
 						botDriver->botData.navProgressRemainder =
 						    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXYZ), iVar3), 8);
 					}
@@ -3894,16 +3880,6 @@ DriveAdvanceNavAfterStartGate:;
 					iVar3 = navFrameCurr->distToNextNavXZ;
 					if (iVar3 != 0)
 					{
-#if 0
-						if (iVar3 == 0)
-						{
-							trap(0x1c00);
-						}
-						if ((iVar3 == -1) && (deltaPosThisFrame * navFrameCurr->distToNextNavXYZ == -0x80000000))
-						{
-							trap(0x1800);
-						}
-#endif
 						botDriver->botData.navProgressRemainder =
 						    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXYZ), iVar3), 8);
 					}
@@ -3980,16 +3956,6 @@ DriveAdvanceNavAfterStartGate:;
 			int iVar3 = navFrameCurr->distToNextNavXYZ;
 			if (iVar3 != 0)
 			{
-#if 0
-				if (iVar3 == 0)
-				{
-					trap(0x1c00);
-				}
-				if ((iVar3 == -1) && (deltaPosThisFrame * navFrameCurr->distToNextNavXZ == -0x80000000))
-				{
-					trap(0x1800);
-				}
-#endif
 				botDriver->botData.navProgressRemainder =
 				    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXZ), iVar3), 8);
 			}
