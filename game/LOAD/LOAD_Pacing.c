@@ -47,20 +47,24 @@ static bool LOAD_MayContinueInFrame(const struct GameTracker *gGT)
 	return LOAD_IsHurried(gGT->levelID) && sdata->XA_State == XA_IDLE && (LOAD_KeepsSoundBanks(gGT->levelID) || NativeAudio_IsSpuSilent());
 }
 
-static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile)
+static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile, uint32_t startMS)
 {
-	// A fade leaves a still screen, so it loads all at once.
-	const bool waving = g_config.loadingScreen != LOADING_SCREEN_FADE;
-	const uint32_t start = Platform_GetTicksMS();
+	const bool budgeted = g_config.loadingScreen == LOADING_SCREEN_NO_TEXT && LOAD_IsHurried(gGT->levelID);
 	for (int step = 0; step < LOAD_MAX_STEPS_PER_FRAME; step++)
 	{
+		// The main loop and each previous step can spend the remaining time on a file.
+		if (budgeted && Platform_GetTicksMS() - startMS >= LOAD_FLAG_BUDGET_MS)
+		{
+			return;
+		}
+
 		sdata->Loading.stage = LOAD_TenStages(gGT, sdata->Loading.stage, bigfile);
 		if (sdata->Loading.stage < LOAD_TEN_STAGES_0 || !LOAD_MayContinueInFrame(gGT))
 		{
 			return;
 		}
 
-		if (waving && (Platform_GetTicksMS() - start >= LOAD_FLAG_BUDGET_MS || LOAD_CharacterModelBuildsRunning()))
+		if (budgeted && (Platform_GetTicksMS() - startMS >= LOAD_FLAG_BUDGET_MS || LOAD_CharacterModelBuildsRunning()))
 		{
 			return;
 		}
@@ -77,9 +81,9 @@ static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 	}
 }
 
-void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile)
+void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile, uint32_t startMS)
 {
-	LOAD_RunStages(gGT, bigfile);
+	LOAD_RunStages(gGT, bigfile, startMS);
 	if (!LOAD_IsHurried(gGT->levelID) || sdata->Loading.stage >= LOAD_TEN_STAGES_0)
 	{
 		return;

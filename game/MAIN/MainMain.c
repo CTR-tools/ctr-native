@@ -1,4 +1,5 @@
 #include <common.h>
+#include <platform.h>
 #include <platform/custom-tracks/native_track_library.h>
 
 #if defined(CTR_INTERNAL)
@@ -73,6 +74,7 @@ u32 CTR_Main(void)
 	do
 	{
 
+		const uint32_t loadStartMS = sdata->Loading.stage >= LOAD_TEN_STAGES_0 ? Platform_GetTicksMS() : 0;
 		LOAD_NextQueuedFile();
 		CDSYS_XAPauseAtEnd();
 
@@ -252,7 +254,7 @@ u32 CTR_Main(void)
 				// if something is being loaded
 				else
 				{
-					LOAD_AdvanceStages(gGT, sdata->ptrBigfile1);
+					LOAD_AdvanceStages(gGT, sdata->ptrBigfile1, loadStartMS);
 
 					// If just finished loading stage 9
 					if (sdata->Loading.stage == LOAD_FINISHED)

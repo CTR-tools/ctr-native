@@ -21,6 +21,8 @@ static int s_capturing;
 static bool s_stall;
 static uint32_t s_clockMS;
 static uint32_t s_stepCostMS;
+static uint32_t s_queueCostMS;
+static uint32_t s_initialReadMS;
 static bool s_building;
 
 int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *bigfile)
@@ -38,7 +40,11 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 uint32_t Platform_GetTicksMS(void) { return s_clockMS; }
 bool LOAD_CharacterModelBuildsRunning(void) { return s_building; }
-void LOAD_NextQueuedFile(void) { s_queueCalls++; }
+void LOAD_NextQueuedFile(void)
+{
+	s_queueCalls++;
+	s_clockMS += s_queueCostMS;
+}
 void LOAD_FinishVramUploadNow(void) { s_vramReleases++; }
 static int s_buildWaits;
 void LOAD_FinishCharacterModelBuilds(void) { s_buildWaits++; }
@@ -57,7 +63,9 @@ static void Run(int loadingScreen, int levelID, int xaState)
 	s_tracker.levelID = levelID;
 	sdata->XA_State = xaState;
 	sdata->Loading.stage = LOAD_TEN_STAGES_0;
-	LOAD_AdvanceStages(&s_tracker, NULL);
+	const uint32_t startMS = s_clockMS;
+	s_clockMS += s_initialReadMS;
+	LOAD_AdvanceStages(&s_tracker, NULL, startMS);
 }
 
 static bool s_keepsBanks;
@@ -126,6 +134,20 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_stageCalls, 4, "the steps stop at the budget");
 	CTR_TEST_CHECK_EQ(s_rebases, 0, "an unfinished load keeps the frames paced");
 	s_stepCostMS = 0;
+	s_queueCostMS = LOAD_FLAG_BUDGET_MS;
+	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "a slow queued file leaves the next stage for another frame");
+	s_queueCostMS = 0;
+	s_initialReadMS = LOAD_FLAG_BUDGET_MS;
+	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, 0, "the main loop read can use the entire budget");
+	Run(LOADING_SCREEN_FADE, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, TEST_STAGE_COUNT, "a still screen ignores the read budget");
+	s_capturing = 1;
+	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "a slow read cannot change replay timing");
+	s_capturing = 0;
+	s_initialReadMS = 0;
 	s_building = true;
 	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
 	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "and it never waits for the model builds");

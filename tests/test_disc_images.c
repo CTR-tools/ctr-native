@@ -82,6 +82,11 @@ static void TestDisc_RawRange(const char *dir)
 		ordered = ordered && sectors[i * USER_BYTES + 8] == (u8)(FIRST + i) && sectors[i * USER_BYTES + 8 + 2047] == (u8)(FIRST + i);
 	}
 	CTR_TEST_CHECK(ordered, "every sector of the range lands at its own offset");
+	u8 single[USER_BYTES];
+	CTR_TEST_CHECK(NativeDiscImage_ReadRawSectors(&range, TOTAL - 1, 1, single) &&
+	               memcmp(single, &sectors[(COUNT - 1) * USER_BYTES], USER_BYTES) == 0,
+	               "a single STR sector matches the complete block payload including its subheader");
+	CTR_TEST_CHECK(!NativeDiscImage_ReadRawSectors(&range, TOTAL, 1, single), "a single sector past the end is rejected");
 	CTR_TEST_CHECK(!NativeDiscImage_ReadRawSectorsOn(NATIVE_DISC_IMAGE_BASE, &range, FIRST, TOTAL, sectors), "a range past the file is rejected");
 	NativeDiscImage_Init(NULL);
 }

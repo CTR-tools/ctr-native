@@ -534,6 +534,17 @@ int NativeDiscImage_ReadRawSectorsOn(enum NativeDiscImageId id, const struct Nat
 	{
 		return 1;
 	}
+	if (sectorCount == 1)
+	{
+		// STR streams request one sector at a time.
+		u8 raw[NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE];
+		if (!NativeDiscImage_ReadRawSector(image, file->lba + sector, raw))
+		{
+			return 0;
+		}
+		memcpy(out, &raw[NATIVE_DISC_IMAGE_MODE2_USER_OFFSET], NATIVE_DISC_IMAGE_MODE2_USER_SIZE);
+		return 1;
+	}
 
 	// One host read per block: seeking to every sector costs a system call each,
 	// which stalls a frame on the long music tracks.
