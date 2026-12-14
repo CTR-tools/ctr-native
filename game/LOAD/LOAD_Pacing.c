@@ -9,10 +9,12 @@ enum
 {
 	// Far above the steps and files of one level, so only a stalled step reaches it.
 	LOAD_MAX_STEPS_PER_FRAME = 128,
+	// Leaves the rest of the 33 ms frame to draw a waving flag.
+	LOAD_FLAG_BUDGET_MS = 20,
 };
 
-// Only a fade leaves a still screen, where loading can hurry without cutting an
-// animation short.
+// The vanilla screen keeps the retail pace, which gives its flying text the time
+// to play.
 static bool LOAD_IsHurried(const struct GameTracker *gGT)
 {
 #if defined(CTR_INTERNAL)
@@ -23,7 +25,7 @@ static bool LOAD_IsHurried(const struct GameTracker *gGT)
 	}
 #endif
 	// The intro holds its copyright screen and music for the length of the load.
-	return g_config.loadingScreen == LOADING_SCREEN_FADE && gGT->levelID != NAUGHTY_DOG_CRATE;
+	return g_config.loadingScreen != LOADING_SCREEN_VANILLA && gGT->levelID != NAUGHTY_DOG_CRATE;
 }
 
 // New sound banks overwrite samples that are read live, so a hurried load that
@@ -45,10 +47,18 @@ static bool LOAD_MayContinueInFrame(const struct GameTracker *gGT)
 
 static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 {
+	// A fade leaves a still screen, so it loads all at once.
+	const bool waving = g_config.loadingScreen != LOADING_SCREEN_FADE;
+	const uint32_t start = Platform_GetTicksMS();
 	for (int step = 0; step < LOAD_MAX_STEPS_PER_FRAME; step++)
 	{
 		sdata->Loading.stage = LOAD_TenStages(gGT, sdata->Loading.stage, bigfile);
 		if (sdata->Loading.stage < LOAD_TEN_STAGES_0 || !LOAD_MayContinueInFrame(gGT))
+		{
+			return;
+		}
+
+		if (waving && (Platform_GetTicksMS() - start >= LOAD_FLAG_BUDGET_MS || LOAD_CharacterModelBuildsRunning()))
 		{
 			return;
 		}
@@ -68,7 +78,7 @@ static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 {
 	LOAD_RunStages(gGT, bigfile);
-	if (!LOAD_IsHurried(gGT))
+	if (!LOAD_IsHurried(gGT) || sdata->Loading.stage >= LOAD_TEN_STAGES_0)
 	{
 		return;
 	}

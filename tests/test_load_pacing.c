@@ -19,12 +19,16 @@ static int s_queueCalls;
 static int s_vramReleases;
 static int s_capturing;
 static bool s_stall;
+static uint32_t s_clockMS;
+static uint32_t s_stepCostMS;
+static bool s_building;
 
 int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *bigfile)
 {
 	(void)gGT;
 	(void)bigfile;
 	s_stageCalls++;
+	s_clockMS += s_stepCostMS;
 	if (s_stall)
 	{
 		return loadingStage;
@@ -32,6 +36,8 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 	return loadingStage + 1 < TEST_STAGE_COUNT ? loadingStage + 1 : LOAD_FINISHED;
 }
 
+uint32_t Platform_GetTicksMS(void) { return s_clockMS; }
+bool LOAD_CharacterModelBuildsRunning(void) { return s_building; }
 void LOAD_NextQueuedFile(void) { s_queueCalls++; }
 void LOAD_FinishVramUploadNow(void) { s_vramReleases++; }
 static int s_buildWaits;
@@ -109,11 +115,23 @@ int main(void)
 	CTR_TEST_CHECK(!s_fadedOut, "the sounds of the level are audible from their start");
 	CTR_TEST_CHECK_EQ(s_rebases, 1, "and are not rushed by the VBlanks owed");
 
+	CTR_TEST_SECTION("a waving flag gets the rest of each frame");
+	s_stepCostMS = LOAD_FLAG_BUDGET_MS / 4;
+	s_rebases = 0;
+	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, 4, "the steps stop at the budget");
+	CTR_TEST_CHECK_EQ(s_rebases, 0, "an unfinished load keeps the frames paced");
+	s_stepCostMS = 0;
+	s_building = true;
+	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "and it never waits for the model builds");
+	Run(LOADING_SCREEN_FADE, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, TEST_STAGE_COUNT, "which a still screen does");
+	s_building = false;
+
 	CTR_TEST_SECTION("everything else keeps one stage a frame");
 	Run(LOADING_SCREEN_VANILLA, CRASH_COVE, XA_IDLE);
 	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "the flag keeps its pace");
-	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
-	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "the flag keeps waving without text");
 	Run(LOADING_SCREEN_FADE, NAUGHTY_DOG_CRATE, XA_IDLE);
 	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "the intro keeps its timing");
 	Run(LOADING_SCREEN_FADE, CRASH_COVE, XA_STARTING);

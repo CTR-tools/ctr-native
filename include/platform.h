@@ -27,6 +27,8 @@ int Platform_GetVBlankCount(void);
 uint32_t Platform_RandomSeed(void);
 // Emits VBlanks without waiting, for a run that nobody watches.
 void Platform_RequestUnpacedVBlanks(void);
+// Monotonic host time, for bounding work done within one frame.
+uint32_t Platform_GetTicksMS(void);
 // Drops the VBlanks that are due, instead of running them at once.
 void Platform_RebaseVBlanks(void);
 void Platform_WaitUntilVBlank(int targetVBlank);

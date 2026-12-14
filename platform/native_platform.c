@@ -672,6 +672,11 @@ void Platform_RequestUnpacedVBlanks(void)
 	s_unpacedVBlanks = true;
 }
 
+uint32_t Platform_GetTicksMS(void)
+{
+	return (uint32_t)SDL_GetTicks();
+}
+
 void Platform_RebaseVBlanks(void)
 {
 	s_nextVBlankCounter = 0;
