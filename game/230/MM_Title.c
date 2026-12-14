@@ -1,6 +1,6 @@
 #include <common.h>
 
-static struct TitleInstanceMeta mm_titleInstances[TITLE_INSTANCE_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_titleInstances") = {
+static struct TitleInstanceMeta mm_titleInstances[TITLE_INSTANCE_COUNT] = {
     {.modelID = 0x68, .animStartFrame = 0x4e, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
     {.modelID = 0x66, .animStartFrame = 0, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 1},
     {.modelID = 0x67, .animStartFrame = 0x14, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
@@ -8,25 +8,25 @@ static struct TitleInstanceMeta mm_titleInstances[TITLE_INSTANCE_COUNT] CTR_PSX_
     {.modelID = 0x6a, .animStartFrame = 0x8c, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
     {.modelID = 0x6b, .animStartFrame = 0xd7, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
 };
-SVec3 mm_titleCameraPos CTR_PSX_MATCH_SECTION(".data.mm_titleCameraPos") = {0x32, 0xFFE2, 0x64};
-static SVec3 mm_titleCameraRot CTR_PSX_MATCH_SECTION(".data.mm_titleCameraRot") = {0, 0xFF9C, 0};
-s32 mm_titleTransitionDuration CTR_PSX_MATCH_SECTION(".data.mm_titleTransitionDuration") = 0xC;
-static s16 mm_titleTransitionStep CTR_PSX_MATCH_SECTION(".data.mm_titleTransitionStep") = 8;
-static struct TitleMenuPositionLayout mm_titleMenuLayout CTR_PSX_MATCH_SECTION(".data.mm_titleMenuLayout") = {
+SVec3 mm_titleCameraPos = {0x32, 0xFFE2, 0x64};
+static SVec3 mm_titleCameraRot = {0, 0xFF9C, 0};
+s32 mm_titleTransitionDuration = 0xC;
+static s16 mm_titleTransitionStep = 8;
+static struct TitleMenuPositionLayout mm_titleMenuLayout = {
     .menuPos = {{0x180, 0x6c}, {0, 0}, {0, 0}, {0, 0}, {0, 0}},
     .baseCameraPos = {0x32, 0xFFE2, 0x64},
 };
-struct TransitionMeta mm_titleTransitions[TITLE_TRANSITION_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_titleTransitions") = {
+struct TransitionMeta mm_titleTransitions[TITLE_TRANSITION_COUNT] = {
     {512, 0, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 2, 0, 0}, {0, 0, 3, 0, 0}, {0x4B0, 0xFFE2, 0, 0, 0}, {0x64, 0xC8, 0, 0, 0}, {0, 0, -1, 0, 0},
 };
-static struct TitleSoundCue mm_titleSounds[TITLE_SOUND_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_titleSounds") = {
+static struct TitleSoundCue mm_titleSounds[TITLE_SOUND_COUNT] = {
     {0x94, 0x9B}, {0x9E, 0x9C}, {0xAA, 0x9D}, {0xB4, 0x9E}, {0x6C, 0x9F}, {0x49, 0xA0}, {0x84, 0xA1}, {0xC8, 0xA2},
 };
-struct Title *mm_titleObject CTR_PSX_MATCH_SECTION(".data.mm_titleObject") = NULL;
-u16 mm_titleIntroFrame CTR_PSX_MATCH_SECTION(".data.mm_titleIntroFrame") = 0;
-s16 mm_titleMenuState CTR_PSX_MATCH_SECTION(".data.mm_titleMenuState") = TITLE_MENU_STATE_INTRO;
-struct TitleCameraPathFrame *mm_titleCameraPath CTR_PSX_MATCH_SECTION(".data.mm_titleCameraPath") = NULL;
-s16 mm_titleMenuTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_titleMenuTransitionFrame") = 0;
+struct Title *mm_titleObject;
+u16 mm_titleIntroFrame;
+s16 mm_titleMenuState = TITLE_MENU_STATE_INTRO;
+struct TitleCameraPathFrame *mm_titleCameraPath;
+s16 mm_titleMenuTransitionFrame;
 
 void MM_Title_MenuUpdate(void)
 {

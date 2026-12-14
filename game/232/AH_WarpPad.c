@@ -1,19 +1,18 @@
 #include <common.h>
 
-static SVec3 ah_lightDirGem[5] CTR_PSX_MATCH_SECTION(".data.ah_lightDirGem") = {
-    {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}};
-static SVec3 ah_lightDirRelic[5] CTR_PSX_MATCH_SECTION(".data.ah_lightDirRelic") = {
+static SVec3 ah_lightDirGem[5] = {{0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}};
+static SVec3 ah_lightDirRelic[5] = {
     {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690},
 };
-static SVec3 ah_lightDirToken[5] CTR_PSX_MATCH_SECTION(".data.ah_lightDirToken") = {
+static SVec3 ah_lightDirToken[5] = {
     {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A},
 };
-static struct MenuRow ah_rowsTokenRelic[3] CTR_PSX_MATCH_SECTION(".data.ah_rowsTokenRelic") = {
+static struct MenuRow ah_rowsTokenRelic[3] = {
     {0x176, 0, 1, 0, 0}, // CTR CHALLENGE
     {0xb8, 0, 1, 1, 1},  // RELIC RACE
     {-1, 0, 0, 0, 0}     // NULL
 };
-struct RectMenu ah_menuTokenRelic CTR_PSX_MATCH_SECTION(".data.ah_menuTokenRelic") = {
+struct RectMenu ah_menuTokenRelic = {
     .stringIndexTitle = LNG_CHOOSE_RACE_TYPE,
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -23,9 +22,9 @@ struct RectMenu ah_menuTokenRelic CTR_PSX_MATCH_SECTION(".data.ah_menuTokenRelic
     .funcPtr = AH_WarpPad_MenuProc,
     .drawStyle = 4,
 };
-s16 ah_keysNeededByHub[5] CTR_PSX_MATCH_SECTION(".data.ah_warp_keys") = {2, 1, 2, 3, 4};
-s16 ah_warpNearestLevelID CTR_PSX_MATCH_SECTION(".data.ah_warp_keys") = -1;
-static int ah_battleCrystalEventTime[7] CTR_PSX_MATCH_SECTION(".data.ah_battleCrystalEventTime") = {
+s16 ah_keysNeededByHub[5] = {2, 1, 2, 3, 4};
+s16 ah_warpNearestLevelID = -1;
+static int ah_battleCrystalEventTime[7] = {
     0x1c200, // NITRO_COURT
     0x13ec0, // RAMPAGE_RUINS
     0xe100,  // PARKING_LOT (null)

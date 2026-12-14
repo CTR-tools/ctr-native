@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct RectMenu cs_menuGarage CTR_PSX_MATCH_SECTION(".CS_garage_menu") = {
+struct RectMenu cs_menuGarage = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -10,31 +10,31 @@ struct RectMenu cs_menuGarage CTR_PSX_MATCH_SECTION(".CS_garage_menu") = {
     .funcPtr = CS_Garage_MenuProc,
     .drawStyle = 0,
 };
-static int cs_garageMoveFrames CTR_PSX_MATCH_SECTION(".CS_garage_move_frames") = 0x1d;
+static int cs_garageMoveFrames = 0x1d;
 #ifndef CTR_NATIVE
-static int cs_garagePad1 CTR_PSX_MATCH_SECTION(".CS_garage_pad1") = 0x14;
+static int cs_garagePad1 = 0x14;
 #endif
-static int cs_garageZoomFrames CTR_PSX_MATCH_SECTION(".CS_garage_zoom_frames") = 0x14;
-static int cs_garageFovMin CTR_PSX_MATCH_SECTION(".CS_garage_fov_min") = 0x12c;
-static int cs_garageFovMax CTR_PSX_MATCH_SECTION(".CS_garage_fov_max") = 0x190;
-s16 cs_garageCharacters[8] CTR_PSX_MATCH_SECTION(".CS_garage_characters") = {0, 1, 2, 3, 4, 5, 6, 7};
-s16 cs_garageStatLengths[3] CTR_PSX_MATCH_SECTION(".CS_garage_bars") = {0};
-s16 cs_garageUnusedFrames CTR_PSX_MATCH_SECTION(".CS_garage_bars") = 0;
-static s16 cs_garageClassStrings[4] CTR_PSX_MATCH_SECTION(".CS_garage_class_strings") = {LNG_BEGINNER, LNG_INTERMEDIATE, LNG_ADVANCED, 0};
-static s16 cs_garageStatTargets[3 * 4] CTR_PSX_MATCH_SECTION(".CS_garage_stat_targets") = {
+static int cs_garageZoomFrames = 0x14;
+static int cs_garageFovMin = 0x12c;
+static int cs_garageFovMax = 0x190;
+s16 cs_garageCharacters[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+s16 cs_garageStatLengths[3];
+s16 cs_garageUnusedFrames;
+static s16 cs_garageClassStrings[4] = {LNG_BEGINNER, LNG_INTERMEDIATE, LNG_ADVANCED, 0};
+static s16 cs_garageStatTargets[3 * 4] = {
     0x37, 0x37, 0x37, 0x30, 0x50, 0x20, 0x50, 0x20, 0xA, 0x1c, 0x30, 0x50,
 };
 #ifndef CTR_NATIVE
-static int cs_garageUnusedColors[3] CTR_PSX_MATCH_SECTION(".CS_garage_unused_colors") = {0xff, 0xff00, 0xff00ff};
+static int cs_garageUnusedColors[3] = {0xff, 0xff00, 0xff00ff};
 #endif
-static u32 cs_garageStatColors[7] CTR_PSX_MATCH_SECTION(".CS_garage_stat_colors") = {
+static u32 cs_garageStatColors[7] = {
     0xc80000, 0xA8700, 0xb428, 0xb4b4, 0x64dc, 0x28dc, 0xeb,
 };
-s16 cs_garageMoveFrame CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
-s16 cs_garageZoomIn CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
-s16 cs_garageZoomOut CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
-s16 cs_garageDelay CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
-s16 cs_garageSelected CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
+s16 cs_garageMoveFrame;
+s16 cs_garageZoomIn;
+s16 cs_garageZoomOut;
+s16 cs_garageDelay;
+s16 cs_garageSelected;
 
 enum GarageInputMask
 {
@@ -570,4 +570,4 @@ void CS_Garage_Init(void)
 	CS_Garage_ZoomOut(0);
 }
 
-const Color csGarageWhite CTR_PSX_MATCH_SECTION(".CS_garage_white") = {.r = 255, .g = 255, .b = 255};
+const Color csGarageWhite = {.r = 255, .g = 255, .b = 255};

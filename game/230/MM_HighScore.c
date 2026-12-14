@@ -1,31 +1,30 @@
 #include <common.h>
 
-struct TransitionMeta mm_highScoreTransitions[0xC] CTR_PSX_MATCH_SECTION(".data.mm_highScoreTransitions") = {
-    {0, -100, 0, 0, 0}, {-256, 0, 6, 0, 0}, {-256, 0, 5, 0, 0}, {-256, 0, 4, 0, 0}, {-256, 0, 3, 0, 0}, {-256, 0, 2, 0, 0},
-    {-256, 0, 1, 0, 0}, {256, 0, 3, 0, 0},  {256, 0, 2, 0, 0},  {256, 0, 1, 0, 0},  {256, 0, 0, 0, 0},  {0, 0, -1, 0, 0}};
-u16 mm_highScoreGhostStarColors[2] CTR_PSX_MATCH_SECTION(".data.mm_highScoreGhostStarColors") = {0xE, 0x16};
-u16 mm_highScoreGhostStarFlags[2] CTR_PSX_MATCH_SECTION(".data.mm_highScoreGhostStarFlags") = {0x1, 0x2};
-Color mm_highScoreIconColor CTR_PSX_MATCH_SECTION(".data.mm_highScoreIconColor") = COLOR_CODE_PACKED_INIT(0x808080);
-static struct MenuRow mm_rowsHighScore[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsHighScore") = {
-    {0xAF, 0, 1, 0, 0}, {0xB1, 0, 2, 0, 0}, {0xB2, 1, 2, 0, 0}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_highScoreMenu CTR_PSX_MATCH_SECTION(".data.mm_highScoreMenu") = {.stringIndexTitle = RECTMENU_STRING_NONE,
-                                                                                    .posX_curr = 0x17C,
-                                                                                    .posY_curr = 0xAF,
+struct TransitionMeta mm_highScoreTransitions[0xC] = {{0, -100, 0, 0, 0}, {-256, 0, 6, 0, 0}, {-256, 0, 5, 0, 0}, {-256, 0, 4, 0, 0},
+                                                      {-256, 0, 3, 0, 0}, {-256, 0, 2, 0, 0}, {-256, 0, 1, 0, 0}, {256, 0, 3, 0, 0},
+                                                      {256, 0, 2, 0, 0},  {256, 0, 1, 0, 0},  {256, 0, 0, 0, 0},  {0, 0, -1, 0, 0}};
+u16 mm_highScoreGhostStarColors[2] = {0xE, 0x16};
+u16 mm_highScoreGhostStarFlags[2] = {0x1, 0x2};
+Color mm_highScoreIconColor = COLOR_CODE_PACKED_INIT(0x808080);
+static struct MenuRow mm_rowsHighScore[4] = {{0xAF, 0, 1, 0, 0}, {0xB1, 0, 2, 0, 0}, {0xB2, 1, 2, 0, 0}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_highScoreMenu = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                    .posX_curr = 0x17C,
+                                    .posY_curr = 0xAF,
 
-                                                                                    .state = USE_SMALL_FONT | CENTER_ON_X,
-                                                                                    .rows = &mm_rowsHighScore[0]};
-s16 mm_highScoreTargetTrack CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
-s16 mm_highScoreTargetRow CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
-s16 mm_highScoreCurrentTrack CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
-s16 mm_highScoreCurrentRow CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
-s16 mm_highScoreTransitionState CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = ENTERING_MENU;
-s16 mm_highScoreTransitionMainFrame CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
-s16 mm_highScoreTransitionTrackFrame CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
-s16 mm_highScoreTransitionRowFrame CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
-s16 mm_highScoreActiveHorizontalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
-s16 mm_highScorePendingHorizontalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
-s16 mm_highScoreActiveVerticalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
-s16 mm_highScorePendingVerticalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+                                    .state = USE_SMALL_FONT | CENTER_ON_X,
+                                    .rows = &mm_rowsHighScore[0]};
+s16 mm_highScoreTargetTrack;
+s16 mm_highScoreTargetRow;
+s16 mm_highScoreCurrentTrack;
+s16 mm_highScoreCurrentRow;
+s16 mm_highScoreTransitionState = ENTERING_MENU;
+s16 mm_highScoreTransitionMainFrame;
+s16 mm_highScoreTransitionTrackFrame;
+s16 mm_highScoreTransitionRowFrame;
+s16 mm_highScoreActiveHorizontalMove;
+s16 mm_highScorePendingHorizontalMove;
+s16 mm_highScoreActiveVerticalMove;
+s16 mm_highScorePendingVerticalMove;
 
 enum
 {

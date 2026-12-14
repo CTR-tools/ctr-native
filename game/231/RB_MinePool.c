@@ -1,9 +1,9 @@
 #include <common.h>
 
-struct LinkedList rb_minePoolTaken CTR_PSX_MATCH_SECTION(".bss.rb_minePoolTaken") = {0};
-struct LinkedList rb_minePoolFree CTR_PSX_MATCH_SECTION(".bss.rb_minePoolFree") = {0};
+struct LinkedList rb_minePoolTaken;
+struct LinkedList rb_minePoolFree;
 // NOTE(aalhendi): Retail reserves 50 slots but puts at most 40 on the free list.
-struct WeaponSlot231 rb_minePoolItems[50] CTR_PSX_MATCH_SECTION(".bss.rb_minePoolItems") = {0};
+struct WeaponSlot231 rb_minePoolItems[50];
 
 static inline s32 RB_MinePool_Capacity(void)
 {

@@ -1,15 +1,15 @@
 #include <common.h>
 
-static s16 rb_maskPosition[24] CTR_PSX_MATCH_SECTION(".data.rb_maskPosition") = {
+static s16 rb_maskPosition[24] = {
     0, 0, -2, -4, -8, -12, -16, -19, -23, -27, -29, -31, -32, -31, -29, -27, -23, -19, -16, -12, -8, -4, -2, 0,
 };
-static s16 rb_shieldGrowScale[8][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldGrowScale") = {
+static s16 rb_shieldGrowScale[8][2] = {
     {977, 1835}, {1792, 2936}, {2205, 2095}, {2335, 1254}, {1884, 1612}, {1433, 1971}, {1612, 1881}, {1792, 1792},
 };
-static s16 rb_shieldPopScale[11][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldPopScale") = {
+static s16 rb_shieldPopScale[11][2] = {
     {2150, 1612}, {2419, 1433}, {2508, 1344}, {2329, 1523}, {1792, 1792}, {1254, 2150}, {896, 2419}, {716, 2508}, {537, 2150}, {358, 1254}, {179, 537},
 };
-static s16 rb_shieldPulseScale[6][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldPulseScale") = {
+static s16 rb_shieldPulseScale[6][2] = {
     {1845, 1756}, {1899, 1720}, {1971, 1684}, {1899, 1720}, {1845, 1756}, {1792, 1792},
 };
 

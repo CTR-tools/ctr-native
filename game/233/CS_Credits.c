@@ -1,20 +1,20 @@
 #include <common.h>
 
-static SVec3 cs_creditsGhostPos CTR_PSX_MATCH_SECTION(".CS_credits_ghost_pos") = {0x64, 0x3c, 0x12c};
+static SVec3 cs_creditsGhostPos = {0x64, 0x3c, 0x12c};
 #ifndef CTR_NATIVE
-static SVec3 cs_creditsUnusedPos CTR_PSX_MATCH_SECTION(".CS_credits_unused_pos") = {0};
+static SVec3 cs_creditsUnusedPos;
 #endif
-static int cs_creditsTextX CTR_PSX_MATCH_SECTION(".CS_credits_text_x") = 0x14;
-struct Thread *cs_creditsThread CTR_PSX_MATCH_SECTION(".CS_credits_thread") = NULL;
-struct Thread *cs_dancerThread CTR_PSX_MATCH_SECTION(".CS_credits_dancer_thread") = NULL;
-struct Instance *cs_dancer CTR_PSX_MATCH_SECTION(".CS_credits_dancer") = NULL;
-s16 cs_creditsStringCount CTR_PSX_MATCH_SECTION(".CS_credits_string_count") = 0;
-char **cs_creditsStrings CTR_PSX_MATCH_SECTION(".CS_credits_strings") = NULL;
-s16 cs_creditsAllBlue CTR_PSX_MATCH_SECTION(".CS_credits_all_blue") = 0;
+static int cs_creditsTextX = 0x14;
+struct Thread *cs_creditsThread;
+struct Thread *cs_dancerThread;
+struct Instance *cs_dancer;
+s16 cs_creditsStringCount;
+char **cs_creditsStrings;
+s16 cs_creditsAllBlue;
 #ifndef CTR_NATIVE
-static int cs_creditsUnused[2] CTR_PSX_MATCH_SECTION(".CS_credits_unused") = {0};
+static int cs_creditsUnused[2];
 #endif
-struct CreditsObj cs_creditsObj CTR_PSX_MATCH_SECTION(".CS_credits_obj") = {0};
+struct CreditsObj cs_creditsObj;
 
 enum CreditsRuntimeConstants
 {

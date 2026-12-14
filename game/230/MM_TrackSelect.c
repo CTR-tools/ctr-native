@@ -1,8 +1,8 @@
 #include <common.h>
 
-static char s_mm_loadedGhostData[0x18] CTR_PSX_MATCH_SECTION(".rodata.mm_loaded_ghost_data") = "loaded ghost data";
+static char s_mm_loadedGhostData[0x18] = "loaded ghost data";
 
-struct MainMenu_LevelRow mm_arcadeTracks[0x12] CTR_PSX_MATCH_SECTION(".data.mm_arcadeTracks") = {
+struct MainMenu_LevelRow mm_arcadeTracks[0x12] = {
     // CRASH_COVE
     {3, 0x51, 0x6a, 0xFFFF, 0x1e4, 0x258, 0},
     // ROO_TUBES
@@ -40,7 +40,7 @@ struct MainMenu_LevelRow mm_arcadeTracks[0x12] CTR_PSX_MATCH_SECTION(".data.mm_a
     // TURBO_TRACK
     {17, 0x56, 0x74, 0x1, 0x1f1, 0x3d5, 0},
 };
-static struct MainMenu_LevelRow mm_battleTracks[7] CTR_PSX_MATCH_SECTION(".data.mm_battleTracks") = {
+static struct MainMenu_LevelRow mm_battleTracks[7] = {
     // NITRO_COURT
     {18, 0x45, 0xFFFF, 0xFFFF, 0x1f2, 0x197, 0},
     // RAMPAGE_RUINS
@@ -56,12 +56,10 @@ static struct MainMenu_LevelRow mm_battleTracks[7] CTR_PSX_MATCH_SECTION(".data.
     // LAB_BASEMENT
     {24, 0x4b, 0xFFFF, 0x4, 0x1f8, 0x19a, 0},
 };
-struct TransitionMeta mm_trackTransitions[5] CTR_PSX_MATCH_SECTION(".data.mm_trackTransitions") = {
-    {-512, 0, 1, 0, 0}, {0, -200, 2, 0, 0}, {0, 200, 3, 0, 0}, {512, 0, 4, 0, 0}, {0, 0, -1, 0, 0}};
-static struct LapCountMenuRow mm_lapCountByRow[4] CTR_PSX_MATCH_SECTION(".data.mm_lapCountByRow") = {{3, 0}, {5, 0}, {7, 0}, {0, 0}};
-static struct MenuRow mm_rowsLapSelect[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsLapSelect") = {
-    {0x9b, 0, 1, 0, 0}, {0x9c, 0, 2, 1, 1}, {0x9d, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuLapSelect CTR_PSX_MATCH_SECTION(".data.mm_menuLapSelect") = {
+struct TransitionMeta mm_trackTransitions[5] = {{-512, 0, 1, 0, 0}, {0, -200, 2, 0, 0}, {0, 200, 3, 0, 0}, {512, 0, 4, 0, 0}, {0, 0, -1, 0, 0}};
+static struct LapCountMenuRow mm_lapCountByRow[4] = {{3, 0}, {5, 0}, {7, 0}, {0, 0}};
+static struct MenuRow mm_rowsLapSelect[4] = {{0x9b, 0, 1, 0, 0}, {0x9c, 0, 2, 1, 1}, {0x9d, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuLapSelect = {
     .stringIndexTitle = LNG_LAPS,
 
     .posX_curr = 0x18C,
@@ -70,22 +68,21 @@ struct RectMenu mm_menuLapSelect CTR_PSX_MATCH_SECTION(".data.mm_menuLapSelect")
     .state = USE_SMALL_FONT | CENTER_ON_X,
     .rows = &mm_rowsLapSelect[0],
 };
-Color mm_videoColor CTR_PSX_MATCH_SECTION(".data.mm_videoColor") = COLOR_CODE_PACKED_INIT(0x808080);
-static u16 mm_timeTrialStarColors[2] CTR_PSX_MATCH_SECTION(".data.mm_timeTrialStarColors") = {0xE, 0x16};
-u16 mm_timeTrialStarFlags[2] CTR_PSX_MATCH_SECTION(".data.mm_timeTrialStarFlags") = {0x1, 0x2};
-struct TrackSelectMapOffset mm_trackDrawMapOffset[6] CTR_PSX_MATCH_SECTION(".data.mm_trackDrawMapOffset") = {{0, 0, 1, 0}, {-2, 0, 3, 0}, {2, 0, 3, 0},
-                                                                                                             {0, 1, 3, 0}, {0, -1, 3, 0}, {12, 6, 2, 0}};
-s32 mm_trackChangeFrames CTR_PSX_MATCH_SECTION(".data.mm_trackChangeFrames") = 0;
-s16 mm_trackCurrentTrack CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackChangeDirection CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackLapBoxOpen CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackTransitionState CTR_PSX_MATCH_SECTION(".data.mm_track_state") = ENTERING_MENU;
-s16 mm_trackTransitionStartAfterExit CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackVideoPreviewFrames CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackVideoMemAllocated CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackVideoStateCurr CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
-s16 mm_trackVideoStatePrev CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+Color mm_videoColor = COLOR_CODE_PACKED_INIT(0x808080);
+static u16 mm_timeTrialStarColors[2] = {0xE, 0x16};
+u16 mm_timeTrialStarFlags[2] = {0x1, 0x2};
+struct TrackSelectMapOffset mm_trackDrawMapOffset[6] = {{0, 0, 1, 0}, {-2, 0, 3, 0}, {2, 0, 3, 0}, {0, 1, 3, 0}, {0, -1, 3, 0}, {12, 6, 2, 0}};
+s32 mm_trackChangeFrames;
+s16 mm_trackCurrentTrack;
+s16 mm_trackChangeDirection;
+s16 mm_trackLapBoxOpen;
+s16 mm_trackTransitionState = ENTERING_MENU;
+s16 mm_trackTransitionStartAfterExit;
+s16 mm_trackTransitionFrame;
+s16 mm_trackVideoPreviewFrames;
+s16 mm_trackVideoMemAllocated;
+s16 mm_trackVideoStateCurr;
+s16 mm_trackVideoStatePrev;
 
 
 enum TrackSelectVideoState

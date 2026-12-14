@@ -1,58 +1,58 @@
 #include <common.h>
 
-static SVec2 ah_loadSavePrimOffset[5] CTR_PSX_MATCH_SECTION(".data.ah_loadSavePrimOffset") = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
-static SVec2 ah_hubArrowPrimOffset[5] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowPrimOffset") = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
-static struct HubItem ah_hubItems_hub1[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub1") = {{0xB780, 0x3D00, 0, AH_HUB_ITEM_OXIDE_WARPPAD},
-                                                                                             {0xC824, 0x46e, 0, AH_HUB_ITEM_ROUTE_OPEN_A},
-                                                                                             {0xFB50, 0x44c0, 0xc00, AH_HUB_ITEM_ROUTE_OPEN_B},
-                                                                                             {0xbcd0, 0x1482, 0x800, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub2[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub2") = {{0xC178, 0xE493, 0, AH_HUB_ITEM_RIPPER_ROO_GARAGE},
-                                                                                             {0xD6FC, 0x1093, 0x800, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
-                                                                                             {0xE890, 0xDECC, 0xc00, AH_HUB_ITEM_ROUTE_KEY2},
-                                                                                             {0xCC0C, 0xE764, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub3[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub3") = {{0x1099, 0x38b3, 0, AH_HUB_ITEM_PAPU_PAPU_GARAGE},
-                                                                                             {0x23C9, 0x1ffc, 0, AH_HUB_ITEM_ROUTE_KEY2},
-                                                                                             {0xDE99, 0x3EB3, 0x400, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
-                                                                                             {0xEA6, 0x4556, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub4[6] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub4") = {
-    {0x2AF8, 0xEE13, 0, AH_HUB_ITEM_KOMODO_JOE_GARAGE}, {0xd5f8, 0xc993, 0x400, AH_HUB_ITEM_ROUTE_OPEN_A},     {0x1678, 0xc593, 0, AH_HUB_ITEM_ROUTE_KEY3},
-    {0x2ee0, 0x32c8, 0x800, AH_HUB_ITEM_ROUTE_OPEN_B},  {0x109a, 0xdcd8, 0x576, AH_HUB_ITEM_SAVE_LOAD_MARKER}, {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub5[4] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub5") = {{0x9f8, 0xac93, 0, AH_HUB_ITEM_PINSTRIPE_GARAGE},
-                                                                                             {0x5dc, 0xd493, 0x800, AH_HUB_ITEM_ROUTE_KEY2},
-                                                                                             {0x157c, 0xab3c, 0, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem *ah_hubItemsXY_ptrArray[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItemsXY_ptrArray") = {
+static SVec2 ah_loadSavePrimOffset[5] = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
+static SVec2 ah_hubArrowPrimOffset[5] = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
+static struct HubItem ah_hubItems_hub1[5] = {{0xB780, 0x3D00, 0, AH_HUB_ITEM_OXIDE_WARPPAD},
+                                             {0xC824, 0x46e, 0, AH_HUB_ITEM_ROUTE_OPEN_A},
+                                             {0xFB50, 0x44c0, 0xc00, AH_HUB_ITEM_ROUTE_OPEN_B},
+                                             {0xbcd0, 0x1482, 0x800, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub2[5] = {{0xC178, 0xE493, 0, AH_HUB_ITEM_RIPPER_ROO_GARAGE},
+                                             {0xD6FC, 0x1093, 0x800, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
+                                             {0xE890, 0xDECC, 0xc00, AH_HUB_ITEM_ROUTE_KEY2},
+                                             {0xCC0C, 0xE764, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub3[5] = {{0x1099, 0x38b3, 0, AH_HUB_ITEM_PAPU_PAPU_GARAGE},
+                                             {0x23C9, 0x1ffc, 0, AH_HUB_ITEM_ROUTE_KEY2},
+                                             {0xDE99, 0x3EB3, 0x400, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
+                                             {0xEA6, 0x4556, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub4[6] = {{0x2AF8, 0xEE13, 0, AH_HUB_ITEM_KOMODO_JOE_GARAGE},    {0xd5f8, 0xc993, 0x400, AH_HUB_ITEM_ROUTE_OPEN_A},
+                                             {0x1678, 0xc593, 0, AH_HUB_ITEM_ROUTE_KEY3},           {0x2ee0, 0x32c8, 0x800, AH_HUB_ITEM_ROUTE_OPEN_B},
+                                             {0x109a, 0xdcd8, 0x576, AH_HUB_ITEM_SAVE_LOAD_MARKER}, {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub5[4] = {{0x9f8, 0xac93, 0, AH_HUB_ITEM_PINSTRIPE_GARAGE},
+                                             {0x5dc, 0xd493, 0x800, AH_HUB_ITEM_ROUTE_KEY2},
+                                             {0x157c, 0xab3c, 0, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem *ah_hubItemsXY_ptrArray[5] = {
     &ah_hubItems_hub1[0], &ah_hubItems_hub2[0], &ah_hubItems_hub3[0], &ah_hubItems_hub4[0], &ah_hubItems_hub5[0],
 };
-static SVec2 ah_hubArrowInnerOffset[3] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowInnerOffset") = {{3, 4}, {6, 2}, {5, 4}};
-static SVec2 ah_hubArrowOuterOffset[4] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowOuterOffset") = {
+static SVec2 ah_hubArrowInnerOffset[3] = {{3, 4}, {6, 2}, {5, 4}};
+static SVec2 ah_hubArrowOuterOffset[4] = {
     {0, 3},
     {-2, 1},
     {0, 0},
     {2, 1},
 };
-static SVec2 ah_loadSavePos[4] CTR_PSX_MATCH_SECTION(".data.ah_loadSavePos") = {
+static SVec2 ah_loadSavePos[4] = {
     {-4, -2},
     {4, -2},
     {-4, 2},
     {4, 2},
 };
-static u32 ah_loadSave_col[4] CTR_PSX_MATCH_SECTION(".data.ah_loadSave_col") = {
+static u32 ah_loadSave_col[4] = {
     0xBEFFBE,
     0xFF00,
     0xFF00,
     0xBEFFBE,
 };
-static SVec2 ah_hubArrowPos[3] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
-static u32 ah_hubArrowColors[12] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowColors") = {
+static SVec2 ah_hubArrowPos[3] = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
+static u32 ah_hubArrowColors[12] = {
     0xFF00FF, 0xFF0000, 0xFF0000, 0x80FFFF, 0xFF0000, 0xFF0000, 0x808080, 0x808080, 0x808080, 0x808080, 0x808080, 0x808080,
 };
-static u32 ah_colorQuad[4] CTR_PSX_MATCH_SECTION(".data.ah_colorQuad") = {0};
-static u32 ah_colorTri[3] CTR_PSX_MATCH_SECTION(".data.ah_colorTri") = {0};
-s16 ah_mapPriorityArrowDrawn CTR_PSX_MATCH_SECTION(".data.ah_mapPriorityArrowDrawn") = 0;
+static u32 ah_colorQuad[4];
+static u32 ah_colorTri[3];
+s16 ah_mapPriorityArrowDrawn;
 
 enum AHMapIconID
 {

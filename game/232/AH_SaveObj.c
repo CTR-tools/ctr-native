@@ -1,6 +1,6 @@
 #include <common.h>
 
-static SVec3 ah_saveObjCameraOffset CTR_PSX_MATCH_SECTION(".data.ah_saveObjCameraOffset") = {0x800, 0, 0};
+static SVec3 ah_saveObjCameraOffset = {0x800, 0, 0};
 
 void AH_SaveObj_ThDestroy(struct Thread *t)
 {

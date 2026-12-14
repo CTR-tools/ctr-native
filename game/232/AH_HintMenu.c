@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct RectMenu ah_menuHintMenu CTR_PSX_MATCH_SECTION(".data.ah_menuHintMenu") = {
+struct RectMenu ah_menuHintMenu = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -14,16 +14,16 @@ struct RectMenu ah_menuHintMenu CTR_PSX_MATCH_SECTION(".data.ah_menuHintMenu") =
 
     // rest of variables all default zero
 };
-static SVec2 ah_fiveArrowPos[3] CTR_PSX_MATCH_SECTION(".data.ah_fiveArrowPos") = {{0, -5}, {-0x18, 6}, {0x18, 6}};
-static u32 ah_fiveArrowColors[6] CTR_PSX_MATCH_SECTION(".data.ah_fiveArrowColors") = {0xC8FF, 0xFF, 0xFF, 0x80c8ff, 0x80ff, 0x80ff};
-static SVec3 ah_maskPos CTR_PSX_MATCH_SECTION(".data.ah_maskPos") = {-0xA0, -0xA, 0x100};
-static SVec3 ah_maskRot CTR_PSX_MATCH_SECTION(".data.ah_maskRot") = {0, 0x180, 0};
-static s16 ah_maskScale CTR_PSX_MATCH_SECTION(".data.ah_mask_scale") = 0x1000;
-s16 ah_maskCooldown CTR_PSX_MATCH_SECTION(".data.ah_mask_scale") = 0;
-s16 ah_hintMenuLngIndex[22] CTR_PSX_MATCH_SECTION(".data.ah_hintMenuLngIndex") = {0x17d, 0x17f, 0x181, 0x183, 0x185, 0x189, 0x19f, 0x187, 0x197, 0x199, 0x19b,
-                                                                                  0x19d, 0x1a7, 0x1a9, 0x1ab, 0x1ad, 0x1af, 0x1b1, 0x1b3, 0x1b5, -1,    0};
-b16 ah_hintMenu_boolViewHint CTR_PSX_MATCH_SECTION(".data.ah_hintMenu_boolViewHint") = 0;
-s16 ah_hintMenu_scrollIndex CTR_PSX_MATCH_SECTION(".data.ah_hintMenu_scrollIndex") = 0;
+static SVec2 ah_fiveArrowPos[3] = {{0, -5}, {-0x18, 6}, {0x18, 6}};
+static u32 ah_fiveArrowColors[6] = {0xC8FF, 0xFF, 0xFF, 0x80c8ff, 0x80ff, 0x80ff};
+static SVec3 ah_maskPos = {-0xA0, -0xA, 0x100};
+static SVec3 ah_maskRot = {0, 0x180, 0};
+static s16 ah_maskScale = 0x1000;
+s16 ah_maskCooldown;
+s16 ah_hintMenuLngIndex[22] = {0x17d, 0x17f, 0x181, 0x183, 0x185, 0x189, 0x19f, 0x187, 0x197, 0x199, 0x19b,
+                               0x19d, 0x1a7, 0x1a9, 0x1ab, 0x1ad, 0x1af, 0x1b1, 0x1b3, 0x1b5, -1,    0};
+b16 ah_hintMenu_boolViewHint;
+s16 ah_hintMenu_scrollIndex;
 
 #include "AH_UI.h"
 

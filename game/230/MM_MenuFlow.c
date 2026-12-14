@@ -1,13 +1,13 @@
 #include <common.h>
 
-static struct MenuRow mm_rowsMainBasic[7] CTR_PSX_MATCH_SECTION(".data.mm_rowsMainBasic") = {
+static struct MenuRow mm_rowsMainBasic[7] = {
     {0x4C, 0, 1, 0, 0}, {0x4D, 0, 2, 1, 1}, {0x4E, 1, 3, 2, 2}, {0x4F, 2, 4, 3, 3}, {0x50, 3, 5, 4, 4}, {0x51, 4, 5, 5, 5}, {RECTMENU_STRING_NONE, 0, 0, 0, 0},
 };
-struct MenuRow mm_rowsMainWithScrapbook[8] CTR_PSX_MATCH_SECTION(".data.mm_rowsMainWithScrapbook") = {
+struct MenuRow mm_rowsMainWithScrapbook[8] = {
     {0x4C, 0, 1, 0, 0}, {0x4D, 0, 2, 1, 1}, {0x4E, 1, 3, 2, 2},  {0x4F, 2, 4, 3, 3},
     {0x50, 3, 5, 4, 4}, {0x51, 4, 6, 5, 5}, {0x234, 5, 6, 6, 6}, {RECTMENU_STRING_NONE, 0, 0, 0, 0},
 };
-struct RectMenu mm_menuMain CTR_PSX_MATCH_SECTION(".data.mm_menuMain") = {
+struct RectMenu mm_menuMain = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .posX_curr = 0x180,
@@ -18,121 +18,120 @@ struct RectMenu mm_menuMain CTR_PSX_MATCH_SECTION(".data.mm_menuMain") = {
     .funcPtr = MM_MenuProc_Main,
 
 };
-struct MenuRow mm_rowsPlayers1P2P[MM_PLAYER_1P2P_SELECTABLE_ROWS + 1] CTR_PSX_MATCH_SECTION(".data.mm_rowsPlayers1P2P") = {
+struct MenuRow mm_rowsPlayers1P2P[MM_PLAYER_1P2P_SELECTABLE_ROWS + 1] = {
     {0x54, 0, 1, 0, 0},
     {0x55, 0, 1, 1, 1},
     {RECTMENU_STRING_NONE, 0, 0, 0, 0},
 };
-struct RectMenu mm_menuPlayers1P2P CTR_PSX_MATCH_SECTION(".data.mm_menuPlayers1P2P") = {
+struct RectMenu mm_menuPlayers1P2P = {
     .stringIndexTitle = LNG_PLAYERS,
 
     .state = CENTER_ON_X,
     .rows = &mm_rowsPlayers1P2P[0],
     .funcPtr = MM_MenuProc_1p2p,
 };
-struct MenuRow mm_rowsPlayers2P3P4P[MM_PLAYER_2P3P4P_SELECTABLE_ROWS + 1] CTR_PSX_MATCH_SECTION(".data.mm_rowsPlayers2P3P4P") = {
+struct MenuRow mm_rowsPlayers2P3P4P[MM_PLAYER_2P3P4P_SELECTABLE_ROWS + 1] = {
     {0x55, 0, 1, 0, 0},
     {0x56, 0, 2, 1, 1},
     {0x57, 1, 2, 2, 2},
     {RECTMENU_STRING_NONE, 0, 0, 0, 0},
 };
-struct RectMenu mm_menuPlayers2P3P4P CTR_PSX_MATCH_SECTION(".data.mm_menuPlayers2P3P4P") = {
+struct RectMenu mm_menuPlayers2P3P4P = {
     .stringIndexTitle = LNG_PLAYERS,
 
     .state = CENTER_ON_X,
     .rows = &mm_rowsPlayers2P3P4P[0],
     .funcPtr = MM_MenuProc_2p3p4p,
 };
-struct MenuRow mm_rowsDifficulty[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsDifficulty") = {
+struct MenuRow mm_rowsDifficulty[4] = {
     {0x15A, 0, 1, 0, 0},
     {0x15B, 0, 2, 1, 1},
     {0x15C, 1, 2, 2, 2},
     {RECTMENU_STRING_NONE, 0, 0, 0, 0},
 };
-struct RectMenu mm_menuDifficulty CTR_PSX_MATCH_SECTION(".data.mm_menuDifficulty") = {
+struct RectMenu mm_menuDifficulty = {
     .stringIndexTitle = LNG_DIFFICULTY,
 
     .state = CENTER_ON_X,
     .rows = &mm_rowsDifficulty[0],
     .funcPtr = MM_MenuProc_Difficulty,
 };
-static struct MenuRow mm_rowsRaceType[3] CTR_PSX_MATCH_SECTION(".data.mm_rowsRaceType") = {
+static struct MenuRow mm_rowsRaceType[3] = {
     {0x15E, 0, 1, 0, 0},
     {0x15F, 0, 1, 1, 1},
     {RECTMENU_STRING_NONE, 0, 0, 0, 0},
 };
-struct RectMenu mm_menuRaceType CTR_PSX_MATCH_SECTION(".data.mm_menuRaceType") = {
+struct RectMenu mm_menuRaceType = {
     .stringIndexTitle = LNG_RACE_TYPE,
 
     .state = CENTER_ON_X,
     .rows = &mm_rowsRaceType[0],
     .funcPtr = MM_MenuProc_SingleCup,
 };
-static struct MenuRow mm_rowsAdventure[3] CTR_PSX_MATCH_SECTION(".data.mm_rowsAdventure") = {
+static struct MenuRow mm_rowsAdventure[3] = {
     {0x8d, 0, 1, 0, 0},
     {0x8e, 0, 1, 1, 1},
     {RECTMENU_STRING_NONE, 0, 0, 0, 0},
 };
-struct RectMenu mm_menuAdventure CTR_PSX_MATCH_SECTION(".data.mm_menuAdventure") = {
+struct RectMenu mm_menuAdventure = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .state = CENTER_ON_X,
     .rows = &mm_rowsAdventure[0],
     .funcPtr = MM_MenuProc_NewLoad,
 };
-struct RectMenu mm_menuCharacterSelect CTR_PSX_MATCH_SECTION(".data.mm_menuCharacterSelect") = {
+struct RectMenu mm_menuCharacterSelect = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
     .funcPtr = MM_Characters_MenuProc,
 };
-struct RectMenu mm_menuTrackSelect CTR_PSX_MATCH_SECTION(".data.mm_menuTrackSelect") = {
+struct RectMenu mm_menuTrackSelect = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
     .funcPtr = MM_TrackSelect_MenuProc,
 };
-static struct MenuRow mm_rowsCupSelect[5] CTR_PSX_MATCH_SECTION(".data.mm_rowsCupSelect") = {
-    {0, 0, 2, 0, 1}, {0, 1, 3, 0, 1}, {0, 0, 2, 2, 3}, {0, 1, 3, 2, 3}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuCupSelect CTR_PSX_MATCH_SECTION(".data.mm_menuCupSelect") = {
+static struct MenuRow mm_rowsCupSelect[5] = {{0, 0, 2, 0, 1}, {0, 1, 3, 0, 1}, {0, 0, 2, 2, 3}, {0, 1, 3, 2, 3}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuCupSelect = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .state = INVISIBLE | EXECUTE_FUNCPTR,
     .rows = &mm_rowsCupSelect[0],
     .funcPtr = MM_CupSelect_MenuProc,
 };
-struct RectMenu mm_menuBattleWeapons CTR_PSX_MATCH_SECTION(".data.mm_menuBattleWeapons") = {
+struct RectMenu mm_menuBattleWeapons = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
     .funcPtr = MM_Battle_MenuProc,
 };
-struct RectMenu mm_menuHighScores CTR_PSX_MATCH_SECTION(".data.mm_menuHighScores") = {
+struct RectMenu mm_menuHighScores = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
     .funcPtr = MM_HighScore_MenuProc,
 };
-struct RectMenu mm_menuScrapbook CTR_PSX_MATCH_SECTION(".data.mm_menuScrapbook") = {
+struct RectMenu mm_menuScrapbook = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
 
     .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
     .funcPtr = MM_Scrapbook_PlayMovie,
 };
-static struct RectMenu *mm_menuPointers[MM_MENU_RESET_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_menuPointers") = {
-    &mm_menuMain,        &mm_menuPlayers1P2P, &mm_menuPlayers2P3P4P, &mm_menuAdventure, &mm_menuCharacterSelect,
-    &mm_menuTrackSelect, &mm_menuCupSelect,   &mm_menuBattleWeapons, &mm_menuHighScores};
-static s16 mm_cupDifficultyFirstUnlockBit[4] CTR_PSX_MATCH_SECTION(".data.mm_cupDifficultyFirstUnlockBit") = {-1, 0xC, 0x10, 0};
-s16 mm_cupDifficultyStringIndex[4] CTR_PSX_MATCH_SECTION(".data.mm_cupDifficultyStringIndex") = {0x15A, 0x15B, 0x15C, 0};
-static s16 mm_cupDifficultySpeed[4] CTR_PSX_MATCH_SECTION(".data.mm_cupDifficultySpeed") = {0x50, 0xA0, 0xF0, 0};
-s16 mm_cupTransitionState CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = ENTERING_MENU;
-s16 mm_cupTransitionStartAfterExit CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_cupTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_battleTransitionState CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = ENTERING_MENU;
-s16 mm_battleTransitionStartAfterExit CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_battleTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_desiredMenuIndex CTR_PSX_MATCH_SECTION(".data.mm_desiredMenuIndex") = MM_EXIT_ROUTE_ADV_NEW;
-s16 mm_characterSelectTransitionState CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionState") = ENTERING_MENU;
+static struct RectMenu *mm_menuPointers[MM_MENU_RESET_COUNT] = {&mm_menuMain,      &mm_menuPlayers1P2P,     &mm_menuPlayers2P3P4P,
+                                                                &mm_menuAdventure, &mm_menuCharacterSelect, &mm_menuTrackSelect,
+                                                                &mm_menuCupSelect, &mm_menuBattleWeapons,   &mm_menuHighScores};
+static s16 mm_cupDifficultyFirstUnlockBit[4] = {-1, 0xC, 0x10, 0};
+s16 mm_cupDifficultyStringIndex[4] = {0x15A, 0x15B, 0x15C, 0};
+static s16 mm_cupDifficultySpeed[4] = {0x50, 0xA0, 0xF0, 0};
+s16 mm_cupTransitionState = ENTERING_MENU;
+s16 mm_cupTransitionStartAfterExit;
+s16 mm_cupTransitionFrame;
+s16 mm_battleTransitionState = ENTERING_MENU;
+s16 mm_battleTransitionStartAfterExit;
+s16 mm_battleTransitionFrame;
+s16 mm_desiredMenuIndex = MM_EXIT_ROUTE_ADV_NEW;
+s16 mm_characterSelectTransitionState = ENTERING_MENU;
 
 s32 MM_TransitionInOut(struct TransitionMeta *meta, s32 framesPassed, s32 numFrames)
 {

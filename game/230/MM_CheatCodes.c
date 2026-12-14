@@ -12,7 +12,7 @@
 #define CHEAT_O BTN_CIRCLE
 #define CHEAT_X BTN_CROSS_one
 
-static struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_cheats") = {
+static struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] = {
     {4, {CHEAT_S, CHEAT_O, CHEAT_A, CHEAT_R}, MainKillGame_LaunchSpyro2},
     {5, {CHEAT_S, CHEAT_E, CHEAT_E, CHEAT_D, CHEAT_S}, MM_Cheat_MaxWumpa},
     {7, {CHEAT_R, CHEAT_O, CHEAT_O, CHEAT_D, CHEAT_U, CHEAT_D, CHEAT_E}, MM_Cheat_UnlockRoo},
@@ -36,7 +36,7 @@ static struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] CTR_PSX_MATCH_SECTION(
     {10, {CHEAT_S, CHEAT_U, CHEAT_D, CHEAT_D, CHEAT_E, CHEAT_N, CHEAT_D, CHEAT_E, CHEAT_A, CHEAT_D}, MM_Cheat_OneLap},
     {5, {CHEAT_A, CHEAT_D, CHEAT_D, CHEAT_O, CHEAT_N}, MM_Cheat_TurboCounter},
 };
-u32 mm_cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_cheatButtonHistory") = {0};
+u32 mm_cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT];
 
 #undef CHEAT_N
 #undef CHEAT_U

@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct ParticleEmitter emSet_Missile[11] CTR_PSX_MATCH_SECTION(".data.emSet_Missile") = {
+struct ParticleEmitter emSet_Missile[11] = {
     {
         .flags = 1,
         .initOffset = 0xc,

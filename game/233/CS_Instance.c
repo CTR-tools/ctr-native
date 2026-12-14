@@ -1,6 +1,6 @@
 #include <common.h>
 
-char cs_cs_initMatrixBool CTR_PSX_MATCH_SECTION(".data.cs_cs_initMatrixBool") = 0;
+char cs_cs_initMatrixBool;
 
 enum CsInstanceConstants
 {

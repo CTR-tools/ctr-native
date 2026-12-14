@@ -1,6 +1,6 @@
 #include <common.h>
 
-int cs_podiumCameraFrame CTR_PSX_MATCH_SECTION(".data.cs_podiumCameraFrame") = 0;
+int cs_podiumCameraFrame;
 
 enum CutsceneCameraConstants
 {

@@ -1,6 +1,6 @@
 #include <common.h>
 
-static struct AHPausePage ah_advPausePages[AH_PAUSE_MENU_PAGE_COUNT] CTR_PSX_MATCH_SECTION(".data.ah_advPausePages") = {
+static struct AHPausePage ah_advPausePages[AH_PAUSE_MENU_PAGE_COUNT] = {
     // hubs and bosses
     {GEM_STONE_VALLEY, -1, AH_PAUSE_PAGE_HUB, 0xF},
     {N_SANITY_BEACH, -1, AH_PAUSE_PAGE_HUB, 0xA},
@@ -12,38 +12,37 @@ static struct AHPausePage ah_advPausePages[AH_PAUSE_MENU_PAGE_COUNT] CTR_PSX_MAT
     {-1, LNG_CTR_TOKENS, AH_PAUSE_PAGE_TOKEN_TOTALS, 0},
     {-1, LNG_RELICS, AH_PAUSE_PAGE_RELIC_TOTALS, 0},
 };
-static struct AHPauseInstance ah_advPauseInst[AH_PAUSE_ICON_COUNT] CTR_PSX_MATCH_SECTION(".data.ah_advPauseInst") = {
-    // gems: red, green, blue, yellow, purple
-    {0x5F, 0xAF0, 0x8086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x86c08, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x808000, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x8080, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x6c086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+static struct AHPauseInstance ah_advPauseInst[AH_PAUSE_ICON_COUNT] = {// gems: red, green, blue, yellow, purple
+                                                                      {0x5F, 0xAF0, 0x8086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+                                                                      {0x5F, 0xAF0, 0x86c08, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+                                                                      {0x5F, 0xAF0, 0x808000, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+                                                                      {0x5F, 0xAF0, 0x8080, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+                                                                      {0x5F, 0xAF0, 0x6c086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
 
-    // key
-    {0x63, 0x30D, 0xA6DC, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0xfd28}, 0},
+                                                                      // key
+                                                                      {0x63, 0x30D, 0xA6DC, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0xfd28}, 0},
 
-    // relic: blue, gold, platinum
-    {0x61, 0x30D, 0xFFA560, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
-    {0x61, 0x30D, 0x9d2d8, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
-    {0x61, 0x30D, 0xe9edff, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
+                                                                      // relic: blue, gold, platinum
+                                                                      {0x61, 0x30D, 0xFFA560, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
+                                                                      {0x61, 0x30D, 0x9d2d8, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
+                                                                      {0x61, 0x30D, 0xe9edff, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
 
-    // token: red, green, blue, yellow, purple
-    {0x7d, 0x500, 0x8086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x86c08, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x800000, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x8080, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x6c086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+                                                                      // token: red, green, blue, yellow, purple
+                                                                      {0x7d, 0x500, 0x8086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+                                                                      {0x7d, 0x500, 0x86c08, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+                                                                      {0x7d, 0x500, 0x800000, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+                                                                      {0x7d, 0x500, 0x8080, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+                                                                      {0x7d, 0x500, 0x6c086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
 
-    // trophy
-    {0x62, 0x500, 0x808080, 0, {0xf368, 0x99f, 0x232}, 0}};
-s16 ah_pausePageDir CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePageTimer CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePagePrev CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePageCurr CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePageDir_dup CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-struct PauseObject *ah_ptrPauseObject CTR_PSX_MATCH_SECTION(".data.ah_ptrPauseObject") = NULL;
-struct PauseObject ah_pauseObject CTR_PSX_MATCH_SECTION(".data.ah_pauseObject") = {0};
+                                                                      // trophy
+                                                                      {0x62, 0x500, 0x808080, 0, {0xf368, 0x99f, 0x232}, 0}};
+s16 ah_pausePageDir;
+s16 ah_pausePageTimer;
+s16 ah_pausePagePrev;
+s16 ah_pausePageCurr;
+s16 ah_pausePageDir_dup;
+struct PauseObject *ah_ptrPauseObject;
+struct PauseObject ah_pauseObject;
 
 #include "AH_UI.h"
 

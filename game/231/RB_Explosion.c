@@ -1,9 +1,9 @@
 #include <common.h>
 
-char rb_nameShatter[28] CTR_PSX_MATCH_SECTION(".RB_names.shatter") = "shatter1";
-char rb_nameExplosion[28] CTR_PSX_MATCH_SECTION(".RB_names.explosion") = "explosion1";
+char rb_nameShatter[28] = "shatter1";
+char rb_nameExplosion[28] = "explosion1";
 
-static struct ParticleEmitter emSet_PotionShatter[9] CTR_PSX_MATCH_SECTION(".data.emSet_PotionShatter") = {
+static struct ParticleEmitter emSet_PotionShatter[9] = {
     {.flags = 1, .initOffset = 0xc, .InitTypes = {.FuncInit = {.particle_colorFlags = 0xa1, .particle_lifespan = 20}}},
     {.flags = 1, .initOffset = 0, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}}},
     {.flags = 1, .initOffset = 2, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}}},

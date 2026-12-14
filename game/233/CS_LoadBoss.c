@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct Model *cs_bossModels[2] CTR_PSX_MATCH_SECTION(".data.cs_bossModels") = {0};
+struct Model *cs_bossModels[2];
 
 void CS_LoadBossCallback(struct LoadQueueSlot *lqs)
 {

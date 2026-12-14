@@ -1,7 +1,7 @@
 #include <common.h>
 
-char rb_nameBlowup[24] CTR_PSX_MATCH_SECTION(".RB_names.blowup") = "blowup";
-char rb_nameShockwave[28] CTR_PSX_MATCH_SECTION(".RB_names.shockwave") = "shockwave1";
+char rb_nameBlowup[24] = "blowup";
+char rb_nameShockwave[28] = "shockwave1";
 #include "RB_Effect.h"
 
 struct Blowup

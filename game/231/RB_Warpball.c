@@ -1,11 +1,11 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
-static u16 rb_warpballParticleHeight[11] CTR_PSX_MATCH_SECTION(".data.rb_warpballParticleHeight") = {0, 27, 59, 92, 126, 160, 189, 216, 237, 251, 255};
-static s16 rb_warpballFadeScale[6][3] CTR_PSX_MATCH_SECTION(".data.rb_warpballFadeScale") = {
+static u16 rb_warpballParticleHeight[11] = {0, 27, 59, 92, 126, 160, 189, 216, 237, 251, 255};
+static s16 rb_warpballFadeScale[6][3] = {
     {4505, 5120, 4096}, {5226, 8192, 4096}, {5600, 5501, 4096}, {5272, 3183, 4096}, {4242, 1411, 3337}, {2878, 437, 1668},
 };
-static s32 rb_warpballFadeY[6] CTR_PSX_MATCH_SECTION(".data.rb_warpballFadeY") = {-64, -256, -87, 57, 167, 228};
+static s32 rb_warpballFadeY[6] = {-64, -256, -87, 57, 167, 228};
 
 void RB_Warpball_FadeAway(struct Thread *t)
 {

@@ -1,68 +1,56 @@
 #include <common.h>
 
-struct TransitionMeta mm_battleTransitions[11] CTR_PSX_MATCH_SECTION(".data.mm_battleTransitions") = {
-    {400, 0, 5, 0, 0}, {-200, 0, 5, 0, 0}, {400, 0, 4, 0, 0}, {-200, 0, 4, 0, 0}, {400, 0, 3, 0, 0}, {-200, 0, 3, 0, 0},
-    {400, 0, 2, 0, 0}, {-200, 0, 2, 0, 0}, {400, 0, 0, 0, 0}, {0, -100, 0, 0, 0}, {0, 0, -1, 0, 0}};
-static struct MenuRow mm_rowsBattleType[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleType") = {
-    {0x92, 0, 1, 0, 0}, {0x93, 0, 2, 1, 1}, {0x94, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuBattleType CTR_PSX_MATCH_SECTION(".data.mm_menuBattleType") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+struct TransitionMeta mm_battleTransitions[11] = {{400, 0, 5, 0, 0}, {-200, 0, 5, 0, 0}, {400, 0, 4, 0, 0}, {-200, 0, 4, 0, 0},
+                                                  {400, 0, 3, 0, 0}, {-200, 0, 3, 0, 0}, {400, 0, 2, 0, 0}, {-200, 0, 2, 0, 0},
+                                                  {400, 0, 0, 0, 0}, {0, -100, 0, 0, 0}, {0, 0, -1, 0, 0}};
+static struct MenuRow mm_rowsBattleType[4] = {{0x92, 0, 1, 0, 0}, {0x93, 0, 2, 1, 1}, {0x94, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleType = {.stringIndexTitle = RECTMENU_STRING_NONE,
 
-                                                                                      .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
-                                                                                      .rows = &mm_rowsBattleType[0],
-                                                                                      .funcPtr = MM_Battle_CloseSubMenu};
-static struct MenuRow mm_rowsBattleLengthLifeTime[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthLifeTime") = {
-    {0xA4, 0, 1, 0, 0}, {0xA5, 0, 2, 1, 1}, {0xA6, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuBattleLengthLifeTime CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthLifeTime") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                     .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
+                                     .rows = &mm_rowsBattleType[0],
+                                     .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthLifeTime[4] = {{0xA4, 0, 1, 0, 0}, {0xA5, 0, 2, 1, 1}, {0xA6, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthLifeTime = {.stringIndexTitle = RECTMENU_STRING_NONE,
 
-                                                                                                          .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
-                                                                                                                   USE_SMALL_FONT,
-                                                                                                          .rows = &mm_rowsBattleLengthLifeTime[0],
-                                                                                                          .funcPtr = MM_Battle_CloseSubMenu};
-static struct MenuRow mm_rowsBattleLengthTimeTime[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthTimeTime") = {
-    {0xA7, 0, 1, 0, 0}, {0xA8, 0, 2, 1, 1}, {0xA9, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuBattleLengthTimeTime CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthTimeTime") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                               .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
+                                               .rows = &mm_rowsBattleLengthLifeTime[0],
+                                               .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthTimeTime[4] = {{0xA7, 0, 1, 0, 0}, {0xA8, 0, 2, 1, 1}, {0xA9, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthTimeTime = {.stringIndexTitle = RECTMENU_STRING_NONE,
 
-                                                                                                          .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
-                                                                                                                   USE_SMALL_FONT,
-                                                                                                          .rows = &mm_rowsBattleLengthTimeTime[0],
-                                                                                                          .funcPtr = MM_Battle_CloseSubMenu};
-static struct MenuRow mm_rowsBattleLengthPoints[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthPoints") = {
-    {0xA1, 0, 1, 0, 0}, {0xA2, 0, 2, 1, 1}, {0xA3, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuBattleLengthPoints CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthPoints") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                               .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
+                                               .rows = &mm_rowsBattleLengthTimeTime[0],
+                                               .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthPoints[4] = {{0xA1, 0, 1, 0, 0}, {0xA2, 0, 2, 1, 1}, {0xA3, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthPoints = {.stringIndexTitle = RECTMENU_STRING_NONE,
 
-                                                                                                      .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
-                                                                                                               USE_SMALL_FONT,
-                                                                                                      .rows = &mm_rowsBattleLengthPoints[0],
-                                                                                                      .funcPtr = MM_Battle_CloseSubMenu};
-static struct MenuRow mm_rowsBattleLengthLifeLife[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthLifeLife") = {
-    {0x9e, 0, 1, 0, 0}, {0x9f, 0, 2, 1, 1}, {0xA0, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuBattleLengthLifeLife CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthLifeLife") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                             .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
+                                             .rows = &mm_rowsBattleLengthPoints[0],
+                                             .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthLifeLife[4] = {{0x9e, 0, 1, 0, 0}, {0x9f, 0, 2, 1, 1}, {0xA0, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthLifeLife = {.stringIndexTitle = RECTMENU_STRING_NONE,
 
-                                                                                                          .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
-                                                                                                                   USE_SMALL_FONT,
-                                                                                                          .rows = &mm_rowsBattleLengthLifeLife[0],
-                                                                                                          .funcPtr = MM_Battle_CloseSubMenu};
-static struct MenuRow mm_rowsBattleStartGame[2] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleStartGame") = {{0xAE, 0, 0, 0, 0},
-                                                                                                         {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuBattleStartGame CTR_PSX_MATCH_SECTION(".data.mm_menuBattleStartGame") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                               .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
+                                               .rows = &mm_rowsBattleLengthLifeLife[0],
+                                               .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleStartGame[2] = {{0xAE, 0, 0, 0, 0}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleStartGame = {.stringIndexTitle = RECTMENU_STRING_NONE,
 
-                                                                                                .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
-                                                                                                         USE_SMALL_FONT,
-                                                                                                .rows = &mm_rowsBattleStartGame[0],
-                                                                                                .funcPtr = MM_Battle_CloseSubMenu};
-static struct RectMenu *mm_battleMenuArray[5] CTR_PSX_MATCH_SECTION(".data.mm_battleMenuArray") = {
-    &mm_menuBattleType, &mm_menuBattleLengthTimeTime, &mm_menuBattleLengthPoints, &mm_menuBattleLengthLifeLife, &mm_menuBattleLengthLifeTime};
-struct BattleWeaponMenuItem mm_battleWeaponItems[11] CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponItems") = {
-    {0x1, 0x2, 0},  {0x2, 0x6, 0},   {0x4, 0x7, 0},    {0x8, 0x8, 0},     {0x10, 0x9, 0},   {0x40, 0xB, 0},
-    {0x80, 0xC, 0}, {0x400, 0xF, 0}, {0x800, 0x10, 0}, {0x1000, 0x11, 0}, {0x2000, 0x12, 0}};
-static u32 mm_battleTypeModeFlags[3] CTR_PSX_MATCH_SECTION(".data.mm_battleTypeModeFlags") = {POINT_LIMIT, TIME_LIMIT, LIFE_LIMIT};
-static u8 mm_battleTimeLimitMinutes[4] CTR_PSX_MATCH_SECTION(".data.mm_battleTimeLimitMinutes") = {3, 6, 9, 0};
-static s8 mm_battleLifeTimeLimitMinutes[4] CTR_PSX_MATCH_SECTION(".data.mm_battleLifeTimeLimitMinutes") = {3, 6, -1, 0};
-static u8 mm_battleLifeLimitValues[4] CTR_PSX_MATCH_SECTION(".data.mm_battleLifeLimitValues") = {3, 6, 9, 0};
-static u8 mm_battlePointLimitValues[4] CTR_PSX_MATCH_SECTION(".data.mm_battlePointLimitValues") = {5, 10, 15, 0};
-static Color mm_battleWeaponEnabledColor CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponEnabledColor") = COLOR_CODE_PACKED_INIT(0x808080);
-static Color mm_battleWeaponDisabledColor CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponDisabledColor") = COLOR_CODE_PACKED_INIT(0x101010);
-static Color mm_battleWeaponPanelColor CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponPanelColor") = COLOR_CODE_PACKED_INIT(0x806050);
+                                          .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
+                                          .rows = &mm_rowsBattleStartGame[0],
+                                          .funcPtr = MM_Battle_CloseSubMenu};
+static struct RectMenu *mm_battleMenuArray[5] = {&mm_menuBattleType, &mm_menuBattleLengthTimeTime, &mm_menuBattleLengthPoints, &mm_menuBattleLengthLifeLife,
+                                                 &mm_menuBattleLengthLifeTime};
+struct BattleWeaponMenuItem mm_battleWeaponItems[11] = {{0x1, 0x2, 0},  {0x2, 0x6, 0},   {0x4, 0x7, 0},    {0x8, 0x8, 0},     {0x10, 0x9, 0},   {0x40, 0xB, 0},
+                                                        {0x80, 0xC, 0}, {0x400, 0xF, 0}, {0x800, 0x10, 0}, {0x1000, 0x11, 0}, {0x2000, 0x12, 0}};
+static u32 mm_battleTypeModeFlags[3] = {POINT_LIMIT, TIME_LIMIT, LIFE_LIMIT};
+static u8 mm_battleTimeLimitMinutes[4] = {3, 6, 9, 0};
+static s8 mm_battleLifeTimeLimitMinutes[4] = {3, 6, -1, 0};
+static u8 mm_battleLifeLimitValues[4] = {3, 6, 9, 0};
+static u8 mm_battlePointLimitValues[4] = {5, 10, 15, 0};
+static Color mm_battleWeaponEnabledColor = COLOR_CODE_PACKED_INIT(0x808080);
+static Color mm_battleWeaponDisabledColor = COLOR_CODE_PACKED_INIT(0x101010);
+static Color mm_battleWeaponPanelColor = COLOR_CODE_PACKED_INIT(0x806050);
 
 void MM_Battle_DrawIcon_Character(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale)
 {

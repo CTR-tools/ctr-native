@@ -1,15 +1,15 @@
 #include <common.h>
 
-struct TransitionMeta mm_cupTransitions[6] CTR_PSX_MATCH_SECTION(".data.mm_cupTransitions") = {
-    {-256, -100, 5, 0, 0}, {256, -100, 4, 0, 0}, {-256, 100, 3, 0, 0}, {256, 100, 2, 0, 0}, {0, -100, 0, 0, 0}, {0, 0, -1, 0, 0}};
-u16 mm_cupStarColors[4] CTR_PSX_MATCH_SECTION(".data.mm_cupStarColors") = {TROPY_LIGHT_BLUE, PAPU_YELLOW, SILVER, 0};
-s16 mm_cupStarWinBits[4] CTR_PSX_MATCH_SECTION(".data.mm_cupStarWinBits") = {
+struct TransitionMeta mm_cupTransitions[6] = {{-256, -100, 5, 0, 0}, {256, -100, 4, 0, 0}, {-256, 100, 3, 0, 0},
+                                              {256, 100, 2, 0, 0},   {0, -100, 0, 0, 0},   {0, 0, -1, 0, 0}};
+u16 mm_cupStarColors[4] = {TROPY_LIGHT_BLUE, PAPU_YELLOW, SILVER, 0};
+s16 mm_cupStarWinBits[4] = {
     GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT,
     GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT + GAME_PROGRESS_CUP_COUNT,
     GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT + (GAME_PROGRESS_CUP_COUNT * 2),
     0,
 };
-Color mm_cupColor CTR_PSX_MATCH_SECTION(".data.mm_cupColor") = COLOR_CODE_PACKED_INIT(0xC0C0C0);
+Color mm_cupColor = COLOR_CODE_PACKED_INIT(0xC0C0C0);
 
 // NOTE(aalhendi): Keeping this shared lookup visible at the call site lets
 // GCC reuse $v1 after storing the ordering-table argument.

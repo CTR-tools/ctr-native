@@ -1,14 +1,14 @@
 #include <common.h>
 
-int cs_boolLoadNextSwap CTR_PSX_MATCH_SECTION(".data.cs_boolLoadNextSwap") = 0;
-int cs_boolStartToSkip CTR_PSX_MATCH_SECTION(".data.cs_boolStartToSkip") = 0;
-int cs_bossCutsceneIndex CTR_PSX_MATCH_SECTION(".data.cs_bossCutsceneIndex") = -1;
-b16 cs_CutsceneManipulatesAudio CTR_PSX_MATCH_SECTION(".data.cs_CutsceneManipulatesAudio") = 0;
-int cs_isCutsceneOver CTR_PSX_MATCH_SECTION(".data.cs_isCutsceneOver") = 0;
-s16 cs_volumeBackup[3] CTR_PSX_MATCH_SECTION(".data.cs_volumeBackup") = {0};
-int cs_cutsceneState CTR_PSX_MATCH_SECTION(".data.cs_cutsceneState") = 0;
+int cs_boolLoadNextSwap;
+int cs_boolStartToSkip;
+int cs_bossCutsceneIndex = -1;
+b16 cs_CutsceneManipulatesAudio;
+int cs_isCutsceneOver;
+s16 cs_volumeBackup[3];
+int cs_cutsceneState;
 
-static char s_cs_introguy[12] CTR_PSX_MATCH_SECTION(".rodata.cs_introguy") = "introguy";
+static char s_cs_introguy[12] = "introguy";
 #include <ctr_gte_transfer.h>
 
 struct CSThreadParentFrameScratch

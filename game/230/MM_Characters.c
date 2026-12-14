@@ -1,12 +1,12 @@
 #include <common.h>
 
-const u32 mm_defaultCharacterIDWords[2] CTR_PSX_MATCH_SECTION(".rodata.mm_default_chars") = {0x03020100, 0x07060504};
-char mm_playerNum4[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "4";
-char mm_playerNum3[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "3";
-char mm_playerNum2[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "2";
-char mm_playerNum1[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "1";
+const u32 mm_defaultCharacterIDWords[2] = {0x03020100, 0x07060504};
+char mm_playerNum4[4] = "4";
+char mm_playerNum3[4] = "3";
+char mm_playerNum2[4] = "2";
+char mm_playerNum1[4] = "1";
 
-static SVec2 mm_characterSelectWindowPos[0xD] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowPos") = {
+static SVec2 mm_characterSelectWindowPos[0xD] = {
     // 1P full menu
     {.x = 0x7F, .y = 0xA},
 
@@ -32,7 +32,7 @@ static SVec2 mm_characterSelectWindowPos[0xD] CTR_PSX_MATCH_SECTION(".data.mm_ch
     {.x = 0x15, .y = 0x95},
     {.x = 0x13F, .y = 0x95},
 };
-static SVec2 *mm_characterSelectWindowPosByLayout[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowPosByLayout") = {
+static SVec2 *mm_characterSelectWindowPosByLayout[6] = {
     // full menus, 1p2p3p4p
     &mm_characterSelectWindowPos[0],
     &mm_characterSelectWindowPos[2],
@@ -43,186 +43,182 @@ static SVec2 *mm_characterSelectWindowPosByLayout[6] CTR_PSX_MATCH_SECTION(".dat
     &mm_characterSelectWindowPos[1],
     &mm_characterSelectWindowPos[4],
 };
-static s16 mm_characterSelectLayoutWindowW[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutWindowW") = {0xF6, 0xD6, 0xA0, 0xA0, 0x15A, 0xD6};
-static s16 mm_characterSelectLayoutWindowH[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutWindowH") = {0x50, 0x50, 0x40, 0x40, 0x5C, 0x5C};
-static s16 mm_characterSelectLayoutDriverPosZ[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutDriverPosZ") = {0xC8, 0xC8, 0xFa, 0xFa, 0xAA, 0xAA};
-static s16 mm_characterSelectLayoutDriverPosY[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutDriverPosY") = {0x28, 0x28, 0x28, 0x28, 0x28, 0x28};
-static s16 mm_characterSelectLayoutTextY[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutTextY") = {0x46, 0x46, 0x36, 0x36, 0x52, 0x52};
-static struct CharacterSelectMeta mm_characterSelectMeta1P2PLimited[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta1P2PLimited") = {
-    // Crash
-    {0x80, 0x80, {0, 4, 8, 1}, 0, 0xFFFF},
-    // Cortex
-    {0xC0, 0x80, {1, 5, 0, 2}, 1, 0xFFFF},
-    // Tiny
-    {0x100, 0x80, {2, 6, 1, 3}, 2, 0xFFFF},
-    // Coco
-    {0x140, 0x80, {3, 7, 2, 9}, 3, 0xFFFF},
-    // N. Gin
-    {0x80, 0xA7, {0, 12, 10, 5}, 4, 0xFFFF},
-    // Dingo
-    {0xC0, 0xA7, {1, 13, 4, 6}, 5, 0xFFFF},
-    // Polar
-    {0x100, 0xA7, {2, 14, 5, 7}, 6, 0xFFFF},
-    // Pura
-    {0x140, 0xA7, {3, 14, 6, 11}, 7, 0xFFFF},
-    // N. Tropy
-    {0x40, 0x80, {8, 10, 8, 0}, 12, 0x5},
-    // Pinstripe
-    {0x180, 0x80, {9, 11, 3, 9}, 8, 0xA},
-    // Roo
-    {0x40, 0xA7, {8, 10, 10, 4}, 10, 0x7},
-    // Papu
-    {0x180, 0xA7, {9, 11, 7, 11}, 9, 0x8},
-    // Komodo Joe
-    {0xA0, 0xCE, {4, 12, 12, 13}, 11, 0x9},
-    // Penta
-    {0xE0, 0xCE, {5, 13, 12, 14}, 13, 0x6},
-    // Fake Crash
-    {0x120, 0xCE, {6, 14, 13, 14}, 14, 0xB}};
-static struct CharacterSelectMeta mm_characterSelectMeta1P2P[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta1P2P") = {
-    // Crash
-    {0x80, 0x60, {0, 4, 8, 1}, 0, 0xFFFF},
-    // Cortex
-    {0xC0, 0x60, {1, 5, 0, 2}, 1, 0xFFFF},
-    // Tiny
-    {0x100, 0x60, {2, 6, 1, 3}, 2, 0xFFFF},
-    // Coco
-    {0x140, 0x60, {3, 7, 2, 9}, 3, 0xFFFF},
-    // N. Gin
-    {0x80, 0x87, {0, 12, 10, 5}, 4, 0xFFFF},
-    // Dingo
-    {0xC0, 0x87, {1, 13, 4, 6}, 5, 0xFFFF},
-    // Polar
-    {0x100, 0x87, {2, 14, 5, 7}, 6, 0xFFFF},
-    // Pura
-    {0x140, 0x87, {3, 14, 6, 11}, 7, 0xFFFF},
-    // N. Tropy
-    {0x40, 0x60, {8, 10, 8, 0}, 12, 0x5},
-    // Pinstripe
-    {0x180, 0x60, {9, 11, 3, 9}, 8, 0xA},
-    // Roo
-    {0x40, 0x87, {8, 10, 10, 4}, 10, 0x7},
-    // Papu
-    {0x180, 0x87, {9, 11, 7, 11}, 9, 0x8},
-    // Komodo Joe
-    {0xA0, 0xAE, {4, 12, 12, 13}, 11, 0x9},
-    // Penta
-    {0xE0, 0xAE, {5, 13, 12, 14}, 13, 0x6},
-    // Fake Crash
-    {0x120, 0xAE, {6, 14, 13, 14}, 14, 0xB}};
-static struct CharacterSelectMeta mm_characterSelectMeta3P[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta3P") = {
-    // Crash
-    {0x20, 0x47, {12, 4, 0, 1}, 0, 0xFFFF},
-    // Cortex
-    {0x60, 0x47, {13, 5, 0, 2}, 1, 0xFFFF},
-    // Tiny
-    {0xA0, 0x47, {14, 6, 1, 3}, 2, 0xFFFF},
-    // Coco
-    {0xE0, 0x47, {14, 7, 2, 3}, 3, 0xFFFF},
-    // N. Gin
-    {0x20, 0x6E, {0, 8, 4, 5}, 4, 0xFFFF},
-    // Dingo
-    {0x60, 0x6E, {1, 9, 4, 6}, 5, 0xFFFF},
-    // Polar
-    {0xA0, 0x6E, {2, 10, 5, 7}, 6, 0xFFFF},
-    // Pura
-    {0xE0, 0x6E, {3, 11, 6, 7}, 7, 0xFFFF},
-    // N. Tropy
-    {0x20, 0x95, {4, 8, 8, 9}, 12, 0x5},
-    // Pinstripe
-    {0x60, 0x95, {5, 9, 8, 10}, 8, 0xA},
-    // Roo
-    {0xA0, 0x95, {6, 10, 9, 11}, 10, 0x7},
-    // Papu
-    {0xE0, 0x95, {7, 11, 10, 11}, 9, 0x8},
-    // Komodo Joe
-    {0x40, 0x20, {12, 1, 12, 13}, 11, 0x9},
-    // Penta
-    {0x80, 0x20, {13, 2, 12, 14}, 13, 0x6},
-    // Fake Crash
-    {0xC0, 0x20, {14, 3, 13, 14}, 14, 0xB}};
-static struct CharacterSelectMeta mm_characterSelectMeta4P[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta4P") = {
-    // Crash
-    {0x80, 0x47, {0, 4, 10, 1}, 0, 0xFFFF},
-    // Cortex
-    {0xC0, 0x47, {14, 5, 0, 2}, 1, 0xFFFF},
-    // Tiny
-    {0x100, 0x47, {14, 6, 1, 3}, 2, 0xFFFF},
-    // Coco
-    {0x140, 0x47, {3, 7, 2, 11}, 3, 0xFFFF},
-    // N. Gin
-    {0x80, 0x6E, {0, 4, 12, 5}, 4, 0xFFFF},
-    // Dingo
-    {0xC0, 0x6E, {1, 8, 4, 6}, 5, 0xFFFF},
-    // Polar
-    {0x100, 0x6E, {2, 9, 5, 7}, 6, 0xFFFF},
-    // Pura
-    {0x140, 0x6E, {3, 7, 6, 13}, 7, 0xFFFF},
-    // N. Tropy
-    {0xC0, 0x95, {5, 8, 8, 9}, 12, 0x5},
-    // Fake Crash
-    {0x100, 0x95, {6, 9, 8, 9}, 14, 0xB},
-    // Roo
-    {0x40, 0x47, {10, 12, 10, 0}, 10, 0x7},
-    // Papu
-    {0x180, 0x47, {11, 13, 3, 11}, 9, 0x8},
-    // Komodo Joe
-    {0x40, 0x6E, {10, 12, 12, 4}, 11, 0x9},
-    // Pinstripe
-    {0x180, 0x6E, {11, 13, 7, 13}, 8, 0xA},
-    // Penta
-    {0xE0, 0x20, {14, 1, 14, 14}, 13, 0x6}};
-static struct CharacterSelectMeta *mm_characterSelectMetaByLayout[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMetaByLayout") = {
-    &mm_characterSelectMeta1P2P[0], &mm_characterSelectMeta1P2P[0],        &mm_characterSelectMeta3P[0],
-    &mm_characterSelectMeta4P[0],   &mm_characterSelectMeta1P2PLimited[0], &mm_characterSelectMeta1P2PLimited[0]};
-s16 mm_characterMenuID[0x10] CTR_PSX_MATCH_SECTION(".data.mm_characterMenuID") = {
+static s16 mm_characterSelectLayoutWindowW[6] = {0xF6, 0xD6, 0xA0, 0xA0, 0x15A, 0xD6};
+static s16 mm_characterSelectLayoutWindowH[6] = {0x50, 0x50, 0x40, 0x40, 0x5C, 0x5C};
+static s16 mm_characterSelectLayoutDriverPosZ[6] = {0xC8, 0xC8, 0xFa, 0xFa, 0xAA, 0xAA};
+static s16 mm_characterSelectLayoutDriverPosY[6] = {0x28, 0x28, 0x28, 0x28, 0x28, 0x28};
+static s16 mm_characterSelectLayoutTextY[6] = {0x46, 0x46, 0x36, 0x36, 0x52, 0x52};
+static struct CharacterSelectMeta mm_characterSelectMeta1P2PLimited[0xF] = {// Crash
+                                                                            {0x80, 0x80, {0, 4, 8, 1}, 0, 0xFFFF},
+                                                                            // Cortex
+                                                                            {0xC0, 0x80, {1, 5, 0, 2}, 1, 0xFFFF},
+                                                                            // Tiny
+                                                                            {0x100, 0x80, {2, 6, 1, 3}, 2, 0xFFFF},
+                                                                            // Coco
+                                                                            {0x140, 0x80, {3, 7, 2, 9}, 3, 0xFFFF},
+                                                                            // N. Gin
+                                                                            {0x80, 0xA7, {0, 12, 10, 5}, 4, 0xFFFF},
+                                                                            // Dingo
+                                                                            {0xC0, 0xA7, {1, 13, 4, 6}, 5, 0xFFFF},
+                                                                            // Polar
+                                                                            {0x100, 0xA7, {2, 14, 5, 7}, 6, 0xFFFF},
+                                                                            // Pura
+                                                                            {0x140, 0xA7, {3, 14, 6, 11}, 7, 0xFFFF},
+                                                                            // N. Tropy
+                                                                            {0x40, 0x80, {8, 10, 8, 0}, 12, 0x5},
+                                                                            // Pinstripe
+                                                                            {0x180, 0x80, {9, 11, 3, 9}, 8, 0xA},
+                                                                            // Roo
+                                                                            {0x40, 0xA7, {8, 10, 10, 4}, 10, 0x7},
+                                                                            // Papu
+                                                                            {0x180, 0xA7, {9, 11, 7, 11}, 9, 0x8},
+                                                                            // Komodo Joe
+                                                                            {0xA0, 0xCE, {4, 12, 12, 13}, 11, 0x9},
+                                                                            // Penta
+                                                                            {0xE0, 0xCE, {5, 13, 12, 14}, 13, 0x6},
+                                                                            // Fake Crash
+                                                                            {0x120, 0xCE, {6, 14, 13, 14}, 14, 0xB}};
+static struct CharacterSelectMeta mm_characterSelectMeta1P2P[0xF] = {// Crash
+                                                                     {0x80, 0x60, {0, 4, 8, 1}, 0, 0xFFFF},
+                                                                     // Cortex
+                                                                     {0xC0, 0x60, {1, 5, 0, 2}, 1, 0xFFFF},
+                                                                     // Tiny
+                                                                     {0x100, 0x60, {2, 6, 1, 3}, 2, 0xFFFF},
+                                                                     // Coco
+                                                                     {0x140, 0x60, {3, 7, 2, 9}, 3, 0xFFFF},
+                                                                     // N. Gin
+                                                                     {0x80, 0x87, {0, 12, 10, 5}, 4, 0xFFFF},
+                                                                     // Dingo
+                                                                     {0xC0, 0x87, {1, 13, 4, 6}, 5, 0xFFFF},
+                                                                     // Polar
+                                                                     {0x100, 0x87, {2, 14, 5, 7}, 6, 0xFFFF},
+                                                                     // Pura
+                                                                     {0x140, 0x87, {3, 14, 6, 11}, 7, 0xFFFF},
+                                                                     // N. Tropy
+                                                                     {0x40, 0x60, {8, 10, 8, 0}, 12, 0x5},
+                                                                     // Pinstripe
+                                                                     {0x180, 0x60, {9, 11, 3, 9}, 8, 0xA},
+                                                                     // Roo
+                                                                     {0x40, 0x87, {8, 10, 10, 4}, 10, 0x7},
+                                                                     // Papu
+                                                                     {0x180, 0x87, {9, 11, 7, 11}, 9, 0x8},
+                                                                     // Komodo Joe
+                                                                     {0xA0, 0xAE, {4, 12, 12, 13}, 11, 0x9},
+                                                                     // Penta
+                                                                     {0xE0, 0xAE, {5, 13, 12, 14}, 13, 0x6},
+                                                                     // Fake Crash
+                                                                     {0x120, 0xAE, {6, 14, 13, 14}, 14, 0xB}};
+static struct CharacterSelectMeta mm_characterSelectMeta3P[0xF] = {// Crash
+                                                                   {0x20, 0x47, {12, 4, 0, 1}, 0, 0xFFFF},
+                                                                   // Cortex
+                                                                   {0x60, 0x47, {13, 5, 0, 2}, 1, 0xFFFF},
+                                                                   // Tiny
+                                                                   {0xA0, 0x47, {14, 6, 1, 3}, 2, 0xFFFF},
+                                                                   // Coco
+                                                                   {0xE0, 0x47, {14, 7, 2, 3}, 3, 0xFFFF},
+                                                                   // N. Gin
+                                                                   {0x20, 0x6E, {0, 8, 4, 5}, 4, 0xFFFF},
+                                                                   // Dingo
+                                                                   {0x60, 0x6E, {1, 9, 4, 6}, 5, 0xFFFF},
+                                                                   // Polar
+                                                                   {0xA0, 0x6E, {2, 10, 5, 7}, 6, 0xFFFF},
+                                                                   // Pura
+                                                                   {0xE0, 0x6E, {3, 11, 6, 7}, 7, 0xFFFF},
+                                                                   // N. Tropy
+                                                                   {0x20, 0x95, {4, 8, 8, 9}, 12, 0x5},
+                                                                   // Pinstripe
+                                                                   {0x60, 0x95, {5, 9, 8, 10}, 8, 0xA},
+                                                                   // Roo
+                                                                   {0xA0, 0x95, {6, 10, 9, 11}, 10, 0x7},
+                                                                   // Papu
+                                                                   {0xE0, 0x95, {7, 11, 10, 11}, 9, 0x8},
+                                                                   // Komodo Joe
+                                                                   {0x40, 0x20, {12, 1, 12, 13}, 11, 0x9},
+                                                                   // Penta
+                                                                   {0x80, 0x20, {13, 2, 12, 14}, 13, 0x6},
+                                                                   // Fake Crash
+                                                                   {0xC0, 0x20, {14, 3, 13, 14}, 14, 0xB}};
+static struct CharacterSelectMeta mm_characterSelectMeta4P[0xF] = {// Crash
+                                                                   {0x80, 0x47, {0, 4, 10, 1}, 0, 0xFFFF},
+                                                                   // Cortex
+                                                                   {0xC0, 0x47, {14, 5, 0, 2}, 1, 0xFFFF},
+                                                                   // Tiny
+                                                                   {0x100, 0x47, {14, 6, 1, 3}, 2, 0xFFFF},
+                                                                   // Coco
+                                                                   {0x140, 0x47, {3, 7, 2, 11}, 3, 0xFFFF},
+                                                                   // N. Gin
+                                                                   {0x80, 0x6E, {0, 4, 12, 5}, 4, 0xFFFF},
+                                                                   // Dingo
+                                                                   {0xC0, 0x6E, {1, 8, 4, 6}, 5, 0xFFFF},
+                                                                   // Polar
+                                                                   {0x100, 0x6E, {2, 9, 5, 7}, 6, 0xFFFF},
+                                                                   // Pura
+                                                                   {0x140, 0x6E, {3, 7, 6, 13}, 7, 0xFFFF},
+                                                                   // N. Tropy
+                                                                   {0xC0, 0x95, {5, 8, 8, 9}, 12, 0x5},
+                                                                   // Fake Crash
+                                                                   {0x100, 0x95, {6, 9, 8, 9}, 14, 0xB},
+                                                                   // Roo
+                                                                   {0x40, 0x47, {10, 12, 10, 0}, 10, 0x7},
+                                                                   // Papu
+                                                                   {0x180, 0x47, {11, 13, 3, 11}, 9, 0x8},
+                                                                   // Komodo Joe
+                                                                   {0x40, 0x6E, {10, 12, 12, 4}, 11, 0x9},
+                                                                   // Pinstripe
+                                                                   {0x180, 0x6E, {11, 13, 7, 13}, 8, 0xA},
+                                                                   // Penta
+                                                                   {0xE0, 0x20, {14, 1, 14, 14}, 13, 0x6}};
+static struct CharacterSelectMeta *mm_characterSelectMetaByLayout[6] = {&mm_characterSelectMeta1P2P[0],        &mm_characterSelectMeta1P2P[0],
+                                                                        &mm_characterSelectMeta3P[0],          &mm_characterSelectMeta4P[0],
+                                                                        &mm_characterSelectMeta1P2PLimited[0], &mm_characterSelectMeta1P2PLimited[0]};
+s16 mm_characterMenuID[0x10] = {
     -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
-struct TransitionMeta mm_characterSelectTransition1P2P[0x15] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransition1P2P") = {
+struct TransitionMeta mm_characterSelectTransition1P2P[0x15] = {
     {0, 0xC8, 6, 0, 0}, {0, 0xC8, 5, 0, 0}, {0, 0xC8, 4, 0, 0}, {0, 0xC8, 3, 0, 0}, {0, 0xC8, 5, 0, 0}, {0, 0xC8, 4, 0, 0}, {0, 0xC8, 3, 0, 0},
     {0, 0xC8, 2, 0, 0}, {0, 0xC8, 7, 0, 0}, {0, 0xC8, 1, 0, 0}, {0, 0xC8, 6, 0, 0}, {0, 0xC8, 0, 0, 0}, {0, 0xC8, 4, 0, 0}, {0, 0xC8, 3, 0, 0},
     {0, 0xC8, 2, 0, 0}, {-512, 0, 0, 0, 0}, {512, 0, 3, 0, 0},  {512, 0, 1, 0, 0},  {512, 0, 7, 0, 0},  {512, 0, 5, 0, 0},  {0, 0, -1, 0, 0},
 };
-struct TransitionMeta mm_characterSelectTransition3P[0x15] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransition3P") = {
+struct TransitionMeta mm_characterSelectTransition3P[0x15] = {
     {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0}, {-512, 0, 5, 0, 0}, {-512, 0, 1, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0},
     {-512, 0, 4, 0, 0}, {-512, 0, 0, 0, 0}, {-512, 0, 1, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0},
     {-512, 0, 4, 0, 0}, {-512, 0, 0, 0, 0}, {512, 0, 5, 0, 0},  {512, 0, 3, 0, 0},  {512, 0, 1, 0, 0},  {512, 0, 5, 0, 0},  {0, 0, -1, 0, 0},
 };
-struct TransitionMeta mm_characterSelectTransition4P[0x15] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransition4P") = {
+struct TransitionMeta mm_characterSelectTransition4P[0x15] = {
     {-512, 0, 1, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0},
     {-512, 0, 5, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0}, {-512, 0, 0, 0, 0}, {-512, 0, 5, 0, 0}, {-512, 0, 1, 0, 0}, {-512, 0, 6, 0, 0},
     {-512, 0, 2, 0, 0}, {-512, 0, 0, 0, 0}, {512, 0, 3, 0, 0},  {512, 0, 1, 0, 0},  {512, 0, 7, 0, 0},  {512, 0, 5, 0, 0},  {0, 0, -1, 0, 0},
 };
-static struct TransitionMeta *mm_characterSelectTransitionByPlayerCount[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionByPlayerCount") = {
-    &mm_characterSelectTransition1P2P[0], &mm_characterSelectTransition1P2P[0], &mm_characterSelectTransition3P[0], &mm_characterSelectTransition4P[0]};
-SVec3 mm_characterSelectDriverPos CTR_PSX_MATCH_SECTION(".data.mm_characterSelectDriverPos") = {0, 0x28, 0xFA};
-SVec3 mm_characterSelectDriverRot CTR_PSX_MATCH_SECTION(".data.mm_char_driver_rot") = {0x800, 0, 0};
-static s16 mm_characterSelectMoveFrames CTR_PSX_MATCH_SECTION(".data.mm_char_driver_rot") = 4;
-static s16 mm_characterSelectSlideDistance CTR_PSX_MATCH_SECTION(".data.mm_characterSelectSlideDistance") = 0x8C;
-static char *mm_playerNumberStrings[4] CTR_PSX_MATCH_SECTION(".data.mm_playerNumberStrings") = {mm_playerNum1, mm_playerNum2, mm_playerNum3, mm_playerNum4};
-u8 mm_characterSelectFallback1[CHARACTER_SELECT_DIRECTION_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectFallback1") = {2, 2, 1, 1};
-u8 mm_characterSelectFallback2[CHARACTER_SELECT_DIRECTION_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectFallback2") = {3, 3, 0, 0};
-static Color mm_characterSelectOutlineColor CTR_PSX_MATCH_SECTION(".data.mm_characterSelectOutlineColor") = COLOR_CODE_PACKED_INIT(0);
-static Color mm_characterSelectNeutralColor CTR_PSX_MATCH_SECTION(".data.mm_characterSelectNeutralColor") = COLOR_CODE_PACKED_INIT(0x808080);
-static Color mm_characterSelectChosenColor CTR_PSX_MATCH_SECTION(".data.mm_characterSelectChosenColor") = COLOR_CODE_PACKED_INIT(0);
-static char mm_characterSelectBlueRectColors[0x18] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectBlueRectColors") = {
-    0x1b, 0x6a, 0xcb, 0x00, 0x9b, 0xd2, 0xf2, 0x40, 0xb7, 0xe1, 0xed, 0x43, 0x65, 0x4b, 0x03, 0x46, 0xa6, 0x83, 0x23, 0x50, 0xdf, 0xc8, 0x95, 0x64};
-s16 mm_characterSelectWindowHeight CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowHeight") = 0;
-s16 mm_characterSelectExitsForward CTR_PSX_MATCH_SECTION(".data.mm_characterSelectExitsForward") = 0;
-s16 mm_characterSelectMoveDir[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMoveDir") = {0};
-s16 mm_characterSelectDesiredIDs[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectDesiredIDs") = {0};
-s16 mm_characterSelectCurrentIDs[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectCurrentIDs") = {0};
-s16 mm_characterSelectAngle[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectAngle") = {0};
-SVec2 *mm_activeCharacterSelectWindowPos CTR_PSX_MATCH_SECTION(".data.mm_activeCharacterSelectWindowPos") = NULL;
-s16 mm_characterSelectLayoutIndex CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutIndex") = 0;
-struct CharacterSelectMeta *mm_activeCharacterSelectMeta CTR_PSX_MATCH_SECTION(".data.mm_activeCharacterSelectMeta") = NULL;
-s16 mm_characterSelectMenuState CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMenuState") = ENTERING_MENU;
-s16 mm_characterSelectMoveTimers[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMoveTimers") = {0};
-b16 mm_characterSelectRosterExpanded CTR_PSX_MATCH_SECTION(".data.mm_characterSelectRosterExpanded") = 0;
-u16 mm_characterSelectWindowWidth CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowWidth") = 0;
-s16 mm_characterSelectNameTextY CTR_PSX_MATCH_SECTION(".data.mm_characterSelectNameTextY") = 0;
-struct TransitionMeta *mm_characterSelectTransitionMeta CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionMeta") = NULL;
-s16 mm_characterSelectTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionFrame") = 0;
+static struct TransitionMeta *mm_characterSelectTransitionByPlayerCount[4] = {&mm_characterSelectTransition1P2P[0], &mm_characterSelectTransition1P2P[0],
+                                                                              &mm_characterSelectTransition3P[0], &mm_characterSelectTransition4P[0]};
+SVec3 mm_characterSelectDriverPos = {0, 0x28, 0xFA};
+SVec3 mm_characterSelectDriverRot = {0x800, 0, 0};
+static s16 mm_characterSelectMoveFrames = 4;
+static s16 mm_characterSelectSlideDistance = 0x8C;
+static char *mm_playerNumberStrings[4] = {mm_playerNum1, mm_playerNum2, mm_playerNum3, mm_playerNum4};
+u8 mm_characterSelectFallback1[CHARACTER_SELECT_DIRECTION_COUNT] = {2, 2, 1, 1};
+u8 mm_characterSelectFallback2[CHARACTER_SELECT_DIRECTION_COUNT] = {3, 3, 0, 0};
+static Color mm_characterSelectOutlineColor = COLOR_CODE_PACKED_INIT(0);
+static Color mm_characterSelectNeutralColor = COLOR_CODE_PACKED_INIT(0x808080);
+static Color mm_characterSelectChosenColor = COLOR_CODE_PACKED_INIT(0);
+static char mm_characterSelectBlueRectColors[0x18] = {0x1b, 0x6a, 0xcb, 0x00, 0x9b, 0xd2, 0xf2, 0x40, 0xb7, 0xe1, 0xed, 0x43,
+                                                      0x65, 0x4b, 0x03, 0x46, 0xa6, 0x83, 0x23, 0x50, 0xdf, 0xc8, 0x95, 0x64};
+s16 mm_characterSelectWindowHeight;
+s16 mm_characterSelectExitsForward;
+s16 mm_characterSelectMoveDir[4];
+s16 mm_characterSelectDesiredIDs[4];
+s16 mm_characterSelectCurrentIDs[4];
+s16 mm_characterSelectAngle[4];
+SVec2 *mm_activeCharacterSelectWindowPos;
+s16 mm_characterSelectLayoutIndex;
+struct CharacterSelectMeta *mm_activeCharacterSelectMeta;
+s16 mm_characterSelectMenuState = ENTERING_MENU;
+s16 mm_characterSelectMoveTimers[4];
+b16 mm_characterSelectRosterExpanded;
+u16 mm_characterSelectWindowWidth;
+s16 mm_characterSelectNameTextY;
+struct TransitionMeta *mm_characterSelectTransitionMeta;
+s16 mm_characterSelectTransitionFrame;
 
 
 enum

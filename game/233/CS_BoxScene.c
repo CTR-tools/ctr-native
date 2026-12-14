@@ -1,6 +1,6 @@
 #include <common.h>
 
-int cs_VertSplitLine CTR_PSX_MATCH_SECTION(".data.cs_VertSplitLine") = 0;
+int cs_VertSplitLine;
 
 void CS_BoxScene_InstanceSplitLines(void)
 {

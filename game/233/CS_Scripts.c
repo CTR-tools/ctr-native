@@ -589,7 +589,7 @@ enum
 // clang-format on
 
 
-struct ParticleEmitter cs_particleEmitterData[63] CTR_PSX_MATCH_SECTION(".data.cs_particleEmitterData") = {
+struct ParticleEmitter cs_particleEmitterData[63] = {
     /* 0x51a0 */ {.flags = 0x0001,
 	              .initOffset = 12,
 	              .InitTypes = {.AxisInit = {{0, 163, 12}, {0, 0, 0}}},
@@ -906,7 +906,7 @@ struct ParticleEmitter cs_particleEmitterData[63] CTR_PSX_MATCH_SECTION(".data.c
 	 .tail = {.data = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}}},
 };
 
-struct CsParticleConfig cs_particleConfigs[8] CTR_PSX_MATCH_SECTION(".data.cs_particleConfigs") = {
+struct CsParticleConfig cs_particleConfigs[8] = {
     {.emitter = (struct ParticleEmitter *)&cs_particleEmitterData[0],
 	 .meta = {.iconGroupIndex = 1, .frameOffset = 0, .count = 3, .flags = 1},
 	 .spawn = {.modelDelta = 0}},
@@ -933,14 +933,14 @@ struct CsParticleConfig cs_particleConfigs[8] CTR_PSX_MATCH_SECTION(".data.cs_pa
 	 .spawn = {.modelDelta = -2}},
 };
 
-char cs_csOpcodeMetaPrefix[0x34] CTR_PSX_MATCH_SECTION(".data.cs_csOpcodeMetaPrefix") = {
+char cs_csOpcodeMetaPrefix[0x34] = {
     /* 0x5adc */ 0xdf, 0x20, 0x00, 0x19, 0x28, 0x10, 0x10, 0x18, 0x10, 0x10, 0x10, 0x18, 0x00, 0x10, 0x10, 0x00,
     /* 0x5aec */ 0x10, 0x00, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x10, 0x10, 0x10, 0x00,
     /* 0x5afc */ 0x00, 0x10, 0x10, 0x00, 0x19, 0x00, 0x2c, 0x10, 0x00, 0x00, 0x00, 0x1e, 0x11, 0xc7, 0x00, 0x00,
     /* 0x5b0c */ 0x07, 0x00, 0x00, 0x00,
 };
 
-char cs_bossOpcodeData[0x2b4] CTR_PSX_MATCH_SECTION(".data.cs_bossOpcodeData") = {
+char cs_bossOpcodeData[0x2b4] = {
     // === OVR233_BOSS_OPCODE_PINHEAD_INDEX8_ENTRY (0x000) ===
     // BOSS_CUTSCENE_ORDER: PINSTRIPE_START
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x000),
@@ -1099,14 +1099,14 @@ char cs_bossOpcodeData[0x2b4] CTR_PSX_MATCH_SECTION(".data.cs_bossOpcodeData") =
     OVR233_CS_OP_HIDE_INSTANCE_AND_END_THREAD_AT(0x2b3),
 };
 
-char cs_script_tawnaNormal[0x28] CTR_PSX_MATCH_SECTION(".data.cs_script_tawnaNormal") = {
+char cs_script_tawnaNormal[0x28] = {
     OVR233_CS_ANIM_RANGE_AT(0x0, 0xb, 0xb, 0x0, 0x9),
     OVR233_CS_ANIM_RANGE_AT(0xd, 0x1, 0x1, 0xa, 0x94),
     OVR233_CS_ANIM_RANGE_AT(0x1a, 0x1e, 0x1e, 0x95, 0x95),
     OVR233_CS_OP_HIDE_INSTANCE_AND_END_THREAD_AT(0x27),
 };
 
-char cs_script_tawnaCredits[0x164c] CTR_PSX_MATCH_SECTION(".data.cs_script_tawnaCredits") = {
+char cs_script_tawnaCredits[0x164c] = {
     OVR233_CS_ANIM_RANGE_AT(0x0, 0xb, 0xb, 0x0, 0x9),
     OVR233_CS_ANIM_RANGE_AT(0xd, 0x1, 0x1, 0xa, 0x94),
     OVR233_CS_ANIM_RANGE_AT(0x1a, 0x1e, 0x1e, 0x95, 0x95),
@@ -1566,12 +1566,12 @@ char cs_script_tawnaCredits[0x164c] CTR_PSX_MATCH_SECTION(".data.cs_script_tawna
     OVR233_CS_GOTO_AT(0x1643, 0x73dc),
 };
 
-char cs_script_default[0x18] CTR_PSX_MATCH_SECTION(".data.cs_script_default") = {
+char cs_script_default[0x18] = {
     OVR233_CS_ANIM_RANGE_AT(0x0, 0xa, 0xa, 0x0, 0x2710),
     OVR233_CS_GOTO_AT(0xd, 0x7438),
 };
 
-char cs_script_dingofire[0x38] CTR_PSX_MATCH_SECTION(".data.cs_script_dingofire") = {
+char cs_script_dingofire[0x38] = {
     OVR233_CS_ANIM_RANGE_AT(0x0, 0x1, 0x1, 0x0, 0x2710),
     OVR233_CS_OP_HIDE_INSTANCE_AND_END_THREAD_AT(0xd),
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x10),
@@ -1581,7 +1581,7 @@ char cs_script_dingofire[0x38] CTR_PSX_MATCH_SECTION(".data.cs_script_dingofire"
     OVR233_CS_GOTO_AT(0x2d, 0x7460),
 };
 
-char *cs_danceFirstScripts[0x10] CTR_PSX_MATCH_SECTION(".data.cs_danceFirstScripts") = {
+char *cs_danceFirstScripts[0x10] = {
     (char *)(cs_script_tawnaCredits + 0x30),   (char *)(cs_script_tawnaCredits + 0x2bc),
     (char *)(cs_script_tawnaCredits + 0x338),  (char *)(cs_script_tawnaCredits + 0x424),
     (char *)(cs_script_tawnaCredits + 0x47c),  (char *)(cs_script_tawnaCredits + 0x748),
@@ -1592,7 +1592,7 @@ char *cs_danceFirstScripts[0x10] CTR_PSX_MATCH_SECTION(".data.cs_danceFirstScrip
     (char *)(cs_script_tawnaCredits + 0x1458), (char *)cs_script_default,
 };
 
-char cs_danceOtherOpcodeData[0x12d4] CTR_PSX_MATCH_SECTION(".data.cs_danceOtherOpcodeData") = {
+char cs_danceOtherOpcodeData[0x12d4] = {
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x0),
     OVR233_CS_OP_PLAY_CONTEXT_FX_AT(0x1, 0xa5),
     OVR233_CS_ANIM_RANGE_AT(0x6, 0x1, 0x1, 0x0, 0x1e),
@@ -1942,7 +1942,7 @@ char cs_danceOtherOpcodeData[0x12d4] CTR_PSX_MATCH_SECTION(".data.cs_danceOtherO
     OVR233_CS_GOTO_AT(0x12cb, 0x863c),
 };
 
-char *cs_danceOtherScripts[0x10] CTR_PSX_MATCH_SECTION(".data.cs_danceOtherScripts") = {
+char *cs_danceOtherScripts[0x10] = {
     (char *)cs_danceOtherOpcodeData,
     (char *)(cs_danceOtherOpcodeData + 0x30),
     (char *)(cs_danceOtherOpcodeData + 0xbc),
@@ -1961,7 +1961,7 @@ char *cs_danceOtherScripts[0x10] CTR_PSX_MATCH_SECTION(".data.cs_danceOtherScrip
     (char *)(cs_danceOtherOpcodeData + 0x1174),
 };
 
-char cs_introModelOpcodeData[0x3b0] CTR_PSX_MATCH_SECTION(".data.cs_introModelOpcodeData") = {
+char cs_introModelOpcodeData[0x3b0] = {
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x0),
     OVR233_CS_OP_PLAY_CONTEXT_FX_AT(0x1, 0xa5),
     OVR233_CS_ANIM_RANGE_AT(0x6, 0x1, 0x1, 0x0, 0x19),
@@ -2071,7 +2071,7 @@ char cs_introModelOpcodeData[0x3b0] CTR_PSX_MATCH_SECTION(".data.cs_introModelOp
     OVR233_CS_GOTO_AT(0x3a7, 0x8aa0),
 };
 
-char *cs_introModelScripts[0x10] CTR_PSX_MATCH_SECTION(".data.cs_introModelScripts") = {
+char *cs_introModelScripts[0x10] = {
     (char *)cs_introModelOpcodeData,
     (char *)(cs_introModelOpcodeData + 0x30),
     (char *)(cs_introModelOpcodeData + 0xb4),
@@ -2090,7 +2090,7 @@ char *cs_introModelScripts[0x10] CTR_PSX_MATCH_SECTION(".data.cs_introModelScrip
     (char *)(cs_introModelOpcodeData + 0x2c4),
 };
 
-char cs_introCutsceneOpcodeData[0x11c] CTR_PSX_MATCH_SECTION(".data.cs_introCutsceneOpcodeData") = {
+char cs_introCutsceneOpcodeData[0x11c] = {
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x0),
     OVR233_CS_OP_LOAD_LEVEL_STARS_AT(0x1),
     OVR233_CS_OP_RACEFLAG_TRANSITION2_IF_ONSCREEN_AT(0x2),
@@ -2177,13 +2177,13 @@ char cs_introCutsceneOpcodeData[0x11c] CTR_PSX_MATCH_SECTION(".data.cs_introCuts
     OVR233_CS_GOTO_AT(0x111, 0x8cd0),
 };
 
-char *cs_introCutsceneOpcodes[9] CTR_PSX_MATCH_SECTION(".data.cs_introCutsceneOpcodes") = {
+char *cs_introCutsceneOpcodes[9] = {
     (char *)cs_introCutsceneOpcodeData,          (char *)(cs_introCutsceneOpcodeData + 0x70), (char *)(cs_introCutsceneOpcodeData + 0x90),
     (char *)(cs_introCutsceneOpcodeData + 0xa4), (char *)(cs_introCutsceneOpcodeData + 0xc0), (char *)(cs_introCutsceneOpcodeData + 0xd4),
     (char *)(cs_introCutsceneOpcodeData + 0x44), (char *)(cs_introCutsceneOpcodeData + 0xf0), (char *)(cs_introCutsceneOpcodeData + 0x68),
 };
 
-char cs_introEndingOpcodeData[0x50] CTR_PSX_MATCH_SECTION(".data.cs_introEndingOpcodeData") = {
+char cs_introEndingOpcodeData[0x50] = {
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x0),
     OVR233_CS_OP_START_MUSIC_AT(0x1, 0x1, 0x0),
     OVR233_CS_ANIM_RANGE_AT(0xa, 0x44c, 0x44c, 0x0, 0x0),
@@ -2198,7 +2198,7 @@ char cs_introEndingOpcodeData[0x50] CTR_PSX_MATCH_SECTION(".data.cs_introEndingO
     OVR233_CS_OP_HIDE_INSTANCE_AND_END_THREAD_AT(0x4c),
 };
 
-char cs_creditsCutsceneOpcodeData[0x1dc] CTR_PSX_MATCH_SECTION(".data.cs_creditsCutsceneOpcodeData") = {
+char cs_creditsCutsceneOpcodeData[0x1dc] = {
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x0),
     OVR233_CS_OP_LOAD_LEVEL_STARS_AT(0x1),
     OVR233_CS_OP_CREDITS_DANCER_AT(0x2, 0x7e),
@@ -2361,7 +2361,7 @@ char cs_creditsCutsceneOpcodeData[0x1dc] CTR_PSX_MATCH_SECTION(".data.cs_credits
     OVR233_CS_OP_END_CREDITS_AT(0x1d9),
 };
 
-char *cs_creditsCutsceneOpcodes[20] CTR_PSX_MATCH_SECTION(".data.cs_creditsCutsceneOpcodes") = {
+char *cs_creditsCutsceneOpcodes[20] = {
     (char *)cs_creditsCutsceneOpcodeData,           (char *)(cs_creditsCutsceneOpcodeData + 0x18),  (char *)(cs_creditsCutsceneOpcodeData + 0x30),
     (char *)(cs_creditsCutsceneOpcodeData + 0x48),  (char *)(cs_creditsCutsceneOpcodeData + 0x60),  (char *)(cs_creditsCutsceneOpcodeData + 0x78),
     (char *)(cs_creditsCutsceneOpcodeData + 0x90),  (char *)(cs_creditsCutsceneOpcodeData + 0xa8),  (char *)(cs_creditsCutsceneOpcodeData + 0xc0),
@@ -2371,7 +2371,7 @@ char *cs_creditsCutsceneOpcodes[20] CTR_PSX_MATCH_SECTION(".data.cs_creditsCutsc
     (char *)(cs_creditsCutsceneOpcodeData + 0x1b0), (char *)(cs_creditsCutsceneOpcodeData + 0x1c8),
 };
 
-char cs_creditsOpcodeData[0x40] CTR_PSX_MATCH_SECTION(".data.cs_creditsOpcodeData") = {
+char cs_creditsOpcodeData[0x40] = {
     OVR233_CS_ANIM_RANGE_AT(0x0, 0xa, 0xa, 0x0, 0x0),
     OVR233_CS_GOTO_AT(0xd, 0x8f88),
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x18),
@@ -2384,7 +2384,7 @@ char cs_creditsOpcodeData[0x40] CTR_PSX_MATCH_SECTION(".data.cs_creditsOpcodeDat
     OVR233_CS_GOTO_AT(0x37, 0x8f88),
 };
 
-char cs_boxAndAdvCharSelectOpcodeData[0x10c4] CTR_PSX_MATCH_SECTION(".data.cs_boxAndAdvCharSelectOpcodeData") = {
+char cs_boxAndAdvCharSelectOpcodeData[0x10c4] = {
     OVR233_CS_OP_ANIM_SYNC_MARKER_AT(0x0),
     OVR233_CS_OP_ADD_INSTANCE_DEPTH_BIAS_AT(0x1, 0x0),
     OVR233_CS_ANIM_RANGE_AT(0x6, 0x1, 0x1, 0x0, 0x53),
@@ -2914,7 +2914,7 @@ char cs_boxAndAdvCharSelectOpcodeData[0x10c4] CTR_PSX_MATCH_SECTION(".data.cs_bo
     OVR233_CS_OP_HIDE_INSTANCE_AND_END_THREAD_AT(0x10c1),
 };
 
-char *cs_boxModelScripts[0x2b] CTR_PSX_MATCH_SECTION(".data.cs_boxModelScripts") = {
+char *cs_boxModelScripts[0x2b] = {
     (char *)cs_boxAndAdvCharSelectOpcodeData,
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x110),
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x134),
@@ -2960,24 +2960,24 @@ char *cs_boxModelScripts[0x2b] CTR_PSX_MATCH_SECTION(".data.cs_boxModelScripts")
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x10a4),
 };
 
-char *cs_advCharSelectSelectOpcodes[8] CTR_PSX_MATCH_SECTION(".data.cs_advCharSelectSelectOpcodes") = {
+char *cs_advCharSelectSelectOpcodes[8] = {
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x62c), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x760), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x8b8),
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x9f4), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xb74), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xd10),
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xe3c), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xecc),
 };
 
-char *cs_advCharSelectDeselectOpcodes[8] CTR_PSX_MATCH_SECTION(".data.cs_advCharSelectDeselectOpcodes") = {
+char *cs_advCharSelectDeselectOpcodes[8] = {
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x66c), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x79c), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x914),
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xa24), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xbb8), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xd3c),
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xe68), (char *)(cs_boxAndAdvCharSelectOpcodeData + 0xef8),
 };
 
-char *cs_boxAndAdvCharSelectExtraOpcodes[2] CTR_PSX_MATCH_SECTION(".data.cs_boxAndAdvCharSelectExtraOpcodes") = {
+char *cs_boxAndAdvCharSelectExtraOpcodes[2] = {
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x478),
     (char *)(cs_boxAndAdvCharSelectOpcodeData + 0x488),
 };
 
-struct CsInitMatrixEntry cs_cs_initMatrixData[190] CTR_PSX_MATCH_SECTION(".data.cs_cs_initMatrixData") = {
+struct CsInitMatrixEntry cs_cs_initMatrixData[190] = {
     /* 0xa180 */ {{0, 173, 0, 0}, {{-121, 0, -126, 0, 5324, 6963, 5324, 0, 0, 0}}, {0, 0}},
     /* 0xa1a0 */ {{-1, 155, 0, 0}, {{-121, 0, -126, 0, 5324, 6963, 5324, 0, 0, 0}}, {0, 0}},
     /* 0xa1c0 */ {{-2, 138, 0, 0}, {{-121, 0, -126, 0, 5324, 6963, 5324, 0, 0, 0}}, {0, 0}},
@@ -3170,14 +3170,14 @@ struct CsInitMatrixEntry cs_cs_initMatrixData[190] CTR_PSX_MATCH_SECTION(".data.
     /* 0xb920 */ {{174, 20, 394, 0}, {{-341, 216, 0, 0, 5324, 5324, 5324, 0, 0, 0}}, {0, 0}},
 };
 
-struct Ovr233InitMatrixTableEntry cs_cs_initMatrixTable[4] CTR_PSX_MATCH_SECTION(".data.cs_cs_initMatrixTable") = {
+struct Ovr233InitMatrixTableEntry cs_cs_initMatrixTable[4] = {
     {.data = (struct CsInitMatrixEntry *)&cs_cs_initMatrixData[0], .count = 41},
     {.data = (struct CsInitMatrixEntry *)&cs_cs_initMatrixData[41], .count = 45},
     {.data = (struct CsInitMatrixEntry *)&cs_cs_initMatrixData[86], .count = 49},
     {.data = (struct CsInitMatrixEntry *)&cs_cs_initMatrixData[135], .count = 55},
 };
 
-struct ParticleEmitter cs_unusedIntroEmitter[8] CTR_PSX_MATCH_SECTION(".data.cs_unusedIntroEmitter") = {
+struct ParticleEmitter cs_unusedIntroEmitter[8] = {
     {.flags = 0x01, .initOffset = 12, .InitTypes = {.FuncInit = {.particle_colorFlags = 0x8a3, .particle_lifespan = 15}}},
     {.flags = 0x12, .initOffset = 0, .InitTypes = {.AxisInit = {{0, 2560, 0}, {0, -5120, 0}}}},
     {.flags = 0x0f, .initOffset = 1, .InitTypes = {.AxisInit = {{32768, 1536, 400}, {76800, 0, 0}}}},
@@ -3188,13 +3188,13 @@ struct ParticleEmitter cs_unusedIntroEmitter[8] CTR_PSX_MATCH_SECTION(".data.cs_
     {0},
 };
 
-Color cs_introClearBoxColor CTR_PSX_MATCH_SECTION(".data.cs_introClearBoxColor") = {.r = 0x40, .g = 0x40, .b = 0x60};
+Color cs_introClearBoxColor = {.r = 0x40, .g = 0x40, .b = 0x60};
 
-RECT cs_introClearBoxRect CTR_PSX_MATCH_SECTION(".data.cs_introClearBoxRect") = {.x = 0, .y = 0, .w = 0x200, .h = 0xd8};
+RECT cs_introClearBoxRect = {.x = 0, .y = 0, .w = 0x200, .h = 0xd8};
 
-SVec3 cs_creditsDancerRotOffset CTR_PSX_MATCH_SECTION(".data.cs_creditsDancerRotOffset") = {0, 0xf00, 0};
+SVec3 cs_creditsDancerRotOffset = {0, 0xf00, 0};
 
-struct BossCutsceneData cs_bossCS[0xE] CTR_PSX_MATCH_SECTION(".data.cs_bossCS") = {
+struct BossCutsceneData cs_bossCS[0xE] = {
     {
         .fileIDs = {0, 458, 478},
         .modelIndex_unused = 173,

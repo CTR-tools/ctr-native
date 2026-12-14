@@ -1,11 +1,11 @@
 #include <common.h>
 
-SVec3 ah_maskOffsetPos CTR_PSX_MATCH_SECTION(".data.ah_maskOffsetPos") = {-0x14, 0, 0x50};
-SVec3 ah_maskOffsetRot CTR_PSX_MATCH_SECTION(".data.ah_maskOffsetRot") = {0x7AF, 0x258, 0x78};
-static SVec3 ah_maskHintPositions[2] CTR_PSX_MATCH_SECTION(".data.ah_maskHintPositions") = {{-0x46, 0, 0x140}, {-0x3C, 0, 0x118}};
-static SVec3 ah_maskHintRotations[2] CTR_PSX_MATCH_SECTION(".data.ah_maskHintRotations") = {{0x7af, 0x258, 0x78}, {0x800, 0x64, 0}};
-int ah_maskFrameCurr CTR_PSX_MATCH_SECTION(".data.ah_maskFrameCurr") = 0;
-static struct ParticleEmitter ah_emSet_maskSpawn[0xA] CTR_PSX_MATCH_SECTION(".data.ah_emSet_maskSpawn") = {
+SVec3 ah_maskOffsetPos = {-0x14, 0, 0x50};
+SVec3 ah_maskOffsetRot = {0x7AF, 0x258, 0x78};
+static SVec3 ah_maskHintPositions[2] = {{-0x46, 0, 0x140}, {-0x3C, 0, 0x118}};
+static SVec3 ah_maskHintRotations[2] = {{0x7af, 0x258, 0x78}, {0x800, 0x64, 0}};
+int ah_maskFrameCurr;
+static struct ParticleEmitter ah_emSet_maskSpawn[0xA] = {
     {.flags = 1, .initOffset = 12, .InitTypes = {.FuncInit = {.particle_colorFlags = 0xa1, .particle_lifespan = 20}}},
     {.flags = 0x1b,
 	 .initOffset = 0,
@@ -23,7 +23,7 @@ static struct ParticleEmitter ah_emSet_maskSpawn[0xA] CTR_PSX_MATCH_SECTION(".da
     {.flags = 5, .initOffset = 9, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
     {0},
 };
-static struct ParticleEmitter ah_emSet_maskLeave[0xA] CTR_PSX_MATCH_SECTION(".data.ah_emSet_maskLeave") = {
+static struct ParticleEmitter ah_emSet_maskLeave[0xA] = {
     {.flags = 1, .initOffset = 12, .InitTypes = {.FuncInit = {.particle_colorFlags = 0xa1, .particle_lifespan = 20}}},
     {.flags = 0x1b,
 	 .initOffset = 0,
@@ -41,17 +41,17 @@ static struct ParticleEmitter ah_emSet_maskLeave[0xA] CTR_PSX_MATCH_SECTION(".da
     {.flags = 5, .initOffset = 9, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
     {0},
 };
-static s16 ah_maskAudioTargetVolume[4] CTR_PSX_MATCH_SECTION(".data.ah_maskAudioTargetVolume") = {0x0, 0x28, 0xFF};
-static SVec3 ah_eyePos CTR_PSX_MATCH_SECTION(".data.ah_eyePos") = {0x6d, 0x84, 0x85};
-static SVec3 ah_lookAtPos CTR_PSX_MATCH_SECTION(".data.ah_lookAtPos") = {-0x2E5, -0x12D, -0xF1};
-s16 ah_maskHintID CTR_PSX_MATCH_SECTION(".data.ah_maskHintID") = 0;
-int ah_maskAngle CTR_PSX_MATCH_SECTION(".data.ah_maskAngle") = 0;
-SVec3 ah_maskCamPosStart CTR_PSX_MATCH_SECTION(".data.ah_maskCamPosStart") = {0};
-SVec3 ah_maskCamRotStart CTR_PSX_MATCH_SECTION(".data.ah_maskCamRotStart") = {0};
-s16 ah_maskWarppadDelayFrames CTR_PSX_MATCH_SECTION(".data.ah_maskWarppadDelayFrames") = 0;
-s16 ah_maskWarppadBoolInterrupt CTR_PSX_MATCH_SECTION(".data.ah_maskWarppadBoolInterrupt") = 0;
-u8 ah_audioBackup[4] CTR_PSX_MATCH_SECTION(".data.ah_audioBackup") = {0};
-s32 ah_maskSpawnFrame CTR_PSX_MATCH_SECTION(".data.ah_maskSpawnFrame") = 0;
+static s16 ah_maskAudioTargetVolume[4] = {0x0, 0x28, 0xFF};
+static SVec3 ah_eyePos = {0x6d, 0x84, 0x85};
+static SVec3 ah_lookAtPos = {-0x2E5, -0x12D, -0xF1};
+s16 ah_maskHintID;
+int ah_maskAngle;
+SVec3 ah_maskCamPosStart;
+SVec3 ah_maskCamRotStart;
+s16 ah_maskWarppadDelayFrames;
+s16 ah_maskWarppadBoolInterrupt;
+u8 ah_audioBackup[4];
+s32 ah_maskSpawnFrame;
 
 #include <ctr_gte_transfer.h>
 

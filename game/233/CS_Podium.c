@@ -1,8 +1,6 @@
 #include <common.h>
 
-int cs_podiumPrizeDropReady CTR_PSX_MATCH_SECTION(".data.cs_podiumPrizeDropReady") = 0;
-
-static const char s_cs_podium[8];
+int cs_podiumPrizeDropReady;
 
 enum PodiumDanceModelOffset
 {
@@ -147,33 +145,6 @@ void CS_Podium_Stand_ThTick(struct Thread *t)
 	{
 		t->flags |= THREAD_FLAG_DEAD;
 	}
-}
-
-void CS_Podium_Stand_Init(struct CsThreadInitData *podiumData)
-{
-	struct Instance *inst = INSTANCE_BirthWithThread(STATIC_PODIUM, (char *)s_cs_podium, SMALL, OTHER, CS_Podium_Stand_ThTick, 0, 0);
-
-	// if the instance was built
-	if (inst == NULL)
-	{
-		return;
-	}
-
-	// set funcThDestroy to remove instance from instance pool
-	inst->thread->funcThDestroy = PROC_DestroyInstance;
-
-	inst->matrix.t[0] = podiumData->podiumPos.x;
-	inst->matrix.t[1] = podiumData->podiumPos.y;
-	inst->matrix.t[2] = podiumData->podiumPos.z;
-
-	inst->depthBiasNormal += 2;
-	inst->depthBiasSecondary += 2;
-
-	podiumData->derivedRot.x = podiumData->rot.x;
-	podiumData->derivedRot.y = podiumData->rot.y;
-	podiumData->derivedRot.z = podiumData->rot.z;
-
-	ConvertRotToMatrix(&inst->matrix, SVec3Slot_AsVec3(&podiumData->derivedRot));
 }
 
 void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize)
@@ -616,7 +587,32 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	}
 }
 
-static const char s_cs_podium[8] = "podium";
+void CS_Podium_Stand_Init(struct CsThreadInitData *podiumData)
+{
+	struct Instance *inst = INSTANCE_BirthWithThread(STATIC_PODIUM, "podium", SMALL, OTHER, CS_Podium_Stand_ThTick, 0, 0);
+
+	// if the instance was built
+	if (inst == NULL)
+	{
+		return;
+	}
+
+	// set funcThDestroy to remove instance from instance pool
+	inst->thread->funcThDestroy = PROC_DestroyInstance;
+
+	inst->matrix.t[0] = podiumData->podiumPos.x;
+	inst->matrix.t[1] = podiumData->podiumPos.y;
+	inst->matrix.t[2] = podiumData->podiumPos.z;
+
+	inst->depthBiasNormal += 2;
+	inst->depthBiasSecondary += 2;
+
+	podiumData->derivedRot.x = podiumData->rot.x;
+	podiumData->derivedRot.y = podiumData->rot.y;
+	podiumData->derivedRot.z = podiumData->rot.z;
+
+	ConvertRotToMatrix(&inst->matrix, SVec3Slot_AsVec3(&podiumData->derivedRot));
+}
 
 void CS_Podium_FullScene_Init(void)
 {

@@ -1,9 +1,9 @@
 #include <common.h>
 
 #ifndef CTR_NATIVE
-static char s_mm_testStr[12] CTR_PSX_MATCH_SECTION(".rodata.mm_test_str") = "\\TEST.STR;1";
+static char s_mm_testStr[12] = "\\TEST.STR;1";
 #endif
-ScrapbookState mm_scrapbookState CTR_PSX_MATCH_SECTION(".data.mm_scrapbookState") = SCRAP_INIT;
+ScrapbookState mm_scrapbookState = SCRAP_INIT;
 
 
 void MM_Scrapbook_Init(void)

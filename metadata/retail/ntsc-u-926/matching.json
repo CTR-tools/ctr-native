@@ -1057,6 +1057,8 @@
       "compiler_flags": [
         "-O2",
         "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-common",
         "-G0",
         "-msoft-float"
       ],
@@ -1084,6 +1086,8 @@
       "compiler_flags": [
         "-O2",
         "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-common",
         "-G0",
         "-msoft-float"
       ],
@@ -1110,6 +1114,8 @@
       "compiler_flags": [
         "-O2",
         "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-common",
         "-G0",
         "-msoft-float"
       ],
@@ -1136,6 +1142,8 @@
       "compiler_flags": [
         "-O2",
         "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-common",
         "-G0",
         "-msoft-float"
       ],

@@ -2,16 +2,21 @@ OUTPUT_ARCH(mips)
 
 SECTIONS
 {
-	.overlay __overlay_load_address : SUBALIGN(4)
+	.overlay __overlay_load_address : SUBALIGN(2)
 	{
 		LONG(__overlay_id)
-		*AH_WarpPad.o(.rodata)
-		*AH_Garage.o(.rodata)
-		*AH_SaveObj.o(.rodata)
-		*AH_Door.o(.rodata)
-		*AH_Map.o(.rodata)
-		*AH_Pause.o(.rodata)
-		*AH_MaskHint.o(.rodata)
+		*AH_WarpPad.o(.rodata .rodata.*)
+		. = ALIGN(4);
+		*AH_Garage.o(.rodata .rodata.*)
+		. = ALIGN(4);
+		*AH_SaveObj.o(.rodata .rodata.*)
+		. = ALIGN(4);
+		*AH_Door.o(.rodata .rodata.*)
+		. = ALIGN(4);
+		*AH_Map.o(.rodata .rodata.*)
+		*AH_Pause.o(.rodata .rodata.*)
+		. = ALIGN(4);
+		*AH_MaskHint.o(.rodata .rodata.*)
 		*(.rodata)
 		*(.AH_WarpPad_GetSpawnPosRot)
 		*(.AH_WarpPad_AllWarppadNum)
@@ -51,15 +56,22 @@ SECTIONS
 		*(.AH_MaskHint_Update)
 		*(.AH_Sign_LInB)
 		*(.AH_*)
+		. = ALIGN(4);
 		*(.text)
 		*(.data.ah_lightDirGem)
+		. = ALIGN(4);
 		*(.data.ah_lightDirRelic)
+		. = ALIGN(4);
 		*(.data.ah_lightDirToken)
+		. = ALIGN(4);
 		*(.data.ah_rowsTokenRelic)
+		. = ALIGN(4);
 		*(.data.ah_menuTokenRelic)
-		*(.data.ah_warp_keys)
+		*(.data.ah_keysNeededByHub)
+		*(.data.ah_warpNearestLevelID)
 		*(.data.ah_battleCrystalEventTime)
 		*(.data.ah_saveObjCameraOffset)
+		. = ALIGN(4);
 		*(.data.ah_loadSavePrimOffset)
 		*(.data.ah_hubArrowPrimOffset)
 		*(.data.ah_hubItems_hub1)
@@ -80,35 +92,54 @@ SECTIONS
 		*(.data.ah_fiveArrowPos)
 		*(.data.ah_fiveArrowColors)
 		*(.data.ah_maskPos)
+		. = ALIGN(4);
 		*(.data.ah_maskRot)
-		*(.data.ah_mask_scale)
+		. = ALIGN(4);
+		*(.data.ah_maskScale)
+		*(.bss.ah_maskCooldown)
 		*(.data.ah_maskOffsetPos)
+		. = ALIGN(4);
 		*(.data.ah_maskOffsetRot)
+		. = ALIGN(4);
 		*(.data.ah_maskHintPositions)
 		*(.data.ah_maskHintRotations)
-		*(.data.ah_maskFrameCurr)
+		*(.bss.ah_maskFrameCurr)
 		*(.data.ah_emSet_maskSpawn)
 		*(.data.ah_emSet_maskLeave)
 		*(.data.ah_maskAudioTargetVolume)
 		*(.data.ah_hintMenuLngIndex)
 		*(.data.ah_eyePos)
+		. = ALIGN(4);
 		*(.data.ah_lookAtPos)
-		*(.data.ah_colorQuad)
-		*(.data.ah_colorTri)
-		*(.data.ah_pause_state)
-		*(.data.ah_maskHintID)
-		*(.data.ah_maskAngle)
-		*(.data.ah_maskCamPosStart)
-		*(.data.ah_maskCamRotStart)
-		*(.data.ah_maskWarppadDelayFrames)
-		*(.data.ah_maskWarppadBoolInterrupt)
-		*(.data.ah_ptrPauseObject)
-		*(.data.ah_pauseObject)
-		*(.data.ah_hintMenu_boolViewHint)
-		*(.data.ah_hintMenu_scrollIndex)
-		*(.data.ah_audioBackup)
-		*(.data.ah_maskSpawnFrame)
-		*(.data.ah_mapPriorityArrowDrawn)
+		. = ALIGN(4);
+		*(.bss.ah_colorQuad)
+		*(.bss.ah_colorTri)
+		*(.bss.ah_pausePageDir)
+		*(.bss.ah_pausePageTimer)
+		*(.bss.ah_pausePagePrev)
+		*(.bss.ah_pausePageCurr)
+		*(.bss.ah_pausePageDir_dup)
+		. = ALIGN(4);
+		*(.bss.ah_maskHintID)
+		. = ALIGN(4);
+		*(.bss.ah_maskAngle)
+		*(.bss.ah_maskCamPosStart)
+		. = ALIGN(4);
+		*(.bss.ah_maskCamRotStart)
+		. = ALIGN(4);
+		*(.bss.ah_maskWarppadDelayFrames)
+		. = ALIGN(4);
+		*(.bss.ah_maskWarppadBoolInterrupt)
+		. = ALIGN(4);
+		*(.bss.ah_ptrPauseObject)
+		*(.bss.ah_pauseObject)
+		*(.bss.ah_hintMenu_boolViewHint)
+		. = ALIGN(4);
+		*(.bss.ah_hintMenu_scrollIndex)
+		. = ALIGN(4);
+		*(.bss.ah_audioBackup)
+		*(.bss.ah_maskSpawnFrame)
+		*(.bss.ah_mapPriorityArrowDrawn)
 		. = ALIGN(4);
 		*(.data)
 		*(.sdata)
