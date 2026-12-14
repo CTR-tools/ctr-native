@@ -4,6 +4,8 @@
 #include <macros.h>
 #include <psx/libspu.h>
 
+// Starts opening the output device in the background, ahead of NativeAudio_SpuInit.
+void NativeAudio_BeginOpenDevice(void);
 s32 NativeAudio_SpuInit(void);
 u32 NativeAudio_SpuSetTransferStartAddr(u32 addr);
 u32 NativeAudio_SpuWrite(const u8 *addr, u32 size);

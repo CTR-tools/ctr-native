@@ -2969,9 +2969,54 @@ void NativeAudio_StepVBlank(void)
 #endif
 }
 
+// Opening the device takes well over a second, so startup runs it beside the
+// rest. The stream stays paused and unused until NativeAudio_OpenDevice takes it.
+global_variable SDL_Thread *s_deviceOpenThread;
+global_variable SDL_AudioStream *s_openedStream;
+
+internal SDL_AudioStream *NativeAudio_OpenStream(void)
+{
+	const SDL_AudioSpec want = {.format = SDL_AUDIO_S16, .channels = NATIVE_AUDIO_CHANNELS, .freq = NATIVE_AUDIO_SAMPLE_RATE};
+	SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NativeAudio_StreamCallback, NULL);
+	if (stream == NULL)
+	{
+		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio unavailable: %s\n", SDL_GetError());
+	}
+	return stream;
+}
+
+internal int SDLCALL NativeAudio_OpenStreamThread(void *result)
+{
+	*(SDL_AudioStream **)result = NativeAudio_OpenStream();
+	return 0;
+}
+
+void NativeAudio_BeginOpenDevice(void)
+{
+	NativeAudio_SelectDriverHint();
+	if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+	{
+		return;
+	}
+	s_deviceOpenThread = SDL_CreateThread(NativeAudio_OpenStreamThread, "audio open", &s_openedStream);
+}
+
+// The stream of the early open, or one opened now if there was none.
+internal SDL_AudioStream *NativeAudio_TakeStream(void)
+{
+	if (s_deviceOpenThread == NULL)
+	{
+		return NativeAudio_OpenStream();
+	}
+	SDL_WaitThread(s_deviceOpenThread, NULL);
+	s_deviceOpenThread = NULL;
+	SDL_AudioStream *stream = s_openedStream;
+	s_openedStream = NULL;
+	return stream;
+}
+
 internal int NativeAudio_OpenDevice(void)
 {
-	SDL_AudioSpec want;
 	SDL_AudioSpec srcSpec;
 	SDL_AudioSpec dstSpec;
 	SDL_AudioSpec deviceSpec;
@@ -2989,18 +3034,12 @@ internal int NativeAudio_OpenDevice(void)
 		return 0;
 	}
 
-	memset(&want, 0, sizeof(want));
 	memset(&srcSpec, 0, sizeof(srcSpec));
 	memset(&dstSpec, 0, sizeof(dstSpec));
 	memset(&deviceSpec, 0, sizeof(deviceSpec));
-	want.freq = NATIVE_AUDIO_SAMPLE_RATE;
-	want.format = SDL_AUDIO_S16;
-	want.channels = NATIVE_AUDIO_CHANNELS;
-
-	s_audio.output.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NativeAudio_StreamCallback, NULL);
+	s_audio.output.stream = NativeAudio_TakeStream();
 	if (s_audio.output.stream == NULL)
 	{
-		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio unavailable: %s\n", SDL_GetError());
 		return 0;
 	}
 
@@ -3018,7 +3057,7 @@ internal int NativeAudio_OpenDevice(void)
 		return 0;
 	}
 
-	if ((srcSpec.freq != want.freq) || (srcSpec.format != want.format) || (srcSpec.channels != want.channels))
+	if ((srcSpec.freq != NATIVE_AUDIO_SAMPLE_RATE) || (srcSpec.format != SDL_AUDIO_S16) || (srcSpec.channels != NATIVE_AUDIO_CHANNELS))
 	{
 		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio rejected fixed PCM contract: got %d Hz format 0x%x channels %d\n", srcSpec.freq, srcSpec.format,
 		        srcSpec.channels);
@@ -3045,6 +3084,11 @@ internal int NativeAudio_OpenDevice(void)
 
 void NativeAudio_Shutdown(void)
 {
+	if (s_deviceOpenThread != NULL)
+	{
+		s_audio.output.stream = NativeAudio_TakeStream();
+	}
+
 	if (s_audio.output.stream != NULL)
 	{
 		SDL_DestroyAudioStream(s_audio.output.stream);

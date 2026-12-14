@@ -20,6 +20,7 @@
 #define ExitCriticalSection()
 
 #include "platform/native_assets.h"
+#include "platform/native_audio.h"
 #include "platform/graphics/native_antialiasing.h"
 #include "platform/config/native_controls.h"
 #include "platform/config/native_profile.h"
@@ -252,6 +253,7 @@ int main(int argc, char *argv[])
 	}
 	else
 	{
+		NativeAudio_BeginOpenDevice();
 		Platform_Init("Crash Team Racing Expanded", 800, 600);
 	}
 
