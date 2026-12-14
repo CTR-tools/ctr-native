@@ -151,7 +151,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	CTR_PSX_DEPEND_VALUE(rowIndexArg, sharedS1);
 	draw.rowIndex = rowIndexArg;
 	scoreModeWork = (u16)draw.rowIndex;
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(frameCounterPage, MM_FRAME_COUNTER_ASM_NAME, scoreModeWork);
+	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(frameCounterPage, "frameCounter", scoreModeWork);
 	draw.posX = posX;
 	offsetX = (s16)draw.posX;
 #ifdef CTR_NATIVE
@@ -207,11 +207,19 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		asm(".endif\n\t"
 		    "sll %0,%3,16\n\t"
 		    "sra %0,%0,12\n\t"
-		    "lui %1,%%hi(" MM_ARCADE_TRACKS_ASM_NAME ")\n\t"
-		    "addiu %1,%1,%%lo(" MM_ARCADE_TRACKS_ASM_NAME ")\n\t"
+		    "lui %1,%%hi("
+		    "mm_arcadeTracks"
+		    ")\n\t"
+		    "addiu %1,%1,%%lo("
+		    "mm_arcadeTracks"
+		    ")\n\t"
 		    "addu %0,%0,%1\n\t"
-		    "lui %2,%%hi(" MM_LEVEL_METADATA_ASM_NAME ")\n\t"
-		    "addiu %2,%2,%%lo(" MM_LEVEL_METADATA_ASM_NAME ")"
+		    "lui %2,%%hi("
+		    "metaDataLEV"
+		    ")\n\t"
+		    "addiu %2,%2,%%lo("
+		    "metaDataLEV"
+		    ")"
 		    : "=r"(displayData), "=r"(trackTable), "=r"(lineMetadata)
 		    : "r"(trackIndexArg));
 #endif
@@ -228,9 +236,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		register u32 posYShift CTR_PSX_REGISTER("$12");
 
 #ifdef CTR_NATIVE
-		CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
 #else
-		asm("lui %0,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")\n\t.if 0" : "=r"(gameTrackerPage));
+		asm("lui %0,%%hi("
+		    "g_gameTrackerPtr"
+		    ")\n\t.if 0"
+		    : "=r"(gameTrackerPage));
 #endif
 		sharedS1 <<= 2;
 		workV1 = (u32)CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
@@ -238,8 +249,8 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		orderingTable = ((struct GameTracker *)workV1)->pushBuffer_UI.ptrOT;
 		iconGroup = ((struct GameTracker *)workV1)->iconGroup[MM_HIGHSCORE_ARROW_ICON_GROUP];
 		backBuffer = ((struct GameTracker *)workV1)->backBuffer;
-		CTR_PSX_LOAD_SYMBOL_PAGE(workV1, MM_COLOR_POINTERS_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV1, MM_COLOR_POINTERS_ASM_NAME, (u32)g_ptrColor);
+		CTR_PSX_LOAD_SYMBOL_PAGE(workV1, "g_ptrColor");
+		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV1, "g_ptrColor", (u32)g_ptrColor);
 		sharedS1 += workV1;
 		CTR_PSX_KEEP_VALUE(sharedS1);
 		posYShift = *(volatile u32 *)&draw.posY;
@@ -266,8 +277,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		             "lw $4,5244($3)\n\t"
 		             "lw $8,8484($3)\n\t"
 		             "lw $7,16($3)\n\t"
-		             "lui $3,%%hi(" MM_COLOR_POINTERS_ASM_NAME ")\n\t"
-		             "addiu $3,$3,%%lo(" MM_COLOR_POINTERS_ASM_NAME ")\n\t"
+		             "lui $3,%%hi("
+		             "g_ptrColor"
+		             ")\n\t"
+		             "addiu $3,$3,%%lo("
+		             "g_ptrColor"
+		             ")\n\t"
 		             "addu $17,$17,$3\n\t"
 		             "sw $4,16($sp)\n\t"
 		             "lw $3,0($17)\n\t"
@@ -284,8 +299,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		             "nop\n\t"
 		             "swl $11,27($sp)\n\t"
 		             "swr $11,24($sp)\n\t"
-		             "lui $3,%%hi(" MM_HIGHSCORE_TRANSITIONS_ASM_NAME ")\n\t"
-		             "addiu $fp,$3,%%lo(" MM_HIGHSCORE_TRANSITIONS_ASM_NAME ")\n\t"
+		             "lui $3,%%hi("
+		             "mm_highScoreTransitions"
+		             ")\n\t"
+		             "addiu $fp,$3,%%lo("
+		             "mm_highScoreTransitions"
+		             ")\n\t"
 		             "lw $11,76($sp)\n\t"
 		             "lh $5,6($fp)\n\t"
 		             "lw $2,0($17)\n\t"
@@ -339,8 +358,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	asm volatile(".endif\n\t"
 	             ".set\tnoreorder\n\t"
 	             ".set\tnomacro\n\t"
-	             "lui $13,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")\n\t"
-	             "lw $2,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($13)\n\t"
+	             "lui $13,%%hi("
+	             "g_gameTrackerPtr"
+	             ")\n\t"
+	             "lw $2,%%lo("
+	             "g_gameTrackerPtr"
+	             ")($13)\n\t"
 	             "nop\n\t"
 	             "lw $3,5244($2)\n\t"
 	             "lw $4,8484($2)\n\t"
@@ -402,9 +425,15 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             ".set\tnoreorder\n\t"
 	             ".set\tnomacro\n\t"
 	             "li $7,1\n\t"
-	             "lui $11,%%hi(" MM_LEVEL_METADATA_ASM_NAME ")\n\t"
-	             "addiu $11,$11,%%lo(" MM_LEVEL_METADATA_ASM_NAME ")\n\t"
-	             "lui $12,%%hi(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")\n\t"
+	             "lui $11,%%hi("
+	             "metaDataLEV"
+	             ")\n\t"
+	             "addiu $11,$11,%%lo("
+	             "metaDataLEV"
+	             ")\n\t"
+	             "lui $12,%%hi("
+	             "lngStrings"
+	             ")\n\t"
 	             "lhu $5,6($fp)\n\t"
 	             "lw $10,76($sp)\n\t"
 	             "lh $3,0($20)\n\t"
@@ -420,7 +449,9 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "lh $3,8($2)\n\t"
 	             "li $2,-32768\n\t"
 	             "sw $2,16($sp)\n\t"
-	             "lw $2,%%lo(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")($12)\n\t"
+	             "lw $2,%%lo("
+	             "lngStrings"
+	             ")($12)\n\t"
 	             "lhu $6,8($fp)\n\t"
 	             "sll $3,$3,2\n\t"
 	             "addu $3,$3,$2\n\t"
@@ -445,11 +476,11 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 
 		ghostStarIndex = 0;
 		CTR_PSX_KEEP_VALUE_RELAXED(ghostStarIndex);
-		CTR_PSX_LOAD_SYMBOL_PAGE(sharedS1, RETAIL_GAME_TRACKER_ASM_NAME);
-		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, RETAIL_GAME_SAVE_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(sharedS5, ghostV0, RETAIL_GAME_SAVE_ASM_NAME, (u32)&gameSave.progress);
-		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(displayData, ghostV0, MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME, (void *)mm_highScoreGhostStarFlags);
+		CTR_PSX_LOAD_SYMBOL_PAGE(sharedS1, "g_gameTrackerPtr");
+		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, "gameSave");
+		CTR_PSX_ADD_SYMBOL_LOW(sharedS5, ghostV0, "gameSave", (u32)&gameSave.progress);
+		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, "mm_highScoreGhostStarFlags");
+		CTR_PSX_ADD_SYMBOL_LOW(displayData, ghostV0, "mm_highScoreGhostStarFlags", (void *)mm_highScoreGhostStarFlags);
 		ghostV0 = (u32)CTR_PSX_PAGE_LVALUE(struct GameTracker *, sharedS1, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 		sharedS2 = (u32)mm_highScoreTransitions;
 		scoreRowIndex = ((struct GameTracker *)ghostV0)->levelID;
@@ -467,8 +498,8 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			register s32 flagWordIndex CTR_PSX_REGISTER("$4");
 			register u32 trackPage CTR_PSX_REGISTER("$12");
 
-			CTR_PSX_LOAD_SYMBOL_PAGE(trackPage, MM_ARCADE_TRACKS_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackPage, MM_ARCADE_TRACKS_ASM_NAME, (u32)mm_arcadeTracks);
+			CTR_PSX_LOAD_SYMBOL_PAGE(trackPage, "mm_arcadeTracks");
+			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackPage, "mm_arcadeTracks", (u32)mm_arcadeTracks);
 			setTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, sharedS1, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 			CTR_PSX_KEEP_VALUE_RELAXED(setTracker);
 			setTracker->levelID = ((struct MainMenu_LevelRow *)trackPage)[(s16) * (volatile u16 *)&draw.trackIndex].levID;
@@ -500,12 +531,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 				register s32 ghostX CTR_PSX_REGISTER("$5");
 				register s32 ghostY CTR_PSX_REGISTER("$6");
 
-				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME);
-				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME, (u32)mm_highScoreGhostStarColors);
+				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, "mm_highScoreGhostStarColors");
+				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, "mm_highScoreGhostStarColors", (u32)mm_highScoreGhostStarColors);
 				colorIndex = *(u16 *)((u8 *)colorTablePage + doubledGhostStarIndex);
 				CTR_PSX_KEEP_VALUE_RELAXED(colorIndex);
-				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, MM_COLOR_POINTERS_ASM_NAME);
-				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, MM_COLOR_POINTERS_ASM_NAME, (u32)g_ptrColor);
+				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, "g_ptrColor");
+				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, "g_ptrColor", (u32)g_ptrColor);
 				orderingTable = drawTracker->pushBuffer_UI.ptrOT;
 				CTR_PSX_KEEP_VALUE_RELAXED(orderingTable);
 				ghostIconGroup = drawTracker->iconGroup[MM_HIGHSCORE_GHOST_STAR_ICON_GROUP];
@@ -661,24 +692,40 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\t.set\tnoreorder\n"
 	             "\t.set\tnomacro\n"
 	             "\tbne\t$2,$0,$LMM_HighScore_Draw_RestoreTrack\n"
-	             "\tlui\t$3,%%hi(" MM_ARCADE_TRACKS_ASM_NAME ")\n"
+	             "\tlui\t$3,%%hi("
+	             "mm_arcadeTracks"
+	             ")\n"
 	             "\t.set\tmacro\n"
 	             "\t.set\treorder\n"
 	             "\n"
 	             "\tmove\t$16,$0\n"
 	             " #APP\n"
-	             "\tlui $17,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")\n"
-	             "\tlui $2,%%hi(" RETAIL_GAME_SAVE_ASM_NAME ")\n"
-	             "\taddiu $21,$2,%%lo(" RETAIL_GAME_SAVE_ASM_NAME ")\n"
-	             "\tlui $2,%%hi(" MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME ")\n"
-	             "\taddiu $20,$2,%%lo(" MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME ")\n"
+	             "\tlui $17,%%hi("
+	             "g_gameTrackerPtr"
+	             ")\n"
+	             "\tlui $2,%%hi("
+	             "gameSave"
+	             ")\n"
+	             "\taddiu $21,$2,%%lo("
+	             "gameSave"
+	             ")\n"
+	             "\tlui $2,%%hi("
+	             "mm_highScoreGhostStarFlags"
+	             ")\n"
+	             "\taddiu $20,$2,%%lo("
+	             "mm_highScoreGhostStarFlags"
+	             ")\n"
 	             " #NO_APP\n"
 	             "\tlw\t$2," MM_GAME_TRACKER_PAGE_OFFSET_ASM "($17)\n"
 	             "\tmove\t$18,$fp\n"
 	             "\tlhu\t$19,6672($2)\n"
-	             "\tlui\t$12,%%hi(" MM_ARCADE_TRACKS_ASM_NAME ")\n"
+	             "\tlui\t$12,%%hi("
+	             "mm_arcadeTracks"
+	             ")\n"
 	             "$LMM_HighScore_Draw_GhostStarLoop:\n"
-	             "\taddiu\t$12,$12,%%lo(" MM_ARCADE_TRACKS_ASM_NAME ")\n"
+	             "\taddiu\t$12,$12,%%lo("
+	             "mm_arcadeTracks"
+	             ")\n"
 	             "\tlhu\t$11,56($sp)\n"
 	             "\tlw\t$3," MM_GAME_TRACKER_PAGE_OFFSET_ASM "($17)\n"
 	             "\tsll\t$2,$11,16\n"
@@ -729,12 +776,20 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\t.set\tmacro\n"
 	             "\t.set\treorder\n"
 	             "\n"
-	             "\tlui\t$2,%%hi(" MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME ")\n"
-	             "\taddiu\t$2,$2,%%lo(" MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME ")\n"
+	             "\tlui\t$2,%%hi("
+	             "mm_highScoreGhostStarColors"
+	             ")\n"
+	             "\taddiu\t$2,$2,%%lo("
+	             "mm_highScoreGhostStarColors"
+	             ")\n"
 	             "\taddu\t$2,$7,$2\n"
 	             "\tlhu\t$4,0($2)\n"
-	             "\tlui\t$2,%%hi(" MM_COLOR_POINTERS_ASM_NAME ")\n"
-	             "\taddiu\t$2,$2,%%lo(" MM_COLOR_POINTERS_ASM_NAME ")\n"
+	             "\tlui\t$2,%%hi("
+	             "g_ptrColor"
+	             ")\n"
+	             "\taddiu\t$2,$2,%%lo("
+	             "g_ptrColor"
+	             ")\n"
 	             "\tlw\t$3,5244($6)\n"
 	             "\tlw\t$8,8488($6)\n"
 	             "\tlw\t$7,16($6)\n"
@@ -798,13 +853,19 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\t.set\tnoreorder\n"
 	             "\t.set\tnomacro\n"
 	             "\tbne\t$2,$0,$LMM_HighScore_Draw_GhostStarLoop\n"
-	             "\tlui\t$12,%%hi(" MM_ARCADE_TRACKS_ASM_NAME ")\n"
+	             "\tlui\t$12,%%hi("
+	             "mm_arcadeTracks"
+	             ")\n"
 	             "\t.set\tmacro\n"
 	             "\t.set\treorder\n"
 	             "\n"
-	             "\tlui\t$2,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")\n"
+	             "\tlui\t$2,%%hi("
+	             "g_gameTrackerPtr"
+	             ")\n"
 	             "\tsll\t$3,$19,16\n"
-	             "\tlw\t$2,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($2)\n"
+	             "\tlw\t$2,%%lo("
+	             "g_gameTrackerPtr"
+	             ")($2)\n"
 	             "\tsra\t$3,$3,16\n"
 	             "\t.set\tnoreorder\n"
 	             "\t.set\tnomacro\n"
@@ -813,26 +874,38 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\t.set\tmacro\n"
 	             "\t.set\treorder\n"
 	             "\n"
-	             "\tlui\t$3,%%hi(" MM_ARCADE_TRACKS_ASM_NAME ")\n"
+	             "\tlui\t$3,%%hi("
+	             "mm_arcadeTracks"
+	             ")\n"
 	             "$LMM_HighScore_Draw_RestoreTrack:\n"
-	             "\taddiu\t$3,$3,%%lo(" MM_ARCADE_TRACKS_ASM_NAME ")\n"
+	             "\taddiu\t$3,$3,%%lo("
+	             "mm_arcadeTracks"
+	             ")\n"
 	             "\tli\t$7,2\t\t\t# 0x00000002\n"
-	             "\tlui\t$18,%%hi(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")\n"
+	             "\tlui\t$18,%%hi("
+	             "lngStrings"
+	             ")\n"
 	             "\tli\t$21,43\t\t\t# 0x0000002b\n"
 	             "\tlhu\t$13,56($sp)\n"
 	             "\tlhu\t$10,64($sp)\n"
 	             "\tsll\t$2,$13,16\n"
 	             "\tsra\t$2,$2,12\n"
 	             "\taddu\t$2,$2,$3\n"
-	             "\tlui\t$3,%%hi(" MM_HIGHSCORE_TRANSITIONS_ASM_NAME ")\n"
-	             "\taddiu\t$17,$3,%%lo(" MM_HIGHSCORE_TRANSITIONS_ASM_NAME ")\n"
+	             "\tlui\t$3,%%hi("
+	             "mm_highScoreTransitions"
+	             ")\n"
+	             "\taddiu\t$17,$3,%%lo("
+	             "mm_highScoreTransitions"
+	             ")\n"
 	             "\tsll\t$16,$10,16\n"
 	             "\tlh\t$3,0($2)\n"
 	             "\tlhu\t$5,16($17)\n"
 	             "\tsra\t$16,$16,16\n"
 	             "\tsw\t$0,16($sp)\n"
 	             "\tlhu\t$6,18($17)\n"
-	             "\tlw\t$2,%%lo(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")($18)\n"
+	             "\tlw\t$2,%%lo("
+	             "lngStrings"
+	             ")($18)\n"
 	             "\taddu\t$5,$5,$23\n"
 	             "\taddiu\t$5,$5,32\n"
 	             "\tsll\t$5,$5,16\n"
@@ -850,8 +923,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\tsll\t$2,$16,3\n"
 	             "\taddu\t$2,$2,$16\n"
 	             "\tsll\t$2,$2,4\n"
-	             "\tlui\t$3,%%hi(" RETAIL_GAME_SAVE_ASM_NAME "+12)\n"
-	             "\taddiu\t$3,$3,%%lo(" RETAIL_GAME_SAVE_ASM_NAME "+12)\n"
+	             "\tlui\t$3,%%hi("
+	             "gameSave"
+	             "+12)\n"
+	             "\taddiu\t$3,$3,%%lo("
+	             "gameSave"
+	             "+12)\n"
 	             "\taddu\t$2,$2,$3\n"
 	             "\t.set\tnoreorder\n"
 	             "\t.set\tnomacro\n"
@@ -860,7 +937,9 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\tbne\t$16,$0,$L244\n"
 	             "\tmove\t$19,$0\n"
 	             "\tlhu\t$5,76($17)\n"
-	             "\tlw\t$2,%%lo(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")($18)\n"
+	             "\tlw\t$2,%%lo("
+	             "lngStrings"
+	             ")($18)\n"
 	             "\tli\t$7,2\t\t\t# 0x00000002\n"
 	             "\tsw\t$0,16($sp)\n"
 	             "\tlhu\t$6,78($17)\n"
@@ -930,15 +1009,23 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\n"
 	             "\tsll\t$2,$23,16\n"
 	             "\tsra\t$2,$2,16\n"
-	             "\tlui\t$4,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ") # high\n"
+	             "\tlui\t$4,%%hi("
+	             "g_gameTrackerPtr"
+	             ") # high\n"
 	             "\tlh\t$5,86($17)\n"
 	             "\tlh\t$3,22($20)\n"
 	             "\tlh\t$6,88($17)\n"
-	             "\tlw\t$4,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($4)\n"
+	             "\tlw\t$4,%%lo("
+	             "g_gameTrackerPtr"
+	             ")($4)\n"
 	             "\taddu\t$5,$5,$2\n"
 	             "\taddu\t$5,$5,292\n"
-	             "\tlui\t$2,%%hi(" RETAIL_CHARACTER_METADATA_ASM_NAME ") # high\n"
-	             "\taddiu\t$2,$2,%%lo(" RETAIL_CHARACTER_METADATA_ASM_NAME ") # low\n"
+	             "\tlui\t$2,%%hi("
+	             "MetaDataCharacters"
+	             ") # high\n"
+	             "\taddiu\t$2,$2,%%lo("
+	             "MetaDataCharacters"
+	             ") # low\n"
 	             "\tsll\t$3,$3,4\n"
 	             "\taddu\t$3,$3,$2\n"
 	             "\tsll\t$2,$22,16\n"
@@ -949,23 +1036,33 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\tlw\t$2,5244($4)\n"
 	             "\taddu\t$6,$6,56\n"
 	             "\tsw\t$2,16($sp)\n"
-	             "\tlui\t$2,%%hi(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ") # high\n"
-	             "\taddiu\t$10,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\tlui\t$2,%%hi("
+	             "mm_highScoreIconColor"
+	             ") # high\n"
+	             "\taddiu\t$10,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$11,3($10)\n"
 	             "\tlwr\t$11,0($10)\n"
 	             "\tswl\t$11,23($sp)\n"
 	             "\tswr\t$11,20($sp)\n"
-	             "\taddiu\t$10,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\taddiu\t$10,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$11,3($10)\n"
 	             "\tlwr\t$11,0($10)\n"
 	             "\tswl\t$11,27($sp)\n"
 	             "\tswr\t$11,24($sp)\n"
-	             "\taddiu\t$10,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\taddiu\t$10,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$11,3($10)\n"
 	             "\tlwr\t$11,0($10)\n"
 	             "\tswl\t$11,31($sp)\n"
 	             "\tswr\t$11,28($sp)\n"
-	             "\taddiu\t$10,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\taddiu\t$10,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$11,3($10)\n"
 	             "\tlwr\t$11,0($10)\n"
 	             "\tswl\t$11,35($sp)\n"
@@ -1005,13 +1102,21 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\taddu\t$16,$20,$16\n"
 	             "\tsll\t$18,$3,5\n"
 	             "\tsubu\t$18,$18,$3\n"
-	             "\tlui\t$4,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ") # high\n"
-	             "\tlui\t$11,%%hi(" RETAIL_CHARACTER_METADATA_ASM_NAME ") # high\n"
-	             "\taddiu\t$11,$11,%%lo(" RETAIL_CHARACTER_METADATA_ASM_NAME ") # low\n"
+	             "\tlui\t$4,%%hi("
+	             "g_gameTrackerPtr"
+	             ") # high\n"
+	             "\tlui\t$11,%%hi("
+	             "MetaDataCharacters"
+	             ") # high\n"
+	             "\taddiu\t$11,$11,%%lo("
+	             "MetaDataCharacters"
+	             ") # low\n"
 	             "\tlh\t$5,6($17)\n"
 	             "\tlh\t$3,22($16)\n"
 	             "\tlh\t$6,8($17)\n"
-	             "\tlw\t$4,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($4)\n"
+	             "\tlw\t$4,%%lo("
+	             "g_gameTrackerPtr"
+	             ")($4)\n"
 	             "\taddu\t$5,$5,$2\n"
 	             "\taddu\t$5,$5,32\n"
 	             "\tsll\t$3,$3,4\n"
@@ -1028,23 +1133,33 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\tlw\t$2,5244($4)\n"
 	             "\taddu\t$6,$6,14\n"
 	             "\tsw\t$2,16($sp)\n"
-	             "\tlui\t$2,%%hi(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ") # high\n"
-	             "\taddiu\t$11,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\tlui\t$2,%%hi("
+	             "mm_highScoreIconColor"
+	             ") # high\n"
+	             "\taddiu\t$11,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$12,3($11)\n"
 	             "\tlwr\t$12,0($11)\n"
 	             "\tswl\t$12,23($sp)\n"
 	             "\tswr\t$12,20($sp)\n"
-	             "\taddiu\t$11,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\taddiu\t$11,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$12,3($11)\n"
 	             "\tlwr\t$12,0($11)\n"
 	             "\tswl\t$12,27($sp)\n"
 	             "\tswr\t$12,24($sp)\n"
-	             "\taddiu\t$11,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\taddiu\t$11,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$12,3($11)\n"
 	             "\tlwr\t$12,0($11)\n"
 	             "\tswl\t$12,31($sp)\n"
 	             "\tswr\t$12,28($sp)\n"
-	             "\taddiu\t$11,$2,%%lo(" MM_HIGHSCORE_ICON_COLOR_ASM_NAME ")\n"
+	             "\taddiu\t$11,$2,%%lo("
+	             "mm_highScoreIconColor"
+	             ")\n"
 	             "\tlwl\t$12,3($11)\n"
 	             "\tlwr\t$12,0($11)\n"
 	             "\tswl\t$12,35($sp)\n"
@@ -1131,17 +1246,29 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	             "\t.set\treorder\n"
 	             "\n"
 	             "\taddu\t$4,$sp,48\n"
-	             "\tlui\t$5,%%hi(" MM_ARCADE_TRACKS_ASM_NAME ") # high\n"
-	             "\taddiu\t$5,$5,%%lo(" MM_ARCADE_TRACKS_ASM_NAME ") # low\n"
+	             "\tlui\t$5,%%hi("
+	             "mm_arcadeTracks"
+	             ") # high\n"
+	             "\taddiu\t$5,$5,%%lo("
+	             "mm_arcadeTracks"
+	             ") # low\n"
 	             "\tli\t$2,176\t\t\t# 0x000000b0\n"
 	             "\tsh\t$2,52($sp)\n"
 	             "\tli\t$2,75\t\t\t# 0x0000004b\n"
-	             "\tlui\t$3,%%hi(" MM_HIGHSCORE_TRANSITIONS_ASM_NAME ") # high\n"
+	             "\tlui\t$3,%%hi("
+	             "mm_highScoreTransitions"
+	             ") # high\n"
 	             "\tsh\t$2,54($sp)\n"
-	             "\tlui\t$2,%%hi(" MM_HIGHSCORE_TRANSITION_STATE_ASM_NAME ") # high\n"
-	             "\taddiu\t$3,$3,%%lo(" MM_HIGHSCORE_TRANSITIONS_ASM_NAME ") # low\n"
+	             "\tlui\t$2,%%hi("
+	             "mm_highScoreTransitionState"
+	             ") # high\n"
+	             "\taddiu\t$3,$3,%%lo("
+	             "mm_highScoreTransitions"
+	             ") # low\n"
 	             "\tlhu\t$12,56($sp)\n"
-	             "\tlh\t$7,%%lo(" MM_HIGHSCORE_TRANSITION_STATE_ASM_NAME ")($2)\n"
+	             "\tlh\t$7,%%lo("
+	             "mm_highScoreTransitionState"
+	             ")($2)\n"
 	             "\tlhu\t$2,96($3)\n"
 	             "\tlhu\t$3,98($3)\n"
 	             "\tsll\t$6,$12,16\n"
@@ -1386,7 +1513,7 @@ if (currentTransitionTrackFrame != 0)
 }
 else
 {
-	CTR_PSX_LOAD_SYMBOL_PAGE(sharedV1, MM_HIGHSCORE_TRANSITION_ROW_FRAME_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(sharedV1, "mm_highScoreTransitionRowFrame");
 	compareOffsetY = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
 	activeVerticalMoveAddress = &mm_highScoreActiveVerticalMove;
 	currentTransitionTrackFrame = CTR_PSX_PAGE_LVALUE(s16, sharedV1, MM_HIGHSCORE_TRANSITION_ROW_FRAME_PAGE_OFFSET, mm_highScoreTransitionRowFrame);

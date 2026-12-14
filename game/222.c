@@ -392,8 +392,8 @@ void AA_EndEvent_DrawMenu(void)
 			CTR_PSX_KEEP_VALUE(lastRacerIndex);
 			// NOTE(aalhendi): Materialize the absolute table address in retail's
 			// two steps so the icon loop keeps the same register allocation.
-			CTR_PSX_LOAD_SYMBOL_PAGE(characterMetadataPage, RETAIL_CHARACTER_METADATA_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, characterMetadataPage, RETAIL_CHARACTER_METADATA_ASM_NAME, MetaDataCharacters);
+			CTR_PSX_LOAD_SYMBOL_PAGE(characterMetadataPage, "MetaDataCharacters");
+			CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, characterMetadataPage, "MetaDataCharacters", MetaDataCharacters);
 			driverIconLerpFrame = driverIconFrame;
 
 			// loop through all the driver icons
@@ -552,7 +552,7 @@ race_won:
 		// NOTE(aalhendi): A normal lvalue lets GCC fold this address and changes
 		// the retail register schedule, so keep the read/modify/write page-relative.
 		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_LOAD_SYMBOL_PAGE(addConfig0Page, RETAIL_ADD_CONFIG_0_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(addConfig0Page, "g_loadingAddBitsConfig0");
 		CTR_PSX_KEEP_VALUE(addConfig0Page);
 		arenaConfigMask = ADVENTURE_ARENA;
 		gameTrackerSlot = &GAME_TRACKER;
@@ -667,10 +667,10 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 
 	// NOTE(aalhendi): Retail materializes both absolute pages before either
 	// lookup. Keeping that order preserves the entry register allocation.
-	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
-	CTR_PSX_LOAD_SYMBOL_PAGE(hudStructs, GAME_HUD_STRUCTS_ASM_NAME);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(hudGT, gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
-	CTR_PSX_ADD_SYMBOL_LOW(hudStructs, hudStructs, GAME_HUD_STRUCTS_ASM_NAME, gameHudStructs);
+	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
+	CTR_PSX_LOAD_SYMBOL_PAGE(hudStructs, "g_hudStructPtr");
+	CTR_PSX_LOAD_WORD_FROM_PAGE(hudGT, gameTrackerPage, "g_gameTrackerPtr", GAME_TRACKER);
+	CTR_PSX_ADD_SYMBOL_LOW(hudStructs, hudStructs, "g_hudStructPtr", gameHudStructs);
 	CTR_PSX_BIND_VALUE_CLOBBER(hudGT, "$31");
 	hudArrayIndex = hudGT->numPlyrCurrGame - 1;
 	hudArray = hudStructs[hudArrayIndex];

@@ -5,6 +5,5 @@
 
 // NOTE(aalhendi): Overlay 222 addresses resident EXE state absolutely rather
 // than through gp. Keep those artifact bindings out of shared layout headers.
-#define GAME_HUD_STRUCTS_ASM_NAME "g_hudStructPtr"
 
 #endif

@@ -575,12 +575,12 @@ LAB_Battle_ValidSetup:
 					register s32 rowOffset CTR_PSX_REGISTER("$3");
 					register struct GameTracker *gameTracker CTR_PSX_REGISTER("$5");
 					register u32 enabledWeapons CTR_PSX_REGISTER("$3");
-					CTR_PSX_LOAD_SYMBOL_PAGE(itemIndex, RETAIL_GAME_TRACKER_ASM_NAME);
-					CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
-					CTR_PSX_LOAD_SYMBOL_PAGE(weaponItemsAddress, MM_BATTLE_WEAPON_ITEMS_ASM_NAME);
-					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(weaponItemsAddress, MM_BATTLE_WEAPON_ITEMS_ASM_NAME, (u32)mm_battleWeaponItems);
+					CTR_PSX_LOAD_SYMBOL_PAGE(itemIndex, "g_gameTrackerPtr");
+					CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
+					CTR_PSX_LOAD_SYMBOL_PAGE(weaponItemsAddress, "mm_battleWeaponItems");
+					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(weaponItemsAddress, "mm_battleWeaponItems", (u32)mm_battleWeaponItems);
 					itemIndex = CTR_PSX_PAGE_LVALUE(u16, itemIndex, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted);
-					CTR_PSX_LOAD_SYMBOL_PAGE(rowPage, RETAIL_GAME_TRACKER_ASM_NAME);
+					CTR_PSX_LOAD_SYMBOL_PAGE(rowPage, "g_gameTrackerPtr");
 					itemIndex = (s16)(itemIndex - BATTLE_ROW_WEAPON_TOP);
 					rowOffset = itemIndex * BATTLE_WEAPONS_PER_ROW;
 					itemIndex = CTR_PSX_PAGE_LVALUE(s16, rowPage, MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET, battleSetupWeaponHighlighted);
@@ -637,7 +637,7 @@ LAB_Battle_ValidSetup:
 						weaponFlagBase = 1;
 						lifeLimits = mm_battleLifeLimitValues;
 						lifeLimitAddress = &lifeLimits[mm_menuBattleLengthLifeLife.rowSelected];
-						CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(setupTrackerWork, gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER, lifeLimitAddress);
+						CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(setupTrackerWork, gameTrackerPage, "g_gameTrackerPtr", GAME_TRACKER, lifeLimitAddress);
 						CTR_PSX_KEEP_VALUE(setupTrackerWork);
 						lifeLimit = *lifeLimitAddress;
 						setupTracker = setupTrackerWork;
@@ -874,7 +874,11 @@ LAB_Battle_ValidSetup:
 		expandedRow = battleSetupExpandMenu;
 #else
 		asm("" : "=r"(selectedLengthRow));
-		asm("lw %0,8(%2)\n\tlh %1,%%lo(" MM_BATTLE_EXPAND_MENU_ASM_NAME ")($21)\n\tand %0,%0,$23" : "=&r"(visibleState), "=&r"(expandedRow) : "r"(lengthMenu));
+		asm("lw %0,8(%2)\n\tlh %1,%%lo("
+			"battleSetupExpandMenu"
+			")($21)\n\tand %0,%0,$23"
+			: "=&r"(visibleState), "=&r"(expandedRow)
+			: "r"(lengthMenu));
 #endif
 		lengthMenu->state = visibleState;
 		if (expandedRow != selectedLengthRow)
@@ -884,7 +888,10 @@ LAB_Battle_ValidSetup:
 #ifdef CTR_NATIVE
 		highlightedRow = battleSetupRowHighlighted;
 #else
-		asm("lh %0,%%lo(" MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME ")($30)" : "=r"(highlightedRow));
+		asm("lh %0,%%lo("
+			"battleSetupRowHighlighted"
+			")($30)"
+			: "=r"(highlightedRow));
 #endif
 		if (highlightedRow != selectedLengthRow)
 		{
@@ -911,7 +918,10 @@ LAB_Battle_ValidSetup:
 #ifdef CTR_NATIVE
 			highlightedRow = battleSetupRowHighlighted;
 #else
-			asm("lh %0,%%lo(" MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME ")($30)" : "=r"(highlightedRow));
+			asm("lh %0,%%lo("
+			    "battleSetupRowHighlighted"
+			    ")($30)"
+			    : "=r"(highlightedRow));
 #endif
 			if (highlightedRow != BATTLE_ROW_LENGTH)
 			{

@@ -132,9 +132,9 @@ void LOAD_QueueNextBody()
 				register u32 sourcePage CTR_PSX_REGISTER("$3");
 				destPage = RETAIL_CURR_SLOT_PAGE;
 				pendingLength = g_loadQueueLength;
-				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, pendingLength);
-				CTR_PSX_ADD_SYMBOL_LOW(sourceWords, sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, (CtrPackedU32 *)&queueSlots[0]);
-				CTR_PSX_ADD_SYMBOL_LOW(destWords, destPage, RETAIL_CURR_SLOT_ASM_NAME, (CtrPackedU32 *)&g_loadCurrSlot);
+				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(sourcePage, "queueSlots", pendingLength);
+				CTR_PSX_ADD_SYMBOL_LOW(sourceWords, sourcePage, "queueSlots", (CtrPackedU32 *)&queueSlots[0]);
+				CTR_PSX_ADD_SYMBOL_LOW(destWords, destPage, "g_loadCurrSlot", (CtrPackedU32 *)&g_loadCurrSlot);
 				CTR_PSX_OBSERVE_VALUE(destWords);
 				word0 = sourceWords[0];
 				word1 = sourceWords[1];
@@ -208,7 +208,7 @@ void LOAD_QueueNextBody()
 #ifdef CTR_NATIVE
 		curr = &g_loadCurrSlot;
 #else
-		CTR_PSX_ADD_SYMBOL_LOW(curr, destPage, RETAIL_CURR_SLOT_ASM_NAME, &g_loadCurrSlot);
+		CTR_PSX_ADD_SYMBOL_LOW(curr, destPage, "g_loadCurrSlot", &g_loadCurrSlot);
 #endif
 		switch (curr->type_UNUSED)
 		{
@@ -235,7 +235,9 @@ void LOAD_QueueNextBody()
 			                 "addiu $2,%4,16\n\t"
 			                 "sw $2,16($29)\n\t"
 			                 "lui $2,%%hi(LOAD_CDRequestCallback)\n\t"
-			                 "lw $4,%%lo(" RETAIL_CURR_SLOT_ASM_NAME ")(%5)\n\t"
+			                 "lw $4,%%lo("
+			                 "g_loadCurrSlot"
+			                 ")(%5)\n\t"
 			                 "addiu $2,$2,%%lo(LOAD_CDRequestCallback)\n\t"
 			                 "jal LOAD_ReadFile_ex\n\t"
 			                 "sw $2,20($29)\n\t"

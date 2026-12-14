@@ -5001,8 +5001,8 @@ struct Driver *BOTS_Driver_Init(int driverID)
 			driverOffset = CTR_MipsSll(id, 2);
 			CTR_PSX_OBSERVE_VALUE(driverOffset);
 			frameOffset = CTR_MipsSll((s16)navPathIndex, 2);
-			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, RETAIL_GAME_TRACKER_ASM_NAME, frameOffset);
-			CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
+			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, "g_gameTrackerPtr", frameOffset);
+			CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, "g_gameTrackerPtr", GAME_TRACKER);
 			object = t->object;
 			CTR_PSX_DEPEND_VALUE(tracker, object);
 			tracker->drivers[id] = object;
@@ -5092,8 +5092,8 @@ void BOTS_Driver_Convert(struct Driver *driver)
 		register s32 ySpeed CTR_PSX_REGISTER("$2") = original->ySpeed;
 		register int frameOffset CTR_PSX_REGISTER("$6");
 		register struct GameTracker *tracker CTR_PSX_REGISTER("$4");
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, RETAIL_GAME_TRACKER_ASM_NAME, ySpeed);
-		CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, "g_gameTrackerPtr", ySpeed);
+		CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, "g_gameTrackerPtr", GAME_TRACKER);
 		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(signedPath, pathHigh, 16);
 		d->botData.aiPhysics.speedY = ySpeed;
 		speedApprox = original->speedApprox;

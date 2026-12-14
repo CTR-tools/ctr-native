@@ -304,16 +304,30 @@ enum
 		(transitionY) += (metadataY);                                                  \
 	} while (0)
 #else
-#define MM_CHARACTERS_LOAD_OUTLINE_GAME_TRACKER(gameTracker)  \
-	__asm__("lui $14,%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")"); \
-	__asm__("lw %0,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($14)" : "=r"(gameTracker))
+#define MM_CHARACTERS_LOAD_OUTLINE_GAME_TRACKER(gameTracker) \
+	__asm__("lui $14,%hi("                                   \
+	        "g_gameTrackerPtr"                               \
+	        ")");                                            \
+	__asm__("lw %0,%%lo("                                    \
+	        "g_gameTrackerPtr"                               \
+	        ")($14)"                                         \
+	        : "=r"(gameTracker))
 #define MM_CHARACTERS_LOAD_OUTER_LOOP_GAME_TRACKER(gameTracker) \
-	__asm__("lui $11,%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")");   \
-	__asm__("lw %0,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($11)" : "=r"(gameTracker))
+	__asm__("lui $11,%hi("                                      \
+	        "g_gameTrackerPtr"                                  \
+	        ")");                                               \
+	__asm__("lw %0,%%lo("                                       \
+	        "g_gameTrackerPtr"                                  \
+	        ")($11)"                                            \
+	        : "=r"(gameTracker))
 // NOTE(aalhendi): Retail keeps the existing absolute-address pages in $14 and
 // $13 across these collision checks; the compiler otherwise rebuilds them.
 #define MM_CHARACTERS_LOAD_COLLISION_GAME_TRACKER(gameTracker) \
-	__asm__ volatile("move %0,$14\n\tlw %0,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")(%0)" : "=r"(gameTracker) : "m"(GAME_TRACKER_RELOAD()))
+	__asm__ volatile("move %0,$14\n\tlw %0,%%lo("              \
+	                 "g_gameTrackerPtr"                        \
+	                 ")(%0)"                                   \
+	                 : "=r"(gameTracker)                       \
+	                 : "m"(GAME_TRACKER_RELOAD()))
 #define MM_CHARACTERS_CAPTURE_FINAL_COLLISION_PAGE(gameTracker) __asm__ volatile("move %0,$13" : "=r"(gameTracker) : "m"(GAME_TRACKER_RELOAD()))
 // NOTE(aalhendi): These zero-byte assembler aliases make GCC's generated
 // by-value Color copies use retail's $12 scratch register instead of $14.
@@ -321,9 +335,11 @@ enum
 #define MM_CHARACTERS_END_ICON_COLOR_COPY()                     __asm__ volatile(".set $14,$t6")
 // NOTE(aalhendi): Combining the load and add preserves retail's instruction
 // schedule; the native expansion performs the equivalent C assignments.
-#define MM_CHARACTERS_LOAD_HIGHLIGHT_GAME_TRACKER(gameTracker, transitionY, metadataY)    \
-	__asm__ volatile("lw %0,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($21)\n\taddu %1,%1,%3" \
-	                 : "=r"(gameTracker), "=r"(transitionY)                               \
+#define MM_CHARACTERS_LOAD_HIGHLIGHT_GAME_TRACKER(gameTracker, transitionY, metadataY) \
+	__asm__ volatile("lw %0,%%lo("                                                     \
+	                 "g_gameTrackerPtr"                                                \
+	                 ")($21)\n\taddu %1,%1,%3"                                         \
+	                 : "=r"(gameTracker), "=r"(transitionY)                            \
 	                 : "1"(transitionY), "r"(metadataY), "m"(GAME_TRACKER))
 #endif
 
@@ -507,27 +523,27 @@ void MM_Characters_DrawWindows(b32 showDrivers)
 		GAME_TRACKER->renderFlags |= RENDER_FLAG_TIRES;
 	}
 
-	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
 	playerIndex = 0;
 	if (CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->numPlyrNextGame == 0)
 	{
 		goto LAB_Characters_DrawWindows_End;
 	}
 
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, RETAIL_CHARACTER_METADATA_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, dataPointer, RETAIL_CHARACTER_METADATA_ASM_NAME, MetaDataCharacters);
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_DESIRED_IDS_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(desiredCharacterIDs, dataPointer, MM_CHARACTER_SELECT_DESIRED_IDS_ASM_NAME, mm_characterSelectDesiredIDs);
+	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "MetaDataCharacters");
+	CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, dataPointer, "MetaDataCharacters", MetaDataCharacters);
+	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectDesiredIDs");
+	CTR_PSX_ADD_SYMBOL_LOW(desiredCharacterIDs, dataPointer, "mm_characterSelectDesiredIDs", mm_characterSelectDesiredIDs);
 
 LAB_Characters_DrawWindows_Loop:
 	playerWindowIndex = playerIndex;
 	pushBufferOffset = playerWindowIndex * sizeof(*pb) + offsetof(struct GameTracker, pushBuffer);
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_activeCharacterSelectWindowPos");
 	transitionOffsetOrPointer = playerWindowIndex * sizeof(*windowPos);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(windowPos, dataPointer, MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS_ASM_NAME, mm_activeCharacterSelectWindowPos);
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_TRANSITION_META_ASM_NAME);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(dataPointer, dataPointer, MM_CHARACTER_SELECT_TRANSITION_META_ASM_NAME, (u32)mm_characterSelectTransitionMeta);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(gameTrackerPage, gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, (u32)GAME_TRACKER);
+	CTR_PSX_LOAD_WORD_FROM_PAGE(windowPos, dataPointer, "mm_activeCharacterSelectWindowPos", mm_activeCharacterSelectWindowPos);
+	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectTransitionMeta");
+	CTR_PSX_LOAD_WORD_FROM_PAGE(dataPointer, dataPointer, "mm_characterSelectTransitionMeta", (u32)mm_characterSelectTransitionMeta);
+	CTR_PSX_LOAD_WORD_FROM_PAGE(gameTrackerPage, gameTrackerPage, "g_gameTrackerPtr", (u32)GAME_TRACKER);
 	windowPos = (SVec2 *)(transitionOffsetOrPointer + (u32)windowPos);
 	transitionOffsetOrPointer += playerWindowIndex;
 	transitionOffsetOrPointer <<= 1;
@@ -628,11 +644,11 @@ LAB_Characters_DrawWindows_Loop:
 	pb->distanceToScreen_PREV = MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN;
 
 	CTR_PSX_CLOBBER("$2");
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, RETAIL_GAME_TRACKER_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "g_gameTrackerPtr");
 	CTR_PSX_CLOBBER("$4");
 	playerWindowIndex = playerIndex;
 	CTR_PSX_OBSERVE_VALUE(playerWindowIndex);
-	CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(loopGameTracker, dataPointer, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER, playerWindowIndex);
+	CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(loopGameTracker, dataPointer, "g_gameTrackerPtr", GAME_TRACKER, playerWindowIndex);
 	dataPointer = playerWindowIndex * sizeof(loopGameTracker->drivers[0]);
 	CTR_PSX_OBSERVE_VALUE(dataPointer);
 
@@ -673,8 +689,8 @@ LAB_Characters_DrawWindows_Loop:
 	driverWithIDPP->idpp[indexOrSlideFactor].pushBuffer = pb;
 
 	CTR_PSX_CLOBBER("$2");
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_CURRENT_IDS_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_CURRENT_IDS_ASM_NAME, (u32)mm_characterSelectCurrentIDs);
+	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectCurrentIDs");
+	CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, "mm_characterSelectCurrentIDs", (u32)mm_characterSelectCurrentIDs);
 	currCharacterID = (s16 *)(indexOrSlideFactor * sizeof(*currCharacterID) + dataPointer);
 
 	driverInst->animFrame = 0;
@@ -690,9 +706,9 @@ LAB_Characters_DrawWindows_Loop:
 
 	// Set position of player
 	CTR_PSX_CLOBBER("$3");
-	CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, "mm_characterSelectDriverPos");
 	dataPointer = CTR_PSX_PAGE_LVALUE(s16, transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_PAGE_OFFSET, mm_characterSelectDriverPos.x);
-	CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_ASM_NAME, (u32)&mm_characterSelectDriverPos);
+	CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, "mm_characterSelectDriverPos", (u32)&mm_characterSelectDriverPos);
 	driverInst->matrix.t[0] = dataPointer;
 	dataPointer = ((s16 *)transitionOffsetOrPointer)[1];
 	driverInst->matrix.t[1] = dataPointer;
@@ -722,8 +738,8 @@ LAB_Characters_DrawWindows_Loop:
 
 			transitionOffsetOrPointer = (s16)mm_characterSelectSlideDistance;
 			slideProduct = moveFrameScale * (s32)transitionOffsetOrPointer;
-			CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME, (u32)mm_characterSelectMoveDir);
+			CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectMoveDir");
+			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, "mm_characterSelectMoveDir", (u32)mm_characterSelectMoveDir);
 			dataPointer = (indexOrSlideFactor * (s32)sizeof(s16)) + dataPointer;
 			dataPointer = *(s16 *)dataPointer;
 			CTR_PSX_OBSERVE_VALUE(slideProduct);
@@ -745,8 +761,8 @@ LAB_Characters_DrawWindows_Loop:
 			transitionOffsetOrPointer = (s16)mm_characterSelectSlideDistance;
 			moveFactor -= moveFrameScale;
 			slideProduct = moveFactor * (s32)transitionOffsetOrPointer;
-			CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME, (u32)mm_characterSelectMoveDir);
+			CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectMoveDir");
+			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, "mm_characterSelectMoveDir", (u32)mm_characterSelectMoveDir);
 			dataPointer = (indexOrSlideFactor * (s32)sizeof(s16)) + dataPointer;
 			CTR_PSX_OBSERVE_VALUE(slideProduct);
 			transitionOffsetOrPointer = *(s16 *)dataPointer;
@@ -774,15 +790,15 @@ LAB_Characters_DrawWindows_Loop:
 		register MATRIX *driverMatrix CTR_PSX_REGISTER("$4");
 
 		// driver rotation
-		CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_ASM_NAME, (u32)&mm_characterSelectDriverRot);
+		CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectDriverRot");
+		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, dataPointer, "mm_characterSelectDriverRot", (u32)&mm_characterSelectDriverRot);
 		dataPointer = CTR_PSX_PAGE_LVALUE(u16, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_PAGE_OFFSET, (u16)mm_characterSelectDriverRot.x);
 		rotationY = ((u16 *)transitionOffsetOrPointer)[1];
 		transitionOffsetOrPointer = ((u16 *)transitionOffsetOrPointer)[2];
 		driverMatrix = &driverInst->matrix;
 		rot.z = transitionOffsetOrPointer;
-		CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, MM_CHARACTER_SELECT_ANGLE_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, MM_CHARACTER_SELECT_ANGLE_ASM_NAME, (u32)mm_characterSelectAngle);
+		CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, "mm_characterSelectAngle");
+		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, "mm_characterSelectAngle", (u32)mm_characterSelectAngle);
 		rot.x = dataPointer;
 		rot.y = rotationY;
 		dataPointer = ((u16 *)transitionOffsetOrPointer)[playerIndex];
@@ -792,8 +808,8 @@ LAB_Characters_DrawWindows_Loop:
 		ConvertRotToMatrix(driverMatrix, &rot);
 	}
 	playerIndex++;
-	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(transitionOffsetOrPointer, gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, (u32)GAME_TRACKER);
+	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
+	CTR_PSX_LOAD_WORD_FROM_PAGE(transitionOffsetOrPointer, gameTrackerPage, "g_gameTrackerPtr", (u32)GAME_TRACKER);
 	if (playerIndex < ((struct GameTracker *)transitionOffsetOrPointer)->numPlyrNextGame)
 	{
 		goto LAB_Characters_DrawWindows_Loop;
@@ -987,8 +1003,8 @@ void MM_Characters_RestoreIDs(void)
 			characterIDs = g_characterIDs;
 			activeMeta = mm_activeCharacterSelectMeta;
 			unlockAlways = MM_CHARACTER_UNLOCK_ALWAYS;
-			CTR_PSX_LOAD_SYMBOL_PAGE(progressPage, RETAIL_GAME_SAVE_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(progress, progressPage, RETAIL_GAME_SAVE_ASM_NAME, &gameSave.progress);
+			CTR_PSX_LOAD_SYMBOL_PAGE(progressPage, "gameSave");
+			CTR_PSX_ADD_SYMBOL_LOW(progress, progressPage, "gameSave", &gameSave.progress);
 			CTR_PSX_CLOBBER("$7");
 			loopGT = gGT;
 
@@ -1568,9 +1584,8 @@ outerPlayerLoopComplete:
 				iconCharacterMetadata = (struct MetaDataCHAR *)MM_CHARACTER_SELECT_TRANSITION_POINTER_PAGE_VALUE;
 				CTR_PSX_FORGET_VALUE(iconCharacterMetadata);
 				iconTransitionByteOffset = iconWork * sizeof(*iconTransition);
-				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(iconGameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, iconTransitionByteOffset);
-				CTR_PSX_LOAD_WORD_FROM_PAGE(iconWork, iconCharacterMetadata, MM_CHARACTER_SELECT_TRANSITION_META_ASM_NAME,
-				                            (u32)mm_characterSelectTransitionMeta);
+				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(iconGameTrackerPage, "g_gameTrackerPtr", iconTransitionByteOffset);
+				CTR_PSX_LOAD_WORD_FROM_PAGE(iconWork, iconCharacterMetadata, "mm_characterSelectTransitionMeta", (u32)mm_characterSelectTransitionMeta);
 				iconCharacterMetadata = (struct MetaDataCHAR *)MM_CHARACTER_METADATA_PAGE_VALUE;
 				CTR_PSX_FORGET_VALUE(iconCharacterMetadata);
 #if defined(CTR_NATIVE)

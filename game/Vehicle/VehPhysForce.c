@@ -2516,8 +2516,8 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 			register CtrPackedU32 *tableBase CTR_PSX_REGISTER("$2");
 			register CtrPackedU32 *arraySlot CTR_PSX_REGISTER("$3");
 
-			CTR_PSX_LOAD_SYMBOL_PAGE(tableBase, VEH_BAKED_GTE_MATH_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(tableBase, tableBase, VEH_BAKED_GTE_MATH_ASM_NAME, (CtrPackedU32 *)bakedGteMath);
+			CTR_PSX_LOAD_SYMBOL_PAGE(tableBase, "bakedGteMath");
+			CTR_PSX_ADD_SYMBOL_LOW(tableBase, tableBase, "bakedGteMath", (CtrPackedU32 *)bakedGteMath);
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(arraySlot, tableBase, matrixArrayIndex);
 			entry = &((struct MatrixND *)(u32)*arraySlot)[d->matrixIndex];
 		}
@@ -2945,12 +2945,14 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 #if defined(CTR_NATIVE)
 	normalZBits = (u16)normalVector[2];
 #else
-	__asm__ volatile("lui %0,%%hi(" VEH_TRIG_APPROX_ASM_NAME ")\n\t"
+	__asm__ volatile("lui %0,%%hi("
+	                 "g_trigApprox"
+	                 ")\n\t"
 	                 "lhu %1,4(%2)"
 	                 : "=r"(trigBase), "=r"(normalZBits)
 	                 : "r"(normalVector), "m"(normalVector[2]));
 #endif
-	CTR_PSX_ADD_SYMBOL_LOW(trigBase, trigBase, VEH_TRIG_APPROX_ASM_NAME, (const CtrPackedU32 *)g_trigApprox);
+	CTR_PSX_ADD_SYMBOL_LOW(trigBase, trigBase, "g_trigApprox", (const CtrPackedU32 *)g_trigApprox);
 #if defined(CTR_NATIVE)
 	normalZ = CTR_MipsSra(CTR_MipsSll((s32)normalZBits, 16), 16);
 #else

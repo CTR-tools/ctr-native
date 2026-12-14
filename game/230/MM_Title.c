@@ -573,7 +573,7 @@ u16 MM_Title_ThTick(struct Thread *title)
 	{
 		register u32 introFramePage CTR_PSX_REGISTER("$3");
 
-		CTR_PSX_LOAD_SYMBOL_PAGE(introFramePage, MM_TITLE_INTRO_FRAME_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(introFramePage, "mm_titleIntroFrame");
 		return CTR_PSX_PAGE_LVALUE(u16, introFramePage, MM_TITLE_INTRO_FRAME_PAGE_OFFSET, mm_titleIntroFrame);
 	}
 }
@@ -632,7 +632,7 @@ void MM_Title_Init(void)
 #if !defined(CTR_NATIVE)
 		// NOTE(aalhendi): Retail reads the frame once before creating the title
 		// instances. The value is unused but affects register allocation.
-		CTR_PSX_LOAD_SYMBOL_PAGE(introFramePage, MM_TITLE_INTRO_FRAME_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(introFramePage, "mm_titleIntroFrame");
 		introFrameRead = *(volatile u16 *)((u32)introFramePage + MM_TITLE_INTRO_FRAME_PAGE_OFFSET);
 #endif
 

@@ -23,8 +23,8 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 #endif
 
 	// NOTE(aalhendi): Keep the resident tracker reloads and queue arguments in retail instruction order.
-	CTR_PSX_LOAD_SYMBOL_PAGE(gGT, RETAIL_GAME_TRACKER_ASM_NAME);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
+	CTR_PSX_LOAD_SYMBOL_PAGE(gGT, "g_gameTrackerPtr");
+	CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, "g_gameTrackerPtr", GAME_TRACKER);
 	playerCount = numPlyrCurrGame;
 	overlayIndex = playerCount - 1;
 	// if new LOD overlay needs to load
@@ -45,12 +45,12 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 #endif
 
 		// save ID, and reload next overlay (sector read invalidation)
-		CTR_PSX_LOAD_SYMBOL_PAGE(gGT, RETAIL_GAME_TRACKER_ASM_NAME);
-		CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
+		CTR_PSX_LOAD_SYMBOL_PAGE(gGT, "g_gameTrackerPtr");
+		CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, "g_gameTrackerPtr", GAME_TRACKER);
 		gGT->overlayIndex_LOD = overlayIndex;
 		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_LOAD_SYMBOL_PAGE(threadsTracker, RETAIL_GAME_TRACKER_ASM_NAME);
-		CTR_PSX_LOAD_WORD_FROM_PAGE(threadsTracker, threadsTracker, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
+		CTR_PSX_LOAD_SYMBOL_PAGE(threadsTracker, "g_gameTrackerPtr");
+		CTR_PSX_LOAD_WORD_FROM_PAGE(threadsTracker, threadsTracker, "g_gameTrackerPtr", GAME_TRACKER);
 		threadsTracker->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 	}
 	return;
@@ -89,12 +89,12 @@ void LOAD_OvrEndRace(u32 overlayIndex)
 #endif
 
 		// NOTE(aalhendi): Retail rereads the tracker after the queue call before resetting both overlay IDs.
-		CTR_PSX_LOAD_SYMBOL_PAGE(gGT, RETAIL_GAME_TRACKER_ASM_NAME);
-		CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
+		CTR_PSX_LOAD_SYMBOL_PAGE(gGT, "g_gameTrackerPtr");
+		CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, "g_gameTrackerPtr", GAME_TRACKER);
 		gGT->overlayIndex_EndOfRace = endRaceIndex;
 		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_LOAD_SYMBOL_PAGE(lodTracker, RETAIL_GAME_TRACKER_ASM_NAME);
-		CTR_PSX_LOAD_WORD_FROM_PAGE(lodTracker, lodTracker, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
+		CTR_PSX_LOAD_SYMBOL_PAGE(lodTracker, "g_gameTrackerPtr");
+		CTR_PSX_LOAD_WORD_FROM_PAGE(lodTracker, lodTracker, "g_gameTrackerPtr", GAME_TRACKER);
 		lodTracker->overlayIndex_LOD = OVERLAY_INDEX_NONE;
 	}
 	return;
@@ -149,8 +149,8 @@ void LOAD_OvrThreads(u32 overlayIndex)
 		gGT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 		// NOTE(aalhendi): Keep callback lookup ahead of the queue arguments and load it from the table's zero offset.
 		CTR_PSX_KEEP_VALUE(threadIndex);
-		CTR_PSX_LOAD_SYMBOL_PAGE(callbackBase, RETAIL_OVERLAY_CALLBACKS_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(callbackBase, RETAIL_OVERLAY_CALLBACKS_ASM_NAME, overlayCallbackFuncs);
+		CTR_PSX_LOAD_SYMBOL_PAGE(callbackBase, "overlayCallbackFuncs");
+		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(callbackBase, "overlayCallbackFuncs", overlayCallbackFuncs);
 		callbackOffset = threadIndex * sizeof(*callbackSlot);
 		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(callbackSlot, callbackBase, callbackOffset);
 		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);

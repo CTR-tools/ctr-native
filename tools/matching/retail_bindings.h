@@ -4,22 +4,10 @@
 // NOTE(aalhendi): Shared resident addresses for private matching bindings.
 // Access widths and addressing forms may still differ by compilation unit.
 // NOTE(aalhendi): Units that use the four-byte gp slot supply a link alias.
-#ifndef RETAIL_GAME_TRACKER_ASM_NAME
-#define RETAIL_GAME_TRACKER_ASM_NAME "g_gameTrackerPtr"
+#ifndef "g_gameTrackerPtr"
 #endif
-#define RETAIL_LANGUAGE_STRINGS_ASM_NAME     "lngStrings"
-#define RETAIL_CHARACTER_METADATA_ASM_NAME   "MetaDataCharacters"
-#define RETAIL_CHARACTER_IDS_ASM_NAME        "g_characterIDs"
-#define RETAIL_OVERLAY_CALLBACKS_ASM_NAME    "overlayCallbackFuncs"
-#define RETAIL_CURR_SLOT_ASM_NAME            "g_loadCurrSlot"
 #define RETAIL_CURR_SLOT_PAGE                0x80080000u
 #define RETAIL_CURR_SLOT_LOW                 0x3a3cu
-#define RETAIL_QUEUE_SLOTS_ASM_NAME          "queueSlots"
-#define RETAIL_GAME_SAVE_ASM_NAME            "gameSave"
-#define RETAIL_ADD_CONFIG_0_ASM_NAME         "g_loadingAddBitsConfig0"
-#define RETAIL_HOWL_MAGIC_ASM_NAME           "s_HOWL"
-#define RETAIL_MEMCARD_STATE_ASM_NAME        "g_memcardState"
-#define RETAIL_GHOST_TEMPLATE_ASM_NAME       "s_refreshCardGhostPatterns"
 #define RETAIL_GHOST_TEMPLATE_LOW            0x5a30
 
 // NOTE(aalhendi): LOAD_TenStages materializes these link addresses in a
@@ -32,8 +20,6 @@
 #define RETAIL_LOAD_PREFIX_GARAGE_LOW        -12068
 #define RETAIL_LOAD_PREFIX_HUB_LOW           -12060
 #define RETAIL_LOAD_PREFIX_CREDIT_LOW        -12056
-#define RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME   "s_garage"
-#define RETAIL_LOAD_DRIVER_CALLBACK_ASM_NAME "LOAD_Callback_DriverModels"
 #define RETAIL_LOAD_DRIVER_CALLBACK_LOW      0x1b00
 
 // NOTE(aalhendi): A per-unit CPU address avoids a live symbolic HIGH temporary
@@ -60,27 +46,26 @@
 
 // Consolidated resident matching bindings.
 // --- cdsys/retail_symbols.h ---
-#define CDSYS_XNF_MAGIC_ASM_NAME                             "s_XINF"
 // NOTE(aalhendi): This resident access opens the global page before reading
 // the loaded header; retain that independently scheduled address lifetime.
-#define CDSYS_READ_XNF_MAGIC(headerMagic, expectedMagic, header)                                                                          \
-	do                                                                                                                                    \
-	{                                                                                                                                     \
-		u32 magicPage;                                                                                                                    \
-		CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, CDSYS_XNF_MAGIC_ASM_NAME);                                                                    \
-		CTR_PSX_LOAD_WORD_AFTER(headerMagic, ((struct XNF *)(header))->magic, magicPage);                                                 \
-		CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(expectedMagic, magicPage, CDSYS_XNF_MAGIC_ASM_NAME, CTR_ReadU32AlignedLE(s_XINF), headerMagic); \
+#define CDSYS_READ_XNF_MAGIC(headerMagic, expectedMagic, header)                                                          \
+	do                                                                                                                    \
+	{                                                                                                                     \
+		u32 magicPage;                                                                                                    \
+		CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, "s_XINF");                                                                    \
+		CTR_PSX_LOAD_WORD_AFTER(headerMagic, ((struct XNF *)(header))->magic, magicPage);                                 \
+		CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(expectedMagic, magicPage, "s_XINF", CTR_ReadU32AlignedLE(s_XINF), headerMagic); \
 	} while (0)
 
 // --- decal-font/retail_symbols.h ---
 #define FONT_DRAW_POLY_GT4 fontDrawPolyGT4
 
 // --- howl-level-audio/retail_symbols.h ---
-#define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                                  \
-	do                                                                                           \
-	{                                                                                            \
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(result, RETAIL_GAME_TRACKER_ASM_NAME, dependency);        \
-		CTR_PSX_LOAD_WORD_FROM_PAGE(result, result, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER); \
+#define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                        \
+	do                                                                                 \
+	{                                                                                  \
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(result, "g_gameTrackerPtr", dependency);        \
+		CTR_PSX_LOAD_WORD_FROM_PAGE(result, result, "g_gameTrackerPtr", GAME_TRACKER); \
 	} while (0)
 #define GAME_LEVEL_AUDIO_CAMERA_ECHO(result, tracker, offset, index)                                                               \
 	{                                                                                                                              \
@@ -99,24 +84,22 @@
 
 // --- main-freeze/retail_symbols.h ---
 // NOTE(aalhendi): The resident EXE links the shared trig table.
-#define MAIN_FREEZE_TRIG_ASM_NAME           "g_trigApprox"
 #define MAIN_FREEZE_NAMCO_ICON_OFFSETS      ctr_mainFreezeNamcoIconOffsets
 #define MAIN_FREEZE_NAMCO_ROWS              ctr_mainFreezeNamcoRows
 #define MAIN_FREEZE_NAMCO_ICON_COLORS       ctr_mainFreezeNamcoIconColors
-#define MAIN_FREEZE_LOAD_TRIG_BASE(page, base, offset)                                         \
-	do                                                                                         \
-	{                                                                                          \
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), MAIN_FREEZE_TRIG_ASM_NAME, (offset));           \
-		CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIG_ASM_NAME, (u8 *)g_trigApprox); \
+#define MAIN_FREEZE_LOAD_TRIG_BASE(page, base, offset)                              \
+	do                                                                              \
+	{                                                                               \
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), "g_trigApprox", (offset));           \
+		CTR_PSX_ADD_SYMBOL_LOW((base), (page), "g_trigApprox", (u8 *)g_trigApprox); \
 	} while (0)
-#define MAIN_FREEZE_LOAD_TRIG_PAGE(page)      CTR_PSX_LOAD_SYMBOL_PAGE((page), MAIN_FREEZE_TRIG_ASM_NAME)
-#define MAIN_FREEZE_ADD_TRIG_LOW(base, page)  CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIG_ASM_NAME, g_trigApprox)
-#define MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME "raceConfig_unk80084290+4"
-#define MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS(page, base, dependency)                                                  \
-	do                                                                                                             \
-	{                                                                                                              \
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME, (dependency));               \
-		CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME, &raceConfig_unk80084290[2]); \
+#define MAIN_FREEZE_LOAD_TRIG_PAGE(page)     CTR_PSX_LOAD_SYMBOL_PAGE((page), "g_trigApprox")
+#define MAIN_FREEZE_ADD_TRIG_LOW(base, page) CTR_PSX_ADD_SYMBOL_LOW((base), (page), "g_trigApprox", g_trigApprox)
+#define MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS(page, base, dependency)                                       \
+	do                                                                                                  \
+	{                                                                                                   \
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), "raceConfig_unk80084290+4", (dependency));               \
+		CTR_PSX_ADD_SYMBOL_LOW((base), (page), "raceConfig_unk80084290+4", &raceConfig_unk80084290[2]); \
 	} while (0)
 
 // --- main-game-end/retail_symbols.h ---
@@ -162,12 +145,10 @@
 #define UI_NUM_DRAW_POLY_GT4                       uiNumDrawPolyGT4
 
 // --- vehicle/retail_symbols.h ---
-#define VEH_BAKED_GTE_MATH_ASM_NAME                "bakedGteMath"
-#define VEH_TRIG_APPROX_ASM_NAME                   "g_trigApprox"
 #define VEH_TUMBLE_INIT_PAGE                       0x80070000
 #define VEH_TUMBLE_INIT_FROM_PAGE(page)            ((DriverFunc)((u32)(page) - 32092))
-#define VEH_LOAD_CHARACTER_IDS_PAGE(page)          CTR_PSX_LOAD_SYMBOL_PAGE((page), RETAIL_CHARACTER_IDS_ASM_NAME)
-#define VEH_ADD_CHARACTER_IDS_LOW(result, page)    CTR_PSX_ADD_SYMBOL_LOW((result), (page), RETAIL_CHARACTER_IDS_ASM_NAME, g_characterIDs)
+#define VEH_LOAD_CHARACTER_IDS_PAGE(page)          CTR_PSX_LOAD_SYMBOL_PAGE((page), "g_characterIDs")
+#define VEH_ADD_CHARACTER_IDS_LOW(result, page)    CTR_PSX_ADD_SYMBOL_LOW((result), (page), "g_characterIDs", g_characterIDs)
 #define VEH_BAKED_GTE_PHYS_ENTRY(index)            ((void *)(u32)veh_bakedGteMathWords[(index) * 2])
 #define VEH_BAKED_GTE_NUM_ENTRIES(index)           ((int)veh_bakedGteMathWords[((index) * 2) + 1])
 #define VEH_TRIG_APPROX(index)                     veh_trigApprox[(index)]
@@ -188,11 +169,11 @@
 		CTR_PSX_LOAD_SYMBOL_PAGE((page), "g_metaPhys");                     \
 		CTR_PSX_ADD_SYMBOL_LOW((result), (page), "g_metaPhys", g_metaPhys); \
 	} while (0)
-#define VEH_LOAD_GAME_TRACKER(result)                                                                \
-	do                                                                                               \
-	{                                                                                                \
-		CTR_PSX_LOAD_SYMBOL_PAGE((result), RETAIL_GAME_TRACKER_ASM_NAME);                            \
-		CTR_PSX_LOAD_WORD_FROM_PAGE((result), (result), RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER); \
+#define VEH_LOAD_GAME_TRACKER(result)                                                      \
+	do                                                                                     \
+	{                                                                                      \
+		CTR_PSX_LOAD_SYMBOL_PAGE((result), "g_gameTrackerPtr");                            \
+		CTR_PSX_LOAD_WORD_FROM_PAGE((result), (result), "g_gameTrackerPtr", GAME_TRACKER); \
 	} while (0)
 
 #include <common.h>
@@ -250,8 +231,8 @@ extern void uiNumDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *pr
 
 // --- vehicle/retail_symbols.h ---
 // NOTE(aalhendi): Share address expressions between C bindings and scheduled assembly.
-extern CtrPackedU32 veh_bakedGteMathWords[BAKED_GTE_MATRIX_COUNT * 2] asm(VEH_BAKED_GTE_MATH_ASM_NAME);
-extern CtrPackedU32 veh_trigApprox[0x400] asm(VEH_TRIG_APPROX_ASM_NAME);
+extern CtrPackedU32 veh_bakedGteMathWords[BAKED_GTE_MATRIX_COUNT * 2] asm("bakedGteMath");
+extern CtrPackedU32 veh_trigApprox[0x400] asm("g_trigApprox");
 extern void *const veh_pickupShootNowJumpTable[] asm("rdata+6648");
 
 // NOTE(aalhendi): These aliases preserve retail call sites where a value was

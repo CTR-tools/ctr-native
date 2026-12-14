@@ -176,9 +176,9 @@ void MM_TrackSelect_Video_SetDefaults(void)
 	videoSTR_dst_vramY = 0;
 
 	// clear RECT
-	CTR_PSX_LOAD_SYMBOL_PAGE(videoRectPage, MM_VIDEO_STR_SRC_RECT_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(videoRectPage, "videoSTR_src_vramRect");
 	CTR_PSX_PAGE_LVALUE(s16, videoRectPage, MM_VIDEO_STR_SRC_RECT_PAGE_OFFSET, videoSTR_src_vramRect.x) = 0;
-	CTR_PSX_ADD_SYMBOL_LOW(videoRect, videoRectPage, MM_VIDEO_STR_SRC_RECT_ASM_NAME, &videoSTR_src_vramRect.x);
+	CTR_PSX_ADD_SYMBOL_LOW(videoRect, videoRectPage, "videoSTR_src_vramRect", &videoSTR_src_vramRect.x);
 	videoRect[1] = 0;
 	videoRect[2] = 0;
 	videoRect[3] = 0;
@@ -570,11 +570,19 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		enteringFramePage = 0;
 		enteringFrame = mm_trackTransitionFrame;
 #else
-		asm("lui %0,%%hi(" MM_TRACK_TRANSITION_FRAME_ASM_NAME ")" : "=r"(enteringFramePage) : "r"(enteringTransitions));
+		asm("lui %0,%%hi("
+		    "mm_trackTransitionFrame"
+		    ")"
+		    : "=r"(enteringFramePage)
+		    : "r"(enteringTransitions));
 #endif
 		slideFrames = MM_TRACK_SELECT_SLIDE_FRAMES;
 #ifndef CTR_NATIVE
-		asm("lh %0,%%lo(" MM_TRACK_TRANSITION_FRAME_ASM_NAME ")(%1)" : "=r"(enteringFrame) : "r"(enteringFramePage), "r"(slideFrames));
+		asm("lh %0,%%lo("
+		    "mm_trackTransitionFrame"
+		    ")(%1)"
+		    : "=r"(enteringFrame)
+		    : "r"(enteringFramePage), "r"(slideFrames));
 #endif
 		MM_TransitionInOut(enteringTransitions, enteringFrame, slideFrames);
 		if (CTR_PSX_PAGE_LVALUE(s16, enteringFramePage, MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET, mm_trackTransitionFrame) != 0)
@@ -676,12 +684,19 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		trackStatePage = 0;
 		trackChangeValue = mm_trackChangeFrames;
 #else
-		asm("lui %0,%%hi(" MM_TRACK_CHANGE_FRAMES_ASM_NAME ")" : "=r"(trackStatePage));
+		asm("lui %0,%%hi("
+		    "mm_trackChangeFrames"
+		    ")"
+		    : "=r"(trackStatePage));
 #endif
 		menuView = menuLocal;
 #ifndef CTR_NATIVE
 		asm("" : "+r"(menuView) : "r"(trackStatePage));
-		asm volatile("lw %0,%%lo(" MM_TRACK_CHANGE_FRAMES_ASM_NAME ")(%1)" : "=r"(trackChangeValue) : "r"(trackStatePage), "r"(menuView));
+		asm volatile("lw %0,%%lo("
+		             "mm_trackChangeFrames"
+		             ")(%1)"
+		             : "=r"(trackChangeValue)
+		             : "r"(trackStatePage), "r"(menuView));
 #endif
 		currTrack = menuView->rowSelected;
 		trackSelBackup = currTrack;
@@ -897,8 +912,14 @@ trackSelectionMenuDone:
 #ifdef CTR_NATIVE
 				currentTrack = mm_trackCurrentTrack;
 #else
-				asm("lui %0,%%hi(" MM_TRACK_CURRENT_TRACK_ASM_NAME ")" : "=r"(currentTrack));
-				asm volatile("lhu %0,%%lo(" MM_TRACK_CURRENT_TRACK_ASM_NAME ")(%0)" : "+r"(currentTrack));
+				asm("lui %0,%%hi("
+				    "mm_trackCurrentTrack"
+				    ")"
+				    : "=r"(currentTrack));
+				asm volatile("lhu %0,%%lo("
+				             "mm_trackCurrentTrack"
+				             ")(%0)"
+				             : "+r"(currentTrack));
 #endif
 				menuUpdate = menuLocal;
 #ifndef CTR_NATIVE
@@ -927,7 +948,10 @@ trackSelectionMenuDone:
 #ifdef CTR_NATIVE
 		scanTracker = GAME_TRACKER;
 #else
-		asm("lui %0,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")" : "=r"(scanTracker));
+		asm("lui %0,%%hi("
+		    "g_gameTrackerPtr"
+		    ")"
+		    : "=r"(scanTracker));
 #endif
 		trackCount = numTracks;
 #ifndef CTR_NATIVE
@@ -936,7 +960,11 @@ trackSelectionMenuDone:
 		scanMenu = menuLocal;
 #ifndef CTR_NATIVE
 		asm("" : "+r"(scanMenu) : "r"(trackCount));
-		asm volatile("lw %0,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")(%0)" : "+r"(scanTracker) : "r"(scanMenu));
+		asm volatile("lw %0,%%lo("
+		             "g_gameTrackerPtr"
+		             ")(%0)"
+		             : "+r"(scanTracker)
+		             : "r"(scanMenu));
 #endif
 		selectedTrack = (s16)scanMenu->rowSelected;
 #ifdef CTR_NATIVE
@@ -968,7 +996,10 @@ trackSelectionMenuDone:
 #ifdef CTR_NATIVE
 		gameTrackerPage = 0;
 #else
-		asm("lui %0,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")" : "=r"(gameTrackerPage));
+		asm("lui %0,%%hi("
+		    "g_gameTrackerPtr"
+		    ")"
+		    : "=r"(gameTrackerPage));
 #endif
 		// Draw each visible row, wrapping past locked and final tracks.
 		do
@@ -1032,9 +1063,13 @@ trackSelectionMenuDone:
 			    "subu %1,%1,$3\n\t"
 			    "mult %1,%0\n\t"
 			    "sra %1,%1,31\n\t"
-			    "lui $3,%%hi(" MM_TRACK_CHANGE_DIRECTION_ASM_NAME ")\n\t"
+			    "lui $3,%%hi("
+			    "mm_trackChangeDirection"
+			    ")\n\t"
 			    "mfhi $8\n\t"
-			    "lh $3,%%lo(" MM_TRACK_CHANGE_DIRECTION_ASM_NAME ")($3)\n\t"
+			    "lh $3,%%lo("
+			    "mm_trackChangeDirection"
+			    ")($3)\n\t"
 			    "subu %1,$8,%1\n\t"
 			    "mult %1,$3\n\t"
 			    "mflo $3\n\t"
@@ -1086,8 +1121,12 @@ trackSelectionMenuDone:
 			rowTransition = mm_trackTransitions;
 #else
 			asm(".set $5,$a1\n\t"
-			    "lui %0,%%hi(" MM_TRACK_TRANSITIONS_ASM_NAME ")\n\t"
-			    "addiu %0,%0,%%lo(" MM_TRACK_TRANSITIONS_ASM_NAME ")"
+			    "lui %0,%%hi("
+			    "mm_trackTransitions"
+			    ")\n\t"
+			    "addiu %0,%0,%%lo("
+			    "mm_trackTransitions"
+			    ")"
 			    : "=r"(rowTransition));
 #endif
 			rowBaseX = (u16)rowTransition->currX;
@@ -1131,11 +1170,24 @@ trackSelectionMenuDone:
 					{
 						register u32 starFlagsAddress CTR_PSX_REGISTER("$2");
 						register u32 gameProgressBase CTR_PSX_REGISTER("$14");
-						asm("lui %0,%%hi(" MM_TIME_TRIAL_STAR_FLAGS_ASM_NAME ")" : "=r"(starFlagsAddress));
-						asm("addiu %0,%0,%%lo(" MM_TIME_TRIAL_STAR_FLAGS_ASM_NAME ")" : "+r"(starFlagsAddress));
+						asm("lui %0,%%hi("
+						    "mm_timeTrialStarFlags"
+						    ")"
+						    : "=r"(starFlagsAddress));
+						asm("addiu %0,%0,%%lo("
+						    "mm_timeTrialStarFlags"
+						    ")"
+						    : "+r"(starFlagsAddress));
 						starFlagsAddress = (starIndex << 1) + starFlagsAddress;
-						asm("lui %0,%%hi(" RETAIL_GAME_SAVE_ASM_NAME ")" : "=r"(gameProgressBase) : "r"(starFlagsAddress));
-						asm("addiu %0,%0,%%lo(" RETAIL_GAME_SAVE_ASM_NAME ")" : "+r"(gameProgressBase));
+						asm("lui %0,%%hi("
+						    "gameSave"
+						    ")"
+						    : "=r"(gameProgressBase)
+						    : "r"(starFlagsAddress));
+						asm("addiu %0,%0,%%lo("
+						    "gameSave"
+						    ")"
+						    : "+r"(gameProgressBase));
 						beatenFlagBit = *((u16 *)starFlagsAddress);
 						timeTrialFlags = ((u32 *)(gameProgressBase + MM_TRACK_SELECT_TIME_TRIAL_FLAGS_OFFSET))
 						    [((*((struct GameTracker **)(((u32)gameTrackerPage) + MM_GAME_TRACKER_PAGE_OFFSET)))->levelID *
@@ -1163,8 +1215,15 @@ trackSelectionMenuDone:
 							starColorIndex = starColors[starIndex];
 						}
 #ifndef CTR_NATIVE
-						asm("lui %0,%%hi(" MM_COLOR_POINTERS_ASM_NAME ")" : "=r"(colorPointerPage) : "r"(starColorIndex));
-						asm("addiu %0,%0,%%lo(" MM_COLOR_POINTERS_ASM_NAME ")\n\t.set $10,$15" : "+r"(colorPointerPage));
+						asm("lui %0,%%hi("
+						    "g_ptrColor"
+						    ")"
+						    : "=r"(colorPointerPage)
+						    : "r"(starColorIndex));
+						asm("addiu %0,%0,%%lo("
+						    "g_ptrColor"
+						    ")\n\t.set $10,$15"
+						    : "+r"(colorPointerPage));
 #endif
 						starX = (s16)rowX;
 						starX += MM_TRACK_SELECT_ROW_W + MM_TRACK_SELECT_STAR_X_OFFSET;
@@ -1360,12 +1419,20 @@ trackSelectionMenuDone:
 						// native keeps the equivalent calls visible above.
 						asm volatile(".set\tnoreorder\n\t"
 						             ".set\tnomacro\n\t"
-						             "lui $16,%%hi(" MM_TRACK_TRANSITIONS_ASM_NAME ")\n\t"
-						             "addiu $16,$16,%%lo(" MM_TRACK_TRANSITIONS_ASM_NAME ")\n\t"
-						             "lui $18,%%hi(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")\n\t"
+						             "lui $16,%%hi("
+						             "mm_trackTransitions"
+						             ")\n\t"
+						             "addiu $16,$16,%%lo("
+						             "mm_trackTransitions"
+						             ")\n\t"
+						             "lui $18,%%hi("
+						             "lngStrings"
+						             ")\n\t"
 						             "lhu $5,36($16)\n\t"
 						             "lhu $3,%0\n\t"
-						             "lw $2,%%lo(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")($18)\n\t"
+						             "lw $2,%%lo("
+						             "lngStrings"
+						             ")($18)\n\t"
 						             "li $17,-32768\n\t"
 						             "sw $17,16($sp)\n\t"
 						             "lhu $6,38($16)\n\t"
@@ -1379,7 +1446,9 @@ trackSelectionMenuDone:
 						             "sra $6,$6,16\n\t"
 						             "lhu $5,36($16)\n\t"
 						             "lhu $3,%0\n\t"
-						             "lw $2,%%lo(" RETAIL_LANGUAGE_STRINGS_ASM_NAME ")($18)\n\t"
+						             "lw $2,%%lo("
+						             "lngStrings"
+						             ")($18)\n\t"
 						             "li $7,1\n\t"
 						             "sw $17,16($sp)\n\t"
 						             "lhu $6,38($16)\n\t"
@@ -1505,8 +1574,15 @@ trackSelectionMenuDone:
 #else
 							{
 								register u32 mapOffsetPage CTR_PSX_REGISTER("$4");
-								asm("lui %0,%%hi(" MM_TRACK_DRAW_MAP_OFFSET_ASM_NAME ")" : "=r"(mapOffsetPage));
-								asm("addiu %0,%1,%%lo(" MM_TRACK_DRAW_MAP_OFFSET_ASM_NAME ")" : "=r"(mapOffsetBase) : "r"(mapOffsetPage));
+								asm("lui %0,%%hi("
+								    "mm_trackDrawMapOffset"
+								    ")"
+								    : "=r"(mapOffsetPage));
+								asm("addiu %0,%1,%%lo("
+								    "mm_trackDrawMapOffset"
+								    ")"
+								    : "=r"(mapOffsetBase)
+								    : "r"(mapOffsetPage));
 							}
 #endif
 #ifndef CTR_NATIVE
@@ -1545,7 +1621,9 @@ trackSelectionMenuDone:
 							             "srl $3,$3,31\n\t"
 							             "addu $2,$2,$3\n\t"
 							             "sra $16,$2,1\n\t"
-							             "lui $5,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")\n\t"
+							             "lui $5,%%hi("
+							             "g_gameTrackerPtr"
+							             ")\n\t"
 							             "1:\n\t"
 							             "sll $2,$18,16\n\t"
 							             "sra $2,$2,16\n\t"
@@ -1555,7 +1633,9 @@ trackSelectionMenuDone:
 							             "addu $4,$4,$19\n\t"
 							             "addiu $18,$18,1\n\t"
 							             "lw $15,80($sp)\n\t"
-							             "lw $8,%%lo(" RETAIL_GAME_TRACKER_ASM_NAME ")($5)\n\t"
+							             "lw $8,%%lo("
+							             "g_gameTrackerPtr"
+							             ")($5)\n\t"
 							             "lh $6,0($4)\n\t"
 							             "lh $10,72($sp)\n\t"
 							             "lh $9,2($4)\n\t"
@@ -1605,7 +1685,9 @@ trackSelectionMenuDone:
 							             "andi $2,$18,0xffff\n\t"
 							             "sltiu $2,$2,6\n\t"
 							             "bne $2,$0,1b\n\t"
-							             "lui $5,%%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")\n\t"
+							             "lui $5,%%hi("
+							             "g_gameTrackerPtr"
+							             ")\n\t"
 							             ".set\tmacro\n\t"
 							             ".set\treorder"
 							             :

@@ -227,8 +227,8 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	CTR_PSX_KEEP_VALUE_RELAXED(level);
 	characterCopy = characterID;
 	characterID32 = (s16)characterID;
-	CTR_PSX_LOAD_SYMBOL_PAGE(questionPage, RETAIL_GHOST_TEMPLATE_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(question, questionPage, RETAIL_GHOST_TEMPLATE_ASM_NAME, s_refreshCardGhostPatterns.question);
+	CTR_PSX_LOAD_SYMBOL_PAGE(questionPage, "s_refreshCardGhostPatterns");
+	CTR_PSX_ADD_SYMBOL_LOW(question, questionPage, "s_refreshCardGhostPatterns", s_refreshCardGhostPatterns.question);
 	ghostList = g_memcardState.ghostProfile_memcard;
 
 	do
@@ -253,8 +253,8 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 		question[16] = RefreshCard_GhostEncodeByte((packed >> 0x12) & 0x3f);
 		question[17] = RefreshCard_GhostEncodeByte((packed >> 0x18) & 0x3f);
 		encoded18 = RefreshCard_GhostEncodeByte(packed >> 0x1e);
-		CTR_PSX_LOAD_SYMBOL_PAGE(cardPage, RETAIL_MEMCARD_STATE_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(cardStart, cardPage, RETAIL_MEMCARD_STATE_ASM_NAME, &g_memcardState);
+		CTR_PSX_LOAD_SYMBOL_PAGE(cardPage, "g_memcardState");
+		CTR_PSX_ADD_SYMBOL_LOW(cardStart, cardPage, "g_memcardState", &g_memcardState);
 		numGhosts = cardStart->numGhostProfilesSaved;
 		i = 0;
 		question[18] = encoded18;

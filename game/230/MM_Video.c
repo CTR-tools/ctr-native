@@ -45,7 +45,7 @@ void MM_Video_DecDCToutCallbackFunc(void)
 	register RECT *slice CTR_PSX_REGISTER("$17");
 	if ((mm_videoFlags & MM_VIDEO_FLAG_RGB24) != 0)
 	{
-		CTR_PSX_LOAD_SYMBOL_PAGE(stCdIntrPage, MM_VIDEO_ST_CD_INTERRUPT_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(stCdIntrPage, "St_state8009ebf8");
 		if (CTR_PSX_PAGE_LVALUE(u32, stCdIntrPage, MM_VIDEO_ST_CD_INTERRUPT_PAGE_OFFSET, MM_VIDEO_ST_CD_INTERRUPT) != 0)
 		{
 			StCdInterrupt();
@@ -168,7 +168,7 @@ void MM_Video_VLC_Decode(void)
 		register u16 oldDecodeState CTR_PSX_REGISTER("$18");
 		register u32 decodeStatePage CTR_PSX_REGISTER("$20");
 
-		CTR_PSX_LOAD_SYMBOL_PAGE(decodeStatePage, MM_VIDEO_DECODE_STATE_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(decodeStatePage, "mm_videoDecodeState");
 		oldDecodeState = CTR_PSX_PAGE_LVALUE(u16, decodeStatePage, MM_VIDEO_DECODE_STATE_PAGE_OFFSET, mm_videoDecodeState);
 		if ((oldDecodeState == 1) && ((mm_videoRingSectorCount - (mm_videoRingSectorCount >> 2)) <= ring.freeSectors))
 		{
@@ -307,13 +307,13 @@ LAB_Video_AfterEnd:
 	register CdlLOC *decodeLoc CTR_PSX_REGISTER("$20");
 	register u32 symbolPage CTR_PSX_REGISTER("$2");
 
-	CTR_PSX_LOAD_SYMBOL_PAGE(loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_ASM_NAME);
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_ASM_NAME, loopStartPage);
+	CTR_PSX_LOAD_SYMBOL_PAGE(loopStartPage, "mm_videoLoopStartBackloc");
+	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(loopWrapPage, "mm_videoLoopWrapPending", loopStartPage);
 	CTR_PSX_CLOBBER("$21");
 	backlocNone = 1;
-	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, MM_VIDEO_CD_LOCATION_3_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "mm_videoCdLocation3");
 	decodeLoc = (CdlLOC *)(symbolPage + MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET);
-	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, MM_VIDEO_IN_BUFFERS_ASM_NAME);
+	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "mm_videoInBuffers");
 	inBuffers = (u32 **)(symbolPage + MM_VIDEO_IN_BUFFERS_PAGE_OFFSET);
 	do
 	{
@@ -335,7 +335,7 @@ LAB_Video_AfterEnd:
 				sectorHeader = ring.sectorHeader[0];
 				previousFrame = mm_videoLastSectorFrameCount;
 				currentFrame = sectorHeader->frameCount;
-				CTR_PSX_LOAD_SYMBOL_PAGE(sectorFramePage, MM_VIDEO_SECTOR_FRAME_COUNT_ASM_NAME);
+				CTR_PSX_LOAD_SYMBOL_PAGE(sectorFramePage, "mm_videoSectorFrameCount");
 				CTR_PSX_PAGE_LVALUE(s32, sectorFramePage, MM_VIDEO_SECTOR_FRAME_COUNT_PAGE_OFFSET, mm_videoSectorFrameCount) = currentFrame;
 
 				if (currentFrame == previousFrame)
@@ -389,14 +389,14 @@ LAB_Video_AfterEnd:
 					a1Value = (u32)ring.sectorHeader[0];
 					vlcTable = ptrVlcTable;
 					v1Value = ((StHEADER *)a1Value)->loc.minute;
-					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, MM_VIDEO_CD_LOCATION_3_ASM_NAME, v1Value);
+					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, "mm_videoCdLocation3", v1Value);
 					CTR_PSX_PAGE_LVALUE(u8, symbolPage, MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET, decodeLoc->minute) = v1Value;
 					decodeLoc->second = ((StHEADER *)a1Value)->loc.second;
 					v1Value = a1Value;
 					CTR_PSX_OBSERVE_VALUE(v1Value);
 					decodeLoc->sector = ((StHEADER *)v1Value)->loc.sector;
 					symbolPage = (u32)ring.sectorHeader[0];
-					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(v1Value, MM_VIDEO_VLC_BUFFER_INDEX_ASM_NAME, symbolPage);
+					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(v1Value, "mm_videoVlcBufferIndex", symbolPage);
 					a1Value = ((StHEADER *)symbolPage)->loc.track;
 					symbolPage = CTR_PSX_PAGE_LVALUE(u16, v1Value, MM_VIDEO_VLC_BUFFER_INDEX_PAGE_OFFSET, mm_videoVlcBufferIndex);
 					symbolPage = (symbolPage << 2) + (u32)inBuffers;

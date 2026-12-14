@@ -605,8 +605,8 @@ void MM_ToggleRows_Difficulty(void)
 		{
 			register s16 *stringIndices CTR_PSX_REGISTER("$2");
 
-			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(stringIndices, MM_CUP_DIFFICULTY_STRING_INDEX_ASM_NAME, stringIndexOffset);
-			CTR_PSX_ADD_SYMBOL_LOW(stringIndices, stringIndices, MM_CUP_DIFFICULTY_STRING_INDEX_ASM_NAME, mm_cupDifficultyStringIndex);
+			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(stringIndices, "mm_cupDifficultyStringIndex", stringIndexOffset);
+			CTR_PSX_ADD_SYMBOL_LOW(stringIndices, stringIndices, "mm_cupDifficultyStringIndex", mm_cupDifficultyStringIndex);
 			lngIndex = *(s16 *)((u32)stringIndexOffset + (u32)stringIndices);
 		}
 		difficultyRow = (struct MenuRow *)((u32)(signedDifficultyIndex * sizeof(*difficultyRow)) + (u32)difficultyMenu->rows);

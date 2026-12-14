@@ -148,7 +148,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		(void)gameTrackerPage;
 #endif
 #ifndef CTR_NATIVE
-		CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
 		stateValue = 1;
 		// infinite loop (cause this is scrapbook),
 		// keep doing DecodeFrame and VSync until done

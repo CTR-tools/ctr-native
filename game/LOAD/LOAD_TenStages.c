@@ -190,7 +190,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			register char *garagePrefix CTR_PSX_REGISTER("$5");
 			register u8 hudFlags CTR_PSX_REGISTER("$3") = screenTracker->hudFlags;
 			register u32 gameMode1 CTR_PSX_REGISTER("$2");
-			CTR_PSX_LOAD_SYMBOL_PAGE(garagePrefix, RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME);
+			CTR_PSX_LOAD_SYMBOL_PAGE(garagePrefix, "s_garage");
 			CTR_PSX_OBSERVE_VALUE(garagePrefix);
 			CTR_PSX_LOAD_WORD(gameMode1, screenTracker->gameMode1);
 			screenTracker->hudFlags = hudFlags & HUD_FLAG_CLEAR_RACE_HUD_MASK;
@@ -198,7 +198,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			GAME_TRACKER->numPlyrNextGame = GAME_TRACKER->numPlyrCurrGame;
 			GAME_TRACKER->numPlyrCurrGame = 4;
 
-			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(garagePrefix, RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME, s_garage);
+			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(garagePrefix, "s_garage", s_garage);
 			if (strncmp(GAME_TRACKER->levelName, garagePrefix, LOAD_LEVEL_PREFIX_GARAGE_LENGTH) == 0)
 			{
 				GAME_TRACKER->numPlyrCurrGame = 1;
@@ -422,7 +422,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		driverBigfile = bigfile;
 		CTR_PSX_OBSERVE_VALUE(driverBigfile);
-		CTR_PSX_LOAD_SYMBOL_PAGE(driverCallback, RETAIL_LOAD_DRIVER_CALLBACK_ASM_NAME);
+		CTR_PSX_LOAD_SYMBOL_PAGE(driverCallback, "LOAD_Callback_DriverModels");
 		CTR_PSX_OBSERVE_VALUE(driverCallback);
 		driverLod = g_loadLevelLOD;
 		CTR_PSX_OBSERVE_VALUE(driverLod);

@@ -33,19 +33,21 @@
 // that preheader with retail's order. $L246 is GCC's generated loop target and
 // must be updated if surrounding source or headers renumber local labels.
 #define VB_MATCH_ROW_SCHEDULE_BEGIN()        __asm__ volatile(".if 0")
-#define VB_MATCH_ROW_SCHEDULE_END()                                      \
-	__asm__ volatile(".endif\n\t"                                        \
-	                 "lui $30,%hi(" RETAIL_GAME_TRACKER_ASM_NAME ")\n\t" \
-	                 "sw $3,132($sp)\n\t"                                \
-	                 "addu $9,$3,-2\n\t"                                 \
-	                 "sw $9,136($sp)\n\t"                                \
-	                 "slt $9,$3,3\n\t"                                   \
-	                 "move $22,$20\n\t"                                  \
-	                 "sw $9,140($sp)\n\t"                                \
-	                 "li $9,30\n\t"                                      \
-	                 "sw $9,144($sp)\n\t"                                \
-	                 "li $9,5\n\t"                                       \
-	                 "sw $9,148($sp)\n\t"                                \
+#define VB_MATCH_ROW_SCHEDULE_END()       \
+	__asm__ volatile(".endif\n\t"         \
+	                 "lui $30,%hi("       \
+	                 "g_gameTrackerPtr"   \
+	                 ")\n\t"              \
+	                 "sw $3,132($sp)\n\t" \
+	                 "addu $9,$3,-2\n\t"  \
+	                 "sw $9,136($sp)\n\t" \
+	                 "slt $9,$3,3\n\t"    \
+	                 "move $22,$20\n\t"   \
+	                 "sw $9,140($sp)\n\t" \
+	                 "li $9,30\n\t"       \
+	                 "sw $9,144($sp)\n\t" \
+	                 "li $9,5\n\t"        \
+	                 "sw $9,148($sp)\n\t" \
 	                 "$L246:")
 #define VB_MATCH_ROW_SETUP_ORDER(rowCount, configIndex) __asm__ volatile("" : "+g"(rowCount), "+g"(configIndex))
 #define VB_MATCH_ROW_ALLOCATION_END(value)              __asm__ volatile("" : : "g"(value))
