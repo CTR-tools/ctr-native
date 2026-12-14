@@ -615,12 +615,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			    FONT_SMALL, zeroValue);
 
 			// Character Icon
-			MM_RECTMENU_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)((struct HighScoreEntry *)displayData)[0].characterID].iconID],
-			                          bestLapTransitions[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + (s16)offsetX + MM_HIGHSCORE_BEST_LAP_ICON_X_OFFSET,
-			                          ((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currY + (s16)offsetY +
-			                              MM_HIGHSCORE_BEST_LAP_ICON_Y_OFFSET,
-			                          &GAME_TRACKER->backBuffer->primMem, (GAME_TRACKER->pushBuffer_UI).ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
-			                          mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
+			RECTMENU_DrawPolyGT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)((struct HighScoreEntry *)displayData)[0].characterID].iconID],
+			                     bestLapTransitions[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + (s16)offsetX + MM_HIGHSCORE_BEST_LAP_ICON_X_OFFSET,
+			                     ((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currY + (s16)offsetY +
+			                         MM_HIGHSCORE_BEST_LAP_ICON_Y_OFFSET,
+			                     &GAME_TRACKER->backBuffer->primMem, (GAME_TRACKER->pushBuffer_UI).ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
+			                     mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
 		}
 	}
 
@@ -641,12 +641,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		CTR_PSX_KEEP_VALUE(sharedS1);
 
 		// Character Icon
-		MM_RECTMENU_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)rowEntry->characterID].iconID],
-		                          ((struct TransitionMeta *)sharedS1)[0].currX + (s16)offsetX + MM_HIGHSCORE_SCORE_ICON_X_OFFSET,
-		                          ((struct TransitionMeta *)sharedS1)[0].currY + (s16)offsetY + sharedS5 + (s16)sharedS2 +
-		                              (MM_HIGHSCORE_SCORE_NAME_Y_OFFSET - MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET),
-		                          &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
-		                          mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
+		RECTMENU_DrawPolyGT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)rowEntry->characterID].iconID],
+		                     ((struct TransitionMeta *)sharedS1)[0].currX + (s16)offsetX + MM_HIGHSCORE_SCORE_ICON_X_OFFSET,
+		                     ((struct TransitionMeta *)sharedS1)[0].currY + (s16)offsetY + sharedS5 + (s16)sharedS2 +
+		                         (MM_HIGHSCORE_SCORE_NAME_Y_OFFSET - MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET),
+		                     &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
+		                     mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
 
 		// draw the name string
 		{

@@ -537,13 +537,13 @@ void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s3
 	mm_videoDctOutSliceSize = (s32)dctRowSize >> 1;
 	mm_videoVlcBufferSize = (s32)((vlcRowSize >> 1) * paddedHeight) >> (vlcBufferShift + 1);
 
-	mm_videoOutBuffers[0] = MM_VIDEO_ALLOC_MEM(mm_videoDctOutSliceSize << 3, mm_videoSliceBufferName);
+	mm_videoOutBuffers[0] = MEMPACK_AllocMem(mm_videoDctOutSliceSize << 3, mm_videoSliceBufferName);
 	mm_videoOutBuffers[1] = (u32 *)(((int)mm_videoOutBuffers[0]) + mm_videoDctOutSliceSize * 4);
 
-	mm_videoInBuffers[0] = MM_VIDEO_ALLOC_MEM(mm_videoVlcBufferSize << 3, mm_videoVlcBufferName);
+	mm_videoInBuffers[0] = MEMPACK_AllocMem(mm_videoVlcBufferSize << 3, mm_videoVlcBufferName);
 	mm_videoInBuffers[1] = (u32 *)(((int)mm_videoInBuffers[0]) + mm_videoVlcBufferSize * 4);
 
-	MM_VIDEO_RING_BUFFER = MM_VIDEO_ALLOC_MEM(mm_videoRingSectorCount << LOAD_CD_DATA_SECTOR_SHIFT, mm_videoRingBufferName);
+	MM_VIDEO_RING_BUFFER = MEMPACK_AllocMem(mm_videoRingSectorCount << LOAD_CD_DATA_SECTOR_SHIFT, mm_videoRingBufferName);
 
 	mm_videoSlice.x = 0;
 	mm_videoSlice.y = 0;

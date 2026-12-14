@@ -50,8 +50,8 @@
 #define CTR_PSX_PRESERVES_AT44
 #define CTR_PSX_REGCALL_SBANK(readMask)
 #define CTR_PSX_INCOMING_POINTER(parameter) (parameter)
-#define CTR_PSX_UMOD_HI(dividend, divisor) ((u32)(dividend) % (u32)(divisor))
-#define CTR_PSX_READ_HI(value) ((u32)(value))
+#define CTR_PSX_UMOD_HI(dividend, divisor)  ((u32)(dividend) % (u32)(divisor))
+#define CTR_PSX_READ_HI(value)              ((u32)(value))
 #define CTR_PSX_ADJACENT_TAIL(targetName)
 #define CTR_PSX_PRESERVES_AT24
 #define CTR_PSX_REGCALL_S012(readMask)
@@ -131,14 +131,6 @@
 #define CTR_PSX_NEGATE(result, value)                                            ((result) = CTR_MipsNegLo(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                    ((result) = (value))
 #define CTR_PSX_LOAD_STACK_WORD(result, byteOffset, nativeValue)                 ((result) = (nativeValue))
-// NOTE(aalhendi): The dependency places a retail stack-argument load after
-// its page load; native still reads the ordinary C parameter.
-#define CTR_PSX_LOAD_STACK_WORD_AFTER(result, byteOffset, nativeValue, dependency) \
-	do                                                                             \
-	{                                                                              \
-		(result) = (nativeValue);                                                  \
-		(void)(dependency);                                                        \
-	} while (0)
 #define CTR_PSX_LOAD_WORD(result, nativeValue)                                   ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_AFTER(result, nativeValue, dependency)                 ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_DELAYED(result, nativeValue)                           ((result) = (nativeValue))
@@ -170,10 +162,6 @@
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              ((result) = CTR_MipsSra((value), (shift)))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(value, shift)             ((value) = CTR_MipsSra((value), (shift)))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 ((lvalue) = (s16)(value))
-// NOTE(aalhendi): A far sData halfword uses a rounded page and signed low
-// offset on PSX; native writes the same field through its ordinary lvalue.
-#define CTR_PSX_STORE_ABSOLUTE_HALF(lvalue, address, value)               ((lvalue) = (s16)(value))
-#define CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(result, lvalue, address)           ((result) = &(lvalue))
 #define CTR_PSX_SUBTRACT(result, lhs, rhs)                                ((result) = CTR_MipsSubLo((lhs), (rhs)))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register)                    CTR_WriteU32LE((address), (u32)MFC2_S(cop2Register))
 #define CTR_PSX_STORE_COP2_VEC3(address, xRegister, yRegister, zRegister) \
@@ -214,11 +202,11 @@
 #define CTR_PSX_PRESERVES_AT44 __attribute__((mips_preserves_at44))
 #define CTR_PSX_REGCALL_SBANK(readMask) __attribute__((mips_regcall_sbank(readMask)))
 // Only an owner's fifth/sixth formal pointer; original-SP read precedes work.
-#define CTR_PSX_INCOMING_POINTER(parameter) __builtin_mips_incoming_ptr(parameter)
+#define CTR_PSX_INCOMING_POINTER(parameter)                                      __builtin_mips_incoming_ptr(parameter)
 // Unsigned value semantics, not emulated global HI; divisor is a nonzero literal.
-#define CTR_PSX_UMOD_HI(dividend, divisor) __builtin_mips_umod_hi((u32)(dividend), (u32)(divisor))
-#define CTR_PSX_READ_HI(value) __builtin_mips_read_hi((u32)(value))
-#define CTR_PSX_ADJACENT_TAIL(targetName)                                       __attribute__((mips_adjacent_tail(targetName)))
+#define CTR_PSX_UMOD_HI(dividend, divisor)                                       __builtin_mips_umod_hi((u32)(dividend), (u32)(divisor))
+#define CTR_PSX_READ_HI(value)                                                   __builtin_mips_read_hi((u32)(value))
+#define CTR_PSX_ADJACENT_TAIL(targetName)                                        __attribute__((mips_adjacent_tail(targetName)))
 #define CTR_PSX_PRESERVES_AT24                                                  __attribute__((mips_preserves_at24))
 #define CTR_PSX_REGCALL_S012(readMask)                                          __attribute__((mips_regcall_s012(readMask)))
 
@@ -278,7 +266,6 @@
 #define CTR_PSX_NEGATE(result, value)                                        __asm__("subu %0,$0,%1" : "=r"(result) : "r"(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                __asm__("li %0,%1" : "=r"(result) : "I"(value))
 #define CTR_PSX_LOAD_STACK_WORD(result, byteOffset, nativeValue)             __asm__ volatile("lw %0," #byteOffset "($sp)" : "=r"(result) : : "memory")
-#define CTR_PSX_LOAD_STACK_WORD_AFTER(result, byteOffset, nativeValue, dependency) __asm__("lw %0," #byteOffset "($sp)" : "=r"(result) : "r"(dependency))
 #define CTR_PSX_LOAD_WORD(result, nativeValue)                               __asm__("lw %0,%1" : "=r"(result) : "m"(nativeValue))
 #define CTR_PSX_LOAD_WORD_AFTER(result, nativeValue, dependency)                   __asm__("lw %0,%1" : "=r"(result) : "m"(nativeValue), "r"(dependency))
 #define CTR_PSX_LOAD_WORD_DELAYED(result, nativeValue)                       __asm__ volatile("lw %0,%1\n\tnop" : "=r"(result) : "m"(nativeValue))
@@ -299,20 +286,6 @@
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              __asm__("sra %0,%1,%2" : "=r"(result) : "r"(value), "I"(shift))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(value, shift)             __asm__("sra %0,%0,%1" : "+r"(value) : "I"(shift))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 __asm__ volatile("sh %1,%0" : "=m"(lvalue) : "r"(value))
-#define CTR_PSX_STORE_ABSOLUTE_HALF(lvalue, address, value)                         \
-	do                                                                              \
-	{                                                                               \
-		u32 page;                                                                   \
-		__asm__("lui %0,%1" : "=r"(page) : "i"((((u32)(address)) + 0x8000) >> 16)); \
-		*(s16 *)(page + (s16)(address)) = (s16)(value);                             \
-	} while (0)
-#define CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(result, lvalue, address)                     \
-	do                                                                              \
-	{                                                                               \
-		u32 page;                                                                   \
-		__asm__("lui %0,%1" : "=r"(page) : "i"((((u32)(address)) + 0x8000) >> 16)); \
-		(result) = (void *)(page + (s16)(address));                                 \
-	} while (0)
 #define CTR_PSX_SUBTRACT(result, lhs, rhs)             __asm__("subu %0,%1,%2" : "=r"(result) : "r"(lhs), "r"(rhs))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register) __asm__ volatile("swc2 $" #cop2Register ",0(%0)" : : "r"(address) : "memory")
 #define CTR_PSX_STORE_COP2_VEC3(address, xRegister, yRegister, zRegister) \

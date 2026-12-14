@@ -99,7 +99,6 @@ static inline void VB_DrawOuterRect(RECT *rect, const u32 *packedColor, s16 tran
 }
 
 #define VB_DRAW_OUTER_RECT VB_DrawOuterRect
-#define VB_DRAW_POLY_FT4   DecalHUD_DrawPolyFT4
 #endif
 
 VB_VALIDATE_MATCHING_CONSTANTS()
@@ -266,7 +265,7 @@ void VB_EndEvent_DrawMenu(void)
 							rankTextY = iconY;
 							vsCharacterIDs = g_characterIDs;
 
-							VB_DRAW_POLY_FT4(
+							DecalHUD_DrawPolyFT4(
 							    GAME_TRACKER->ptrIcons[MetaDataCharacters[vsCharacterIDs[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]]].iconID], pos.x,
 							    iconY, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY, VB_ICON_SCALE);
 						}
@@ -288,10 +287,10 @@ void VB_EndEvent_DrawMenu(void)
 									if (GAME_TRACKER->drivers[player]->BattleHUD.teamID == GAME_TRACKER->battleSetup.standingsOrder[resultIndex])
 									{
 										iconSlotBeforeIncrement = iconSlot;
-										VB_DRAW_POLY_FT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[player]].iconID], pos.x,
-										                 battleIconY + iconSlotBeforeIncrement * VB_BATTLE_PLAYER_ICON_SPACING,
-										                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY,
-										                 VB_ICON_SCALE);
+										DecalHUD_DrawPolyFT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[player]].iconID], pos.x,
+										                     battleIconY + iconSlotBeforeIncrement * VB_BATTLE_PLAYER_ICON_SPACING,
+										                     &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY,
+										                     VB_ICON_SCALE);
 										iconSlot++;
 									}
 

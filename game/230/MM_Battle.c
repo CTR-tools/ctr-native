@@ -1051,8 +1051,8 @@ LAB_Battle_ValidSetup:
 			teamColorRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + ((s16)teamPanelX);
 			teamColorRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_COLOR_Y_OFFSET;
 			teamPanelX = teamPanelX + ((u32)teamSegmentWidth);
-			MM_DRAW_SOLID_BOX_WITH_PRIM_MEM(&teamColorRect, (const Color *)g_ptrColor[PLAYER_BLUE + teamIndex], GAME_TRACKER->backBuffer->otMem.uiOT,
-				                            &GAME_TRACKER->backBuffer->primMem);
+			CTR_Box_DrawSolidBox(&teamColorRect, (const Color *)g_ptrColor[PLAYER_BLUE + teamIndex], GAME_TRACKER->backBuffer->otMem.uiOT,
+				                 &GAME_TRACKER->backBuffer->primMem);
 		}
 
 		if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)
@@ -1061,8 +1061,8 @@ LAB_Battle_ValidSetup:
 			teamHighlightRect.h = BATTLE_TEAM_HIGHLIGHT_H;
 			teamHighlightRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_MENU_X_OFFSET;
 			teamHighlightRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_HIGHLIGHT_Y_OFFSET;
-			MM_DRAW_CLEAR_BOX(&teamHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
-				              &GAME_TRACKER->backBuffer->primMem);
+			CTR_Box_DrawClearBox(&teamHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
+				                 &GAME_TRACKER->backBuffer->primMem);
 		}
 		menuPanelRect.w = BATTLE_TEAM_PANEL_W;
 		menuPanelRect.h = BATTLE_TEAM_PANEL_H;
@@ -1210,16 +1210,16 @@ LAB_Battle_ValidSetup:
 					teamWidthScratch.weaponHighlightRect.x = weaponHighlightRectX;
 					teamWidthScratch.weaponHighlightRect.y =
 					    (menuPanelRect.y + ((signedHighlightedRow - BATTLE_ROW_WEAPON_TOP) * BATTLE_WEAPON_GRID_Y_STEP)) + BATTLE_WEAPON_HIGHLIGHT_Y_OFFSET;
-					MM_DRAW_CLEAR_BOX(&teamWidthScratch.weaponHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
-					                  &GAME_TRACKER->backBuffer->primMem);
+					CTR_Box_DrawClearBox(&teamWidthScratch.weaponHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
+					                     &GAME_TRACKER->backBuffer->primMem);
 				}
 			}
 			teamCountScratch.weaponPanelInsetRect.x = menuPanelRect.x + BATTLE_WEAPON_PANEL_INSET_X;
 			teamCountScratch.weaponPanelInsetRect.y = menuPanelRect.y + BATTLE_WEAPON_PANEL_INSET_Y;
 			teamCountScratch.weaponPanelInsetRect.w = menuPanelRect.w - BATTLE_WEAPON_PANEL_INSET_W_SHRINK;
 			teamCountScratch.weaponPanelInsetRect.h = menuPanelRect.h - BATTLE_WEAPON_PANEL_INSET_H_SHRINK;
-			MM_DRAW_CLEAR_BOX(&teamCountScratch.weaponPanelInsetRect, &mm_battleWeaponPanelColor, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
-			                  &GAME_TRACKER->backBuffer->primMem);
+			CTR_Box_DrawClearBox(&teamCountScratch.weaponPanelInsetRect, &mm_battleWeaponPanelColor, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
+			                     &GAME_TRACKER->backBuffer->primMem);
 			RECTMENU_DrawInnerRect(&menuPanelRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 		}
 	}

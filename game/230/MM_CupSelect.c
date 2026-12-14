@@ -453,7 +453,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					cupBox.w = MM_CUP_SELECT_HIGHLIGHT_WIDTH;
 					cupBox.h = MM_CUP_SELECT_HIGHLIGHT_HEIGHT;
 
-					MM_DRAW_CLEAR_BOX(
+					CTR_Box_DrawClearBox(
 					    &cupBox, &menuRowHighlight_Normal, TRANS_50_DECAL,
 					    CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->backBuffer->otMem.uiOT,
 					    &CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->backBuffer->primMem);

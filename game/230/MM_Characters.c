@@ -1598,7 +1598,7 @@ outerPlayerLoopComplete:
 				iconTransition = (struct TransitionMeta *)iconTransitionByteOffset;
 				iconPosX = iconTransition->currX + preInputCharacterMeta->posX + MM_CHARACTER_SELECT_ICON_DECAL_OFFSET_X;
 
-				MM_RECTMENU_DRAW_POLY_GT4(
+				RECTMENU_DrawPolyGT4(
 				    CTR_PSX_PAGE_LVALUE(struct GameTracker *, iconGameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)
 				        ->ptrIcons[iconCharacterMetadata[iconMetaTail[3]].iconID],
 				    iconPosX, iconTransition->currY + iconMetaTail[0] + MM_CHARACTER_SELECT_ICON_DECAL_OFFSET_Y,
@@ -1684,8 +1684,7 @@ outerPlayerLoopComplete:
 				drawRect.y = highlightTransitionY + MM_CHARACTER_SELECT_HIGHLIGHT_OFFSET_Y;
 
 				// this draws the flashing blue square that appears when you highlight a character in the character select screen
-				MM_DRAW_SOLID_BOX_WITH_PRIM_MEM(highlightRect, animatedColorPtr, highlightGameTracker->backBuffer->otMem.uiOT,
-				                                &highlightGameTracker->backBuffer->primMem);
+				CTR_Box_DrawSolidBox(highlightRect, animatedColorPtr, highlightGameTracker->backBuffer->otMem.uiOT, &highlightGameTracker->backBuffer->primMem);
 			}
 			if ((mm_characterSelectMoveTimers[menuPlayerIndex] == 0) && (mm_characterSelectCurrentIDs[menuPlayerIndex] == g_characterIDs[menuPlayerIndex]))
 			{

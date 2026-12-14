@@ -28,8 +28,6 @@
 #define MM_VIDEO_IN_BUFFERS_PAGE_OFFSET                   0
 #define MM_VIDEO_RING_BUFFER                              (mm_videoOutBuffers[2])
 #define MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET                0
-#define MM_VIDEO_ALLOC_MEM                                MEMPACK_AllocMem
-#define MM_RECTMENU_DRAW_POLY_GT4                         RECTMENU_DrawPolyGT4
 #define MM_CUP_SELECT_DRAW_TRACK(icon, posX, posY, primMem, ot, color) \
 	RECTMENU_DrawPolyGT4((icon), (posX), (posY), (primMem), (ot), (color), (color), (color), (color), 0, FP(0.5))
 #define MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET                0
@@ -46,7 +44,6 @@
 #define MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET            0
 #define MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET         0
 #define MM_HIGHSCORE_TRANSITION_ROW_FRAME_PAGE_OFFSET    0
-#define MM_ALLOC_HIGH_MEM                                MEMPACK_AllocHighMem
 #define MM_LEVEL_METADATA_PAGE_VALUE                     0U
 #define MM_LEVEL_METADATA_PAGE_UPPER_ASM                 ""
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM                ""
@@ -58,8 +55,6 @@
 	DecalHUD_Arrow2D((icon), (posX), (posY), (primMem), (ot), ColorCode_Load(&(color0)), ColorCode_Load(&(color1)), ColorCode_Load(&(color2)), \
 	                 ColorCode_Load(&(color3)), (transparency), (scale), (rotation))
 
-#define MM_DRAW_CLEAR_BOX               CTR_Box_DrawClearBox
-#define MM_DRAW_SOLID_BOX_WITH_PRIM_MEM CTR_Box_DrawSolidBox
 #define MM_DRAW_LINE_WIDE_FLAGS         DecalFont_DrawLine
 #endif
 

@@ -64,7 +64,6 @@ global_variable Color s_highScoreIconColor223;
 #ifndef RR_DRAW_POLY_GT4
 #define RR_DRAW_POLY_GT4(icon, posX, posY, primMem, ot, color0, color1, color2, color3, transparency, scale) \
 	RECTMENU_DrawPolyGT4((icon), (s16)(posX), (s32)(posY), (primMem), (ot), (color0), (color1), (color2), (color3), (s8)(transparency), (s16)(scale))
-#define RR_DRAW_CLEAR_BOX CTR_Box_DrawClearBox
 #endif
 
 #if defined(CTR_NATIVE)
@@ -282,7 +281,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 			box.h = 0x1a;
 
 			// Draw a rectangle to highlight your time on the "Best Times" list
-			RR_DRAW_CLEAR_BOX(&box, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+			CTR_Box_DrawClearBox(&box, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 		}
 	}
 
