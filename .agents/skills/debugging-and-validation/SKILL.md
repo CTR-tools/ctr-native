@@ -13,4 +13,15 @@ Use this skill when reproducing a bug or choosing checks after a change.
 4. Validate the concrete transition or screen where the bug occurs and one nearby mode/viewport; tests of helpers alone cannot prove renderer, HUD, or game-mode integration.
 5. When a bug is about what covers what and the screen is hard to reach (needs a specific save, co-op setup, or long input sequence), model the emission order off-line first: mirror `ClearOTagR`, `AddPrim`/`AddPrimitive`, the `DecalHUD`/`DecalFont` prepends, and the `DrawOTag` walk from `RenderSubmit` over a small stand-in table, then print the resulting order. That reproduces the layering without launching the game, and it is usually enough to show which slot or call order is wrong.
 
+## Validate performance changes
+
+Identify the baseline operation and its frequency. Compare the same scene,
+library size, input sequence, and build configuration before and after a change.
+Separate steady frames from opening a page, editing an item, and confirming it.
+Check whether work moved to another path and whether the result stays correct.
+
+Use call counts to verify eliminated scans or allocations and timings to
+quantify latency or frame cost. Label estimates from control flow separately
+from measurements. State which scenarios and metrics were actually checked.
+
 Keep generated build output, local `config.ini`, replay reports, and user worktree changes intact unless asked otherwise.

@@ -36,7 +36,7 @@ when the task needs that subsystem; combine skills for cross-cutting work:
 |------|-------|
 | Plan a feature with a temporary Markdown checklist | `.agents/skills/feature-planning/SKILL.md` |
 | Write or reorganize user and technical documentation | `.agents/skills/documentation/SKILL.md` |
-| Review changes for bugs and regressions | `.agents/skills/code-review/SKILL.md` |
+| Review correctness, simplicity, and performance | `.agents/skills/code-review/SKILL.md` |
 | Explore feature ideas and prior art | `.agents/skills/reference-sources/SKILL.md` |
 | Retail game rules, modes, characters, items, known quirks | `.agents/skills/game-domain-knowledge/SKILL.md` |
 | Find code, add source, build architecture and overlays | `.agents/skills/codebase-navigation/SKILL.md` |
@@ -46,6 +46,7 @@ when the task needs that subsystem; combine skills for cross-cutting work:
 | INI options and in-game config menu | `.agents/skills/runtime-configuration/SKILL.md` |
 | HUD and menus | `.agents/skills/hud-and-ui/SKILL.md` |
 | Disc/extracted assets, CD, audio, input, memory cards | `.agents/skills/assets-and-io/SKILL.md` |
+| Import and manage custom tracks, characters, cups, and adventures | `.agents/skills/custom-content/SKILL.md` |
 | Builds, quick states, bug replays, performance | `.agents/skills/debugging-and-validation/SKILL.md` |
 | Add or change focused tests, run them | `.agents/skills/testing/SKILL.md` |
 
@@ -64,6 +65,10 @@ vanilla behavior unless the user requests otherwise; keep existing defaults.
   APIs rather than inspecting or modifying another subsystem's private state.
   Centralize shared preparation so prediction and execution use the same rules,
   without requiring an unrelated screen to initialize the data first.
+- Reuse the result of fallible preparation when possible. If execution must
+  repeat it, handle failure even after a successful preflight.
+- When adding a content category, revisit assumptions about which other
+  categories must be present throughout the workflow.
 - Finalize state once at the owning lifecycle boundary, using the actual admitted
   result rather than the requested count. Avoid scattered cleanup calls and
   caller-dependent sequences that must stay synchronized.
@@ -81,6 +86,15 @@ vanilla behavior unless the user requests otherwise; keep existing defaults.
   layouts or constants rather than introducing parallel limits.
 - Prefer focused operations on existing owners over broad managers, redundant
   wrappers, or one-off abstractions that merely move coupling elsewhere.
+
+## Performance and Computational Cost
+
+- Identify how often work runs and how it scales with library size, visible
+  rows, and player count. Move repeated work on unchanged inputs out of frame
+  loops. Give cached results an owner, a lifetime, and explicit refresh triggers.
+- Prefer direct iteration over temporary allocations when a snapshot is
+  unnecessary. Update individual entries when a local change can preserve the
+  collection's ordering, identity, and consistency.
 
 ## Git And Collaboration
 
@@ -113,8 +127,8 @@ commit message.
   code.
 - Avoid redundant parentheses.
 - Don't overexplain and don't repeat explanations over and over in comments.
-- Don't reinvent the wheel, don't duplicate code. Try to reuse pre-existing functionality where it makes sense, but don't create new files for every single new or refactored functions.
-- Extracting common functionality into a shared helper is allowed when it makes sense.
-- Put new code where it belongs, not in random files because it seems conveniente. If necessary, you can create new thematic files with clear responsibilities.
+- Prefer the smallest complete implementation. Look for code to remove,
+  simplify, or reuse. Extract shared behavior when it reduces maintenance
+  without coupling unrelated callers.
 - Favor readable booleans or array of booleans over integer masks.
 - Treat compiler warnings seriously and resolve them before considering work complete, including in test code.

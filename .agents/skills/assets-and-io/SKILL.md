@@ -12,4 +12,11 @@ Use this skill for host-facing files, disc reads, audio/input integration, or sa
 3. Input mappings and pad snapshots are in `platform/native_input.c`, `platform/native_libpad.c`, and `game/GAMEPAD.c`. Audio is in `game/HOWL/` and `platform/native_audio.c` / `native_libspu.c`. Card semantics are in `game/MEMCARD/` with native storage in `platform/native_memcard.c` and `native_memcard_adapter.c`.
 4. Keep OS/SDL and host filesystem logic in `platform/` with interfaces in `include/platform/` or `include/platform.h`; keep game rules in `game/`. Preserve local saves and asset overrides during debugging.
 
+## Custom content and libraries
+
+Use `custom-content` for folder and Xdelta imports, candidate selection, and
+track, character, cup, or adventure libraries. When these paths cross into
+asset loading, check which source supplies the bytes and when the loader
+releases file handles before temporary files move or disappear.
+
 When testing file changes, try both disc fallback and an extracted override where relevant. For input/replay-sensitive changes, consult the debugging skill and `docs/REPLAYS.md`.

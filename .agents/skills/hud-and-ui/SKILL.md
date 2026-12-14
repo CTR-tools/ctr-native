@@ -18,4 +18,16 @@ Use this skill for heads-up display, 2D drawing, or menus.
 9. When a menu page changes, draw either the old or the new page in that same frame: returning after changing state without drawing causes a visible flash. Do not process the same button twice; test forward and back transitions for a drawn frame, including nested pages and confirmations.
 10. For an adjustable HUD feature, follow the runtime-configuration skill. The existing reserves meter is drawn from `game/UI/UI_Meter.c` and gated by `g_config.showReservesMeter` in the HUD paths.
 
+## Menu updates and drawing
+
+- Separate input, data preparation, and drawing. Refresh counts, availability,
+  and missing dependencies when a page opens or its inputs change. Let rows
+  and confirmation use the same results. Check return, retry, and cancel paths.
+- Keep collection scans out of per-row drawing and view getters. Scrolling
+  text and animation can still depend on the current frame.
+- Check `game/230/menu-helpers/` before duplicating editor behavior. Reuse
+  `MM_ContentMenu.c` for text input and `MM_TrackEdit.c` for track metadata
+  where applicable. Preserve input consumption and screen-specific feedback.
+  Reacquire any metadata invalidated by saving before drawing the next view.
+
 Visually verify placement, layering, and visibility in each affected viewport/mode; check configuration-enabled and default-disabled behavior where applicable.

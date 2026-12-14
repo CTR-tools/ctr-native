@@ -27,6 +27,16 @@ do not change application code, configuration, or saves.
    `reference-sources` when prior art is useful. External implementations are
    evidence to compare, not specifications to copy; record provenance if used.
 
+## Check design assumptions
+
+Answer the relevant questions in the plan before splitting it into tasks.
+
+- Which existing operations can the feature reuse, simplify, or retire?
+- Which work runs every frame, and which belongs at initialization or on a
+  change? What invalidates any prepared results?
+- Which assumptions about inputs, dependencies, or valid combinations change?
+  Identify the consumers and regression cases affected by each change.
+
 ## Choose the smallest coherent design
 
 - Keep game rules in `game/`, host integrations in `platform/`, and shared

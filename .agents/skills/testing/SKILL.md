@@ -59,6 +59,23 @@ the link fails. `tests/config/test_native_controls.c` is the worked example.
 - Assert on the module's behaviour, not on the game's integration. Helpers can be pinned off-line; renderer, HUD and mode integration need `docs/REPLAYS.md` or a visual check (see the `debugging-and-validation` skill).
 - Keep tests atomic and readable.
 
+## Regression cases
+
+Choose cases that exercise the changed behavior.
+
+- For fallible operations, cover partial success such as allocation failure
+  after preflight or reload failure after a write. Check the resulting state,
+  cleanup, and whether retry is safe.
+- For independent content types, exercise each supported type alone, a mixed
+  batch, and a batch with everything excluded. Distinguish no candidates from
+  no selection.
+- For cached views, check edits, deletion, reopening, reordering, and registry
+  replacement where relevant. Count expensive calls in test doubles to show
+  that repeated reads skip scans and that a change refreshes the result.
+- For seeded algorithms, compare outcomes for the same seed and inputs.
+  When preserving existing sequences matters, compare against a known baseline.
+  Include pools large enough to exercise random sampling.
+
 ## After changing a suite
 
 Run it before claiming it passes: `ctest --test-dir build --output-on-failure -R <name>`. Check the check count, not just the exit code — a suite that silently stopped checking is the failure mode that survives a refactor.
