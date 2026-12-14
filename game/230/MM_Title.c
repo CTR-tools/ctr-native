@@ -84,7 +84,7 @@ HANDLE_INTRO:
 	if (MM_TITLE_MENU_TRANSITION_FRAME != 0)
 	{
 		// decrease amount of time remaining in animation
-		MM_TITLE_MENU_TRANSITION_FRAME -= 1;
+		MM_TITLE_MENU_TRANSITION_FRAME = MM_MenuAnimation_CountDown(MM_TITLE_MENU_TRANSITION_FRAME);
 		goto END_FUNCTION;
 	}
 
@@ -100,7 +100,7 @@ HANDLE_EXITING:
 
 	// Increment frame timer, increase time left in "fade-in"
 	// animation, which plays it in reverse, as "fade-out"
-	MM_TITLE_MENU_TRANSITION_FRAME += 1;
+	MM_TITLE_MENU_TRANSITION_FRAME = MM_MenuAnimation_CountUp(MM_TITLE_MENU_TRANSITION_FRAME, MM_TITLE_TRANSITION_DURATION);
 
 	// If the "fade-out" animation is not over, skip the switch statement
 	if (MM_TITLE_MENU_TRANSITION_FRAME <= MM_TITLE_TRANSITION_DURATION)
@@ -266,7 +266,7 @@ HANDLE_RETURNING:
 	// If "fade-in" animation from other menu is not done
 	if (MM_TITLE_MENU_TRANSITION_FRAME != 0)
 	{
-		MM_TITLE_MENU_TRANSITION_FRAME -= 1;
+		MM_TITLE_MENU_TRANSITION_FRAME = MM_MenuAnimation_CountDown(MM_TITLE_MENU_TRANSITION_FRAME);
 		goto END_FUNCTION;
 	}
 

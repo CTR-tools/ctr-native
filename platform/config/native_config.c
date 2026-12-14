@@ -42,6 +42,14 @@ static const ConfigEnumValue kLoadingScreenValues[] = {
 };
 #define NUM_BOT_SELECTION_MODES (sizeof(kBotSelectionModeValues) / sizeof(kBotSelectionModeValues[0]))
 
+static const ConfigEnumValue kMenuAnimationSpeedValues[] = {
+    {"Vanilla", MENU_ANIMATION_SPEED_VANILLA, LNG_EXPANDED_CONFIG_VANILLA},
+    {"Fast", MENU_ANIMATION_SPEED_FAST, LNG_EXPANDED_CONFIG_FAST},
+    {"Extra Fast", MENU_ANIMATION_SPEED_EXTRA_FAST, LNG_EXPANDED_CONFIG_EXTRA_FAST},
+    {"Instant", MENU_ANIMATION_SPEED_INSTANT, LNG_EXPANDED_CONFIG_INSTANT},
+};
+#define NUM_MENU_ANIMATION_SPEEDS (sizeof(kMenuAnimationSpeedValues) / sizeof(kMenuAnimationSpeedValues[0]))
+
 static const ConfigEnumValue kBossCutsceneValues[] = {
     {"Unskippable", BOSS_CUTSCENES_UNSKIPPABLE, LNG_EXPANDED_CONFIG_UNSKIPPABLE},
     {"Skippable", BOSS_CUTSCENES_SKIPPABLE, LNG_EXPANDED_CONFIG_SKIPPABLE},
@@ -184,6 +192,15 @@ const ConfigEntry g_configEntries[] = {
         .valuePtr = &g_config.loadingScreen,
         .enumValues = kLoadingScreenValues,
         .numEnumValues = sizeof(kLoadingScreenValues) / sizeof(kLoadingScreenValues[0]),
+    },
+    {
+        .section = "General",
+        .key = "menu_animation_speed",
+        .lngKey = LNG_EXPANDED_CONFIG_MENU_ANIMATION_SPEED,
+        .type = CFG_ENUM,
+        .valuePtr = &g_config.menuAnimationSpeed,
+        .enumValues = kMenuAnimationSpeedValues,
+        .numEnumValues = NUM_MENU_ANIMATION_SPEEDS,
     },
     {
         .section = "General",

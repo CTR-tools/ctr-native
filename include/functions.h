@@ -931,6 +931,8 @@ void VehStuckProc_Tumble_Init(struct Thread *thread, struct Driver *driver);
 // 230
 void MM_Battle_DrawIcon_Character(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale);
 s32 MM_TransitionInOut(struct TransitionMeta *meta, s32 framesPassed, s32 numFrames);
+s32 MM_MenuAnimation_CountDown(s32 frame);
+s32 MM_MenuAnimation_CountUp(s32 frame, s32 doneFrame);
 void MM_Title_MenuUpdate(void);
 void MM_Title_DrawBranding(void);
 void MM_Title_SetTrophyDPP(void);

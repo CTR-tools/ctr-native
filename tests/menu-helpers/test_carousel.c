@@ -10,6 +10,8 @@ s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strle
 void CTR_Box_DrawClearBox(const RECT *rect, const Color *color, s32 transparency, u32 *ot, struct PrimMem *memory)
 { (void)rect; (void)color; (void)transparency; (void)ot; (void)memory; }
 void RECTMENU_DrawInnerRect(RECT *rect, int style, u32 *ot) { (void)rect; (void)style; (void)ot; }
+// Vanilla pacing: one transition frame per update.
+s32 MM_MenuAnimation_CountDown(s32 frame) { return frame > 0 ? frame - 1 : 0; }
 
 #define MM_TRIG_APPROX (data.trigApprox)
 #define MM_DRAW_LINE_WIDE_FLAGS DecalFont_DrawLine

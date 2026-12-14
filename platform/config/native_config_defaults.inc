@@ -5,6 +5,7 @@
 .skipIntro = false,
 .rememberCamera = false,
 .loadingScreen = LOADING_SCREEN_VANILLA,
+.menuAnimationSpeed = MENU_ANIMATION_SPEED_VANILLA,
 .skipPodiumCeremonies = false,
 .showReservesMeter = false,
 .allowOxideStationMultiplayer = false,

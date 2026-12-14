@@ -16,6 +16,7 @@ typedef struct {
     bool skipIntro;             // false = off (default), true = skip all intros
     bool rememberCamera;
     int loadingScreen;          // LOADING_SCREEN_VANILLA, NO_TEXT, or FADE
+    int menuAnimationSpeed;     // MENU_ANIMATION_SPEED_VANILLA (default), FAST, EXTRA_FAST, or INSTANT
     bool skipPodiumCeremonies;  // false = off (default), true = automatically leave post-event podiums
     bool showReservesMeter;     // true = show the in-game reserves meter (default = false)
     bool allowOxideStationMultiplayer; // false = retail 1P-only restriction, true = allow multiplayer
@@ -90,6 +91,14 @@ enum
     LOADING_SCREEN_VANILLA,
     LOADING_SCREEN_NO_TEXT,
     LOADING_SCREEN_FADE,
+};
+
+enum
+{
+    MENU_ANIMATION_SPEED_VANILLA,
+    MENU_ANIMATION_SPEED_FAST,       // 200% of vanilla
+    MENU_ANIMATION_SPEED_EXTRA_FAST, // 400% of vanilla
+    MENU_ANIMATION_SPEED_INSTANT,    // menu transitions are turned off
 };
 
 enum
