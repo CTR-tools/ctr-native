@@ -19,7 +19,7 @@ The 24-bit constraint appears in GPU primitive tags and ordering table links, no
 
 ## Resident Executable Memory
 
-The main executable stays resident in RAM. Resident globals are defined directly in their owning modules and placed at their exact retail sections on PS1 via `CTR_PSX_MATCH_SECTION(...)` and `metadata/retail/ntsc-u-926/exe_layout.json`.
+The main executable stays resident in RAM. Resident globals are defined directly in their owning modules, split into per-symbol sections on PS1 matching builds via `-fdata-sections -fno-common` (with `CTR_PSX_MATCH_SECTION(...)` only for `-G8` small-data overrides), and placed at their exact retail addresses by `metadata/retail/ntsc-u-926/exe_layout.json`.
 
 See `docs/DATA_SECTIONS.md` for the full table. The NTSC-U retail executable has
 these relevant ranges:

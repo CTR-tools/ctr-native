@@ -7,9 +7,12 @@ addresses.
 
 Resident game globals are defined as ordinary C variables in their owning
 modules under `game/` and declared in `include/common.h`. On PS1 matching
-builds, `CTR_PSX_MATCH_SECTION(...)` and
-`metadata/retail/ntsc-u-926/exe_layout.json` place each global's section at its
-exact retail RAM address.
+builds, `-fdata-sections -fno-common` emits each object into its own
+per-symbol section (`.data.<sym>`, `.rodata.<sym>`, `.bss.<sym>`,
+`.sdata.<sym>`, `.sbss.<sym>`) and `metadata/retail/ntsc-u-926/exe_layout.json`
+places each section at its exact retail RAM address. `CTR_PSX_MATCH_SECTION(...)`
+is only needed where retail small-data placement differs from the unit's `-G`
+threshold.
 
 | Section | Address Range | Ownership | Purpose |
 |---------|---------------|-----------|---------|
@@ -41,7 +44,10 @@ Pointers in `.data` may legally point into `.rdata`. For example,
 ## `.sdata` and `.sbss`
 
 `.sdata` and `.sbss` contain small globals reached through the MIPS `$gp`
-register on PS1 (under `-G8`). Owning modules declare them with
-`CTR_PSX_MATCH_SECTION(".sdata.<sym>")` or `CTR_PSX_MATCH_SECTION(".sbss.<sym>")`
-so PS1 matching places them at their exact retail `$gp` offsets, while native
-PC builds treat them as ordinary C globals without any monolithic struct wrapper.
+register on PS1 (under `-G8`). Under `-fdata-sections -fno-common`, GCC
+automatically places small globals into `.sdata.<sym>` and `.sbss.<sym>` (and
+regular globals into `.data.<sym>` / `.rodata.<sym>` / `.bss.<sym>`), with
+explicit `CTR_PSX_MATCH_SECTION(...)` overrides reserved for small objects that
+retail kept outside `$gp` or external declarations that suppress `$gp` lowering
+across translation units. Native PC builds ignore section attributes and treat
+all of them as ordinary C globals without any monolithic struct wrapper.

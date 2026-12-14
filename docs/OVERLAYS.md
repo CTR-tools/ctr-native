@@ -66,3 +66,12 @@ in `LOAD_OvrEndRace` and `LOAD_OvrLOD` skip runtime overlay streaming. Native
 has a host-file `Cd*` facade for asset loads, but overlay C code is compiled
 directly into the native binary, so every overlay function is always present
 regardless of which region it logically belongs to.
+
+Region 3 overlays (`230`-`233`) define their read-only tables and mutable state
+as ordinary per-module C globals (placed on PS1 via `-fdata-sections -fno-common`
+and `tools/matching/overlays/23*/overlay.ld`). Because native builds keep those
+globals resident across overlay swaps instead of reloading a fresh binary image
+from disc, each Region 3 overlay describes its mutable globals once through a
+`NativeOverlayVar` table (`include/platform.h`) that drives both reload-time
+state resets (`OVR23x_ResetRuntimeState` via `NativeOverlay_ResetState`) and
+native checkpoint serialization/pointer relocation (`platform/native_checkpoint.c`).
