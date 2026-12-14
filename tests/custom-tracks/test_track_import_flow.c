@@ -73,8 +73,10 @@ static int s_musicRetail = -1;
 static char s_musicIdentity[256];
 static int s_musicAvailable;
 static unsigned int s_excluded;
+static int s_trackSelectionChecks, s_characterCounts;
 int NativeContentImport_ReviewIncluded(const char *identity)
 {
+	s_trackSelectionChecks++;
 	unsigned int bit = strcmp(identity, "local:other") == 0 ? 2u : 1u;
 	return (s_excluded & bit) == 0;
 }
@@ -131,7 +133,11 @@ int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct
 size_t NativeContentImport_ReviewTrackCount(void) { return s_noTracks ? 0 : 1; }
 static struct NativeCharacterImportCandidate s_characterCandidate;
 size_t NativeContentImport_CharacterCount(void) { return s_characterCount; }
-size_t NativeContentImport_IncludedCharacterCount(void) { return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0; }
+size_t NativeContentImport_IncludedCharacterCount(void)
+{
+	s_characterCounts++;
+	return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0;
+}
 const struct NativeCharacterImportCandidate *NativeContentImport_Character(size_t index)
 { return index < s_characterCount ? &s_characterCandidate : NULL; }
 int NativeContentImport_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included)
@@ -208,8 +214,9 @@ int NativeTrackLibrary_SetMusic(const struct NativeTrackMetadata *track, int ret
 }
 int NativeTrackLibrary_TrackRomLod(const struct NativeTrackMetadata *track)
 { return track != NULL && (track->trackRomLodOverride == NATIVE_TRACK_ROM_LOD_ON || (track->trackRomLodOverride == NATIVE_TRACK_ROM_LOD_AUTO && track->trackRomLodDetected)); }
+static int s_savedLod;
 int NativeTrackLibrary_SetTrackRomLod(const struct NativeTrackMetadata *track, int mode)
-{ (void)track; (void)mode; return 1; }
+{ (void)track; s_savedLod = mode; return 1; }
 
 int NativeFolderDialog_Open(void) { s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING; return 1; }
 int NativeFileDialog_OpenPatch(void) { return NativeFolderDialog_Open(); }
@@ -283,6 +290,7 @@ enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *as
 	(void)assets; (void)source; (void)retail; s_preparedCharacters++; return s_prepareError;
 }
 enum ExpandedLngString NativeContentImport_TrackError(void) { return s_trackError; }
+enum ExpandedLngString NativeContentImport_EmptyReviewError(void) { return LNG_EXPANDED_CONTENT_NO_CANDIDATES; }
 int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail,
                                     NativeTrackMinimapSlowTerrain isSlow)
 {
@@ -621,6 +629,12 @@ static void TestAdventureReview(void)
 	s_characterCount = 0;
 	s_hasAdventure = true;
 	s_adventureResult = ADV_IMPORT_UNCHANGED;
+	s_noTracks = true;
+	const int discards = s_discards;
+	OpenAdventureImport(NONE_EXCLUDED);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_contentImportMessage == LNG_EXPANDED_CONTENT_NO_CANDIDATES &&
+	               s_discards == discards + 1, "an unchanged campaign alone leaves nothing to review");
+	s_noTracks = false;
 	OpenAdventureImport(NONE_EXCLUDED);
 	PressReviewRow(CONTENT_REVIEW_ADVENTURES);
 	CTR_TEST_CHECK(ContentReview_TotalCount(CONTENT_REVIEW_ADVENTURES) == 0 && s_contentImportState == CONTENT_IMPORT_REVIEW,
@@ -664,14 +678,30 @@ static void TestAdventureReview(void)
 
 	const int commitsBefore = s_commits;
 	OpenAdventureImport(ALL_EXCLUDED);
+	s_trackSelectionChecks = s_characterCounts = 0;
+	CTR_TEST_CHECK(!ContentImport_HasSelection() && ContentReview_IncludedCount(CONTENT_REVIEW_TRACKS) == 0 &&
+	               ContentReview_IncludedCount(CONTENT_REVIEW_CHARACTERS) == 0 && ContentReview_IncludedCount(CONTENT_REVIEW_ADVENTURES) == 0 &&
+	               s_trackSelectionChecks == 0 && s_characterCounts == 0, "summary rows and Confirm reuse the selection counts");
 	PressReviewRow(CONTENT_REVIEW_ADVENTURES);
+	s_trackSelectionChecks = 0;
 	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && !adventure.included &&
 	               strcmp(adventure.message, "MISSING Lost Track") == 0, "a track that is neither installed nor included is named");
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && s_trackSelectionChecks == 0, "reading the adventure again skips track searches");
 	PressAdventureRow(ADVENTURE_REVIEW_INCLUDE);
 	PressAdventureRow(ADVENTURE_REVIEW_BACK);
 	PressReviewRow(CONTENT_REVIEW_CONFIRM);
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && s_contentImportMessage == LNG_EXPANDED_CONTENT_SELECT_ONE &&
 	               s_commits == commitsBefore, "and there is nothing to import");
+
+	PressReviewRow(CONTENT_REVIEW_TRACKS);
+	s_trackReviewRow = TRACK_REVIEW_INCLUDE;
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(ContentReview_IncludedCount(CONTENT_REVIEW_TRACKS) == 1 && ContentReview_IncludedCount(CONTENT_REVIEW_ADVENTURES) == 1,
+	               "including the missing track restores both summary counts");
+	PressReviewRow(CONTENT_REVIEW_ADVENTURES);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && adventure.included && adventure.message == NULL,
+	               "the missing track notice clears when its track is included");
 
 	s_installedRegistry = NativeTrackLibrary_Scan("", NULL);
 	OpenAdventureImport(ALL_EXCLUDED);
@@ -692,6 +722,19 @@ static void TestAdventureReview(void)
 	FinishJob();
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_adventureSaves == 2 && s_commits == commitsBefore,
 	               "cancelling the import gives up everything");
+
+	s_noTracks = true;
+	s_adventure.stops[0].retailLevel = 0;
+	const int scans = s_trackScans;
+	OpenAdventureImport(NONE_EXCLUDED);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && s_contentReviewRow == CONTENT_REVIEW_ADVENTURES &&
+	               s_trackScans == scans, "a changed campaign using retail tracks opens directly on Adventures");
+	PressReviewRow(CONTENT_REVIEW_CONFIRM);
+	FinishJob();
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_adventureSaves == 3 && s_commits == commitsBefore &&
+	               s_contentImportMessage == LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED, "the campaign saves without installing tracks or characters");
+	s_adventure.stops[0].retailLevel = -1;
+	s_noTracks = false;
 
 	s_characterCount = 1;
 	s_characterCandidate.included = false;
@@ -794,6 +837,11 @@ int main(void)
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
+	const int reloads = s_trackReloads;
+	s_trackReviewRow = TRACK_REVIEW_TRACKROM_LOD;
+	MM_ContentImport_Update(BTN_LEFT);
+	CTR_TEST_CHECK(s_savedLod == NATIVE_TRACK_ROM_LOD_OFF && s_trackReloads == reloads + 1,
+	               "cycling back from automatic LOD saves Off and reloads the reviewed track once");
 	s_trackReviewRow = TRACK_REVIEW_MINIMAP;
 	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);

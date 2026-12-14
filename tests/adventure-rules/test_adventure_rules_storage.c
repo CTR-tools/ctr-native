@@ -64,6 +64,15 @@ static void TestLibrary(const struct AdventureRules *rules, const struct Adventu
 	                   read.author[0] == '\0' && memcmp(&loaded, other, sizeof(loaded)) == 0,
 	               "an entry's file follows its name");
 	CTR_TEST_CHECK(NativeAdventureLibrary_List(&entries, &count) && count == 2, "leaving none behind");
+	if (count == 2)
+	{
+		entries[1].details = (struct NativeAdventureDetails){.name = "Alpha"};
+		CTR_TEST_CHECK(NativeAdventureLibrary_Reposition(entries, count, 1) == 0 && strcmp(entries[0].id, first) == 0,
+		               "a rename can move the selected adventure to the front");
+		entries[0].details = (struct NativeAdventureDetails){.name = "Zulu"};
+		CTR_TEST_CHECK(NativeAdventureLibrary_Reposition(entries, count, 0) == 1 && strcmp(entries[0].id, second) == 0 &&
+		               strcmp(entries[1].id, first) == 0, "moving it back preserves both identities");
+	}
 	free(entries);
 	CTR_TEST_CHECK(NativeAdventureLibrary_Save(first, other, &(struct NativeAdventureDetails){.name = "renamed"}) == NATIVE_ADVENTURE_RULES_OK &&
 	                   strcmp(first, "Renamed") == 0 && NativeAdventureLibrary_Load(first, &loaded, &read, &error) == NATIVE_ADVENTURE_RULES_OK &&

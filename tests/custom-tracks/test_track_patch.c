@@ -493,6 +493,10 @@ static void PatchTest_AdventureBosses(void)
 	unsigned char advc[BYTES] = {0};
 	struct PatchMusic music = {.loaderTitles = {advc, sizeof(advc)}};
 	const unsigned char *tables[ADVC_BOSS_TABLES];
+	static struct ContentImportJob job = {.name = "No_Campaign"};
+	struct XdeltaRun run = {.job = &job, .music = &music};
+	CTR_TEST_CHECK(XdeltaAdventure_Campaign(&run) == LNG_RESULT_OK && !job.adventureFound && job.adventure.name[0] == '\0' &&
+	               job.adventure.bosses[0].character == 0, "a missing campaign skips its name and boss tables");
 	memcpy(advc + RACERS, racers, sizeof(racers));
 	memcpy(advc + SKINS, worn, sizeof(worn));
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
@@ -653,6 +657,9 @@ static void PatchTest_InstalledCopies(const char *root)
 	CTR_TEST_CHECK(same[0] != '\0' && strcmp(same, updated) != 0, "different files give different identities");
 	s_minimapsPrepared = 0;
 	ContentImport_PrepareReview(&job);
+	CTR_TEST_CHECK(job.registry == NULL && s_minimapsPrepared == 0, "a review without track candidates skips the prepared directory");
+	job.resultCount = 2;
+	ContentImport_PrepareReview(&job);
 	CTR_TEST_CHECK(s_minimapsPrepared == 2 && NativeTrackRegistry_Count(job.registry) == 2, "the job leaves the tracks scanned, with their minimaps");
 	NativeTrackRegistry_Destroy(job.registry);
 	CTR_TEST_CHECK(!TrackReview_Included(&job.tracks, same), "the installed track starts out excluded under any name");
@@ -698,6 +705,15 @@ static void PatchTest_Appended(const char *root)
 	CTR_TEST_CHECK(XdeltaJob_AddsEntries(work), "extra BIGFILE entries mark a custom loader");
 	CTR_TEST_CHECK(PatchExtract_BigCount(path) == SDL_arraysize(patched), "the entry count comes from the BIGFILE header");
 	struct ContentImportJob job = {0};
+	job.adventureFound = true;
+	CTR_TEST_CHECK(XdeltaJob_CheckCandidates(&job, work, 0) == LNG_EXPANDED_CONTENT_UNSUPPORTED_CUSTOM_CODE,
+	               "direct installation still needs tracks or characters");
+	job.review = true;
+	CTR_TEST_CHECK(XdeltaJob_CheckCandidates(&job, work, 0) == LNG_RESULT_OK && job.emptyReviewError == LNG_EXPANDED_CONTENT_UNSUPPORTED_CUSTOM_CODE,
+	               "review admits an adventure alone and keeps the diagnostic in case it matches retail");
+	job.adventureFound = false;
+	CTR_TEST_CHECK(XdeltaJob_CheckCandidates(&job, work, 0) == LNG_EXPANDED_CONTENT_UNSUPPORTED_CUSTOM_CODE,
+	               "a patch without any candidates still reports its custom loader");
 	struct TrackOrigins origins = {0};
 	int count = 0;
 	CTR_TEST_CHECK(TrackAttempt_AppendedEntries("Example", &job.cancel, work, &count, &origins) == LNG_RESULT_OK,

@@ -34,6 +34,7 @@ enum ContentReviewRow
 	CONTENT_REVIEW_ROWS,
 };
 static short s_contentReviewRow;
+static int s_contentReviewTracks, s_contentReviewCharacters;
 /* The author given to everything in the import, or empty when each keeps its own. */
 static char s_contentReviewAuthor[NATIVE_ADVENTURE_TEXT_SIZE];
 static bool s_contentReviewEditing;
@@ -102,6 +103,10 @@ static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString messag
 
 static void MM_ContentImport_ShowReview(void)
 {
+	// Only the detail pages change the selection.
+	s_contentReviewTracks = MM_TrackImport_IncludedCount();
+	s_contentReviewCharacters = (int)NativeContentImport_IncludedCharacterCount();
+	s_adventureReview.missingStop = AdventureImportReview_FindMissingStop();
 	s_contentImportMessage = NativeContentImport_TrackError();
 	s_contentImportState = CONTENT_IMPORT_REVIEW;
 }
@@ -110,18 +115,19 @@ static void MM_ContentImport_ReviewOpen(void)
 {
 	AdventureImportReview_Prepare();
 	CharacterImportReview_Prepare();
-	const bool onlyCharacters = NativeContentImport_ReviewTrackCount() == 0 && NativeContentImport_CharacterCount() != 0;
-	if (!onlyCharacters && !TrackImportReview_Open())
+	const bool tracks = NativeContentImport_ReviewTrackCount() != 0;
+	const bool characters = NativeContentImport_CharacterCount() != 0;
+	if (tracks ? !TrackImportReview_Open() : !characters && !s_adventureReview.offered)
 	{
+		s_contentImportMessage = tracks ? LNG_EXPANDED_TRACKS_REVIEW_FAILED : NativeContentImport_EmptyReviewError();
 		MM_ContentImport_ReviewClose();
-		NativeContentImport_ReviewDiscard();
-		s_contentImportMessage = LNG_EXPANDED_TRACKS_REVIEW_FAILED;
-		s_contentImportState = CONTENT_IMPORT_RESULT;
+		s_contentImportState = NativeContentImport_ReviewDiscard() ? CONTENT_IMPORT_RESULT : CONTENT_IMPORT_DISCARD_FAILED;
+		if (s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED) { s_contentImportMessage = LNG_EXPANDED_TRACKS_CLEANUP_FAILED; }
 		return;
 	}
 	s_contentReviewAuthor[0] = '\0';
 	s_contentReviewEditing = s_contentReviewAuthoring = false;
-	s_contentReviewRow = onlyCharacters ? CONTENT_REVIEW_CHARACTERS : CONTENT_REVIEW_TRACKS;
+	s_contentReviewRow = tracks ? CONTENT_REVIEW_TRACKS : characters ? CONTENT_REVIEW_CHARACTERS : CONTENT_REVIEW_ADVENTURES;
 	MM_ContentImport_ShowReview();
 }
 
@@ -153,9 +159,14 @@ static void MM_ContentImport_Commit(void)
 	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
 }
 
+static bool ContentReview_HasInstallables(void)
+{
+	return s_contentReviewTracks != 0 || s_contentReviewCharacters != 0;
+}
+
 static bool ContentImport_HasSelection(void)
 {
-	return NativeContentImport_IncludedCharacterCount() != 0 || MM_TrackImport_IncludedCount() != 0 || AdventureImportReview_Included();
+	return ContentReview_HasInstallables() || AdventureImportReview_Included();
 }
 
 // Ends a job that the reviewed adventure was waiting for, with `done` as its result.
@@ -174,7 +185,7 @@ static void ContentReview_Confirm(void)
 		s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE;
 		OtherFX_Play(2, 1);
 	}
-	else if (NativeContentImport_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0)
+	else if (!ContentReview_HasInstallables())
 	{
 		// The adventure alone has nothing to install.
 		MM_ContentImport_Discard();
@@ -185,8 +196,8 @@ static void ContentReview_Confirm(void)
 
 static int ContentReview_IncludedCount(int row)
 {
-	return row == CONTENT_REVIEW_TRACKS ? MM_TrackImport_IncludedCount() :
-	       row == CONTENT_REVIEW_CHARACTERS ? (int)NativeContentImport_IncludedCharacterCount() : AdventureImportReview_Included();
+	return row == CONTENT_REVIEW_TRACKS ? s_contentReviewTracks :
+	       row == CONTENT_REVIEW_CHARACTERS ? s_contentReviewCharacters : AdventureImportReview_Included();
 }
 
 static int ContentReview_TotalCount(int row)
@@ -220,13 +231,12 @@ static void ContentReview_AuthorFailed(void)
 }
 
 // Replaces every author; an empty one leaves them as they are.
-static void ContentReview_SetAuthor(const char *author)
+static void ContentReview_SetAuthor(void)
 {
-	snprintf(s_contentReviewAuthor, sizeof(s_contentReviewAuthor), "%s", author);
 	s_contentImportMessage = LNG_RESULT_OK;
 	s_contentReviewAuthored = 0;
-	s_contentReviewAuthoring = author[0] != '\0';
-	if (s_contentReviewAuthoring && !MM_AdventureLibrary_SetText(&s_adventureReview.details, false, author))
+	s_contentReviewAuthoring = s_contentReviewAuthor[0] != '\0';
+	if (s_contentReviewAuthoring && !MM_AdventureLibrary_SetText(&s_adventureReview.details, false, s_contentReviewAuthor))
 	{
 		ContentReview_AuthorFailed();
 	}
@@ -251,21 +261,6 @@ static void ContentReview_ApplyAuthor(void)
 	s_contentReviewAuthoring = s_contentReviewAuthored < total;
 }
 
-static void ContentReview_PollAuthor(void)
-{
-	const enum NativeTextEditResult result = NativeTextEdit_Result();
-	if (result == NATIVE_TEXT_EDIT_ACTIVE)
-	{
-		return;
-	}
-	if (result == NATIVE_TEXT_EDIT_ACCEPTED)
-	{
-		ContentReview_SetAuthor(NativeTextEdit_Value());
-	}
-	NativeTextEdit_Close();
-	s_contentReviewEditing = false;
-}
-
 static void ContentReview_EditAuthor(void)
 {
 	s_contentReviewEditing = ContentMenu_BeginTextEdit(s_contentReviewAuthor, sizeof(s_contentReviewAuthor)) != 0;
@@ -276,7 +271,7 @@ static void ContentReview_Update(u32 buttons)
 {
 	if (s_contentReviewEditing)
 	{
-		ContentReview_PollAuthor();
+		if (ContentMenu_PollTextEdit(&s_contentReviewEditing, s_contentReviewAuthor, sizeof(s_contentReviewAuthor))) { ContentReview_SetAuthor(); }
 		return;
 	}
 	if (s_contentReviewAuthoring)

@@ -65,7 +65,7 @@ static enum AdventureRandomizePageID s_randomizePage;
 // Where each page was left for one below it.
 static s16 s_randomizeRowOfPage[ADV_RANDOMIZE_PAGE_COUNT];
 // The levels on the tracks' page, listed when it opens.
-static int16_t *s_randomizeTracks;
+static struct AdventureRandomizerTrack *s_randomizeTracks;
 static int s_randomizeTrackCount;
 
 static const struct AdventureRandomizeRow s_randomizeMainRows[] = {
@@ -158,12 +158,12 @@ static void AdventureRandomize_DrawTrack(const void *context, int index, int y, 
 	(void)context;
 	char buffer[ADV_RANDOMIZE_TITLE_SIZE];
 	char title[ADV_RANDOMIZE_TITLE_SIZE];
-	const int level = s_randomizeTracks[index];
+	const int level = s_randomizeTracks[index].level;
 	snprintf(title, sizeof(title), "%s", LevelInfo_DisplayTitle(level, sdata->lngStrings, buffer, sizeof(buffer)));
 	ContentText_Scroll(title, FULLSCREEN_MENU_VALUE_X - FULLSCREEN_MENU_LABEL_X - ADV_RANDOMIZE_ON_OFF_WIDTH, FONT_SMALL,
 	                   selected ? (u32)GAME_TRACKER->timer : 0);
 	FullScreenMenu_DrawRowLabel(title, y, ot);
-	FullScreenMenu_DrawOnOff(!AdventureRandomizer_IsExcluded(&s_randomizeOptions, level), y, ot);
+	FullScreenMenu_DrawOnOff(!s_randomizeTracks[index].excluded, y, ot);
 }
 
 static void AdventureRandomize_Apply(void)
@@ -204,7 +204,7 @@ static void AdventureRandomize_ActivateTrack(int index, u32 tapped)
 {
 	if (FullScreenMenu_ChoiceDirection(tapped) != 0)
 	{
-		AdventureRandomizer_ToggleExcluded(&s_randomizeOptions, s_randomizeTracks[index]);
+		AdventureRandomizer_ToggleExcluded(&s_randomizeOptions, &s_randomizeTracks[index]);
 		FullScreenMenu_PlayChoiceSound(tapped);
 	}
 }

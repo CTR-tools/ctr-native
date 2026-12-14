@@ -2,7 +2,6 @@
 #include <SDL3/SDL.h>
 #include <string.h>
 
-enum { NATIVE_TEXT_EDIT_MAX = 256 };
 static struct
 {
 	SDL_Window *window;

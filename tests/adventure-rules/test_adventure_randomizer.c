@@ -527,6 +527,10 @@ static void TestPool(const struct AdventureRules *original)
 	struct AdventureRandomizerOptions options = {.destinations = true, .cupTracks = true, .bossTracks = true};
 	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options) && !AdventureRandomizer_Apply(&options, 1), "an empty pool deals nothing out");
 	InstallTracks(COMPLETE, WITH_BOTS, WITHOUT);
+	int count = 0;
+	struct AdventureRandomizerTrack *listed = AdventureRandomizer_ListCustomTracks(&options, &count);
+	CTR_TEST_CHECK(listed == NULL && count == 0 && AdventureRandomizer_LacksTracks(&options), "custom tracks off skips the installed library");
+	free(listed);
 	int failed = 0, outside = 0, lost = 0, arenas = 0, dropped = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
@@ -573,27 +577,32 @@ static void TestPool(const struct AdventureRules *original)
 	s_disabledTrack = "";
 
 	InstallTracks(2, 1, 1);
-	int count = 0;
-	int16_t *listed = AdventureRandomizer_ListCustomTracks(&options, &count);
-	CTR_TEST_CHECK(options.customTracks == ADV_RANDOMIZER_CUSTOM_COMPLETE && count == 2 && listed[0] == FIRST && listed[1] == FIRST + 1,
-	               "the tracks to choose from are those of the asked kind");
-	free(listed);
-	AdventureRandomizer_ToggleExcluded(&options, FIRST);
-	CTR_TEST_CHECK(AdventureRandomizer_IsExcluded(&options, FIRST) && !AdventureRandomizer_IsExcluded(&options, FIRST + 1), "a track can be left out on its own");
-	CTR_TEST_CHECK(AdventureRandomizer_Apply(&options, 3) && TracksOutside(FIRST + 1, FIRST + 1) == 0, "and is never drawn");
 	listed = AdventureRandomizer_ListCustomTracks(&options, &count);
-	CTR_TEST_CHECK_EQ(count, 2, "though it can still be chosen");
+	CTR_TEST_CHECK(options.customTracks == ADV_RANDOMIZER_CUSTOM_COMPLETE && count == 2 && listed[0].level == FIRST && listed[1].level == FIRST + 1,
+	               "the tracks to choose from are those of the asked kind");
+	AdventureRandomizer_ToggleExcluded(&options, &listed[0]);
+	CTR_TEST_CHECK(listed[0].excluded && !listed[1].excluded, "a track can be left out on its own");
+	CTR_TEST_CHECK(AdventureRandomizer_Apply(&options, 3) && TracksOutside(FIRST + 1, FIRST + 1) == 0, "and is never drawn");
 	free(listed);
-	AdventureRandomizer_ToggleExcluded(&options, FIRST + 1);
-	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options), "leaving all of them out empties the pool");
-	AdventureRandomizer_ToggleExcluded(&options, FIRST);
-	CTR_TEST_CHECK(!AdventureRandomizer_IsExcluded(&options, FIRST) && AdventureRandomizer_IsExcluded(&options, FIRST + 1), "putting one back keeps the others out");
+	listed = AdventureRandomizer_ListCustomTracks(&options, &count);
+	CTR_TEST_CHECK(count == 2 && listed[0].excluded && !listed[1].excluded, "reopening the list keeps excluded tracks selectable");
+	AdventureRandomizer_ToggleExcluded(&options, &listed[1]);
+	const int begun = s_begun;
+	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options) && !AdventureRandomizer_Apply(&options, 3) && s_begun == begun,
+	               "excluding every eligible track leaves the current session untouched");
+	AdventureRandomizer_ToggleExcluded(&options, &listed[0]);
+	CTR_TEST_CHECK(!listed[0].excluded && listed[1].excluded, "putting one back keeps the others out");
+	free(listed);
 	// The second track takes the first level of another library.
 	NativeTrackRegistry_Destroy(s_fixtureTracks);
 	s_fixtureTracks = NativeTrackRegistry_Create();
-	NativeTrackRegistry_Add(s_fixtureTracks, &(struct NativeTrackMetadata){.identity = "track-1", .title = "track-1", .levPath = "track.lev", .vrmPath = "track.vrm"}, NULL);
-	CTR_TEST_CHECK(AdventureRandomizer_IsExcluded(&options, FIRST), "a track stays out when its level changes");
-	AdventureRandomizer_ToggleExcluded(&options, FIRST);
+	NativeTrackRegistry_Add(s_fixtureTracks, &(struct NativeTrackMetadata){.identity = "track-1", .title = "track-1", .levPath = "track.lev",
+	                                                                      .vrmPath = "track.vrm", .detectedModes = NATIVE_TRACK_DETECTED_ARCADE}, NULL);
+	options.customTracks = ADV_RANDOMIZER_CUSTOM_WITH_BOTS;
+	listed = AdventureRandomizer_ListCustomTracks(&options, &count);
+	CTR_TEST_CHECK(count == 1 && listed[0].level == FIRST && listed[0].excluded, "a track stays out when its level changes");
+	AdventureRandomizer_ToggleExcluded(&options, &listed[0]);
+	free(listed);
 	free(options.excluded.identities);
 	NativeTrackRegistry_Destroy(s_fixtureTracks);
 	s_fixtureTracks = NULL;

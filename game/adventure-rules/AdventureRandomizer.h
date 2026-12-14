@@ -48,13 +48,15 @@ struct AdventureRandomizerOptions
 	bool ensureArenas;
 };
 
-// The levels of the custom tracks the options can draw from, those left out included. The caller
-// frees the list, which can be NULL when it is empty.
-int16_t *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count);
+struct AdventureRandomizerTrack
+{
+	int16_t level;
+	bool excluded;
+};
 
-// Whether a custom track is left out of the pool, and the change from one to the other.
-bool AdventureRandomizer_IsExcluded(const struct AdventureRandomizerOptions *options, int level);
-void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, int level);
+// The caller frees the list and rebuilds it when the track library changes.
+struct AdventureRandomizerTrack *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count);
+void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, struct AdventureRandomizerTrack *row);
 
 // Deals the tracks of the pool, the gem cups and the crystal arenas out among the portals, garages
 // aside, any one to any portal. Tracks repeat only once everything is used. Events a destination

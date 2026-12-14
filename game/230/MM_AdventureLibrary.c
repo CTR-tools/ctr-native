@@ -111,20 +111,12 @@ static void AdventureLibrary_Notify(int text)
 	ContentText_Copy(s_library.notice, sizeof(s_library.notice), LANG_GetString(text));
 }
 
-// Reads the folder again, staying on the entry of the details page if it is still there.
 static void AdventureLibrary_Refresh(void)
 {
 	free(s_library.entries);
 	if (!NativeAdventureLibrary_List(&s_library.entries, &s_library.count))
 	{
 		AdventureLibrary_Notify(LNG_EXPANDED_ADVENTURE_LIBRARY_FAILED);
-	}
-	for (int i = 0; i < s_library.count; i++)
-	{
-		if (strcmp(s_library.entries[i].id, s_library.id) == 0)
-		{
-			s_library.listRow = (s16)i;
-		}
 	}
 	s_library.listRow = (s16)FullScreenMenu_ClampRow(s_library.listRow, s_library.count);
 }
@@ -170,7 +162,14 @@ static bool AdventureLibrary_Replace(const struct AdventureRules *rules, const s
 	}
 	s_library.rules = *rules;
 	s_library.details = *details;
-	AdventureLibrary_Refresh();
+	struct NativeAdventureEntry *entry = &s_library.entries[s_library.listRow];
+	const bool renamed = strcmp(entry->details.name, details->name) != 0 || strcmp(entry->id, s_library.id) != 0;
+	*entry = (struct NativeAdventureEntry){.details = *details, .result = NATIVE_ADVENTURE_RULES_OK};
+	snprintf(entry->id, sizeof(entry->id), "%s", s_library.id);
+	if (renamed)
+	{
+		s_library.listRow = (s16)NativeAdventureLibrary_Reposition(s_library.entries, s_library.count, s_library.listRow);
+	}
 	return true;
 }
 
@@ -231,23 +230,6 @@ static void AdventureLibrary_AcceptText(const char *text)
 	{
 		AdventureLibrary_Replace(&s_library.rules, &details);
 	}
-}
-
-static void AdventureLibrary_PollText(void)
-{
-	const enum NativeTextEditResult result = NativeTextEdit_Result();
-	if (result == NATIVE_TEXT_EDIT_ACTIVE)
-	{
-		return;
-	}
-	if (result == NATIVE_TEXT_EDIT_ACCEPTED)
-	{
-		AdventureLibrary_AcceptText(NativeTextEdit_Value());
-	}
-	NativeTextEdit_Close();
-	s_library.editing = false;
-	// The keys that ended the text are not for the menu.
-	RECTMENU_ClearInput();
 }
 
 static void AdventureLibrary_EditText(void)
@@ -350,7 +332,9 @@ static void AdventureLibrary_Input(struct GamepadBuffer *pad)
 	const u32 tapped = (u32)pad->buttonsTapped;
 	if (s_library.editing)
 	{
-		AdventureLibrary_PollText();
+		char value[NATIVE_ADVENTURE_TEXT_SIZE];
+		if (ContentMenu_PollTextEdit(&s_library.editing, value, sizeof(value))) { AdventureLibrary_AcceptText(value); }
+		if (!s_library.editing) { RECTMENU_ClearInput(); }
 		return;
 	}
 	if (tapped != 0)

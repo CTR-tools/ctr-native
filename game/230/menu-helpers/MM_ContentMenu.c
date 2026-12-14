@@ -13,6 +13,17 @@ static inline int ContentMenu_BeginTextEdit(const char *value, size_t capacity)
 	return editing;
 }
 
+// Closing the editor clears its buffer. Only accepted text reaches the caller.
+static inline bool ContentMenu_PollTextEdit(bool *editing, char *value, size_t capacity)
+{
+	const enum NativeTextEditResult result = NativeTextEdit_Result();
+	if (result == NATIVE_TEXT_EDIT_ACTIVE) { return false; }
+	if (result == NATIVE_TEXT_EDIT_ACCEPTED) { snprintf(value, capacity, "%s", NativeTextEdit_Value()); }
+	NativeTextEdit_Close();
+	*editing = false;
+	return result == NATIVE_TEXT_EDIT_ACCEPTED;
+}
+
 static inline void ContentMenu_DrawMetadata(const char *label, const char *value, int x, int width, int y, u32 *ot)
 {
 	char text[512], safe[512];

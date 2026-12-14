@@ -1,9 +1,11 @@
 #include "../MM_TrackRelic.c"
+#include "../menu-helpers/MM_TrackEdit.c"
 #include "../menu-helpers/MM_TrackPreviewPage.c"
 #include "../menu-helpers/MM_TrackMinimapPage.c"
 
 static struct NativeTrackRegistry *s_trackReviewRegistry;
-static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
+static int s_trackReviewIndex, s_trackReviewRow;
+static bool s_trackReviewEditing;
 static struct FullScreenMenu_Scroll s_trackReviewScroll;
 /* Previews generated in the background of the review. */
 static struct NativeTrackRegistry *s_previewFailed;
@@ -81,7 +83,8 @@ static int TrackImportReview_Open(void)
 {
 	s_trackReviewRegistry = NativeContentImport_TakeRegistry();
 	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
-	s_trackReviewIndex = s_trackReviewEditing = 0;
+	s_trackReviewIndex = 0;
+	s_trackReviewEditing = false;
 	TrackImportPreviews_Open();
 	return 1;
 }
@@ -230,7 +233,7 @@ static void TrackImportReview_Close(void)
 static bool TrackImportReview_SetAuthor(int index, const char *author)
 {
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + index);
-	return NativeTrackLibrary_SetDetails(track, track->title, author) && NativeTrackLibrary_Reload(s_trackReviewRegistry, track);
+	return TrackEdit_SaveText(s_trackReviewRegistry, track, TRACK_REVIEW_AUTHOR, author) == LNG_RESULT_OK;
 }
 
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
@@ -300,22 +303,12 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	}
 	if (s_trackReviewEditing)
 	{
-		enum NativeTextEditResult result = NativeTextEdit_Result();
-		if (result == NATIVE_TEXT_EDIT_ACTIVE) { return; }
-		if (result == NATIVE_TEXT_EDIT_ACCEPTED)
+		char value[NATIVE_TEXT_EDIT_MAX];
+		if (ContentMenu_PollTextEdit(&s_trackReviewEditing, value, sizeof(value)))
 		{
-			const char *value = NativeTextEdit_Value();
-			if (!NativeTrackLibrary_SetDetails(track, s_trackReviewRow == TRACK_REVIEW_TITLE ? value : track->title,
-			    s_trackReviewRow == TRACK_REVIEW_AUTHOR ? value : (track->author != NULL ? track->author : "")))
-			{
-				s_contentImportMessage = LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED;
-				OtherFX_Play(2, 1);
-			}
-			else if (!NativeTrackLibrary_Reload(s_trackReviewRegistry, track)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
-			else { s_contentImportMessage = LNG_RESULT_OK; }
+			s_contentImportMessage = TrackEdit_SaveText(s_trackReviewRegistry, track, s_trackReviewRow, value);
+			if (s_contentImportMessage == LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED) { OtherFX_Play(2, 1); }
 		}
-		NativeTextEdit_Close();
-		s_trackReviewEditing = 0;
 		return;
 	}
 	short selected = (short)s_trackReviewRow;
@@ -327,10 +320,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	const int direction = FullScreenMenu_ChoiceDirection(buttons);
 	if (!back && s_trackReviewRow == TRACK_REVIEW_TRACKROM_LOD && direction != 0)
 	{
-		int mode = FullScreenMenu_CycleChoice(track->trackRomLodOverride, NATIVE_TRACK_ROM_LOD_COUNT, direction);
-		if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED; }
-		else if (!NativeTrackLibrary_Reload(s_trackReviewRegistry, track)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
-		else { s_contentImportMessage = LNG_RESULT_OK; }
+		s_contentImportMessage = TrackEdit_StepLod(s_trackReviewRegistry, track, direction);
 		return;
 	}
 	if (!back && s_trackReviewRow == TRACK_REVIEW_INCLUDE && direction != 0)
@@ -387,9 +377,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	}
 	else if (confirm && (s_trackReviewRow == TRACK_REVIEW_TITLE || s_trackReviewRow == TRACK_REVIEW_AUTHOR))
 	{
-		const char *value = s_trackReviewRow == TRACK_REVIEW_TITLE ? track->title : track->author;
-		s_trackReviewEditing = NativeTextEdit_BeginForGame(value != NULL ? value : "", 256);
-		if (s_trackReviewEditing) { NativeTextEdit_LimitCharacters(CONTENT_METADATA_TEXT_CHARACTERS); }
+		s_trackReviewEditing = TrackEdit_Begin(track, s_trackReviewRow);
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_PREVIEW)
 	{

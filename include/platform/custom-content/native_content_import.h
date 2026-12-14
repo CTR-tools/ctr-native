@@ -76,7 +76,9 @@ int NativeContentImport_StartReview(const char *assets, const char *patch, Nativ
 /* Folder imports use the same temporary review and publication transaction. */
 enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source, NativeTrackMinimapSlowTerrain isSlow);
 enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail);
-/* The track search error of a review that kept only its characters, or OK. */
+/* The original diagnostic if the only candidate was the unchanged retail adventure. */
+enum ExpandedLngString NativeContentImport_EmptyReviewError(void);
+/* The track search error of a review that kept other candidates, or OK. */
 enum ExpandedLngString NativeContentImport_TrackError(void);
 const char *NativeContentImport_ReviewDirectory(void);
 size_t NativeContentImport_ReviewTrackCount(void);
