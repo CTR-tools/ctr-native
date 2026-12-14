@@ -21,6 +21,9 @@ struct NativeAdventureEntry
 // folder cannot be read; an empty library has no array.
 bool NativeAdventureLibrary_List(struct NativeAdventureEntry **entries, int *count);
 
+// Restore the order after editing one entry and return its new index.
+int NativeAdventureLibrary_Reposition(struct NativeAdventureEntry *entries, int count, int index);
+
 // `rules` is only meaningful on NATIVE_ADVENTURE_RULES_OK.
 enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Load(const char *id, struct AdventureRules *rules, struct NativeAdventureDetails *details,
                                                                    struct NativeAdventureRulesError *error);

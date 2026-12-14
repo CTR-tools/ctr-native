@@ -83,13 +83,7 @@ static int AdventureRandomizer_FindExcluded(const struct AdventureRandomizerExcl
 	return -1;
 }
 
-bool AdventureRandomizer_IsExcluded(const struct AdventureRandomizerOptions *options, int level)
-{
-	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), level);
-	return track != NULL && AdventureRandomizer_FindExcluded(&options->excluded, track->identity) >= 0;
-}
-
-static void AdventureRandomizer_Exclude(struct AdventureRandomizerExclusions *excluded, const char *identity)
+static bool AdventureRandomizer_Exclude(struct AdventureRandomizerExclusions *excluded, const char *identity)
 {
 	const size_t size = strlen(identity) + 1;
 	char *copy = malloc(size);
@@ -97,17 +91,18 @@ static void AdventureRandomizer_Exclude(struct AdventureRandomizerExclusions *ex
 	if (identities == NULL)
 	{
 		free(copy);
-		return;
+		return false;
 	}
 	memcpy(copy, identity, size);
 	identities[excluded->count++] = copy;
 	excluded->identities = identities;
+	return true;
 }
 
-void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, int level)
+void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, struct AdventureRandomizerTrack *row)
 {
 	struct AdventureRandomizerExclusions *excluded = &options->excluded;
-	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), level);
+	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), row->level);
 	if (track == NULL)
 	{
 		return;
@@ -115,11 +110,12 @@ void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *optio
 	const int found = AdventureRandomizer_FindExcluded(excluded, track->identity);
 	if (found < 0)
 	{
-		AdventureRandomizer_Exclude(excluded, track->identity);
+		row->excluded = AdventureRandomizer_Exclude(excluded, track->identity);
 		return;
 	}
 	free(excluded->identities[found]);
 	excluded->identities[found] = excluded->identities[--excluded->count];
+	row->excluded = false;
 }
 
 static const struct NativeTrackRegistry *AdventureRandomizer_CustomRegistry(const struct AdventureRandomizerOptions *options)
@@ -127,20 +123,23 @@ static const struct NativeTrackRegistry *AdventureRandomizer_CustomRegistry(cons
 	return options->customTracks == ADV_RANDOMIZER_CUSTOM_NONE ? NULL : NativeTrackLibrary_Current();
 }
 
-int16_t *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count)
+struct AdventureRandomizerTrack *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count)
 {
 	const struct NativeTrackRegistry *registry = AdventureRandomizer_CustomRegistry(options);
 	const int installed = (int)NativeTrackRegistry_Count(registry);
-	int16_t *levels = installed > 0 ? malloc((size_t)installed * sizeof(*levels)) : NULL;
+	struct AdventureRandomizerTrack *rows = installed > 0 ? malloc((size_t)installed * sizeof(*rows)) : NULL;
 	*count = 0;
-	for (int level = NATIVE_TRACK_CUSTOM_ID_BASE; levels != NULL && level < NATIVE_TRACK_CUSTOM_ID_BASE + installed; level++)
+	for (int level = NATIVE_TRACK_CUSTOM_ID_BASE; rows != NULL && level < NATIVE_TRACK_CUSTOM_ID_BASE + installed; level++)
 	{
-		if (AdventureRandomizer_AllowsCustom(NativeTrackRegistry_Get(registry, level), options->customTracks))
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, level);
+		if (AdventureRandomizer_AllowsCustom(track, options->customTracks))
 		{
-			levels[(*count)++] = (int16_t)level;
+			rows[(*count)++] = (struct AdventureRandomizerTrack){
+				.level = (int16_t)level, .excluded = AdventureRandomizer_FindExcluded(&options->excluded, track->identity) >= 0,
+			};
 		}
 	}
-	return levels;
+	return rows;
 }
 
 // The menu also lists excluded tracks. Only draw from those still in the pool.

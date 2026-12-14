@@ -37,6 +37,7 @@ void CTR_Box_DrawClearBox(const RECT *rect, const Color *color, s32 transparency
 enum { LIBRARY_CAPACITY = 4 };
 static struct NativeAdventureEntry s_stored[LIBRARY_CAPACITY];
 static int s_storedCount;
+static int s_listReads;
 static bool s_writeFails;
 static int s_marker;
 
@@ -54,6 +55,7 @@ static int StoredIndex(const char *id)
 
 bool NativeAdventureLibrary_List(struct NativeAdventureEntry **entries, int *count)
 {
+	s_listReads++;
 	*count = s_storedCount;
 	*entries = s_storedCount > 0 ? malloc(sizeof(s_stored)) : NULL;
 	if (*entries != NULL)
@@ -61,6 +63,16 @@ bool NativeAdventureLibrary_List(struct NativeAdventureEntry **entries, int *cou
 		memcpy(*entries, s_stored, sizeof(s_stored));
 	}
 	return true;
+}
+
+int NativeAdventureLibrary_Reposition(struct NativeAdventureEntry *entries, int count, int index)
+{
+	// The renamed first entry now follows the second one.
+	CTR_TEST_CHECK(count == 2 && index == 0, "only the rename reorders the list");
+	const struct NativeAdventureEntry first = entries[0];
+	entries[0] = entries[1];
+	entries[1] = first;
+	return 1;
 }
 
 enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Load(const char *id, struct AdventureRules *rules, struct NativeAdventureDetails *details,
@@ -240,6 +252,7 @@ static void TestManage(void)
 	Frame(0);
 	Frame(BTN_CROSS);
 	CTR_TEST_CHECK_EQ(s_library.page, ADV_LIBRARY_PAGE_DETAILS, "an entry opens");
+	const int reads = s_listReads;
 	Type(ADV_LIBRARY_ROW_NAME, NATIVE_TEXT_EDIT_ACCEPTED, "Renamed");
 	CTR_TEST_CHECK(strcmp(s_stored[0].details.name, "Renamed") == 0 && strcmp(s_stored[0].details.author, "Ann") == 0 && s_storedCount == 2,
 	               "a new name is saved at once, in the same entry");
@@ -251,6 +264,10 @@ static void TestManage(void)
 	PressRow(ADV_LIBRARY_ROW_CUSTOMIZE);
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &s_customizeMenu && s_applyRules(&(struct AdventureRules){.eventCount = 3}) && s_marker == 3 && s_storedCount == 2,
 	               "edited rules replace the entry's");
+	Type(ADV_LIBRARY_ROW_AUTHOR, NATIVE_TEXT_EDIT_ACCEPTED, "Eve");
+	CTR_TEST_CHECK(s_listReads == reads && s_library.listRow == 1 && strcmp(s_library.entries[1].details.name, "Renamed") == 0 &&
+	               strcmp(s_library.entries[1].details.author, "Eve") == 0 && strcmp(s_library.entries[1].id, s_stored[0].id) == 0,
+	               "edits follow the renamed entry without reading the folder again");
 
 	PressRow(ADV_LIBRARY_ROW_DELETE);
 	Frame(BTN_TRIANGLE);

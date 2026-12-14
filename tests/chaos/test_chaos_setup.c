@@ -134,19 +134,23 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 // The custom tracks the pool can offer, and those left out of it.
 static int s_poolTracks;
 static bool s_poolExcluded[2];
-int16_t *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count)
+struct AdventureRandomizerTrack *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count)
 {
 	(void)options;
-	int16_t *levels = malloc(len(s_poolExcluded) * sizeof(*levels));
-	for (int i = 0; levels != NULL && i < (int)len(s_poolExcluded); i++)
+	struct AdventureRandomizerTrack *rows = malloc(len(s_poolExcluded) * sizeof(*rows));
+	for (int i = 0; rows != NULL && i < s_poolTracks; i++)
 	{
-		levels[i] = (int16_t)i;
+		rows[i] = (struct AdventureRandomizerTrack){.level = (int16_t)i, .excluded = s_poolExcluded[i]};
 	}
-	*count = levels != NULL ? s_poolTracks : 0;
-	return levels;
+	*count = rows != NULL ? s_poolTracks : 0;
+	return rows;
 }
-bool AdventureRandomizer_IsExcluded(const struct AdventureRandomizerOptions *options, int level) { (void)options; return s_poolExcluded[level]; }
-void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, int level) { (void)options; s_poolExcluded[level] = !s_poolExcluded[level]; }
+void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, struct AdventureRandomizerTrack *row)
+{
+	(void)options;
+	row->excluded = !row->excluded;
+	s_poolExcluded[row->level] = row->excluded;
+}
 const char *LevelInfo_DisplayTitle(int levelID, char *const *languageStrings, char *buffer, size_t capacity)
 {
 	(void)languageStrings;

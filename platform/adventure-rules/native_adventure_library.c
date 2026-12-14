@@ -41,6 +41,23 @@ static int SDLCALL NativeAdventureLibrary_Compare(const void *a, const void *b)
 	return names != 0 ? names : strcmp(first->id, second->id);
 }
 
+int NativeAdventureLibrary_Reposition(struct NativeAdventureEntry *entries, int count, int index)
+{
+	const struct NativeAdventureEntry edited = entries[index];
+	while (index > 0 && NativeAdventureLibrary_Compare(&edited, &entries[index - 1]) < 0)
+	{
+		entries[index] = entries[index - 1];
+		index--;
+	}
+	while (index + 1 < count && NativeAdventureLibrary_Compare(&edited, &entries[index + 1]) > 0)
+	{
+		entries[index] = entries[index + 1];
+		index++;
+	}
+	entries[index] = edited;
+	return index;
+}
+
 bool NativeAdventureLibrary_List(struct NativeAdventureEntry **entries, int *count)
 {
 	struct NativeAdventureList list = {0};

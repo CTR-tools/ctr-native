@@ -493,6 +493,10 @@ static void PatchTest_AdventureBosses(void)
 	unsigned char advc[BYTES] = {0};
 	struct PatchMusic music = {.loaderTitles = {advc, sizeof(advc)}};
 	const unsigned char *tables[ADVC_BOSS_TABLES];
+	static struct ContentImportJob job = {.name = "No_Campaign"};
+	struct XdeltaRun run = {.job = &job, .music = &music};
+	CTR_TEST_CHECK(XdeltaAdventure_Campaign(&run) == LNG_RESULT_OK && !job.adventureFound && job.adventure.name[0] == '\0' &&
+	               job.adventure.bosses[0].character == 0, "a missing campaign skips its name and boss tables");
 	memcpy(advc + RACERS, racers, sizeof(racers));
 	memcpy(advc + SKINS, worn, sizeof(worn));
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);

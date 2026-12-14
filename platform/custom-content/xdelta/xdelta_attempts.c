@@ -139,11 +139,14 @@ static enum ExpandedLngString XdeltaAdventure_Campaign(struct XdeltaRun *run)
 {
 	struct ContentImportJob *job = run->job;
 	job->adventureFound = XdeltaAdventure_Find(run->music, run->work, &job->cancel, &job->adventure);
-	XdeltaAdventure_FindBosses(run->music, job->characters, &job->adventure);
-	SDL_utf8strlcpy(job->adventure.name, job->name, sizeof(job->adventure.name));
-	for (char *p = job->adventure.name; *p; p++)
+	if (job->adventureFound)
 	{
-		if (*p == '_') { *p = ' '; }
+		XdeltaAdventure_FindBosses(run->music, job->characters, &job->adventure);
+		SDL_utf8strlcpy(job->adventure.name, job->name, sizeof(job->adventure.name));
+		for (char *p = job->adventure.name; *p; p++)
+		{
+			if (*p == '_') { *p = ' '; }
+		}
 	}
 	return SDL_GetAtomicInt(&job->cancel) ? LNG_EXPANDED_PATCH_CANCELLED : LNG_RESULT_OK;
 }
