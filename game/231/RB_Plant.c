@@ -14,7 +14,6 @@ enum PlantAnim
 	PlantAnim_Spit
 };
 
-extern struct BoundingBox plantBounds;
 
 extern struct ParticleEmitter emSet_PlantTires[8];
 

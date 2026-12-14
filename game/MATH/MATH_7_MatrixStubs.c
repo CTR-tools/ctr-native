@@ -28,16 +28,6 @@
 	"nop\n"
 #endif
 
-static inline u32 MATH_Matrix_ReadWord(const void *ptr, s32 offset)
-{
-	return CTR_ReadU32LE((u8 *)ptr + offset);
-}
-
-static inline void MATH_Matrix_WriteWord(void *ptr, s32 offset, u32 value)
-{
-	CTR_WriteU32LE((u8 *)ptr + offset, value);
-}
-
 static inline u32 MATH_Matrix_NegLowWord(u32 value)
 {
 	return (0u - value) & 0xffff;
@@ -79,11 +69,11 @@ __asm__(".section .Unknown_8006c600,\"ax\",@progbits\n"
 
 static void MATH_Matrix_StoreWords(void *m, u32 r0, u32 r1, u32 r2, u32 r3, u32 r4)
 {
-	MATH_Matrix_WriteWord(m, 0x0, r0);
-	MATH_Matrix_WriteWord(m, 0x4, r1);
-	MATH_Matrix_WriteWord(m, 0x8, r2);
-	MATH_Matrix_WriteWord(m, 0xc, r3);
-	MATH_Matrix_WriteWord(m, 0x10, r4);
+	CTR_WriteU32At(m, 0x0, r0);
+	CTR_WriteU32At(m, 0x4, r1);
+	CTR_WriteU32At(m, 0x8, r2);
+	CTR_WriteU32At(m, 0xc, r3);
+	CTR_WriteU32At(m, 0x10, r4);
 }
 
 #ifdef CTR_NATIVE
@@ -355,19 +345,19 @@ __asm__(".section .ConvertRotToMatrix_Transpose,\"ax\",@progbits\n"
 #ifdef CTR_NATIVE
 void MatrixRotate(void *dst, MATRIX *src, MATRIX *rot)
 {
-	u32 r0 = MATH_Matrix_ReadWord(src, 0x0);
-	u32 r1 = MATH_Matrix_ReadWord(src, 0x4);
-	u32 r2 = MATH_Matrix_ReadWord(src, 0x8);
-	u32 r3 = MATH_Matrix_ReadWord(src, 0xc);
-	u32 r4 = MATH_Matrix_ReadWord(src, 0x10);
+	u32 r0 = CTR_ReadU32At(src, 0x0);
+	u32 r1 = CTR_ReadU32At(src, 0x4);
+	u32 r2 = CTR_ReadU32At(src, 0x8);
+	u32 r3 = CTR_ReadU32At(src, 0xc);
+	u32 r4 = CTR_ReadU32At(src, 0x10);
 
 	MATRIX_SET_r11r12r13r14r15(r0, r1, r2, r3, r4);
 
-	r0 = MATH_Matrix_ReadWord(rot, 0x0);
-	r1 = MATH_Matrix_ReadWord(rot, 0x4);
-	r2 = MATH_Matrix_ReadWord(rot, 0x8);
-	r3 = MATH_Matrix_ReadWord(rot, 0xc);
-	r4 = MATH_Matrix_ReadWord(rot, 0x10);
+	r0 = CTR_ReadU32At(rot, 0x0);
+	r1 = CTR_ReadU32At(rot, 0x4);
+	r2 = CTR_ReadU32At(rot, 0x8);
+	r3 = CTR_ReadU32At(rot, 0xc);
+	r4 = CTR_ReadU32At(rot, 0x10);
 
 	Unknown_8006c49c(&r0, &r1, &r2, &r3, &r4);
 	MATH_Matrix_StoreWords(dst, r0, r1, r2, r3, r4);
@@ -551,8 +541,8 @@ VECTOR *ApplyMatrixLV_stub(VECTOR *input, VECTOR *output)
 #ifdef CTR_NATIVE
 VECTOR *Unknown_8006c6c8(VECTOR *input, VECTOR *output, MATRIX *matrix)
 {
-	MATRIX_SET_r11r12r13r14r15(MATH_Matrix_ReadWord(matrix, 0x0), MATH_Matrix_ReadWord(matrix, 0x4), MATH_Matrix_ReadWord(matrix, 0x8),
-	                           MATH_Matrix_ReadWord(matrix, 0xc), MATH_Matrix_ReadWord(matrix, 0x10));
+	MATRIX_SET_r11r12r13r14r15(CTR_ReadU32At(matrix, 0x0), CTR_ReadU32At(matrix, 0x4), CTR_ReadU32At(matrix, 0x8), CTR_ReadU32At(matrix, 0xc),
+	                           CTR_ReadU32At(matrix, 0x10));
 
 	return ApplyMatrixLV_stub(input, output);
 }

@@ -33,11 +33,6 @@ struct DrawConfettiRng
 	u32 z;
 };
 
-static u32 DrawConfetti_ReadWord(const void *base, int offset)
-{
-	return CTR_ReadU32LE((const u8 *)base + offset);
-}
-
 static struct TrigPair DrawConfetti_TrigAngleSinCos(int angle)
 {
 	struct TrigPair pair;
@@ -68,11 +63,6 @@ static struct DrawConfettiRng DrawConfetti_NextRng(u32 *state0, u32 *state1)
 	rng.z = DrawConfetti_NextRngByte(state0, state1);
 
 	return rng;
-}
-
-static u32 DrawConfetti_PackXY(s32 x, s32 y)
-{
-	return (u32)(u16)x | ((u32)(u16)y << 16);
 }
 
 static u32 DrawConfetti_BuildColor(u32 cycle, u8 shade)
@@ -113,11 +103,6 @@ static int DrawConfetti_BoundsVisible(u32 sxy0, u32 sxy1, u32 sxy2, u32 sxy3, u3
 	return (s32)(bounds << 16) >= 0;
 }
 
-static void DrawConfetti_LinkPrimitive(POLY_F4 *poly, u32 *ot)
-{
-	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x05000000);
-}
-
 void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTrackerConfetti *confetti, int frameTimer, int gameMode1)
 {
 	POLY_F4 *prim = primMem->cursor;
@@ -149,11 +134,11 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 		scratch->colorTable[i] = sDrawConfettiColorTable8008a2a0[i];
 	}
 
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x00), 0);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x04), 1);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x08), 2);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x0c), 3);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x10), 4);
 
 	cameraTrig = DrawConfetti_TrigAngleSinCos(pb->rot.y);
 	centerX = (cameraTrig.sin >> 2) + 0x400;
@@ -193,7 +178,7 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 		}
 	}
 
-	screenBounds = DrawConfetti_ReadWord(pb, 0x20);
+	screenBounds = CTR_ReadU32At(pb, 0x20);
 	otBase = pb->ptrOT;
 	timer = (u32)frameTimer;
 	baseX = -pb->pos.x + centerX;
@@ -278,13 +263,13 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 		skewZ = (spinB.sin * spinA.cos) >> 20;
 		halfZ = spinA.sin >> 8;
 
-		xy0 = DrawConfetti_PackXY(x - halfX - skewX, y - halfY);
+		xy0 = CTR_PackS16Pair(x - halfX - skewX, y - halfY);
 		z0 = z - halfZ + skewZ;
-		xy1 = DrawConfetti_PackXY(x + halfX - skewX, y - halfY);
+		xy1 = CTR_PackS16Pair(x + halfX - skewX, y - halfY);
 		z1 = z + halfZ + skewZ;
-		xy2 = DrawConfetti_PackXY(x - halfX + skewX, y + halfY);
+		xy2 = CTR_PackS16Pair(x - halfX + skewX, y + halfY);
 		z2 = z - halfZ - skewZ;
-		xy3 = DrawConfetti_PackXY(x + halfX + skewX, y + halfY);
+		xy3 = CTR_PackS16Pair(x + halfX + skewX, y + halfY);
 		z3 = z + halfZ - skewZ;
 
 		// NOTE(aalhendi): Retail writes all four scratch corners before the
@@ -337,7 +322,7 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 					depth = MFC2(24);
 					CtrGpu_WriteColorCode(&prim->r0, scratch->color);
 					ot = (u32 *)(void *)((char *)otBase + ((depth >> 18) << 2));
-					DrawConfetti_LinkPrimitive(prim, ot);
+					CtrGpu_LinkPacket24(ot, &(prim)->tag, prim, 0x05000000);
 					particleCount = scratch->remainingParticles;
 					prim++;
 					continue;

@@ -544,16 +544,6 @@ void SelectProfile_UnMuteCursors(void)
 	menuWarning2.state &= ~MUTE_SOUND_OF_MOVING_CURSOR;
 }
 
-static __inline__ s16 *SelectProfile_Mode(void)
-{
-	return &selectProfileMode;
-}
-
-static __inline__ s16 *SelectProfile_TimerSaveComplete(void)
-{
-	return &selectProfileTimerSaveComplete;
-}
-
 void SelectProfile_ToggleMode(u32 mode)
 {
 	struct RectMenu *advMenu;
@@ -562,12 +552,12 @@ void SelectProfile_ToggleMode(u32 mode)
 	memcardAction = mode & SELECT_PROFILE_ACTION_MASK;
 
 	// High nibble selects the profile screen, low nibble selects the action.
-	*SelectProfile_Mode() = mode & SELECT_PROFILE_SCREEN_MASK;
+	selectProfileMode = mode & SELECT_PROFILE_SCREEN_MASK;
 	selectProfileExitToPrevious = 0;
 	selectProfileActionDone = 0;
 	selectProfileOverwritePrompt = 0;
 	selectProfileTimeoutPrompt = 0;
-	*SelectProfile_TimerSaveComplete() = 0;
+	selectProfileTimerSaveComplete = 0;
 
 	SelectProfile_UnMuteCursors();
 
@@ -578,7 +568,7 @@ void SelectProfile_ToggleMode(u32 mode)
 	CTR_PSX_KEEP_VALUE_RELAXED(styleMask);
 	advMenu->drawStyle &= styleMask;
 	menuOverwriteAdv.drawStyle &= styleMask;
-	if (*SelectProfile_Mode() == SELECT_PROFILE_SCREEN_GREEN_LOAD_SAVE)
+	if (selectProfileMode == SELECT_PROFILE_SCREEN_GREEN_LOAD_SAVE)
 	{
 		advMenu->drawStyle |= SELECT_PROFILE_DRAW_STYLE_GREEN;
 		menuOverwriteAdv.drawStyle |= SELECT_PROFILE_DRAW_STYLE_GREEN;
@@ -681,41 +671,6 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 extern struct RectMenu menu224;
 extern struct RectMenu menu224NoSave;
 
-static __inline__ s16 *SelectProfile_AllProfiles_Mode(void)
-{
-	return &selectProfileMode;
-}
-
-static __inline__ s16 *SelectProfile_AllProfiles_ActionActive(void)
-{
-	return &selectProfileActionActive;
-}
-
-static __inline__ s16 *SelectProfile_AllProfiles_ExitToPrevious(void)
-{
-	return &selectProfileExitToPrevious;
-}
-
-static __inline__ s16 *SelectProfile_AllProfiles_ActionDone(void)
-{
-	return &selectProfileActionDone;
-}
-
-static __inline__ s16 *SelectProfile_AllProfiles_OverwritePrompt(void)
-{
-	return &selectProfileOverwritePrompt;
-}
-
-static __inline__ s16 *SelectProfile_AllProfiles_TimeoutPrompt(void)
-{
-	return &selectProfileTimeoutPrompt;
-}
-
-static __inline__ s16 *SelectProfile_AllProfiles_TimerSaveComplete(void)
-{
-	return &selectProfileTimerSaveComplete;
-}
-
 static __inline__ struct MemcardProfile *SelectProfile_MemcardProfile(void)
 {
 	return (struct MemcardProfile *)ptrToMemcardBuffer2;
@@ -755,7 +710,7 @@ static __inline__ void SelectProfile_SaveAdvProfile(struct RectMenu *menu)
 	MEMCARD_SetIcon(0);
 	RefreshCard_StartMemcardAction(3);
 	unk_memcardRelated_8008d928 = 1;
-	*SelectProfile_AllProfiles_ActionActive() = 1;
+	selectProfileActionActive = 1;
 }
 
 static __inline__ void SelectProfile_StartGhostSave(struct RectMenu *menu)
@@ -776,7 +731,7 @@ static __inline__ void SelectProfile_StartGhostSave(struct RectMenu *menu)
 
 	MEMCARD_SetIcon(1);
 	RefreshCard_StartMemcardAction(6);
-	*SelectProfile_AllProfiles_ActionActive() = 1;
+	selectProfileActionActive = 1;
 	GAME_TRACKER->gameModeEnd |= PLAYER_GHOST_BEAT;
 }
 
@@ -1074,8 +1029,8 @@ static __inline__ void SelectProfile_StartLoadGhost(struct RectMenu *menu, s16 r
 {
 	if (menu->rowSelected >= rowCount - 1)
 	{
-		*SelectProfile_AllProfiles_ActionActive() = 1;
-		*SelectProfile_AllProfiles_ActionDone() = 1;
+		selectProfileActionActive = 1;
+		selectProfileActionDone = 1;
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Native menu-only loads may have no Ghost tape to clear.
 		if (ptrGhostTapePlaying != NULL)
@@ -1097,7 +1052,7 @@ static __inline__ void SelectProfile_StartLoadGhost(struct RectMenu *menu, s16 r
 	{
 		g_memcardState.ghostProfile_indexLoad = menu->rowSelected;
 		RefreshCard_StartMemcardAction(5);
-		*SelectProfile_AllProfiles_ActionActive() = 1;
+		selectProfileActionActive = 1;
 		return;
 	}
 
@@ -1237,8 +1192,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount, u16 savedGhostCount, b16 canChooseEmptySlot, u16 color, b16 doSave)
 {
 	s16 screenOverride = (u16)mcScreenText;
-	int canDrawProfiles =
-	    (*SelectProfile_AllProfiles_ActionActive() == 0) && (unk8008d95c != 0) && ((unk_memcardRelated_8008d928 != 0) || (screenOverride == MC_SCREEN_NULL));
+	int canDrawProfiles = (selectProfileActionActive == 0) && (unk8008d95c != 0) && ((unk_memcardRelated_8008d928 != 0) || (screenOverride == MC_SCREEN_NULL));
 	register int profileEligibility CTR_PSX_REGISTER("$2");
 
 	if ((memcardAction == SELECT_PROFILE_ACTION_LOAD) && (selectProfileMode == SELECT_PROFILE_SCREEN_GHOST) &&
@@ -1278,7 +1232,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 		}
 	}
 
-	if ((memcardAction == SELECT_PROFILE_ACTION_SAVE) && (screenOverride == MC_SCREEN_ERROR_TIMEOUT) && (*SelectProfile_AllProfiles_TimeoutPrompt() != 0))
+	if ((memcardAction == SELECT_PROFILE_ACTION_SAVE) && (screenOverride == MC_SCREEN_ERROR_TIMEOUT) && (selectProfileTimeoutPrompt != 0))
 	{
 		canDrawProfiles = true;
 	}
@@ -1287,11 +1241,11 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 	// NOTE(aalhendi): Retail consumes eligibility in v0 after initialization.
 	profileEligibility = canDrawProfiles;
 
-	if (profileEligibility && (*SelectProfile_AllProfiles_ActionActive() == 0))
+	if (profileEligibility && (selectProfileActionActive == 0))
 	{
 		if (selectProfileMode != SELECT_PROFILE_SCREEN_GHOST)
 		{
-			if (*SelectProfile_AllProfiles_OverwritePrompt() != 0)
+			if (selectProfileOverwritePrompt != 0)
 			{
 				SelectProfile_DrawOverwriteAdv(menu);
 			}
@@ -1306,7 +1260,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 		}
 		else
 		{
-			if (*SelectProfile_AllProfiles_OverwritePrompt() != 0)
+			if (selectProfileOverwritePrompt != 0)
 			{
 				SelectProfile_DrawOverwriteGhost(menu);
 			}
@@ -1318,10 +1272,10 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 	}
 	else
 	{
-		*SelectProfile_AllProfiles_OverwritePrompt() = 0;
+		selectProfileOverwritePrompt = 0;
 
-		if ((*SelectProfile_AllProfiles_ActionActive() != 0) && (unk8008d964 != 0) && (*SelectProfile_AllProfiles_ExitToPrevious() == 0) &&
-		    (*SelectProfile_AllProfiles_ActionDone() == 0) && (*SelectProfile_AllProfiles_TimerSaveComplete() != 0))
+		if ((selectProfileActionActive != 0) && (unk8008d964 != 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0) &&
+		    (selectProfileTimerSaveComplete != 0))
 		{
 			DecalFont_DrawLine(lngStrings[LNG_SAVE_COMPLETED], 0x108, 0x64, FONT_BIG,
 			                   (((u16)frameCounter & 4) == 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
@@ -1335,10 +1289,10 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 
 static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 {
-	switch (*SelectProfile_AllProfiles_Mode())
+	switch (selectProfileMode)
 	{
 	case SELECT_PROFILE_SCREEN_ADV_NEW:
-		if (*SelectProfile_AllProfiles_ExitToPrevious() != 0)
+		if (selectProfileExitToPrevious != 0)
 		{
 			ptrDesiredMenu = &menuSubmitName;
 			SubmitName_RestoreName(0);
@@ -1352,7 +1306,7 @@ static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 		return;
 
 	case SELECT_PROFILE_SCREEN_ADV_LOAD:
-		if (*SelectProfile_AllProfiles_ExitToPrevious() != 0)
+		if (selectProfileExitToPrevious != 0)
 		{
 			struct RectMenu *advMenu;
 			MM_JumpTo_Title_Returning();
@@ -1385,7 +1339,7 @@ static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 		return;
 
 	case SELECT_PROFILE_SCREEN_GREEN_LOAD_SAVE:
-		if (*SelectProfile_AllProfiles_ExitToPrevious() == 0)
+		if (selectProfileExitToPrevious == 0)
 		{
 			advProfileIndex = menu->rowSelected;
 			if (memcardAction == SELECT_PROFILE_ACTION_LOAD)
@@ -1405,10 +1359,10 @@ static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 		SelectProfile_Destroy();
 		if (memcardAction == SELECT_PROFILE_ACTION_SAVE)
 		{
-			ptrDesiredMenu = (*SelectProfile_AllProfiles_ExitToPrevious() != 0) ? &menu224 : &menu224NoSave;
+			ptrDesiredMenu = (selectProfileExitToPrevious != 0) ? &menu224 : &menu224NoSave;
 			return;
 		}
-		if (*SelectProfile_AllProfiles_ExitToPrevious() != 0)
+		if (selectProfileExitToPrevious != 0)
 		{
 			GhostTape_Destroy();
 			ptrDesiredMenu = MM_TrackSelect_GetMenuPtr();
@@ -1429,7 +1383,7 @@ static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 		SelectProfile_Destroy();
 		if (boolSaveCupProgress != 0)
 		{
-			if (*SelectProfile_AllProfiles_ExitToPrevious() != 0)
+			if (selectProfileExitToPrevious != 0)
 			{
 				ptrDesiredMenu = &menuSaveGame;
 				return;
@@ -1465,22 +1419,21 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 
 	if (mcScreenText == MC_SCREEN_WARNING_NOCARD)
 	{
-		*SelectProfile_AllProfiles_OverwritePrompt() = 0;
+		selectProfileOverwritePrompt = 0;
 	}
 
 	if ((u16)mcScreenText < MC_SCREEN_FORMATTING)
 	{
-		*SelectProfile_AllProfiles_ActionActive() = 0;
+		selectProfileActionActive = 0;
 	}
 
 	SelectProfile_UnMuteCursors();
-	if ((*SelectProfile_AllProfiles_ExitToPrevious() != 0) || (*SelectProfile_AllProfiles_ActionDone() != 0) ||
-	    (*SelectProfile_AllProfiles_ActionActive() != 0))
+	if ((selectProfileExitToPrevious != 0) || (selectProfileActionDone != 0) || (selectProfileActionActive != 0))
 	{
 		SelectProfile_MuteCursors();
 	}
 
-	if (*SelectProfile_AllProfiles_OverwritePrompt() != 0)
+	if (selectProfileOverwritePrompt != 0)
 	{
 		u32 tap = buttonTapPerPlayer[0];
 		if ((tap & SELECT_PROFILE_INPUT_NAV_CONFIRM) != 0)
@@ -1511,7 +1464,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 				}
 				else
 					OtherFX_Play(2, 1);
-				*SelectProfile_AllProfiles_OverwritePrompt() = 0;
+				selectProfileOverwritePrompt = 0;
 			}
 			RECTMENU_ClearInput();
 			menuOverwriteGhost.rowSelected = menuOverwriteAdv.rowSelected;
@@ -1552,14 +1505,14 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 		SelectProfile_ClampRow(menu, (s16)rowCount);
 	}
 
-	if (*SelectProfile_AllProfiles_ActionActive() == 0)
+	if (selectProfileActionActive == 0)
 	{
 		s16 handled = false;
-		if ((selectProfileMode == SELECT_PROFILE_SCREEN_GHOST) && (*SelectProfile_AllProfiles_OverwritePrompt() == 0))
+		if ((selectProfileMode == SELECT_PROFILE_SCREEN_GHOST) && (selectProfileOverwritePrompt == 0))
 		{
 			handled = SelectProfile_InputLogic(menu, (s16)rowCount, 0);
 		}
-		else if (*SelectProfile_AllProfiles_Mode() == SELECT_PROFILE_SCREEN_SLOT_SELECTED)
+		else if (selectProfileMode == SELECT_PROFILE_SCREEN_SLOT_SELECTED)
 		{
 			if (mcScreenText == MC_SCREEN_WARNING_NOCARD)
 			{
@@ -1571,8 +1524,8 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 						MainGameEnd_SoloRaceSaveHighScore();
 					}
 					RECTMENU_ClearInput();
-					*SelectProfile_AllProfiles_ActionActive() = 1;
-					*SelectProfile_AllProfiles_ExitToPrevious() = 1;
+					selectProfileActionActive = 1;
+					selectProfileExitToPrevious = 1;
 
 #if defined(CTR_NATIVE)
 					// NOTE(aalhendi): Complete native menu-only operations without a card callback.
@@ -1602,7 +1555,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 				MEMCARD_SetIcon(0);
 				RefreshCard_StartMemcardAction(3);
 				unk_memcardRelated_8008d928 = 1;
-				*SelectProfile_AllProfiles_ActionActive() = 1;
+				selectProfileActionActive = 1;
 			}
 		}
 		else
@@ -1617,8 +1570,8 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 
 				if (menu->rowSelected == -1)
 				{
-					*SelectProfile_AllProfiles_ActionActive() = 1;
-					*SelectProfile_AllProfiles_ExitToPrevious() = 1;
+					selectProfileActionActive = 1;
+					selectProfileExitToPrevious = 1;
 
 #if defined(CTR_NATIVE)
 					// NOTE(aalhendi): Complete native menu-only operations without a card callback.
@@ -1633,8 +1586,8 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 
 					if (memcardAction == SELECT_PROFILE_ACTION_SAVE)
 					{
-						*SelectProfile_AllProfiles_ActionActive() = 1;
-						*SelectProfile_AllProfiles_ActionDone() = 1;
+						selectProfileActionActive = 1;
+						selectProfileActionDone = 1;
 
 #if defined(CTR_NATIVE)
 						// NOTE(aalhendi): Complete native menu-only operations without a card callback.
@@ -1680,8 +1633,8 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					}
 					else if (mcScreenText == MC_SCREEN_ERROR_TIMEOUT)
 					{
-						*SelectProfile_AllProfiles_ActionActive() = 1;
-						*SelectProfile_AllProfiles_ExitToPrevious() = 1;
+						selectProfileActionActive = 1;
+						selectProfileExitToPrevious = 1;
 					}
 					else if (SelectProfile_AdvProfileOccupied(menu->rowSelected))
 					{
@@ -1689,8 +1642,8 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 						SelectProfile_LoadAdvProfile(menu);
 						selectedRow = menu->rowSelected;
 						CTR_PSX_KEEP_VALUE(selectedRow);
-						*SelectProfile_AllProfiles_ActionActive() = 1;
-						*SelectProfile_AllProfiles_ActionDone() = 1;
+						selectProfileActionActive = 1;
+						selectProfileActionDone = 1;
 						CTR_PSX_STORE_HALF(unk_8008d73C_relatedToRowHighlighted, selectedRow);
 
 #if defined(CTR_NATIVE)
@@ -1712,16 +1665,16 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 						{
 							g_memcardState.ghostProfile_rowSelect = menu->rowSelected;
 							menuOverwriteAdv.rowSelected = 1;
-							*SelectProfile_AllProfiles_OverwritePrompt() = 1;
+							selectProfileOverwritePrompt = 1;
 							menuOverwriteGhost.rowSelected = 1;
 							goto draw_and_finish;
 						}
 					}
 					else
 					{
-						if ((*SelectProfile_AllProfiles_TimeoutPrompt() == 0) && (mcScreenText == MC_SCREEN_ERROR_TIMEOUT))
+						if ((selectProfileTimeoutPrompt == 0) && (mcScreenText == MC_SCREEN_ERROR_TIMEOUT))
 						{
-							*SelectProfile_AllProfiles_TimeoutPrompt() = 1;
+							selectProfileTimeoutPrompt = 1;
 							goto draw_and_finish;
 						}
 
@@ -1738,7 +1691,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 				prompt_for_overwrite:
 					menuOverwriteAdv.rowSelected = 1;
 					menuOverwriteGhost.rowSelected = 1;
-					*SelectProfile_AllProfiles_OverwritePrompt() = 1;
+					selectProfileOverwritePrompt = 1;
 					goto draw_and_finish;
 
 					break;
@@ -1749,7 +1702,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 						MEMCARD_SetIcon(0);
 						RefreshCard_StartMemcardAction(3);
 						unk_memcardRelated_8008d928 = 1;
-						*SelectProfile_AllProfiles_ActionActive() = 1;
+						selectProfileActionActive = 1;
 					}
 					break;
 				}
@@ -1760,15 +1713,15 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 	}
 
 draw_and_finish:
-	if ((mcScreenText == MC_SCREEN_ERROR_TIMEOUT) && (*SelectProfile_AllProfiles_ExitToPrevious() == 0) && (*SelectProfile_AllProfiles_ActionDone() == 0))
+	if ((mcScreenText == MC_SCREEN_ERROR_TIMEOUT) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0))
 	{
-		*SelectProfile_AllProfiles_ActionActive() = 0;
-		*SelectProfile_AllProfiles_OverwritePrompt() = 0;
+		selectProfileActionActive = 0;
+		selectProfileOverwritePrompt = 0;
 	}
 
 	if (doSave != 0)
 	{
-		*SelectProfile_AllProfiles_TimeoutPrompt() = 0;
+		selectProfileTimeoutPrompt = 0;
 		if ((selectProfileMode == SELECT_PROFILE_SCREEN_GHOST))
 		{
 			SelectProfile_StartGhostSave(menu);
@@ -1778,7 +1731,7 @@ draw_and_finish:
 			SelectProfile_SaveAdvProfile(menu);
 		}
 
-		*SelectProfile_AllProfiles_TimerSaveComplete() = 0x3c;
+		selectProfileTimerSaveComplete = 0x3c;
 	}
 
 	if (menu->funcState == RECTMENU_FUNC_STATE_UPDATE)
@@ -1786,7 +1739,7 @@ draw_and_finish:
 		SelectProfile_DrawAll(menu, rowCount, savedGhostCount, canChooseEmptySlot, color, doSave);
 	}
 
-	if (*SelectProfile_AllProfiles_ActionActive() == 0)
+	if (selectProfileActionActive == 0)
 	{
 		return;
 	}
@@ -1794,14 +1747,14 @@ draw_and_finish:
 	{
 		return;
 	}
-	if ((unk8008d964 == 0) && (*SelectProfile_AllProfiles_ExitToPrevious() == 0) && (*SelectProfile_AllProfiles_ActionDone() == 0))
+	if ((unk8008d964 == 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0))
 	{
 		return;
 	}
-	if ((*SelectProfile_AllProfiles_ActionActive() != 0) && (unk8008d964 != 0) && (*SelectProfile_AllProfiles_ExitToPrevious() == 0) &&
-	    (*SelectProfile_AllProfiles_ActionDone() == 0) && (*SelectProfile_AllProfiles_TimerSaveComplete() != 0))
+	if ((selectProfileActionActive != 0) && (unk8008d964 != 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0) &&
+	    (selectProfileTimerSaveComplete != 0))
 	{
-		(*SelectProfile_AllProfiles_TimerSaveComplete())--;
+		(selectProfileTimerSaveComplete)--;
 		return;
 	}
 	SelectProfile_InitAndDestroy();

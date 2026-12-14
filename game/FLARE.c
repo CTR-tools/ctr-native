@@ -12,17 +12,12 @@ struct FlareObject
 
 CTR_STATIC_ASSERT(sizeof(struct FlareObject) == 0xc);
 
-static inline u32 FLARE_PackXY(s16 x, s16 y)
-{
-	return (u16)x | ((u32)(u16)y << 16);
-}
-
 // Project three rows of a 3x3 grid; their shared Z words are initialized once.
 static inline void FLARE_LoadGridRow(s16 y)
 {
-	MTC2(FLARE_PackXY(-409, y), 0);
-	MTC2(FLARE_PackXY(0, y), 2);
-	MTC2(FLARE_PackXY(409, y), 4);
+	MTC2(CTR_PackS16Pair(-409, y), 0);
+	MTC2(CTR_PackS16Pair(0, y), 2);
+	MTC2(CTR_PackS16Pair(409, y), 4);
 }
 
 #define FLARE_WriteTexture(poly, word0, word1, uv2, uv3)                        \

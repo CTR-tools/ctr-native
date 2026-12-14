@@ -26,11 +26,6 @@ CTR_STATIC_ASSERT(offsetof(LINE_G2, x0) == 0x08);
 CTR_STATIC_ASSERT(offsetof(LINE_G2, r1) == 0x0C);
 CTR_STATIC_ASSERT(offsetof(LINE_G2, x1) == 0x10);
 
-static u32 RenderWeather_ReadWord(const void *base, int offset)
-{
-	return CTR_ReadU32LE((const u8 *)base + offset);
-}
-
 static struct TrigPair RenderWeather_TrigAngleSinCos(int angle)
 {
 	struct TrigPair pair;
@@ -129,18 +124,18 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	CTC2(0, 6);
 	CTC2(0, 7);
 
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x00), 0);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x04), 1);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x08), 2);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x0c), 3);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x10), 4);
 
 	trig = RenderWeather_TrigAngleSinCos(pb->rot.y);
 	centerX = (u32)((trig.sin >> 2) + 0x400);
 	scratch->packedCenterXY = 0x04000000u | centerX;
 	scratch->centerZ = (u32)((trig.cos >> 2) + 0x400);
 
-	screenBounds = RenderWeather_ReadWord(pb, 0x20);
+	screenBounds = CTR_ReadU32At(pb, 0x20);
 	ot = &pb->ptrOT[rainBuffer->offsetOT];
 
 	CTC2((u32)(s32)pb->rect.w << 15, 24);
@@ -197,7 +192,7 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	scrollXYStart = (scrollXY + ((u32)((s32)velocityXY >> 1) & RENDER_WEATHER_XY_MASK)) & RENDER_WEATHER_XY_MASK;
 	scrollZStart = scrollZ + (u32)CTR_MipsSra((s32)velocityZ, 1);
 
-	cameraXY = RenderWeather_ReadWord(pb, 0x00) & RENDER_WEATHER_XY_MASK;
+	cameraXY = CTR_ReadU32At(pb, 0x00) & RENDER_WEATHER_XY_MASK;
 	cameraZ = pb->pos.z;
 	prevCameraXY = rainWords[6];
 	prevCameraZ = *(s16 *)(void *)((char *)rainBuffer + 0x1c);

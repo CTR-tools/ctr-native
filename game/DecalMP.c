@@ -1,12 +1,6 @@
 
 #include <common.h>
 
-static inline struct InstDrawPerPlayer *DecalMP_GetIdpp(struct Instance *inst, s32 cameraID)
-{
-	return (struct InstDrawPerPlayer *)((char *)INST_GETIDPP(inst) + (cameraID * sizeof(struct InstDrawPerPlayer)));
-}
-
-
 void DecalMP_01(struct GameTracker *unusedGameTracker)
 {
 	struct DecalMPEntry *entry = GAME_TRACKER->DecalMP;
@@ -83,7 +77,7 @@ void DecalMP_02(struct GameTracker *gGT)
 			return;
 		}
 		cameraID = entry->pb.cameraID;
-		idpp = DecalMP_GetIdpp(entry->inst, cameraID);
+		idpp = &INST_GETIDPP(entry->inst)[cameraID];
 		if ((idpp->instFlags & 0x140) == 0x140)
 		{
 			s32 minFrames;
@@ -151,7 +145,7 @@ void DecalMP_03(struct GameTracker *gGT)
 			return;
 		}
 		cameraID = entry->pb.cameraID;
-		idpp = DecalMP_GetIdpp(entry->inst, cameraID);
+		idpp = &INST_GETIDPP(entry->inst)[cameraID];
 		if ((idpp->instFlags & 0x140) != 0x140)
 		{
 			continue;

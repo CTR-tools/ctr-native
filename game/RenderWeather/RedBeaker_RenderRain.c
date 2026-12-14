@@ -19,16 +19,6 @@ CTR_STATIC_ASSERT(offsetof(LINE_G2, x0) == 0x08);
 CTR_STATIC_ASSERT(offsetof(LINE_G2, r1) == 0x0C);
 CTR_STATIC_ASSERT(offsetof(LINE_G2, x1) == 0x10);
 
-static u32 RedBeaker_ReadWord(const void *base, int offset)
-{
-	return CTR_ReadU32LE((const u8 *)base + offset);
-}
-
-static s16 RedBeaker_ReadS16(const void *base, int offset)
-{
-	return CTR_ReadS16LE((const u8 *)base + offset);
-}
-
 static s8 RedBeaker_ReadS8(const void *base, int offset)
 {
 	return *(const s8 *)(const void *)((const char *)base + offset);
@@ -211,17 +201,17 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 		u32 *otBase;
 		int playerOffset;
 
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x00), 0);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x04), 1);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x08), 2);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x0c), 3);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x10), 4);
 
 		CTC2((u32)(s32)pb->rect.w << 15, 24);
 		CTC2((u32)(s32)pb->rect.h << 15, 25);
 		CTC2((u32)pb->distanceToScreen_PREV, 26);
 
-		screenBounds = RedBeaker_ReadWord(pb, 0x20);
+		screenBounds = CTR_ReadU32At(pb, 0x20);
 		otBase = pb->ptrOT;
 		scratch->otBase = (u32)otBase;
 		playerOffset = playerIndex * sizeof(struct InstDrawPerPlayer);
@@ -262,9 +252,9 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 			}
 
 			instBase = (char *)rainLocal->cloudInst + playerOffset;
-			CTC2((u32)(s32)RedBeaker_ReadS16(instBase, 0x8c), 5);
-			CTC2((u32)(s32)RedBeaker_ReadS16(instBase, 0x90), 6);
-			cloudZ = RedBeaker_ReadS16(instBase, 0x94);
+			CTC2((u32)(s32)CTR_ReadS16At(instBase, 0x8c), 5);
+			CTC2((u32)(s32)CTR_ReadS16At(instBase, 0x90), 6);
+			cloudZ = CTR_ReadS16At(instBase, 0x94);
 			CTC2((u32)cloudZ, 7);
 
 			if (cloudZ < 0 || cloudZ >= 0xc00)

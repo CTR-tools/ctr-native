@@ -17,11 +17,6 @@ static const u8 sDrawTiresSpriteIndexTable[0x84] = {
 #ifdef CTR_NATIVE
 #include "DrawTires_Sqrt.c"
 
-static s32 DrawTires_MulShift(s32 lhs, s32 rhs, u32 shift)
-{
-	return CTR_MipsSra(CTR_MipsMulLo(lhs, rhs), shift);
-}
-
 static s32 DrawTires_ReciprocalLength(s32 length)
 {
 	// NOTE(aalhendi): Retail's raw div/divu instructions have no C divide
@@ -42,11 +37,6 @@ struct DrawTiresSolidProjectedWheel
 	s32 jumpIndex;
 };
 
-static s32 DrawTiresSolid_ReadMatrixWord(MATRIX *matrix, s32 offset)
-{
-	return (s32)CTR_ReadU32LE((u8 *)matrix + offset);
-}
-
 static struct TrigPair DrawTiresSolid_TrigAngleSinCos(s32 angle)
 {
 	struct TrigPair pair;
@@ -56,20 +46,15 @@ static struct TrigPair DrawTiresSolid_TrigAngleSinCos(s32 angle)
 	return pair;
 }
 
-static s32 DrawTiresSolid_GetLodThreshold(u8 numPlyr)
+static s32 DrawTires_GetLodThreshold(u8 numPlyr)
 {
 	return (((s32)numPlyr - 2) > 0) ? 0 : 2;
-}
-
-static struct InstDrawPerPlayer *DrawTiresSolid_GetIdpp(struct Instance *inst, s32 playerIndex)
-{
-	return (struct InstDrawPerPlayer *)((char *)INST_GETIDPP(inst) + (playerIndex * sizeof(struct InstDrawPerPlayer)));
 }
 
 static void DrawTiresSolid_InitScratch(struct DrawTiresScratch *scratch, u8 numPlyr)
 {
 	scratch->numPlyr = numPlyr;
-	scratch->lodThreshold = DrawTiresSolid_GetLodThreshold(numPlyr);
+	scratch->lodThreshold = DrawTires_GetLodThreshold(numPlyr);
 
 	// NOTE(aalhendi): Native retains the retail jump-address scratch image,
 	// but dispatches its corner ordering with the switch below.
@@ -79,7 +64,7 @@ static void DrawTiresSolid_InitScratch(struct DrawTiresScratch *scratch, u8 numP
 	}
 }
 
-static void DrawTiresSolid_AddHazardOffset(struct DrawTiresPackedVec3 *rim, s32 angle, s32 shift)
+static void DrawTires_AddHazardOffset(struct DrawTiresPackedVec3 *rim, s32 angle, s32 shift)
 {
 	struct TrigPair spin = DrawTiresSolid_TrigAngleSinCos(angle);
 
@@ -89,7 +74,7 @@ static void DrawTiresSolid_AddHazardOffset(struct DrawTiresPackedVec3 *rim, s32 
 
 static void DrawTiresSolid_BuildWheelLocalPairs(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, struct InstDrawPerPlayer *idpp)
 {
-	s32 wheelX = DrawTires_MulShift(inst->scale.x, 0x90, 12);
+	s32 wheelX = CTR_MipsMulShift(inst->scale.x, 0x90, 12);
 	s32 negWheelX = -wheelX;
 	s32 hazardShift = 9;
 
@@ -102,18 +87,18 @@ static void DrawTiresSolid_BuildWheelLocalPairs(struct DrawTiresScratch *scratch
 	scratch->wheelLocal[1].rim.x = negWheelX + 0x1000;
 	scratch->wheelLocal[3].rim.x = negWheelX + 0x1000;
 
-	s32 wheelY = DrawTires_MulShift(inst->scale.y, 0x40, 12);
+	s32 wheelY = CTR_MipsMulShift(inst->scale.y, 0x40, 12);
 	for (s32 wheelIndex = 0; wheelIndex < 4; wheelIndex++)
 	{
 		scratch->wheelLocal[wheelIndex].center.y = wheelY;
 		scratch->wheelLocal[wheelIndex].rim.y = 0;
 	}
 
-	s32 wheelFrontZ = DrawTires_MulShift(inst->scale.z, 0xc7, 12);
+	s32 wheelFrontZ = CTR_MipsMulShift(inst->scale.z, 0xc7, 12);
 	scratch->wheelLocal[0].center.z.word = wheelFrontZ;
 	scratch->wheelLocal[1].center.z.word = wheelFrontZ;
 
-	s32 wheelRearZ = DrawTires_MulShift(inst->scale.z, -0x60, 12);
+	s32 wheelRearZ = CTR_MipsMulShift(inst->scale.z, -0x60, 12);
 	scratch->wheelLocal[2].center.z.word = wheelRearZ;
 	scratch->wheelLocal[2].rim.z.word = wheelRearZ;
 	scratch->wheelLocal[3].center.z.word = wheelRearZ;
@@ -136,10 +121,10 @@ static void DrawTiresSolid_BuildWheelLocalPairs(struct DrawTiresScratch *scratch
 		hazardAngle = CTR_MipsSll(hazardAngle, 1);
 	}
 
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[0].rim, hazardAngle, hazardShift);
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[2].rim, hazardAngle + 0x400, hazardShift);
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[1].rim, hazardAngle + 0x800, hazardShift);
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[3].rim, hazardAngle + 0xc00, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[0].rim, hazardAngle, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[2].rim, hazardAngle + 0x400, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[1].rim, hazardAngle + 0x800, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[3].rim, hazardAngle + 0xc00, hazardShift);
 }
 
 static void DrawTiresSolid_SetupGteState(struct DrawTiresScratch *scratch, struct Instance *inst, struct InstDrawPerPlayer *idpp, struct PushBuffer *pb)
@@ -149,17 +134,17 @@ static void DrawTiresSolid_SetupGteState(struct DrawTiresScratch *scratch, struc
 	s32 relZ = CTR_MipsSll(CTR_MipsSubLo(inst->matrix.t[2], pb->pos.z), 2);
 	s32 splitCameraY = CTR_MipsSll(CTR_MipsSubLo(scratch->vertSplit, pb->pos.y), 2);
 
-	CTC2(DrawTiresSolid_ReadMatrixWord(&inst->matrix, 0x0), 16);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&inst->matrix, 0x4), 17);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&inst->matrix, 0x8), 18);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&inst->matrix, 0xc), 19);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&inst->matrix, 0x10), 20);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x0), 16);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x4), 17);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x8), 18);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0xc), 19);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x10), 20);
 
-	CTC2(DrawTiresSolid_ReadMatrixWord(&idpp->m3x3, 0x0), 8);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&idpp->m3x3, 0x4), 9);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&idpp->m3x3, 0x8), 10);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&idpp->m3x3, 0xc), 11);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&idpp->m3x3, 0x10), 12);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x0), 8);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x4), 9);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x8), 10);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0xc), 11);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x10), 12);
 
 	CTC2(relX, 5);
 	CTC2(relY, 6);
@@ -203,14 +188,14 @@ static void DrawTiresSolid_BuildWheelAxes(struct DrawTiresScratch *scratch)
 		s32 rimZ = MFC2_S(11);
 
 		transformedRim->x = rimX;
-		s32 normalX = DrawTires_MulShift(centerX, invLen, 4);
+		s32 normalX = CTR_MipsMulShift(centerX, invLen, 4);
 		viewNormal->x = normalX;
 
-		s32 normalY = DrawTires_MulShift(centerY, invLen, 4);
+		s32 normalY = CTR_MipsMulShift(centerY, invLen, 4);
 		transformedRim->y = rimY;
 		viewNormal->y = normalY;
 
-		s32 normalZ = DrawTires_MulShift(centerZ, invLen, 4);
+		s32 normalZ = CTR_MipsMulShift(centerZ, invLen, 4);
 		transformedRim->z.word = rimZ;
 		viewNormal->z.word = normalZ;
 
@@ -227,19 +212,19 @@ static void DrawTiresSolid_BuildWheelAxes(struct DrawTiresScratch *scratch)
 		len = Unknown_8006ef98(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
 		invLen = DrawTires_ReciprocalLength(len);
 
-		axisX = DrawTires_MulShift(axisX, invLen, 4);
+		axisX = CTR_MipsMulShift(axisX, invLen, 4);
 		MTC2(axisX, 9);
-		axisY = DrawTires_MulShift(axisY, invLen, 4);
+		axisY = CTR_MipsMulShift(axisY, invLen, 4);
 		MTC2(axisY, 10);
-		axisZ = DrawTires_MulShift(axisZ, invLen, 4);
+		axisZ = CTR_MipsMulShift(axisZ, invLen, 4);
 		MTC2(axisZ, 11);
 
 		s32 wheelSize = scratch->wheelSize.word;
 		gte_op12_b();
 
-		axisA->x = DrawTires_MulShift(axisX, wheelSize, 0x12);
-		axisA->y = DrawTires_MulShift(axisY, wheelSize, 0x12);
-		axisA->z = DrawTires_MulShift(axisZ, wheelSize, 0x12);
+		axisA->x = CTR_MipsMulShift(axisX, wheelSize, 0x12);
+		axisA->y = CTR_MipsMulShift(axisY, wheelSize, 0x12);
+		axisA->z = CTR_MipsMulShift(axisZ, wheelSize, 0x12);
 
 		axisX = MFC2_S(25);
 		axisY = MFC2_S(26);
@@ -247,21 +232,21 @@ static void DrawTiresSolid_BuildWheelAxes(struct DrawTiresScratch *scratch)
 
 		gte_sqr0_b();
 		len = Unknown_8006ef98(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
-		invLen = DrawTires_MulShift(wheelSize, CTR_MipsNegLo(DrawTires_ReciprocalLength(len)), 12);
+		invLen = CTR_MipsMulShift(wheelSize, CTR_MipsNegLo(DrawTires_ReciprocalLength(len)), 12);
 
-		axisB->x = DrawTires_MulShift(axisX, invLen, 10);
-		axisB->y = DrawTires_MulShift(axisY, invLen, 10);
-		axisB->z = DrawTires_MulShift(axisZ, invLen, 10);
+		axisB->x = CTR_MipsMulShift(axisX, invLen, 10);
+		axisB->y = CTR_MipsMulShift(axisY, invLen, 10);
+		axisB->z = CTR_MipsMulShift(axisZ, invLen, 10);
 	}
 }
 
 static void DrawTiresSolid_SetupProjectionState(struct PushBuffer *pb)
 {
-	CTC2(DrawTiresSolid_ReadMatrixWord(&pb->matrix_ViewProj, 0x0), 0);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&pb->matrix_ViewProj, 0x4), 1);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&pb->matrix_ViewProj, 0x8), 2);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&pb->matrix_ViewProj, 0xc), 3);
-	CTC2(DrawTiresSolid_ReadMatrixWord(&pb->matrix_ViewProj, 0x10), 4);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x0), 0);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x4), 1);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x8), 2);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0xc), 3);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x10), 4);
 
 	CTC2(0, 5);
 	CTC2(0, 6);
@@ -345,7 +330,7 @@ static struct DrawTiresSolidProjectedWheel DrawTiresSolid_SelectProjectedWheel(s
 	return selected;
 }
 
-static void DrawTiresSolid_CopyIconUV(POLY_FT4 *p, struct Icon *icon)
+static void DrawTires_CopyIconUV(POLY_FT4 *p, struct Icon *icon)
 {
 	u32 uv23 = CTR_ReadU32LE(&icon->texLayout.u2);
 
@@ -469,7 +454,7 @@ static s32 DrawTiresSolid_EmitProjectedWheel(struct DrawTiresScratch *scratch, s
 		return 1;
 	}
 
-	DrawTiresSolid_CopyIconUV(p, selected->wheelSprite);
+	DrawTires_CopyIconUV(p, selected->wheelSprite);
 
 	if (DrawTiresSolid_ApplyCornerOrder(scratch, selected->jumpIndex, &selectedOTSlot, sxy) == 0)
 	{
@@ -523,7 +508,7 @@ static s32 DrawTiresSolid_ProjectWheelQuads(struct DrawTiresScratch *scratch, st
 static s32 DrawTiresSolid_StagePlayer(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, s32 playerIndex, struct PrimMem *primMem,
                                       s32 *primCount)
 {
-	struct InstDrawPerPlayer *idpp = DrawTiresSolid_GetIdpp(inst, playerIndex);
+	struct InstDrawPerPlayer *idpp = &INST_GETIDPP(inst)[playerIndex];
 	struct PushBuffer *pb = idpp->pushBuffer;
 	s32 flags = idpp->instFlags;
 
@@ -617,25 +602,10 @@ struct DrawTiresReflectionProjectedWheel
 	s32 jumpIndex;
 };
 
-static s32 DrawTiresReflection_GetLodThreshold(u8 numPlyr)
-{
-	return (((s32)numPlyr - 2) > 0) ? 0 : 2;
-}
-
-static struct InstDrawPerPlayer *DrawTiresReflection_GetIdpp(struct Instance *inst, s32 playerIndex)
-{
-	return (struct InstDrawPerPlayer *)((char *)INST_GETIDPP(inst) + (playerIndex * sizeof(struct InstDrawPerPlayer)));
-}
-
-static s32 DrawTiresReflection_ReadMatrixWord(MATRIX *matrix, s32 offset)
-{
-	return (s32)CTR_ReadU32LE((u8 *)matrix + offset);
-}
-
 static void DrawTiresReflection_InitScratch(struct DrawTiresScratch *scratch, u8 numPlyr)
 {
 	scratch->numPlyr = numPlyr;
-	scratch->lodThreshold = DrawTiresReflection_GetLodThreshold(numPlyr);
+	scratch->lodThreshold = DrawTires_GetLodThreshold(numPlyr);
 
 	// NOTE(aalhendi): Preserve the reflection jump-address scratch image;
 	// native dispatch uses the reflected corner-order switch below.
@@ -643,14 +613,6 @@ static void DrawTiresReflection_InitScratch(struct DrawTiresScratch *scratch, u8
 	{
 		scratch->jumpTable[i] = sDrawTiresReflectionJumpTable[i];
 	}
-}
-
-static void DrawTiresReflection_AddHazardOffset(struct DrawTiresPackedVec3 *rim, s32 angle, s32 shift)
-{
-	struct TrigPair spin = DrawTiresSolid_TrigAngleSinCos(angle);
-
-	rim->y = (s16)(rim->y + (spin.cos >> shift));
-	rim->z.halves.lo = (s16)(rim->z.halves.lo + (spin.sin >> shift));
 }
 
 static void DrawTiresReflection_BuildWheelLocalPairs(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst,
@@ -662,7 +624,7 @@ static void DrawTiresReflection_BuildWheelLocalPairs(struct DrawTiresScratch *sc
 	// push-buffer branch delay slot at
 	// 0x8006f0e8 overwrites v1 with instFlags & 0x100 before the multiply at
 	// 0x8006f10c. Keep that observed register lineage, not the unused scale.
-	s32 wheelX = DrawTires_MulShift(scratch->instFlags & PUSHBUFFER_EXISTS, 0x90, 12);
+	s32 wheelX = CTR_MipsMulShift(scratch->instFlags & PUSHBUFFER_EXISTS, 0x90, 12);
 	s32 negWheelX = -wheelX;
 
 	scratch->wheelLocal[0].center.x = wheelX;
@@ -674,18 +636,18 @@ static void DrawTiresReflection_BuildWheelLocalPairs(struct DrawTiresScratch *sc
 	scratch->wheelLocal[1].rim.x = negWheelX + 0x1000;
 	scratch->wheelLocal[3].rim.x = negWheelX + 0x1000;
 
-	s32 wheelY = DrawTires_MulShift(inst->scale.y, 0x40, 12);
+	s32 wheelY = CTR_MipsMulShift(inst->scale.y, 0x40, 12);
 	for (s32 wheelIndex = 0; wheelIndex < 4; wheelIndex++)
 	{
 		scratch->wheelLocal[wheelIndex].center.y = wheelY;
 		scratch->wheelLocal[wheelIndex].rim.y = 0;
 	}
 
-	s32 wheelFrontZ = DrawTires_MulShift(inst->scale.z, 0xc7, 12);
+	s32 wheelFrontZ = CTR_MipsMulShift(inst->scale.z, 0xc7, 12);
 	scratch->wheelLocal[0].center.z.word = wheelFrontZ;
 	scratch->wheelLocal[1].center.z.word = wheelFrontZ;
 
-	s32 wheelRearZ = DrawTires_MulShift(inst->scale.z, -0x60, 12);
+	s32 wheelRearZ = CTR_MipsMulShift(inst->scale.z, -0x60, 12);
 	scratch->wheelLocal[2].center.z.word = wheelRearZ;
 	scratch->wheelLocal[2].rim.z.word = wheelRearZ;
 	scratch->wheelLocal[3].center.z.word = wheelRearZ;
@@ -708,10 +670,10 @@ static void DrawTiresReflection_BuildWheelLocalPairs(struct DrawTiresScratch *sc
 		hazardAngle = CTR_MipsSll(hazardAngle, 1);
 	}
 
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[0].rim, hazardAngle, hazardShift);
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[2].rim, hazardAngle + 0x400, hazardShift);
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[1].rim, hazardAngle + 0x800, hazardShift);
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[3].rim, hazardAngle + 0xc00, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[0].rim, hazardAngle, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[2].rim, hazardAngle + 0x400, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[1].rim, hazardAngle + 0x800, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[3].rim, hazardAngle + 0xc00, hazardShift);
 }
 
 static void DrawTiresReflection_SetupGteState(struct DrawTiresScratch *scratch, struct Instance *inst, struct InstDrawPerPlayer *idpp, struct PushBuffer *pb)
@@ -721,17 +683,17 @@ static void DrawTiresReflection_SetupGteState(struct DrawTiresScratch *scratch, 
 	s32 relZ = CTR_MipsSll(CTR_MipsSubLo(inst->matrix.t[2], pb->pos.z), 2);
 	s32 splitCameraY = CTR_MipsSll(CTR_MipsSubLo(scratch->vertSplit, pb->pos.y), 2);
 
-	CTC2(DrawTiresReflection_ReadMatrixWord(&inst->matrix, 0x0), 16);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&inst->matrix, 0x4), 17);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&inst->matrix, 0x8), 18);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&inst->matrix, 0xc), 19);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&inst->matrix, 0x10), 20);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x0), 16);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x4), 17);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x8), 18);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0xc), 19);
+	CTC2((s32)CTR_ReadU32At(&inst->matrix, 0x10), 20);
 
-	CTC2(DrawTiresReflection_ReadMatrixWord(&idpp->m3x3, 0x0), 8);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&idpp->m3x3, 0x4), 9);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&idpp->m3x3, 0x8), 10);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&idpp->m3x3, 0xc), 11);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&idpp->m3x3, 0x10), 12);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x0), 8);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x4), 9);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x8), 10);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0xc), 11);
+	CTC2((s32)CTR_ReadU32At(&idpp->m3x3, 0x10), 12);
 
 	CTC2(relX, 5);
 	CTC2(relY, 6);
@@ -778,14 +740,14 @@ static void DrawTiresReflection_BuildWheelAxes(struct DrawTiresScratch *scratch)
 		s32 rimZ = MFC2_S(11);
 
 		transformedRim->x = rimX;
-		s32 normalX = DrawTires_MulShift(centerX, invLen, 4);
+		s32 normalX = CTR_MipsMulShift(centerX, invLen, 4);
 		viewNormal->x = normalX;
 
-		s32 normalY = DrawTires_MulShift(centerY, invLen, 4);
+		s32 normalY = CTR_MipsMulShift(centerY, invLen, 4);
 		transformedRim->y = rimY;
 		viewNormal->y = normalY;
 
-		s32 normalZ = DrawTires_MulShift(centerZ, invLen, 4);
+		s32 normalZ = CTR_MipsMulShift(centerZ, invLen, 4);
 		transformedRim->z.word = rimZ;
 		viewNormal->z.word = normalZ;
 
@@ -802,19 +764,19 @@ static void DrawTiresReflection_BuildWheelAxes(struct DrawTiresScratch *scratch)
 		len = Unknown_8006ef98(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
 		invLen = DrawTires_ReciprocalLength(len);
 
-		axisX = DrawTires_MulShift(axisX, invLen, 4);
+		axisX = CTR_MipsMulShift(axisX, invLen, 4);
 		MTC2(axisX, 9);
-		axisY = DrawTires_MulShift(axisY, invLen, 4);
+		axisY = CTR_MipsMulShift(axisY, invLen, 4);
 		MTC2(axisY, 10);
-		axisZ = DrawTires_MulShift(axisZ, invLen, 4);
+		axisZ = CTR_MipsMulShift(axisZ, invLen, 4);
 		MTC2(axisZ, 11);
 
 		s32 wheelSize = scratch->wheelSize.word;
 		gte_op12_b();
 
-		axisA->x = DrawTires_MulShift(axisX, wheelSize, 0x12);
-		axisA->y = DrawTires_MulShift(axisY, wheelSize, 0x12);
-		axisA->z = DrawTires_MulShift(axisZ, wheelSize, 0x12);
+		axisA->x = CTR_MipsMulShift(axisX, wheelSize, 0x12);
+		axisA->y = CTR_MipsMulShift(axisY, wheelSize, 0x12);
+		axisA->z = CTR_MipsMulShift(axisZ, wheelSize, 0x12);
 
 		axisX = MFC2_S(25);
 		axisY = MFC2_S(26);
@@ -822,21 +784,21 @@ static void DrawTiresReflection_BuildWheelAxes(struct DrawTiresScratch *scratch)
 
 		gte_sqr0_b();
 		len = Unknown_8006ef98(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
-		invLen = DrawTires_MulShift(wheelSize, CTR_MipsNegLo(DrawTires_ReciprocalLength(len)), 12);
+		invLen = CTR_MipsMulShift(wheelSize, CTR_MipsNegLo(DrawTires_ReciprocalLength(len)), 12);
 
-		axisB->x = DrawTires_MulShift(axisX, invLen, 10);
-		axisB->y = DrawTires_MulShift(axisY, invLen, 10);
-		axisB->z = DrawTires_MulShift(axisZ, invLen, 10);
+		axisB->x = CTR_MipsMulShift(axisX, invLen, 10);
+		axisB->y = CTR_MipsMulShift(axisY, invLen, 10);
+		axisB->z = CTR_MipsMulShift(axisZ, invLen, 10);
 	}
 }
 
 static void DrawTiresReflection_SetupProjectionState(struct PushBuffer *pb)
 {
-	CTC2(DrawTiresReflection_ReadMatrixWord(&pb->matrix_ViewProj, 0x0), 0);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&pb->matrix_ViewProj, 0x4), 1);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&pb->matrix_ViewProj, 0x8), 2);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&pb->matrix_ViewProj, 0xc), 3);
-	CTC2(DrawTiresReflection_ReadMatrixWord(&pb->matrix_ViewProj, 0x10), 4);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x0), 0);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x4), 1);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x8), 2);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0xc), 3);
+	CTC2((s32)CTR_ReadU32At(&pb->matrix_ViewProj, 0x10), 4);
 
 	CTC2(0, 5);
 	CTC2(0, 6);
@@ -893,16 +855,6 @@ static struct DrawTiresReflectionProjectedWheel DrawTiresReflection_SelectProjec
 	selected.wheelSprite = scratch->wheelSprites[spriteIndex];
 
 	return selected;
-}
-
-static void DrawTiresReflection_CopyIconUV(POLY_FT4 *p, struct Icon *icon)
-{
-	u32 uv23 = CTR_ReadU32LE(&icon->texLayout.u2);
-
-	CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&icon->texLayout.u0));
-	CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&icon->texLayout.u1));
-	CtrGpu_WritePackedUVWord(&p->u2, uv23);
-	CtrGpu_WritePackedUVWord(&p->u3, uv23 >> 16);
 }
 
 static s32 DrawTiresReflection_ApplyCornerOrder(struct DrawTiresScratch *scratch, s32 jumpIndex, s32 *selectedOTSlot, s32 sxy[4])
@@ -989,7 +941,7 @@ static void DrawTiresReflection_EmitProjectedWheel(struct DrawTiresScratch *scra
 		return;
 	}
 
-	DrawTiresReflection_CopyIconUV(p, selected->wheelSprite);
+	DrawTires_CopyIconUV(p, selected->wheelSprite);
 
 	if (DrawTiresReflection_ApplyCornerOrder(scratch, selected->jumpIndex, &selectedOTSlot, sxy) == 0)
 	{
@@ -1040,7 +992,7 @@ static s32 DrawTiresReflection_ProjectWheelQuads(struct DrawTiresScratch *scratc
 static s32 DrawTiresReflection_StagePlayer(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, s32 playerIndex,
                                            struct PrimMem *primMem, s32 *primCount)
 {
-	struct InstDrawPerPlayer *idpp = DrawTiresReflection_GetIdpp(inst, playerIndex);
+	struct InstDrawPerPlayer *idpp = &INST_GETIDPP(inst)[playerIndex];
 	struct PushBuffer *pb = idpp->pushBuffer;
 	s32 flags = idpp->instFlags;
 

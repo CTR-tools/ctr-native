@@ -136,11 +136,6 @@ CTR_STATIC_ASSERT(offsetof(struct TorchScratch, rings) == TORCH_RING0_SCRATCH_OF
 CTR_STATIC_ASSERT(CTR_OFFSET_OF_ARRAY(struct TorchScratch, rings, 1) == TORCH_RING1_SCRATCH_OFFSET);
 CTR_STATIC_ASSERT(CTR_OFFSET_OF_ARRAY(struct TorchScratch, rings, 2) == TORCH_RING2_SCRATCH_OFFSET);
 
-static u32 Torch_ReadWord(const void *base, int offset)
-{
-	return *(const u32 *)(const void *)((const char *)base + offset);
-}
-
 static s32 Torch_ReadS32(const void *base, int offset)
 {
 	return *(const s32 *)(const void *)((const char *)base + offset);
@@ -196,21 +191,16 @@ static s16 Torch_ReadRingPointY(enum TorchRingIndex ring, enum TorchRingPoint po
 	return (s16)(Torch_ReadRingPointWord(Torch_Point(ring, point)) >> 16);
 }
 
-static u32 Torch_PackXY(s32 x, s32 y)
-{
-	return (u32)(u16)x | ((u32)(u16)y << 16);
-}
-
 static void Torch_LoadViewAsLightMatrix(const struct PushBuffer *pb)
 {
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x00), 8);
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x04), 9);
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x08), 10);
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x0c), 11);
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x10), 12);
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x14), 13);
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x18), 14);
-	CTC2(Torch_ReadWord(&pb->matrix_ViewProj, 0x1c), 15);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x00), 8);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x04), 9);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x08), 10);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x0c), 11);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x10), 12);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x14), 13);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x18), 14);
+	CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x1c), 15);
 
 	CTC2(0x1000, 0);
 	CTC2(0, 1);
@@ -290,11 +280,6 @@ static void Torch_WriteUvPair(enum TorchUvSlot slot, struct TorchPointSource sou
 	}
 }
 
-static void Torch_LinkPrimitive(u32 *tagWord, const void *packet, u32 *ot, u32 tag)
-{
-	CtrGpu_LinkPacket24(ot, tagWord, packet, tag);
-}
-
 static u32 *Torch_EmitFT3(u32 *prim, u32 *ot, struct TorchPointSource uv0, struct TorchPointSource uv1, struct TorchPointSource uv2,
                           struct TorchPointSource xy0, struct TorchPointSource xy1, struct TorchPointSource xy2)
 {
@@ -312,7 +297,7 @@ static u32 *Torch_EmitFT3(u32 *prim, u32 *ot, struct TorchPointSource uv0, struc
 	CtrGpu_WritePackedUVWord(&poly->u1, scratch->uv1.word);
 	CtrGpu_WritePackedXY(&poly->x2, Torch_ReadRingPointWord(xy2));
 	CtrGpu_WritePackedUVWord(&poly->u2, scratch->uv23.word);
-	Torch_LinkPrimitive(&poly->tag, poly, ot, 0x07000000);
+	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x07000000);
 
 	return (u32 *)(poly + 1);
 }
@@ -340,7 +325,7 @@ static u32 *Torch_EmitFT4(u32 *prim, u32 *ot, struct TorchPointSource uv0, struc
 	CtrGpu_WritePackedUVWord(&poly->u2, uv23);
 	CtrGpu_WritePackedXY(&poly->x3, Torch_ReadRingPointWord(xy3));
 	CtrGpu_WritePackedUVWord(&poly->u3, uv23 >> 16);
-	Torch_LinkPrimitive(&poly->tag, poly, ot, 0x09000000);
+	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x09000000);
 
 	return (u32 *)(poly + 1);
 }
@@ -372,10 +357,10 @@ static void Torch_Subset2_StoreCard(const struct TorchCardRegs *regs, s32 center
 	ring->right = regs->right;
 	ring->top = regs->top;
 	ring->bottom = regs->bottom;
-	ring->topLeft = Torch_PackXY(centerX - radiusX, centerY - radiusY);
-	ring->topRight = Torch_PackXY(centerX + radiusX, centerY - radiusY);
-	ring->bottomLeft = Torch_PackXY(centerX - radiusX, centerY + radiusY);
-	ring->bottomRight = Torch_PackXY(centerX + radiusX, centerY + radiusY);
+	ring->topLeft = CTR_PackS16Pair(centerX - radiusX, centerY - radiusY);
+	ring->topRight = CTR_PackS16Pair(centerX + radiusX, centerY - radiusY);
+	ring->bottomLeft = CTR_PackS16Pair(centerX - radiusX, centerY + radiusY);
+	ring->bottomRight = CTR_PackS16Pair(centerX + radiusX, centerY + radiusY);
 }
 
 static void Torch_Subset3_SetTpage(s32 x, s32 y)
@@ -526,7 +511,7 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 			scratch->maxX = (u16)(pb->rect.w - 1);
 			scratch->maxY = (u16)(pb->rect.h - 1);
 
-			screenSize = Torch_ReadWord(pb, 0x20);
+			screenSize = CTR_ReadU32At(pb, 0x20);
 			otBase = pb->ptrOT;
 			particle = firstParticle;
 
@@ -543,7 +528,7 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 				s32 centerY;
 				struct TorchCardRegs card;
 
-				MTC2(Torch_PackXY(Torch_ReadS32(particle, 0x24) >> 8, Torch_ReadS32(particle, 0x2c) >> 8), 0);
+				MTC2(CTR_PackS16Pair(Torch_ReadS32(particle, 0x24) >> 8, Torch_ReadS32(particle, 0x2c) >> 8), 0);
 				MTC2((u32)(Torch_ReadS32(particle, 0x34) >> 8), 1);
 
 				radius0 = Torch_ReadU8(particle, 0x3d);
@@ -561,7 +546,7 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 				CTC2(0x1000, 2);
 				CTC2(scratch->screenWFP, 24);
 				CTC2(scratch->screenHFP, 25);
-				MTC2(Torch_PackXY((u16)MFC2(25), MFC2(26)), 0);
+				MTC2(CTR_PackS16Pair((u16)MFC2(25), MFC2(26)), 0);
 
 				gte_rtps_b();
 

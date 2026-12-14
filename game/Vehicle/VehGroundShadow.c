@@ -82,20 +82,13 @@ b32 VehGroundShadow_Subset1(struct TextureLayout *pDst, int iconIndex)
 	return true;
 }
 
-static inline u32 VehGroundShadow_ReadWord(const void *base, u32 offset)
-{
-	u32 value;
-	memcpy(&value, (const char *)base + offset, sizeof(value));
-	return value;
-}
-
 static inline void VehGroundShadow_LoadGteRotMatrix(const MATRIX *m)
 {
-	CTC2(VehGroundShadow_ReadWord(m, 0x00), 0);
-	CTC2(VehGroundShadow_ReadWord(m, 0x04), 1);
-	CTC2(VehGroundShadow_ReadWord(m, 0x08), 2);
-	CTC2(VehGroundShadow_ReadWord(m, 0x0c), 3);
-	CTC2(VehGroundShadow_ReadWord(m, 0x10), 4);
+	CTC2(CTR_ReadU32At(m, 0x00), 0);
+	CTC2(CTR_ReadU32At(m, 0x04), 1);
+	CTC2(CTR_ReadU32At(m, 0x08), 2);
+	CTC2(CTR_ReadU32At(m, 0x0c), 3);
+	CTC2(CTR_ReadU32At(m, 0x10), 4);
 }
 
 void VehGroundShadow_Main(void)

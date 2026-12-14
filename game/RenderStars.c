@@ -7,11 +7,6 @@ CTR_STATIC_ASSERT(offsetof(TILE_1, x0) == 0x08);
 
 #ifdef CTR_NATIVE
 
-static s32 RenderStars_MulLowShift(s32 value, s32 scale)
-{
-	return (s32)(u32)((s64)value * (s64)scale) >> 12;
-}
-
 static u32 RenderStars_NextRngSelfOr(u32 *state0, u32 *state1)
 {
 	u32 shifted1 = *state1 >> 8;
@@ -160,11 +155,11 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 
 			scale = 0x01000000 / (absX + (absY >> 2) + (absZ >> 2));
 
-			packedXY = (u32)(RenderStars_MulLowShift(starX, scale) & 0xffff);
-			packedXY |= (u32)RenderStars_MulLowShift(starY, scale) << 16;
+			packedXY = (u32)(CTR_MipsMulShift(starX, scale, 12) & 0xffff);
+			packedXY |= (u32)CTR_MipsMulShift(starY, scale, 12) << 16;
 
 			MTC2(packedXY, 0);
-			MTC2((u32)RenderStars_MulLowShift(starZ, scale), 1);
+			MTC2((u32)CTR_MipsMulShift(starZ, scale, 12), 1);
 
 			colorSeed = RenderStars_NextRngWithOr(&state0, &state1, packedXY);
 			gte_rtps_b();

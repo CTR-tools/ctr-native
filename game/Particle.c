@@ -480,16 +480,6 @@ u32 Particle_SetColors(u32 flagColors, u32 flagAlpha, struct Particle *p)
 }
 
 
-static inline u32 Particle_RenderList_PackXY(s32 x, s32 y)
-{
-	return ((u32)x & 0xffff) | ((u32)y << 16);
-}
-
-static inline struct InstDrawPerPlayer *Particle_RenderList_GetIdpp(struct Instance *inst, int cameraID)
-{
-	return (struct InstDrawPerPlayer *)((char *)inst + sizeof(struct Instance) + (cameraID * sizeof(struct InstDrawPerPlayer)));
-}
-
 struct ParticleRenderListScratch
 {
 	// NOTE(aalhendi): The packed view-projection words are also a MATRIX for
@@ -642,7 +632,7 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			{
 				struct Instance *inst = particle->owner.driverInst;
 				u32 idppFlags;
-				idpp = Particle_RenderList_GetIdpp(inst, cameraID);
+				idpp = &INST_GETIDPP(inst)[cameraID];
 				idppFlags = idpp->instFlags;
 				if (!(idppFlags & DRAW_SUCCESSFUL))
 					goto nextParticle;
@@ -658,7 +648,7 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			posZ = CTR_MipsSubLo(posZ, scratch->cameraOffset[2]);
 			if (abs(posX) > 30000 || abs(posY) > 30000 || abs(posZ) > 30000)
 				goto nextParticle;
-			Particle_LoadVector(Particle_RenderList_PackXY(posX, posY), posZ, 0, 1);
+			Particle_LoadVector(CTR_PackS16Pair(posX, posY), posZ, 0, 1);
 			CTR_GteLoadDelay();
 			gte_llv0_b();
 			{
@@ -707,7 +697,7 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 				}
 				else
 				{
-					MTC2(Particle_RenderList_PackXY(
+					MTC2(CTR_PackS16Pair(
 					         CTR_MipsSubLo(particle->axis[PARTICLE_AXIS_ROT_X_OR_LINE_PREV_X].startVal, particle->axis[PARTICLE_AXIS_POS_X].startVal) >> 6,
 					         CTR_MipsSubLo(particle->axis[PARTICLE_AXIS_SCALE_Y_OR_LINE_PREV_Y].startVal, particle->axis[PARTICLE_AXIS_POS_Y].startVal) >> 6),
 					     2);

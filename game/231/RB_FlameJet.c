@@ -1,6 +1,5 @@
 #include <common.h>
 
-extern struct BoundingBox fjBounds;
 
 struct FlameJetLight
 {
