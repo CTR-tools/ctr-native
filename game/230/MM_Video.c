@@ -312,9 +312,9 @@ LAB_Video_AfterEnd:
 	CTR_PSX_CLOBBER("$21");
 	backlocNone = 1;
 	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "mm_videoCdLocation3");
-	decodeLoc = (CdlLOC *)(symbolPage + MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET);
+	CTR_PSX_ADD_SYMBOL_LOW(decodeLoc, symbolPage, "mm_videoCdLocation3", &mm_videoCdLocation3);
 	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "mm_videoInBuffers");
-	inBuffers = (u32 **)(symbolPage + MM_VIDEO_IN_BUFFERS_PAGE_OFFSET);
+	CTR_PSX_ADD_SYMBOL_LOW(inBuffers, symbolPage, "mm_videoInBuffers", mm_videoInBuffers);
 	do
 	{
 		mm_videoLastBackloc = backloc;

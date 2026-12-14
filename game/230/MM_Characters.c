@@ -1581,18 +1581,12 @@ outerPlayerLoopComplete:
 
 				iconTransitionIndex = playerIndex;
 				iconWork = (s16)iconTransitionIndex;
-				iconCharacterMetadata = (struct MetaDataCHAR *)MM_CHARACTER_SELECT_TRANSITION_POINTER_PAGE_VALUE;
-				CTR_PSX_FORGET_VALUE(iconCharacterMetadata);
+				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(iconCharacterMetadata, "mm_characterSelectTransitionMeta", iconWork);
 				iconTransitionByteOffset = iconWork * sizeof(*iconTransition);
 				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(iconGameTrackerPage, "g_gameTrackerPtr", iconTransitionByteOffset);
 				CTR_PSX_LOAD_WORD_FROM_PAGE(iconWork, iconCharacterMetadata, "mm_characterSelectTransitionMeta", (u32)mm_characterSelectTransitionMeta);
-				iconCharacterMetadata = (struct MetaDataCHAR *)MM_CHARACTER_METADATA_PAGE_VALUE;
-				CTR_PSX_FORGET_VALUE(iconCharacterMetadata);
-#if defined(CTR_NATIVE)
-				iconCharacterMetadata = MetaDataCharacters;
-#else
-				iconCharacterMetadata = (struct MetaDataCHAR *)((u8 *)iconCharacterMetadata + MM_CHARACTER_METADATA_PAGE_OFFSET);
-#endif
+				CTR_PSX_LOAD_SYMBOL_PAGE(iconCharacterMetadata, "MetaDataCharacters");
+				CTR_PSX_ADD_SYMBOL_LOW(iconCharacterMetadata, iconCharacterMetadata, "MetaDataCharacters", MetaDataCharacters);
 				MM_CHARACTERS_BEGIN_ICON_COLOR_COPY(iconCharacterMetadata);
 				iconTransitionByteOffset += iconWork;
 				iconTransition = (struct TransitionMeta *)iconTransitionByteOffset;

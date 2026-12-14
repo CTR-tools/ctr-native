@@ -1,20 +1,12 @@
 #ifndef MM_GAME_TRACKER_PAGE_VALUE
 #define MM_GAME_TRACKER_PAGE_VALUE                        0U
-#define MM_GAME_TRACKER_PAGE_UPPER_ASM                    ""
 #define MM_GAME_TRACKER_PAGE_OFFSET                       0
-#define MM_GAME_TRACKER_PAGE_OFFSET_ASM                   ""
 #define MM_OVERLAY_PAGE_VALUE                             0U
-#define MM_OVERLAY_PAGE_UPPER_ASM                         ""
 #define MM_REQUEST_LEVEL                                  MainRaceTrack_RequestLoad
 #define MM_TITLE_INTRO_FRAME_PAGE_OFFSET                  0
-#define MM_ARCADE_TRACKS_PAGE_OFFSET                      0
 #define MM_FRAME_COUNTER_PAGE_OFFSET                      0
-#define MM_CHARACTER_METADATA_PAGE_VALUE                  0U
-#define MM_CHARACTER_METADATA_PAGE_OFFSET                 0
-#define MM_CHARACTER_SELECT_TRANSITION_POINTER_PAGE_VALUE 0U
 #define MM_CHARACTER_SELECT_DRIVER_POS_PAGE_OFFSET        0
 #define MM_CHARACTER_SELECT_DRIVER_ROT_PAGE_OFFSET        0
-#define MM_LANGUAGE_STRINGS_PAGE_OFFSET                   0
 #define MM_CHARACTER_SELECT_FALLBACK_1_REPEAT             (mm_characterSelectFallback1)
 #define MM_CHARACTER_SELECT_FALLBACK_2_REPEAT             (mm_characterSelectFallback2)
 #define MM_VIDEO_STR_SRC_RECT_PAGE_OFFSET                 0
@@ -25,29 +17,20 @@
 #define MM_VIDEO_DECODE_STATE_PAGE_OFFSET                 0
 #define MM_VIDEO_VLC_BUFFER_INDEX_PAGE_OFFSET             0
 #define MM_VIDEO_SECTOR_FRAME_COUNT_PAGE_OFFSET           0
-#define MM_VIDEO_IN_BUFFERS_PAGE_OFFSET                   0
 #define MM_VIDEO_RING_BUFFER                              (mm_videoOutBuffers[2])
 #define MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET                0
 #define MM_CUP_SELECT_DRAW_TRACK(icon, posX, posY, primMem, ot, color) \
 	RECTMENU_DrawPolyGT4((icon), (posX), (posY), (primMem), (ot), (color), (color), (color), (color), 0, FP(0.5))
 #define MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET                0
-#define MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET_ASM            ""
 #define MM_TRACK_TRANSITION_STATE_PAGE_OFFSET            0
 #define MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET            0
-#define MM_BATTLE_TRACKS_PAGE_OFFSET                     0
 #define MM_TRACK_CHANGE_FRAMES_PAGE_OFFSET               0
 #define MM_TRACK_TRANSITION_START_AFTER_EXIT_PAGE_OFFSET 0
-#define MM_TRACK_TRANSITIONS_PAGE_OFFSET                 0
-#define MM_TRACK_TRANSITIONS_PAGE_OFFSET_ASM             ""
 #define MM_TRACK_PREVIEW_Y                               (mm_trackTransitions[1].currY)
 #define MM_BATTLE_ROW_HIGHLIGHTED_UPDATE                 (battleSetupRowHighlighted)
 #define MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET            0
 #define MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET         0
 #define MM_HIGHSCORE_TRANSITION_ROW_FRAME_PAGE_OFFSET    0
-#define MM_LEVEL_METADATA_PAGE_VALUE                     0U
-#define MM_LEVEL_METADATA_PAGE_UPPER_ASM                 ""
-#define MM_LEVEL_METADATA_PAGE_OFFSET_ASM                ""
-#define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET         0
 #define MM_DECALHUD_DRAW_POLY_GT4(icon, x, y, primMem, ot, c0, c1, c2, c3, transparency, scale)                                                         \
 	DecalHUD_DrawPolyGT4((icon), (x), (y), (primMem), (ot), ColorCode_Load(&(c0)), ColorCode_Load(&(c1)), ColorCode_Load(&(c2)), ColorCode_Load(&(c3)), \
 	                     (transparency), (scale))

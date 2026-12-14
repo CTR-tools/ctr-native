@@ -648,13 +648,8 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		register u32 trackTablePage CTR_PSX_REGISTER("$2");
 		register s16 trackCountValue CTR_PSX_REGISTER("$12");
 		trackTablePage = MM_OVERLAY_PAGE_VALUE;
-#ifdef CTR_NATIVE
-		selectMenu = mm_battleTracks;
-		(void)trackTablePage;
-#else
 		CTR_PSX_KEEP_VALUE(trackTablePage);
-		selectMenu = (struct MainMenu_LevelRow *)(trackTablePage + MM_BATTLE_TRACKS_PAGE_OFFSET);
-#endif
+		CTR_PSX_ADD_SYMBOL_LOW(selectMenu, trackTablePage, "mm_battleTracks", mm_battleTracks);
 		trackCountValue = MM_TRACK_SELECT_BATTLE_TRACK_COUNT;
 		CTR_PSX_KEEP_VALUE_RELAXED(trackCountValue);
 		numTracks = trackCountValue;
@@ -663,14 +658,8 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	{
 		register u32 trackTablePage CTR_PSX_REGISTER("$2");
 		register s16 trackCountValue CTR_PSX_REGISTER("$13");
-#ifdef CTR_NATIVE
-		trackTablePage = 0;
-		selectMenu = mm_arcadeTracks;
-		(void)trackTablePage;
-#else
-		asm("lui %0," MM_OVERLAY_PAGE_UPPER_ASM : "=r"(trackTablePage));
-		selectMenu = (struct MainMenu_LevelRow *)(trackTablePage + MM_ARCADE_TRACKS_PAGE_OFFSET);
-#endif
+		CTR_PSX_LOAD_SYMBOL_PAGE(trackTablePage, "mm_arcadeTracks");
+		CTR_PSX_ADD_SYMBOL_LOW(selectMenu, trackTablePage, "mm_arcadeTracks", mm_arcadeTracks);
 		currTrack = MM_TRACK_SELECT_ARCADE_TRACK_COUNT;
 		trackCountValue = currTrack;
 		CTR_PSX_KEEP_VALUE_RELAXED(trackCountValue);
@@ -839,11 +828,11 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 #else
 		asm(".set\tnoreorder\n\t"
 		    ".set\tnomacro\n\t"
-		    "lui %0," MM_OVERLAY_PAGE_UPPER_ASM "\n\t"
-		    "lh %0," MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET_ASM "(%0)\n\t"
+		    "lui %0,%%hi(mm_trackLapBoxOpen)\n\t"
+		    "lh %0,%%lo(mm_trackLapBoxOpen)(%0)\n\t"
 		    "nop\n\t"
 		    "beq %0,$0,$LPSXTrackSelectionDone\n\t"
-		    "lui $3," MM_OVERLAY_PAGE_UPPER_ASM "\n\t"
+		    "lui $3,%%hi(mm_trackLapBoxOpen)\n\t"
 		    ".set\tmacro\n\t"
 		    ".set\treorder\n\t"
 		    ".if 0"
@@ -1270,20 +1259,23 @@ trackSelectionMenuDone:
 #else
 				// NOTE(aalhendi): Grouping these loads reproduces the retail
 				// row-text call schedule; native computes the values above.
-				asm volatile(".set $10,$t2\n\taddiu $5,$19,8\n\tsll $5,$5,16\n\tsra $5,$5,16\n\tlui $4," MM_LEVEL_METADATA_PAGE_UPPER_ASM
+				asm volatile(".set $10,$t2\n\taddiu $5,$19,8\n\tsll $5,$5,16\n\tsra $5,$5,16\n\tlui $4,%%hi(metaDataLEV)"
 				             "\n\tsll $2,$17,16\n\tsra $2,$2,12\n\taddu "
 				             "%2,$2,$22\n\taddiu "
-				             "$4,$4," MM_LEVEL_METADATA_PAGE_OFFSET_ASM
-				             "\n\taddiu $6,$20,5\n\tsll $6,$6,16\n\tlh $3,0(%2)\n\tlui $21," MM_GAME_TRACKER_PAGE_UPPER_ASM
+				             "$4,$4,%%lo(metaDataLEV)"
+				             "\n\taddiu $6,$20,5\n\tsll $6,$6,16\n\tlh $3,0(%2)\n\tlui $21,%%hi(g_gameTrackerPtr)"
 				             : "=r"(rowNameX), "=r"(levelMeta), "=r"(trackEntry), "=r"(rowNameY), "=r"(trackLevelID), "=r"(uiPage)
 				             : "r"(rowX), "r"(currTrack), "r"(selectMenu), "r"(rowY));
 #endif
-				trackNameIndex = levelMeta[trackLevelID].name_LNG;
+				{
+					char **rowLngStrings;
+					trackNameIndex = levelMeta[trackLevelID].name_LNG;
+					CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(rowLngStrings, uiPage, "lngStrings", lngStrings, (s32)(s16)trackNameIndex);
 #ifndef CTR_NATIVE
-				asm("sra %0,%0,16" : "+r"(rowNameY));
+					asm("sra %0,%0,16" : "+r"(rowNameY) : "r"(rowLngStrings));
 #endif
-				MM_DRAW_LINE_WIDE_FLAGS(CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, lngStrings)[trackNameIndex], rowNameX, rowNameY,
-				                        FONT_BIG, ORANGE);
+					MM_DRAW_LINE_WIDE_FLAGS(rowLngStrings[trackNameIndex], rowNameX, rowNameY, FONT_BIG, ORANGE);
+				}
 				rowDrawRectArg = &rowRect;
 				if ((mm_trackChangeFrames == 0) && (((s16)rowIndex) == MM_TRACK_SELECT_CENTER_ROW))
 				{
@@ -1314,10 +1306,17 @@ trackSelectionMenuDone:
 								asm("addiu %0,%1,%2" : "=r"(ghostTextYCalc) : "r"(rowY), "I"(22));
 #endif
 								CTR_PSX_KEEP_VALUE_RELAXED(ghostTextYCalc);
+#ifdef CTR_NATIVE
+								ghostTextFlags = frameCounter;
+								ghostStrings = lngStrings;
 								ghostTextY = (s16)ghostTextYCalc;
+#else
+								ghostTextYCalc <<= 16;
+								ghostTextFlags = frameCounter;
+								CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(ghostStrings, uiPage, "lngStrings", lngStrings, ghostTextFlags);
+								ghostTextY = ghostTextYCalc >> 16;
+#endif
 							}
-							ghostTextFlags = frameCounter;
-							ghostStrings = CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, lngStrings);
 							ghostTextFlags &= MM_TRACK_SELECT_GHOST_FLASH_FRAME_BIT;
 							if (ghostTextFlags != 0)
 							{
@@ -1332,16 +1331,18 @@ trackSelectionMenuDone:
 					}
 					clearRectArg = &highlightRect;
 					CTR_PSX_KEEP_VALUE(clearRectArg);
-					highlightColorPage = MM_GAME_TRACKER_PAGE_VALUE;
-					CTR_PSX_KEEP_VALUE(highlightColorPage);
+					CTR_PSX_LOAD_SYMBOL_PAGE(highlightColorPage, "menuRowHighlight_Normal");
 					highlightRect.x = rowRect.x + MM_TRACK_SELECT_HIGHLIGHT_INSET_X;
 					highlightRect.w = rowRect.w - MM_TRACK_SELECT_HIGHLIGHT_W_SHRINK;
 					highlightRect.y = rowRect.y + MM_TRACK_SELECT_HIGHLIGHT_INSET_Y;
 					highlightTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 					highlightRect.h = rowRect.h - MM_TRACK_SELECT_HIGHLIGHT_H_SHRINK;
-					CTR_Box_DrawClearBox(clearRectArg,
-					                     &CTR_PSX_PAGE_LVALUE(Color, highlightColorPage, MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET, menuRowHighlight_Normal),
-					                     TRANS_50_DECAL, highlightTracker->backBuffer->otMem.uiOT, &highlightTracker->backBuffer->primMem);
+					{
+						register Color *highlightColorPtr CTR_PSX_REGISTER("$5");
+						CTR_PSX_ADD_SYMBOL_LOW(highlightColorPtr, highlightColorPage, "menuRowHighlight_Normal", &menuRowHighlight_Normal);
+						CTR_Box_DrawClearBox(clearRectArg, highlightColorPtr, TRANS_50_DECAL, highlightTracker->backBuffer->otMem.uiOT,
+						                     &highlightTracker->backBuffer->primMem);
+					}
 					rowDrawRectArg = &rowRect;
 				}
 				rowDrawTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
@@ -1377,7 +1378,7 @@ trackSelectionMenuDone:
 				previewX = mm_trackTransitions[1].currX;
 				previewY = mm_trackTransitions[1].currY;
 #else
-				asm volatile("lui %1," MM_OVERLAY_PAGE_UPPER_ASM "\n\taddiu %1,%1," MM_TRACK_TRANSITIONS_PAGE_OFFSET_ASM
+				asm volatile("lui %1,%%hi(mm_trackTransitions)\n\taddiu %1,%1,%%lo(mm_trackTransitions)"
 				             "\n\tlhu %0,0x10(%1)\n\tlhu %1,0x12(%1)"
 				             : "=r"(previewX), "=r"(previewY)
 				             :
@@ -1401,7 +1402,7 @@ trackSelectionMenuDone:
 #ifdef CTR_NATIVE
 					previewLapPage = 0;
 #else
-					asm("lui %0," MM_OVERLAY_PAGE_UPPER_ASM "\n\t.set $18,$s1\n\t.set $17,$s2" : "=r"(previewLapPage));
+					asm("lui %0,%%hi(mm_trackLapBoxOpen)\n\t.set $18,$s1\n\t.set $17,$s2" : "=r"(previewLapPage));
 #endif
 					titleFont = FONT_BIG;
 					(void)titleFont;
@@ -1502,7 +1503,7 @@ trackSelectionMenuDone:
 							mapTransitions = mm_trackTransitions;
 							mapRect = previewRect;
 #else
-							asm("lui %0," MM_OVERLAY_PAGE_UPPER_ASM "\n\taddiu %0,%0," MM_TRACK_TRANSITIONS_PAGE_OFFSET_ASM : "=r"(mapTransitions));
+							asm("lui %0,%%hi(mm_trackTransitions)\n\taddiu %0,%0,%%lo(mm_trackTransitions)" : "=r"(mapTransitions));
 							{
 								register u32 mapRectWord0 CTR_PSX_REGISTER("$14");
 								register u32 mapRectWord1 CTR_PSX_REGISTER("$15");
@@ -1540,7 +1541,7 @@ trackSelectionMenuDone:
 #ifdef CTR_NATIVE
 									mapTrackerPage = 0;
 #else
-									asm("lui %0," MM_GAME_TRACKER_PAGE_UPPER_ASM : "=r"(mapTrackerPage));
+									asm("lui %0,%%hi(g_gameTrackerPtr)" : "=r"(mapTrackerPage));
 #endif
 									mapRectY = (u16)mapRect.y;
 									mapToY -= mapFromY;
