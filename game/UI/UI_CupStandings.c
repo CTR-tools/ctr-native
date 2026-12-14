@@ -1,4 +1,5 @@
 #include <common.h>
+extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
 
 int cupPositionPerPlayer[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 int cupPointsPerPosition[8] = {9, 6, 3, 1, 0, 0, 0, 0};

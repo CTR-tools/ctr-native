@@ -1,8 +1,5 @@
 #include <common.h>
-
-// NOTE(aalhendi): Sibling LOAD units address loading state via $gp in retail.
-extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");
-extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".sdata");
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".data");
 
 // packID will always be 3-GAME_TRACKER->activeMempackIndex
 void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)

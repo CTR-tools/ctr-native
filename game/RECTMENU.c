@@ -11,12 +11,10 @@ Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Green"
 Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Normal");
 s32 AnyPlayerTap CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerTap");
 struct RectMenu *activeSubMenu;
-s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerHold");
+s32 AnyPlayerHold;
 char ghostStrTrackTime[0x20];
 s32 buttonHeldPerPlayer[4];
 u32 buttonTapPerPlayer[4];
-// NOTE(aalhendi): RECTMENU accesses ptrDesiredMenu via $gp in retail.
-extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef RECTMENU_DRAW_GT4
 #define RECTMENU_DRAW_GT4 DecalHUD_DrawPolyGT4

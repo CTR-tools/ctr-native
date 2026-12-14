@@ -17,13 +17,6 @@ s32 OptionSlider_Index;
 u32 OptionSlider_soundID;
 u8 boolStereoEnabled;
 
-// NOTE(aalhendi): HOWL_Settings shared the retail HOWL_Load TU, so these five
-// volume and metadata globals use $gp here.
-extern u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss");
-extern u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss");
-extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss");
-extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
-extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
 
 b32 howl_Disable(void)
 {

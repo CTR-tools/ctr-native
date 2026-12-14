@@ -1,5 +1,7 @@
 #include <common.h>
 
+extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".bss");
+
 struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".sbss.PLYROBJECTLIST");
 // NOTE(aalhendi): MainFrame shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");

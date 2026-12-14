@@ -9,7 +9,7 @@ struct LoadQueueSlot g_loadCurrSlot = {.ptrBigfileCdPos_UNUSED = 0,
                                        .ptrDestination = 0,
                                        .callbackFuncPtr = 0};
 
-struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata.ptrBigfileCdPos_2") = NULL;
+struct BigHeader *ptrBigfileCdPos_2 = NULL;
 char queueReady = 1;
 char queueRetry;
 s16 g_loadQueueLength;

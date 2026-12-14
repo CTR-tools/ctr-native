@@ -136,10 +136,10 @@ extern s32 countFail_CdReadyCallback;
 
 // NOTE(aalhendi): External callers address these XA state scalars absolutely
 // on PSX; CDSYS.c defines them in .sdata for gp-relative local access.
-extern s32 XA_Playing_Category CTR_PSX_MATCH_SECTION(".bss");
-extern s32 XA_PauseFrame CTR_PSX_MATCH_SECTION(".bss");
-extern s32 XA_MaxSampleValInArr CTR_PSX_MATCH_SECTION(".bss");
-extern s32 XA_CurrOffset CTR_PSX_MATCH_SECTION(".bss");
+extern s32 XA_Playing_Category;
+extern s32 XA_PauseFrame;
+extern s32 XA_MaxSampleValInArr;
+extern s32 XA_CurrOffset;
 extern XAState XA_State CTR_PSX_MATCH_SECTION(".bss");
 
 extern s16 SpuDecodedBuf[0x400];

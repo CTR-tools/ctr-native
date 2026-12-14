@@ -2,7 +2,6 @@
 
 // NOTE(aalhendi): Sibling MAIN units address tracker and loading slots via $gp in retail.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
-extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
 
 void MainRaceTrack_StartLoad(s16 levelID)
 {

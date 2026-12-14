@@ -1,4 +1,6 @@
 #include "VehCommon.h"
+extern s32 XA_MaxSampleValInArr CTR_PSX_MATCH_SECTION(".bss");
+extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".data");
 
 u8 boolIsMaskThreadAlive;
 s32 talkMaskXASamplePeak;

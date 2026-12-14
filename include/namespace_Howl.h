@@ -685,20 +685,20 @@ extern s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".bss");
 extern s32 levelAudioInvalidSpawn;
 extern u8 musicLoadInProgress;
 extern u8 musicLoadStage;
-extern s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".bss");
+extern s32 lastFeedbackFrame;
 extern s32 howlChainState;
 
 // NOTE(aalhendi): External callers address these HOWL volume and table slots
 // absolutely on PSX; HOWL_Load and sibling HOWL units override to .sbss.
-extern u8 vol_FX CTR_PSX_MATCH_SECTION(".bss");
-extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".bss");
-extern u8 vol_Music CTR_PSX_MATCH_SECTION(".bss");
-extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".bss");
+extern u8 vol_FX;
+extern struct CseqHeader *ptrCseqHeader;
+extern u8 vol_Music;
+extern u8 vol_Voice;
 extern struct HowlHeader *ptrHowlHeader CTR_PSX_MATCH_SECTION(".bss");
-extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".bss");
-extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".bss");
-extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".bss");
-extern u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".bss");
+extern struct EngineFX *howl_metaEngineFX;
+extern struct OtherFX *howl_metaOtherFX;
+extern struct SpuAddrEntry *howl_spuAddrs;
+extern u16 *howl_bankOffsets;
 
 extern struct Bank howlBanks[8];
 extern u32 ChannelUpdateFlags[NUM_SFX_CHANNELS];

@@ -11,8 +11,6 @@ int soundIndexArray[6] = {0, 0, 1, 2, 3, 5};
 
 u16 typeTimer;
 s16 selectProfileSubmitNameMode;
-// NOTE(aalhendi): SubmitName accesses ptrDesiredMenu via $gp in retail.
-extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 
 // NOTE(aalhendi): Each mask excludes only dead caller registers at its binding site.
 #define SUBMIT_NAME_SAVE_SCRATCHES     "$2", "$3", "$4", "$8"

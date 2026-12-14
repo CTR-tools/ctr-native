@@ -1,4 +1,6 @@
 #include <common.h>
+extern u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".bss");
+extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".bss");
 
 char s_LoadSampleBlock[0x14] = "_LoadSampleBlock";
 s32 audioAllocSize;

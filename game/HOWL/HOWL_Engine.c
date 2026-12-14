@@ -1,4 +1,7 @@
 #include <common.h>
+extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".bss");
+extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".bss");
+extern u8 vol_FX CTR_PSX_MATCH_SECTION(".bss");
 
 int distortConst_Engine[0x100] = {
     0x4000,  0x40B2,  0x4166,  0x421D,  0x42D5,  0x438F,  0x444C,  0x450A,  0x45CA,  0x468D,  0x4752,  0x4818,  0x48E1,  0x49AD,  0x4A7A,  0x4B4A,

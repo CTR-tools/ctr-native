@@ -17,8 +17,6 @@ struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS] = {{0}};
 struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS] = {{0}};
 struct LinkedList channelTaken;
 struct LinkedList channelFree;
-// NOTE(aalhendi): HOWL_Channel shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
-extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 
 void Smart_EnterCriticalSection(void)
 {

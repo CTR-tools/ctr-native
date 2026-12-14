@@ -1,5 +1,7 @@
 #include <common.h>
 
+extern s16 TurboDisplayPos_Only1P CTR_PSX_MATCH_SECTION(".data");
+
 struct UiElement2D hudElements[7 * UI_HUD_SLOT_COUNT] = {
     // 1P
     {232, 5, 0, 4096},

@@ -1,4 +1,5 @@
 #include <common.h>
+extern s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".bss");
 
 s32 vsyncTillFlip;
 void *MainDrawCb_DrawSyncPtr;

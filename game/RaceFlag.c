@@ -11,6 +11,7 @@ MATRIX matrixTitleFlag = {.m =
 int checkerFlagVariables[5] = {0, 0x96, 0, 0xB4, 0};
 
 #include <ctr_gte_transfer.h>
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".data");
 
 s32 RaceFlag_AnimationType;
 s16 RaceFlag_Position;

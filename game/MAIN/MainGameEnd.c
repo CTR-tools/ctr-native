@@ -1,4 +1,6 @@
 #include <common.h>
+extern b16 boolGhostTooBigToSave CTR_PSX_MATCH_SECTION(".bss");
+extern struct HighScoreEntry *ptrActiveHighScoreEntry CTR_PSX_MATCH_SECTION(".bss");
 
 struct TimeTrialFlagBits bitIndex_timeTrialFlags_saveData CTR_PSX_MATCH_SECTION(".data.bitIndex_timeTrialFlags_saveData") = {
     .nTropyOpen = 1,

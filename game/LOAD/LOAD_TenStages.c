@@ -17,7 +17,7 @@ s32 ptrMPK;
 void *PatchMem_Ptr;
 s32 PatchMem_Size;
 s32 g_loadBookmarkID;
-s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata.load_inProgress") = 0;
+s32 load_inProgress = 0;
 s16 g_loadLevelLOD;
 s16 g_loadLevelID;
 void *ptrHubAlloc;

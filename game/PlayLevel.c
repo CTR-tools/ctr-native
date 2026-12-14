@@ -1,4 +1,5 @@
 #include <common.h>
+extern s16 numPlayersFinishedRace CTR_PSX_MATCH_SECTION(".data");
 
 enum PlayLevelConstants
 {

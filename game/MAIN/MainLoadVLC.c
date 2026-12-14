@@ -1,4 +1,5 @@
 #include <common.h>
+extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".data");
 
 char s_VlcTable[0xC] = "VlcTable";
 void *ptrVlcTable;

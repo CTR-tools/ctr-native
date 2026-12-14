@@ -279,7 +279,6 @@ struct VoicelineItem voicelinePool[8];
 s32 timeSet1[0x10];
 s32 timeSet2[0x10];
 // NOTE(aalhendi): HOWL_Voiceline shared the retail HOWL TU, so sibling scalars use $gp.
-extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss");
 extern s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss");
 extern u8 boolNeedXASeek CTR_PSX_MATCH_SECTION(".sbss");

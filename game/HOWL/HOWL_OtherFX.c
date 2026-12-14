@@ -1,4 +1,8 @@
 #include <common.h>
+extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".bss");
+extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".bss");
+extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".bss");
+extern u8 vol_FX CTR_PSX_MATCH_SECTION(".bss");
 
 int distortConst_OtherFX[0x100] = {
     0x8000,  0x80B1,  0x8164,  0x8218,  0x82CD,  0x8383,  0x843A,  0x84F1,  0x85AA,  0x8664,  0x871F,  0x87DB,  0x8898,  0x8955,  0x8A14,  0x8AD4,

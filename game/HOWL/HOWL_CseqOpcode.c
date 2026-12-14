@@ -1,9 +1,5 @@
 #include <common.h>
 
-// NOTE(aalhendi): HOWL_CseqOpcode shared the retail HOWL_Load TU, so vol_Music
-// and howl_spuAddrs use $gp here.
-extern u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss");
-extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
 
 void cseq_opcode01_noteoff(struct SongSeq *seq)
 {

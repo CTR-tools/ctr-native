@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct HighScoreEntry *ptrActiveHighScoreEntry CTR_PSX_MATCH_SECTION(".sbss.ptrActiveHighScoreEntry");
+struct HighScoreEntry *ptrActiveHighScoreEntry;
 struct GameSave gameSave;
 struct AdvProgress advProgress;
 

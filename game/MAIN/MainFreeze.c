@@ -1,4 +1,7 @@
 #include <common.h>
+extern s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".bss");
+extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".bss");
+extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".data");
 
 struct RectMenu menuRacingWheelConfig = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
@@ -183,11 +186,6 @@ s16 raceWheelConfigPageIndex;
 // NOTE(aalhendi): MainFreeze shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
-extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
-extern u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata");
-extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata");
-extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
-extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 
 // NOTE(aalhendi): The resident build binds this table to its linked symbol;

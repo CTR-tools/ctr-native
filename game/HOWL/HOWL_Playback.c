@@ -9,13 +9,6 @@ u8 storedVolume;
 char boolStoringVolume;
 struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS];
 
-// NOTE(aalhendi): HOWL_Playback shared the retail HOWL_Load TU, so these five
-// volume and metadata pointers use $gp here.
-extern u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss");
-extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss");
-extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
-extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
-extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
 
 void Cutscene_VolumeBackup(void)
 {

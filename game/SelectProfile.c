@@ -92,13 +92,10 @@ s16 selectProfileActionDone;
 s16 selectProfileOverwritePrompt;
 s16 selectProfileTimeoutPrompt;
 s16 selectProfileTimerSaveComplete;
-struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss.ptrDesiredMenu");
+struct RectMenu *ptrDesiredMenu;
 s16 advProfileIndex;
 u16 frameCounter CTR_PSX_MATCH_SECTION(".sbss.frameCounter");
 struct SelectProfileLoadSaveIcon LoadSaveData[12];
-
-// NOTE(aalhendi): SelectProfile accesses boolSaveCupProgress via $gp in retail.
-extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss");
 
 void SelectProfile_QueueLoadHub_MenuProc(struct RectMenu *menu)
 {

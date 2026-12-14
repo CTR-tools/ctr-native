@@ -1,4 +1,11 @@
 #include <common.h>
+extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".bss");
+extern b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".bss");
+extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".data");
 
 struct MenuRow rowsRetryExit[3] = {
     {0x4, 0, 1, 0, 0}, // Retry

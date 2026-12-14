@@ -14,7 +14,6 @@ DISPENV blank_debug_DispEnv;
 // NOTE(aalhendi): MainFrame_RenderFrame shared the retail MAIN TU, so these scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
-extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)

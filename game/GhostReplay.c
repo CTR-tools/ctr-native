@@ -3,7 +3,7 @@
 char s_ghost_record_buffer[0x14] = "ghost record buffer";
 char s_GhostTape_[0xC] = "ghost tape";
 char s_ghost[8] = "ghost";
-b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".sbss.boolGhostsDrawing");
+b16 boolGhostsDrawing;
 struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape");
 
 // NOTE(aalhendi): GhostReplay.c and GhostTape.c shared one retail translation

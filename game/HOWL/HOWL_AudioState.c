@@ -1,4 +1,7 @@
 #include <common.h>
+extern s32 XA_CurrOffset CTR_PSX_MATCH_SECTION(".bss");
+extern s32 XA_PauseFrame CTR_PSX_MATCH_SECTION(".bss");
+extern s32 XA_Playing_Category CTR_PSX_MATCH_SECTION(".bss");
 
 s16 nTropyXA[6] = {0x47, 0x44, 0x40, 0x41, 0x42, 0x45};
 char reverbMode[0x38] = {
@@ -15,7 +18,7 @@ s32 desiredXA_FinalLapIndex;
 s16 desiredXA_RaceEndIndex;
 s16 nTropyVoiceCount;
 u8 boolNeedXASeek;
-s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".sbss.lastFeedbackFrame");
+s32 lastFeedbackFrame;
 // NOTE(aalhendi): HOWL_AudioState shared the retail HOWL TU, so sibling audio defaults use $gp.
 extern s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
 extern s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");

@@ -1,7 +1,7 @@
 #include <common.h>
 
-s16 TurboDisplayPos_Only1P CTR_PSX_MATCH_SECTION(".sdata.TurboDisplayPos_Only1P") = 0;
-s16 numPlayersFinishedRace CTR_PSX_MATCH_SECTION(".sdata.numPlayersFinishedRace") = 0;
+s16 TurboDisplayPos_Only1P = 0;
+s16 numPlayersFinishedRace = 0;
 // NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 

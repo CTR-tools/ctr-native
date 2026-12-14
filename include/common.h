@@ -28,17 +28,17 @@
 #endif
 // NOTE(aalhendi): MainDrawCb addresses the root-counter total absolutely on
 // PSX while Timer.c overrides to .sbss.
-extern s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".bss");
+extern s32 rcntTotalUnits;
 extern b16 boolHasLoadedOptions;
 
 // NOTE(aalhendi): External callers address these small globals absolutely on
 // PSX; owning and sibling resident units override to .sbss where needed.
 extern struct RngDeadCoedState advRng CTR_PSX_MATCH_SECTION(".bss");
 extern u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss");
-extern struct HighScoreEntry *ptrActiveHighScoreEntry CTR_PSX_MATCH_SECTION(".bss");
+extern struct HighScoreEntry *ptrActiveHighScoreEntry;
 extern void *lngFile;
 extern struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss");
-extern struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".bss");
+extern struct BigHeader *ptrBigfile1;
 extern struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".bss");
 extern s16 AkuAkuHintState;
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".bss");
@@ -87,8 +87,8 @@ extern struct GamepadSystem g_gamepadSystem;
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".data");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".data");
 extern u16 finalLapTextTimer[4] CTR_PSX_MATCH_SECTION(".data");
-extern s16 TurboDisplayPos_Only1P CTR_PSX_MATCH_SECTION(".data");
-extern s16 numPlayersFinishedRace CTR_PSX_MATCH_SECTION(".data");
+extern s16 TurboDisplayPos_Only1P;
+extern s16 numPlayersFinishedRace;
 extern s32 vsyncTillFlip;
 extern char s_PrimMem[];
 extern char s_OTMem[];
@@ -143,12 +143,12 @@ extern void *MainDrawCb_DrawSyncPtr;
 extern void *ptrVlcTable;
 extern s32 bool_IsLoaded_VlcTable;
 extern s32 mainGameState;
-extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".data");
+extern LoadStage g_loadingStage;
 extern u32 g_loadingLevIdToLoad;
-extern u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
-extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
-extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".data");
-extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingAddBitsConfig0;
+extern u32 g_loadingRemBitsConfig0;
+extern u32 g_loadingAddBitsConfig8;
+extern u32 g_loadingRemBitsConfig8;
 extern s32 numLngStrings CTR_PSX_MATCH_SECTION(".data");
 extern char s_credit9[];
 extern char s_credit8[];
@@ -205,11 +205,11 @@ extern struct Level *ptrLevelFile;
 extern void *PatchMem_Ptr;
 extern s32 PatchMem_Size;
 extern s32 g_loadBookmarkID;
-extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".data");
+extern struct BigHeader *ptrBigfileCdPos_2;
 extern char queueReady;
 extern char queueRetry;
 extern s16 g_loadQueueLength;
-extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".data");
+extern s32 load_inProgress;
 extern s32 frameFinishedVRAM;
 extern char s_FILE[];
 extern u8 levBigLodIndex[8] CTR_PSX_MATCH_SECTION(".data");
@@ -221,7 +221,7 @@ extern char s_screen[];
 extern char s_garage[];
 extern char s_hub[];
 extern char s_credit[];
-extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".data");
+extern struct Model *modelMaskHints3D;
 extern s32 langBufferSize;
 extern char s_camera[];
 extern char s_DCH[];

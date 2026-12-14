@@ -1,4 +1,5 @@
 #include <common.h>
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".data");
 
 char s_screen18[0xC] = "screen18";
 char s_credit20[0xC] = "credit20";
@@ -689,10 +690,6 @@ char s_island1[8] = "island1";
 char s_desert2[8] = "desert2";
 char s_proto9[8] = "proto9";
 char s_proto8[8] = "proto8";
-// NOTE(aalhendi): Sibling LOAD units address bigfile and loading state via $gp in retail.
-extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata");
-extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");
-extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".sdata");
 
 // NOTE(aalhendi): packID is the other hub's pack, as returned by
 // LOAD_GetAdvPackIndex(). The current hub uses 3 - that index.
