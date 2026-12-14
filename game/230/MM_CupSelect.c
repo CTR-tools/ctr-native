@@ -61,7 +61,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 		if (MM_CUP_TRANSITION_FRAME != 0)
 		{
-			MM_CUP_TRANSITION_FRAME--;
+			MM_CUP_TRANSITION_FRAME = MM_MenuAnimation_CountDown(MM_CUP_TRANSITION_FRAME);
 			break;
 		}
 
@@ -80,7 +80,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 		MM_TransitionInOut(MM_CUP_TRANSITIONS, MM_CUP_TRANSITION_FRAME, MM_CUP_SELECT_LERP_FRAMES);
 
 		// increase frame count
-		MM_CUP_TRANSITION_FRAME++;
+		MM_CUP_TRANSITION_FRAME = MM_MenuAnimation_CountUp(MM_CUP_TRANSITION_FRAME, MM_CUP_SELECT_TRANSITION_OUT_DONE_FRAME);
 
 		// if more than 12 frames pass
 		if (MM_CUP_TRANSITION_FRAME > MM_CUP_SELECT_TRANSITION_OUT_DONE_FRAME)

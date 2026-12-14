@@ -34,6 +34,45 @@ static struct RectMenu s_expandedArcadeMenu = {
 #include "MM_NewLoad.c"
 #include "chaos/MM_ChaosSession.c"
 
+enum
+{
+	MM_MENU_ANIMATION_FAST_FRAMES_PER_UPDATE = 2,
+	MM_MENU_ANIMATION_EXTRA_FAST_FRAMES_PER_UPDATE = 4,
+};
+
+// Transition frames advanced per update; 0 when menu transitions are instant.
+static s32 MM_MenuAnimation_FramesPerUpdate(void)
+{
+	switch (g_config.menuAnimationSpeed)
+	{
+	case MENU_ANIMATION_SPEED_FAST:
+		return MM_MENU_ANIMATION_FAST_FRAMES_PER_UPDATE;
+	case MENU_ANIMATION_SPEED_EXTRA_FAST:
+		return MM_MENU_ANIMATION_EXTRA_FAST_FRAMES_PER_UPDATE;
+	case MENU_ANIMATION_SPEED_INSTANT:
+		return 0;
+	default:
+		return 1;
+	}
+}
+
+// Advances an entering transition toward its resting frame 0.
+s32 MM_MenuAnimation_CountDown(s32 frame)
+{
+	s32 framesPerUpdate = MM_MenuAnimation_FramesPerUpdate();
+	if (framesPerUpdate == 0 || frame <= framesPerUpdate) { return 0; }
+	return frame - framesPerUpdate;
+}
+
+// Advances an exiting transition toward doneFrame + 1, the first frame past its end.
+s32 MM_MenuAnimation_CountUp(s32 frame, s32 doneFrame)
+{
+	s32 framesPerUpdate = MM_MenuAnimation_FramesPerUpdate();
+	s32 endFrame = doneFrame + 1;
+	if (framesPerUpdate == 0 || frame + framesPerUpdate > endFrame) { return endFrame; }
+	return frame + framesPerUpdate;
+}
+
 s32 MM_TransitionInOut(struct TransitionMeta *meta, s32 framesPassed, s32 numFrames)
 {
 	s16 negativeTransitionState;
@@ -54,7 +93,9 @@ s32 MM_TransitionInOut(struct TransitionMeta *meta, s32 framesPassed, s32 numFra
 	{
 		framesLeft = (s16)transitionFrame - start;
 
-		if ((framesLeft == MM_TRANSITION_SWISH_FRAME) && (transitionIndex == 0))
+		// Frames can advance several at a time, so the swoosh fires once as the swoosh frame is crossed.
+		if ((transitionIndex == 0) && (framesLeft >= MM_TRANSITION_SWISH_FRAME) &&
+		    (framesLeft < MM_TRANSITION_SWISH_FRAME + MM_MenuAnimation_FramesPerUpdate()))
 		{
 			// Play "swoosh" sound for menu transition
 			OtherFX_Play(HOWL_SFX_SWISH, 0);

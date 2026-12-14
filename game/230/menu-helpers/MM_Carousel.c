@@ -38,7 +38,8 @@ bool MM_Carousel_Update(struct MM_Carousel *carousel, const struct MM_CarouselSo
 	if (source == NULL || source->count <= 0 || carousel->selected < 0 || carousel->selected >= source->count) { return false; }
 	if (carousel->changeFrames > 0)
 	{
-		if (--carousel->changeFrames == 0)
+		carousel->changeFrames = MM_MenuAnimation_CountDown(carousel->changeFrames);
+		if (carousel->changeFrames == 0)
 		{
 			carousel->selected = carousel->next;
 			carousel->scrollStart = frame;

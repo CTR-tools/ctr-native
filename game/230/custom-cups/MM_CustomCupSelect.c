@@ -85,10 +85,11 @@ static bool MM_CustomCupSelect_StepTransition(struct TransitionMeta *transitions
 	if (entering)
 	{
 		if (*frame == 0) { return true; }
-		(*frame)--;
+		*frame = MM_MenuAnimation_CountDown(*frame);
 		return false;
 	}
-	return ++*frame > CUSTOM_CUP_SELECT_TRANSITION_FRAMES;
+	*frame = MM_MenuAnimation_CountUp(*frame, CUSTOM_CUP_SELECT_TRANSITION_FRAMES);
+	return *frame > CUSTOM_CUP_SELECT_TRANSITION_FRAMES;
 }
 
 static const char *MM_CustomCupSelect_Label(void *context, int index, char *buffer, size_t capacity)
