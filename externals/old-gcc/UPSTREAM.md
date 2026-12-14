@@ -754,3 +754,25 @@ or all possible grouped/reload graphs.
 `tests/check_global_register_hint.sh` checks actual allocation dumps, ordinary
 OFF output identity, nested/inline owners, legality fallback and rejected forms.
 It accepts an optional old compiler prefix for a cross-compiler OFF comparison.
+
+## Standard `-fdata-sections` support
+
+`generic-data-sections-2.8.1.patch` backports `-fdata-sections` (default OFF,
+with `-fno-data-sections` last-wins precedence) so `VAR_DECL` definitions without
+an explicit section attribute are placed in per-symbol ELF sections
+(`.data.<sym>`, `.rodata.<sym>`, `.bss.<sym>`, `.sdata.<sym>`, `.sbss.<sym>`)
+matching `mips_select_section` and MIPS `-G` small-data thresholds. Function-local
+statics use their private assembler label, initialized aggregates (`error_mark_node`
+incremental initializers) stay in data/rodata/sdata, explicit section attributes
+are preserved, public uninitialized globals retain `.comm` under default `-fcommon`
+and emit `.bss.<sym>`/`.sbss.<sym>` under `-fno-common`, and `-ffunction-sections`
+retains its existing `.%s` naming.
+
+The patch follows `generic-global-register-hint-2.8.1.patch`. Its SHA-256 is
+`dc77d7ac0079bbd809244e67b16f7c810506a58153b8eeed524de075a29ef550`, and the
+rebuilt statically linked Linux i386 `cc1` SHA-256 is
+`d6264f258526bcb129afe0ef63882506600da852987f77eb8be606070b9810fc` (the four
+companion binaries are unchanged). `tests/check_data_sections.sh` verifies
+default-OFF cross-compiler identity, flag precedence, `-G0`/`-G8` section
+classification, `-fcommon`/`-fno-common`, function-local statics, aggregates,
+and explicit section preservation.

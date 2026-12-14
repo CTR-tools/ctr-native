@@ -1,0 +1,199 @@
+--- a/flags.h
++++ b/flags.h
+@@ -367,6 +367,11 @@
+ 
+ extern int flag_function_sections;
+ 
++/* Nonzero means place each data item into its own section on those platforms
++   which support arbitrary section names and unlimited numbers of sections.  */
++
++extern int flag_data_sections;
++
+ /* -fverbose-asm causes extra commentary information to be produced in
+    the generated assembly code (to make it more readable).  This option
+    is generally only of use to those who actually need to read the
+--- a/toplev.c
++++ b/toplev.c
+@@ -491,6 +491,11 @@
+ 
+ int flag_function_sections = 0;
+ 
++/* Nonzero means place each data item into its own section on those platforms
++   which support arbitrary section names and unlimited numbers of sections.  */
++
++int flag_data_sections = 0;
++
+ /* Nonzero to inhibit use of define_optimization peephole opts.  */
+ 
+ int flag_no_peephole = 0;
+@@ -718,6 +723,7 @@
+   {"common", &flag_no_common, 0},
+   {"inhibit-size-directive", &flag_inhibit_size_directive, 1},
+   {"function-sections", &flag_function_sections, 1},
++  {"data-sections", &flag_data_sections, 1},
+   {"verbose-asm", &flag_verbose_asm, 1},
+   {"gnu-linker", &flag_gnu_linker, 1},
+   {"pack-struct", &flag_pack_struct, 1},
+@@ -2436,6 +2442,11 @@
+       warning ("-ffunction-sections not supported for this target.");
+       flag_function_sections = 0;
+     }
++  if (flag_data_sections)
++    {
++      warning ("-fdata-sections not supported for this target.");
++      flag_data_sections = 0;
++    }
+ #endif
+ 
+   if (flag_function_sections
+--- a/varasm.c
++++ b/varasm.c
+@@ -302,15 +302,30 @@
+ #define UNIQUE_SECTION(DECL,RELOC)				\
+ do {								\
+   int len;							\
+-  char *name, *string;						\
++  char *name, *string, *prefix;					\
+ 								\
+-  name = IDENTIFIER_POINTER (DECL_ASSEMBLER_NAME (DECL));	\
++  if (TREE_CODE (DECL) == VAR_DECL				\
++      && DECL_RTL (DECL) != 0					\
++      && GET_CODE (DECL_RTL (DECL)) == MEM			\
++      && GET_CODE (XEXP (DECL_RTL (DECL), 0)) == SYMBOL_REF)	\
++    name = XSTR (XEXP (DECL_RTL (DECL), 0), 0);			\
++  else								\
++    name = IDENTIFIER_POINTER (DECL_ASSEMBLER_NAME (DECL));	\
+   /* Strip off any encoding in name.  */			\
+   STRIP_NAME_ENCODING (name, name);				\
+ 								\
+-  len = strlen (name) + 1;					\
++  if (TREE_CODE (DECL) == FUNCTION_DECL)			\
++    prefix = ".";						\
++  else if (DECL_INITIAL (DECL) == 0)				\
++    prefix = ".bss.";						\
++  else if (DECL_READONLY_SECTION (DECL, RELOC))			\
++    prefix = ".rodata.";					\
++  else								\
++    prefix = ".data.";						\
++								\
++  len = strlen (name) + strlen (prefix);			\
+   string = alloca (len + 1);					\
+-  sprintf (string, ".%s", name);				\
++  sprintf (string, "%s%s", prefix, name);			\
+ 								\
+   DECL_SECTION_NAME (DECL) = build_string (len, string);	\
+ } while (0)
+@@ -1370,6 +1385,8 @@
+ #if ! defined (ASM_OUTPUT_BSS) && ! defined (ASM_OUTPUT_ALIGNED_BSS)
+       && DECL_COMMON (decl)
+ #endif
++      && ! (flag_data_sections
++            && (! TREE_PUBLIC (decl) || ! DECL_COMMON (decl)))
+       && ! dont_output_data)
+     {
+       int size = TREE_INT_CST_LOW (size_tree);
+@@ -1524,7 +1541,9 @@
+     reloc = output_addressed_constants (DECL_INITIAL (decl));
+ 
+ #ifdef ASM_OUTPUT_SECTION_NAME
+-  if (UNIQUE_SECTION_P (decl))
++  if ((flag_data_sections
++       && DECL_SECTION_NAME (decl) == NULL_TREE)
++      || UNIQUE_SECTION_P (decl))
+     UNIQUE_SECTION (decl, reloc);
+ #endif
+ 
+--- a/config/mips/mips.h
++++ b/config/mips/mips.h
+@@ -162,6 +162,7 @@
+ extern char *mips_prologue_static_alias_string;
+ extern int mips_prologue_static_alias;
+ extern void mips_record_static_extent ();
++extern void mips_unique_section ();
+ extern void mips_record_reload_spill ();
+ #define RECORD_RELOAD_PRIVATE_SPILL(X) mips_record_reload_spill (X)
+ extern int mips_prologue_static_read_disjoint_p ();
+@@ -4222,6 +4223,8 @@
+ 
+ #define SELECT_SECTION(DECL, RELOC)	mips_select_section (DECL, RELOC)
+ 
++#define UNIQUE_SECTION(DECL, RELOC)	mips_unique_section (DECL, RELOC)
++
+ 
+ /* Store in OUTPUT a string (made with alloca) containing
+    an assembler-name for a local static variable named NAME.
+--- a/config/mips/mips.c
++++ b/config/mips/mips.c
+@@ -9400,6 +9400,72 @@
+ 	data_section ();
+     }
+ }
++
++/* Choose a unique section name for DECL when -ffunction-sections or
++   -fdata-sections is active.  */
++
++void
++mips_unique_section (decl, reloc)
++     tree decl;
++     int reloc;
++{
++  int len;
++  char *name;
++  char *string;
++  char *prefix;
++
++  if (TREE_CODE (decl) == VAR_DECL
++      && DECL_RTL (decl) != 0
++      && GET_CODE (DECL_RTL (decl)) == MEM
++      && GET_CODE (XEXP (DECL_RTL (decl), 0)) == SYMBOL_REF)
++    name = XSTR (XEXP (DECL_RTL (decl), 0), 0);
++  else
++    name = IDENTIFIER_POINTER (DECL_ASSEMBLER_NAME (decl));
++
++  if (name[0] == '*')
++    name++;
++
++  if (TREE_CODE (decl) == FUNCTION_DECL)
++    prefix = ".";
++  else
++    {
++      int size = int_size_in_bytes (TREE_TYPE (decl));
++      int small = (size > 0 && size <= mips_section_threshold);
++      int readonly = (TREE_CODE (decl) == VAR_DECL
++		      && TREE_READONLY (decl) && !TREE_SIDE_EFFECTS (decl)
++		      && DECL_INITIAL (decl)
++		      && (DECL_INITIAL (decl) == error_mark_node
++			  || TREE_CONSTANT (DECL_INITIAL (decl)))
++		      && ! (flag_pic && reloc));
++
++      if (DECL_INITIAL (decl) == 0)
++	prefix = small ? ".sbss." : ".bss.";
++      else if (TARGET_EMBEDDED_DATA)
++	{
++	  if (readonly)
++	    prefix = ".rodata.";
++	  else if (small)
++	    prefix = ".sdata.";
++	  else
++	    prefix = ".data.";
++	}
++      else
++	{
++	  if (small)
++	    prefix = ".sdata.";
++	  else if (readonly)
++	    prefix = ".rodata.";
++	  else
++	    prefix = ".data.";
++	}
++    }
++
++  len = strlen (name) + strlen (prefix);
++  string = (char *) alloca (len + 1);
++  sprintf (string, "%s%s", prefix, name);
++
++  DECL_SECTION_NAME (decl) = build_string (len, string);
++}
+ 
+ #ifdef MIPS_ABI_DEFAULT
+ /* Support functions for the 64 bit ABI.  */

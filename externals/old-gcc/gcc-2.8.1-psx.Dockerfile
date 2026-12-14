@@ -62,6 +62,9 @@ RUN chmod u+w c-common.c function.c reload1.c rtl.h Makefile.in && patch --batch
 RUN echo 'cf385b414f34db40396f8025c9132156616a5a2f2731bb1faa536b614ac5bd47  ../patches/generic-global-register-hint-2.8.1.patch' | sha256sum -c -
 RUN chmod u+w c-common.c local-alloc.c global.c Makefile.in && patch --batch --forward --fuzz=0 --no-backup-if-mismatch -u -p1 < ../patches/generic-global-register-hint-2.8.1.patch
 
+RUN echo 'dc77d7ac0079bbd809244e67b16f7c810506a58153b8eeed524de075a29ef550  ../patches/generic-data-sections-2.8.1.patch' | sha256sum -c -
+RUN chmod u+w flags.h toplev.c varasm.c config/mips/mips.h config/mips/mips.c && patch --batch --forward --fuzz=0 --no-backup-if-mismatch -u -p1 < ../patches/generic-data-sections-2.8.1.patch
+
 RUN ./configure \
     --target=mips-sony-psx \
     --prefix=/opt/cross \
@@ -77,7 +80,7 @@ RUN touch insn-config.h
 
 RUN make --jobs=2 cc1 CFLAGS="-std=gnu89 -m32 -static"
 
-COPY prebuilt/linux-i386/2.8.1/gcc prebuilt/linux-i386/2.8.1/cpp /work/gcc-${VERSION}/
+COPY prebuilt/linux-i386/2.8.1/gcc prebuilt/linux-i386/2.8.1/g++ prebuilt/linux-i386/2.8.1/cpp prebuilt/linux-i386/2.8.1/cc1plus /work/gcc-${VERSION}/
 COPY tests /work/tests
 RUN ./cc1 -quiet -O2 /work/tests/little_endian.c && grep -E 'lbu\s\$2,0\(\$4\)' /work/tests/little_endian.s
 RUN ./cc1 -quiet -O2 /work/tests/section_attribute.c
@@ -104,6 +107,7 @@ RUN sh /work/tests/check_private_frame_sw_jump.sh /work/gcc-${VERSION}/gcc /work
 RUN sh /work/tests/check_delay_slot_target_first.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 RUN sh /work/tests/check_continuation_constants.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 RUN sh /work/tests/check_spill_home.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
+RUN sh /work/tests/check_data_sections.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 
 FROM scratch AS export
 COPY prebuilt/linux-i386/2.8.1/ /
