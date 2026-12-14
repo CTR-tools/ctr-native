@@ -1,4 +1,6 @@
 #include <common.h>
+#include <platform.h>
+#include <platform/native_audio.h>
 #if defined(CTR_INTERNAL)
 #include <platform/native_replay_scheduler.h>
 #endif
@@ -7,16 +9,11 @@ enum
 {
 	// Far above the steps and files of one level, so only a stalled step reaches it.
 	LOAD_MAX_STEPS_PER_FRAME = 128,
-	// The graphics driver finishes its setup over the first frames it presents,
-	// with a stall that the black screen of the boot load hides.
-	LOAD_DRIVER_WARMUP_FRAMES = 4,
 };
 
-static int s_warmupFrames;
-
-// Retail takes one step a frame, which is mostly waiting on a host. Only a fade
-// leaves a still screen, where running steps back to back cuts no animation short.
-static bool LOAD_MayContinueInFrame(const struct GameTracker *gGT)
+// Only a fade leaves a still screen, where loading can hurry without cutting an
+// animation short.
+static bool LOAD_IsHurried(const struct GameTracker *gGT)
 {
 #if defined(CTR_INTERNAL)
 	// Replays count loading frames.
@@ -25,21 +22,28 @@ static bool LOAD_MayContinueInFrame(const struct GameTracker *gGT)
 		return false;
 	}
 #endif
-	// XA fades and starts advance with real frames, and the intro holds its
-	// copyright screen for the length of the load.
-	if (g_config.loadingScreen != LOADING_SCREEN_FADE || gGT->levelID == NAUGHTY_DOG_CRATE || sdata->XA_State != XA_IDLE)
-	{
-		return false;
-	}
-	if (s_warmupFrames < LOAD_DRIVER_WARMUP_FRAMES)
-	{
-		s_warmupFrames++;
-		return false;
-	}
-	return true;
+	// The intro holds its copyright screen and music for the length of the load.
+	return g_config.loadingScreen == LOADING_SCREEN_FADE && gGT->levelID != NAUGHTY_DOG_CRATE;
 }
 
-void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile)
+// New sound banks overwrite samples that are read live, so a hurried load that
+// replaces them, too quick for the retail fades, is silent.
+void LOAD_UpdateSoundFade(const struct GameTracker *gGT)
+{
+	const bool loading = sdata->Loading.stage == LOAD_REQUESTED || sdata->Loading.stage >= LOAD_TEN_STAGES_0;
+	NativeAudio_SetSpuFadedOut(loading && LOAD_IsHurried(gGT) && !LOAD_KeepsSoundBanks(gGT->levelID));
+}
+
+// Retail takes one step a frame, which is mostly waiting on a host.
+static bool LOAD_MayContinueInFrame(const struct GameTracker *gGT)
+{
+	// XA fades and starts advance with real frames, and the sounds need theirs
+	// to fade out. At boot those frames also hide the stall the graphics driver
+	// has after its first presents.
+	return LOAD_IsHurried(gGT) && sdata->XA_State == XA_IDLE && (LOAD_KeepsSoundBanks(gGT->levelID) || NativeAudio_IsSpuSilent());
+}
+
+static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 {
 	for (int step = 0; step < LOAD_MAX_STEPS_PER_FRAME; step++)
 	{
@@ -58,4 +62,18 @@ void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 			return;
 		}
 	}
+}
+
+void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile)
+{
+	LOAD_RunStages(gGT, bigfile);
+	if (!LOAD_IsHurried(gGT))
+	{
+		return;
+	}
+
+	// The sounds of the new level start right after this, so they must play
+	// from here on: audible, and without the VBlanks owed by the stages run.
+	LOAD_UpdateSoundFade(gGT);
+	Platform_RebaseVBlanks();
 }

@@ -42,6 +42,9 @@ void NativeAudio_ClearOutputQueue(void);
 void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA);
 // Muted sounds keep playing silently, unlike paused ones.
 void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA);
+// Fades out the SPU sounds, not XA, and ends their voices once silent.
+void NativeAudio_SetSpuFadedOut(b32 fadedOut);
+b32 NativeAudio_IsSpuSilent(void);
 void NativeAudio_Shutdown(void);
 #ifdef CTR_INTERNAL
 void NativeAudio_GetOutputStats(int *underrunFrames, int *overflowFrames, int *queuedFrames);

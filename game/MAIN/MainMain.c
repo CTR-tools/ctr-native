@@ -160,6 +160,8 @@ u32 CTR_Main(void)
 		// Makes up all normal interaction with the game
 		case 3:
 
+			LOAD_UpdateSoundFade(gGT);
+
 			// if loading, or gameplay interrupted
 			if (sdata->Loading.stage != LOAD_IDLE)
 			{

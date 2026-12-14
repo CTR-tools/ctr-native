@@ -141,6 +141,12 @@ static void LOAD_PodiumCustomModels(const struct GameTracker *gGT, int variant, 
 	}
 }
 
+// A preview capture is never heard, so it keeps the boot banks too.
+bool LOAD_KeepsSoundBanks(int levelID)
+{
+	return levelID == ADVENTURE_GARAGE || levelID == NAUGHTY_DOG_CRATE || NativeTrackPreview_CaptureDirectory() != NULL;
+}
+
 int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *bigfile)
 {
 	int levelID;
@@ -155,9 +161,8 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 	levelID = gGT->levelID;
 
-	// Used in stage 0, 4, 5, 6. A preview capture is never heard, so it keeps the boot banks too.
-	b32 boolPlayMusicDuringLoading =
-	    (levelID == ADVENTURE_GARAGE) || (levelID == NAUGHTY_DOG_CRATE) || NativeTrackPreview_CaptureDirectory() != NULL;
+	// Used in stage 0, 4, 5, 6.
+	const bool boolPlayMusicDuringLoading = LOAD_KeepsSoundBanks(levelID);
 
 	switch (loadingStage)
 	{

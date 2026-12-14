@@ -17,6 +17,8 @@
 #define NATIVE_AUDIO_SAMPLE_RATE             44100
 #define NATIVE_AUDIO_CHANNELS                2
 #define NATIVE_AUDIO_SPU_VOICE_COUNT         24
+// As long as the fade of the loading screen, at 44.1 kHz.
+#define NATIVE_AUDIO_SPU_FADE_FRAMES         4410
 #define NATIVE_AUDIO_SPU_MEMSIZE             CTR_SPU_BYTES
 // streaming ADPCM decode like the real SPU: 16-byte blocks decoded on the fly
 // per voice, reading SPU RAM live (psx-spx "SPU ADPCM Samples/Pitch") -penta3
@@ -280,6 +282,8 @@ struct NativeAudioState
 	b32 pauseXA;
 	u32 mutedVoices;
 	b32 muteXA;
+	b32 fadeOutSpu;
+	s32 spuFadeFrames;
 	b32 reverbEnabled;
 	b32 cdMixEnabled;
 	b32 cdReverbEnabled;
@@ -2745,6 +2749,27 @@ void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA)
 	NativeAudio_UnlockOutput();
 }
 
+void NativeAudio_SetSpuFadedOut(b32 fadedOut)
+{
+	NativeAudio_LockOutput();
+	s_audio.fadeOutSpu = fadedOut;
+	if (!fadedOut)
+	{
+		// Every voice ended at silence, so only new sounds are left to play.
+		s_audio.spuFadeFrames = 0;
+	}
+	NativeAudio_UnlockOutput();
+}
+
+b32 NativeAudio_IsSpuSilent(void)
+{
+	NativeAudio_LockOutput();
+	// Nothing is heard without a device, so there is no fade to wait for.
+	const b32 silent = !s_audio.init || s_audio.spuFadeFrames == NATIVE_AUDIO_SPU_FADE_FRAMES;
+	NativeAudio_UnlockOutput();
+	return silent;
+}
+
 internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 {
 	int mixLeft = 0;
@@ -2784,6 +2809,12 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 		}
 	}
 
+	if (s_audio.fadeOutSpu && s_audio.spuFadeFrames < NATIVE_AUDIO_SPU_FADE_FRAMES)
+	{
+		s_audio.spuFadeFrames++;
+	}
+	const int spuLevel = NATIVE_AUDIO_SPU_FADE_FRAMES - s_audio.spuFadeFrames;
+
 	if (!s_audio.muted)
 	{
 		for (i = 0; i < NATIVE_AUDIO_SPU_VOICE_COUNT; i++)
@@ -2802,8 +2833,17 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 				continue;
 			}
 
+			// Sounds do not come back after the fade, and their samples are
+			// about to be replaced.
+			if (spuLevel == 0)
+			{
+				NativeAudio_AdsrForceOff(voice);
+				continue;
+			}
+
 			int sample = NativeAudio_InterpolateVoiceSample(voice);
 			sample = NativeAudio_ApplyAdsrEnvelope(sample, voice->adsrLevel);
+			sample = sample * spuLevel / NATIVE_AUDIO_SPU_FADE_FRAMES;
 			if ((s_audio.mutedVoices & (1u << i)) != 0)
 			{
 				sample = 0;

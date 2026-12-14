@@ -412,6 +412,8 @@ int LOAD_LangFile(int bigfilePtr, int lang);
 void LOAD_NextQueuedFile(void);
 void LOAD_FinishVramUploadNow(void);
 void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile);
+void LOAD_UpdateSoundFade(const struct GameTracker *gGT);
+bool LOAD_KeepsSoundBanks(int levelID);
 
 void MainDB_OTMem(struct OTMem *otMem, u32 size);
 void MainDB_PrimMem(struct PrimMem *primMem, u32 size);
