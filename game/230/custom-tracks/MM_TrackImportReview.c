@@ -77,24 +77,9 @@ static void MM_TrackImport_PreviewMusic(void)
 
 static void TrackImportPreviews_Open(void);
 
-static struct NativeTrackRegistry *TrackImportReview_Prepare(const char *directory)
-{
-	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(directory, NULL);
-	bool changed = false;
-	for (int i = 0; i < (int)NativeTrackRegistry_Count(registry); i++)
-	{
-		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + i);
-		changed = NativeTrackMinimap_Prepare(track, VehPhysForce_IsSlowTerrainType) || changed;
-	}
-	if (!changed) { return registry; }
-	NativeTrackRegistry_Destroy(registry);
-	return NativeTrackLibrary_Scan(directory, NULL);
-}
-
 static int TrackImportReview_Open(void)
 {
-	const char *directory = NativeContentImport_ReviewDirectory();
-	s_trackReviewRegistry = directory != NULL ? TrackImportReview_Prepare(directory) : NULL;
+	s_trackReviewRegistry = NativeContentImport_TakeRegistry();
 	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
 	s_trackReviewIndex = s_trackReviewEditing = 0;
 	TrackImportPreviews_Open();

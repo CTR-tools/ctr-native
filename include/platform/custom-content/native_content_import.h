@@ -4,6 +4,7 @@
 #include <text/namespace_Lng.h>
 #include <platform/adventure-rules/native_adventure_details.h>
 #include <platform/custom-characters/native_character_import.h>
+#include <platform/custom-tracks/native_track_minimap.h>
 
 enum NativeContentImportStage
 {
@@ -68,10 +69,12 @@ int NativeContentImport_SetCharacterVoices(size_t index, int source, bool muteMi
 
 /* One local import job at a time. All returned text remains owned by the job. */
 int NativeContentImport_Start(const char *assets, const char *patch, NativeCharacterRetailLookup retail);
-/* Review jobs keep their validated candidates private until Commit or Discard. */
-int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail);
+/* Review jobs keep their validated candidates private until Commit or Discard. The tracks get
+   their minimaps, for which the game tells the slow terrain. */
+int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail,
+                                    NativeTrackMinimapSlowTerrain isSlow);
 /* Folder imports use the same temporary review and publication transaction. */
-enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source);
+enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source, NativeTrackMinimapSlowTerrain isSlow);
 enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail);
 /* The track search error of a review that kept only its characters, or OK. */
 enum ExpandedLngString NativeContentImport_TrackError(void);
@@ -86,7 +89,7 @@ int NativeContentImport_ReviewIncluded(const char *identity);
 int NativeContentImport_ReviewSetIncluded(const char *identity, int included);
 enum ExpandedLngString NativeContentImport_ReviewCommit(void);
 int NativeContentImport_ReviewCommitStart(void);
-/* Transfers a completed background scan to the caller. */
+/* Transfers a completed background scan to the caller: the tracks to review, or the library after installing. */
 struct NativeTrackRegistry *NativeContentImport_TakeRegistry(void);
 int NativeContentImport_ReviewDiscard(void);
 int NativeContentImport_ReviewDiscardStart(void);

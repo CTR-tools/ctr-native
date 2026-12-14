@@ -143,7 +143,8 @@ void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *)) { (v
 size_t NativeCharacterLibrary_Count(void) { return 0; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index) { (void)index; return NULL; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity) { (void)identity; return NULL; }
-void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry) { (void)entry; }
+static int s_portraits;
+void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry) { (void)entry; s_portraits++; }
 void LOAD_RefreshCharacterIcons(void) {}
 static int s_modelChanges;
 int NativeContentImport_SetCharacterAnimation(size_t index, int animation, int source) { (void)index; (void)animation; (void)source; return 1; }
@@ -236,13 +237,7 @@ int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const cha
 	s_previewImports += track != NULL && strcmp(source, "C:/source") == 0;
 	return s_previewImportResult;
 }
-static int s_minimapGenerations, s_minimapPrepared, s_minimapChoice = -1;
-bool NativeTrackMinimap_Prepare(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
-{
-	(void)track; (void)isSlow;
-	s_minimapPrepared++;
-	return false;
-}
+static int s_minimapGenerations, s_minimapChoice = -1;
 void MM_TrackMinimap_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; }
 void MM_TrackMinimap_DrawWindow(const RECT *window) { (void)window; }
 bool VehPhysForce_IsSlowTerrainType(u32 terrainType) { (void)terrainType; return false; }
@@ -270,7 +265,7 @@ void MM_TrackPreview_DrawWindow(const RECT *window)
 	(void)window;
 }
 const char *NativeAssets_GetAssetDir(void) { return "C:/assets"; }
-enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
+enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source, NativeTrackMinimapSlowTerrain isSlow) { (void)assets; (void)source; (void)isSlow; s_prepared++; return s_prepareError; }
 static int s_preparedCharacters;
 static enum ExpandedLngString s_trackError = LNG_RESULT_OK;
 enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
@@ -278,9 +273,10 @@ enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *as
 	(void)assets; (void)source; (void)retail; s_preparedCharacters++; return s_prepareError;
 }
 enum ExpandedLngString NativeContentImport_TrackError(void) { return s_trackError; }
-int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
+int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail,
+                                    NativeTrackMinimapSlowTerrain isSlow)
 {
-	(void)assets; (void)patch; (void)retail; s_patchResult = 0; return 1;
+	(void)isSlow; (void)assets; (void)patch; (void)retail; s_patchResult = 0; return 1;
 }
 int NativeContentImport_Poll(void) { return s_patchResult; }
 static enum ExpandedLngString s_patchMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
@@ -296,7 +292,7 @@ void NativeContentImport_Shutdown(void) { s_cancel++; }
 const char *NativeContentImport_ReviewDirectory(void) { return "C:/staged"; }
 enum ExpandedLngString NativeContentImport_ReviewCommit(void) { s_commits++; return LNG_RESULT_OK; }
 int NativeContentImport_ReviewCommitStart(void) { s_commits++; s_patchResult = 0; return 1; }
-struct NativeTrackRegistry *NativeContentImport_TakeRegistry(void) { return NativeTrackRegistry_Create(); }
+struct NativeTrackRegistry *NativeContentImport_TakeRegistry(void) { return NativeTrackLibrary_Scan("", NULL); }
 void NativeTrackLibrary_Replace(struct NativeTrackRegistry *registry) { s_refresh++; NativeTrackRegistry_Destroy(registry); }
 int NativeContentImport_ReviewDiscard(void) { s_discards++; return 1; }
 int NativeContentImport_ReviewDiscardStart(void) { s_discards++; s_patchResult = 0; return 1; }
@@ -791,7 +787,6 @@ int main(void)
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
-	CTR_TEST_CHECK(s_minimapPrepared > 0, "reviewed tracks get their minimaps on opening");
 	s_trackReviewRow = TRACK_REVIEW_MINIMAP;
 	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);
@@ -995,7 +990,9 @@ int main(void)
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && !MM_TrackImport_GetReview(&view) && !MM_ContentImport_GetCharacterReview(&characterView),
 	               "an import opens on the summary");
 	int commitsBefore = s_commits;
+	s_portraits = 0;
 	PressReviewRow(CONTENT_REVIEW_CHARACTERS);
+	CTR_TEST_CHECK(s_portraits == 1, "a portrait is read when its character is shown");
 	CTR_TEST_CHECK(s_commits == commitsBefore && MM_ContentImport_GetCharacterReview(&characterView) && !MM_TrackImport_GetReview(&view),
 	               "any review can be opened first");
 	CTR_TEST_CHECK(characterView.row == CHARACTER_MENU_SELECTOR && characterView.index == 0 && characterView.count == 1,

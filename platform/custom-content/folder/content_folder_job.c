@@ -38,12 +38,12 @@ static enum ExpandedLngString ContentImport_FinishFolder(struct ContentImportJob
 		job->work[0] = '\0';
 		return error;
 	}
-	ContentImport_ExcludeInstalled(job);
+	ContentImport_PrepareReview(job);
 	job->reviewReady = 1;
 	return LNG_RESULT_OK;
 }
 
-enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source)
+enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source, NativeTrackMinimapSlowTerrain isSlow)
 {
 	struct ContentImportJob *job = &s_contentImportJob;
 	char trimmed[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
@@ -52,6 +52,7 @@ enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, con
 	if (error != LNG_RESULT_OK) { return error; }
 	error = ContentImport_Path(prepared, job->work, "prepared") ? NativeTrackImport_Directory(prepared, trimmed, name) : LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	job->resultCount = 1;
+	job->isSlow = isSlow;
 	return ContentImport_FinishFolder(job, error);
 }
 

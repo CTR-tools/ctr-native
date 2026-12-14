@@ -111,7 +111,8 @@ review (`game/230/custom-tracks/MM_TrackImportReview.c`), the character review
 (`game/230/custom-content/MM_AdventureImportReview.c`) each own their state,
 opening and cleanup; the controller owns the summary (`CONTENT_IMPORT_REVIEW`), which counts
 the included candidates, opens each review, confirms and cancels. The reviews only return to
-it and keep their state until the import ends. Inclusion is independent per candidate;
+it and keep their state until the import ends. The job generates the minimaps and scans the
+tracks before the review opens, which takes that scan instead of reading them again. Inclusion is independent per candidate;
 confirming requires at least one included candidate overall and publishes every library.
 Cancelling discards the whole job.
 

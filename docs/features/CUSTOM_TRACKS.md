@@ -160,7 +160,7 @@ game can also draw one from the track's geometry, in two styles:
   route, including branches.
 - **Simple:** the route alone.
 
-Opening an import review generates both styles for every track. A track with its
+An import generates both styles for every track. A track with its
 own minimap keeps showing it; a track without one starts with **Detailed**. Tracks
 installed without generated minimaps are left as they are.
 

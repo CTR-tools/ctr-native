@@ -15,15 +15,19 @@ static void CharacterImportReview_Prepare(void)
 	s_characterReviewPrepared = NativeContentImport_CharacterCount() != 0;
 	s_characterReviewIndex = 0;
 	CustomCharacter_PrepareLibrary();
-	for (size_t i = 0; i < NativeContentImport_CharacterCount(); i++)
-	{
-		LOAD_PrepareCharacterMetadataIcon(&NativeContentImport_Character(i)->metadata);
-	}
+}
+
+// Portraits are read as their characters are shown: all at once would stall the menu.
+static void CharacterImportReview_Show(int index)
+{
+	s_characterReviewIndex = index;
+	LOAD_PrepareCharacterMetadataIcon(&NativeContentImport_Character(index)->metadata);
 }
 
 // Comes back to the character shown last.
 static void CharacterImportReview_Enter(void)
 {
+	CharacterImportReview_Show(s_characterReviewIndex);
 	s_characterReviewRow = 0;
 	s_characterReviewScroll = (struct FullScreenMenu_Scroll){0};
 	s_contentImportState = CONTENT_IMPORT_CHARACTER_REVIEW;
@@ -196,7 +200,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	if (row == CHARACTER_MENU_SELECTOR && change)
 	{
 		int count = (int)NativeContentImport_CharacterCount();
-		s_characterReviewIndex = FullScreenMenu_CycleChoice(s_characterReviewIndex, count, direction);
+		CharacterImportReview_Show(FullScreenMenu_CycleChoice(s_characterReviewIndex, count, direction));
 	}
 	else if (row == CHARACTER_MENU_STATUS && change)
 	{

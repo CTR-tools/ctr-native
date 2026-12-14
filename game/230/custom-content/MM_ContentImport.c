@@ -348,7 +348,7 @@ static void MM_ContentImport_PrepareFolder(const char *path)
 {
 	enum ExpandedLngString error = s_contentImportFolder == CONTENT_IMPORT_FOLDER_CHARACTER ?
 	    NativeContentImport_PrepareCharacterFolder(NativeAssets_GetAssetDir(), path, CustomCharacter_ImportSource) :
-	    NativeContentImport_PrepareFolder(NativeAssets_GetAssetDir(), path);
+	    NativeContentImport_PrepareFolder(NativeAssets_GetAssetDir(), path, VehPhysForce_IsSlowTerrainType);
 	if (error == LNG_RESULT_OK) { MM_ContentImport_ReviewOpen(); }
 	else { s_contentImportMessage = error; s_contentImportState = CONTENT_IMPORT_RESULT; }
 }
@@ -410,7 +410,8 @@ int MM_ContentImport_Update(u32 buttons)
 		{
 			if (s_contentImportIsPatch)
 			{
-				if (NativeContentImport_StartReview(NativeAssets_GetAssetDir(), NativeFolderDialog_Path(), CustomCharacter_ImportSource))
+				if (NativeContentImport_StartReview(NativeAssets_GetAssetDir(), NativeFolderDialog_Path(), CustomCharacter_ImportSource,
+				                                    VehPhysForce_IsSlowTerrainType))
 				{
 					s_contentImportState = CONTENT_IMPORT_PATCHING;
 				}

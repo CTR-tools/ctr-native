@@ -12,6 +12,14 @@
 #include <platform/custom-content/native_content_import.c>
 #include <custom-characters/character_import_fixture.h>
 
+static int s_minimapsPrepared;
+bool NativeTrackMinimap_Prepare(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
+{
+	(void)track; (void)isSlow;
+	s_minimapsPrepared++;
+	return true;
+}
+
 
 static void PatchTest_Disc(const char *root)
 {
@@ -203,7 +211,7 @@ static void PatchTest_Review(const char *root, const char *source)
 	ContentImport_Path(assets, root, "folder-review-assets");
 	SDL_CreateDirectory(assets);
 	ContentImport_Path(library, assets, "tracks");
-	CTR_TEST_CHECK(NativeContentImport_PrepareFolder(assets, source) == LNG_RESULT_OK && NativeContentImport_ReviewDirectory() != NULL &&
+	CTR_TEST_CHECK(NativeContentImport_PrepareFolder(assets, source, NULL) == LNG_RESULT_OK && NativeContentImport_ReviewDirectory() != NULL &&
 	               !SDL_GetPathInfo(library, &info), "folder imports also prepare without publishing");
 	CTR_TEST_CHECK(NativeContentImport_ReviewDiscardStart(), "discarding a folder import starts background cleanup");
 	int discardResult;
@@ -211,7 +219,7 @@ static void PatchTest_Review(const char *root, const char *source)
 	CTR_TEST_CHECK(discardResult == 1 && NativeContentImport_ReviewDirectory() == NULL &&
 	               SDL_GetPathInfo(source, &info) && !SDL_GetPathInfo(library, &info),
 	               "background cleanup removes the review and preserves the user's source");
-	CTR_TEST_CHECK(NativeContentImport_PrepareFolder(assets, source) == LNG_RESULT_OK, "a discarded folder can be prepared again");
+	CTR_TEST_CHECK(NativeContentImport_PrepareFolder(assets, source, NULL) == LNG_RESULT_OK, "a discarded folder can be prepared again");
 	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(NativeContentImport_ReviewDirectory(), NULL);
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
 	CTR_TEST_CHECK(NativeTrackLibrary_SetMusic(track, -1, 1), "review saves music in the candidate manifest");
@@ -246,7 +254,7 @@ static void PatchTest_Review(const char *root, const char *source)
 	CTR_TEST_CHECK(result == 1 && installed != NULL && NativeTrackRegistry_Count(installed) == 1 &&
 	               SDL_GetPathInfo(library, &info), "background confirmation publishes and scans the folder import");
 	NativeTrackRegistry_Destroy(installed);
-	CTR_TEST_CHECK(NativeContentImport_PrepareFolder(assets, source) == LNG_RESULT_OK,
+	CTR_TEST_CHECK(NativeContentImport_PrepareFolder(assets, source, NULL) == LNG_RESULT_OK,
 	               "another folder import can be reviewed after installation");
 	CTR_TEST_CHECK(!NativeContentImport_ReviewIncluded(identity), "a track already installed starts out excluded");
 	CTR_TEST_CHECK(NativeContentImport_ReviewSetIncluded(identity, 1) && NativeContentImport_ReviewIncluded(identity), "but can still be included");
@@ -651,7 +659,10 @@ static void PatchTest_InstalledCopies(const char *root)
 	PatchTest_Identity(prepared, "New-space", same);
 	PatchTest_Identity(prepared, "Old-space", updated);
 	CTR_TEST_CHECK(same[0] != '\0' && strcmp(same, updated) != 0, "different files give different identities");
-	ContentImport_ExcludeInstalled(&job);
+	s_minimapsPrepared = 0;
+	ContentImport_PrepareReview(&job);
+	CTR_TEST_CHECK(s_minimapsPrepared == 2 && NativeTrackRegistry_Count(job.registry) == 2, "the job leaves the tracks scanned, with their minimaps");
+	NativeTrackRegistry_Destroy(job.registry);
 	CTR_TEST_CHECK(!TrackReview_Included(&job.tracks, same), "the installed track starts out excluded under any name");
 	CTR_TEST_CHECK(TrackReview_Included(&job.tracks, updated),
 	               "a new version is not taken for the one installed under its name");
