@@ -23,7 +23,7 @@ static int RenderBucket_ProjectNormalTriangle(struct RenderBucketDrawContext *ct
 	}
 	if (shouldDraw != 0)
 	{
-		u32 screen = RenderBucket_ReadPackedWord((u8 *)RenderBucket_Scratch() + 0x1c);
+		u32 screen = CTR_ReadU32LE((u8 *)RenderBucket_Scratch() + 0x1c);
 		u32 x = (u32)MFC2(12), y = (u32)MFC2(13), z = (u32)MFC2(14);
 		u32 reject = (x & y & z) | ~((x - screen) | (y - screen) | (z - screen));
 		gte_avsz3();
@@ -31,7 +31,7 @@ static int RenderBucket_ProjectNormalTriangle(struct RenderBucketDrawContext *ct
 		shouldDraw = (s32)reject >= 0;
 		if (shouldDraw != 0)
 		{
-			RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0x2c, (u32)*depthMac0);
+			CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0x2c, (u32)*depthMac0);
 			shouldDraw = (s32)(reject << 16) >= 0;
 		}
 	}
@@ -89,7 +89,7 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 		if ((startsNewStrip != 0) || (ctx->stripLength == 0))
 		{
 			ctx->primCommand = command;
-			RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0x10c, command);
+			CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0x10c, command);
 		}
 
 		if (startsNewStrip != 0)
@@ -158,8 +158,8 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 		u32 plane = ((u32)CFC2(26) << 1) - (u32)CFC2(7);
 		u16 low = (u16)plane;
 		memcpy((u8 *)RenderBucket_Scratch() + 0x44, &low, sizeof(low));
-		RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0xdc, plane);
-		RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0xf4, plane);
+		CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0xdc, plane);
+		CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0xf4, plane);
 	}
 
 	// This is the alternate 0x8006a6b8-0x8006a8e0 entry inside
@@ -213,7 +213,7 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 		if ((startsNewStrip != 0) || (ctx->stripLength == 0))
 		{
 			ctx->primCommand = command;
-			RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0x10c, command);
+			CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0x10c, command);
 		}
 
 		if (startsNewStrip != 0)
@@ -240,16 +240,16 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 			{
 				if (reuseFirstVertex == 0)
 				{
-					RenderBucket_WritePackedWord(raw + 0x90, RenderBucket_ReadPackedWord(raw + 0xa8));
-					RenderBucket_WritePackedWord(raw + 0x94, RenderBucket_ReadPackedWord(raw + 0xac));
+					CTR_WriteU32LE(raw + 0x90, CTR_ReadU32LE(raw + 0xa8));
+					CTR_WriteU32LE(raw + 0x94, CTR_ReadU32LE(raw + 0xac));
 					memcpy(raw + 0x9e, raw + 0xb6, 2);
 				}
-				RenderBucket_WritePackedWord(raw + 0xa8, RenderBucket_ReadPackedWord(raw + 0xc0));
-				RenderBucket_WritePackedWord(raw + 0xac, RenderBucket_ReadPackedWord(raw + 0xc4));
+				CTR_WriteU32LE(raw + 0xa8, CTR_ReadU32LE(raw + 0xc0));
+				CTR_WriteU32LE(raw + 0xac, CTR_ReadU32LE(raw + 0xc4));
 				memcpy(raw + 0xb6, raw + 0xce, 2);
 			}
-			RenderBucket_WritePackedWord(raw + offset, decoded.packed.xy);
-			RenderBucket_WritePackedWord(raw + offset + 4, decoded.packed.z);
+			CTR_WriteU32LE(raw + offset, decoded.packed.xy);
+			CTR_WriteU32LE(raw + offset + 4, decoded.packed.z);
 			memcpy(raw + offset + 14, &distance, sizeof(distance));
 		}
 
@@ -285,7 +285,7 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 
 			// NOTE(aalhendi): The clipping call delay slot saves texture even
 			// when no depth candidate reaches a writer.
-			RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0x50, (u32)tex);
+			CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0x50, (u32)tex);
 			if (RenderBucket_DrawSplitClipped(ctx, drawCommand, tex, depthMac0) < 0)
 			{
 				return;

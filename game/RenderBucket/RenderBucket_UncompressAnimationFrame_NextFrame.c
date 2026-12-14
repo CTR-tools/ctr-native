@@ -51,16 +51,16 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 
 			// NOTE(aalhendi): Execute clears current bytes only. Preserve the
 			// actual cold next X/Z/Y scratch bytes before their first use.
-			ctx->x_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5c));
-			ctx->y_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5e));
-			ctx->z_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5d));
+			ctx->x_next_alu = (s8)(*CTR_SCRATCHPAD_PTR(u8, 0x5c));
+			ctx->y_next_alu = (s8)(*CTR_SCRATCHPAD_PTR(u8, 0x5e));
+			ctx->z_next_alu = (s8)(*CTR_SCRATCHPAD_PTR(u8, 0x5d));
 
 			RenderBucket_ReadDeltaComponent(ctx, xBits, bx, &ctx->x_alu);
 			nextField = RenderBucket_GetSignedBits((const u8 *)ctx->nextVertData, &ctx->nextBitIndex, width);
 			// Retail combines the old TRZ prefix with the fresh field before
 			// bias/accumulation; future bank bits remain solely the fresh stream.
 			nextField = RenderBucket_SignExtendBits(((u32)nextField & fieldMask) | ((u32)ctx->idpp->mvp.t[2] >> (32 - width)), width);
-			ctx->x_next_alu = RenderBucket_SignedByte(xBits == 7 ? nextField : ctx->x_next_alu + nextField + bx);
+			ctx->x_next_alu = (s8)(xBits == 7 ? nextField : ctx->x_next_alu + nextField + bx);
 		}
 		else
 		{

@@ -17,7 +17,7 @@
 	{
 #ifdef CTR_NATIVE
 		// NOTE(aalhendi): Test the logical post-bin OT slot, not host pointer bits.
-		normalOtAddress = RenderBucket_OTAddress(otEntry);
+		normalOtAddress = CtrGpu_PrimToOTLink24(otEntry);
 #endif
 		normalWork0 = normalOtAddress << 7;
 		if ((s32)normalWork0 >= 0)

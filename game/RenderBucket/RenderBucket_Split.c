@@ -55,7 +55,7 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 		if ((startsNewStrip != 0) || (ctx->stripLength == 0))
 		{
 			ctx->primCommand = command;
-			RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0x10c, command);
+			CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0x10c, command);
 		}
 
 		if (startsNewStrip != 0)
@@ -77,21 +77,21 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 		{
 			u8 *raw = (u8 *)RenderBucket_Scratch();
 			int offset = ctx->stripLength < 2 ? 0x90 + ctx->stripLength * 0x18 : 0xc0;
-			u16 distance = (u16)((s16)RenderBucket_ReadPackedWord(raw + 0x44) - (s16)(decoded.packed.xy >> 16));
+			u16 distance = (u16)((s16)CTR_ReadU32LE(raw + 0x44) - (s16)(decoded.packed.xy >> 16));
 			if (useRtps != 0)
 			{
 				if (reuseFirstVertex == 0)
 				{
-					RenderBucket_WritePackedWord(raw + 0x90, RenderBucket_ReadPackedWord(raw + 0xa8));
-					RenderBucket_WritePackedWord(raw + 0x94, RenderBucket_ReadPackedWord(raw + 0xac));
+					CTR_WriteU32LE(raw + 0x90, CTR_ReadU32LE(raw + 0xa8));
+					CTR_WriteU32LE(raw + 0x94, CTR_ReadU32LE(raw + 0xac));
 					memcpy(raw + 0x9e, raw + 0xb6, 2);
 				}
-				RenderBucket_WritePackedWord(raw + 0xa8, RenderBucket_ReadPackedWord(raw + 0xc0));
-				RenderBucket_WritePackedWord(raw + 0xac, RenderBucket_ReadPackedWord(raw + 0xc4));
+				CTR_WriteU32LE(raw + 0xa8, CTR_ReadU32LE(raw + 0xc0));
+				CTR_WriteU32LE(raw + 0xac, CTR_ReadU32LE(raw + 0xc4));
 				memcpy(raw + 0xb6, raw + 0xce, 2);
 			}
-			RenderBucket_WritePackedWord(raw + offset, decoded.packed.xy);
-			RenderBucket_WritePackedWord(raw + offset + 4, decoded.packed.z);
+			CTR_WriteU32LE(raw + offset, decoded.packed.xy);
+			CTR_WriteU32LE(raw + offset + 4, decoded.packed.z);
 			memcpy(raw + offset + 14, &distance, sizeof(distance));
 		}
 
@@ -125,7 +125,7 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 				continue;
 			}
 
-			RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + 0x50, (u32)tex);
+			CTR_WriteU32LE((u8 *)RenderBucket_Scratch() + 0x50, (u32)tex);
 			if (RenderBucket_DrawWaterSplitClipped(ctx, drawCommand, tex, depthMac0) < 0)
 			{
 				return;

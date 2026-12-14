@@ -14,7 +14,7 @@ static void RenderBucket_StoreWriterInputs(struct RenderBucketDrawContext *ctx, 
 
 static int RenderBucket_TriangleInScreenWindow(struct RenderBucketDrawContext *ctx)
 {
-	u32 screen = RenderBucket_PackXY(ctx->pb->rect.w, ctx->pb->rect.h);
+	u32 screen = CTR_PackS16Pair(ctx->pb->rect.w, ctx->pb->rect.h);
 	u32 sxy0 = MFC2(12);
 	u32 sxy1 = MFC2(13);
 	u32 sxy2 = MFC2(14);
@@ -201,7 +201,7 @@ static struct TextureLayout *RenderBucket_GetCommandTexture(struct RenderBucketD
 
 static int RenderBucket_OTEntryPassesDpctGate(const u32 *otEntry)
 {
-	u32 addr = RenderBucket_OTAddress((void *)otEntry);
+	u32 addr = CtrGpu_PrimToOTLink24((void *)otEntry);
 
 	// NOTE(aalhendi): Retail tests the post-depth-bin OT entry register with
 	// `sll t0,t3,7` before DPCT. Native models that with the 24-bit OT address
@@ -487,7 +487,7 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
 	if ((texWord1 & 0x00600000U) != 0)
 	{
-		u32 otSide = RenderBucket_OTAddress(otEntry) << 3;
+		u32 otSide = CtrGpu_PrimToOTLink24(otEntry) << 3;
 
 		// NOTE(aalhendi): Retail tests raw OT pointer bits here. Native uses the
 		// 24-bit OT/tag address domain so host pointer high bits cannot affect

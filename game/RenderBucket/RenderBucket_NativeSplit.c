@@ -440,7 +440,7 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 
 	if ((texWord1 & 0x00600000U) != 0)
 	{
-		u32 otSide = RenderBucket_OTAddress(otEntry) << 3;
+		u32 otSide = CtrGpu_PrimToOTLink24(otEntry) << 3;
 
 		if ((s32)(otSide & (u32)signedTest) < 0)
 		{
@@ -541,18 +541,18 @@ static int RenderBucket_SelectDepthSplitHelperRange(struct RenderBucketDrawConte
 // byte/halfword stores and unrelated high bytes, not complete structs.
 static void RenderBucket_ScratchStoreHalf(int offset, u16 value)
 {
-	memcpy((u8 *)RenderBucket_Scratch() + offset, &value, sizeof(value));
+	CTR_WriteU16At(RenderBucket_Scratch(), offset, value);
 }
 
 static void RenderBucket_ScratchStoreWord(int offset, u32 value)
 {
-	RenderBucket_WritePackedWord((u8 *)RenderBucket_Scratch() + offset, value);
+	CTR_WriteU32At(RenderBucket_Scratch(), offset, value);
 }
 
 static void RenderBucket_DepthStoreIntersection(int offset, const struct RenderBucketSplitVertex *v, int hasTexture)
 {
 	u8 *raw = (u8 *)RenderBucket_Scratch() + offset;
-	RenderBucket_WritePackedWord(raw, v->xy);
+	CTR_WriteU32LE(raw, v->xy);
 	raw[8] = (u8)v->color;
 	raw[9] = (u8)(v->color >> 8);
 	raw[10] = (u8)(v->color >> 16);
@@ -853,8 +853,8 @@ static void RenderBucket_WaterStoreIntersection(int offset, struct RenderBucketS
 	raw[10] = (u8)(v->color >> 16);
 	if (hasTexture != 0)
 		RenderBucket_ScratchStoreHalf(offset + 12, v->uv);
-	v->xy = RenderBucket_ReadPackedWord(raw);
-	v->color = RenderBucket_ReadPackedWord(raw + 8);
+	v->xy = CTR_ReadU32LE(raw);
+	v->color = CTR_ReadU32LE(raw + 8);
 }
 
 static void RenderBucket_WaterProjectIntersections(struct RenderBucketSplitVertex *first, struct RenderBucketSplitVertex *second)

@@ -138,6 +138,11 @@ static inline void CTR_WriteU32AlignedLE(void *dst, u32 value)
 #endif
 }
 
+#define CTR_ReadU32At(base, offset)         CTR_ReadU32LE((const u8 *)(base) + (offset))
+#define CTR_ReadS16At(base, offset)         CTR_ReadS16LE((const u8 *)(base) + (offset))
+#define CTR_WriteU32At(base, offset, value) CTR_WriteU32LE((u8 *)(base) + (offset), (value))
+#define CTR_WriteU16At(base, offset, value) CTR_WriteU16LE((u8 *)(base) + (offset), (value))
+
 // Raw [3] vector array helpers. Arguments must be side-effect-free lvalues.
 #define CTR_COPY_VEC3(DST, SRC) \
 	do                          \

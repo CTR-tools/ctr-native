@@ -151,7 +151,7 @@ static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext 
 	case RB_RETAIL_INST_SETUP_LIGHT_COLOR:
 		CTC2(ctx->inst->specLightX, 16);
 		CTC2((u16)ctx->inst->reflectionRGBA, 17);
-		CTC2(RenderBucket_ReadPackedWord(&ctx->idpp->halfVector.x), 19);
+		CTC2(CTR_ReadU32LE(&ctx->idpp->halfVector.x), 19);
 		CTC2((u16)ctx->idpp->halfVector.z, 20);
 		RenderBucket_SetFarColorFromInstance(ctx->inst);
 		return 1;
@@ -321,7 +321,7 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	{
 		scratch->frameOrigin.xy.x = mf->pos.x + nextFrame->pos.x;
 		scratch->frameOrigin.xy.y = mf->pos.y + nextFrame->pos.y;
-		scratch->frameOrigin.z = RenderBucket_MipsSll(mf->pos.z + nextFrame->pos.z, 1);
+		scratch->frameOrigin.z = CTR_MipsSll(mf->pos.z + nextFrame->pos.z, 1);
 	}
 	else
 	{
@@ -333,7 +333,7 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	gte_SetRotMatrix(&idpp->mvp);
 	gte_SetTransMatrix(&idpp->mvp);
 	scratch->instFlags = idpp->instFlags;
-	RenderBucket_WritePackedWord((u8 *)scratch + offsetof(struct RenderBucketExecuteScratch, primitiveState.split.alphaScale), (u32)(s32)idpp->alphaScale);
+	CTR_WriteU32LE((u8 *)scratch + offsetof(struct RenderBucketExecuteScratch, primitiveState.split.alphaScale), (u32)(s32)idpp->alphaScale);
 	if ((idpp->instFlags & SPLIT_STATE_MASK) != 0)
 	{
 		RenderBucket_GteLoadLightMatrixWords(&idpp->m3x3);

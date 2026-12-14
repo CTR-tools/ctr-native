@@ -37,7 +37,7 @@ static u32 RenderBucket_InterpolatedModelVertexZ(struct RenderBucketDrawContext 
 
 	// NOTE(aalhendi): Source-backs retail 0x8006b480-0x8006b49c. The vertical
 	// byte pair and summed frame Z are doubled, producing the halfway frame.
-	return (u32)RenderBucket_MipsSll(z, 1);
+	return (u32)CTR_MipsSll(z, 1);
 }
 
 static struct RenderBucketPackedVertex RenderBucket_CachePackedVertex(struct RenderBucketDrawContext *ctx, u16 stackIndex)
@@ -94,7 +94,7 @@ static int RenderBucket_GetCommandColor(struct RenderBucketDrawContext *ctx, u32
 		return RenderBucket_ColorCacheScratch()[colorOffset / sizeof(u32)];
 	}
 
-	return RenderBucket_ReadPackedWord((const u8 *)colorLayout + colorOffset);
+	return CTR_ReadU32LE((const u8 *)colorLayout + colorOffset);
 }
 
 static int RenderBucket_GetIndexedColor(struct RenderBucketDrawContext *ctx, u32 colorOffset, int useScratch)
@@ -104,7 +104,7 @@ static int RenderBucket_GetIndexedColor(struct RenderBucketDrawContext *ctx, u32
 		return RenderBucket_ColorCacheScratch()[colorOffset / sizeof(u32)];
 	}
 
-	return RenderBucket_ReadPackedWord((const u8 *)ctx->idpp->ptrColorLayout + colorOffset);
+	return CTR_ReadU32LE((const u8 *)ctx->idpp->ptrColorLayout + colorOffset);
 }
 
 static void RenderBucket_ApplyColorOnlyCommand(struct RenderBucketDrawContext *ctx, u32 command)
@@ -125,11 +125,11 @@ static int RenderBucket_ReadDeltaComponentFromStream(const u8 *vertData, int *bi
 
 	if (bits == 7)
 	{
-		*accum = RenderBucket_SignedByte(value);
+		*accum = (s8)(value);
 	}
 	else
 	{
-		*accum = RenderBucket_SignedByte(*accum + value + temporalBase);
+		*accum = (s8)(*accum + value + temporalBase);
 	}
 
 	return *accum;

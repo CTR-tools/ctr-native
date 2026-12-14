@@ -280,36 +280,9 @@ enum
 	RENDER_BUCKET_TEX_WORD2_OFFSET = offsetof(struct TextureLayout, u2) - offsetof(struct TextureLayout, u0),
 };
 
-static u32 RenderBucket_ReadPackedWord(const void *src)
-{
-	const u8 *bytes = (const u8 *)src;
-
-	return (u32)bytes[0] | ((u32)bytes[1] << 8) | ((u32)bytes[2] << 16) | ((u32)bytes[3] << 24);
-}
-
-static void RenderBucket_WritePackedWord(void *dst, u32 value)
-{
-	u8 *bytes = (u8 *)dst;
-
-	bytes[0] = (u8)value;
-	bytes[1] = (u8)(value >> 8);
-	bytes[2] = (u8)(value >> 16);
-	bytes[3] = (u8)(value >> 24);
-}
-
-static u32 RenderBucket_ReadMatrixWord(const MATRIX *m, u32 offset)
-{
-	return RenderBucket_ReadPackedWord((const u8 *)m + offset);
-}
-
-static void RenderBucket_WriteMatrixWord(MATRIX *m, u32 offset, u32 value)
-{
-	RenderBucket_WritePackedWord((u8 *)m + offset, value);
-}
-
 static u32 RenderBucket_ReadTextureWord(const struct TextureLayout *tex, u32 offset)
 {
-	return RenderBucket_ReadPackedWord((const u8 *)&tex->u0 + offset);
+	return CTR_ReadU32LE((const u8 *)&tex->u0 + offset);
 }
 
 static u32 *RenderBucket_OTSlotAtByteOffset(u32 *otBase, int byteOffset)
@@ -348,8 +321,8 @@ static int RenderBucket_GetSignedBits(const u8 *vertData, int *bitIndex, int bit
 	int const b = *bitIndex >> 5;
 	int const e = 32 - bits;
 	int const s = e - (*bitIndex & 31);
-	u32 const word = RenderBucket_ReadPackedWord(vertData + (b * sizeof(u32)));
-	u32 const ret = s < 0 ? (word << -s) | (RenderBucket_ReadPackedWord(vertData + ((b + 1) * sizeof(u32))) >> (s & 31)) : word >> s;
+	u32 const word = CTR_ReadU32LE(vertData + (b * sizeof(u32)));
+	u32 const ret = s < 0 ? (word << -s) | (CTR_ReadU32LE(vertData + ((b + 1) * sizeof(u32))) >> (s & 31)) : word >> s;
 
 	// NOTE(aalhendi): Source-backs the retail s1/s3 MSB-first bitstream reader
 	// at 0x8006a92c-0x8006aa30. The stream uses little-endian 32-bit loads, then
@@ -358,50 +331,23 @@ static int RenderBucket_GetSignedBits(const u8 *vertData, int *bitIndex, int bit
 	return RenderBucket_SignExtendBits(ret, bits);
 }
 
-static int RenderBucket_SignedByte(int value)
-{
-	return (s8)value;
-}
-
-static u32 RenderBucket_PackXY(int x, int y);
-
-static inline int RenderBucket_MipsSllSigned(int value, int shift)
-{
-	return (s32)((u32)value << shift);
-}
-
-static inline int RenderBucket_MipsMulLoSra16(int lhs, int rhs)
-{
-	return (s32)(u32)((s64)lhs * (s64)rhs) >> 16;
-}
-
-static inline int RenderBucket_MipsMulLoSra12(int lhs, int rhs)
-{
-	return (s32)(u32)((s64)lhs * (s64)rhs) >> 12;
-}
-
-static inline u32 RenderBucket_MipsMultuLo(u32 lhs, u32 rhs)
-{
-	return (u32)((u64)lhs * (u64)rhs);
-}
-
 static inline u8 RenderBucket_InterpU8(u8 from, u8 to, int factor)
 {
 	int delta = (int)to - (int)from;
-	return (u8)(RenderBucket_MipsMulLoSra16(delta, factor) + from);
+	return (u8)(CTR_MipsMulShift(delta, factor, 16) + from);
 }
 
 static inline s16 RenderBucket_InterpS16(s16 from, s16 to, int factor)
 {
 	int delta = (int)to - (int)from;
-	return (s16)(RenderBucket_MipsMulLoSra16(delta, factor) + from);
+	return (s16)(CTR_MipsMulShift(delta, factor, 16) + from);
 }
 
 static inline void RenderBucket_SplitInterpolateVertex(struct RenderBucketSplitVertex *dst, const struct RenderBucketSplitVertex *from,
                                                        const struct RenderBucketSplitVertex *to, int hasTexture)
 {
 	int denom = (int)to->z - (int)from->z;
-	int factor = RenderBucket_MipsSllSigned(from->splitDist, 16) / denom;
+	int factor = CTR_MipsSll(from->splitDist, 16) / denom;
 
 	// NOTE(aalhendi): Source-backs helper 0x8006b82c. Intersections live on the
 	// split plane; callers prefill dst->z, matching retail scratchpad 0xdc/0xf4.
@@ -413,8 +359,8 @@ static inline void RenderBucket_SplitInterpolateVertex(struct RenderBucketSplitV
 		dst->uv = (u16)u | ((u16)v << 8);
 	}
 
-	dst->xy = RenderBucket_PackXY(RenderBucket_InterpS16((s16)from->xy, (s16)to->xy, factor),
-	                              RenderBucket_InterpS16((s16)(from->xy >> 16), (s16)(to->xy >> 16), factor));
+	dst->xy =
+	    CTR_PackS16Pair(RenderBucket_InterpS16((s16)from->xy, (s16)to->xy, factor), RenderBucket_InterpS16((s16)(from->xy >> 16), (s16)(to->xy >> 16), factor));
 	dst->color = (u32)RenderBucket_InterpU8((u8)from->color, (u8)to->color, factor) |
 	             ((u32)RenderBucket_InterpU8((u8)(from->color >> 8), (u8)(to->color >> 8), factor) << 8) |
 	             ((u32)RenderBucket_InterpU8((u8)(from->color >> 16), (u8)(to->color >> 16), factor) << 16);
@@ -425,7 +371,7 @@ static inline void RenderBucket_WaterSplitInterpolateVertex(struct RenderBucketD
                                                             int hasTexture, s16 splitLine)
 {
 	int denom = (s16)(to->xy >> 16) - (s16)(from->xy >> 16);
-	int factor = RenderBucket_MipsSllSigned(from->splitDist, 16) / denom;
+	int factor = CTR_MipsSll(from->splitDist, 16) / denom;
 	u32 colorHelper = (u32)(u32)ctx->inst->funcPtr[3];
 
 	// This split clips against model-space Y, not the depth plane used by 0x8006b4c8.
@@ -436,8 +382,8 @@ static inline void RenderBucket_WaterSplitInterpolateVertex(struct RenderBucketD
 		dst->uv = (u16)u | ((u16)v << 8);
 	}
 
-	dst->xy = RenderBucket_PackXY(RenderBucket_InterpS16((s16)from->xy, (s16)to->xy, factor), splitLine);
-	dst->z = (u32)(RenderBucket_MipsMulLoSra16((s32)to->z - (s32)from->z, factor) + (s32)from->z);
+	dst->xy = CTR_PackS16Pair(RenderBucket_InterpS16((s16)from->xy, (s16)to->xy, factor), splitLine);
+	dst->z = (u32)(CTR_MipsMulShift((s32)to->z - (s32)from->z, factor, 16) + (s32)from->z);
 	if (colorHelper == RB_RETAIL_INST_FUNC3_SPLIT_WHITE)
 	{
 		dst->color = 0x00ffffff;
@@ -469,11 +415,6 @@ static struct ModelAnim *RenderBucket_GetAnim(struct Instance *inst, struct Mode
 	return mh->ptrAnimations[inst->animIndex];
 }
 
-static u32 RenderBucket_PackXY(int x, int y)
-{
-	return ((u32)(u16)x) | ((u32)(u16)y << 16);
-}
-
 static struct RenderBucketExecuteScratch *RenderBucket_Scratch(void)
 {
 	return CTR_SCRATCHPAD_PTR(struct RenderBucketExecuteScratch, 0);
@@ -487,11 +428,6 @@ static struct RenderBucketPackedVertex *RenderBucket_PackedVertexScratch(u16 sta
 static u32 *RenderBucket_ColorCacheScratch(void)
 {
 	return CTR_SCRATCHPAD_PTR(u32, RENDER_BUCKET_PAYLOAD_SCRATCH_OFFSET);
-}
-
-static int RenderBucket_SignExtendByte(u8 value)
-{
-	return ((value & 0x80) != 0) ? (int)value - 0x100 : value;
 }
 
 static void RenderBucket_StoreRawViewScratch(const VECTOR *rawViewPos)
@@ -547,11 +483,6 @@ static void RenderBucket_AdjustDepthBiasForNormal(struct Instance *inst, int pla
 	}
 }
 
-static u32 RenderBucket_OTAddress(void *ptr)
-{
-	return CtrGpu_PrimToOTLink24(ptr);
-}
-
 static void RenderBucket_GteLoadLightMatrixWords(const MATRIX *m);
 static void RenderBucket_StoreViewMatrixForSplit(struct InstDrawPerPlayer *idpp);
 
@@ -559,8 +490,8 @@ static void RenderBucket_LinkPrimRaw(u32 *otEntry, void *prim, u32 lenWord)
 {
 	// NOTE(aalhendi): Source-backs DrawInstPrim_Normal's retail OT tag write at
 	// 0x8006ae50-0x8006ae64.
-	RenderBucket_WritePackedWord(prim, CtrGpu_PackOTTag(*otEntry, lenWord));
-	*otEntry = RenderBucket_OTAddress(prim);
+	CTR_WriteU32LE(prim, CtrGpu_PackOTTag(*otEntry, lenWord));
+	*otEntry = CtrGpu_PrimToOTLink24(prim);
 }
 
 static const u32 sRenderBucketDispatchTable8008a428[8] = {

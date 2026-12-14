@@ -142,7 +142,7 @@ static void RenderBucket_DrawFunc_Special(struct RenderBucketDrawContext *ctx)
 				}
 				if (accepts != 0)
 				{
-					u32 screen = RenderBucket_PackXY(ctx->pb->rect.w, ctx->pb->rect.h);
+					u32 screen = CTR_PackS16Pair(ctx->pb->rect.w, ctx->pb->rect.h);
 					u32 xy0 = MFC2(12);
 					u32 xy1 = MFC2(13);
 					u32 xy2 = MFC2(14);
