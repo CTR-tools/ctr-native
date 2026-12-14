@@ -73,8 +73,10 @@ static int s_musicRetail = -1;
 static char s_musicIdentity[256];
 static int s_musicAvailable;
 static unsigned int s_excluded;
+static int s_trackSelectionChecks, s_characterCounts;
 int NativeContentImport_ReviewIncluded(const char *identity)
 {
+	s_trackSelectionChecks++;
 	unsigned int bit = strcmp(identity, "local:other") == 0 ? 2u : 1u;
 	return (s_excluded & bit) == 0;
 }
@@ -131,7 +133,11 @@ int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct
 size_t NativeContentImport_ReviewTrackCount(void) { return s_noTracks ? 0 : 1; }
 static struct NativeCharacterImportCandidate s_characterCandidate;
 size_t NativeContentImport_CharacterCount(void) { return s_characterCount; }
-size_t NativeContentImport_IncludedCharacterCount(void) { return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0; }
+size_t NativeContentImport_IncludedCharacterCount(void)
+{
+	s_characterCounts++;
+	return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0;
+}
 const struct NativeCharacterImportCandidate *NativeContentImport_Character(size_t index)
 { return index < s_characterCount ? &s_characterCandidate : NULL; }
 int NativeContentImport_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included)
@@ -671,14 +677,30 @@ static void TestAdventureReview(void)
 
 	const int commitsBefore = s_commits;
 	OpenAdventureImport(ALL_EXCLUDED);
+	s_trackSelectionChecks = s_characterCounts = 0;
+	CTR_TEST_CHECK(!ContentImport_HasSelection() && ContentReview_IncludedCount(CONTENT_REVIEW_TRACKS) == 0 &&
+	               ContentReview_IncludedCount(CONTENT_REVIEW_CHARACTERS) == 0 && ContentReview_IncludedCount(CONTENT_REVIEW_ADVENTURES) == 0 &&
+	               s_trackSelectionChecks == 0 && s_characterCounts == 0, "summary rows and Confirm reuse the selection counts");
 	PressReviewRow(CONTENT_REVIEW_ADVENTURES);
+	s_trackSelectionChecks = 0;
 	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && !adventure.included &&
 	               strcmp(adventure.message, "MISSING Lost Track") == 0, "a track that is neither installed nor included is named");
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && s_trackSelectionChecks == 0, "reading the adventure again skips track searches");
 	PressAdventureRow(ADVENTURE_REVIEW_INCLUDE);
 	PressAdventureRow(ADVENTURE_REVIEW_BACK);
 	PressReviewRow(CONTENT_REVIEW_CONFIRM);
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && s_contentImportMessage == LNG_EXPANDED_CONTENT_SELECT_ONE &&
 	               s_commits == commitsBefore, "and there is nothing to import");
+
+	PressReviewRow(CONTENT_REVIEW_TRACKS);
+	s_trackReviewRow = TRACK_REVIEW_INCLUDE;
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(ContentReview_IncludedCount(CONTENT_REVIEW_TRACKS) == 1 && ContentReview_IncludedCount(CONTENT_REVIEW_ADVENTURES) == 1,
+	               "including the missing track restores both summary counts");
+	PressReviewRow(CONTENT_REVIEW_ADVENTURES);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && adventure.included && adventure.message == NULL,
+	               "the missing track notice clears when its track is included");
 
 	s_installedRegistry = NativeTrackLibrary_Scan("", NULL);
 	OpenAdventureImport(ALL_EXCLUDED);

@@ -34,6 +34,7 @@ enum ContentReviewRow
 	CONTENT_REVIEW_ROWS,
 };
 static short s_contentReviewRow;
+static int s_contentReviewTracks, s_contentReviewCharacters;
 /* The author given to everything in the import, or empty when each keeps its own. */
 static char s_contentReviewAuthor[NATIVE_ADVENTURE_TEXT_SIZE];
 static bool s_contentReviewEditing;
@@ -102,6 +103,10 @@ static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString messag
 
 static void MM_ContentImport_ShowReview(void)
 {
+	// Only the detail pages change the selection.
+	s_contentReviewTracks = MM_TrackImport_IncludedCount();
+	s_contentReviewCharacters = (int)NativeContentImport_IncludedCharacterCount();
+	s_adventureReview.missingStop = AdventureImportReview_FindMissingStop();
 	s_contentImportMessage = NativeContentImport_TrackError();
 	s_contentImportState = CONTENT_IMPORT_REVIEW;
 }
@@ -154,9 +159,14 @@ static void MM_ContentImport_Commit(void)
 	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
 }
 
+static bool ContentReview_HasInstallables(void)
+{
+	return s_contentReviewTracks != 0 || s_contentReviewCharacters != 0;
+}
+
 static bool ContentImport_HasSelection(void)
 {
-	return NativeContentImport_IncludedCharacterCount() != 0 || MM_TrackImport_IncludedCount() != 0 || AdventureImportReview_Included();
+	return ContentReview_HasInstallables() || AdventureImportReview_Included();
 }
 
 // Ends a job that the reviewed adventure was waiting for, with `done` as its result.
@@ -175,7 +185,7 @@ static void ContentReview_Confirm(void)
 		s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE;
 		OtherFX_Play(2, 1);
 	}
-	else if (NativeContentImport_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0)
+	else if (!ContentReview_HasInstallables())
 	{
 		// The adventure alone has nothing to install.
 		MM_ContentImport_Discard();
@@ -186,8 +196,8 @@ static void ContentReview_Confirm(void)
 
 static int ContentReview_IncludedCount(int row)
 {
-	return row == CONTENT_REVIEW_TRACKS ? MM_TrackImport_IncludedCount() :
-	       row == CONTENT_REVIEW_CHARACTERS ? (int)NativeContentImport_IncludedCharacterCount() : AdventureImportReview_Included();
+	return row == CONTENT_REVIEW_TRACKS ? s_contentReviewTracks :
+	       row == CONTENT_REVIEW_CHARACTERS ? s_contentReviewCharacters : AdventureImportReview_Included();
 }
 
 static int ContentReview_TotalCount(int row)

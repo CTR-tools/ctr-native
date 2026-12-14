@@ -7,6 +7,7 @@ static struct
 	// False when the patch has no adventure of its own.
 	bool offered;
 	bool included;
+	int missingStop;
 	bool editing;
 	short row;
 	struct NativeAdventureDetails details;
@@ -32,9 +33,10 @@ static void AdventureImportReview_Enter(void)
 	s_contentImportState = CONTENT_IMPORT_ADVENTURE_REVIEW;
 }
 
-// The title of the first track that is neither installed nor about to be, or NULL.
-static const char *AdventureImportReview_MissingTrack(void)
+// The first track that is neither installed nor about to be.
+static int AdventureImportReview_FindMissingStop(void)
 {
+	if (!s_adventureReview.offered) { return -1; }
 	const struct NativeImportAdventure *adventure = NativeContentImport_Adventure();
 	for (int stop = 0; stop < NATIVE_IMPORT_ADVENTURE_STOPS; stop++)
 	{
@@ -42,10 +44,10 @@ static const char *AdventureImportReview_MissingTrack(void)
 		if (track->retailLevel < 0 && !NativeTrackRegistry_Find(NativeTrackLibrary_Current(), track->identity, NULL) &&
 		    !NativeContentImport_ReviewIncluded(track->identity))
 		{
-			return track->title;
+			return stop;
 		}
 	}
-	return NULL;
+	return -1;
 }
 
 static const char *AdventureImportReview_MissingMessage(const char *missing)
@@ -60,7 +62,7 @@ static const char *AdventureImportReview_MissingMessage(const char *missing)
 
 static bool AdventureImportReview_Included(void)
 {
-	return s_adventureReview.offered && s_adventureReview.included && AdventureImportReview_MissingTrack() == NULL;
+	return s_adventureReview.offered && s_adventureReview.included && s_adventureReview.missingStop < 0;
 }
 
 // Adds the adventure to the library, after everything it plays is installed.
@@ -83,7 +85,6 @@ bool MM_ContentImport_GetAdventureReview(struct AdventureImportReviewView *view)
 	{
 		return false;
 	}
-	const char *missing = AdventureImportReview_MissingTrack();
 	*view = (struct AdventureImportReviewView){
 		.details = &s_adventureReview.details,
 		.editingValue = s_adventureReview.editing ? NativeTextEdit_Value() : NULL,
@@ -91,9 +92,9 @@ bool MM_ContentImport_GetAdventureReview(struct AdventureImportReviewView *view)
 		.row = s_adventureReview.row,
 		.included = AdventureImportReview_Included(),
 	};
-	if (view->message == NULL && missing != NULL)
+	if (view->message == NULL && s_adventureReview.missingStop >= 0)
 	{
-		view->message = AdventureImportReview_MissingMessage(missing);
+		view->message = AdventureImportReview_MissingMessage(NativeContentImport_Adventure()->stops[s_adventureReview.missingStop].title);
 	}
 	return true;
 }
@@ -135,7 +136,7 @@ static void AdventureImportReview_Update(u32 buttons)
 	}
 	if (s_adventureReview.row == ADVENTURE_REVIEW_INCLUDE && FullScreenMenu_ChoiceDirection(buttons) != 0)
 	{
-		const bool available = AdventureImportReview_MissingTrack() == NULL;
+		const bool available = s_adventureReview.missingStop < 0;
 		if (available)
 		{
 			s_adventureReview.included = !s_adventureReview.included;
