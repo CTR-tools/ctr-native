@@ -1,6 +1,6 @@
 #include <common.h>
 
-char s_camera[8] CTR_PSX_MATCH_SECTION(".data.s_camera") = "camera";
+char s_camera[8] = "camera";
 
 // NOTE(aalhendi): CAM_SKYBOXGLOW_* macros intentionally use bare `{ ... }`
 // blocks rather than `do { ... } while (0)` so GCC 2.8.1 does not emit inner

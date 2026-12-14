@@ -34,8 +34,8 @@ void *ptrToMemcardBuffer2 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer2") = 
 s16 mcStart = 2;
 s16 mcScreenText = 5;
 s16 LoadSave_SpinRateY[4] CTR_PSX_MATCH_SECTION(".data.LoadSave_SpinRateY") = {64, -47, 51, 0};
-char stringFormat1[8] CTR_PSX_MATCH_SECTION(".data.stringFormat1") = "%02ld";
-char stringFormat2[4] CTR_PSX_MATCH_SECTION(".data.stringFormat2") = "%ld";
+char stringFormat1[8] = "%02ld";
+char stringFormat2[4] = "%ld";
 s32 greyColor CTR_PSX_MATCH_SECTION(".data.greyColor") = 0x808080;
 s32 greenColor CTR_PSX_MATCH_SECTION(".data.greenColor") = 0x20c020;
 s32 s_percent_sign CTR_PSX_MATCH_SECTION(".data.s_percent_sign") = 0x25;
@@ -44,7 +44,7 @@ s32 ghostIconColor CTR_PSX_MATCH_SECTION(".data.ghostIconColor") = 0x808080;
 char unk_BeforeTokenMenu[8] CTR_PSX_MATCH_SECTION(".data.unk_BeforeTokenMenu") = {
     (char)0xEC, (char)0xFF, 0x14, 0x0, 0x28, 0x2, (char)0xAA, 0x0,
 };
-char str_underscore[4] CTR_PSX_MATCH_SECTION(".data.str_underscore") = "_";
+char str_underscore[4] = "_";
 
 b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".sbss.boolReplayHumanGhost");
 b16 unk_memcardRelated_8008d928;

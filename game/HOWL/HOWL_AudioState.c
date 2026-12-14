@@ -8,7 +8,7 @@ char reverbMode[0x38] = {
 };
 
 u32 audioRNG CTR_PSX_MATCH_SECTION(".data.audioRNG") = 0x15A37E63;
-char s_HOWL[8] CTR_PSX_MATCH_SECTION(".data.s_HOWL") = "HOWL";
+char s_HOWL[8] = "HOWL";
 AudioState audioState = AUDIO_NONE;
 s16 desiredXA_RaceIntroIndex;
 s32 desiredXA_FinalLapIndex;

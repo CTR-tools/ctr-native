@@ -1,13 +1,13 @@
 #include <common.h>
 
-char s_DCH[4] CTR_PSX_MATCH_SECTION(".data.s_DCH") = "DCH";
-char s_SPN[4] CTR_PSX_MATCH_SECTION(".data.s_SPN") = "SPN";
-char s_ITL[4] CTR_PSX_MATCH_SECTION(".data.s_ITL") = "ITL";
-char s_GRM[4] CTR_PSX_MATCH_SECTION(".data.s_GRM") = "GRM";
-char s_FRN[4] CTR_PSX_MATCH_SECTION(".data.s_FRN") = "FRN";
-char s_ENG[4] CTR_PSX_MATCH_SECTION(".data.s_ENG") = "ENG";
-char s_JPN[4] CTR_PSX_MATCH_SECTION(".data.s_JPN") = "JPN";
-char s_XINF[8] CTR_PSX_MATCH_SECTION(".data.s_XINF") = "XINF";
+char s_DCH[4] = "DCH";
+char s_SPN[4] = "SPN";
+char s_ITL[4] = "ITL";
+char s_GRM[4] = "GRM";
+char s_FRN[4] = "FRN";
+char s_ENG[4] = "ENG";
+char s_JPN[4] = "JPN";
+char s_XINF[8] = "XINF";
 
 char s_XA_ENG_XNF[0x10] = "\\XA\\ENG.XNF;1";
 char s_XA_MUSIC[0x14] = "\\XA\\MUSIC\\S00.XA;1";

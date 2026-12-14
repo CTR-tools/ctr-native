@@ -1,16 +1,16 @@
 #include <common.h>
 
 struct Level *ptrLevelFile;
-char s_FILE[8] CTR_PSX_MATCH_SECTION(".data.s_FILE") = "FILE";
+char s_FILE[8] = "FILE";
 u8 levBigLodIndex[8] CTR_PSX_MATCH_SECTION(".data.levBigLodIndex") = {0, 2, 4, 4, 6, 6, 6, 6};
-char s_ndi[4] CTR_PSX_MATCH_SECTION(".data.s_ndi") = "ndi";
+char s_ndi[4] = "ndi";
 CTR_STATIC_ASSERT(sizeof(s_ndi) == 4);
-char s_ending[8] CTR_PSX_MATCH_SECTION(".data.s_ending") = "ending";
-char s_intro[8] CTR_PSX_MATCH_SECTION(".data.s_intro") = "intro";
-char s_screen[8] CTR_PSX_MATCH_SECTION(".data.s_screen") = "screen";
-char s_garage[8] CTR_PSX_MATCH_SECTION(".data.s_garage") = "garage";
-char s_hub[4] CTR_PSX_MATCH_SECTION(".data.s_hub") = "hub";
-char s_credit[8] CTR_PSX_MATCH_SECTION(".data.s_credit") = "credit";
+char s_ending[8] = "ending";
+char s_intro[8] = "intro";
+char s_screen[8] = "screen";
+char s_garage[8] = "garage";
+char s_hub[4] = "hub";
+char s_credit[8] = "credit";
 struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".sdata.modelMaskHints3D") = NULL;
 // NOTE(aalhendi): Sibling LOAD units address load_inProgress via $gp in retail.
 extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");

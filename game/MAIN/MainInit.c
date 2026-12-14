@@ -8,8 +8,8 @@ struct GameTracker g_gameTracker;
 struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata.g_gameTrackerPtr") = &g_gameTracker;
 struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata.g_gamepadsPtr") = &g_gamepadSystem;
 u16 finalLapTextTimer[4] CTR_PSX_MATCH_SECTION(".data.finalLapTextTimer") = {0};
-char s_PrimMem[8] CTR_PSX_MATCH_SECTION(".data.s_PrimMem") = "PrimMem";
-char s_OTMem[8] CTR_PSX_MATCH_SECTION(".data.s_OTMem") = "OTMem";
+char s_PrimMem[8] = "PrimMem";
+char s_OTMem[8] = "OTMem";
 char levelLodTable[8] CTR_PSX_MATCH_SECTION(".data.levelLodTable") = {1, 2, 4, 4, 8, 8, 8, 8};
 // NOTE(aalhendi): MainFreeze indexes every other halfword in these word-sized slots.
 s16 posY_MultiLine[4] CTR_PSX_MATCH_SECTION(".data.posY_MultiLine") = {0x92, 0, 0xA0, 0};
@@ -17,8 +17,8 @@ s16 posY_Arrows[4] CTR_PSX_MATCH_SECTION(".data.posY_Arrows") = {0x81, 0, 0x8F, 
 s32 analogConfigWheelCenterY = 0x3C;
 s32 analogConfigNamcoCenterY = 0x64;
 const struct MainGameEndTieSlots MainGameEnd_TieSeed CTR_PSX_MATCH_SECTION(".data.MainGameEnd_TieSeed") = {{-1, -1, -1, -1}};
-char s_ot0[8] CTR_PSX_MATCH_SECTION(".data.s_ot0") = "ot[0]";
-char s_ot1[8] CTR_PSX_MATCH_SECTION(".data.s_ot1") = "ot[1]";
+char s_ot0[8] = "ot[0]";
+char s_ot1[8] = "ot[1]";
 u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags");
 s16 battleSetupExpandMenu CTR_PSX_MATCH_SECTION(".data.battleSetupExpandMenu") = -1;
 s16 battleSetupRowHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupRowHighlighted") = 5;
@@ -28,7 +28,7 @@ u32 battleSetup_Color_UI_2 CTR_PSX_MATCH_SECTION(".data.battleSetup_Color_UI_2")
 Color DrawSolidBoxColor0 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor0") = COLOR_CODE_PACKED_INIT(0);
 Color DrawSolidBoxColor1 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor1") = COLOR_CODE_PACKED_INIT(0xc0c0c0);
 Color DrawSolidBoxColor2 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor2") = COLOR_CODE_PACKED_INIT(0);
-char strcatData1_colon[4] CTR_PSX_MATCH_SECTION(".data.strcatData1_colon") = ":";
+char strcatData1_colon[4] = ":";
 struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss.instMaskHints3D");
 s16 advCharSelectIndex_curr CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_curr");
 s16 advCharSelectIndex_prev CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_prev");

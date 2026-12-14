@@ -57,33 +57,33 @@ char RNG_itemSetBattleDefault[0x14] = {
     4, 3, 1, 1, 1, 10, 10, 6, 6, 2, 2, 2, 2, 2, 7, 7, 7, 13, 13, 12,
 };
 
-char s_NOSCRUB[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "NOSCRUB";
-char s_ROAD[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "ROAD";
-char s_SANDBAG[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "SANDBAG";
-char s_RUBBER[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "RUBBER";
-char s_SOILD[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "SOLID";
-char s_mud[4] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "mud";
-char s_metal[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "metal";
-char s_none[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "none";
-char s_snow[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "snow";
-char s_track[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "track";
-char s_ice[4] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "ice";
-char s_stone[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "stone";
-char s_water[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "water";
-char s_wood[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "wood";
-char s_grass[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "grass";
-char s_dirt[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "dirt";
-char s_asphalt[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "asphalt";
-char s_player[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "player";
-char s_turbo1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "turbo1";
-char s_turbo2[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "turbo2";
-char s_doctor1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "doctor1";
-char s_bomb1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "bomb1";
-char s_shield[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "shield";
-char s_nitro1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "nitro1";
-char s_tnt1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "tnt1";
-char s_beaker1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "beaker1";
-char s_head[8] CTR_PSX_MATCH_SECTION(".data.s_head") = "head";
+char s_NOSCRUB[8] = "NOSCRUB";
+char s_ROAD[8] = "ROAD";
+char s_SANDBAG[8] = "SANDBAG";
+char s_RUBBER[8] = "RUBBER";
+char s_SOILD[8] = "SOLID";
+char s_mud[4] = "mud";
+char s_metal[8] = "metal";
+char s_none[8] = "none";
+char s_snow[8] = "snow";
+char s_track[8] = "track";
+char s_ice[4] = "ice";
+char s_stone[8] = "stone";
+char s_water[8] = "water";
+char s_wood[8] = "wood";
+char s_grass[8] = "grass";
+char s_dirt[8] = "dirt";
+char s_asphalt[8] = "asphalt";
+char s_player[8] = "player";
+char s_turbo1[8] = "turbo1";
+char s_turbo2[8] = "turbo2";
+char s_doctor1[8] = "doctor1";
+char s_bomb1[8] = "bomb1";
+char s_shield[8] = "shield";
+char s_nitro1[8] = "nitro1";
+char s_tnt1[8] = "tnt1";
+char s_beaker1[8] = "beaker1";
+char s_head[8] = "head";
 
 enum
 {
