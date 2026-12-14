@@ -1359,24 +1359,9 @@ static int DrawLevelOvr1P_NclipProjected(const struct DrawLevelOvr1PScratchVerte
 	const struct DrawLevelOvr1PScratchVertex *vertex0 = &projected[indices[0]];
 	const struct DrawLevelOvr1PScratchVertex *vertex1 = &projected[indices[1]];
 	const struct DrawLevelOvr1PScratchVertex *vertex2 = &projected[indices[2]];
-	u32 sxy2;
 	s32 nclip;
 
-	u32 sxy0 = (u16)vertex0->posScreen[0] | ((u32)(u16)vertex0->posScreen[1] << 16);
-	u32 sxy1 = (u16)vertex1->posScreen[0] | ((u32)(u16)vertex1->posScreen[1] << 16);
-	sxy2 = (u16)vertex2->posScreen[0] | ((u32)(u16)vertex2->posScreen[1] << 16);
-
-	// NOTE(aalhendi): Retail helper paths use GTE NCLIP/MAC0 for this sign
-	// fold; using the GTE also avoids host signed-overflow behavior here.
-	MTC2(sxy0, 12);
-	MTC2(sxy1, 13);
-	MTC2(sxy2, 14);
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		NativePgxp_GteLoadSXY(12, &vertex0->posScreen[0], sxy0);
-		NativePgxp_GteLoadSXY(13, &vertex1->posScreen[0], sxy1);
-		NativePgxp_GteLoadSXY(14, &vertex2->posScreen[0], sxy2);
-	}
+	NativeGte_LoadProjectedTriangle(vertex0->posScreen, vertex1->posScreen, vertex2->posScreen);
 	gte_nclip();
 	gte_stopz(&nclip);
 

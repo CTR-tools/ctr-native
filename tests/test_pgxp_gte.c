@@ -111,8 +111,53 @@ static void TestEvictedClipTransform(void)
 	}
 }
 
+static void TestProjectedTriangle(void)
+{
+	CTR_TEST_SECTION("projected triangle matches ordered register writes and address reloads");
+	const s16 points[3][2] = {{-2, 7}, {-2, 7}, {8, -4}};
+	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	{
+		g_config.pgxpMode = mode;
+		for (unsigned bindings = 0; bindings < 8; bindings++)
+		{
+			NativePgxp_EndFrame();
+			u32 values[3];
+			for (int i = 0; i < 3; i++)
+			{
+				values[i] = CTR_PackS16Pair(points[i][0], points[i][1]);
+				if (bindings & (1u << i))
+				{
+					NativePgxpVertex vertex = {points[i][0] + 0.25f * i, points[i][1], 10.0f + i, values[i]};
+					NativePgxp_SetShadow(points[i], vertex);
+				}
+			}
+			NativePgxp_GteProject(-1.75f, 7.5f, 20.0f, values[0]);
+			NativePgxpRegister initial[3], expected[3];
+			memcpy(initial, s_pgxpFifo, sizeof(initial));
+			for (int i = 0; i < 3; i++)
+			{
+				MTC2(values[i], 12 + i);
+			}
+			if (NATIVE_PGXP_ACTIVE())
+			{
+				for (int i = 0; i < 3; i++)
+				{
+					NativePgxp_GteLoadSXY(12 + i, points[i], values[i]);
+				}
+			}
+			memcpy(expected, s_pgxpFifo, sizeof(expected));
+			memcpy(s_pgxpFifo, initial, sizeof(initial));
+			C2_SXY0 = C2_SXY1 = C2_SXY2 = 0;
+			NativeGte_LoadProjectedTriangle(points[0], points[1], points[2]);
+			CTR_TEST_CHECK(C2_SXY0 == values[0] && C2_SXY1 == values[1] && C2_SXY2 == values[2], "packed coordinates");
+			CTR_TEST_CHECK(memcmp(expected, s_pgxpFifo, sizeof(expected)) == 0, "exact FIFO including fallback");
+		}
+	}
+}
+
 int main(void)
 {
+	TestProjectedTriangle();
 	TestSelectedBanks();
 	TestEvictedClipTransform();
 	return CtrTest_Summary();
