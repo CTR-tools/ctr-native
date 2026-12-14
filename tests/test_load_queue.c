@@ -25,7 +25,8 @@ int NativeTrackFile_Read(struct NativeTrackFile *file, void *destination, size_t
 void NativeTrackFile_Close(struct NativeTrackFile *file) { (void)file; }
 s32 MEMPACK_GetFreeBytes(void) { return 0; }
 s32 MEMPACK_PushState(void) { return 0; }
-void MEMPACK_PopState(void) {}
+static int s_mempackPops;
+void MEMPACK_PopState(void) { s_mempackPops++; }
 void *MEMPACK_AllocMem(s32 size, const char *name)
 {
 	(void)name;
@@ -116,6 +117,22 @@ static void TestStandaloneBotModels(void)
 	CTR_TEST_CHECK_EQ(sdata->queueLength, LOAD_QUEUE_SLOT_COUNT - 1, "the pack retains its place even when bot requests have to be capped");
 }
 
+static void TestImmediateVramFinish(void)
+{
+	CTR_TEST_SECTION("a finished upload can release the queue without waiting for vblanks");
+	sdata->queueReady = 0;
+	sdata->frameFinishedVRAM = 0;
+	s_mempackPops = 0;
+	LOAD_FinishVramUploadNow();
+	CTR_TEST_CHECK(sdata->queueReady == 0 && s_mempackPops == 0, "nothing is released without a pending upload");
+
+	data.currSlot = (struct LoadQueueSlot){.flags = LT_MEMPACK};
+	sdata->frameFinishedVRAM = 1;
+	LOAD_FinishVramUploadNow();
+	CTR_TEST_CHECK(sdata->queueReady == 1 && sdata->frameFinishedVRAM == 0, "the pending upload releases the queue");
+	CTR_TEST_CHECK_EQ(s_mempackPops, 1, "its temporary buffer is freed once");
+}
+
 int main(void)
 {
 	int destinations[LOAD_QUEUE_SLOT_COUNT];
@@ -154,5 +171,6 @@ int main(void)
 	LOAD_AppendQueue(NULL, LT_GETADDR, 123, NULL, QueueCallback);
 	CTR_TEST_CHECK_EQ(sdata->queueSlots[0].subfileIndex, 123, "a drained queue can be reused");
 	TestStandaloneBotModels();
+	TestImmediateVramFinish();
 	return CtrTest_Summary();
 }

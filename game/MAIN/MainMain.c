@@ -250,7 +250,7 @@ u32 CTR_Main(void)
 				// if something is being loaded
 				else
 				{
-					sdata->Loading.stage = LOAD_TenStages(gGT, iVar8, sdata->ptrBigfile1);
+					LOAD_AdvanceStages(gGT, sdata->ptrBigfile1);
 
 					// If just finished loading stage 9
 					if (sdata->Loading.stage == LOAD_FINISHED)

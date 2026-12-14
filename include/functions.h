@@ -410,6 +410,8 @@ void LOAD_RunPtrMap(char *origin, int *patchArr, int numPtrs); // 1st param migh
 int LOAD_LangFile(int bigfilePtr, int lang);
 
 void LOAD_NextQueuedFile(void);
+void LOAD_FinishVramUploadNow(void);
+void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile);
 
 void MainDB_OTMem(struct OTMem *otMem, u32 size);
 void MainDB_PrimMem(struct PrimMem *primMem, u32 size);

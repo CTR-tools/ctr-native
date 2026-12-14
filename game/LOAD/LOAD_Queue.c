@@ -87,6 +87,37 @@ void LOAD_CDRequestCallback(struct LoadQueueSlot *lqs)
 	sdata->queueReady = 1;
 }
 
+// The upload is complete: run the slot's callback and release the queue.
+static void LOAD_FinishVramUpload(void)
+{
+	struct LoadQueueSlot *curr = &data.currSlot;
+
+	if (curr->callbackFuncPtr != NULL)
+	{
+		curr->callbackFuncPtr(curr);
+	}
+
+	sdata->frameFinishedVRAM = 0;
+
+	// Mempack allocations are marked with a host-only flag
+	// where the retail path uses LT_SETADDR for the same ownership.
+	if ((curr->flags & (LT_SETADDR | LT_MEMPACK)) != 0)
+	{
+		MEMPACK_PopState();
+	}
+
+	sdata->queueReady = 1;
+}
+
+// Native uploads are done when LoadImage returns; the delay only paces them.
+void LOAD_FinishVramUploadNow(void)
+{
+	if (sdata->frameFinishedVRAM != 0)
+	{
+		LOAD_FinishVramUpload();
+	}
+}
+
 void LOAD_NextQueuedFile()
 {
 	struct LoadQueueSlot *curr = &data.currSlot;
@@ -146,25 +177,9 @@ void LOAD_NextQueuedFile()
 		sdata->queueLength--;
 	}
 
-	if (sdata->frameFinishedVRAM != 0)
+	if (sdata->frameFinishedVRAM != 0 &&
+	    (u32)(sdata->gGT->frameTimer_VsyncCallback - sdata->frameFinishedVRAM) >= LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES)
 	{
-		if ((u32)(sdata->gGT->frameTimer_VsyncCallback - sdata->frameFinishedVRAM) >= LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES)
-		{
-			if (curr->callbackFuncPtr != NULL)
-			{
-				curr->callbackFuncPtr(curr);
-			}
-
-			sdata->frameFinishedVRAM = 0;
-
-			// Mempack allocations are marked with a host-only flag
-			// where the retail path uses LT_SETADDR for the same ownership.
-			if ((curr->flags & (LT_SETADDR | LT_MEMPACK)) != 0)
-			{
-				MEMPACK_PopState();
-			}
-
-			sdata->queueReady = 1;
-		}
+		LOAD_FinishVramUpload();
 	}
 }
