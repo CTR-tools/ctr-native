@@ -527,6 +527,10 @@ static void TestPool(const struct AdventureRules *original)
 	struct AdventureRandomizerOptions options = {.destinations = true, .cupTracks = true, .bossTracks = true};
 	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options) && !AdventureRandomizer_Apply(&options, 1), "an empty pool deals nothing out");
 	InstallTracks(COMPLETE, WITH_BOTS, WITHOUT);
+	int count = 0;
+	int16_t *listed = AdventureRandomizer_ListCustomTracks(&options, &count);
+	CTR_TEST_CHECK(listed == NULL && count == 0 && AdventureRandomizer_LacksTracks(&options), "custom tracks off skips the installed library");
+	free(listed);
 	int failed = 0, outside = 0, lost = 0, arenas = 0, dropped = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
@@ -573,8 +577,7 @@ static void TestPool(const struct AdventureRules *original)
 	s_disabledTrack = "";
 
 	InstallTracks(2, 1, 1);
-	int count = 0;
-	int16_t *listed = AdventureRandomizer_ListCustomTracks(&options, &count);
+	listed = AdventureRandomizer_ListCustomTracks(&options, &count);
 	CTR_TEST_CHECK(options.customTracks == ADV_RANDOMIZER_CUSTOM_COMPLETE && count == 2 && listed[0] == FIRST && listed[1] == FIRST + 1,
 	               "the tracks to choose from are those of the asked kind");
 	free(listed);
@@ -585,7 +588,9 @@ static void TestPool(const struct AdventureRules *original)
 	CTR_TEST_CHECK_EQ(count, 2, "though it can still be chosen");
 	free(listed);
 	AdventureRandomizer_ToggleExcluded(&options, FIRST + 1);
-	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options), "leaving all of them out empties the pool");
+	const int begun = s_begun;
+	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options) && !AdventureRandomizer_Apply(&options, 3) && s_begun == begun,
+	               "excluding every eligible track leaves the current session untouched");
 	AdventureRandomizer_ToggleExcluded(&options, FIRST);
 	CTR_TEST_CHECK(!AdventureRandomizer_IsExcluded(&options, FIRST) && AdventureRandomizer_IsExcluded(&options, FIRST + 1), "putting one back keeps the others out");
 	// The second track takes the first level of another library.

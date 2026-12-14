@@ -63,7 +63,7 @@ static void AdventureRandomizer_Offer(struct RngDeadCoedState *rng, struct Adven
 
 static bool AdventureRandomizer_AllowsCustom(const struct NativeTrackMetadata *track, int customTracks)
 {
-	if (customTracks == ADV_RANDOMIZER_CUSTOM_NONE || !NativeTrackLibrary_IsOffered(track, NATIVE_TRACK_DETECTED_ARCADE))
+	if (!NativeTrackLibrary_IsOffered(track, NATIVE_TRACK_DETECTED_ARCADE))
 	{
 		return false;
 	}
@@ -122,9 +122,14 @@ void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *optio
 	excluded->identities[found] = excluded->identities[--excluded->count];
 }
 
+static const struct NativeTrackRegistry *AdventureRandomizer_CustomRegistry(const struct AdventureRandomizerOptions *options)
+{
+	return options->customTracks == ADV_RANDOMIZER_CUSTOM_NONE ? NULL : NativeTrackLibrary_Current();
+}
+
 int16_t *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count)
 {
-	const struct NativeTrackRegistry *registry = NativeTrackLibrary_Current();
+	const struct NativeTrackRegistry *registry = AdventureRandomizer_CustomRegistry(options);
 	const int installed = (int)NativeTrackRegistry_Count(registry);
 	int16_t *levels = installed > 0 ? malloc((size_t)installed * sizeof(*levels)) : NULL;
 	*count = 0;
@@ -138,6 +143,23 @@ int16_t *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOp
 	return levels;
 }
 
+// The menu also lists excluded tracks. Only draw from those still in the pool.
+static int AdventureRandomizer_NextIncluded(const struct AdventureRandomizerOptions *options, int level)
+{
+	const struct NativeTrackRegistry *registry = AdventureRandomizer_CustomRegistry(options);
+	const struct NativeTrackMetadata *track;
+	while ((track = NativeTrackRegistry_Get(registry, level)) != NULL)
+	{
+		if (AdventureRandomizer_AllowsCustom(track, options->customTracks) &&
+		    AdventureRandomizer_FindExcluded(&options->excluded, track->identity) < 0)
+		{
+			return level;
+		}
+		level++;
+	}
+	return -1;
+}
+
 // The tracks to race on, for portals, bosses and cups alike.
 static struct AdventureRandomizerPool AdventureRandomizer_Tracks(struct RngDeadCoedState *rng, const struct AdventureRandomizerOptions *options)
 {
@@ -146,23 +168,18 @@ static struct AdventureRandomizerPool AdventureRandomizer_Tracks(struct RngDeadC
 	{
 		AdventureRandomizer_Offer(rng, &pool, level);
 	}
-	int customCount;
-	int16_t *custom = AdventureRandomizer_ListCustomTracks(options, &customCount);
-	for (int i = 0; i < customCount; i++)
+	for (int level = AdventureRandomizer_NextIncluded(options, NATIVE_TRACK_CUSTOM_ID_BASE); level >= 0;
+	     level = AdventureRandomizer_NextIncluded(options, level + 1))
 	{
-		if (!AdventureRandomizer_IsExcluded(options, custom[i]))
-		{
-			AdventureRandomizer_Offer(rng, &pool, custom[i]);
-		}
+		AdventureRandomizer_Offer(rng, &pool, level);
 	}
-	free(custom);
 	return pool;
 }
 
 bool AdventureRandomizer_LacksTracks(const struct AdventureRandomizerOptions *options)
 {
-	struct RngDeadCoedState rng = {0};
-	return (options->destinations || options->cupTracks || options->bossTracks) && AdventureRandomizer_Tracks(&rng, options).count == 0;
+	return (options->destinations || options->cupTracks || options->bossTracks) && !options->retailTracks &&
+	       AdventureRandomizer_NextIncluded(options, NATIVE_TRACK_CUSTOM_ID_BASE) < 0;
 }
 
 static int16_t AdventureRandomizer_Take(struct AdventureRandomizerPool *pool, int index)
