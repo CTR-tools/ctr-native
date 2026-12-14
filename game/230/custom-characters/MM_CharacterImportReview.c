@@ -83,17 +83,12 @@ static int CharacterImportReview_Write(size_t index, const struct NativeCharacte
 	return NativeContentImport_UpdateCharacter(index, &fields, included);
 }
 
-static bool CharacterImportReview_SetAuthor(const char *author)
+static bool CharacterImportReview_SetAuthor(size_t index, const char *author)
 {
-	bool saved = true;
-	for (size_t i = 0; i < NativeContentImport_CharacterCount(); i++)
-	{
-		const struct NativeCharacterImportCandidate *candidate = NativeContentImport_Character(i);
-		struct NativeCharacterMetadata edited = candidate->metadata;
-		CharacterEdit_SetText(&edited, CHARACTER_MENU_AUTHOR, author);
-		saved = CharacterImportReview_Write(i, &edited, candidate->included) && saved;
-	}
-	return saved;
+	const struct NativeCharacterImportCandidate *candidate = NativeContentImport_Character(index);
+	struct NativeCharacterMetadata edited = candidate->metadata;
+	CharacterEdit_SetText(&edited, CHARACTER_MENU_AUTHOR, author);
+	return CharacterImportReview_Write(index, &edited, candidate->included);
 }
 
 static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)

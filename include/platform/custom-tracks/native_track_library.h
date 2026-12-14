@@ -28,6 +28,9 @@ int NativeTrackLibrary_ReadDirectory(struct NativeTrackRegistry *registry, const
 /* Replace the scan outside gameplay, with no retained metadata pointers.
    Failure leaves the previous registry live. */
 int NativeTrackLibrary_Refresh(const char *directory, struct NativeTrackScanResult *result);
+/* Reads one track again after an edit, without scanning the others. A NULL registry is the
+   installed library. `track` is freed on success. */
+int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track);
 /* Takes ownership on the main thread, after an off-thread scan completes.
    Invalid explicit music values are replaced by the local SCA or Crash Cove;
    manifest write failures are logged and retried on the next publication. */

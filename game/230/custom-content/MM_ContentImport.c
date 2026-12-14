@@ -37,6 +37,9 @@ static short s_contentReviewRow;
 /* The author given to everything in the import, or empty when each keeps its own. */
 static char s_contentReviewAuthor[NATIVE_ADVENTURE_TEXT_SIZE];
 static bool s_contentReviewEditing;
+/* Whether the author is still being written, and to how many items it has been. */
+static bool s_contentReviewAuthoring;
+static int s_contentReviewAuthored;
 /* The import's log lines: followed while it runs, then scrolled until the user continues. */
 enum { CONTENT_IMPORT_LOG_TEXT_BYTES = 96 };
 static struct FullScreenMenu_Scroll s_contentImportLogScroll;
@@ -116,7 +119,7 @@ static void MM_ContentImport_ReviewOpen(void)
 		return;
 	}
 	s_contentReviewAuthor[0] = '\0';
-	s_contentReviewEditing = false;
+	s_contentReviewEditing = s_contentReviewAuthoring = false;
 	s_contentReviewRow = onlyCharacters ? CONTENT_REVIEW_CHARACTERS : CONTENT_REVIEW_TRACKS;
 	MM_ContentImport_ShowReview();
 }
@@ -207,22 +210,44 @@ static void ContentReview_Enter(int row)
 	}
 }
 
+static void ContentReview_AuthorFailed(void)
+{
+	s_contentReviewAuthor[0] = '\0';
+	s_contentReviewAuthoring = false;
+	s_contentImportMessage = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+	OtherFX_Play(2, 1);
+}
+
 // Replaces every author; an empty one leaves them as they are.
 static void ContentReview_SetAuthor(const char *author)
 {
-	if (author[0] != '\0')
+	snprintf(s_contentReviewAuthor, sizeof(s_contentReviewAuthor), "%s", author);
+	s_contentImportMessage = LNG_RESULT_OK;
+	s_contentReviewAuthored = 0;
+	s_contentReviewAuthoring = author[0] != '\0';
+	if (s_contentReviewAuthoring && !MM_AdventureLibrary_SetText(&s_adventureReview.details, false, author))
 	{
-		const bool tracks = TrackImportReview_SetAuthor(author);
-		const bool characters = CharacterImportReview_SetAuthor(author);
-		if (!MM_AdventureLibrary_SetText(&s_adventureReview.details, false, author) || !tracks || !characters)
+		ContentReview_AuthorFailed();
+	}
+}
+
+// Each item has a file to write, so a few are done in every frame: first the tracks, then the characters.
+static void ContentReview_ApplyAuthor(void)
+{
+	enum { ITEMS_PER_FRAME = 3 };
+	const int tracks = ContentReview_TotalCount(CONTENT_REVIEW_TRACKS);
+	const int total = tracks + ContentReview_TotalCount(CONTENT_REVIEW_CHARACTERS);
+	for (int i = 0; i < ITEMS_PER_FRAME && s_contentReviewAuthored < total; i++)
+	{
+		const int item = s_contentReviewAuthored++;
+		if (!(item < tracks ? TrackImportReview_SetAuthor(item, s_contentReviewAuthor) :
+		                      CharacterImportReview_SetAuthor((size_t)(item - tracks), s_contentReviewAuthor)))
 		{
-			s_contentImportMessage = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
-			OtherFX_Play(2, 1);
+			ContentReview_AuthorFailed();
 			return;
 		}
 	}
-	snprintf(s_contentReviewAuthor, sizeof(s_contentReviewAuthor), "%s", author);
-	s_contentImportMessage = LNG_RESULT_OK;
+	s_contentReviewAuthoring = s_contentReviewAuthored < total;
 }
 
 static void ContentReview_PollAuthor(void)
@@ -251,6 +276,11 @@ static void ContentReview_Update(u32 buttons)
 	if (s_contentReviewEditing)
 	{
 		ContentReview_PollAuthor();
+		return;
+	}
+	if (s_contentReviewAuthoring)
+	{
+		ContentReview_ApplyAuthor();
 		return;
 	}
 	struct FullScreenMenu_Scroll scroll = {0};

@@ -228,28 +228,6 @@ int NativeContentImport_ReviewSetMusic(const char *identity, const char *source)
 	return ContentImport_ReviewIdle() && TrackReview_SetMusic(&s_contentImportJob.tracks, identity, source);
 }
 
-enum ExpandedLngString NativeContentImport_ReviewUpdate(const char *identity, const char *title, const char *author)
-{
-	const char *prepared = NativeContentImport_ReviewDirectory();
-	if (prepared == NULL) { return LNG_EXPANDED_PATCH_NO_REVIEW; }
-	if (!NativeTrackLibrary_ValidText(identity, 0) || !NativeTrackLibrary_ValidText(title, 0) ||
-	    !NativeTrackLibrary_ValidText(author, 1)) { return LNG_EXPANDED_PATCH_INVALID_METADATA; }
-	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(prepared, NULL);
-	int level;
-	if (registry == NULL || !NativeTrackRegistry_Find(registry, identity, &level))
-	{
-		NativeTrackRegistry_Destroy(registry);
-		return LNG_EXPANDED_PATCH_TRACK_NOT_FOUND;
-	}
-	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, level);
-	int retailMusic = NativeTrackLibrary_Music(track);
-	int custom = retailMusic < 0 && track->scaPath != NULL;
-	if (retailMusic < 0 && !custom && track->music != NULL) { retailMusic = NATIVE_TRACK_DEFAULT_RETAIL_MUSIC; }
-	int ok = NativeTrackLibrary_WriteMetadata(track, title, author, retailMusic, custom);
-	NativeTrackRegistry_Destroy(registry);
-	return ok ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
-}
-
 static enum ExpandedLngString ContentImport_Commit(struct ContentImportJob *job, int scan)
 {
 	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];

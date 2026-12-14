@@ -225,28 +225,20 @@ static void PatchTest_Review(const char *root, const char *source)
 	CTR_TEST_CHECK(NativeTrackLibrary_SetMusic(track, -1, 1), "review saves music in the candidate manifest");
 	char identity[256];
 	SDL_strlcpy(identity, track != NULL ? track->identity : "", sizeof(identity));
-	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeContentImport_ReviewUpdate(identity, "Edited Circuit", "Example Author") == LNG_RESULT_OK,
+	CTR_TEST_CHECK(NativeTrackLibrary_SetDetails(track, "Edited Circuit", "Example Author") && NativeTrackLibrary_Reload(registry, track),
 	               "review can edit candidate title and attribution");
-	registry = NativeTrackLibrary_Scan(NativeContentImport_ReviewDirectory(), NULL);
 	track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
-	CTR_TEST_CHECK(track != NULL && NativeTrackLibrary_Music(track) == NATIVE_TRACK_DEFAULT_RETAIL_MUSIC,
-	               "editing metadata repairs custom music when the candidate has no SCA");
-	CTR_TEST_CHECK(track != NULL && strcmp(track->identity, identity) == 0 && strcmp(track->title, "Edited Circuit") == 0 &&
+	CTR_TEST_CHECK(NativeTrackRegistry_Count(registry) == 1 && strcmp(track->identity, identity) == 0 && strcmp(track->title, "Edited Circuit") == 0 &&
 	               track->author != NULL && strcmp(track->author, "Example Author") == 0,
-	               "editing preserves identity and persists both values in the staged metadata");
-	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeContentImport_ReviewUpdate(identity, "Renamed Circuit", "") == LNG_RESULT_OK,
+	               "reloading shows both values under the same identity");
+	CTR_TEST_CHECK(NativeTrackLibrary_SetDetails(track, "Renamed Circuit", "") && NativeTrackLibrary_Reload(registry, track),
 	               "editing again replaces the staged metadata and may clear the author");
-	registry = NativeTrackLibrary_Scan(NativeContentImport_ReviewDirectory(), NULL);
 	track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
-	CTR_TEST_CHECK(track != NULL && strcmp(track->title, "Renamed Circuit") == 0 && track->author == NULL,
+	CTR_TEST_CHECK(strcmp(track->title, "Renamed Circuit") == 0 && track->author == NULL,
 	               "replacement keeps the manifest readable without an author");
+	CTR_TEST_CHECK(!NativeTrackLibrary_SetDetails(track, "Invalid\nTitle", ""), "metadata cannot inject extra manifest lines");
+	CTR_TEST_CHECK(!NativeTrackLibrary_SetDetails(track, "Title", "   "), "whitespace-only attribution cannot produce an invalid manifest");
 	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeContentImport_ReviewUpdate(identity, "Invalid\nTitle", "") != LNG_RESULT_OK,
-	               "metadata cannot inject extra manifest lines");
-	CTR_TEST_CHECK(NativeContentImport_ReviewUpdate(identity, "Title", "   ") != LNG_RESULT_OK,
-	               "whitespace-only attribution cannot produce an invalid manifest");
 	CTR_TEST_CHECK(NativeContentImport_ReviewCommitStart(), "confirmation starts a background installation");
 	int result;
 	while ((result = NativeContentImport_Poll()) == 0) { SDL_Delay(1); }

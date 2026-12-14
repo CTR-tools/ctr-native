@@ -304,18 +304,6 @@ static void CustomTracks_DrawImportReview(const struct TrackImportReviewView *vi
 	                          CustomTracks_DrawReviewRow, view, gGT, ot);
 }
 
-static int CustomTracks_Rescan(const char *identity)
-{
-	char saved[CUSTOM_TRACKS_DETAIL_BYTES + 16], path[CUSTOM_TRACKS_PATH_BYTES];
-	int id;
-	int length = snprintf(path, sizeof(path), "%s/tracks", NativeAssets_GetAssetDir());
-	snprintf(saved, sizeof(saved), "%s", identity);
-	if (length < 0 || (size_t)length >= sizeof(path) || !NativeTrackLibrary_Refresh(path, NULL) ||
-	    !NativeTrackRegistry_Find(NativeTrackLibrary_Current(), saved, &id)) { return 0; }
-	s_customTracksIndex = id - NATIVE_TRACK_CUSTOM_ID_BASE;
-	return 1;
-}
-
 static int CustomTracks_MusicChoice(const struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track, int *custom)
 {
 	(void)registry;
@@ -344,7 +332,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	{
 		int result = TrackRelic_Update(track, buttons, &s_relicMessage);
 		if (result < 0) { s_relicPage = 0; s_relicMessage = NULL; }
-		else if (result > 0 && !CustomTracks_Rescan(track->identity)) { s_relicMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
+		else if (result > 0 && !NativeTrackLibrary_Reload(NULL, track)) { s_relicMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
 		if (s_relicPage)
 		{
 			track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
@@ -363,7 +351,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	}
 	else if (s_trackMinimapPage.open)
 	{
-		if (TrackMinimapPage_Update(track, buttons) && !CustomTracks_Rescan(track->identity))
+		if (TrackMinimapPage_Update(track, buttons) && !NativeTrackLibrary_Reload(NULL, track))
 		{
 			s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED);
 		}
@@ -379,7 +367,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 				if (!NativeTrackLibrary_SetDetails(track, menu->rowSelected == TRACK_REVIEW_TITLE ? value : track->title,
 				    menu->rowSelected == TRACK_REVIEW_AUTHOR ? value : (track->author != NULL ? track->author : "")))
 				{ s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED); OtherFX_Play(2, 1); }
-				else if (!CustomTracks_Rescan(track->identity)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
+				else if (!NativeTrackLibrary_Reload(NULL, track)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
 				else { s_customTracksMessage = NULL; }
 			}
 			NativeTextEdit_Close();
@@ -417,7 +405,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 		{
 			int mode = FullScreenMenu_CycleChoice(track->trackRomLodOverride, NATIVE_TRACK_ROM_LOD_COUNT, choiceDirection);
 			if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED); }
-			else if (!CustomTracks_Rescan(track->identity)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
+			else if (!NativeTrackLibrary_Reload(NULL, track)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
 			else { s_customTracksMessage = NULL; }
 		}
 		else if (confirm && s_customContentEditingEnabled && (menu->rowSelected == TRACK_REVIEW_TITLE || menu->rowSelected == TRACK_REVIEW_AUTHOR))
@@ -456,7 +444,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			}
 			int ok = NativeTrackLibrary_SetMusic(track, custom ? -1 : choice, custom);
 			if (!ok) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_MUSIC_FAILED); OtherFX_Play(2, 1); }
-			else if (!CustomTracks_Rescan(track->identity)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
+			else if (!NativeTrackLibrary_Reload(NULL, track)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
 			else
 			{
 				s_customTracksMessage = NULL;

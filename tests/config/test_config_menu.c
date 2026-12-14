@@ -259,6 +259,7 @@ int NativeTrackLibrary_Refresh(const char *directory, struct NativeTrackScanResu
 	}
 	return s_trackRefreshSuccess;
 }
+int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track) { (void)registry; (void)track; return 1; }
 void NativeControls_Save(void) { s_controlsSaves++; }
 int NativeLanguageDisc_HasText(int slot) { return slot == 5; }
 int NativeLanguageDisc_HasAnyText(void) { return s_europeTextAvailable; }

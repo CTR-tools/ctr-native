@@ -81,7 +81,6 @@ enum ExpandedLngString NativeContentImport_TrackError(void);
 const char *NativeContentImport_ReviewDirectory(void);
 size_t NativeContentImport_ReviewTrackCount(void);
 /* identity is the candidate's stable registry identity, not its transient ID. */
-enum ExpandedLngString NativeContentImport_ReviewUpdate(const char *identity, const char *title, const char *author);
 int NativeContentImport_ReviewSetMusic(const char *identity, const char *source);
 const char *NativeContentImport_ReviewMusic(const char *identity);
 /* Tracks already installed start out excluded, since they could not be installed again. */

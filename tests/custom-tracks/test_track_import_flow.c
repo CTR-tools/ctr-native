@@ -118,6 +118,14 @@ static int s_authoredTracks;
 int NativeTrackLibrary_SetDetails(const struct NativeTrackMetadata *track, const char *title, const char *author)
 {
 	s_authoredTracks += strcmp(track->title, title) == 0 && strcmp(author, "Patch Author") == 0;
+	snprintf(s_lastTitle, sizeof(s_lastTitle), "%s", title);
+	snprintf(s_lastAuthor, sizeof(s_lastAuthor), "%s", author);
+	return 1;
+}
+static int s_trackReloads;
+int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track)
+{
+	(void)registry; (void)track; s_trackReloads++;
 	return 1;
 }
 size_t NativeContentImport_ReviewTrackCount(void) { return s_noTracks ? 0 : 1; }
@@ -296,13 +304,6 @@ struct NativeTrackRegistry *NativeContentImport_TakeRegistry(void) { return Nati
 void NativeTrackLibrary_Replace(struct NativeTrackRegistry *registry) { s_refresh++; NativeTrackRegistry_Destroy(registry); }
 int NativeContentImport_ReviewDiscard(void) { s_discards++; return 1; }
 int NativeContentImport_ReviewDiscardStart(void) { s_discards++; s_patchResult = 0; return 1; }
-enum ExpandedLngString NativeContentImport_ReviewUpdate(const char *identity, const char *title, const char *author)
-{
-	(void)identity;
-	snprintf(s_lastTitle, sizeof(s_lastTitle), "%s", title);
-	snprintf(s_lastAuthor, sizeof(s_lastAuthor), "%s", author);
-	return LNG_RESULT_OK;
-}
 struct NativeTrackRegistry *NativeTrackLibrary_Scan(const char *directory, struct NativeTrackScanResult *result)
 {
 	(void)directory; (void)result;
@@ -465,9 +466,13 @@ static void TestReviewAuthor(void)
 	MM_ContentImport_Update(BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_contentReviewEditing && s_contentReviewRow == CONTENT_REVIEW_AUTHOR, "the menu ignores input while typing");
 	const int scans = s_trackScans;
+	s_trackReloads = 0;
 	s_editResult = NATIVE_TEXT_EDIT_ACCEPTED;
 	MM_ContentImport_Update(0);
-	CTR_TEST_CHECK(s_authoredTracks == 2 && s_trackScans == scans + 1, "it goes to every track, read again only once");
+	CTR_TEST_CHECK(s_contentReviewAuthoring && s_authoredTracks == 0, "the files are written in the next frames");
+	PressReviewRow(CONTENT_REVIEW_CONFIRM);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && !s_contentReviewAuthoring, "which cannot be interrupted");
+	CTR_TEST_CHECK(s_authoredTracks == 2 && s_trackReloads == 2 && s_trackScans == scans, "it goes to every track, without scanning them all again");
 	CTR_TEST_CHECK(strcmp(s_characterCandidate.metadata.author, "Patch Author") == 0 && !s_characterCandidate.included,
 	               "to every character, without selecting it");
 	CTR_TEST_CHECK(strcmp(s_adventureReview.details.author, "Patch Author") == 0 && strcmp(s_contentReviewAuthor, "Patch Author") == 0,

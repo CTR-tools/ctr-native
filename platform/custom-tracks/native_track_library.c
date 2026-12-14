@@ -476,6 +476,21 @@ int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const 
 	return 1;
 }
 
+int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track)
+{
+	char directory[NATIVE_TRACK_PATH_MAX];
+	if (!NativeTrackLibrary_TrackPath(track, "", directory, sizeof(directory)))
+	{
+		return 0;
+	}
+	const char *name = NativeTrackLibrary_FolderName(directory);
+	struct NativeTrackRegistry *read = NativeTrackRegistry_Create();
+	const int ok = NativeTrackLibrary_ReadDirectory(read, directory, name) &&
+	               NativeTrackRegistry_Update(registry != NULL ? registry : s_nativeTrackLibrary, NativeTrackRegistry_Get(read, NATIVE_TRACK_CUSTOM_ID_BASE));
+	NativeTrackRegistry_Destroy(read);
+	return ok;
+}
+
 int NativeTrackLibrary_Music(const struct NativeTrackMetadata *track)
 {
 	if (track == NULL || track->music == NULL) { return -1; }
