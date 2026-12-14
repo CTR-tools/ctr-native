@@ -92,7 +92,8 @@ struct ContentImportJob
 	char assets[PATCH_PATH_BYTES], patch[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
 	char work[PATCH_PATH_BYTES];
 	enum ExpandedLngString result;
-	/* A failed track search that left the character search to complete. */
+	/* The game may still reject a detected adventure as identical to retail. */
+	enum ExpandedLngString emptyReviewError;
 	enum ExpandedLngString trackError;
 	struct TrackReviewSelection tracks;
 	bool adventureFound;
@@ -163,6 +164,7 @@ static void ContentImport_PrepareReview(struct ContentImportJob *job)
 {
 	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
 	NativeCharacterImport_ExcludeInstalled(job->characters, job->assets);
+	if (job->resultCount == 0) { return; }
 	if (!ContentImport_Path(prepared, job->work, "prepared") || !ContentImport_Path(library, job->assets, "tracks")) { return; }
 	struct NativeTrackRegistry *installed = NativeTrackLibrary_Scan(library, NULL);
 	struct NativeTrackRegistry *tracks = ContentImport_ScanWithMinimaps(prepared, job->isSlow);
@@ -178,6 +180,11 @@ static void ContentImport_PrepareReview(struct ContentImportJob *job)
 #include "xdelta/content_xdelta_job.c"
 
 #include "folder/content_folder_job.c"
+
+enum ExpandedLngString NativeContentImport_EmptyReviewError(void)
+{
+	return s_contentImportJob.emptyReviewError;
+}
 
 enum ExpandedLngString NativeContentImport_TrackError(void)
 {

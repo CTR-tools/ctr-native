@@ -47,6 +47,14 @@ static bool XdeltaJob_AddsEntries(const char *work)
 	       PatchExtract_BigCount(patched) > PatchExtract_BigCount(original);
 }
 
+static enum ExpandedLngString XdeltaJob_CheckCandidates(struct ContentImportJob *job, const char *work, int tracks)
+{
+	if (tracks != 0 || job->characterCount != 0) { return LNG_RESULT_OK; }
+	job->emptyReviewError = job->trackError != LNG_RESULT_OK ? job->trackError :
+	                        XdeltaJob_AddsEntries(work) ? LNG_EXPANDED_CONTENT_UNSUPPORTED_CUSTOM_CODE : LNG_EXPANDED_CONTENT_NO_CANDIDATES;
+	return job->review && job->adventureFound ? LNG_RESULT_OK : job->emptyReviewError;
+}
+
 static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const char *work, int *count)
 {
 	/* Work only on temporary images: decode, extract both BIGFILEs, discover
@@ -89,12 +97,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 		error = XdeltaAttempts_Characters(&run);
 	}
 	if (error == LNG_RESULT_OK) { error = XdeltaAttempts_Adventure(&run); }
-	if (error == LNG_RESULT_OK && *count == 0 && job->characterCount == 0)
-	{
-		bool customLoader = job->trackError == LNG_RESULT_OK && XdeltaJob_AddsEntries(work);
-		error = job->trackError != LNG_RESULT_OK ? job->trackError :
-		        customLoader ? LNG_EXPANDED_CONTENT_UNSUPPORTED_CUSTOM_CODE : LNG_EXPANDED_CONTENT_NO_CANDIDATES;
-	}
+	if (error == LNG_RESULT_OK) { error = XdeltaJob_CheckCandidates(job, work, *count); }
 	job->musicGenerated = music.generated;
 	job->musicSkipped = music.skipped;
 	PatchMusic_Close(&music);
@@ -117,6 +120,7 @@ static int SDLCALL XdeltaJob_Worker(void *userdata)
 	if (length >= 0 && length < (int)sizeof(work) && !SDL_GetPathInfo(work, &info) && SDL_CreateDirectory(work))
 	{
 		error = XdeltaJob_Run(job, work, &count);
+		job->resultCount = count;
 		if (error == LNG_RESULT_OK && job->review && !SDL_GetAtomicInt(&job->cancel))
 		{
 			SDL_strlcpy(job->work, work, sizeof(job->work));
@@ -134,11 +138,10 @@ static int SDLCALL XdeltaJob_Worker(void *userdata)
 		}
 	}
 	job->succeeded = error == LNG_RESULT_OK;
-	job->resultCount = count;
 	if (error != LNG_RESULT_OK) { job->result = error; }
 	else if (job->reviewReady)
 	{
-		job->result = job->characterCount != 0 ? LNG_EXPANDED_CONTENT_READY : LNG_EXPANDED_PATCH_READY_COUNT;
+		job->result = job->characterCount != 0 || count == 0 ? LNG_EXPANDED_CONTENT_READY : LNG_EXPANDED_PATCH_READY_COUNT;
 	}
 	else if (job->characterCount != 0) { job->result = LNG_EXPANDED_CONTENT_IMPORTED; }
 	else if (job->musicSkipped != 0)

@@ -283,6 +283,7 @@ enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *as
 	(void)assets; (void)source; (void)retail; s_preparedCharacters++; return s_prepareError;
 }
 enum ExpandedLngString NativeContentImport_TrackError(void) { return s_trackError; }
+enum ExpandedLngString NativeContentImport_EmptyReviewError(void) { return LNG_EXPANDED_CONTENT_NO_CANDIDATES; }
 int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail,
                                     NativeTrackMinimapSlowTerrain isSlow)
 {
@@ -621,6 +622,12 @@ static void TestAdventureReview(void)
 	s_characterCount = 0;
 	s_hasAdventure = true;
 	s_adventureResult = ADV_IMPORT_UNCHANGED;
+	s_noTracks = true;
+	const int discards = s_discards;
+	OpenAdventureImport(NONE_EXCLUDED);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_contentImportMessage == LNG_EXPANDED_CONTENT_NO_CANDIDATES &&
+	               s_discards == discards + 1, "an unchanged campaign alone leaves nothing to review");
+	s_noTracks = false;
 	OpenAdventureImport(NONE_EXCLUDED);
 	PressReviewRow(CONTENT_REVIEW_ADVENTURES);
 	CTR_TEST_CHECK(ContentReview_TotalCount(CONTENT_REVIEW_ADVENTURES) == 0 && s_contentImportState == CONTENT_IMPORT_REVIEW,
@@ -692,6 +699,19 @@ static void TestAdventureReview(void)
 	FinishJob();
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_adventureSaves == 2 && s_commits == commitsBefore,
 	               "cancelling the import gives up everything");
+
+	s_noTracks = true;
+	s_adventure.stops[0].retailLevel = 0;
+	const int scans = s_trackScans;
+	OpenAdventureImport(NONE_EXCLUDED);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && s_contentReviewRow == CONTENT_REVIEW_ADVENTURES &&
+	               s_trackScans == scans, "a changed campaign using retail tracks opens directly on Adventures");
+	PressReviewRow(CONTENT_REVIEW_CONFIRM);
+	FinishJob();
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_adventureSaves == 3 && s_commits == commitsBefore &&
+	               s_contentImportMessage == LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED, "the campaign saves without installing tracks or characters");
+	s_adventure.stops[0].retailLevel = -1;
+	s_noTracks = false;
 
 	s_characterCount = 1;
 	s_characterCandidate.included = false;

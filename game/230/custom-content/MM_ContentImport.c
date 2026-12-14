@@ -110,18 +110,19 @@ static void MM_ContentImport_ReviewOpen(void)
 {
 	AdventureImportReview_Prepare();
 	CharacterImportReview_Prepare();
-	const bool onlyCharacters = NativeContentImport_ReviewTrackCount() == 0 && NativeContentImport_CharacterCount() != 0;
-	if (!onlyCharacters && !TrackImportReview_Open())
+	const bool tracks = NativeContentImport_ReviewTrackCount() != 0;
+	const bool characters = NativeContentImport_CharacterCount() != 0;
+	if (tracks ? !TrackImportReview_Open() : !characters && !s_adventureReview.offered)
 	{
+		s_contentImportMessage = tracks ? LNG_EXPANDED_TRACKS_REVIEW_FAILED : NativeContentImport_EmptyReviewError();
 		MM_ContentImport_ReviewClose();
-		NativeContentImport_ReviewDiscard();
-		s_contentImportMessage = LNG_EXPANDED_TRACKS_REVIEW_FAILED;
-		s_contentImportState = CONTENT_IMPORT_RESULT;
+		s_contentImportState = NativeContentImport_ReviewDiscard() ? CONTENT_IMPORT_RESULT : CONTENT_IMPORT_DISCARD_FAILED;
+		if (s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED) { s_contentImportMessage = LNG_EXPANDED_TRACKS_CLEANUP_FAILED; }
 		return;
 	}
 	s_contentReviewAuthor[0] = '\0';
 	s_contentReviewEditing = s_contentReviewAuthoring = false;
-	s_contentReviewRow = onlyCharacters ? CONTENT_REVIEW_CHARACTERS : CONTENT_REVIEW_TRACKS;
+	s_contentReviewRow = tracks ? CONTENT_REVIEW_TRACKS : characters ? CONTENT_REVIEW_CHARACTERS : CONTENT_REVIEW_ADVENTURES;
 	MM_ContentImport_ShowReview();
 }
 
