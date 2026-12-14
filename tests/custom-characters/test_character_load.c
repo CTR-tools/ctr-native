@@ -450,6 +450,30 @@ static void TestModelFootprint(void)
 	LOAD_ResetModelFootprints();
 }
 
+static void TestPendingAnimationBuild(void)
+{
+	CTR_TEST_SECTION("pending animation writes finish before model arena reuse");
+	static struct TestAnimDetail retail, custom;
+	static u32 destination[1024];
+	TestAnim_BuildRetail(&retail);
+	TestAnim_BuildCustom(&custom);
+	unsigned char choices[NATIVE_CHARACTER_ANIMATIONS] = {0};
+	choices[NATIVE_CHARACTER_ANIMATION_TURN] = NATIVE_CHARACTER_SOURCE_FALLBACK;
+	struct CharacterAnimationJob *job = &s_animationJobs[s_animationJobCount++];
+	*job = (struct CharacterAnimationJob){
+	    .model = &custom.model, .retail = &retail.model, .choices = choices, .destination = destination};
+	const int finished = s_tasksFinished;
+	job->task = NativeTask_Start(LOAD_RunAnimationJob, job);
+	CTR_TEST_CHECK(LOAD_CharacterModelBuildsRunning() && !job->built, "the worker still owns the destination");
+	LOAD_FinishCharacterModelBuilds();
+	CTR_TEST_CHECK(!LOAD_CharacterModelBuildsRunning() && job->built && s_tasksFinished == finished + 1,
+	               "the arena contains completed animations before capture");
+	TestAnim_BuildCustom(&custom);
+	LOAD_FinishCharacterModelBuilds();
+	CTR_TEST_CHECK(s_tasksFinished == finished + 1 && custom.header.numAnimations == 0,
+	               "no outgoing worker can modify a replacement model");
+}
+
 static void TestAnimationTransfer(void)
 {
 	CTR_TEST_SECTION("racing animations rebuilt from custom, fallback and off sources");
@@ -592,6 +616,7 @@ int main(void)
 	TestSharedModelDetail(path);
 	TestModelCandidates(path);
 	TestAnimationTransfer();
+	TestPendingAnimationBuild();
 	TestModelFootprint();
 	TestMultiplayerModels(path, &tracker);
 

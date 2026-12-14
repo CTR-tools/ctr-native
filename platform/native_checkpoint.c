@@ -2225,6 +2225,8 @@ int NativeCheckpoint_Capture(void *dst, int dstSize)
 	struct NativeCheckpointHeader header;
 	u8 *bytes = (u8 *)dst;
 
+	// The checkpoint stores the model arena, but cannot resume its worker tasks.
+	LOAD_FinishCharacterModelBuilds();
 	if (!NativeCheckpoint_InitHeader(&header))
 	{
 		return 0;
@@ -2274,6 +2276,9 @@ int NativeCheckpoint_Restore(const void *src, int srcSize)
 	{
 		return 0;
 	}
+
+	// Stop writes to the outgoing arena before replacing it and the driver selections.
+	LOAD_FinishCharacterModelBuilds();
 
 	// Snapshot pristine overlay defaults before restored regions overwrite them.
 	// Also reset uncaptured state, such as the credits position prefix.
