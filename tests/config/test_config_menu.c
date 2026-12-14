@@ -64,6 +64,8 @@ static int s_backgroundDeactivations;
 static int s_trackImportOpened;
 static int s_trackRefreshCalls;
 static int s_trackRefreshSuccess = 1;
+static int s_characterRefreshCalls;
+static int s_characterIconRefreshes;
 static NativeProfileStartupStatus s_profileStatus = PROFILE_STARTUP_READY;
 static ConfigLoadResult s_profileConfigResult = CONFIG_LOAD_OK;
 static ConfigLoadResult s_profileSelectResult = CONFIG_LOAD_OK;
@@ -401,6 +403,8 @@ bool NativeCharacterModels_IsPodium(const struct NativeCharacterModels *models, 
 void NativeCharacterModels_Free(struct NativeCharacterModels *models) { (void)models; }
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry) { (void)entry; s_characterInstalled = false; return 1; }
 void LOAD_PrepareCharacterIcons(void) {}
+int NativeCharacterLibrary_RefreshAssets(void) { s_characterRefreshCalls++; return 1; }
+void LOAD_RefreshCharacterIcons(void) { s_characterIconRefreshes++; }
 struct Icon *LOAD_GetCharacterIcon(struct CharacterReference reference) { (void)reference; static struct Icon icon; return &icon; }
 struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path, const unsigned char *animations)
 {
@@ -967,6 +971,8 @@ static void TestTrackImportMenu(void)
 	CTR_TEST_CHECK(s_trackRefreshCalls == 1 && s_customContentPage == CUSTOM_CONTENT_REFRESH_RESULT && s_trackFixtureCount == 2 &&
 	               strcmp(s_customContentRefreshMessage, "TRACKS: 2  REJECTED: 1") == 0,
 	               "refresh scans the track directory and displays its result");
+	CTR_TEST_CHECK(s_characterRefreshCalls == 1 && s_characterIconRefreshes == 1,
+	               "refresh rescans the characters and reloads their portraits");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && sdata->ptrActiveMenu->rowSelected == 2,
