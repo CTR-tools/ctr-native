@@ -15,11 +15,6 @@ static int Ovr226_800a6bac_DispatchGround4x2RenderedDirectTail(struct PushBuffer
                                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                                const struct TextureLayout *texture, u32 *inheritedOtEntry);
 
-static void Ovr226_800a689c_StoreGround4x2RenderedClipHeader(u32 tableWord)
-{
-	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
-}
-
 static u32 *Ovr226_800a68c8_ResolveGround4x2RenderedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
                                                             const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth, int faceIndex)
 {
@@ -59,7 +54,7 @@ static int Ovr226_800a6d6c_WriteGround4x2RenderedClippedRecordAtOtEntry(struct P
 
 	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
 	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
+	record->otEntry = (u32)otEntry;
 	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
 	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
 
@@ -447,7 +442,7 @@ static int Ovr226_800a6740_Ground4x2RenderedSelectorNearGate(struct PushBuffer *
 		return 1;
 	}
 
-	Ovr226_800a689c_StoreGround4x2RenderedClipHeader(tableWord);
+	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
 	u32 *inheritedOtEntry = Ovr226_800a68c8_ResolveGround4x2RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
 	struct TextureLayout *texture = Ovr226_800a6930_SelectGround4x2RenderedTexture(block, projected, maxDepth);
@@ -475,11 +470,6 @@ static int Ovr226_800a8714_DispatchDynamicRenderedDeepest(struct PushBuffer *pb,
 static int Ovr226_800a87cc_DispatchDynamicRenderedDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                              const struct TextureLayout *texture, u32 *inheritedOtEntry);
-
-static void Ovr226_800a84d0_StoreDynamicRenderedClipHeader(u32 tableWord)
-{
-	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
-}
 
 static u32 *Ovr226_800a8504_ResolveDynamicRenderedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
                                                           const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth, int faceIndex)
@@ -521,7 +511,7 @@ static int Ovr226_800a898c_WriteDynamicRenderedClippedRecordAtOtEntry(struct Pus
 
 	record = (struct DrawLevelOvr1PClipRecord *)cursor;
 	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
+	record->otEntry = (u32)otEntry;
 	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
 	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
 
@@ -876,7 +866,7 @@ static int Ovr226_800a8380_DynamicRenderedSelectorNearGate(struct PushBuffer *pb
 		return 1;
 	}
 
-	Ovr226_800a84d0_StoreDynamicRenderedClipHeader(tableWord);
+	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
 	u32 *inheritedOtEntry = Ovr226_800a8504_ResolveDynamicRenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
 	struct TextureLayout *texture = Ovr226_800a856c_SelectDynamicRenderedTexture(block, projected, maxDepth);
@@ -904,11 +894,6 @@ static int Ovr226_800aa334_DispatchQuad4x4RenderedDeepest(struct PushBuffer *pb,
 static int Ovr226_800aa3ec_DispatchQuad4x4RenderedDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                              const struct TextureLayout *texture, u32 *inheritedOtEntry);
-
-static void Ovr226_800aa0fc_StoreQuad4x4RenderedClipHeader(u32 tableWord)
-{
-	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
-}
 
 static u32 *Ovr226_800aa124_ResolveQuad4x4RenderedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
                                                           const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth, int faceIndex)
@@ -949,7 +934,7 @@ static int Ovr226_800aa5ac_WriteQuad4x4RenderedClippedRecordAtOtEntry(struct Pus
 
 	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
 	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
+	record->otEntry = (u32)otEntry;
 	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
 	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
 
@@ -1304,7 +1289,7 @@ static int Ovr226_800a9fa0_Quad4x4RenderedSelectorNearGate(struct PushBuffer *pb
 		return 1;
 	}
 
-	Ovr226_800aa0fc_StoreQuad4x4RenderedClipHeader(tableWord);
+	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
 	u32 *inheritedOtEntry = Ovr226_800aa124_ResolveQuad4x4RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
 	struct TextureLayout *texture = Ovr226_800aa18c_SelectQuad4x4RenderedTexture(block, projected, maxDepth);

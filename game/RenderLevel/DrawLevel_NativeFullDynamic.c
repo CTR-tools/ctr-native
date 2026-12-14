@@ -9,7 +9,7 @@ static int DrawLevelOvr1P_Emit4x1ListSelectedFace(struct PushBuffer *pb, struct 
 
 static void DrawLevelOvr1P_SetRenderedListCursor(struct QuadBlock **renderedList)
 {
-	DrawLevelOvr1P_Scratch()->renderedOverflowPtr32 = (u32)(u32)renderedList;
+	DrawLevelOvr1P_Scratch()->renderedOverflowPtr32 = (u32)renderedList;
 }
 
 static void DrawLevelOvr1P_SetRenderedOverflowBase(struct QuadBlock **renderedList)
@@ -22,7 +22,7 @@ static void DrawLevelOvr1P_SetViewportScratchContext(struct PushBuffer *pb, cons
 {
 	DrawLevelOvr1P_SetRenderedListCursor(renderedOverflowBase);
 	DrawLevelOvr1P_SetClipRecordCursor(clipCursor);
-	DrawLevelOvr1P_Scratch()->visFaceListPtr32 = (u32)(u32)visFaceList;
+	DrawLevelOvr1P_Scratch()->visFaceListPtr32 = (u32)visFaceList;
 	DrawLevelOvr1P_SetClipRecordStart(clipStart);
 	DrawLevelOvr1P_SetRenderedOverflowBase(renderedOverflowBase);
 	Ovr226_800a0d34_SetEntryGteAndCameraScratch(pb);
@@ -95,9 +95,9 @@ static struct TextureLayout *Ovr226_800a1058_PrepareFullDynamicLowUv(struct Quad
 	// choosing either the direct low quad or the near/transition helper table.
 	DrawLevelOvr1P_Scratch()->selected4x1TableWord = 0;
 
-	u32 uv0 = DrawLevelOvr1P_ReadWord(texture, 0);
-	u32 uv1 = DrawLevelOvr1P_ReadWord(texture, 4);
-	u32 uv2 = DrawLevelOvr1P_ReadWord(texture, 8);
+	u32 uv0 = CTR_ReadU32At(texture, 0);
+	u32 uv1 = CTR_ReadU32At(texture, 4);
+	u32 uv2 = CTR_ReadU32At(texture, 8);
 	DrawLevelOvr1P_Scratch()->uv.uv0.packed = uv0;
 	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
 	DrawLevelOvr1P_Scratch()->uv.uv2.packed = uv2;
@@ -640,10 +640,10 @@ static void Ovr226_800a11e0_ProjectFullDynamicLastPair(struct LevVertex *vertice
 	DrawLevelOvr1P_CopySourceVertex(&projected[8], vertex8);
 
 	// NOTE(aalhendi): Retail 0x800a11e0 uses ldv01, preserving V2 from vertex 6.
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex7->pos.x), 0);
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex7->pos.z), 1);
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.x), 2);
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.z), 3);
+	MTC2(CTR_ReadU32LE(&vertex7->pos.x), 0);
+	MTC2(CTR_ReadU32LE(&vertex7->pos.z), 1);
+	MTC2(CTR_ReadU32LE(&vertex8->pos.x), 2);
+	MTC2(CTR_ReadU32LE(&vertex8->pos.z), 3);
 	gte_rtpt();
 	CTR_GteStoreSXY3(&projected[7].posScreen[0], &projected[8].posScreen[0], &unusedSxy[0]);
 	gte_stsz3(&depth7, &depth8, &unusedDepth);
@@ -692,7 +692,7 @@ static void Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(const int *visFaceL
 	u32 blockID = (u16)block->blockID;
 	const u32 *word = (const u32 *)((const u8 *)visFaceList + ((blockID >> 3) & 0x1fc));
 
-	DrawLevelOvr1P_Scratch()->visibilityWordPtr32 = (u32)(u32)word;
+	DrawLevelOvr1P_Scratch()->visibilityWordPtr32 = (u32)word;
 	DrawLevelOvr1P_Scratch()->visibilityBitIndex = blockID & 0x1f;
 	DrawLevelOvr1P_Scratch()->visibilityWord = *word;
 }
@@ -710,7 +710,7 @@ static int Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit(void)
 		bitIndex = 0x1f;
 		word = wordPtr[1];
 		wordPtr++;
-		DrawLevelOvr1P_Scratch()->visibilityWordPtr32 = (u32)(u32)wordPtr;
+		DrawLevelOvr1P_Scratch()->visibilityWordPtr32 = (u32)wordPtr;
 		DrawLevelOvr1P_Scratch()->visibilityWord = word;
 	}
 

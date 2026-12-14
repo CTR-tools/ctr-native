@@ -345,33 +345,33 @@ void DrawLevelOvr4P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 	u8 *clipCursors[4];
 	u32 hostStackAnchor;
 
-	DrawLevelOvr1P_Scratch()->savedStackPtr32 = (u32)(u32)&hostStackAnchor;
-	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[0] = (u32)(u32)visFaceList0;
+	DrawLevelOvr1P_Scratch()->savedStackPtr32 = (u32)&hostStackAnchor;
+	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[0] = (u32)visFaceList0;
 	if (visFaceList0 == NULL)
 	{
 		return;
 	}
 
-	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[1] = (u32)(u32)visFaceList1;
+	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[1] = (u32)visFaceList1;
 	if (visFaceList1 == NULL)
 	{
 		return;
 	}
 
-	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[2] = (u32)(u32)visFaceList2;
+	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[2] = (u32)visFaceList2;
 	if (visFaceList2 == NULL)
 	{
 		return;
 	}
 
-	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[3] = (u32)(u32)visFaceList3;
+	DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[3] = (u32)visFaceList3;
 	if (visFaceList3 == NULL)
 	{
 		return;
 	}
 
-	DrawLevelOvr1P_Scratch()->waterEnvMapPtr32 = (u32)(u32)waterEnvMap;
-	DrawLevelOvr1P_Scratch()->primMemEndPtr32 = (u32)(u32)primMem->end;
+	DrawLevelOvr1P_Scratch()->waterEnvMapPtr32 = (u32)waterEnvMap;
+	DrawLevelOvr1P_Scratch()->primMemEndPtr32 = (u32)primMem->end;
 
 	if (mesh->ptrQuadBlockArray == NULL)
 	{
@@ -383,30 +383,30 @@ void DrawLevelOvr4P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 	clipCursors[2] = PtrClipBuffer[2];
 	clipCursors[3] = PtrClipBuffer[3];
 
-	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)(u32)&pb[0];
-	DrawLevelOvr1P_Scratch()->pushBufferPtr32[1] = (u32)(u32)&pb[1];
-	DrawLevelOvr1P_Scratch()->pushBufferPtr32[2] = (u32)(u32)&pb[2];
-	DrawLevelOvr1P_Scratch()->pushBufferPtr32[3] = (u32)(u32)&pb[3];
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[0] = (u32)(u32)clipCursors[0];
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[1] = (u32)(u32)clipCursors[1];
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[2] = (u32)(u32)clipCursors[2];
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[3] = (u32)(u32)clipCursors[3];
+	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)&pb[0];
+	DrawLevelOvr1P_Scratch()->pushBufferPtr32[1] = (u32)&pb[1];
+	DrawLevelOvr1P_Scratch()->pushBufferPtr32[2] = (u32)&pb[2];
+	DrawLevelOvr1P_Scratch()->pushBufferPtr32[3] = (u32)&pb[3];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[0] = (u32)clipCursors[0];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[1] = (u32)clipCursors[1];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[2] = (u32)clipCursors[2];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[3] = (u32)clipCursors[3];
 
 	DrawLevelOvr1P_SetPrimReserveBias(0);
 	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(0);
 	Ovr226_800a0dc4_ClearProjectedScratch();
 	DrawLevelOvr4P_CopyScratchInitTable();
-	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)(u32)LevRenderList;
+	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)LevRenderList;
 
 	if (!DrawLevelOvr4P_DispatchBucketTable(renderLists, pb, mesh, primMem, visFaceList0, visFaceList1, visFaceList2, visFaceList3, clipCursors))
 	{
 		return;
 	}
 
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[0] = (u32)(u32)clipCursors[0];
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[1] = (u32)(u32)clipCursors[1];
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[2] = (u32)(u32)clipCursors[2];
-	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[3] = (u32)(u32)clipCursors[3];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[0] = (u32)clipCursors[0];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[1] = (u32)clipCursors[1];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[2] = (u32)clipCursors[2];
+	DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[3] = (u32)clipCursors[3];
 
 	DrawLevelOvr4P_CopyClipRecordJumpTable();
 	if (!DrawLevelOvr_ConsumeClipRecordsForViewport(&pb[0], primMem, clipCursors[0], 0, DrawLevelOvr4P_ConsumeClipRecords))

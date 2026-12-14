@@ -578,18 +578,8 @@ static void Ovr226_800a1e30_SeedWaterListState(void)
 	CTC2(0, 21);
 	CTC2(0, 22);
 	CTC2(0, 23);
-	DrawLevelOvr1P_Scratch()->uv.uv0.packed = DrawLevelOvr1P_ReadPackedWord((const u8 *)waterEnvMap + 0);
-	DrawLevelOvr1P_Scratch()->uv.uv1.packed = DrawLevelOvr1P_ReadPackedWord((const u8 *)waterEnvMap + 4);
-}
-
-static void Ovr226_800a1e74_SeedWaterVisibilityScratch(const int *visFaceList, const struct QuadBlock *block)
-{
-	Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(visFaceList, block);
-}
-
-static int Ovr226_800a1eb0_ConsumeWaterVisibilityBit(void)
-{
-	return Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit();
+	DrawLevelOvr1P_Scratch()->uv.uv0.packed = CTR_ReadU32LE((const u8 *)waterEnvMap + 0);
+	DrawLevelOvr1P_Scratch()->uv.uv1.packed = CTR_ReadU32LE((const u8 *)waterEnvMap + 4);
 }
 
 static int Ovr226_800a1ee0_EmitWaterListQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block)
@@ -621,7 +611,7 @@ static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, stru
 		s32 quadCount = bsp->data.leaf.numQuads;
 
 		DrawLevelOvr1P_Scratch()->quadCount = quadCount;
-		Ovr226_800a1e74_SeedWaterVisibilityScratch(visFaceList, block);
+		Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(visFaceList, block);
 
 		while (quadCount > 0)
 		{
@@ -630,7 +620,7 @@ static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, stru
 				return 0;
 			}
 
-			if (Ovr226_800a1eb0_ConsumeWaterVisibilityBit())
+			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
 			{
 				if (!Ovr226_800a1ee0_EmitWaterListQuadBlock(pb, primMem, mesh, block))
 				{

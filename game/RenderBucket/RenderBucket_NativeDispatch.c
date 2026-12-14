@@ -146,7 +146,7 @@ static void RenderBucket_SetFarColorFromInstance(struct Instance *inst)
 
 static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext *ctx)
 {
-	switch ((u32)(u32)ctx->inst->funcPtr[0])
+	switch ((u32)ctx->inst->funcPtr[0])
 	{
 	case RB_RETAIL_INST_SETUP_LIGHT_COLOR:
 		CTC2(ctx->inst->specLightX, 16);
@@ -277,10 +277,10 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		return 0;
 	}
 
-	scratch->instPtr32 = (u32)(u32)inst;
-	if (scratch->pushBufferPtr32 != (u32)(u32)pb)
+	scratch->instPtr32 = (u32)inst;
+	if (scratch->pushBufferPtr32 != (u32)pb)
 	{
-		scratch->pushBufferPtr32 = (u32)(u32)pb;
+		scratch->pushBufferPtr32 = (u32)pb;
 		scratch->geomW = pb->rect.w;
 		scratch->geomH = pb->rect.h;
 		gte_SetGeomOffset(pb->rect.w >> 1, pb->rect.h >> 1);

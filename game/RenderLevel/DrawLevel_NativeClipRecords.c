@@ -115,7 +115,7 @@ static int DrawLevelOvr1P_WriteRenderedClippedRecordAtOt(struct PushBuffer *pb, 
 
 	record = (struct DrawLevelOvr1PClipRecord *)cursor;
 	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)&pb->ptrOT[otIndex];
+	record->otEntry = (u32)&pb->ptrOT[otIndex];
 	// NOTE(aalhendi): Retail terminal near writers 0x800a89dc/0x800aa5fc
 	// store the freshly selected scratch UV metadata, not the caller texture.
 	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
@@ -157,7 +157,7 @@ static int DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOt(struct PushBuffer 
 	// NOTE(aalhendi): Retail water direct helpers 0x800a34d4/0x800a3578 set
 	// bit 31 on clipped-record headers so the consumer keeps the NCLIP result.
 	record->header = count == 4 ? 0x80000001u : 0x80000000u;
-	record->otEntry = (u32)(u32)&pb->ptrOT[otIndex];
+	record->otEntry = (u32)&pb->ptrOT[otIndex];
 	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
 	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
 
@@ -188,7 +188,7 @@ static int Ovr226_800a34d4_WriteWaterRenderedClippedRecordAtOtEntry(struct PushB
 	// NOTE(aalhendi): Retail water-rendered clipped-record writers
 	// 0x800a34d4/0x800a3578 store the inherited GP/OT pointer directly.
 	record->header = count == 4 ? 0x80000001u : 0x80000000u;
-	record->otEntry = (u32)(u32)otEntry;
+	record->otEntry = (u32)otEntry;
 	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
 	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
 
@@ -220,7 +220,7 @@ static int DrawLevelOvr1P_ShouldEmitClipRecordNclip(s32 nclip, const struct Draw
 
 static u32 DrawLevelOvr1P_GetClipRecordColorCode(const struct DrawLevelOvr1PScratchVertex *projected, u32 code)
 {
-	return (DrawLevelOvr1P_ReadPackedWord(projected->color_hi) & 0x00ffffff) | (code << 24);
+	return (CTR_ReadU32LE(projected->color_hi) & 0x00ffffff) | (code << 24);
 }
 
 static u32 DrawLevelOvr1P_GetClipRecordSignedUvWord(const struct DrawLevelOvr1PScratchVertex *projected)
@@ -283,12 +283,12 @@ static void DrawLevelOvr1P_WriteClipRecordGT4(POLY_GT4 *poly, const struct DrawL
 
 static void DrawLevelOvr1P_SetClipRecordSourceDelta(struct DrawLevelOvr1PScratchVertex *projected, s16 delta)
 {
-	DrawLevelOvr1P_WritePackedHalf(&projected->clipNear, (u16)delta);
+	CTR_WriteU16LE(&projected->clipNear, (u16)delta);
 }
 
 static s16 DrawLevelOvr1P_GetClipRecordSourceDelta(const struct DrawLevelOvr1PScratchVertex *projected)
 {
-	return (s16)DrawLevelOvr1P_ReadPackedHalf(&projected->clipNear);
+	return (s16)CTR_ReadU16LE(&projected->clipNear);
 }
 
 static void DrawLevelOvr1P_GetClipRecordSourceVector(const struct DrawLevelOvr1PScratchVertex *projected, SVECTOR *source)
@@ -435,9 +435,9 @@ static void Ovr226_800aaad0_PrepareClipRecordDepthScratch(struct DrawLevelOvr1PS
 {
 	// NOTE(aalhendi): Retail 0x800aaad0..0x800aab00 doubles the transformed
 	// IR vector with MIPS `sll 1` wrap semantics and stores sourceZ-threshold.
-	projected->posScreen[0] = DrawLevelOvr1P_ShiftLeft1S16Wrap(projected->pos[0]);
-	projected->posScreen[1] = DrawLevelOvr1P_ShiftLeft1S16Wrap(projected->pos[1]);
-	projected->depth = (u16)DrawLevelOvr1P_ShiftLeft1S16Wrap(projected->pos[2]);
+	projected->posScreen[0] = (s16)CTR_MipsSll(projected->pos[0], 1);
+	projected->posScreen[1] = (s16)CTR_MipsSll(projected->pos[1], 1);
+	projected->depth = (u16)(s16)CTR_MipsSll(projected->pos[2], 1);
 	DrawLevelOvr1P_SetClipRecordSourceDelta(projected, (s16)((s32)projected->pos[2] - threshold));
 }
 
@@ -477,7 +477,7 @@ static u32 DrawLevelOvr1P_GetClipRecordProjectedNearMask(const struct DrawLevelO
 
 	for (s32 bitIndex = 0; bitIndex < count; bitIndex++)
 	{
-		if (DrawLevelOvr1P_IsClipByteSet(projected[bitIndex].color_hi[3]))
+		if (((projected[bitIndex].color_hi[3]) != 0))
 		{
 			mask |= bits[bitIndex];
 		}
@@ -502,7 +502,7 @@ static void Ovr226_800aab00_InterpolateClipRecordVertex(struct DrawLevelOvr1PScr
 	u8 *dstUv = (u8 *)&dst->flags;
 	s32 threshold = DrawLevelOvr1P_GetDepthClipThreshold();
 	s32 denom = (s16)outside->depth - (s16)inside->depth;
-	s32 factor = DrawLevelOvr1P_ShiftLeft16Wrap(threshold - (s32)(s16)inside->depth) / denom;
+	s32 factor = CTR_MipsSll(threshold - (s32)(s16)inside->depth, 16) / denom;
 
 	// NOTE(aalhendi): Retail 0x800aab00..0x800aac00 writes only offsets
 	// 0x00, 0x02, and bytes 0x06..0x0a. Offset 0x04 and source delta 0x12
@@ -843,7 +843,7 @@ static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cur
 
 	for (s32 controlWordIndex = 0; controlWordIndex < 8; controlWordIndex++)
 	{
-		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, controlWordIndex * 4), 8 + controlWordIndex);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, controlWordIndex * 4), 8 + controlWordIndex);
 	}
 
 	CTC2((u32)(s32)pb->rect.w << 15, 24);
@@ -859,7 +859,7 @@ static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cur
 		vertex->pos[2] = threshold;
 		vertex->clipNear = 0;
 	}
-	DrawLevelOvr1P_Scratch()->clipWindowPacked = DrawLevelOvr1P_ReadWord(&pb->rect, 4);
+	DrawLevelOvr1P_Scratch()->clipWindowPacked = CTR_ReadU32At(&pb->rect, 4);
 
 	CTC2(0x1000, 0);
 	CTC2(0, 1);

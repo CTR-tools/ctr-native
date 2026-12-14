@@ -67,7 +67,7 @@ static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
 {
 	for (s32 controlWordIndex = 0; controlWordIndex < 8; controlWordIndex++)
 	{
-		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, (u32)(controlWordIndex * 4)), controlWordIndex);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, (u32)(controlWordIndex * 4)), controlWordIndex);
 	}
 
 	DrawLevelOvr1P_Scratch()->projectedCenter = pb->frustumReferencePoint;
@@ -78,7 +78,7 @@ static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
 
 	// NOTE(aalhendi): Retail stores `(distanceToScreen_PREV >> 1) + 1` at scratch 0x5c for 4x1 depth clip flags.
 	DrawLevelOvr1P_Scratch()->depthClipThreshold = (pb->distanceToScreen_PREV >> 1) + 1;
-	DrawLevelOvr1P_Scratch()->clipWindowPacked = DrawLevelOvr1P_ReadWord(&pb->rect, 4);
+	DrawLevelOvr1P_Scratch()->clipWindowPacked = CTR_ReadU32At(&pb->rect, 4);
 }
 
 static const struct DrawLevelOvr1PBucket *Ovr226_800a0e78_FindBucketByHandler(u32 handlerAddress)
@@ -176,17 +176,17 @@ void DrawLevelOvr1P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 	// NOTE(aalhendi): Retail 0x800a0cf0 saves `sp` in scratch 0x38 and
 	// restores it at 0x800a0eb8. Native records a stack anchor only so later
 	// scratch users see the same entry-owned word; the host ABI owns SP.
-	DrawLevelOvr1P_Scratch()->savedStackPtr32 = (u32)(u32)&hostStackAnchor;
+	DrawLevelOvr1P_Scratch()->savedStackPtr32 = (u32)&hostStackAnchor;
 
-	DrawLevelOvr1P_Scratch()->primMemEndPtr32 = (u32)(u32)primMem->end;
-	DrawLevelOvr1P_Scratch()->visFaceListPtr32 = (u32)(u32)visFaceList;
+	DrawLevelOvr1P_Scratch()->primMemEndPtr32 = (u32)primMem->end;
+	DrawLevelOvr1P_Scratch()->visFaceListPtr32 = (u32)visFaceList;
 
 	if (visFaceList == NULL)
 	{
 		return;
 	}
 
-	DrawLevelOvr1P_Scratch()->waterEnvMapPtr32 = (u32)(u32)waterEnvMap;
+	DrawLevelOvr1P_Scratch()->waterEnvMapPtr32 = (u32)waterEnvMap;
 
 	if (mesh->ptrQuadBlockArray == NULL)
 	{

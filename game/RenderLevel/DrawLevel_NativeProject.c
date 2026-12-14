@@ -23,9 +23,9 @@ static void Ovr226_800a0f78_ProjectFullDynamicLowQuad(struct LevVertex *vertices
 
 static void Ovr226_800a0d20_SeedEntryScratchPointers(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb)
 {
-	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)(u32)PtrClipBuffer[0];
-	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)(u32)pb;
-	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)(u32)renderList;
+	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)PtrClipBuffer[0];
+	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)pb;
+	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)renderList;
 }
 
 static void Ovr226_800a0dc4_ClearProjectedScratch(void)
@@ -258,9 +258,9 @@ static void Ovr226_800a211c_ApplyWaterListColorFades(struct DrawLevelOvr1PScratc
 {
 	for (s32 waterVertexIndex = 0; waterVertexIndex < 9; waterVertexIndex++)
 	{
-		DrawLevelOvr1P_WritePackedWord(projected[waterVertexIndex].color_hi,
-		                               Ovr226_800a2234_ApplyWaterListColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
-		                                                                       projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
+		CTR_WriteU32LE(projected[waterVertexIndex].color_hi,
+		               Ovr226_800a2234_ApplyWaterListColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
+		                                                       projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
 	}
 }
 
@@ -268,9 +268,9 @@ static void Ovr226_800a2c4c_ApplyWaterRenderedColorFades(struct DrawLevelOvr1PSc
 {
 	for (s32 waterVertexIndex = 0; waterVertexIndex < 9; waterVertexIndex++)
 	{
-		DrawLevelOvr1P_WritePackedWord(projected[waterVertexIndex].color_hi,
-		                               Ovr226_800a2d30_ApplyWaterRenderedColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
-		                                                                           projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
+		CTR_WriteU32LE(projected[waterVertexIndex].color_hi,
+		               Ovr226_800a2d30_ApplyWaterRenderedColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
+		                                                           projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
 	}
 }
 
@@ -299,7 +299,7 @@ static int DrawLevelOvr1P_NclipProjected(const struct DrawLevelOvr1PScratchVerte
 
 static u32 DrawLevelOvr1P_PackProjectedSxy(const struct DrawLevelOvr1PScratchVertex *projected)
 {
-	return (u16)projected->posScreen[0] | ((u32)(u16)projected->posScreen[1] << 16);
+	return CTR_PackS16Pair(projected->posScreen[0], projected->posScreen[1]);
 }
 
 static int DrawLevelOvr1P_IsProjectedPolyOffscreenPacked(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count)
@@ -1017,12 +1017,12 @@ static void DrawLevelOvr1P_AddRawPrimToOt(struct PrimMem *primMem, void *packet,
 
 static u32 DrawLevelOvr1P_GetProjectedColorCode(const struct DrawLevelOvr1PScratchVertex *projected, u32 code)
 {
-	return DrawLevelOvr1P_ReadPackedWord(projected->color_hi) | (code << 24);
+	return CTR_ReadU32LE(projected->color_hi) | (code << 24);
 }
 
 static u32 DrawLevelOvr1P_GetProjectedColorWord(const struct DrawLevelOvr1PScratchVertex *projected)
 {
-	return DrawLevelOvr1P_ReadPackedWord(projected->color_hi);
+	return CTR_ReadU32LE(projected->color_hi);
 }
 
 static void DrawLevelOvr1P_WriteProjectedGT3(POLY_GT3 *poly, const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 code, u32 uv0,
@@ -1123,16 +1123,11 @@ static int DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOt(struct PushBuffer 
 	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, &pb->ptrOT[otIndex], primCodeOverride);
 }
 
-static int DrawLevelOvr1P_IsClipByteSet(u8 clipByte)
-{
-	return clipByte != 0;
-}
-
 static int DrawLevelOvr1P_AreProjectedVerticesHalfNear(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count)
 {
 	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
 	{
-		if (!DrawLevelOvr1P_IsClipByteSet(projected[indices[vertexIndex]].clipHalfNear))
+		if (!((projected[indices[vertexIndex]].clipHalfNear) != 0))
 		{
 			return 0;
 		}
@@ -1145,7 +1140,7 @@ static int DrawLevelOvr1P_HasProjectedVertexNear(const struct DrawLevelOvr1PScra
 {
 	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
 	{
-		if (DrawLevelOvr1P_IsClipByteSet(projected[indices[vertexIndex]].clipNear))
+		if (((projected[indices[vertexIndex]].clipNear) != 0))
 		{
 			return 1;
 		}
@@ -1154,36 +1149,14 @@ static int DrawLevelOvr1P_HasProjectedVertexNear(const struct DrawLevelOvr1PScra
 	return 0;
 }
 
-static s32 DrawLevelOvr1P_MulShift16(s32 delta, s32 factor)
-{
-	u32 product = (u32)((s64)delta * factor);
-
-	return ((s32)product) >> 16;
-}
-
 static s16 DrawLevelOvr1P_LerpS16_16(s16 a, s16 b, s32 factor)
 {
-	return (s16)((s32)a + DrawLevelOvr1P_MulShift16((s32)b - (s32)a, factor));
+	return (s16)((s32)a + CTR_MipsMulShift((s32)b - (s32)a, factor, 16));
 }
 
 static u8 DrawLevelOvr1P_LerpU8_16(u8 a, u8 b, s32 factor)
 {
-	return (u8)((s32)a + DrawLevelOvr1P_MulShift16((s32)b - (s32)a, factor));
-}
-
-static s32 DrawLevelOvr1P_ShiftLeft16Wrap(s32 value)
-{
-	return (s32)((u32)value << 16);
-}
-
-static s16 DrawLevelOvr1P_ShiftLeft1S16Wrap(s16 value)
-{
-	return (s16)((u32)(s32)value << 1);
-}
-
-static u32 DrawLevelOvr1P_ReadWord(const void *base, u32 offset)
-{
-	return DrawLevelOvr1P_ReadPackedWord((const u8 *)base + offset);
+	return (u8)((s32)a + CTR_MipsMulShift((s32)b - (s32)a, factor, 16));
 }
 
 static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScratchVertex *projected, struct LevVertex *vertices, const struct QuadBlock *block,
@@ -1195,7 +1168,7 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 	const struct LevVertex *levMid = &vertices[block->index[midIndex]];
 	s16 midpoint[3];
 
-	s32 factor = (s32)((DrawLevelOvr1P_ReadWord(mid, 0x10) - DrawLevelOvr1P_RenderScratch()->fullDynamicFadeDepthStart) << 2);
+	s32 factor = (s32)((CTR_ReadU32At(mid, 0x10) - DrawLevelOvr1P_RenderScratch()->fullDynamicFadeDepthStart) << 2);
 	if (factor < 0)
 	{
 		return;
@@ -1206,7 +1179,7 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 		midpoint[axisIndex] = (s16)(((s32)endpointA->pos[axisIndex] + (s32)endpointB->pos[axisIndex]) >> 1);
 	}
 
-	u32 color = DrawLevelOvr1P_ReadWord(levMid, 0xc);
+	u32 color = CTR_ReadU32At(levMid, 0xc);
 
 	if (factor < 0x1000)
 	{
@@ -1215,7 +1188,7 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 		// NOTE(aalhendi): Retail full-dynamic helper 0x800a1408 uses DPCS/GPL12
 		// to fade the projected midpoint toward the endpoint midpoint.
 		MTC2(factor, 8);
-		MTC2(DrawLevelOvr1P_ReadWord(mid, 0x8), 6);
+		MTC2(CTR_ReadU32At(mid, 0x8), 6);
 		CTC2((farColor >> 16) & 0xff0, 23);
 		CTC2((farColor >> 8) & 0xff0, 22);
 		CTC2(farColor & 0xff0, 21);
@@ -1238,10 +1211,10 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 	mid->pos[0] = midpoint[0];
 	mid->pos[1] = midpoint[1];
 	mid->pos[2] = midpoint[2];
-	DrawLevelOvr1P_WritePackedWord(mid->color_hi, color);
+	CTR_WriteU32LE(mid->color_hi, color);
 
 	u32 depth;
-	MTC2(DrawLevelOvr1P_ReadWord(&mid->pos[0], 0), 0);
+	MTC2(CTR_ReadU32At(&mid->pos[0], 0), 0);
 	MTC2((u32)(s32)mid->pos[2], 1);
 	gte_rtps();
 	CTR_GteStoreSXY(&mid->posScreen[0]);

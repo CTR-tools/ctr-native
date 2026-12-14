@@ -372,7 +372,7 @@ static inline void RenderBucket_WaterSplitInterpolateVertex(struct RenderBucketD
 {
 	int denom = (s16)(to->xy >> 16) - (s16)(from->xy >> 16);
 	int factor = CTR_MipsSll(from->splitDist, 16) / denom;
-	u32 colorHelper = (u32)(u32)ctx->inst->funcPtr[3];
+	u32 colorHelper = (u32)ctx->inst->funcPtr[3];
 
 	// This split clips against model-space Y, not the depth plane used by 0x8006b4c8.
 	if (hasTexture != 0)

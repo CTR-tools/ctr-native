@@ -77,38 +77,6 @@ static u32 sDrawLevelOvr1P_PrimReserveBias;
 static u32 sDrawLevelOvr1P_MosaicReloadSpanOverride;
 static int sDrawLevelOvr1P_ListHandlersSeedRenderedCursor;
 
-static u32 DrawLevelOvr1P_ReadPackedWord(const void *src)
-{
-	const u8 *bytes = (const u8 *)src;
-
-	return (u32)bytes[0] | ((u32)bytes[1] << 8) | ((u32)bytes[2] << 16) | ((u32)bytes[3] << 24);
-}
-
-static u16 DrawLevelOvr1P_ReadPackedHalf(const void *src)
-{
-	const u8 *bytes = (const u8 *)src;
-
-	return (u16)((u16)bytes[0] | ((u16)bytes[1] << 8));
-}
-
-static void DrawLevelOvr1P_WritePackedWord(void *dst, u32 value)
-{
-	u8 *bytes = (u8 *)dst;
-
-	bytes[0] = (u8)value;
-	bytes[1] = (u8)(value >> 8);
-	bytes[2] = (u8)(value >> 16);
-	bytes[3] = (u8)(value >> 24);
-}
-
-static void DrawLevelOvr1P_WritePackedHalf(void *dst, u16 value)
-{
-	u8 *bytes = (u8 *)dst;
-
-	bytes[0] = (u8)value;
-	bytes[1] = (u8)(value >> 8);
-}
-
 struct DrawLevelOvr1PFullDynamicRecursiveGate
 {
 	u32 directMask;
@@ -338,7 +306,7 @@ static u32 DrawLevelOvr1P_Select4x1ProjectedFace(const struct DrawLevelOvr1PScra
 
 static u32 DrawLevelOvr1P_GetGridFaceSlotWord(const struct DrawLevelOvr1PScratchVertex *projected)
 {
-	return DrawLevelOvr1P_ReadPackedWord((const u8 *)projected + 0xb4);
+	return CTR_ReadU32LE((const u8 *)projected + 0xb4);
 }
 
 static struct TextureLayout *DrawLevelOvr1P_ResolveTexturePointer(u32 texturePtr)
@@ -557,7 +525,7 @@ static s8 DrawLevelOvr1P_ReadRetailQuadBlockByte(const struct QuadBlock *block, 
 	if (byteOffset >= 0x1c && byteOffset < 0x2c)
 	{
 		u32 pointerWordOffset = byteOffset & ~3u;
-		u32 hostWord = DrawLevelOvr1P_ReadPackedWord((const u8 *)block + pointerWordOffset);
+		u32 hostWord = CTR_ReadU32LE((const u8 *)block + pointerWordOffset);
 		u32 psxWord;
 
 		// NOTE(aalhendi): Retail reads raw post-ptrmap PSX pointer bytes here;
@@ -607,7 +575,7 @@ static struct TextureLayout *DrawLevelOvr1P_GetProjectedMidTexture(const struct 
 		return NULL;
 	}
 
-	u32 mosaicWord = DrawLevelOvr1P_ReadPackedWord((const u8 *)texture + 0x24);
+	u32 mosaicWord = CTR_ReadU32LE((const u8 *)texture + 0x24);
 
 	// NOTE(aalhendi): Retail stores texture+0x24 at scratch 0x84 for the
 	// deepest-frame UV reload path.
@@ -840,8 +808,8 @@ static void DrawLevelOvr1P_PrepareDeepestMosaicUv(const struct DrawLevelOvr1PScr
 	sourceOffset += *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_BIAS_OFFSET);
 
 	const u8 *source = (const u8 *)(u32)(mosaicBase + sourceOffset);
-	u32 uv0 = DrawLevelOvr1P_ReadPackedWord(source + 0);
-	u32 uv1 = DrawLevelOvr1P_ReadPackedWord(source + 4);
+	u32 uv0 = CTR_ReadU32LE(source + 0);
+	u32 uv1 = CTR_ReadU32LE(source + 4);
 
 	// NOTE(aalhendi): Retail deepest fallthrough rewrites selected scratch-record
 	// UV halfwords before jumping through the direct table.
@@ -850,19 +818,19 @@ static void DrawLevelOvr1P_PrepareDeepestMosaicUv(const struct DrawLevelOvr1PScr
 	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
 	mutableProjected[indices[0]].flags = (u16)uv0;
 	mutableProjected[indices[1]].flags = (u16)uv1;
-	mutableProjected[indices[2]].flags = DrawLevelOvr1P_ReadPackedHalf(source + 8);
-	mutableProjected[indices[3]].flags = DrawLevelOvr1P_ReadPackedHalf(source + 10);
+	mutableProjected[indices[2]].flags = CTR_ReadU16LE(source + 8);
+	mutableProjected[indices[3]].flags = CTR_ReadU16LE(source + 10);
 }
 
 static void DrawLevelOvr1P_SetGridFaceSlot(const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex)
 {
 	// NOTE(aalhendi): Retail 3x3 helper frames use frame+0xb4 for face slot*4.
-	DrawLevelOvr1P_WritePackedWord((u8 *)projected + 0xb4, (u32)(faceIndex * 4));
+	CTR_WriteU32LE((u8 *)projected + 0xb4, (u32)(faceIndex * 4));
 }
 
 static void DrawLevelOvr1P_SetGridFaceSlotWord(const struct DrawLevelOvr1PScratchVertex *projected, u32 slotWord)
 {
-	DrawLevelOvr1P_WritePackedWord((u8 *)projected + 0xb4, slotWord);
+	CTR_WriteU32LE((u8 *)projected + 0xb4, slotWord);
 }
 
 static u32 DrawLevelOvr1P_GetDefaultGridFaceSlotWord(u32 handlerAddress, int faceIndex)
@@ -909,7 +877,7 @@ static u8 *DrawLevelOvr1P_GetClipRecordCursor(void)
 
 static void DrawLevelOvr1P_SetClipRecordCursor(u8 *cursor)
 {
-	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)(u32)cursor;
+	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)cursor;
 }
 
 static u8 *DrawLevelOvr1P_GetClipRecordStart(void)
@@ -961,7 +929,7 @@ static u8 DrawLevelOvr1P_MipsSubuSignBit(u32 lhs, u32 rhs)
 
 static void DrawLevelOvr1P_CopyColorWord(u8 *dst, const u8 *src)
 {
-	DrawLevelOvr1P_WritePackedWord(dst, DrawLevelOvr1P_ReadPackedWord(src));
+	CTR_WriteU32LE(dst, CTR_ReadU32LE(src));
 }
 
 static void DrawLevelOvr1P_CopySourcePosFlags(struct DrawLevelOvr1PScratchVertex *projected, const struct LevVertex *vertex)

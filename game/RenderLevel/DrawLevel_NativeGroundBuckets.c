@@ -172,7 +172,7 @@ static struct TextureLayout *Ovr226_800a3e00_SelectGround4x1SelectorTexture(cons
 		return NULL;
 	}
 
-	u32 mosaicWord = DrawLevelOvr1P_ReadPackedWord((const u8 *)texture + 0x24);
+	u32 mosaicWord = CTR_ReadU32LE((const u8 *)texture + 0x24);
 	DrawLevelOvr1P_Scratch()->mosaicTextureWord = mosaicWord;
 
 	if ((s32)maxDepth < DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold0)
@@ -255,16 +255,16 @@ static void Ovr226_800a3f74_PrepareGround4x1DeepestUv(const struct DrawLevelOvr1
 	sourceOffset += *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_BIAS_OFFSET);
 
 	const u8 *source = (const u8 *)(u32)(mosaicBase + sourceOffset);
-	u32 uv0 = DrawLevelOvr1P_ReadPackedWord(source + 0);
-	u32 uv1 = DrawLevelOvr1P_ReadPackedWord(source + 4);
+	u32 uv0 = CTR_ReadU32LE(source + 0);
+	u32 uv1 = CTR_ReadU32LE(source + 4);
 
 	struct DrawLevelOvr1PScratchVertex *mutableProjected = (struct DrawLevelOvr1PScratchVertex *)projected;
 	DrawLevelOvr1P_Scratch()->uv.uv0.packed = uv0;
 	mutableProjected[indices[0]].flags = (u16)uv0;
 	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
 	mutableProjected[indices[1]].flags = (u16)uv1;
-	mutableProjected[indices[2]].flags = DrawLevelOvr1P_ReadPackedHalf(source + 8);
-	mutableProjected[indices[3]].flags = DrawLevelOvr1P_ReadPackedHalf(source + 10);
+	mutableProjected[indices[2]].flags = CTR_ReadU16LE(source + 8);
+	mutableProjected[indices[3]].flags = CTR_ReadU16LE(source + 10);
 }
 
 static int Ovr226_800a3f74_DispatchGround4x1Deepest(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -425,11 +425,6 @@ static void Ovr226_800a4a28_WriteGround4x1RenderedUv(struct DrawLevelOvr1PScratc
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static void Ovr226_800a4950_StoreGround4x1RenderedClipHeader(u32 tableWord)
-{
-	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
-}
-
 static int Ovr226_800a4dcc_WriteGround4x1RenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
                                                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
                                                                         u32 *otEntry)
@@ -451,7 +446,7 @@ static int Ovr226_800a4dcc_WriteGround4x1RenderedClippedRecordAtOtEntry(struct P
 
 	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
 	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
+	record->otEntry = (u32)otEntry;
 	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
 	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
 
@@ -582,16 +577,16 @@ static void Ovr226_800a4b54_PrepareGround4x1RenderedDeepestUv(const struct DrawL
 	sourceOffset += *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_BIAS_OFFSET);
 
 	const u8 *source = (const u8 *)(u32)(mosaicBase + sourceOffset);
-	u32 uv0 = DrawLevelOvr1P_ReadPackedWord(source + 0);
-	u32 uv1 = DrawLevelOvr1P_ReadPackedWord(source + 4);
+	u32 uv0 = CTR_ReadU32LE(source + 0);
+	u32 uv1 = CTR_ReadU32LE(source + 4);
 
 	struct DrawLevelOvr1PScratchVertex *mutableProjected = (struct DrawLevelOvr1PScratchVertex *)projected;
 	DrawLevelOvr1P_Scratch()->uv.uv0.packed = uv0;
 	mutableProjected[indices[0]].flags = (u16)uv0;
 	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
 	mutableProjected[indices[1]].flags = (u16)uv1;
-	mutableProjected[indices[2]].flags = DrawLevelOvr1P_ReadPackedHalf(source + 8);
-	mutableProjected[indices[3]].flags = DrawLevelOvr1P_ReadPackedHalf(source + 10);
+	mutableProjected[indices[2]].flags = CTR_ReadU16LE(source + 8);
+	mutableProjected[indices[3]].flags = CTR_ReadU16LE(source + 10);
 }
 
 static int Ovr226_800a4b54_DispatchGround4x1RenderedDeepest(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -734,7 +729,7 @@ static int Ovr226_800a47f4_Ground4x1RenderedSelectorNearGate(struct PushBuffer *
 		return 1;
 	}
 
-	Ovr226_800a4950_StoreGround4x1RenderedClipHeader(tableWord);
+	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
 	u32 *inheritedOtEntry = Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
 	struct TextureLayout *texture = Ovr226_800a49e0_SelectGround4x1RenderedTexture(block, projected, maxDepth);

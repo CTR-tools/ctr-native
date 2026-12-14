@@ -33,12 +33,12 @@ static struct RenderBucketSplitState RenderBucket_InitSplitState(const struct Mo
 
 static int RenderBucket_AddressSub(const void *lhs, const void *rhs)
 {
-	return CTR_MipsSubLo((int)(u32)(u32)lhs, (int)(u32)(u32)rhs);
+	return CTR_MipsSubLo((int)(u32)lhs, (int)(u32)rhs);
 }
 
 static int RenderBucket_AddressSubOffset(const void *lhs, int rhs)
 {
-	return CTR_MipsSubLo((int)(u32)(u32)lhs, rhs);
+	return CTR_MipsSubLo((int)(u32)lhs, rhs);
 }
 
 static int RenderBucket_HasSplitOutput(const struct RenderBucketSplitState *split)
