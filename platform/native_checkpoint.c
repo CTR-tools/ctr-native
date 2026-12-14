@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            41u
+#define NATIVE_CHECKPOINT_VERSION            42u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -1990,15 +1990,15 @@ internal void NativeCheckpoint_RelocateD230Pointers(const struct NativeCheckpoin
 
 internal void NativeCheckpoint_RelocateV230Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	for (u32 i = 0; i < len(V230.in_Buf); i++)
+	for (u32 i = 0; i < len(mm_videoInBuffers); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &V230.in_Buf[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mm_videoInBuffers[i]);
 	}
-	for (u32 i = 0; i < len(V230.out_Buf); i++)
+	for (u32 i = 0; i < len(mm_videoOutBuffers); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &V230.out_Buf[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mm_videoOutBuffers[i]);
 	}
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &V230.ptrCdLoc);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mm_videoCdLocationPtr);
 }
 
 internal void NativeCheckpoint_RelocateD231Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)

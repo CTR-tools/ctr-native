@@ -39,53 +39,21 @@
 #define MM_VIDEO_ST_CD_INTERRUPT (*(u32 *)0x8009ebf8)
 #define MM_VIDEO_ST_CD_INTERRUPT_ASM_NAME "0x8009ebf8"
 #define MM_VIDEO_ST_CD_INTERRUPT_PAGE_OFFSET -5128
-#define MM_VIDEO_LOOP_START_BACKLOC mm_videoLoopStartBackloc
-#define MM_VIDEO_LOOP_START_BACKLOC_ASM_NAME "V230+0"
+#define MM_VIDEO_LOOP_START_BACKLOC_ASM_NAME              "mm_videoLoopStartBackloc"
 #define MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET 26540
-#define MM_VIDEO_LOOP_END_BACKLOC mm_videoLoopEndBackloc
-#define MM_VIDEO_LOOP_WRAP_PENDING mm_videoLoopWrapPending
-#define MM_VIDEO_LOOP_WRAP_PENDING_ASM_NAME "V230+8"
+#define MM_VIDEO_LOOP_WRAP_PENDING_ASM_NAME               "mm_videoLoopWrapPending"
 #define MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET 26548
-#define MM_VIDEO_CD_RETRY_STATE mm_videoCdRetryState
-#define MM_VIDEO_FINAL_SLICE_INDEX mm_videoFinalSliceIndex
-#define MM_VIDEO_SLICE_INDEX mm_videoSliceIndex
-#define MM_VIDEO_DCT_MODE mm_videoDctMode
-#define MM_VIDEO_DRAW_NEXT_FRAME mm_videoDrawNextFrame
-#define MM_VIDEO_END_OF_STREAM mm_videoEndOfStream
-#define MM_VIDEO_DECODE_STATE mm_videoDecodeState
-#define MM_VIDEO_DECODE_STATE_ASM_NAME "V230+26"
+#define MM_VIDEO_DECODE_STATE_ASM_NAME                    "mm_videoDecodeState"
 #define MM_VIDEO_DECODE_STATE_PAGE_OFFSET 26566
-#define MM_VIDEO_VLC_BUFFER_INDEX mm_videoVlcBufferIndex
-#define MM_VIDEO_VLC_BUFFER_INDEX_ASM_NAME "V230+28"
+#define MM_VIDEO_VLC_BUFFER_INDEX_ASM_NAME                "mm_videoVlcBufferIndex"
 #define MM_VIDEO_VLC_BUFFER_INDEX_PAGE_OFFSET 26568
-#define MM_VIDEO_DCT_OUT_BUFFER_INDEX mm_videoDctOutBufferIndex
-#define MM_VIDEO_CD_KICK_STATE mm_videoCdKickState
-#define MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT mm_videoStalledBacklocFrames
-#define MM_VIDEO_STALL_RECOVERY_FRAME_COUNT mm_videoStallRecoveryFrames
-#define MM_VIDEO_STREAM_FRAME_COUNT mm_videoStreamFrameCount
-#define MM_VIDEO_SECTOR_FRAME_COUNT mm_videoSectorFrameCount
-#define MM_VIDEO_SECTOR_FRAME_COUNT_ASM_NAME "V230+44"
+#define MM_VIDEO_SECTOR_FRAME_COUNT_ASM_NAME              "mm_videoSectorFrameCount"
 #define MM_VIDEO_SECTOR_FRAME_COUNT_PAGE_OFFSET 26584
-#define MM_VIDEO_LAST_SECTOR_FRAME_COUNT mm_videoLastSectorFrameCount
-#define MM_VIDEO_LAST_BACKLOC mm_videoLastBackloc
-#define MM_VIDEO_UNUSED_0X38 mm_videoUnused0x38
-#define MM_VIDEO_FLAGS mm_videoFlags
-#define MM_VIDEO_RING_SECTOR_COUNT mm_videoRingSectorCount
-#define MM_VIDEO_DCT_OUTPUT_DONE mm_videoDctOutputDone
-#define MM_VIDEO_VLC_BUFFER_SIZE mm_videoVlcBufferSize
-#define MM_VIDEO_IN_BUFFERS mm_videoInBuffers
-#define MM_VIDEO_IN_BUFFERS_ASM_NAME "V230+80"
+#define MM_VIDEO_IN_BUFFERS_ASM_NAME                      "mm_videoInBuffers"
 #define MM_VIDEO_IN_BUFFERS_PAGE_OFFSET 26620
-#define MM_VIDEO_DCT_OUT_SLICE_SIZE mm_videoDctOutSliceSize
-#define MM_VIDEO_OUT_BUFFERS mm_videoOutBuffers
 #define MM_VIDEO_RING_BUFFER mm_videoRingBuffer
-#define MM_VIDEO_SLICE mm_videoSlice
-#define MM_VIDEO_CD_LOCATION_1 mm_videoCdLocation1
-#define MM_VIDEO_CD_LOCATION_2 mm_videoCdLocation2
-#define MM_VIDEO_CD_LOCATION_3 mm_videoCdLocation3
-#define MM_VIDEO_CD_LOCATION_3_ASM_NAME "V230+128"
+#define MM_VIDEO_CD_LOCATION_3_ASM_NAME                   "mm_videoCdLocation3"
 #define MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET 26668
-#define MM_VIDEO_CD_LOCATION_PTR mm_videoCdLocationPtr
 #define MM_VIDEO_ALLOC_MEM MEMPACK_AllocMem
 #define MM_RECTMENU_DRAW_POLY_GT4 RECTMENU_DrawPolyGT4
 #define MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET 0x59ac
@@ -185,39 +153,7 @@ extern void mm_mainRaceTrackRequestLoad(s32 levelID) asm("MainRaceTrack_RequestL
 // the repeated address materializations in MM_Characters_MenuProc.
 extern u8 mm_characterSelectFallback1Repeat[CHARACTER_SELECT_DIRECTION_COUNT] asm("mm_characterSelectFallback1");
 extern u8 mm_characterSelectFallback2Repeat[CHARACTER_SELECT_DIRECTION_COUNT] asm("mm_characterSelectFallback2");
-extern s32 mm_videoLoopStartBackloc asm("V230+0");
-extern s32 mm_videoLoopEndBackloc asm("V230+4");
-extern s32 mm_videoLoopWrapPending asm("V230+8");
-extern s32 mm_videoCdRetryState asm("V230+12");
-extern u16 mm_videoFinalSliceIndex asm("V230+16");
-extern u16 mm_videoSliceIndex asm("V230+18");
-extern u16 mm_videoDctMode asm("V230+20");
-extern u16 mm_videoDrawNextFrame asm("V230+22");
-extern u16 mm_videoEndOfStream asm("V230+24");
-extern s16 mm_videoDecodeState asm("V230+26");
-extern u16 mm_videoVlcBufferIndex asm("V230+28");
-extern u16 mm_videoDctOutBufferIndex asm("V230+30");
-extern u16 mm_videoCdKickState asm("V230+32");
-extern s16 mm_videoStalledBacklocFrames asm("V230+34");
-extern u16 mm_videoStallRecoveryFrames asm("V230+36");
-extern s32 mm_videoStreamFrameCount asm("V230+40");
-extern s32 mm_videoSectorFrameCount asm("V230+44");
-extern s32 mm_videoLastSectorFrameCount asm("V230+48");
-extern s32 mm_videoLastBackloc asm("V230+52");
-extern s32 mm_videoUnused0x38 asm("V230+56");
-extern u32 mm_videoFlags asm("V230+60");
-extern s32 mm_videoRingSectorCount asm("V230+64");
-extern volatile u32 mm_videoDctOutputDone asm("V230+68");
-extern s32 mm_videoVlcBufferSize asm("V230+72");
-extern u32 *mm_videoInBuffers[2] asm("V230+80");
-extern s32 mm_videoDctOutSliceSize asm("V230+88");
-extern u32 *mm_videoOutBuffers[4] asm("V230+96");
-extern u32 *mm_videoRingBuffer asm("V230+104");
-extern RECT mm_videoSlice asm("V230+112");
-extern CdlLOC mm_videoCdLocation1 asm("V230+120");
-extern CdlLOC mm_videoCdLocation2 asm("V230+124");
-extern CdlLOC mm_videoCdLocation3 asm("V230+128");
-extern CdlLOC *mm_videoCdLocationPtr asm("V230+132");
+extern u32 *mm_videoRingBuffer asm("mm_videoOutBuffers+8");
 extern u16 mm_trackPreviewY asm("mm_trackTransitions+18");
 extern s16 mm_battleRowHighlightedUpdate asm("battleSetupRowHighlighted");
 // NOTE(aalhendi): These retail call sites prepare full-width scalar arguments.

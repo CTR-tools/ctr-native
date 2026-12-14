@@ -1062,9 +1062,6 @@
       ],
       "small_data_limit": 0,
       "aspsx_version": "2.77",
-      "address_aliases": {
-        "V230": "0x800b67ac"
-      },
       "sources": {
         "directory": "game/230",
         "glob": "*.c"

@@ -572,112 +572,6 @@ CTR_STATIC_ASSERT(offsetof(struct MainMenuCheatCode, buttons) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct MainMenuCheatCode, handler) == 0x2c);
 
 // 800ab9f0
-struct OVR_230_VideoBSS
-{
-	s32 loopStartBackloc;
-	s32 loopEndBackloc;
-	s32 loopWrapPending;
-	s32 cdRetryState;
-
-	// 800b67bc
-	u16 finalSliceIndex;
-
-	// 800b67be
-	u16 sliceIndex;
-
-	// 800b67c0
-	u16 dctMode;
-
-	// 800b67c2
-	u16 drawNextFrame;
-
-	// 800b67c4
-	u16 endOfStream;
-	s16 decodeState;
-
-	// 800b67c8
-	u16 vlcBufferIndex;
-
-	// 800b67ca
-	u16 dctOutBufferIndex;
-
-	// 800b67cc
-	s16 cdKickState;
-	u16 stalledBacklocFrames;
-
-	// 800b67d0
-	u16 stallRecoveryFrames;
-	u16 pad_stallRecoveryFrames;
-
-	// 800b67d4
-	s32 streamFrameCount;
-
-	// 800b67d8
-	s32 sectorFrameCount;
-	s32 lastSectorFrameCount;
-	s32 lastBackloc;
-	s32 unused_0x38;
-
-	// 800b67e8
-	// 1 - IS_RGB24
-	// 2 - has Audio
-	// 4 - is looping
-	// 8 - is Scrapbook (?)
-	u32 flags;
-
-	// 800b67ec
-	s32 ringSectorCount;
-
-	// 800b67f0
-	volatile u32 dctOutputDone;
-
-	s32 vlcBufferSize;
-
-	char pad800b67f8[4];
-
-	// 30,31...
-	// 800b67fc
-	u32 *in_Buf[2];
-
-	s32 dctOutSliceSize;
-
-	char pad800b6808[4];
-
-	// 800b680c
-	u32 *out_Buf[4];
-
-	// 800b681c
-	RECT slice;
-
-	// 800b6824
-	CdlLOC cdLocation1;
-
-	// 800b6828
-	CdlLOC cdLocation2;
-
-	// 800b682c
-	CdlLOC cdLocation3;
-
-	// 800b6830
-	CdlLOC *ptrCdLoc;
-};
-
-CTR_STATIC_ASSERT(sizeof(struct OVR_230_VideoBSS) == 0x88);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, loopStartBackloc) == 0x0);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, loopEndBackloc) == 0x4);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, loopWrapPending) == 0x8);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, cdRetryState) == 0xc);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, finalSliceIndex) == 0x10);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, sliceIndex) == 0x12);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, dctMode) == 0x14);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, dctOutBufferIndex) == 0x1e);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, stallRecoveryFrames) == 0x24);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, streamFrameCount) == 0x28);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, sectorFrameCount) == 0x2c);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, unused_0x38) == 0x38);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, ringSectorCount) == 0x40);
-CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, dctOutputDone) == 0x44);
-
 extern const u32 mm_defaultCharacterIDWords[2];
 extern char mm_playerNum4[4];
 extern char mm_playerNum3[4];
@@ -788,7 +682,12 @@ extern s16 mm_characterSelectNameTextY;
 extern struct TransitionMeta *mm_characterSelectTransitionMeta;
 extern s16 mm_titleMenuTransitionFrame;
 extern s16 mm_characterSelectTransitionFrame;
-extern struct OVR_230_VideoBSS V230;
+extern u32 *mm_videoInBuffers[2];
+extern u32 *mm_videoOutBuffers[4];
+extern CdlLOC mm_videoCdLocation1;
+extern CdlLOC mm_videoCdLocation2;
+extern CdlLOC mm_videoCdLocation3;
+extern CdlLOC *mm_videoCdLocationPtr;
 
 
 CTR_STATIC_ASSERT(sizeof(struct MainMenu_LevelRow) == 0x10);

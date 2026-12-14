@@ -3,9 +3,38 @@
 static const char mm_videoSliceBufferName[0xC] CTR_PSX_MATCH_SECTION(".data.mm_videoSliceBufferName") = "SliceBuf";
 static const char mm_videoVlcBufferName[8] CTR_PSX_MATCH_SECTION(".data.mm_videoVlcBufferName") = "VlcBuf";
 static const char mm_videoRingBufferName[8] CTR_PSX_MATCH_SECTION(".data.mm_videoRingBufferName") = "RingBuf";
-#ifdef CTR_NATIVE
-struct OVR_230_VideoBSS V230;
-#endif
+s32 mm_videoLoopStartBackloc CTR_PSX_MATCH_SECTION(".data.mm_videoLoopStartBackloc") = 0;
+s32 mm_videoLoopEndBackloc CTR_PSX_MATCH_SECTION(".data.mm_videoLoopEndBackloc") = 0;
+s32 mm_videoLoopWrapPending CTR_PSX_MATCH_SECTION(".data.mm_videoLoopWrapPending") = 0;
+s32 mm_videoCdRetryState CTR_PSX_MATCH_SECTION(".data.mm_videoCdRetryState") = 0;
+u16 mm_videoFinalSliceIndex CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoSliceIndex CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoDctMode CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoDrawNextFrame CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoEndOfStream CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+s16 mm_videoDecodeState CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoVlcBufferIndex CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoDctOutBufferIndex CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoCdKickState CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+s16 mm_videoStalledBacklocFrames CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+u16 mm_videoStallRecoveryFrames CTR_PSX_MATCH_SECTION(".data.mm_video_shorts") = 0;
+s32 mm_videoStreamFrameCount CTR_PSX_MATCH_SECTION(".data.mm_videoStreamFrameCount") = 0;
+s32 mm_videoSectorFrameCount CTR_PSX_MATCH_SECTION(".data.mm_videoSectorFrameCount") = 0;
+s32 mm_videoLastSectorFrameCount CTR_PSX_MATCH_SECTION(".data.mm_videoLastSectorFrameCount") = 0;
+s32 mm_videoLastBackloc CTR_PSX_MATCH_SECTION(".data.mm_videoLastBackloc") = 0;
+s32 mm_videoUnused0x38 CTR_PSX_MATCH_SECTION(".data.mm_videoUnused0x38") = 0;
+u32 mm_videoFlags CTR_PSX_MATCH_SECTION(".data.mm_videoFlags") = 0;
+s32 mm_videoRingSectorCount CTR_PSX_MATCH_SECTION(".data.mm_videoRingSectorCount") = 0;
+volatile u32 mm_videoDctOutputDone CTR_PSX_MATCH_SECTION(".data.mm_videoDctOutputDone") = 0;
+s32 mm_videoVlcBufferSize CTR_PSX_MATCH_SECTION(".data.mm_videoVlcBufferSize") = 0;
+u32 *mm_videoInBuffers[2] CTR_PSX_MATCH_SECTION(".data.mm_videoInBuffers") = {0};
+s32 mm_videoDctOutSliceSize CTR_PSX_MATCH_SECTION(".data.mm_videoDctOutSliceSize") = 0;
+u32 *mm_videoOutBuffers[4] CTR_PSX_MATCH_SECTION(".data.mm_videoOutBuffers") = {0};
+RECT mm_videoSlice CTR_PSX_MATCH_SECTION(".data.mm_videoSlice") = {0};
+CdlLOC mm_videoCdLocation1 CTR_PSX_MATCH_SECTION(".data.mm_videoCdLocation1") = {0};
+CdlLOC mm_videoCdLocation2 CTR_PSX_MATCH_SECTION(".data.mm_videoCdLocation2") = {0};
+CdlLOC mm_videoCdLocation3 CTR_PSX_MATCH_SECTION(".data.mm_videoCdLocation3") = {0};
+CdlLOC *mm_videoCdLocationPtr CTR_PSX_MATCH_SECTION(".data.mm_videoCdLocationPtr") = NULL;
 
 #ifndef CTR_NATIVE
 
@@ -14,7 +43,7 @@ void MM_Video_DecDCToutCallbackFunc(void)
 	u32 *ot;
 	register u32 stCdIntrPage CTR_PSX_REGISTER("$16");
 	register RECT *slice CTR_PSX_REGISTER("$17");
-	if ((MM_VIDEO_FLAGS & MM_VIDEO_FLAG_RGB24) != 0)
+	if ((mm_videoFlags & MM_VIDEO_FLAG_RGB24) != 0)
 	{
 		CTR_PSX_LOAD_SYMBOL_PAGE(stCdIntrPage, MM_VIDEO_ST_CD_INTERRUPT_ASM_NAME);
 		if (CTR_PSX_PAGE_LVALUE(u32, stCdIntrPage, MM_VIDEO_ST_CD_INTERRUPT_PAGE_OFFSET, MM_VIDEO_ST_CD_INTERRUPT) != 0)
@@ -27,21 +56,21 @@ void MM_Video_DecDCToutCallbackFunc(void)
 
 	ot = BreakDraw();
 
-	slice = &MM_VIDEO_SLICE;
-	LoadImage(slice, MM_VIDEO_OUT_BUFFERS[MM_VIDEO_DCT_OUT_BUFFER_INDEX]);
+	slice = &mm_videoSlice;
+	LoadImage(slice, mm_videoOutBuffers[mm_videoDctOutBufferIndex]);
 
 	/* update slice (rectangular strip) area to next one on the right */
-	MM_VIDEO_SLICE.x += MM_VIDEO_SLICE.w;
-	MM_VIDEO_DCT_OUT_BUFFER_INDEX ^= 1;
+	mm_videoSlice.x += mm_videoSlice.w;
+	mm_videoDctOutBufferIndex ^= 1;
 
-	if (MM_VIDEO_SLICE_INDEX == MM_VIDEO_FINAL_SLICE_INDEX)
+	if (mm_videoSliceIndex == mm_videoFinalSliceIndex)
 	{
-		MM_VIDEO_DCT_OUTPUT_DONE = 1;
+		mm_videoDctOutputDone = 1;
 	}
 	else
 	{
-		MM_VIDEO_SLICE_INDEX++;
-		DecDCTout(MM_VIDEO_OUT_BUFFERS[MM_VIDEO_DCT_OUT_BUFFER_INDEX], MM_VIDEO_DCT_OUT_SLICE_SIZE);
+		mm_videoSliceIndex++;
+		DecDCTout(mm_videoOutBuffers[mm_videoDctOutBufferIndex], mm_videoDctOutSliceSize);
 	}
 
 	if (ot != 0)
@@ -57,20 +86,20 @@ void MM_Video_KickCD(CdlLOC *location)
 	int result;
 
 
-	if ((location != NULL) && (MM_VIDEO_CD_LOCATION_PTR != &MM_VIDEO_CD_LOCATION_1))
+	if ((location != NULL) && (mm_videoCdLocationPtr != &mm_videoCdLocation1))
 	{
-		MM_VIDEO_CD_LOCATION_PTR = location;
-		MM_VIDEO_CD_KICK_STATE = 0;
+		mm_videoCdLocationPtr = location;
+		mm_videoCdKickState = 0;
 	}
 
-	switch (MM_VIDEO_CD_KICK_STATE)
+	switch (mm_videoCdKickState)
 	{
 	case 0:
-		result = CdControl(CdlSetloc, (u8 *)MM_VIDEO_CD_LOCATION_PTR, 0);
+		result = CdControl(CdlSetloc, (u8 *)mm_videoCdLocationPtr, 0);
 		if (result == 0)
 			return;
 
-		MM_VIDEO_CD_KICK_STATE = 1;
+		mm_videoCdKickState = 1;
 
 		// do NOT break,
 		// original code never quit here
@@ -82,11 +111,11 @@ void MM_Video_KickCD(CdlLOC *location)
 		if (result == 0)
 			return;
 
-		MM_VIDEO_CD_KICK_STATE = 2;
+		mm_videoCdKickState = 2;
 		break;
 
 	case 2:
-		MM_VIDEO_CD_KICK_STATE = 3;
+		mm_videoCdKickState = 3;
 		break;
 
 	case 3:
@@ -94,18 +123,18 @@ void MM_Video_KickCD(CdlLOC *location)
 
 		// scrapbook
 		// if video contains audio
-		if ((MM_VIDEO_FLAGS & MM_VIDEO_FLAG_HAS_XA_AUDIO) != 0)
+		if ((mm_videoFlags & MM_VIDEO_FLAG_HAS_XA_AUDIO) != 0)
 		{
 			cdlMode = CdlModeStream2 | CdlModeSpeed | CdlModeRT;
 		}
 
-		MM_VIDEO_CD_KICK_STATE = 0;
+		mm_videoCdKickState = 0;
 
 		result = CdRead2(cdlMode);
 		if (result == 0)
 			return;
 
-		MM_VIDEO_CD_LOCATION_PTR = 0;
+		mm_videoCdLocationPtr = 0;
 		break;
 	}
 }
@@ -132,7 +161,7 @@ void MM_Video_VLC_Decode(void)
 	// free sectors and over sectors
 	StRingStatus(&ring.freeSectors, &ring.overSectors);
 
-	backloc = StGetBackloc(&MM_VIDEO_CD_LOCATION_2);
+	backloc = StGetBackloc(&mm_videoCdLocation2);
 	CTR_PSX_OBSERVE_VALUE(backloc);
 
 	{
@@ -140,80 +169,80 @@ void MM_Video_VLC_Decode(void)
 		register u32 decodeStatePage CTR_PSX_REGISTER("$20");
 
 		CTR_PSX_LOAD_SYMBOL_PAGE(decodeStatePage, MM_VIDEO_DECODE_STATE_ASM_NAME);
-		oldDecodeState = CTR_PSX_PAGE_LVALUE(u16, decodeStatePage, MM_VIDEO_DECODE_STATE_PAGE_OFFSET, MM_VIDEO_DECODE_STATE);
-		if ((oldDecodeState == 1) && ((MM_VIDEO_RING_SECTOR_COUNT - (MM_VIDEO_RING_SECTOR_COUNT >> 2)) <= ring.freeSectors))
+		oldDecodeState = CTR_PSX_PAGE_LVALUE(u16, decodeStatePage, MM_VIDEO_DECODE_STATE_PAGE_OFFSET, mm_videoDecodeState);
+		if ((oldDecodeState == 1) && ((mm_videoRingSectorCount - (mm_videoRingSectorCount >> 2)) <= ring.freeSectors))
 		{
-			MM_VIDEO_STALL_RECOVERY_FRAME_COUNT++;
+			mm_videoStallRecoveryFrames++;
 
-			if (MM_VIDEO_STALL_RECOVERY_FRAMES < MM_VIDEO_STALL_RECOVERY_FRAME_COUNT)
+			if (MM_VIDEO_STALL_RECOVERY_FRAMES < mm_videoStallRecoveryFrames)
 			{
-				MM_VIDEO_STALL_RECOVERY_FRAME_COUNT = 0;
+				mm_videoStallRecoveryFrames = 0;
 				StClearRing();
-				MM_VIDEO_END_OF_STREAM = 0;
-				MM_VIDEO_SECTOR_FRAME_COUNT = 0;
-				MM_VIDEO_LAST_SECTOR_FRAME_COUNT = 0;
-				MM_VIDEO_LAST_BACKLOC = 0;
-				MM_VIDEO_LOOP_START_BACKLOC = MM_VIDEO_BACKLOC_NONE;
-				MM_VIDEO_LOOP_END_BACKLOC = MM_VIDEO_BACKLOC_NONE;
-				MM_VIDEO_LOOP_WRAP_PENDING = 0;
-				MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT = 0;
-				CTR_PSX_PAGE_LVALUE(u16, decodeStatePage, MM_VIDEO_DECODE_STATE_PAGE_OFFSET, MM_VIDEO_DECODE_STATE) = oldDecodeState;
-				MM_VIDEO_STALL_RECOVERY_FRAME_COUNT = 0;
-				MM_VIDEO_UNUSED_0X38 = MM_VIDEO_BACKLOC_NONE;
+				mm_videoEndOfStream = 0;
+				mm_videoSectorFrameCount = 0;
+				mm_videoLastSectorFrameCount = 0;
+				mm_videoLastBackloc = 0;
+				mm_videoLoopStartBackloc = MM_VIDEO_BACKLOC_NONE;
+				mm_videoLoopEndBackloc = MM_VIDEO_BACKLOC_NONE;
+				mm_videoLoopWrapPending = 0;
+				mm_videoStalledBacklocFrames = 0;
+				CTR_PSX_PAGE_LVALUE(u16, decodeStatePage, MM_VIDEO_DECODE_STATE_PAGE_OFFSET, mm_videoDecodeState) = oldDecodeState;
+				mm_videoStallRecoveryFrames = 0;
+				mm_videoUnused0x38 = MM_VIDEO_BACKLOC_NONE;
 
-				MM_Video_KickCD(&MM_VIDEO_CD_LOCATION_1);
+				MM_Video_KickCD(&mm_videoCdLocation1);
 			}
 
-			MM_VIDEO_DRAW_NEXT_FRAME = 0;
+			mm_videoDrawNextFrame = 0;
 			return;
 		}
 	}
 
-	MM_VIDEO_STALL_RECOVERY_FRAME_COUNT = 0;
+	mm_videoStallRecoveryFrames = 0;
 
 	// Scrapbook
-	if (((MM_VIDEO_FLAGS & MM_VIDEO_FLAG_SCRAPBOOK) == 0) && (ring.freeSectors < (MM_VIDEO_RING_SECTOR_COUNT >> 4)))
+	if (((mm_videoFlags & MM_VIDEO_FLAG_SCRAPBOOK) == 0) && (ring.freeSectors < (mm_videoRingSectorCount >> 4)))
 	{
-		MM_Video_KickCD(&MM_VIDEO_CD_LOCATION_2);
+		MM_Video_KickCD(&mm_videoCdLocation2);
 	}
 
-	if (backloc == MM_VIDEO_LAST_BACKLOC)
+	if (backloc == mm_videoLastBackloc)
 	{
-		MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT++;
-		if ((u32)MM_VIDEO_STALLED_BACKLOC_FRAMES < MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT)
+		mm_videoStalledBacklocFrames++;
+		if ((u32)MM_VIDEO_STALLED_BACKLOC_FRAMES < mm_videoStalledBacklocFrames)
 		{
-			MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT = 0;
-			MM_VIDEO_DRAW_NEXT_FRAME = 0;
+			mm_videoStalledBacklocFrames = 0;
+			mm_videoDrawNextFrame = 0;
 			StClearRing();
-			MM_VIDEO_LAST_SECTOR_FRAME_COUNT = 0;
-			MM_VIDEO_LOOP_START_BACKLOC = MM_VIDEO_BACKLOC_NONE;
-			MM_VIDEO_LOOP_END_BACKLOC = MM_VIDEO_BACKLOC_NONE;
-			MM_VIDEO_LOOP_WRAP_PENDING = 0;
-			MM_VIDEO_STALL_RECOVERY_FRAME_COUNT = 0;
-			MM_VIDEO_LAST_BACKLOC = 0;
-			MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT = 0;
-			MM_VIDEO_UNUSED_0X38 = MM_VIDEO_BACKLOC_NONE;
+			mm_videoLastSectorFrameCount = 0;
+			mm_videoLoopStartBackloc = MM_VIDEO_BACKLOC_NONE;
+			mm_videoLoopEndBackloc = MM_VIDEO_BACKLOC_NONE;
+			mm_videoLoopWrapPending = 0;
+			mm_videoStallRecoveryFrames = 0;
+			mm_videoLastBackloc = 0;
+			mm_videoStalledBacklocFrames = 0;
+			mm_videoUnused0x38 = MM_VIDEO_BACKLOC_NONE;
 
-			MM_Video_KickCD(&MM_VIDEO_CD_LOCATION_3);
+			MM_Video_KickCD(&mm_videoCdLocation3);
 		}
 	}
 	else
 	{
-		MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT = 0;
+		mm_videoStalledBacklocFrames = 0;
 	}
 
-	MM_VIDEO_DECODE_STATE = 0;
+	mm_videoDecodeState = 0;
 
 	// if reached end of video,
 	// choose to loop or not loop
-	if ((MM_VIDEO_LOOP_START_BACKLOC < 0) &&
+	if ((mm_videoLoopStartBackloc < 0) &&
 
 	    // length of video
-	    ((MM_VIDEO_STREAM_FRAME_COUNT <= backloc ||
+	    ((mm_videoStreamFrameCount <= backloc ||
 
-	      (backloc < MM_VIDEO_LAST_BACKLOC))))
+	      (backloc < mm_videoLastBackloc))))
 	{
-		if ((MM_VIDEO_FLAGS & MM_VIDEO_FLAG_LOOP) == 0)
+		if ((mm_videoFlags & MM_VIDEO_FLAG_LOOP) == 0)
 		{
 			goto LAB_Video_PauseAtEnd;
 		}
@@ -223,41 +252,41 @@ void MM_Video_VLC_Decode(void)
 			register s32 loopEndBackloc CTR_PSX_REGISTER("$2");
 			register s32 *unusedAddress CTR_PSX_REGISTER("$3");
 
-			unusedAddress = &MM_VIDEO_UNUSED_0X38;
+			unusedAddress = &mm_videoUnused0x38;
 			CTR_PSX_CLOBBER("$18");
-			loopEndBackloc = MM_VIDEO_LOOP_END_BACKLOC;
+			loopEndBackloc = mm_videoLoopEndBackloc;
 			CTR_PSX_CLOBBER("$21");
 			backlocNone = MM_VIDEO_BACKLOC_NONE;
 			*unusedAddress = backlocNone;
 			if (0 < loopEndBackloc)
 			{
-				if (backloc != MM_VIDEO_STREAM_FRAME_COUNT)
+				if (backloc != mm_videoStreamFrameCount)
 				{
-					result = CdPosToInt(&MM_VIDEO_CD_LOCATION_2);
-					if (MM_VIDEO_LOOP_END_BACKLOC < result)
+					result = CdPosToInt(&mm_videoCdLocation2);
+					if (mm_videoLoopEndBackloc < result)
 					{
-						MM_VIDEO_LOOP_START_BACKLOC = CdPosToInt(&MM_VIDEO_CD_LOCATION_2);
-						MM_VIDEO_LOOP_START_BACKLOC--;
-						MM_VIDEO_LOOP_WRAP_PENDING = 0;
+						mm_videoLoopStartBackloc = CdPosToInt(&mm_videoCdLocation2);
+						mm_videoLoopStartBackloc--;
+						mm_videoLoopWrapPending = 0;
 
-						MM_Video_KickCD(&MM_VIDEO_CD_LOCATION_1);
+						MM_Video_KickCD(&mm_videoCdLocation1);
 					}
-					MM_VIDEO_LOOP_END_BACKLOC = backlocNone;
+					mm_videoLoopEndBackloc = backlocNone;
 				}
 			}
 			else
 			{
-				MM_Video_KickCD(&MM_VIDEO_CD_LOCATION_1);
+				MM_Video_KickCD(&mm_videoCdLocation1);
 
-				if (backloc != MM_VIDEO_STREAM_FRAME_COUNT)
+				if (backloc != mm_videoStreamFrameCount)
 				{
-					MM_VIDEO_LOOP_START_BACKLOC = CdPosToInt(&MM_VIDEO_CD_LOCATION_2);
-					MM_VIDEO_LOOP_START_BACKLOC--;
-					MM_VIDEO_LOOP_WRAP_PENDING = 0;
+					mm_videoLoopStartBackloc = CdPosToInt(&mm_videoCdLocation2);
+					mm_videoLoopStartBackloc--;
+					mm_videoLoopWrapPending = 0;
 				}
 				else
 				{
-					MM_VIDEO_LOOP_END_BACKLOC = CdPosToInt(&MM_VIDEO_CD_LOCATION_2);
+					mm_videoLoopEndBackloc = CdPosToInt(&mm_videoCdLocation2);
 				}
 			}
 		}
@@ -268,7 +297,7 @@ void MM_Video_VLC_Decode(void)
 		{
 			result = CdControl(CdlPause, 0, 0);
 		} while (result == 0);
-		MM_VIDEO_END_OF_STREAM = 1;
+		mm_videoEndOfStream = 1;
 	}
 
 LAB_Video_AfterEnd:
@@ -288,8 +317,8 @@ LAB_Video_AfterEnd:
 	inBuffers = (u32 **)(symbolPage + MM_VIDEO_IN_BUFFERS_PAGE_OFFSET);
 	do
 	{
-		MM_VIDEO_LAST_BACKLOC = backloc;
-		MM_VIDEO_LAST_SECTOR_FRAME_COUNT = MM_VIDEO_SECTOR_FRAME_COUNT;
+		mm_videoLastBackloc = backloc;
+		mm_videoLastSectorFrameCount = mm_videoSectorFrameCount;
 
 		// retrieve data with timeout (10 frames)
 	LAB_Video_GetNext:
@@ -304,10 +333,10 @@ LAB_Video_AfterEnd:
 				register u32 sectorFramePage CTR_PSX_REGISTER("$2");
 
 				sectorHeader = ring.sectorHeader[0];
-				previousFrame = MM_VIDEO_LAST_SECTOR_FRAME_COUNT;
+				previousFrame = mm_videoLastSectorFrameCount;
 				currentFrame = sectorHeader->frameCount;
 				CTR_PSX_LOAD_SYMBOL_PAGE(sectorFramePage, MM_VIDEO_SECTOR_FRAME_COUNT_ASM_NAME);
-				CTR_PSX_PAGE_LVALUE(s32, sectorFramePage, MM_VIDEO_SECTOR_FRAME_COUNT_PAGE_OFFSET, MM_VIDEO_SECTOR_FRAME_COUNT) = currentFrame;
+				CTR_PSX_PAGE_LVALUE(s32, sectorFramePage, MM_VIDEO_SECTOR_FRAME_COUNT_PAGE_OFFSET, mm_videoSectorFrameCount) = currentFrame;
 
 				if (currentFrame == previousFrame)
 				{
@@ -317,34 +346,34 @@ LAB_Video_AfterEnd:
 					goto LAB_Video_GetNext;
 				}
 
-				if (0 < CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, MM_VIDEO_LOOP_START_BACKLOC))
+				if (0 < CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc))
 				{
 					result = CdPosToInt(&sectorHeader->loc);
 					waitTime = MM_VIDEO_VLC_WAIT_FRAMES;
 
-					if (CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, MM_VIDEO_LOOP_START_BACKLOC) <= result)
+					if (CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc) <= result)
 					{
 						register u32 *sectorData CTR_PSX_REGISTER("$4");
 
 						sectorData = ring.sectorData;
-						CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, MM_VIDEO_LOOP_WRAP_PENDING) = backlocNone;
+						CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) = backlocNone;
 						StFreeRing(sectorData);
 						goto LAB_Video_GetNext;
 					}
-					if (CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, MM_VIDEO_LOOP_WRAP_PENDING) == backlocNone)
+					if (CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) == backlocNone)
 					{
-						CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, MM_VIDEO_LOOP_START_BACKLOC) = MM_VIDEO_BACKLOC_NONE;
-						CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, MM_VIDEO_LOOP_WRAP_PENDING) = 0;
-						MM_VIDEO_LAST_BACKLOC = backloc;
+						CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc) = MM_VIDEO_BACKLOC_NONE;
+						CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) = 0;
+						mm_videoLastBackloc = backloc;
 					}
 				}
 
 				size = DecDCTBufSize(ring.sectorData);
 
-				if (MM_VIDEO_VLC_BUFFER_SIZE < size)
+				if (mm_videoVlcBufferSize < size)
 				{
 					CTR_PSX_CLOBBER("$2");
-					MM_VIDEO_DRAW_NEXT_FRAME = 0;
+					mm_videoDrawNextFrame = 0;
 					StFreeRing(ring.sectorData);
 					return;
 				}
@@ -369,7 +398,7 @@ LAB_Video_AfterEnd:
 					symbolPage = (u32)ring.sectorHeader[0];
 					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(v1Value, MM_VIDEO_VLC_BUFFER_INDEX_ASM_NAME, symbolPage);
 					a1Value = ((StHEADER *)symbolPage)->loc.track;
-					symbolPage = CTR_PSX_PAGE_LVALUE(u16, v1Value, MM_VIDEO_VLC_BUFFER_INDEX_PAGE_OFFSET, MM_VIDEO_VLC_BUFFER_INDEX);
+					symbolPage = CTR_PSX_PAGE_LVALUE(u16, v1Value, MM_VIDEO_VLC_BUFFER_INDEX_PAGE_OFFSET, mm_videoVlcBufferIndex);
 					symbolPage = (symbolPage << 2) + (u32)inBuffers;
 					decodeLoc->track = a1Value;
 					a1Value = *(u32 *)symbolPage;
@@ -380,7 +409,7 @@ LAB_Video_AfterEnd:
 				}
 
 				// ready to draw next frame
-				MM_VIDEO_DRAW_NEXT_FRAME = backlocNone;
+				mm_videoDrawNextFrame = backlocNone;
 
 				StFreeRing(ring.sectorData);
 				return;
@@ -388,47 +417,47 @@ LAB_Video_AfterEnd:
 			waitTime--;
 		} while (waitTime != 0);
 
-		MM_VIDEO_DRAW_NEXT_FRAME = 0;
+		mm_videoDrawNextFrame = 0;
 	} while (0);
 }
 }
 
 void MM_Video_StartStream(s32 cdStartSector, s32 streamFrameCount)
 {
-	MM_VIDEO_CD_RETRY_STATE = 0;
-	MM_VIDEO_END_OF_STREAM = 0;
-	MM_VIDEO_DECODE_STATE = 1;
+	mm_videoCdRetryState = 0;
+	mm_videoEndOfStream = 0;
+	mm_videoDecodeState = 1;
 
-	MM_VIDEO_DCT_OUTPUT_DONE = 0;
+	mm_videoDctOutputDone = 0;
 
-	MM_VIDEO_SECTOR_FRAME_COUNT = 0;
-	MM_VIDEO_LAST_SECTOR_FRAME_COUNT = 0;
-	MM_VIDEO_LAST_BACKLOC = 0;
-	MM_VIDEO_LOOP_START_BACKLOC = MM_VIDEO_BACKLOC_NONE;
-	MM_VIDEO_LOOP_END_BACKLOC = MM_VIDEO_BACKLOC_NONE;
-	MM_VIDEO_LOOP_WRAP_PENDING = 0;
-	MM_VIDEO_STALLED_BACKLOC_FRAME_COUNT = 0;
-	MM_VIDEO_STALL_RECOVERY_FRAME_COUNT = 0;
-	MM_VIDEO_UNUSED_0X38 = MM_VIDEO_BACKLOC_NONE;
-	MM_VIDEO_DRAW_NEXT_FRAME = 0;
+	mm_videoSectorFrameCount = 0;
+	mm_videoLastSectorFrameCount = 0;
+	mm_videoLastBackloc = 0;
+	mm_videoLoopStartBackloc = MM_VIDEO_BACKLOC_NONE;
+	mm_videoLoopEndBackloc = MM_VIDEO_BACKLOC_NONE;
+	mm_videoLoopWrapPending = 0;
+	mm_videoStalledBacklocFrames = 0;
+	mm_videoStallRecoveryFrames = 0;
+	mm_videoUnused0x38 = MM_VIDEO_BACKLOC_NONE;
+	mm_videoDrawNextFrame = 0;
 
-	MM_VIDEO_STREAM_FRAME_COUNT = streamFrameCount;
+	mm_videoStreamFrameCount = streamFrameCount;
 
 	// start streaming video
-	CdIntToPos(cdStartSector, &MM_VIDEO_CD_LOCATION_1);
+	CdIntToPos(cdStartSector, &mm_videoCdLocation1);
 
 	// next parameter (0) = START_FRAME
-	StSetStream((MM_VIDEO_FLAGS & MM_VIDEO_FLAG_RGB24), 0, MM_VIDEO_STREAM_END_FRAME_NONE, 0, 0);
+	StSetStream((mm_videoFlags & MM_VIDEO_FLAG_RGB24), 0, MM_VIDEO_STREAM_END_FRAME_NONE, 0, 0);
 
 	CDSYS_SetMode_StreamData();
 
 	// 800b6814 = Ring_Buf (mempack)
-	StSetRing(MM_VIDEO_RING_BUFFER, MM_VIDEO_RING_SECTOR_COUNT);
+	StSetRing(MM_VIDEO_RING_BUFFER, mm_videoRingSectorCount);
 
 	StClearRing();
 
-	MM_VIDEO_CD_LOCATION_PTR = &MM_VIDEO_CD_LOCATION_1;
-	MM_VIDEO_CD_KICK_STATE = 0;
+	mm_videoCdLocationPtr = &mm_videoCdLocation1;
+	mm_videoCdKickState = 0;
 }
 
 void MM_Video_StopStream(void)
@@ -455,7 +484,7 @@ void MM_Video_StopStream(void)
 	// does not affect internal states (libref)
 	DecDCTReset(1);
 
-	MM_VIDEO_DRAW_NEXT_FRAME = 0;
+	mm_videoDrawNextFrame = 0;
 }
 
 void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s32 vlcBufferShift)
@@ -473,25 +502,25 @@ void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s3
 	videoHeight = height;
 	MEMPACK_PushState();
 
-	MM_VIDEO_FLAGS = flags;
+	mm_videoFlags = flags;
 
 	if (ringSectorCount > 0)
 	{
-		MM_VIDEO_RING_SECTOR_COUNT = ringSectorCount;
+		mm_videoRingSectorCount = ringSectorCount;
 	}
 	else
 	{
-		MM_VIDEO_RING_SECTOR_COUNT = MM_VIDEO_DEFAULT_RING_SECTORS;
+		mm_videoRingSectorCount = MM_VIDEO_DEFAULT_RING_SECTORS;
 	}
 
-	if ((MM_VIDEO_FLAGS & MM_VIDEO_FLAG_RGB24) != 0)
+	if ((mm_videoFlags & MM_VIDEO_FLAG_RGB24) != 0)
 	{
-		MM_VIDEO_DCT_MODE = 1;
+		mm_videoDctMode = 1;
 		bytesPerPixel = 3;
 	}
 	else
 	{
-		MM_VIDEO_DCT_MODE = 0;
+		mm_videoDctMode = 0;
 		bytesPerPixel = 2;
 	}
 
@@ -502,29 +531,29 @@ void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s3
 	vlcRowSize = pixelWidth * pixelBytes;
 	paddedHeight = ((((s32)(((u16)videoHeight) - 1) >> 4) + 1) * 0x10) & 0xffff;
 	dctRowSize = (pixelBytes << 3) * paddedHeight;
-	MM_VIDEO_FINAL_SLICE_INDEX = (((((pixelWidth)-1) >> 4) + 1) & 0xfff) - 1;
-	MM_VIDEO_DCT_OUT_BUFFER_INDEX = 0;
-	MM_VIDEO_VLC_BUFFER_INDEX = 0;
-	MM_VIDEO_DCT_OUT_SLICE_SIZE = (s32)dctRowSize >> 1;
-	MM_VIDEO_VLC_BUFFER_SIZE = (s32)((vlcRowSize >> 1) * paddedHeight) >> (vlcBufferShift + 1);
+	mm_videoFinalSliceIndex = (((((pixelWidth)-1) >> 4) + 1) & 0xfff) - 1;
+	mm_videoDctOutBufferIndex = 0;
+	mm_videoVlcBufferIndex = 0;
+	mm_videoDctOutSliceSize = (s32)dctRowSize >> 1;
+	mm_videoVlcBufferSize = (s32)((vlcRowSize >> 1) * paddedHeight) >> (vlcBufferShift + 1);
 
-	MM_VIDEO_OUT_BUFFERS[0] = MM_VIDEO_ALLOC_MEM(MM_VIDEO_DCT_OUT_SLICE_SIZE << 3, mm_videoSliceBufferName);
-	MM_VIDEO_OUT_BUFFERS[1] = (u32 *)(((int)MM_VIDEO_OUT_BUFFERS[0]) + MM_VIDEO_DCT_OUT_SLICE_SIZE * 4);
+	mm_videoOutBuffers[0] = MM_VIDEO_ALLOC_MEM(mm_videoDctOutSliceSize << 3, mm_videoSliceBufferName);
+	mm_videoOutBuffers[1] = (u32 *)(((int)mm_videoOutBuffers[0]) + mm_videoDctOutSliceSize * 4);
 
-	MM_VIDEO_IN_BUFFERS[0] = MM_VIDEO_ALLOC_MEM(MM_VIDEO_VLC_BUFFER_SIZE << 3, mm_videoVlcBufferName);
-	MM_VIDEO_IN_BUFFERS[1] = (u32 *)(((int)MM_VIDEO_IN_BUFFERS[0]) + MM_VIDEO_VLC_BUFFER_SIZE * 4);
+	mm_videoInBuffers[0] = MM_VIDEO_ALLOC_MEM(mm_videoVlcBufferSize << 3, mm_videoVlcBufferName);
+	mm_videoInBuffers[1] = (u32 *)(((int)mm_videoInBuffers[0]) + mm_videoVlcBufferSize * 4);
 
-	MM_VIDEO_RING_BUFFER = MM_VIDEO_ALLOC_MEM(MM_VIDEO_RING_SECTOR_COUNT << LOAD_CD_DATA_SECTOR_SHIFT, mm_videoRingBufferName);
+	MM_VIDEO_RING_BUFFER = MM_VIDEO_ALLOC_MEM(mm_videoRingSectorCount << LOAD_CD_DATA_SECTOR_SHIFT, mm_videoRingBufferName);
 
-	MM_VIDEO_SLICE.x = 0;
-	MM_VIDEO_SLICE.y = 0;
-	MM_VIDEO_SLICE.w = (s16)(bytesPerPixel << 3);
-	MM_VIDEO_SLICE.h = videoHeight;
+	mm_videoSlice.x = 0;
+	mm_videoSlice.y = 0;
+	mm_videoSlice.w = (s16)(bytesPerPixel << 3);
+	mm_videoSlice.h = videoHeight;
 
 	// reinitialize everything
 	DecDCTReset(0);
 
-	DecDCTvlcSize2(MM_VIDEO_VLC_BUFFER_SIZE);
+	DecDCTvlcSize2(mm_videoVlcBufferSize);
 	EnterCriticalSection();
 	DecDCToutCallback(&MM_Video_DecDCToutCallbackFunc);
 	ExitCriticalSection();
@@ -545,13 +574,13 @@ b32 MM_Video_DecodeFrame(s16 offsetX, s16 offsetY)
 	int cdReady = CdDiskReady(1);
 
 
-	if (MM_VIDEO_CD_RETRY_STATE == 1)
+	if (mm_videoCdRetryState == 1)
 	{
 		if (cdReady == 2)
 		{
-			MM_VIDEO_CD_RETRY_STATE = 0;
-			MM_VIDEO_DRAW_NEXT_FRAME = 0;
-			MM_Video_KickCD(&MM_VIDEO_CD_LOCATION_3);
+			mm_videoCdRetryState = 0;
+			mm_videoDrawNextFrame = 0;
+			MM_Video_KickCD(&mm_videoCdLocation3);
 			return 0;
 		}
 	}
@@ -559,21 +588,21 @@ b32 MM_Video_DecodeFrame(s16 offsetX, s16 offsetY)
 	{
 		if (cdReady == CdlStatShellOpen)
 		{
-			MM_VIDEO_DECODE_STATE = 1;
-			MM_VIDEO_STALL_RECOVERY_FRAME_COUNT = 0;
-			MM_VIDEO_CD_RETRY_STATE = 1;
-			MM_VIDEO_LAST_BACKLOC = MM_VIDEO_SECTOR_FRAME_COUNT - 1;
+			mm_videoDecodeState = 1;
+			mm_videoStallRecoveryFrames = 0;
+			mm_videoCdRetryState = 1;
+			mm_videoLastBackloc = mm_videoSectorFrameCount - 1;
 			StClearRing();
 		}
 	}
-	if (MM_VIDEO_CD_RETRY_STATE == 1)
+	if (mm_videoCdRetryState == 1)
 	{
-		MM_VIDEO_DRAW_NEXT_FRAME = 0;
+		mm_videoDrawNextFrame = 0;
 		canDrawFrame = false;
 	}
 	else
 	{
-		if (MM_VIDEO_CD_LOCATION_PTR != 0)
+		if (mm_videoCdLocationPtr != 0)
 		{
 			MM_Video_KickCD(0);
 		}
@@ -582,25 +611,25 @@ b32 MM_Video_DecodeFrame(s16 offsetX, s16 offsetY)
 
 		// if value is zero, return zero,
 		// not ready to draw
-		canDrawFrame = MM_VIDEO_DRAW_NEXT_FRAME;
+		canDrawFrame = mm_videoDrawNextFrame;
 
-		if (MM_VIDEO_DRAW_NEXT_FRAME == 1)
+		if (mm_videoDrawNextFrame == 1)
 		{
-			MM_VIDEO_SLICE_INDEX = 0;
+			mm_videoSliceIndex = 0;
 
-			MM_VIDEO_SLICE.x = offsetX;
-			MM_VIDEO_SLICE.y = offsetY;
+			mm_videoSlice.x = offsetX;
+			mm_videoSlice.y = offsetY;
 
 			// start decoding video
-			DecDCTin(MM_VIDEO_IN_BUFFERS[MM_VIDEO_VLC_BUFFER_INDEX], MM_VIDEO_DCT_MODE);
+			DecDCTin(mm_videoInBuffers[mm_videoVlcBufferIndex], mm_videoDctMode);
 
-			MM_VIDEO_VLC_BUFFER_INDEX ^= 1;
+			mm_videoVlcBufferIndex ^= 1;
 
 			// get result of decoding
-			DecDCTout(MM_VIDEO_OUT_BUFFERS[MM_VIDEO_DCT_OUT_BUFFER_INDEX], MM_VIDEO_DCT_OUT_SLICE_SIZE);
+			DecDCTout(mm_videoOutBuffers[mm_videoDctOutBufferIndex], mm_videoDctOutSliceSize);
 
 			// return 1, ready to draw
-			canDrawFrame = MM_VIDEO_DRAW_NEXT_FRAME;
+			canDrawFrame = mm_videoDrawNextFrame;
 		}
 	}
 	return canDrawFrame;
@@ -616,7 +645,7 @@ b32 MM_Video_CheckIfFinished(s32 pollCdReady)
 	timeoutFrames = MM_VIDEO_DCT_OUTPUT_TIMEOUT_POLLS;
 	cdPollTimer = MM_VIDEO_CD_READY_POLL_INTERVAL;
 
-	if (MM_VIDEO_DRAW_NEXT_FRAME == 0)
+	if (mm_videoDrawNextFrame == 0)
 	{
 		return 0;
 	}
@@ -636,7 +665,7 @@ b32 MM_Video_CheckIfFinished(s32 pollCdReady)
 				if (cdReady == CdlStatShellOpen)
 				{
 					cdReadError = true;
-					MM_VIDEO_DCT_OUTPUT_DONE = 1;
+					mm_videoDctOutputDone = 1;
 				}
 				else
 				{
@@ -649,10 +678,10 @@ b32 MM_Video_CheckIfFinished(s32 pollCdReady)
 
 		if (timeoutFrames == 0)
 		{
-			MM_VIDEO_DCT_OUTPUT_DONE = 1;
+			mm_videoDctOutputDone = 1;
 		}
 
-	} while (!MM_VIDEO_DCT_OUTPUT_DONE);
+	} while (!mm_videoDctOutputDone);
 
 	do
 	{
@@ -660,18 +689,18 @@ b32 MM_Video_CheckIfFinished(s32 pollCdReady)
 
 	} while (cdReady != 0);
 
-	MM_VIDEO_DCT_OUTPUT_DONE = 0;
+	mm_videoDctOutputDone = 0;
 
-	MM_VIDEO_DRAW_NEXT_FRAME = 0;
+	mm_videoDrawNextFrame = 0;
 
-	if ((!cdReadError) && (MM_VIDEO_SLICE_INDEX != MM_VIDEO_FINAL_SLICE_INDEX))
+	if ((!cdReadError) && (mm_videoSliceIndex != mm_videoFinalSliceIndex))
 	{
 		// Discontinue current decoding,
 		// does not affect internal states (libref)
 		DecDCTReset(1);
 	}
 
-	return (u16)MM_VIDEO_END_OF_STREAM;
+	return (u16)mm_videoEndOfStream;
 }
 #endif
 
@@ -765,7 +794,38 @@ static const struct NativeOverlayVar s_ovr230MutableVars[] = {
     {&mm_characterSelectTransitionMeta, (uint32_t)sizeof(mm_characterSelectTransitionMeta), 0u, 1},
     {&mm_titleMenuTransitionFrame, (uint32_t)sizeof(mm_titleMenuTransitionFrame), 0u, 1},
     {&mm_characterSelectTransitionFrame, (uint32_t)sizeof(mm_characterSelectTransitionFrame), 0u, 1},
-    {&V230, (uint32_t)sizeof(V230), NATIVE_OVERLAY_FOURCC('V', '2', '3', '0'), 1},
+    {&mm_videoLoopStartBackloc, (uint32_t)sizeof(mm_videoLoopStartBackloc), 0u, 1},
+    {&mm_videoLoopEndBackloc, (uint32_t)sizeof(mm_videoLoopEndBackloc), 0u, 1},
+    {&mm_videoLoopWrapPending, (uint32_t)sizeof(mm_videoLoopWrapPending), 0u, 1},
+    {&mm_videoCdRetryState, (uint32_t)sizeof(mm_videoCdRetryState), 0u, 1},
+    {&mm_videoFinalSliceIndex, (uint32_t)sizeof(mm_videoFinalSliceIndex), 0u, 1},
+    {&mm_videoSliceIndex, (uint32_t)sizeof(mm_videoSliceIndex), 0u, 1},
+    {&mm_videoDctMode, (uint32_t)sizeof(mm_videoDctMode), 0u, 1},
+    {&mm_videoDrawNextFrame, (uint32_t)sizeof(mm_videoDrawNextFrame), 0u, 1},
+    {&mm_videoEndOfStream, (uint32_t)sizeof(mm_videoEndOfStream), 0u, 1},
+    {&mm_videoDecodeState, (uint32_t)sizeof(mm_videoDecodeState), 0u, 1},
+    {&mm_videoVlcBufferIndex, (uint32_t)sizeof(mm_videoVlcBufferIndex), 0u, 1},
+    {&mm_videoDctOutBufferIndex, (uint32_t)sizeof(mm_videoDctOutBufferIndex), 0u, 1},
+    {&mm_videoCdKickState, (uint32_t)sizeof(mm_videoCdKickState), 0u, 1},
+    {&mm_videoStalledBacklocFrames, (uint32_t)sizeof(mm_videoStalledBacklocFrames), 0u, 1},
+    {&mm_videoStallRecoveryFrames, (uint32_t)sizeof(mm_videoStallRecoveryFrames), 0u, 1},
+    {&mm_videoStreamFrameCount, (uint32_t)sizeof(mm_videoStreamFrameCount), 0u, 1},
+    {&mm_videoSectorFrameCount, (uint32_t)sizeof(mm_videoSectorFrameCount), 0u, 1},
+    {&mm_videoLastSectorFrameCount, (uint32_t)sizeof(mm_videoLastSectorFrameCount), 0u, 1},
+    {&mm_videoLastBackloc, (uint32_t)sizeof(mm_videoLastBackloc), 0u, 1},
+    {&mm_videoUnused0x38, (uint32_t)sizeof(mm_videoUnused0x38), 0u, 1},
+    {&mm_videoFlags, (uint32_t)sizeof(mm_videoFlags), 0u, 1},
+    {&mm_videoRingSectorCount, (uint32_t)sizeof(mm_videoRingSectorCount), 0u, 1},
+    {(void *)&mm_videoDctOutputDone, (uint32_t)sizeof(mm_videoDctOutputDone), 0u, 1},
+    {&mm_videoVlcBufferSize, (uint32_t)sizeof(mm_videoVlcBufferSize), 0u, 1},
+    {mm_videoInBuffers, (uint32_t)sizeof(mm_videoInBuffers), 0u, 1},
+    {&mm_videoDctOutSliceSize, (uint32_t)sizeof(mm_videoDctOutSliceSize), 0u, 1},
+    {mm_videoOutBuffers, (uint32_t)sizeof(mm_videoOutBuffers), 0u, 1},
+    {&mm_videoSlice, (uint32_t)sizeof(mm_videoSlice), 0u, 1},
+    {&mm_videoCdLocation1, (uint32_t)sizeof(mm_videoCdLocation1), NATIVE_OVERLAY_FOURCC('V', 'C', 'L', '1'), 1},
+    {&mm_videoCdLocation2, (uint32_t)sizeof(mm_videoCdLocation2), NATIVE_OVERLAY_FOURCC('V', 'C', 'L', '2'), 1},
+    {&mm_videoCdLocation3, (uint32_t)sizeof(mm_videoCdLocation3), NATIVE_OVERLAY_FOURCC('V', 'C', 'L', '3'), 1},
+    {&mm_videoCdLocationPtr, (uint32_t)sizeof(mm_videoCdLocationPtr), 0u, 1},
 };
 
 static struct NativeOverlayState s_ovr230State = {
