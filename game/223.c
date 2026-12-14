@@ -112,6 +112,12 @@ void RR_EndEvent_UnlockAward(void)
 	}
 }
 
+// The relic has flown off screen once its fly-out lerp ends.
+bool RR_EndEvent_RelicFlownOut(void)
+{
+	return GAME_FRAMES_SINCE_RACE_ENDED >= RR_FLYOUT_FRAME_OFFSET + RR_LERP_FRAMES;
+}
+
 // same in TT and RR, but not the same in Main Menu
 void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 {

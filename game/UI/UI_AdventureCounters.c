@@ -174,12 +174,18 @@ static void UI_AdventureCounters_BirthModel(int counter)
 	UI_INSTANCE_Orient(inst, ui3D, icon->scale, icon->rotateToHud);
 }
 
-// The race overlay animates one anchor. Each actual prize follows it at its own offset.
+// The race overlay animates one anchor. Each actual prize follows it at its own offset,
+// and stays hidden once the anchor has flown off screen.
 static void UI_ThTick_AdventureResult(struct Thread *thread)
 {
 	const struct Instance *anchor = sdata->ptrRelic;
 	struct Instance *inst = thread->inst;
 	struct UiElement3D *ui = thread->object;
+	if (RR_EndEvent_RelicFlownOut())
+	{
+		inst->flags |= HIDE_MODEL;
+		return;
+	}
 	inst->matrix.t[0] = anchor->matrix.t[0] + ui->awardOffsetX;
 	inst->matrix.t[1] = anchor->matrix.t[1];
 	inst->matrix.t[2] = anchor->matrix.t[2];
