@@ -54,7 +54,7 @@ static struct
 	bool editing;
 	char notice[CONTENT_MENU_NOTICE_BYTES];
 	// The entry on the details page, or the new one to save with an empty ID.
-	char id[NATIVE_FILE_ID_SIZE];
+	char id[NATIVE_FILE_NAME_SIZE];
 	bool readable;
 	struct AdventureRules rules;
 	struct NativeAdventureDetails details;
@@ -85,25 +85,23 @@ static void AdventureLibrary_DescribeRefusal(const struct NativeAdventureRulesEr
 	}
 }
 
-// Says what came of loading rules.
-static bool AdventureLibrary_ReportLoad(enum AdventureRulesImport result, const struct NativeAdventureRulesError *error, char *text, size_t capacity)
+static void AdventureLibrary_DescribeFailure(enum AdventureRulesImport result, const struct NativeAdventureRulesError *error, char *text, size_t capacity)
 {
 	switch (result)
 	{
-	case ADV_RULES_IMPORTED:
-		ContentText_Copy(text, capacity, LANG_GetString(LNG_EXPANDED_ADVENTURE_CONFIGURATION_LOADED));
-		break;
+	case ADV_RULES_IMPORTED: break;
 	case ADV_RULES_IMPORT_UNREADABLE: AdventureLibrary_DescribeRefusal(error, text, capacity); break;
 	case ADV_RULES_IMPORT_BLOCKED: ContentText_Copy(text, capacity, LANG_GetString(LNG_EXPANDED_ADVENTURE_CONFIGURATION_BLOCKED)); break;
+	case ADV_RULES_IMPORT_NOT_SAVED: ContentText_Copy(text, capacity, LANG_GetString(LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED)); break;
 	}
-	return result == ADV_RULES_IMPORTED;
 }
 
-void MM_AdventureLibrary_LoadFile(const char *path, char *text, size_t capacity)
+void MM_AdventureLibrary_ImportFile(const char *path, char *text, size_t capacity)
 {
 	struct NativeAdventureRulesError error;
 	const enum AdventureRulesImport result = AdventureRulesFiles_Import(path, &error);
-	AdventureLibrary_ReportLoad(result, &error, text, capacity);
+	ContentText_Copy(text, capacity, LANG_GetString(LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED));
+	AdventureLibrary_DescribeFailure(result, &error, text, capacity);
 }
 
 // ================= entries =================
@@ -141,7 +139,8 @@ static void AdventureLibrary_LoadEntry(const struct NativeAdventureEntry *entry)
 {
 	struct NativeAdventureRulesError error;
 	const enum AdventureRulesImport result = AdventureRulesFiles_LoadSaved(entry->id, &error);
-	if (AdventureLibrary_ReportLoad(result, &error, s_library.notice, sizeof(s_library.notice)))
+	AdventureLibrary_DescribeFailure(result, &error, s_library.notice, sizeof(s_library.notice));
+	if (result == ADV_RULES_IMPORTED)
 	{
 		MM_AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_LOADED);
 		AdventureLibrary_Leave();
@@ -389,8 +388,7 @@ static void AdventureLibrary_DrawListLine(const void *context, int line, int y, 
 	const u32 frame = selected ? (u32)GAME_TRACKER->timer : 0;
 	if (line % ADV_LIBRARY_LIST_LINES == 0)
 	{
-		// A file that states no name goes by its own.
-		ContentText_Copy(text, sizeof(text), entry->details.name[0] != '\0' ? entry->details.name : entry->id);
+		ContentText_Copy(text, sizeof(text), entry->details.name);
 		ContentText_Scroll(text, width, FONT_SMALL, frame);
 		FullScreenMenu_DrawRowLabelEnabled(text, readable || s_library.purpose == ADV_LIBRARY_MANAGE, y, ot);
 	}

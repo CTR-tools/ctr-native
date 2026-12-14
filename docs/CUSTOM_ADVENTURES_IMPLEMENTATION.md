@@ -15,7 +15,7 @@ Chaos rules are separate and belong to [Chaos](CHAOS_IMPLEMENTATION.md).
 | The active Adventure, as the game queries it            | `game/adventure-rules/AdventureSession.c`                                           |
 | Boss names, challenge text and driver slot              | `game/adventure-rules/AdventureBosses.c`                                            |
 | Per-slot record, its encoding and the slot lifecycle    | `game/adventure-rules/AdventureSave.c`, `AdventureSlots.c`                          |
-| Starting from a player file or a library entry, export  | `game/adventure-rules/AdventureRulesFiles.c`                                        |
+| Starting from a library entry, adding a file to it      | `game/adventure-rules/AdventureRulesFiles.c`                                        |
 | Rules from the Adventure of an imported patch            | `game/adventure-rules/AdventureImport.c`                                            |
 | TOML schema and file storage                            | `platform/adventure-rules/`                                                         |
 | The player's library of Adventures                      | `platform/adventure-rules/native_adventure_library.c`                               |
@@ -164,13 +164,17 @@ keeps the name but clears `randomized`.
 
 ## Library
 
-Each entry is one TOML file in `custom-adventures/`, named by a random 32-digit ID.
-`platform/native_id_files.c` owns the IDs and the folder, and is shared with custom cups. The ID is
-the entry's only identity: names can repeat, and saving with an ID replaces that entry.
+Each entry is one TOML file in `custom-adventures/`, named after the Adventure. Its ID is the file's
+name without the extension, so any file copied there is an entry. `platform/native_id_files.c` owns
+the folder and the file names, and is shared with custom cups, which use random IDs instead.
+Characters that a file cannot have become `_`, and a number tells apart entries with the same name.
+Saving with an ID replaces that entry, then moves its file if the name changed.
 
 `NativeAdventureLibrary_List` also returns entries that do not decode, with their error, so they can
-be shown and deleted. Writes go through the same safe replacement as every rules file. Slots keep
-their own copy of the rules and never refer to the library.
+be shown and deleted. **Adventure TOML** in `MM_ContentImport.c` adds a player's file through
+`AdventureRulesFiles_Import`, which refuses one that cannot be used. Writes go through the same safe
+replacement as every rules file. Slots keep their own copy of the rules and never refer to the
+library.
 
 `MM_AdventureCustomize_Edit` edits any rules: the caller provides the function that keeps them and
 the menu to return to. Bosses are always chosen on character select, through `MM_Characters_Pick`.
@@ -225,7 +229,7 @@ requirement = [
 
 `schemaVersion` must be `2`. `name` and `author`, up to 120 bytes each, are optional and describe the
 file: they are not part of the rules, and slot files never have them. At least one event is required. This fragment shows the syntax;
-a file must describe a whole Adventure to pass validation on import. **Save to File** on the
+a file must describe a whole Adventure to pass validation on import. **Save Configuration** on the
 original campaign writes a complete one.
 
 ### Hubs and portals
@@ -292,7 +296,7 @@ Doors are `beach-to-gem-stone-valley`, `gem-stone-valley-to-cups`, `beach-to-gla
 ### Errors
 
 Decoding stops at the first error and fills `struct NativeAdventureRulesError` with the
-line, an English message and, when a custom track is missing, its identity. The options screen
+line, an English message and, when a custom track is missing, its identity. The library screen
 localizes the text around them. Decoding checks structure and references; completability is
 checked by `AdventureRulesFiles_Import`.
 

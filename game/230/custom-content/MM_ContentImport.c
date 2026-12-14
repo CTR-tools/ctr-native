@@ -45,8 +45,9 @@ enum { CONTENT_IMPORT_LOG_TEXT_BYTES = 96 };
 static struct FullScreenMenu_Scroll s_contentImportLogScroll;
 static s16 s_contentImportLogSelected;
 static int s_contentImportLogResult;
-static bool s_contentImportIsPatch;
-static enum ContentImportFolder s_contentImportFolder;
+static enum ContentImportSource s_contentImportSource;
+/* What came of importing an adventure file, or empty. */
+static char s_contentImportAdventureText[CONTENT_MENU_NOTICE_BYTES];
 static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString message);
 static void MM_ContentImport_ShowReview(void);
 
@@ -345,42 +346,52 @@ bool MM_ContentImport_DrawReview(struct GameTracker *gGT, uint32_t *ot)
 	return true;
 }
 
-void MM_ContentImport_OpenFolder(enum ContentImportFolder folder)
+void MM_ContentImport_Open(enum ContentImportSource source)
 {
-	s_contentImportIsPatch = false;
-	s_contentImportFolder = folder;
-	if (NativeFolderDialog_Open())
-	{
-		s_contentImportState = CONTENT_IMPORT_CHOOSING;
-	}
-	else
-	{
-		s_contentImportState = CONTENT_IMPORT_RESULT;
-		s_contentImportMessage = LNG_EXPANDED_TRACKS_FOLDER_DIALOG_FAILED;
-	}
-}
-
-void MM_ContentImport_OpenPatch(void)
-{
-	s_contentImportIsPatch = true;
-	if (NativeFileDialog_OpenPatch())
-	{
-		s_contentImportState = CONTENT_IMPORT_CHOOSING;
-	}
-	else
-	{
-		s_contentImportState = CONTENT_IMPORT_RESULT;
-		s_contentImportMessage = LNG_EXPANDED_TRACKS_PATCH_DIALOG_FAILED;
-	}
+	const bool patch = source == CONTENT_IMPORT_PATCH;
+	const bool adventure = source == CONTENT_IMPORT_ADVENTURE_FILE;
+	const int opened = patch ? NativeFileDialog_OpenPatch() : adventure ? NativeFileDialog_OpenAdventureRules() : NativeFolderDialog_Open();
+	s_contentImportSource = source;
+	s_contentImportAdventureText[0] = '\0';
+	s_contentImportState = opened ? CONTENT_IMPORT_CHOOSING : CONTENT_IMPORT_RESULT;
+	s_contentImportMessage = patch ? LNG_EXPANDED_TRACKS_PATCH_DIALOG_FAILED :
+	                         adventure ? LNG_EXPANDED_ADVENTURE_DIALOG_FAILED : LNG_EXPANDED_TRACKS_FOLDER_DIALOG_FAILED;
 }
 
 static void MM_ContentImport_PrepareFolder(const char *path)
 {
-	enum ExpandedLngString error = s_contentImportFolder == CONTENT_IMPORT_FOLDER_CHARACTER ?
+	enum ExpandedLngString error = s_contentImportSource == CONTENT_IMPORT_CHARACTER_FOLDER ?
 	    NativeContentImport_PrepareCharacterFolder(NativeAssets_GetAssetDir(), path, CustomCharacter_ImportSource) :
 	    NativeContentImport_PrepareFolder(NativeAssets_GetAssetDir(), path, VehPhysForce_IsSlowTerrainType);
 	if (error == LNG_RESULT_OK) { MM_ContentImport_ReviewOpen(); }
 	else { s_contentImportMessage = error; s_contentImportState = CONTENT_IMPORT_RESULT; }
+}
+
+static void MM_ContentImport_StartPatch(const char *path)
+{
+	if (NativeContentImport_StartReview(NativeAssets_GetAssetDir(), path, CustomCharacter_ImportSource, VehPhysForce_IsSlowTerrainType))
+	{
+		s_contentImportState = CONTENT_IMPORT_PATCHING;
+	}
+	else
+	{
+		s_contentImportState = CONTENT_IMPORT_RESULT;
+		s_contentImportMessage = LNG_EXPANDED_TRACKS_START_PATCH_FAILED;
+	}
+}
+
+static void MM_ContentImport_UseSelection(const char *path)
+{
+	switch (s_contentImportSource)
+	{
+	case CONTENT_IMPORT_TRACK_FOLDER:
+	case CONTENT_IMPORT_CHARACTER_FOLDER: MM_ContentImport_PrepareFolder(path); break;
+	case CONTENT_IMPORT_PATCH: MM_ContentImport_StartPatch(path); break;
+	case CONTENT_IMPORT_ADVENTURE_FILE:
+		MM_AdventureLibrary_ImportFile(path, s_contentImportAdventureText, sizeof(s_contentImportAdventureText));
+		s_contentImportState = CONTENT_IMPORT_RESULT;
+		break;
+	}
 }
 
 // Opens the review of a successful patch import, or shows why it failed.
@@ -438,23 +449,7 @@ int MM_ContentImport_Update(u32 buttons)
 		enum NativeFolderDialogResult result = NativeFolderDialog_Result();
 		if (result == NATIVE_FOLDER_DIALOG_SELECTED)
 		{
-			if (s_contentImportIsPatch)
-			{
-				if (NativeContentImport_StartReview(NativeAssets_GetAssetDir(), NativeFolderDialog_Path(), CustomCharacter_ImportSource,
-				                                    VehPhysForce_IsSlowTerrainType))
-				{
-					s_contentImportState = CONTENT_IMPORT_PATCHING;
-				}
-				else
-				{
-					s_contentImportState = CONTENT_IMPORT_RESULT;
-					s_contentImportMessage = LNG_EXPANDED_TRACKS_START_PATCH_FAILED;
-				}
-			}
-			else
-			{
-				MM_ContentImport_PrepareFolder(NativeFolderDialog_Path());
-			}
+			MM_ContentImport_UseSelection(NativeFolderDialog_Path());
 		}
 		else if (result == NATIVE_FOLDER_DIALOG_CANCELLED)
 		{
@@ -464,7 +459,7 @@ int MM_ContentImport_Update(u32 buttons)
 		else if (result == NATIVE_FOLDER_DIALOG_ERROR)
 		{
 			s_contentImportState = CONTENT_IMPORT_RESULT;
-			s_contentImportMessage = LNG_EXPANDED_TRACKS_DIALOG_FAILED;
+			s_contentImportMessage = s_contentImportSource == CONTENT_IMPORT_ADVENTURE_FILE ? LNG_EXPANDED_ADVENTURE_DIALOG_FAILED : LNG_EXPANDED_TRACKS_DIALOG_FAILED;
 		}
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_PATCHING)
@@ -586,8 +581,20 @@ const char *MM_ContentImport_Message(void)
 	{
 		return MM_ContentImport_ResolveMessage(NativeContentImport_Message());
 	}
-	const int choose = s_contentImportIsPatch ? LNG_EXPANDED_TRACKS_CHOOSE_PATCH :
-	                   s_contentImportFolder == CONTENT_IMPORT_FOLDER_CHARACTER ? LNG_EXPANDED_CONTENT_CHOOSE_CHARACTER_FOLDER : LNG_EXPANDED_TRACKS_CHOOSE_FOLDER;
-	return s_contentImportState == CONTENT_IMPORT_CHOOSING ? LANG_GetString(choose) :
+	if (s_contentImportState == CONTENT_IMPORT_RESULT && s_contentImportAdventureText[0] != '\0')
+	{
+		// A refusal can name a track or a field of any length.
+		static char text[CONTENT_MENU_NOTICE_BYTES];
+		snprintf(text, sizeof(text), "%s", s_contentImportAdventureText);
+		ContentText_Scroll(text, FULLSCREEN_MENU_CONTENT_W, FONT_SMALL, (u32)sdata->gGT->timer);
+		return text;
+	}
+	static const int choose[] = {
+		[CONTENT_IMPORT_TRACK_FOLDER] = LNG_EXPANDED_TRACKS_CHOOSE_FOLDER,
+		[CONTENT_IMPORT_CHARACTER_FOLDER] = LNG_EXPANDED_CONTENT_CHOOSE_CHARACTER_FOLDER,
+		[CONTENT_IMPORT_PATCH] = LNG_EXPANDED_TRACKS_CHOOSE_PATCH,
+		[CONTENT_IMPORT_ADVENTURE_FILE] = LNG_EXPANDED_ADVENTURE_CHOOSE_FILE,
+	};
+	return s_contentImportState == CONTENT_IMPORT_CHOOSING ? LANG_GetString(choose[s_contentImportSource]) :
 	       (s_contentImportState == CONTENT_IMPORT_RESULT || s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED) ? MM_ContentImport_ResolveMessage(s_contentImportMessage) : "";
 }

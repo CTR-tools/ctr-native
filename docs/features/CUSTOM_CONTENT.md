@@ -14,7 +14,8 @@ import. For everything specific to each kind of content, see:
 Open **Options > Custom Content**:
 
 - **Import** adds content from a local **Folder**, holding one track or one
-  character, or from an **Xdelta patch**, which can hold both.
+  character, from an **Xdelta patch**, which can hold both, or from an
+  **Adventure TOML**, a [shared Adventure](CUSTOM_ADVENTURES.md#share).
 - **Manage > Tracks** and **Manage > Characters** list the installed content,
   where you can turn it on or off, edit it or delete it.
 - **Refresh** rescans the track library. Characters are rescanned at startup and

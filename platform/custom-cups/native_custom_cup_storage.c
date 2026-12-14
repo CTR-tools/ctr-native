@@ -10,7 +10,7 @@
 
 enum { NATIVE_CUP_LINE_SIZE = 8192 };
 
-static const struct NativeIdFolder s_nativeCupFolder = {"custom-cups", ".ini"};
+static const struct NativeIdFolder s_nativeCupFolder = {"custom-cups", ".ini", false};
 
 static bool NativeCup_Path(char *path, size_t size, const char *id)
 {

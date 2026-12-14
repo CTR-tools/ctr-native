@@ -1,9 +1,7 @@
 #include <common.h>
 #include "menu-helpers/MM_ContentMenu.c"
 
-#include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
-#include <platform/native_folder_dialog.h>
 
 // The screen between character selection and name entry, where a new Adventure is set up.
 // Leaving it forwards starts the Adventure; leaving it back returns to the racers.
@@ -17,8 +15,6 @@ enum AdventureOption
 	ADV_OPTION_SURPRISE,
 	ADV_OPTION_LOAD_CONFIGURATION,
 	ADV_OPTION_SAVE_CONFIGURATION,
-	ADV_OPTION_LOAD_FILE,
-	ADV_OPTION_SAVE_FILE,
 	ADV_OPTION_START,
 	// Surprise Mode's page
 	ADV_OPTION_SURPRISE_PORTALS,
@@ -34,15 +30,12 @@ static const int s_adventureOptionLabels[ADV_OPTION_COUNT] = {
 	[ADV_OPTION_SURPRISE] = LNG_EXPANDED_ADVENTURE_SURPRISE,
 	[ADV_OPTION_LOAD_CONFIGURATION] = LNG_EXPANDED_ADVENTURE_LOAD_CONFIGURATION,
 	[ADV_OPTION_SAVE_CONFIGURATION] = LNG_EXPANDED_ADVENTURE_SAVE_CONFIGURATION,
-	[ADV_OPTION_LOAD_FILE] = LNG_EXPANDED_ADVENTURE_LOAD_FILE,
-	[ADV_OPTION_SAVE_FILE] = LNG_EXPANDED_ADVENTURE_SAVE_FILE,
 	[ADV_OPTION_START] = LNG_EXPANDED_ADVENTURE_START,
 	[ADV_OPTION_SURPRISE_PORTALS] = LNG_EXPANDED_ADVENTURE_PORTALS,
 	[ADV_OPTION_SURPRISE_REWARDS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS,
 };
 
-// The file dialog being waited on, and what the last one led to, empty for nothing to say.
-static enum AdventureOption s_pendingFile = ADV_OPTION_COUNT;
+// What the last action led to, empty for nothing to say.
 static char s_notice[CONTENT_MENU_NOTICE_BYTES];
 
 // What the new Adventure hides, kept for the next visit, and whether the page to choose it is open.
@@ -100,53 +93,6 @@ static void AdventureOptions_DrawRow(const void *context, int row, int y, bool s
 void MM_AdventureOptions_Notify(int text)
 {
 	ContentText_Copy(s_notice, sizeof(s_notice), LANG_GetString(text));
-}
-
-static void AdventureOptions_OpenFile(enum AdventureOption option)
-{
-	const int opened = option == ADV_OPTION_LOAD_FILE ? NativeFileDialog_OpenAdventureRules() : NativeFileDialog_SaveAdventureRules();
-	if (opened)
-	{
-		s_pendingFile = option;
-	}
-	else
-	{
-		MM_AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
-	}
-}
-
-static void AdventureOptions_UseFile(enum AdventureOption option, const char *path)
-{
-	if (option == ADV_OPTION_SAVE_FILE)
-	{
-		MM_AdventureOptions_Notify(AdventureRulesFiles_Export(path) ? LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED
-		                                                            : LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED);
-	}
-	else
-	{
-		MM_AdventureLibrary_LoadFile(path, s_notice, sizeof(s_notice));
-	}
-}
-
-// Cancelling a dialog leaves the screen as it was.
-static void AdventureOptions_PollFile(void)
-{
-	const enum NativeFolderDialogResult result = NativeFolderDialog_Result();
-	if (result == NATIVE_FOLDER_DIALOG_PENDING)
-	{
-		return;
-	}
-	if (result == NATIVE_FOLDER_DIALOG_SELECTED)
-	{
-		AdventureOptions_UseFile(s_pendingFile, NativeFolderDialog_Path());
-	}
-	else if (result == NATIVE_FOLDER_DIALOG_ERROR)
-	{
-		MM_AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
-	}
-	s_pendingFile = ADV_OPTION_COUNT;
-	// The keys that answered the dialog are not for the menu.
-	RECTMENU_ClearInput();
 }
 
 static void AdventureOptions_ShowSurprise(struct RectMenu *menu, bool open)
@@ -225,10 +171,6 @@ static void AdventureOptions_Activate(struct RectMenu *menu, enum AdventureOptio
 		SubmitName_RestoreName(0);
 		sdata->ptrDesiredMenu = &data.menuSubmitName;
 	}
-	else
-	{
-		AdventureOptions_OpenFile(option);
-	}
 }
 
 static void AdventureOptions_Input(struct RectMenu *menu, struct FullScreenMenu_Scroll *scroll)
@@ -262,14 +204,7 @@ static void MM_MenuProc_AdventureOptions(struct RectMenu *menu)
 	static struct FullScreenMenu_Scroll scroll;
 	struct GameTracker *gGT = sdata->gGT;
 
-	if (s_pendingFile != ADV_OPTION_COUNT)
-	{
-		AdventureOptions_PollFile();
-	}
-	else
-	{
-		AdventureOptions_Input(menu, &scroll);
-	}
+	AdventureOptions_Input(menu, &scroll);
 
 	// Toggling Chaos adds or removes the row below it.
 	enum AdventureOption rows[ADV_OPTION_COUNT];
@@ -289,7 +224,6 @@ struct RectMenu *MM_AdventureOptions_Enter(void)
 	// Chaos Setup's rows decide whether its rules can start an Adventure.
 	MM_ChaosConfig_OnEnter();
 	FullScreenMenu_SetShadedFrame(true);
-	s_pendingFile = ADV_OPTION_COUNT;
 	s_notice[0] = '\0';
 	s_surpriseOpen = false;
 	sdata->adventureOptionsMenu = FullScreenMenu_Create(MM_MenuProc_AdventureOptions);

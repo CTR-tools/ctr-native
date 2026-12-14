@@ -955,7 +955,6 @@ b32 MM_CustomContent_Update(struct RectMenu *menu);
 void MM_CustomCharacters_Open(struct RectMenu *menu, b32 allowEditing);
 void MM_CustomCharacters_ResetNavigation(void);
 b32 MM_CustomCharacters_Update(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot);
-void MM_ContentImport_OpenPatch(void);
 int MM_ContentImport_Update(u32 buttons);
 const char *MM_ContentImport_Message(void);
 bool MM_ContentImport_DrawLog(struct GameTracker *gGT, uint32_t *ot);
@@ -1004,8 +1003,8 @@ struct RectMenu *MM_AdventureLibrary_Manage(struct RectMenu *returnMenu);
 // Changes the name or the author to a text the player typed; false if it cannot be one.
 struct NativeAdventureDetails;
 bool MM_AdventureLibrary_SetText(struct NativeAdventureDetails *details, bool isName, const char *text);
-// Loads the new Adventure from a file outside the library, and says in `text` what came of it.
-void MM_AdventureLibrary_LoadFile(const char *path, char *text, size_t capacity);
+// Adds a file from outside the library to it, and says in `text` what came of it.
+void MM_AdventureLibrary_ImportFile(const char *path, char *text, size_t capacity);
 void MM_ChaosConfig_OnEnter(void);
 // Whether the chosen Chaos rules leave something to play with.
 bool MM_ChaosConfig_CanConfirm(void);

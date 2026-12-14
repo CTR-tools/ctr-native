@@ -110,21 +110,10 @@ int NativeFileDialog_OpenImage(void)
 	return NativeFileDialog_Open(&filter);
 }
 
-static const SDL_DialogFileFilter s_adventureRulesFilter = {"Adventure configuration", "toml"};
-
 int NativeFileDialog_OpenAdventureRules(void)
 {
-	return NativeFileDialog_Open(&s_adventureRulesFilter);
-}
-
-int NativeFileDialog_SaveAdventureRules(void)
-{
-	if (!NativeFileDialog_Begin())
-	{
-		return 0;
-	}
-	SDL_ShowSaveFileDialog(NativeFolderDialog_Callback, NULL, g_window, &s_adventureRulesFilter, 1, NULL);
-	return 1;
+	static const SDL_DialogFileFilter filter = {"Custom adventure", "toml"};
+	return NativeFileDialog_Open(&filter);
 }
 
 const char *NativeFolderDialog_Path(void)

@@ -99,12 +99,6 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot
 	return result;
 }
 
-static bool NativeAdventureRulesStorage_HasExtension(const char *path)
-{
-	const char *dot = SDL_strrchr(path, '.');
-	return dot != NULL && SDL_strpbrk(dot, "/\\") == NULL;
-}
-
 // SDL's file functions take UTF-8 paths, which the C runtime does not on Windows.
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules,
                                                                           const struct NativeAdventureDetails *details)
@@ -116,14 +110,12 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const 
 	{
 		return result;
 	}
-	char target[NATIVE_ADVENTURE_RULES_PATH_SIZE];
 	char temporary[NATIVE_ADVENTURE_RULES_PATH_SIZE];
-	int targetLength = snprintf(target, sizeof(target), "%s%s", path, NativeAdventureRulesStorage_HasExtension(path) ? "" : ".toml");
-	int temporaryLength = snprintf(temporary, sizeof(temporary), "%s.tmp", target);
+	int temporaryLength = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
 	result = NATIVE_ADVENTURE_RULES_IO_ERROR;
-	if (targetLength > 0 && temporaryLength > 0 && (size_t)temporaryLength < sizeof(temporary) && SDL_SaveFile(temporary, text, length))
+	if (temporaryLength > 0 && (size_t)temporaryLength < sizeof(temporary) && SDL_SaveFile(temporary, text, length))
 	{
-		if (SDL_RenamePath(temporary, target))
+		if (SDL_RenamePath(temporary, path))
 		{
 			result = NATIVE_ADVENTURE_RULES_OK;
 		}
@@ -134,6 +126,18 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const 
 	}
 	free(text);
 	return result;
+}
+
+static void NativeAdventureRulesStorage_NameAfterFile(struct NativeAdventureDetails *details, const char *path)
+{
+	const char *name = path;
+	for (const char *separator = SDL_strpbrk(path, "/\\"); separator != NULL; separator = SDL_strpbrk(name, "/\\"))
+	{
+		name = separator + 1;
+	}
+	const char *extension = SDL_strrchr(name, '.');
+	const size_t size = (extension != NULL ? (size_t)(extension - name) : strlen(name)) + 1;
+	SDL_utf8strlcpy(details->name, name, SDL_min(size, sizeof(details->name)));
 }
 
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules,
@@ -152,6 +156,10 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const 
 	if (NativeAdventureRulesStorage_Decode(path, text, length, rules, details, error))
 	{
 		result = NATIVE_ADVENTURE_RULES_OK;
+	}
+	if (details->name[0] == '\0')
+	{
+		NativeAdventureRulesStorage_NameAfterFile(details, path);
 	}
 	SDL_free(text);
 	return result;

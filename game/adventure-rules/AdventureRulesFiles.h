@@ -1,11 +1,10 @@
 #ifndef ADVENTURE_RULES_FILES_H
 #define ADVENTURE_RULES_FILES_H
 
-// The rules files a player uses while creating an adventure, from their library or anywhere else.
-// The new adventure is already the active one, so importing replaces its rules.
+// The rules files a player can use: those of their library, which can become the new adventure,
+// and those from anywhere else, which can join it. Both must be possible to complete.
 
 #include <platform/adventure-rules/native_adventure_rules_error.h>
-#include <stdbool.h>
 
 enum AdventureRulesImport
 {
@@ -14,14 +13,12 @@ enum AdventureRulesImport
 	ADV_RULES_IMPORT_UNREADABLE,
 	// Some event or reward could never be earned.
 	ADV_RULES_IMPORT_BLOCKED,
+	ADV_RULES_IMPORT_NOT_SAVED,
 };
 
-// A failed import changes nothing. `error` says what is wrong in an unreadable file, and is empty
-// when the file could not even be opened.
+// Adds a file to the library, or makes an entry of the library the new adventure. A failure changes nothing. `error` says what is wrong in an
+// unreadable file, and is empty when the file could not even be opened.
 enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error);
 enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureRulesError *error);
-
-// A path without an extension gets the rules files' one.
-bool AdventureRulesFiles_Export(const char *path);
 
 #endif

@@ -3,7 +3,6 @@
 #include <game/adventure-rules/AdventureRandomizer.h>
 #include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
-#include <platform/native_folder_dialog.h>
 
 struct sData sdata_static;
 NativeConfig g_config;
@@ -115,18 +114,12 @@ void MM_NewLoad_ReopenCharacterSelect(void)
 	s_racerReturns++;
 }
 
-static enum NativeFolderDialogResult s_dialogResult;
-static int s_loads;
-static int s_saves;
+static bool s_custom;
 static int s_randomizes;
 static bool s_randomizeResult;
 s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text); }
 s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags)
 { (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 0; }
-int NativeFileDialog_OpenAdventureRules(void) { return 1; }
-int NativeFileDialog_SaveAdventureRules(void) { return 1; }
-enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
-const char *NativeFolderDialog_Path(void) { return "rules.toml"; }
 s32 MixRNG_Scramble(void) { return 7; }
 uint32_t Platform_RandomSeed(void) { return 7; }
 static bool s_lacksTracks;
@@ -145,7 +138,7 @@ struct RectMenu *MM_AdventureCustomize_Enter(void)
 	s_customizes++;
 	return &sdata->adventureCustomizeMenu;
 }
-bool AdventureSession_IsCustom(void) { return s_loads > 0; }
+bool AdventureSession_IsCustom(void) { return s_custom; }
 static struct AdventureSecrets s_secrets;
 void AdventureSession_HidePortals(struct AdventureSecrets secrets) { s_secrets = secrets; }
 // So does the library.
@@ -153,18 +146,6 @@ static int s_libraryLoads;
 static int s_librarySaves;
 struct RectMenu *MM_AdventureLibrary_Load(struct RectMenu *returnMenu) { s_libraryLoads++; return returnMenu; }
 struct RectMenu *MM_AdventureLibrary_Save(struct RectMenu *returnMenu) { s_librarySaves++; return returnMenu; }
-void MM_AdventureLibrary_LoadFile(const char *path, char *text, size_t capacity)
-{
-	(void)path;
-	snprintf(text, capacity, "LOADED");
-	s_loads++;
-}
-bool AdventureRulesFiles_Export(const char *path)
-{
-	(void)path;
-	s_saves++;
-	return true;
-}
 
 // Exercise the real input callback; drawing doubles record submissions, not pixels.
 #include <game/230/chaos/MM_ChaosTestRace.c>
@@ -1264,7 +1245,7 @@ static void TestAdventureOptionsScreen(void)
 	s_racerReturns = 0;
 	struct RectMenu *menu = MM_AdventureOptions_Enter();
 	CTR_TEST_CHECK(menu == &sdata->adventureOptionsMenu, "the screen is resident");
-	CTR_TEST_CHECK_EQ(menu->rowSelected, 8, "the cursor starts on Start, with no Chaos Setup row while Chaos is off");
+	CTR_TEST_CHECK_EQ(menu->rowSelected, 6, "the cursor starts on Start, with no Chaos Setup row while Chaos is off");
 
 	menu->rowSelected = 0;
 	AdventureFrame(menu, BTN_RIGHT);
@@ -1286,25 +1267,9 @@ static void TestAdventureOptionsScreen(void)
 		AdventureFrame(menu, 0);
 		AdventureFrame(menu, BTN_CROSS);
 	}
-	CTR_TEST_CHECK(s_libraryLoads == 1 && s_librarySaves == 1 && s_loads == 0 && s_saves == 0, "Load and Save Configuration use the library");
+	CTR_TEST_CHECK(s_libraryLoads == 1 && s_librarySaves == 1, "Load and Save Configuration use the library");
 
-	for (int row = 7; row <= 8; row++)
-	{
-		menu->rowSelected = (s16)row;
-		s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING;
-		AdventureFrame(menu, 0);
-		AdventureFrame(menu, BTN_CROSS);
-		AdventureFrame(menu, BTN_TRIANGLE);
-		s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
-		AdventureFrame(menu, 0);
-	}
-	CTR_TEST_CHECK(s_loads == 1 && s_saves == 1, "the rows after them use the file the dialog returns");
-	CTR_TEST_CHECK_EQ(s_racerReturns, 0, "input waits while a dialog is open");
-	s_dialogResult = NATIVE_FOLDER_DIALOG_CANCELLED;
-	AdventureFrame(menu, BTN_CROSS);
-	AdventureFrame(menu, 0);
-	CTR_TEST_CHECK_EQ(s_saves, 1, "a cancelled dialog does nothing");
-
+	s_custom = true;
 	menu->rowSelected = 2;
 	sdata->ptrDesiredMenu = NULL;
 	AdventureFrame(menu, BTN_CROSS);
@@ -1337,7 +1302,7 @@ static void TestAdventureOptionsScreen(void)
 	s_racerReturns = 0;
 	AdventureFrame(menu, BTN_TRIANGLE);
 	CTR_TEST_CHECK(!s_surpriseOpen && menu->rowSelected == 4 && s_racerReturns == 0, "Back returns to the row that opened it");
-	menu->rowSelected = 9;
+	menu->rowSelected = 7;
 	AdventureFrame(menu, BTN_CROSS);
 	CTR_TEST_CHECK(s_secrets.destination && !s_secrets.rewards, "Start hides what was chosen");
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &data.menuSubmitName && s_nameEntries == 1, "Start goes on to name entry");

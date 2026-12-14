@@ -13,6 +13,8 @@ const char *LANG_GetString(s32 index)
 	{
 	case LNG_EXPANDED_ADVENTURE_TRACK_MISSING: return "MISSING {track}";
 	case LNG_EXPANDED_ADVENTURE_RULES_LINE: return "LINE {line}: {reason}";
+	case LNG_EXPANDED_ADVENTURE_CONFIGURATION_BLOCKED: return "BLOCKED";
+	case LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED: return "SAVED";
 	default: return "TEXT";
 	}
 }
@@ -71,7 +73,7 @@ enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Load(const char *i
 	return entry->result;
 }
 
-enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIVE_FILE_ID_SIZE], const struct AdventureRules *rules,
+enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIVE_FILE_NAME_SIZE], const struct AdventureRules *rules,
                                                                    const struct NativeAdventureDetails *details)
 {
 	if (s_writeFails)
@@ -80,8 +82,8 @@ enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIV
 	}
 	if (id[0] == '\0')
 	{
-		snprintf(id, NATIVE_FILE_ID_SIZE, "%032d", s_storedCount);
-		snprintf(s_stored[s_storedCount++].id, NATIVE_FILE_ID_SIZE, "%s", id);
+		snprintf(id, NATIVE_FILE_NAME_SIZE, "%032d", s_storedCount);
+		snprintf(s_stored[s_storedCount++].id, NATIVE_FILE_NAME_SIZE, "%s", id);
 	}
 	s_stored[StoredIndex(id)].details = *details;
 	s_marker = rules->eventCount;
@@ -101,7 +103,7 @@ const struct AdventureRules *AdventureSession_Rules(void) { return &s_newAdventu
 static struct NativeAdventureDetails s_newDetails;
 const struct NativeAdventureDetails *AdventureSession_Details(void) { return &s_newDetails; }
 void AdventureSession_SetDetails(const struct NativeAdventureDetails *details) { s_newDetails = *details; }
-static char s_loadedID[NATIVE_FILE_ID_SIZE];
+static char s_loadedID[NATIVE_FILE_NAME_SIZE];
 static enum AdventureRulesImport s_loadResult;
 enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureRulesError *error)
 {
@@ -213,10 +215,12 @@ static void TestLoad(void)
 	CTR_TEST_CHECK(Left() && strcmp(s_loadedID, s_stored[1].id) == 0, "the chosen entry becomes the new adventure");
 
 	char text[CONTENT_MENU_NOTICE_BYTES];
-	s_loadResult = ADV_RULES_IMPORT_UNREADABLE;
-	MM_AdventureLibrary_LoadFile("file", text, sizeof(text));
-	CTR_TEST_CHECK(text[0] != '\0', "a file says what came of it");
+	s_loadResult = ADV_RULES_IMPORT_BLOCKED;
+	MM_AdventureLibrary_ImportFile("file", text, sizeof(text));
+	CTR_TEST_CHECK(strcmp(text, "BLOCKED") == 0, "an imported file says why it is refused");
 	s_loadResult = ADV_RULES_IMPORTED;
+	MM_AdventureLibrary_ImportFile("file", text, sizeof(text));
+	CTR_TEST_CHECK(strcmp(text, "SAVED") == 0, "or that it joined the library");
 
 	s_stored[0].result = NATIVE_ADVENTURE_RULES_INVALID;
 	sdata->ptrDesiredMenu = NULL;

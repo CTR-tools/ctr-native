@@ -43,28 +43,39 @@ static void TestLibrary(const struct AdventureRules *rules, const struct Adventu
 
 	const struct NativeAdventureDetails details = {.name = "Citt\xC3\xA0 \"2\"", .author = "Ann"};
 	struct NativeAdventureDetails read;
-	char first[NATIVE_FILE_ID_SIZE] = "";
-	char second[NATIVE_FILE_ID_SIZE] = "";
-	CTR_TEST_CHECK(NativeAdventureLibrary_Save(first, rules, &details) == NATIVE_ADVENTURE_RULES_OK && strlen(first) == NATIVE_FILE_ID_SIZE - 1,
-	               "a new entry receives an ID");
+	const char cleaned[] = "Citt\xC3\xA0 _2_";
+	char first[NATIVE_FILE_NAME_SIZE] = "";
+	char second[NATIVE_FILE_NAME_SIZE] = "";
+	CTR_TEST_CHECK(NativeAdventureLibrary_Save(first, rules, &details) == NATIVE_ADVENTURE_RULES_OK && strcmp(first, cleaned) == 0,
+	               "a new entry's file takes its name, without what a file cannot have");
 	CTR_TEST_CHECK(NativeAdventureLibrary_Save(second, other, &(struct NativeAdventureDetails){.name = "Citt\xC3\xA0 \"2\"", .author = "Bob"}) == NATIVE_ADVENTURE_RULES_OK &&
-	                   strcmp(first, second) != 0,
-	               "another can share its name");
+	                   strncmp(second, cleaned, strlen(cleaned)) == 0 && strcmp(second + strlen(cleaned), " (2)") == 0,
+	               "another can share its name, with a number");
 	CTR_TEST_CHECK(NativeAdventureLibrary_Load(first, &loaded, &read, &error) == NATIVE_ADVENTURE_RULES_OK && memcmp(&loaded, rules, sizeof(loaded)) == 0 &&
 	                   strcmp(read.name, details.name) == 0 && strcmp(read.author, details.author) == 0,
 	               "rules, name and author come back");
 
+	CTR_TEST_CHECK(NativeAdventureLibrary_Save(second, other, &(struct NativeAdventureDetails){.name = "Citt\xC3\xA0 \"2\""}) == NATIVE_ADVENTURE_RULES_OK &&
+	                   strcmp(second + strlen(cleaned), " (2)") == 0,
+	               "which it keeps while the name does not change");
 	CTR_TEST_CHECK(NativeAdventureLibrary_Save(first, other, &(struct NativeAdventureDetails){.name = "Renamed"}) == NATIVE_ADVENTURE_RULES_OK &&
+	                   strcmp(first, "Renamed") == 0 &&
 	                   NativeAdventureLibrary_Load(first, &loaded, &read, &error) == NATIVE_ADVENTURE_RULES_OK && strcmp(read.name, "Renamed") == 0 &&
 	                   read.author[0] == '\0' && memcmp(&loaded, other, sizeof(loaded)) == 0,
-	               "an entry is replaced under the same ID");
-	char id[NATIVE_FILE_ID_SIZE] = "";
+	               "an entry's file follows its name");
+	CTR_TEST_CHECK(NativeAdventureLibrary_List(&entries, &count) && count == 2, "leaving none behind");
+	free(entries);
+	CTR_TEST_CHECK(NativeAdventureLibrary_Save(first, other, &(struct NativeAdventureDetails){.name = "renamed"}) == NATIVE_ADVENTURE_RULES_OK &&
+	                   strcmp(first, "Renamed") == 0 && NativeAdventureLibrary_Load(first, &loaded, &read, &error) == NATIVE_ADVENTURE_RULES_OK &&
+	                   strcmp(read.name, "renamed") == 0,
+	               "but not when only its case changes");
+	char id[NATIVE_FILE_NAME_SIZE] = "";
 	CTR_TEST_CHECK(NativeAdventureLibrary_Save(id, rules, &(struct NativeAdventureDetails){.name = " "}) == NATIVE_ADVENTURE_RULES_INVALID && id[0] == '\0',
 	               "an entry needs a name");
 	struct AdventureRules unknownTrack = *rules;
 	unknownTrack.cupTracks[0][0] = NATIVE_TRACK_CUSTOM_ID_BASE;
 	CTR_TEST_CHECK(NativeAdventureLibrary_Save(first, &unknownTrack, &details) != NATIVE_ADVENTURE_RULES_OK &&
-	                   NativeAdventureLibrary_Load(first, &loaded, &read, &error) == NATIVE_ADVENTURE_RULES_OK && strcmp(read.name, "Renamed") == 0,
+	                   NativeAdventureLibrary_Load(first, &loaded, &read, &error) == NATIVE_ADVENTURE_RULES_OK && strcmp(read.name, "renamed") == 0,
 	               "a failed save keeps the previous file");
 
 	char path[NATIVE_ID_FILE_PATH_SIZE];
@@ -129,19 +140,19 @@ int main(void)
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Load(1, digest, &loaded), NATIVE_ADVENTURE_RULES_NOT_FOUND, "a deleted file is gone");
 
 	CTR_TEST_SECTION("Export and import");
-	char exported[NATIVE_ADVENTURE_RULES_PATH_SIZE];
-	char written[NATIVE_ADVENTURE_RULES_PATH_SIZE + sizeof(".toml")];
-	snprintf(exported, sizeof(exported), "%s%s", s_base, "my adventur\xC3\xA9");
-	snprintf(written, sizeof(written), "%s.toml", exported);
-	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Export(exported, &rules, NULL), NATIVE_ADVENTURE_RULES_OK, "a copy is written under any UTF-8 name");
+	char missing[NATIVE_ADVENTURE_RULES_PATH_SIZE];
+	char written[NATIVE_ADVENTURE_RULES_PATH_SIZE];
+	snprintf(missing, sizeof(missing), "%smissing.toml", s_base);
+	snprintf(written, sizeof(written), "%smy adventur\xC3\xA9.toml", s_base);
+	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Export(written, &rules, NULL), NATIVE_ADVENTURE_RULES_OK, "a copy is written under any UTF-8 name");
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Export(written, &rules, NULL), NATIVE_ADVENTURE_RULES_OK, "and replaces itself");
 	struct NativeAdventureDetails details;
 	struct NativeAdventureRulesError error;
 	memset(&loaded, 0, sizeof(loaded));
 	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(written, &loaded, &details, &error) == NATIVE_ADVENTURE_RULES_OK && memcmp(&rules, &loaded, sizeof(rules)) == 0 &&
-	                   details.name[0] == '\0',
-	               "with the extension added, it imports as it was");
-	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(exported, &loaded, &details, &error) == NATIVE_ADVENTURE_RULES_IO_ERROR && error.message[0] == '\0',
+	                   strcmp(details.name, "my adventur\xC3\xA9") == 0,
+	               "it imports as it was, named after its file when it states no name");
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(missing, &loaded, &details, &error) == NATIVE_ADVENTURE_RULES_IO_ERROR && error.message[0] == '\0',
 	               "a missing file is reported, with nothing to explain");
 	CTR_TEST_CHECK(SDL_SaveFile(written, "not = [", 7), "the copy is damaged");
 	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(written, &loaded, &details, &error) == NATIVE_ADVENTURE_RULES_INVALID && error.message[0] != '\0',

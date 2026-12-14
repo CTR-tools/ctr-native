@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { NATIVE_ID_FILES_ATTEMPTS = 16 };
+enum { NATIVE_ID_FILES_ATTEMPTS = 16, NATIVE_ID_FILES_NAME_ATTEMPTS = 1000 };
 
 static bool NativeIdFiles_Directory(const struct NativeIdFolder *folder, char *directory, size_t size)
 {
@@ -18,11 +18,19 @@ static bool NativeIdFiles_Directory(const struct NativeIdFolder *folder, char *d
 	return length >= 0 && (size_t)length < size;
 }
 
+static bool NativeIdFiles_Valid(const struct NativeIdFolder *folder, const char *id)
+{
+	if (folder->named)
+	{
+		return id[0] != '\0' && id[0] != '.' && strpbrk(id, "/\\:") == NULL;
+	}
+	return strlen(id) == NATIVE_FILE_ID_SIZE - 1 && strspn(id, "0123456789abcdef") == NATIVE_FILE_ID_SIZE - 1;
+}
+
 bool NativeIdFiles_Path(const struct NativeIdFolder *folder, const char *id, char *path, size_t size)
 {
 	char directory[NATIVE_ID_FILE_PATH_SIZE];
-	if (id == NULL || strlen(id) != NATIVE_FILE_ID_SIZE - 1 || strspn(id, "0123456789abcdef") != NATIVE_FILE_ID_SIZE - 1 ||
-	    !NativeIdFiles_Directory(folder, directory, sizeof(directory)))
+	if (id == NULL || !NativeIdFiles_Valid(folder, id) || !NativeIdFiles_Directory(folder, directory, sizeof(directory)))
 	{
 		return false;
 	}
@@ -56,6 +64,59 @@ bool NativeIdFiles_New(const struct NativeIdFolder *folder, char id[NATIVE_FILE_
 	return false;
 }
 
+// Replaces what some system refuses in a file's name.
+static void NativeIdFiles_CleanName(char *name)
+{
+	for (char *c = name; *c != '\0'; c++)
+	{
+		if ((unsigned char)*c < ' ' || strchr("/\\:<>\"|?*", *c) != NULL || (c == name && *c == '.'))
+		{
+			*c = '_';
+		}
+	}
+	for (size_t length = strlen(name); length > 0 && (name[length - 1] == ' ' || name[length - 1] == '.'); length--)
+	{
+		name[length - 1] = '\0';
+	}
+}
+
+bool NativeIdFiles_NewName(const struct NativeIdFolder *folder, const char *name, const char *current, char id[NATIVE_FILE_NAME_SIZE])
+{
+	enum { NUMBER_SIZE = 8 };
+	char directory[NATIVE_ID_FILE_PATH_SIZE];
+	char base[NATIVE_FILE_NAME_SIZE - NUMBER_SIZE];
+	if (!NativeIdFiles_Directory(folder, directory, sizeof(directory)) || !SDL_CreateDirectory(directory))
+	{
+		return false;
+	}
+	SDL_utf8strlcpy(base, name, sizeof(base));
+	NativeIdFiles_CleanName(base);
+	for (int number = 1; number < NATIVE_ID_FILES_NAME_ATTEMPTS; number++)
+	{
+		char candidate[NATIVE_FILE_NAME_SIZE];
+		char path[NATIVE_ID_FILE_PATH_SIZE];
+		char suffix[NUMBER_SIZE] = "";
+		SDL_PathInfo info;
+		if (number > 1)
+		{
+			SDL_snprintf(suffix, sizeof(suffix), " (%d)", number);
+		}
+		SDL_snprintf(candidate, sizeof(candidate), "%s%s", base, suffix);
+		// Some systems ignore case, so a file never moves to change only that.
+		const bool keeps = SDL_strcasecmp(candidate, current) == 0;
+		if (!NativeIdFiles_Path(folder, candidate, path, sizeof(path)))
+		{
+			return false;
+		}
+		if (keeps || !SDL_GetPathInfo(path, &info))
+		{
+			SDL_strlcpy(id, keeps ? current : candidate, NATIVE_FILE_NAME_SIZE);
+			return true;
+		}
+	}
+	return false;
+}
+
 struct NativeIdFilesVisit
 {
 	const struct NativeIdFolder *folder;
@@ -67,15 +128,15 @@ static SDL_EnumerationResult SDLCALL NativeIdFiles_VisitFile(void *userdata, con
 {
 	(void)directory;
 	const struct NativeIdFilesVisit *visit = userdata;
-	char id[NATIVE_FILE_ID_SIZE];
-	char path[NATIVE_ID_FILE_PATH_SIZE];
-	if (strlen(name) < sizeof(id) - 1 || strcmp(name + sizeof(id) - 1, visit->folder->extension) != 0)
+	char id[NATIVE_FILE_NAME_SIZE];
+	const size_t extension = strlen(visit->folder->extension);
+	const size_t length = strlen(name);
+	if (length <= extension || length - extension >= sizeof(id) || strcmp(name + length - extension, visit->folder->extension) != 0)
 	{
 		return SDL_ENUM_CONTINUE;
 	}
-	memcpy(id, name, sizeof(id) - 1);
-	id[sizeof(id) - 1] = '\0';
-	if (NativeIdFiles_Path(visit->folder, id, path, sizeof(path)))
+	SDL_strlcpy(id, name, length - extension + 1);
+	if (NativeIdFiles_Valid(visit->folder, id))
 	{
 		visit->visitor(visit->context, id);
 	}

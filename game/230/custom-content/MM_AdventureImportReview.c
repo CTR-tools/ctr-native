@@ -66,7 +66,7 @@ static bool AdventureImportReview_Included(void)
 // Adds the adventure to the library, after everything it plays is installed.
 static enum ExpandedLngString AdventureImportReview_Save(void)
 {
-	char id[NATIVE_FILE_ID_SIZE] = "";
+	char id[NATIVE_FILE_NAME_SIZE] = "";
 	const enum AdventureImportResult result = AdventureImport_Build(NativeContentImport_Adventure(), &s_adventureReview.rules);
 	if (result == ADV_IMPORT_BLOCKED)
 	{

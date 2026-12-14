@@ -42,6 +42,7 @@ enum CustomContentImportRow
 {
 	CUSTOM_CONTENT_IMPORT_FOLDER_ROW,
 	CUSTOM_CONTENT_IMPORT_PATCH_ROW,
+	CUSTOM_CONTENT_IMPORT_ADVENTURE_ROW,
 };
 
 enum
@@ -669,12 +670,13 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 	};
 	// A folder holds one track or one character.
 	const char *folderItems[] = {
-		[CONTENT_IMPORT_FOLDER_TRACK] = LANG_GetString(LNG_EXPANDED_CONTENT_TRACK),
-		[CONTENT_IMPORT_FOLDER_CHARACTER] = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTER),
+		[CONTENT_IMPORT_TRACK_FOLDER] = LANG_GetString(LNG_EXPANDED_CONTENT_TRACK),
+		[CONTENT_IMPORT_CHARACTER_FOLDER] = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTER),
 	};
 	const char *importItems[] = {
 		[CUSTOM_CONTENT_IMPORT_FOLDER_ROW] = LANG_GetString(LNG_EXPANDED_TRACKS_FOLDER),
 		[CUSTOM_CONTENT_IMPORT_PATCH_ROW] = LANG_GetString(LNG_EXPANDED_TRACKS_XDELTA_PATCH),
+		[CUSTOM_CONTENT_IMPORT_ADVENTURE_ROW] = LANG_GetString(LNG_EXPANDED_ADVENTURE_TOML),
 	};
 	if (s_customContentPage == CUSTOM_CONTENT_MANAGE || s_customContentPage == CUSTOM_CONTENT_IMPORT_FOLDER)
 	{
@@ -685,7 +687,7 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 		                          rows, menu->rowSelected, CustomContent_DrawMenuRow, folder ? folderItems : manageItems, gGT, ot);
 		if (folder && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
-			MM_ContentImport_OpenFolder((enum ContentImportFolder)menu->rowSelected);
+			MM_ContentImport_Open((enum ContentImportSource)menu->rowSelected);
 		}
 		else if (FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
@@ -727,7 +729,7 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 		}
 		else if (choosingImport)
 		{
-			MM_ContentImport_OpenPatch();
+			MM_ContentImport_Open(menu->rowSelected == CUSTOM_CONTENT_IMPORT_PATCH_ROW ? CONTENT_IMPORT_PATCH : CONTENT_IMPORT_ADVENTURE_FILE);
 		}
 		else if (menu->rowSelected == 2)
 		{

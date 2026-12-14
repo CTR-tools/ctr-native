@@ -38,10 +38,10 @@ struct AdventureImportReviewView
 	bool included;
 };
 
-enum ContentImportFolder { CONTENT_IMPORT_FOLDER_TRACK, CONTENT_IMPORT_FOLDER_CHARACTER };
+enum ContentImportSource { CONTENT_IMPORT_TRACK_FOLDER, CONTENT_IMPORT_CHARACTER_FOLDER, CONTENT_IMPORT_PATCH, CONTENT_IMPORT_ADVENTURE_FILE };
 
 void MM_ContentImport_Reset(void);
-void MM_ContentImport_OpenFolder(enum ContentImportFolder folder);
+void MM_ContentImport_Open(enum ContentImportSource source);
 int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view);
 bool MM_ContentImport_GetAdventureReview(struct AdventureImportReviewView *view);
 

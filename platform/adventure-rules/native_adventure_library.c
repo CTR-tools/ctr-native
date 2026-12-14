@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const struct NativeIdFolder s_adventureFolder = {"custom-adventures", ".toml"};
+static const struct NativeIdFolder s_adventureFolder = {"custom-adventures", ".toml", true};
 
 static void NativeAdventureLibrary_Count(void *context, const char *id)
 {
@@ -83,28 +83,29 @@ enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Load(const char *i
 	return NativeAdventureRulesStorage_Import(path, rules, details, error);
 }
 
-enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIVE_FILE_ID_SIZE], const struct AdventureRules *rules,
+enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIVE_FILE_NAME_SIZE], const struct AdventureRules *rules,
                                                                    const struct NativeAdventureDetails *details)
 {
-	char target[NATIVE_FILE_ID_SIZE];
+	char target[NATIVE_FILE_NAME_SIZE];
 	char path[NATIVE_ID_FILE_PATH_SIZE];
+	char current[NATIVE_ID_FILE_PATH_SIZE];
 	SDL_PathInfo info;
 	const bool adding = id[0] == '\0';
 	if (!NativeIni_ValidText(details->name, sizeof(details->name), false) || !NativeIni_ValidText(details->author, sizeof(details->author), true))
 	{
 		return NATIVE_ADVENTURE_RULES_INVALID;
 	}
-	SDL_strlcpy(target, id, sizeof(target));
-	if (adding && !NativeIdFiles_New(&s_adventureFolder, target))
-	{
-		return NATIVE_ADVENTURE_RULES_IO_ERROR;
-	}
-	if (!NativeIdFiles_Path(&s_adventureFolder, target, path, sizeof(path)) || (!adding && !SDL_GetPathInfo(path, &info)))
+	if (!adding && (!NativeIdFiles_Path(&s_adventureFolder, id, current, sizeof(current)) || !SDL_GetPathInfo(current, &info)))
 	{
 		return NATIVE_ADVENTURE_RULES_NOT_FOUND;
 	}
-	const enum NativeAdventureRulesStorageResult result = NativeAdventureRulesStorage_Export(path, rules, details);
-	if (result == NATIVE_ADVENTURE_RULES_OK)
+	if (!NativeIdFiles_NewName(&s_adventureFolder, details->name, id, target) || !NativeIdFiles_Path(&s_adventureFolder, target, path, sizeof(path)))
+	{
+		return NATIVE_ADVENTURE_RULES_IO_ERROR;
+	}
+	const enum NativeAdventureRulesStorageResult result = NativeAdventureRulesStorage_Export(adding ? path : current, rules, details);
+	// An entry that cannot move is saved all the same, in its old file.
+	if (result == NATIVE_ADVENTURE_RULES_OK && (adding || SDL_RenamePath(current, path)))
 	{
 		memcpy(id, target, sizeof(target));
 	}

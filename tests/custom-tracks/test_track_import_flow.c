@@ -97,7 +97,7 @@ enum AdventureImportResult AdventureImport_Build(const struct NativeImportAdvent
 static int s_adventureSaves;
 static bool s_adventureSaveFails;
 static struct NativeAdventureDetails s_adventureSaved;
-enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIVE_FILE_ID_SIZE], const struct AdventureRules *rules,
+enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIVE_FILE_NAME_SIZE], const struct AdventureRules *rules,
                                                                    const struct NativeAdventureDetails *details)
 {
 	(void)id; (void)rules;
@@ -213,6 +213,8 @@ int NativeTrackLibrary_SetTrackRomLod(const struct NativeTrackMetadata *track, i
 
 int NativeFolderDialog_Open(void) { s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING; return 1; }
 int NativeFileDialog_OpenPatch(void) { return NativeFolderDialog_Open(); }
+int NativeFileDialog_OpenAdventureRules(void) { return NativeFolderDialog_Open(); }
+void MM_AdventureLibrary_ImportFile(const char *path, char *text, size_t capacity) { snprintf(text, capacity, "IMPORTED %s", path); }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
 const char *NativeFolderDialog_Path(void) { return "C:/source"; }
 int NativeFileDialog_OpenImage(void) { return NativeFolderDialog_Open(); }
@@ -753,7 +755,7 @@ int main(void)
 	s_patchResult = 0;
 	s_contentImportState = CONTENT_IMPORT_CLOSED;
 	CTR_TEST_SECTION("folder review and cancellation");
-	MM_ContentImport_OpenFolder(CONTENT_IMPORT_FOLDER_TRACK);
+	MM_ContentImport_Open(CONTENT_IMPORT_TRACK_FOLDER);
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(s_prepared == 1 && s_commits == 0 && s_refresh == 0 && s_contentImportState == CONTENT_IMPORT_REVIEW,
@@ -868,13 +870,13 @@ int main(void)
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT, "completed cleanup displays its result");
 	MM_ContentImport_Update(BTN_CROSS);
 	s_prepareError = LNG_EXPANDED_IMPORT_INVALID_FILES;
-	MM_ContentImport_OpenFolder(CONTENT_IMPORT_FOLDER_TRACK);
+	MM_ContentImport_Open(CONTENT_IMPORT_TRACK_FOLDER);
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_contentImportMessage == s_prepareError &&
 	               s_commits == 0 && s_refresh == 0, "an invalid folder reports its error without publishing");
 	MM_ContentImport_Update(BTN_CROSS);
-	MM_ContentImport_OpenFolder(CONTENT_IMPORT_FOLDER_CHARACTER);
+	MM_ContentImport_Open(CONTENT_IMPORT_CHARACTER_FOLDER);
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(s_preparedCharacters == 1 && s_prepared == 2 && s_contentImportState == CONTENT_IMPORT_RESULT,
@@ -888,8 +890,16 @@ int main(void)
 	struct NativeTrackMetadata installed = {.identity = "local:installed", .title = "Installed", .levPath = "installed.lev",
 	                                        .vrmPath = "installed.vrm", .scaPath = "installed.sca"};
 	NativeTrackRegistry_Add(s_installedRegistry, &installed, NULL);
+	CTR_TEST_SECTION("adventure file");
+	MM_ContentImport_Open(CONTENT_IMPORT_ADVENTURE_FILE);
+	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && strcmp(MM_ContentImport_Message(), "IMPORTED C:/source") == 0,
+	               "it goes to the adventure library, which says what came of it");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_CLOSED, "with nothing to review");
 	CTR_TEST_SECTION("patch review and confirmation");
-	MM_ContentImport_OpenPatch();
+	MM_ContentImport_Open(CONTENT_IMPORT_PATCH);
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
 	MM_ContentImport_Update(0);
 	MM_ContentImport_Update(BTN_TRIANGLE);
@@ -897,7 +907,7 @@ int main(void)
 	s_patchResult = -1;
 	MM_ContentImport_Update(0);
 	MM_ContentImport_Update(BTN_CROSS);
-	MM_ContentImport_OpenPatch();
+	MM_ContentImport_Open(CONTENT_IMPORT_PATCH);
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
 	MM_ContentImport_Update(0);
 	s_patchResult = 1;

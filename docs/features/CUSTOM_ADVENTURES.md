@@ -26,8 +26,6 @@ and every reward can be reached.
 | **[Surprise Mode](#surprise-mode)**            | Hides destinations and rewards until you discover them.                                    |
 | **[Load Configuration](#saved-adventures)**    | Replaces the arrangement with one of your saved Adventures.                                |
 | **[Save Configuration](#saved-adventures)**    | Adds the current arrangement to your saved Adventures.                                     |
-| **[Load from File](#share)**                   | Replaces the arrangement with one from a file.                                             |
-| **[Save to File](#share)**                     | Writes the current arrangement to a file.                                                  |
 | **Start Adventure**                            | Begins. If you change nothing, you play the original campaign.                             |
 
 **The arrangement is fixed once the Adventure starts.** To change it, create another one.
@@ -143,7 +141,8 @@ Adventures you have already started are not affected.
 An entry that cannot be used, for example because a custom track is missing, stays in the
 list with the [reason](#messages). Install the track to use it again, or delete the entry.
 
-The entries are the files in the `custom-adventures/` folder next to `config.ini`.
+The entries are the files in the `custom-adventures/` folder next to `config.ini`. Each is named
+after its Adventure, with a number if several share the name, and is renamed along with it.
 
 ### From an Xdelta patch
 
@@ -165,13 +164,19 @@ characters, **Review Adventure** lets you include its Adventure and change its n
 
 ## Share
 
-**Save to File** writes a `.toml` file wherever you choose. Send it to someone else
-to give them the same Adventure, including a randomized one. They can play it with
-**Load from File**, and keep it with **Save Configuration**. The file holds destinations,
-events, rewards, requirements and bosses. It does not hold your progress, difficulty,
-characters, Chaos rules or Surprise Mode choices.
+Every [saved Adventure](#saved-adventures) is a `.toml` file in `custom-adventures/`, with the name
+of the Adventure. Send it to someone else to give them the same Adventure, including a randomized
+one.
 
-**Custom content is not included.** Whoever loads the file needs:
+To add a file you received, open **Options Config > Custom Content > Import > Adventure TOML** from
+the main menu and choose it, or copy it into `custom-adventures/`. It joins your saved Adventures,
+ready for **Load Configuration**. An Adventure without a name takes the one of its file, and
+importing a file twice adds it twice.
+
+The file holds destinations, events, rewards, requirements and bosses. It does not hold your
+progress, difficulty, characters, Chaos rules or Surprise Mode choices.
+
+**Custom content is not included.** Whoever imports the file needs:
 
 - **Custom tracks** with the same `id` in `track.ini`, or, for tracks without one, in a folder
   with the same name. A missing track makes the file unusable.

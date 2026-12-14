@@ -5,40 +5,37 @@
 
 #include <platform/adventure-rules/native_adventure_library.h>
 
-// Makes rules just read the new adventure's, when they can be completed.
-static enum AdventureRulesImport AdventureRulesFiles_Begin(enum NativeAdventureRulesStorageResult result, const struct AdventureRules *rules,
-                                                           const struct NativeAdventureDetails *details)
+static enum AdventureRulesImport AdventureRulesFiles_Check(enum NativeAdventureRulesStorageResult result, const struct AdventureRules *rules)
 {
 	if (result != NATIVE_ADVENTURE_RULES_OK)
 	{
 		return ADV_RULES_IMPORT_UNREADABLE;
 	}
-	if (!AdventureValidation_Playable(rules))
-	{
-		return ADV_RULES_IMPORT_BLOCKED;
-	}
-	AdventureSession_BeginCustom(rules);
-	AdventureSession_SetDetails(details);
-	return ADV_RULES_IMPORTED;
+	return AdventureValidation_Playable(rules) ? ADV_RULES_IMPORTED : ADV_RULES_IMPORT_BLOCKED;
 }
 
 enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
 {
 	struct AdventureRules rules;
 	struct NativeAdventureDetails details;
-	const enum NativeAdventureRulesStorageResult result = NativeAdventureRulesStorage_Import(path, &rules, &details, error);
-	return AdventureRulesFiles_Begin(result, &rules, &details);
+	char id[NATIVE_FILE_NAME_SIZE] = "";
+	const enum AdventureRulesImport result = AdventureRulesFiles_Check(NativeAdventureRulesStorage_Import(path, &rules, &details, error), &rules);
+	if (result != ADV_RULES_IMPORTED)
+	{
+		return result;
+	}
+	return NativeAdventureLibrary_Save(id, &rules, &details) == NATIVE_ADVENTURE_RULES_OK ? ADV_RULES_IMPORTED : ADV_RULES_IMPORT_NOT_SAVED;
 }
 
 enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureRulesError *error)
 {
 	struct AdventureRules rules;
 	struct NativeAdventureDetails details;
-	const enum NativeAdventureRulesStorageResult result = NativeAdventureLibrary_Load(id, &rules, &details, error);
-	return AdventureRulesFiles_Begin(result, &rules, &details);
-}
-
-bool AdventureRulesFiles_Export(const char *path)
-{
-	return NativeAdventureRulesStorage_Export(path, AdventureSession_Rules(), NULL) == NATIVE_ADVENTURE_RULES_OK;
+	const enum AdventureRulesImport result = AdventureRulesFiles_Check(NativeAdventureLibrary_Load(id, &rules, &details, error), &rules);
+	if (result == ADV_RULES_IMPORTED)
+	{
+		AdventureSession_BeginCustom(&rules);
+		AdventureSession_SetDetails(&details);
+	}
+	return result;
 }
