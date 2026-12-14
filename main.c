@@ -20,6 +20,7 @@
 #define ExitCriticalSection()
 
 #include "platform/native_assets.h"
+#include "platform/native_audio.h"
 #include "platform/graphics/native_antialiasing.h"
 #include "platform/config/native_controls.h"
 #include "platform/config/native_profile.h"
@@ -99,6 +100,7 @@ CTR_STATIC_ASSERT((int)SCRAPBOOK < NATIVE_TRACK_CUSTOM_ID_BASE);
 #include "platform/native_bench.c"
 #include "platform/native_perf.c"
 #include "platform/native_platform.c"
+#include "platform/native_task.c"
 #include "platform/native_replay_scheduler.c"
 #include "platform/native_renderer.c"
 #include "platform/graphics/native_antialiasing.c"
@@ -252,6 +254,7 @@ int main(int argc, char *argv[])
 	}
 	else
 	{
+		NativeAudio_BeginOpenDevice();
 		Platform_Init("Crash Team Racing Expanded", 800, 600);
 	}
 

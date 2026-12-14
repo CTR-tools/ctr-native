@@ -1,4 +1,5 @@
 #include <common.h>
+#include <platform.h>
 #include <platform/custom-tracks/native_track_library.h>
 
 #if defined(CTR_INTERNAL)
@@ -73,6 +74,7 @@ u32 CTR_Main(void)
 	do
 	{
 
+		const uint32_t loadStartMS = sdata->Loading.stage >= LOAD_TEN_STAGES_0 ? Platform_GetTicksMS() : 0;
 		LOAD_NextQueuedFile();
 		CDSYS_XAPauseAtEnd();
 
@@ -159,6 +161,8 @@ u32 CTR_Main(void)
 		// Main Gameplay Update
 		// Makes up all normal interaction with the game
 		case 3:
+
+			LOAD_UpdateSoundFade(gGT);
 
 			// if loading, or gameplay interrupted
 			if (sdata->Loading.stage != LOAD_IDLE)
@@ -250,7 +254,7 @@ u32 CTR_Main(void)
 				// if something is being loaded
 				else
 				{
-					sdata->Loading.stage = LOAD_TenStages(gGT, iVar8, sdata->ptrBigfile1);
+					LOAD_AdvanceStages(gGT, sdata->ptrBigfile1, loadStartMS);
 
 					// If just finished loading stage 9
 					if (sdata->Loading.stage == LOAD_FINISHED)

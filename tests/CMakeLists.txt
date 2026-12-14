@@ -305,6 +305,7 @@ ctr_add_test_suite(test_race_field
 )
 ctr_add_test_suite(test_load_roster SOURCES test_load_roster.c)
 ctr_add_test_suite(test_load_queue SOURCES test_load_queue.c)
+ctr_add_test_suite(test_load_pacing SOURCES test_load_pacing.c)
 
 # The Chaos catalogue and race gate, both header-only, for the same reason.
 ctr_add_test_suite(test_chaos_effect

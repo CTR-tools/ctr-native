@@ -14,8 +14,7 @@ and custom characters share; each library is described in its own reference:
 `game/230/custom-content/MM_CustomContent.c` is the **Custom Content** root: it owns
 the Import, Manage and Refresh pages, opens and resets track management and
 `game/230/custom-characters/MM_CustomCharacters.c`, and draws the import reviews.
-Refresh rescans only the track library; the character library is prepared by its
-own lifecycle. From pause, only activation is editable.
+Refresh rescans the track and character libraries and reloads the portraits. From pause, only activation is editable.
 
 Shared menu pieces:
 

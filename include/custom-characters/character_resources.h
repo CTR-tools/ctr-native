@@ -18,6 +18,12 @@ bool Bank_CustomCharacterVoice(uint16_t soundID, struct OtherFX *meta, uint16_t 
 struct Model *LOAD_GetExtraCharacterModelByName(char *searchName);
 void LOAD_FinalizeExtraCharacterModels(void);
 void LOAD_ResetCharacterModelCache(void);
+// Reads the drivers' models and rebuilds their animations on other threads. The
+// models must not be used before LOAD_FinishCharacterModelBuilds.
+void LOAD_StartCharacterModelBuilds(void);
+bool LOAD_CharacterModelBuildsRunning(void);
+// Waits for the builds that are still running.
+void LOAD_FinishCharacterModelBuilds(void);
 void LOAD_FinalizeCharacterModels(void);
 struct Model *LOAD_GetDriverModel(int driverID, int baseID);
 // A selection's own model at a detail, outside any driver: preparing loads it into

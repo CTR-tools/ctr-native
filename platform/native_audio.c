@@ -17,6 +17,8 @@
 #define NATIVE_AUDIO_SAMPLE_RATE             44100
 #define NATIVE_AUDIO_CHANNELS                2
 #define NATIVE_AUDIO_SPU_VOICE_COUNT         24
+// As long as the fade of the loading screen, at 44.1 kHz.
+#define NATIVE_AUDIO_SPU_FADE_FRAMES         4410
 #define NATIVE_AUDIO_SPU_MEMSIZE             CTR_SPU_BYTES
 // streaming ADPCM decode like the real SPU: 16-byte blocks decoded on the fly
 // per voice, reading SPU RAM live (psx-spx "SPU ADPCM Samples/Pitch") -penta3
@@ -57,6 +59,7 @@
 #define XA_NUM_TYPES                         3
 #define XA_FORM2_SECTOR_SIZE                 2336
 #define XA_FULL_SECTOR_SIZE                  2352
+#define XA_READ_BLOCK_SECTORS                64
 #define XA_FRAMES_PER_SECTOR                 18
 #define XA_FRAME_SIZE                        128
 #define XA_SUBHEADER_SIZE                    8
@@ -279,6 +282,8 @@ struct NativeAudioState
 	b32 pauseXA;
 	u32 mutedVoices;
 	b32 muteXA;
+	b32 fadeOutSpu;
+	s32 spuFadeFrames;
 	b32 reverbEnabled;
 	b32 cdMixEnabled;
 	b32 cdReverbEnabled;
@@ -344,13 +349,19 @@ struct NativeAudioXAState
 	s16 volumeRight;
 };
 
+CTR_STATIC_ASSERT(NATIVE_AUDIO_SPU_FADE_FRAMES <= UINT16_MAX);
+
 struct NativeAudioSnapshot
 {
 	u32 magic;
 	u32 version;
 	u32 size;
 	b32 init;
-	b32 muted;
+	// Version 5 stored muted as a little-endian 0 or 1 in four bytes.
+	// Its three zero bytes decode as an inactive fade in older checkpoints.
+	u8 muted;
+	u8 fadeOutSpu;
+	u16 spuFadeFrames;
 	u32 pausedVoices;
 	b32 pauseXA;
 	int spuAllocCursor;
@@ -1935,10 +1946,10 @@ internal int NativeAudio_XaSourceOpen(const char *path, struct NativeAudioXaSour
 	return NativeAudio_XaSourceOpenOn(path, discImage, src);
 }
 
-// One raw sector into dst - the exact unit the CD drive delivers.
-internal int NativeAudio_XaSourceReadSector(struct NativeAudioXaSource *src, int sector, u8 *dst)
+// Consecutive sectors into dst, each the exact unit the CD drive delivers.
+internal int NativeAudio_XaSourceReadSectors(struct NativeAudioXaSource *src, int sector, int count, u8 *dst)
 {
-	if ((sector < 0) || (sector >= src->totalSectors))
+	if ((sector < 0) || (count <= 0) || (count > src->totalSectors - sector))
 	{
 		return 0;
 	}
@@ -1949,12 +1960,12 @@ internal int NativeAudio_XaSourceReadSector(struct NativeAudioXaSource *src, int
 		{
 			return 0;
 		}
-		return fread(dst, 1, (size_t)src->sectorSize, src->file) == (size_t)src->sectorSize;
+		return fread(dst, (size_t)src->sectorSize, (size_t)count, src->file) == (size_t)count;
 	}
 
 	if (src->kind == NATIVE_AUDIO_XA_SOURCE_DISC)
 	{
-		return NativeDiscImage_ReadRawSectorsOn(src->discImage, &src->discFile, (u32)sector, 1, dst);
+		return NativeDiscImage_ReadRawSectorsOn(src->discImage, &src->discFile, (u32)sector, (u32)count, dst);
 	}
 
 	return 0;
@@ -1975,7 +1986,7 @@ internal int NativeAudio_OpenCharacterXA(const char *path, struct NativeAudioXaT
 	}
 	source->kind = NATIVE_AUDIO_XA_SOURCE_HOST_FILE;
 	u8 sector[XA_FULL_SECTOR_SIZE];
-	if (!NativeAudio_XaSourceReadSector(source, 0, sector) ||
+	if (!NativeAudio_XaSourceReadSectors(source, 0, 1, sector) ||
 	    !NativeAudio_IsXAAudioSector(sector, source->sectorBase, sector[source->sectorBase + 1]))
 	{
 		NativeAudio_XaSourceClose(source);
@@ -2048,7 +2059,6 @@ internal void NativeAudio_XaPreparedStreamClose(struct NativeAudioXaPreparedStre
 // then decode incrementally without touching the filesystem or disc image.
 internal int NativeAudio_PrepareXAStream(struct NativeAudioXaSource *src, int channelFilter, int maxSectors, struct NativeAudioXaPreparedStream *prepared)
 {
-	u8 sectorBuf[XA_FULL_SECTOR_SIZE];
 	int audioSectors = 0;
 	int sampleRate = XA_SAMPLE_RATE_37800;
 	int numChannels = 1;
@@ -2063,15 +2073,29 @@ internal int NativeAudio_PrepareXAStream(struct NativeAudioXaSource *src, int ch
 
 	int sectorsToScan = maxSectors < src->totalSectors ? maxSectors : src->totalSectors;
 
+	u8 *block = (u8 *)malloc((size_t)XA_READ_BLOCK_SECTORS * XA_FULL_SECTOR_SIZE);
+	if (block == NULL)
+	{
+		return 0;
+	}
+
 	for (int sector = 0; sector < sectorsToScan; sector++)
 	{
 		u8 *newSectors;
+		const int blockIndex = sector % XA_READ_BLOCK_SECTORS;
 
-		if (!NativeAudio_XaSourceReadSector(src, sector, sectorBuf))
+		if (blockIndex == 0)
 		{
-			NativeAudio_XaPreparedStreamClose(prepared);
-			return 0;
+			const int remaining = sectorsToScan - sector;
+			const int count = remaining < XA_READ_BLOCK_SECTORS ? remaining : XA_READ_BLOCK_SECTORS;
+			if (!NativeAudio_XaSourceReadSectors(src, sector, count, block))
+			{
+				free(block);
+				NativeAudio_XaPreparedStreamClose(prepared);
+				return 0;
+			}
 		}
+		const u8 *sectorBuf = &block[(size_t)blockIndex * (size_t)src->sectorSize];
 		if (!NativeAudio_IsXAAudioSector(sectorBuf, src->sectorBase, channelFilter))
 		{
 			continue;
@@ -2100,6 +2124,7 @@ internal int NativeAudio_PrepareXAStream(struct NativeAudioXaSource *src, int ch
 
 			if ((newCapacity <= sectorCapacity) || ((size_t)newCapacity > SIZE_MAX / (size_t)src->sectorSize))
 			{
+				free(block);
 				NativeAudio_XaPreparedStreamClose(prepared);
 				return 0;
 			}
@@ -2107,6 +2132,7 @@ internal int NativeAudio_PrepareXAStream(struct NativeAudioXaSource *src, int ch
 			newSectors = (u8 *)realloc(prepared->sectors, (size_t)newCapacity * (size_t)src->sectorSize);
 			if (newSectors == NULL)
 			{
+				free(block);
 				NativeAudio_XaPreparedStreamClose(prepared);
 				return 0;
 			}
@@ -2118,6 +2144,8 @@ internal int NativeAudio_PrepareXAStream(struct NativeAudioXaSource *src, int ch
 		memcpy(&prepared->sectors[(size_t)audioSectors * (size_t)src->sectorSize], sectorBuf, (size_t)src->sectorSize);
 		audioSectors++;
 	}
+
+	free(block);
 
 	if (audioSectors <= 0)
 	{
@@ -2550,7 +2578,9 @@ int NativeAudio_CaptureState(void *dst, int dstSize)
 	snapshot->version = NATIVE_AUDIO_STATE_VERSION;
 	snapshot->size = sizeof(*snapshot);
 	snapshot->init = s_audio.init;
-	snapshot->muted = s_audio.muted;
+	snapshot->muted = s_audio.muted != 0;
+	snapshot->fadeOutSpu = s_audio.fadeOutSpu != 0;
+	snapshot->spuFadeFrames = (u16)s_audio.spuFadeFrames;
 	snapshot->pausedVoices = s_audio.pausedVoices;
 	snapshot->pauseXA = s_audio.pauseXA;
 	snapshot->spuAllocCursor = s_audio.spu.allocCursor;
@@ -2593,6 +2623,11 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 		return 0;
 	}
 	if ((snapshot->magic != NATIVE_AUDIO_STATE_MAGIC) || (snapshot->version != NATIVE_AUDIO_STATE_VERSION) || (snapshot->size != sizeof(*snapshot)))
+	{
+		return 0;
+	}
+	if (snapshot->fadeOutSpu > 1 || snapshot->spuFadeFrames > NATIVE_AUDIO_SPU_FADE_FRAMES ||
+	    (!snapshot->fadeOutSpu && snapshot->spuFadeFrames != 0))
 	{
 		return 0;
 	}
@@ -2650,6 +2685,8 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 
 	s_audio.init = restoreInit;
 	s_audio.muted = snapshot->muted;
+	s_audio.fadeOutSpu = snapshot->fadeOutSpu;
+	s_audio.spuFadeFrames = snapshot->spuFadeFrames;
 	s_audio.pausedVoices = snapshot->pausedVoices;
 	s_audio.pauseXA = snapshot->pauseXA;
 	s_audio.spu.allocCursor = snapshot->spuAllocCursor;
@@ -2727,6 +2764,32 @@ void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA)
 	NativeAudio_UnlockOutput();
 }
 
+void NativeAudio_SetSpuFadedOut(b32 fadedOut)
+{
+	// Only the main thread changes the target. The mixer advances the frame count.
+	if (s_audio.fadeOutSpu == fadedOut)
+	{
+		return;
+	}
+	NativeAudio_LockOutput();
+	s_audio.fadeOutSpu = fadedOut;
+	if (!fadedOut)
+	{
+		// Every voice ended at silence, so only new sounds are left to play.
+		s_audio.spuFadeFrames = 0;
+	}
+	NativeAudio_UnlockOutput();
+}
+
+b32 NativeAudio_IsSpuSilent(void)
+{
+	NativeAudio_LockOutput();
+	// Nothing is heard without a device, so there is no fade to wait for.
+	const b32 silent = !s_audio.init || s_audio.spuFadeFrames == NATIVE_AUDIO_SPU_FADE_FRAMES;
+	NativeAudio_UnlockOutput();
+	return silent;
+}
+
 internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 {
 	int mixLeft = 0;
@@ -2766,6 +2829,12 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 		}
 	}
 
+	if (s_audio.fadeOutSpu && s_audio.spuFadeFrames < NATIVE_AUDIO_SPU_FADE_FRAMES)
+	{
+		s_audio.spuFadeFrames++;
+	}
+	const int spuLevel = NATIVE_AUDIO_SPU_FADE_FRAMES - s_audio.spuFadeFrames;
+
 	if (!s_audio.muted)
 	{
 		for (i = 0; i < NATIVE_AUDIO_SPU_VOICE_COUNT; i++)
@@ -2784,8 +2853,20 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 				continue;
 			}
 
+			// Sounds do not come back after the fade, and their samples are
+			// about to be replaced.
+			if (spuLevel == 0)
+			{
+				NativeAudio_AdsrForceOff(voice);
+				continue;
+			}
+
 			int sample = NativeAudio_InterpolateVoiceSample(voice);
 			sample = NativeAudio_ApplyAdsrEnvelope(sample, voice->adsrLevel);
+			if (spuLevel != NATIVE_AUDIO_SPU_FADE_FRAMES)
+			{
+				sample = sample * spuLevel / NATIVE_AUDIO_SPU_FADE_FRAMES;
+			}
 			if ((s_audio.mutedVoices & (1u << i)) != 0)
 			{
 				sample = 0;
@@ -2911,9 +2992,65 @@ void NativeAudio_StepVBlank(void)
 #endif
 }
 
+// Opening the device takes well over a second, so startup runs it beside the
+// rest. The stream stays paused and unused until NativeAudio_OpenDevice takes it.
+global_variable SDL_Thread *s_deviceOpenThread;
+global_variable SDL_AudioStream *s_openedStream;
+
+internal SDL_AudioStream *NativeAudio_OpenStream(void)
+{
+	const SDL_AudioSpec want = {.format = SDL_AUDIO_S16, .channels = NATIVE_AUDIO_CHANNELS, .freq = NATIVE_AUDIO_SAMPLE_RATE};
+	SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NativeAudio_StreamCallback, NULL);
+	if (stream == NULL)
+	{
+		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio unavailable: %s\n", SDL_GetError());
+	}
+	return stream;
+}
+
+internal int SDLCALL NativeAudio_OpenStreamThread(void *result)
+{
+	*(SDL_AudioStream **)result = NativeAudio_OpenStream();
+	return 0;
+}
+
+static bool s_audioSubsystemInitialized;
+
+internal bool NativeAudio_EnsureSubsystem(void)
+{
+	if (!s_audioSubsystemInitialized)
+	{
+		NativeAudio_SelectDriverHint();
+		s_audioSubsystemInitialized = SDL_InitSubSystem(SDL_INIT_AUDIO);
+	}
+	return s_audioSubsystemInitialized;
+}
+
+void NativeAudio_BeginOpenDevice(void)
+{
+	if (!NativeAudio_EnsureSubsystem())
+	{
+		return;
+	}
+	s_deviceOpenThread = SDL_CreateThread(NativeAudio_OpenStreamThread, "audio open", &s_openedStream);
+}
+
+// The stream of the early open, or one opened now if there was none.
+internal SDL_AudioStream *NativeAudio_TakeStream(void)
+{
+	if (s_deviceOpenThread == NULL)
+	{
+		return NativeAudio_OpenStream();
+	}
+	SDL_WaitThread(s_deviceOpenThread, NULL);
+	s_deviceOpenThread = NULL;
+	SDL_AudioStream *stream = s_openedStream;
+	s_openedStream = NULL;
+	return stream;
+}
+
 internal int NativeAudio_OpenDevice(void)
 {
-	SDL_AudioSpec want;
 	SDL_AudioSpec srcSpec;
 	SDL_AudioSpec dstSpec;
 	SDL_AudioSpec deviceSpec;
@@ -2924,25 +3061,17 @@ internal int NativeAudio_OpenDevice(void)
 		return 1;
 	}
 
-	NativeAudio_SelectDriverHint();
-
-	if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0)
+	if (!NativeAudio_EnsureSubsystem())
 	{
 		return 0;
 	}
 
-	memset(&want, 0, sizeof(want));
 	memset(&srcSpec, 0, sizeof(srcSpec));
 	memset(&dstSpec, 0, sizeof(dstSpec));
 	memset(&deviceSpec, 0, sizeof(deviceSpec));
-	want.freq = NATIVE_AUDIO_SAMPLE_RATE;
-	want.format = SDL_AUDIO_S16;
-	want.channels = NATIVE_AUDIO_CHANNELS;
-
-	s_audio.output.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NativeAudio_StreamCallback, NULL);
+	s_audio.output.stream = NativeAudio_TakeStream();
 	if (s_audio.output.stream == NULL)
 	{
-		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio unavailable: %s\n", SDL_GetError());
 		return 0;
 	}
 
@@ -2960,7 +3089,7 @@ internal int NativeAudio_OpenDevice(void)
 		return 0;
 	}
 
-	if ((srcSpec.freq != want.freq) || (srcSpec.format != want.format) || (srcSpec.channels != want.channels))
+	if ((srcSpec.freq != NATIVE_AUDIO_SAMPLE_RATE) || (srcSpec.format != SDL_AUDIO_S16) || (srcSpec.channels != NATIVE_AUDIO_CHANNELS))
 	{
 		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio rejected fixed PCM contract: got %d Hz format 0x%x channels %d\n", srcSpec.freq, srcSpec.format,
 		        srcSpec.channels);
@@ -2987,6 +3116,11 @@ internal int NativeAudio_OpenDevice(void)
 
 void NativeAudio_Shutdown(void)
 {
+	if (s_deviceOpenThread != NULL)
+	{
+		s_audio.output.stream = NativeAudio_TakeStream();
+	}
+
 	if (s_audio.output.stream != NULL)
 	{
 		SDL_DestroyAudioStream(s_audio.output.stream);
@@ -2995,7 +3129,11 @@ void NativeAudio_Shutdown(void)
 	}
 
 	NativeAudio_CloseXANoLock();
-	SDL_QuitSubSystem(SDL_INIT_AUDIO);
+	if (s_audioSubsystemInitialized)
+	{
+		SDL_QuitSubSystem(SDL_INIT_AUDIO);
+		s_audioSubsystemInitialized = false;
+	}
 }
 
 s32 NativeAudio_SpuInit(void)

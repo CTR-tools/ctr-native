@@ -30,6 +30,8 @@ void NativeReplayScheduler_Shutdown(void);
 int NativeReplayScheduler_RequestStart(void);
 int NativeReplayScheduler_RequestStop(void);
 int NativeReplayScheduler_IsPlayback(void);
+// Recording or playing back, so frame counts must not change.
+int NativeReplayScheduler_IsCapturing(void);
 int NativeReplayScheduler_BeginFrame(const struct NativeReplaySchedulerFrameInfo *info);
 int NativeReplayScheduler_ConsumeVSyncPacket(int requestedVBlanks, int *emittedVBlanks);
 int NativeReplayScheduler_ConsumeFrameElapsedTimeMS(int *elapsedTimeMS);

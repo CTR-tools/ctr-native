@@ -725,6 +725,12 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 			char path[CUSTOM_TRACKS_PATH_BYTES];
 			struct NativeTrackScanResult result;
 			int length = snprintf(path, sizeof(path), "%s/tracks", NativeAssets_GetAssetDir());
+			// The summary counts tracks only: having no characters folder is normal.
+			if (NativeCharacterLibrary_RefreshAssets())
+			{
+				CustomCharacter_PrepareLibrary();
+				LOAD_RefreshCharacterIcons();
+			}
 			if (length >= 0 && (size_t)length < sizeof(path) && NativeTrackLibrary_Refresh(path, &result))
 			{
 				char tracks[32], rejected[32];

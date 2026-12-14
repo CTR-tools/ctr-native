@@ -23,6 +23,7 @@ static struct NativeCharacterMetadata s_otherCharacters[TEST_PREVIEW_CHARACTER_C
 static size_t s_characterCount = 1;
 static size_t s_bufferUsed;
 static struct Model s_retailModel;
+static int s_retailLookups;
 static int s_iconPreparations;
 
 void LOAD_FinalizeCharacterIcons(void) { s_iconPreparations++; }
@@ -60,6 +61,7 @@ static void SetModelPaths(struct CustomCharacterSelection *selection, const char
 struct Model *LOAD_GetExtraCharacterModelByName(char *name)
 {
 	(void)name;
+	s_retailLookups++;
 	return &s_retailModel;
 }
 
@@ -92,6 +94,32 @@ void *Platform_ModelArenaAlloc(int size)
 }
 
 void Platform_ResetModelArena(void) { s_arenaUsed = 0; }
+
+// Holds each task back until it is finished, as a slow thread would.
+struct NativeTask
+{
+	void (*function)(void *context);
+	void *context;
+};
+static struct NativeTask s_tasks[64];
+static int s_tasksStarted, s_tasksFinished;
+
+struct NativeTask *NativeTask_Start(void (*function)(void *context), void *context)
+{
+	struct NativeTask *task = &s_tasks[s_tasksStarted++];
+	*task = (struct NativeTask){.function = function, .context = context};
+	return task;
+}
+bool NativeTask_IsDone(const struct NativeTask *task)
+{
+	(void)task;
+	return false;
+}
+void NativeTask_Finish(struct NativeTask *task)
+{
+	task->function(task->context);
+	s_tasksFinished++;
+}
 
 static int s_vramUploads;
 static void LOAD_UploadTexels(int x, int y, int width, int height, const uint16_t *pixels)
@@ -174,9 +202,12 @@ static void TestModelDetails(const char *path)
 	sdata->gGT->numPlyrCurrGame = 1;
 	ResetModels();
 	s_arenaFree = 104;
+	const int lookups = s_retailLookups;
 	LOAD_FinalizeCharacterModels();
+	CTR_TEST_CHECK_EQ(s_retailLookups, lookups, "preparation skips unused retail lookups");
 	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) == &s_retailModel && s_arenaFree == 104,
 	               "a solo human whose high-detail choice is the fallback keeps the retail model");
+	CTR_TEST_CHECK_EQ(s_retailLookups, lookups + 1, "the driver resolves its fallback on demand");
 	sdata->levelLOD = 0;
 	SetModelPaths(selection, path);
 	ResetModels();
@@ -209,7 +240,11 @@ static void TestSharedModelDetail(const char *path)
 	ResetModels();
 	s_arenaFree = 2 * 104;
 	int allocations = s_arenaAllocations;
-	LOAD_FinalizeCharacterModels();
+	LOAD_StartCharacterModelBuilds();
+	CTR_TEST_CHECK(s_arenaAllocations == allocations + 2, "starting the builds reads every driver's model");
+	CTR_TEST_CHECK(!LOAD_CharacterModelBuildsRunning(), "models without rebuilt animations need no task");
+	LOAD_FinishCharacterModelBuilds();
+	LOAD_FinalizeCharacterIcons();
 	CTR_TEST_CHECK(s_arenaAllocations == allocations + 2 && LOAD_GetDriverModel(0, PAPU_PAPU) != LOAD_GetDriverModel(1, PAPU_PAPU),
 	               "the same identity at HI and MED gets distinct prepared models rather than sharing the first detail");
 	CustomCharacter_Select(1, NULL);
@@ -420,6 +455,32 @@ static void TestModelFootprint(void)
 	LOAD_ResetModelFootprints();
 }
 
+static void TestPendingAnimationBuild(void)
+{
+	CTR_TEST_SECTION("pending animation writes finish before model arena reuse");
+	static struct TestAnimDetail retail, custom;
+	static u32 destination[1024];
+	TestAnim_BuildRetail(&retail);
+	TestAnim_BuildCustom(&custom);
+	unsigned char choices[NATIVE_CHARACTER_ANIMATIONS] = {0};
+	choices[NATIVE_CHARACTER_ANIMATION_TURN] = NATIVE_CHARACTER_SOURCE_FALLBACK;
+	struct CharacterAnimationJob *job = &s_animationJobs[s_animationJobCount++];
+	*job = (struct CharacterAnimationJob){
+	    .model = &custom.model, .retail = &retail.model, .choices = choices, .destination = destination};
+	const int finished = s_tasksFinished;
+	job->task = NativeTask_Start(LOAD_RunAnimationJob, job);
+	CTR_TEST_CHECK(LOAD_CharacterModelBuildsRunning() && !job->built, "the worker still owns the destination");
+	LOAD_StartCharacterModelBuilds();
+	CTR_TEST_CHECK(!sdata->customDriverModels[0].attempted, "a pending worker prevents another pass over driver requests");
+	LOAD_FinishCharacterModelBuilds();
+	CTR_TEST_CHECK(!LOAD_CharacterModelBuildsRunning() && job->built && s_tasksFinished == finished + 1,
+	               "the arena contains completed animations before capture");
+	TestAnim_BuildCustom(&custom);
+	LOAD_FinishCharacterModelBuilds();
+	CTR_TEST_CHECK(s_tasksFinished == finished + 1 && custom.header.numAnimations == 0,
+	               "no outgoing worker can modify a replacement model");
+}
+
 static void TestAnimationTransfer(void)
 {
 	CTR_TEST_SECTION("racing animations rebuilt from custom, fallback and off sources");
@@ -562,6 +623,7 @@ int main(void)
 	TestSharedModelDetail(path);
 	TestModelCandidates(path);
 	TestAnimationTransfer();
+	TestPendingAnimationBuild();
 	TestModelFootprint();
 	TestMultiplayerModels(path, &tracker);
 

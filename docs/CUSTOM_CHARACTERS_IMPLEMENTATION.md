@@ -37,9 +37,10 @@ standalone CTR files. Icons contain 44×26 indexed pixels, low nibble first, and
 16 little-endian PS1 palette words. Short voices contain eight bytes of HOWL
 OtherFX metadata followed by SPU ADPCM; voice lines are channel-isolated XA clips.
 
-`NativeCharacterLibrary_RefreshAssets` scans at startup and on entering character
-selection, so random opponents do not require visiting selection first. Entries
-are sorted by name, then identity. `hi` defaults to `hi.ctr`; `med` and `low`
+`NativeCharacterLibrary_RefreshAssets` scans at startup, so random opponents do
+not require visiting selection first, after imports and on **Custom Content >
+Refresh**. Character selection does not rescan: reading every package stalls its
+slide-in. Entries are sorted by name, then identity. `hi` defaults to `hi.ctr`; `med` and `low`
 default to the retail fallback, also written explicitly as `fallback`. A missing
 model file is not a scan error: loading falls back per detail.
 

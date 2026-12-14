@@ -42,6 +42,7 @@ extern int CFC2_S(int reg);
 extern int doCOP2(int op);
 
 // Native RTPS with a full-width input position; preserves the usual GTE FIFOs.
+extern void NativeGte_LoadProjectedTriangle(const s16 *a, const s16 *b, const s16 *c);
 extern void NativeGte_ProjectWide(s32 x, s32 y, s32 z);
 
 /*

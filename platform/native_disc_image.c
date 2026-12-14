@@ -14,6 +14,7 @@
 #define NATIVE_DISC_IMAGE_BIN_PATH          "ctr-u.bin"
 #define NATIVE_DISC_IMAGE_EU_BIN_PATH       "ctr-e.bin"
 #define NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE   2352u
+#define NATIVE_DISC_IMAGE_READ_BLOCK_SECTORS 64u
 #define NATIVE_DISC_IMAGE_FORM1_DATA_OFFSET 24u
 #define NATIVE_DISC_IMAGE_FORM1_DATA_SIZE   2048u
 #define NATIVE_DISC_IMAGE_MODE2_USER_OFFSET 16u
@@ -517,10 +518,9 @@ int NativeDiscImage_ReadDataSectorsOn(enum NativeDiscImageId id, const struct Na
 int NativeDiscImage_ReadRawSectorsOn(enum NativeDiscImageId id, const struct NativeDiscImageFile *file, u32 sector, u32 sectorCount, void *dst)
 {
 	struct NativeDiscImage *image = NativeDiscImage_Get(id);
-	u8 raw[NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE];
 	u8 *out = (u8 *)dst;
 
-	if ((image == NULL) || (file == NULL) || (dst == NULL))
+	if ((image == NULL) || (image->file == NULL) || (file == NULL) || (dst == NULL))
 	{
 		return 0;
 	}
@@ -530,17 +530,56 @@ int NativeDiscImage_ReadRawSectorsOn(enum NativeDiscImageId id, const struct Nat
 	{
 		return 0;
 	}
-
-	for (u32 i = 0; i < sectorCount; i++)
+	if (sectorCount == 0)
 	{
-		if (!NativeDiscImage_ReadRawSector(image, file->lba + sector + i, raw))
+		return 1;
+	}
+	if (sectorCount == 1)
+	{
+		// STR streams request one sector at a time.
+		u8 raw[NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE];
+		if (!NativeDiscImage_ReadRawSector(image, file->lba + sector, raw))
 		{
 			return 0;
 		}
-
-		memcpy(&out[i * NATIVE_DISC_IMAGE_MODE2_USER_SIZE], &raw[NATIVE_DISC_IMAGE_MODE2_USER_OFFSET], NATIVE_DISC_IMAGE_MODE2_USER_SIZE);
+		memcpy(out, &raw[NATIVE_DISC_IMAGE_MODE2_USER_OFFSET], NATIVE_DISC_IMAGE_MODE2_USER_SIZE);
+		return 1;
 	}
 
+	// One host read per block: seeking to every sector costs a system call each,
+	// which stalls a frame on the long music tracks.
+	u32 blockSectors = sectorCount < NATIVE_DISC_IMAGE_READ_BLOCK_SECTORS ? sectorCount : NATIVE_DISC_IMAGE_READ_BLOCK_SECTORS;
+	u8 *raw = (u8 *)malloc((size_t)blockSectors * NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE);
+	if (raw == NULL)
+	{
+		return 0;
+	}
+
+	for (u32 done = 0; done < sectorCount; done += blockSectors)
+	{
+		u32 count = sectorCount - done < blockSectors ? sectorCount - done : blockSectors;
+		u64 offset = (u64)(file->lba + sector + done) * NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE;
+		if ((offset > (u64)LONG_MAX) || (fseek(image->file, (long)offset, SEEK_SET) != 0) ||
+		    (fread(raw, NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE, count, image->file) != count))
+		{
+			free(raw);
+			return 0;
+		}
+
+		for (u32 i = 0; i < count; i++)
+		{
+			const u8 *current = &raw[(size_t)i * NATIVE_DISC_IMAGE_RAW_SECTOR_SIZE];
+			if (!NativeDiscImage_CheckRawSectorHeader(current))
+			{
+				free(raw);
+				return 0;
+			}
+			memcpy(&out[(size_t)(done + i) * NATIVE_DISC_IMAGE_MODE2_USER_SIZE], &current[NATIVE_DISC_IMAGE_MODE2_USER_OFFSET],
+			       NATIVE_DISC_IMAGE_MODE2_USER_SIZE);
+		}
+	}
+
+	free(raw);
 	return 1;
 }
 

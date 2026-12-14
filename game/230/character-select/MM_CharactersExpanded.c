@@ -232,6 +232,11 @@ static void MM_CharactersExpanded_SetCursor(int playerIndex, int position)
 	struct MM_CharactersExpandedPlayer *player = &s_expandedPlayers[playerIndex];
 	int *cursor = player->skinsOpen ? &player->skinCursor : &player->cursor;
 	int *firstRow = player->skinsOpen ? &player->skinFirstRow : &player->firstRow;
+	// An explicit engine choice belongs to the whole character family.
+	if (!player->skinsOpen && player->cursor != position)
+	{
+		sdata->selectedEngineClass[playerIndex] = 0;
+	}
 	*cursor = position;
 	*firstRow = CharacterSelectList_ScrollTo(&list, *firstRow, position);
 }
@@ -245,13 +250,11 @@ static void MM_CharactersExpanded_OpenSkins(int playerIndex)
 	struct CharacterSelectList list = MM_CharactersExpanded_List(playerIndex);
 	const int member = CharacterSelectList_NearestSelectable(&list, 0);
 	MM_CharactersExpanded_SetCursor(playerIndex, member >= 0 ? member : 0);
-	sdata->selectedEngineClass[playerIndex] = 0;
 }
 
 static void MM_CharactersExpanded_CloseSkins(int playerIndex)
 {
 	s_expandedPlayers[playerIndex].skinsOpen = false;
-	sdata->selectedEngineClass[playerIndex] = 0;
 }
 
 static void MM_CharactersExpanded_SetMenuLayout(void)
@@ -343,7 +346,6 @@ static void MM_CharactersExpanded_HandleInput(int playerIndex)
 		{
 			OtherFX_Play(0, 1);
 			MM_CharactersExpanded_SetCursor(playerIndex, next);
-			sdata->selectedEngineClass[playerIndex] = 0;
 		}
 	}
 	// A character another player confirmed in the same frame cannot be confirmed too.
@@ -368,7 +370,6 @@ static bool MM_CharactersExpanded_ReleaseCursor(int playerIndex)
 	int nearest = CharacterSelectList_NearestSelectable(&list, cursor);
 	if (nearest < 0) { return false; }
 	MM_CharactersExpanded_SetCursor(playerIndex, nearest);
-	sdata->selectedEngineClass[playerIndex] = 0;
 	return true;
 }
 

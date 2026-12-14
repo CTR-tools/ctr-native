@@ -1393,6 +1393,11 @@ int NativeReplayScheduler_IsPlayback(void)
 	return s_mode == NATIVE_REPLAY_MODE_PLAYBACK;
 }
 
+int NativeReplayScheduler_IsCapturing(void)
+{
+	return s_mode == NATIVE_REPLAY_MODE_RECORD || s_mode == NATIVE_REPLAY_MODE_PLAYBACK;
+}
+
 int NativeReplayScheduler_RequestStart(void)
 {
 	if (s_mode == NATIVE_REPLAY_MODE_RECORD)

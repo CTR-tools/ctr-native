@@ -141,6 +141,12 @@ static void LOAD_PodiumCustomModels(const struct GameTracker *gGT, int variant, 
 	}
 }
 
+// A preview capture is never heard, so it keeps the boot banks too.
+bool LOAD_KeepsSoundBanks(int levelID)
+{
+	return levelID == ADVENTURE_GARAGE || levelID == NAUGHTY_DOG_CRATE || NativeTrackPreview_CaptureDirectory() != NULL;
+}
+
 int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *bigfile)
 {
 	int levelID;
@@ -155,9 +161,8 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 	levelID = gGT->levelID;
 
-	// Used in stage 0, 4, 5, 6. A preview capture is never heard, so it keeps the boot banks too.
-	b32 boolPlayMusicDuringLoading =
-	    (levelID == ADVENTURE_GARAGE) || (levelID == NAUGHTY_DOG_CRATE) || NativeTrackPreview_CaptureDirectory() != NULL;
+	// Used in stage 0, 4, 5, 6.
+	const bool boolPlayMusicDuringLoading = LOAD_KeepsSoundBanks(levelID);
 
 	switch (loadingStage)
 	{
@@ -627,6 +632,18 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 	}
 	case 7:
 	{
+		const bool usesDriverModels = (gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA)) == 0 && (gGT->gameMode2 & CREDITS) == 0;
+		// Custom models are built beside the game, so the loading flag keeps moving.
+		if (usesDriverModels)
+		{
+			LOAD_StartCharacterModelBuilds();
+			if (g_config.loadingScreen != LOADING_SCREEN_FADE && LOAD_CharacterModelBuildsRunning())
+			{
+				return loadingStage;
+			}
+			LOAD_FinishCharacterModelBuilds();
+		}
+
 		// get level pointer
 		struct Level *lev = sdata->ptrLevelFile;
 
@@ -679,9 +696,9 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 		gGT->gameMode1_prevFrame = 1;
 
-		if (((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA)) == 0) && ((gGT->gameMode2 & CREDITS) == 0))
+		if (usesDriverModels)
 		{
-			LOAD_FinalizeCharacterModels();
+			LOAD_FinalizeCharacterIcons();
 			Chaos_LoadCustomCharacterModels(gGT);
 			MainInit_JitPoolsNew(gGT);
 			return loadingStage + 1;

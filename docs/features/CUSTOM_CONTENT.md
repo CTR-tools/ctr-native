@@ -18,8 +18,8 @@ Open **Options > Custom Content**:
   **Adventure TOML**, a [shared Adventure](CUSTOM_ADVENTURES.md#share).
 - **Manage > Tracks** and **Manage > Characters** list the installed content,
   where you can turn it on or off, edit it or delete it.
-- **Refresh** rescans the track library. Characters are rescanned at startup and
-  whenever character selection opens.
+- **Refresh** rescans the track and character libraries. Use it, or restart the
+  game, after adding or changing content folders by hand.
 
 ## Import from an Xdelta patch
 

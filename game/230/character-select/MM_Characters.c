@@ -783,9 +783,10 @@ void MM_Characters_PreventOverlap(void)
 static void MM_Characters_Open(void)
 {
 	s16 playerIndex;
-	NativeCharacterLibrary_RefreshAssets();
+	// The library is scanned at startup and after content changes: rereading it
+	// here would stall the menu's slide-in.
 	MM_ACTIVE_CHARACTER_SELECT_META = NULL;
-	LOAD_RefreshCharacterIcons();
+	LOAD_PrepareCharacterIcons();
 	MM_Characters_PrepareCustomEntries();
 	MM_CharactersExpanded_Prepare();
 

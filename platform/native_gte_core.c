@@ -307,7 +307,7 @@ internal int Lm_H(s64 value, int sf)
 // Screen saturation does not: SXY still clamps for the game, but the precise
 // vertex keeps its real position and depth.
 #define NATIVE_PGXP_SCREEN_GUARD 16384.0
-internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm)
+CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm)
 {
 	const double irScale = m_sf ? (1.0 / 4096.0) : 1.0;
 	const double irMin = lm ? 0.0 : -32768.0;
@@ -352,7 +352,7 @@ internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32
 	NativePgxp_GteProject((float)screenX, (float)screenY, w, (u32)C2_SXY2);
 }
 
-internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm)
+CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm)
 {
 	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
 	const s64 viewY = (s64)C2_TRY * 4096 + (s64)C2_R21 * vx + (s64)C2_R22 * vy + (s64)C2_R23 * vz;

@@ -672,6 +672,16 @@ void Platform_RequestUnpacedVBlanks(void)
 	s_unpacedVBlanks = true;
 }
 
+uint32_t Platform_GetTicksMS(void)
+{
+	return (uint32_t)SDL_GetTicks();
+}
+
+void Platform_RebaseVBlanks(void)
+{
+	s_nextVBlankCounter = 0;
+}
+
 internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
 {
 	return (freq * microseconds) / 1000000;

@@ -52,6 +52,45 @@ static void TestDisc_Create(const char *dir, const char *name, u32 fileLba, u8 m
 	fclose(file);
 }
 
+// A range longer than one host read block, with a different byte in every sector.
+static void TestDisc_RawRange(const char *dir)
+{
+	enum { FIRST = 3, COUNT = 150, TOTAL = FIRST + COUNT, USER_BYTES = 2336, FILE_LBA = 18 };
+	static u8 sectors[COUNT * USER_BYTES];
+	char path[1024];
+	snprintf(path, sizeof(path), "%sctr-u.bin", dir);
+	FILE *file = fopen(path, "r+b");
+	if (file == NULL)
+	{
+		CtrTest_Bail("could not extend test image");
+	}
+	for (int i = 0; i < TOTAL; i++)
+	{
+		u8 data[2048];
+		memset(data, i, sizeof(data));
+		TestDisc_Sector(file, FILE_LBA + i, data);
+	}
+	fclose(file);
+
+	CTR_TEST_CHECK(NativeDiscImage_Init(dir), "extended image initializes");
+	struct NativeDiscImageFile range = {.lba = FILE_LBA, .size = TOTAL * 2048};
+	CTR_TEST_CHECK(NativeDiscImage_ReadRawSectorsOn(NATIVE_DISC_IMAGE_BASE, &range, FIRST, COUNT, sectors), "a long raw range is read");
+	bool ordered = true;
+	for (int i = 0; i < COUNT; i++)
+	{
+		// The user data follows the eight subheader bytes of a raw read.
+		ordered = ordered && sectors[i * USER_BYTES + 8] == (u8)(FIRST + i) && sectors[i * USER_BYTES + 8 + 2047] == (u8)(FIRST + i);
+	}
+	CTR_TEST_CHECK(ordered, "every sector of the range lands at its own offset");
+	u8 single[USER_BYTES];
+	CTR_TEST_CHECK(NativeDiscImage_ReadRawSectors(&range, TOTAL - 1, 1, single) &&
+	               memcmp(single, &sectors[(COUNT - 1) * USER_BYTES], USER_BYTES) == 0,
+	               "a single STR sector matches the complete block payload including its subheader");
+	CTR_TEST_CHECK(!NativeDiscImage_ReadRawSectors(&range, TOTAL, 1, single), "a single sector past the end is rejected");
+	CTR_TEST_CHECK(!NativeDiscImage_ReadRawSectorsOn(NATIVE_DISC_IMAGE_BASE, &range, FIRST, TOTAL, sectors), "a range past the file is rejected");
+	NativeDiscImage_Init(NULL);
+}
+
 int main(void)
 {
 	char dir[768];
@@ -75,6 +114,7 @@ int main(void)
 	CTR_TEST_CHECK(NativeDiscImage_Init(dir), "base image initializes without the optional European image");
 	CTR_TEST_CHECK(!NativeDiscImage_FindFileOn(NATIVE_DISC_IMAGE_EUROPE, "FILE.BIN", &europe), "missing European image is unavailable");
 	NativeDiscImage_Init(NULL);
+	TestDisc_RawRange(dir);
 	CtrTestScratch_Remove("test-disc-images", "ctr-u.bin");
 	return CtrTest_Summary();
 }

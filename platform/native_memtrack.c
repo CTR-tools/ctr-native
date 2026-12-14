@@ -28,7 +28,7 @@ static struct
 {
 	u32 frame[NATIVE_MEMTRACK_SLOT_COUNT];
 	u32 peaks[NATIVE_MEMTRACK_SLOT_COUNT];
-} s_slots;
+} s_memTrackSlots;
 
 static struct
 {
@@ -55,7 +55,7 @@ static u32 NativeMemTrack_Sum(const u32 *values, u32 count)
 // lets the others count towards the next report.
 static u32 NativeMemTrack_TotalPeak(void)
 {
-	return NativeMemTrack_Sum(s_peaks, NATIVE_MEMTRACK_BUFFER_COUNT) + NativeMemTrack_Sum(s_slots.peaks, NATIVE_MEMTRACK_SLOT_COUNT) +
+	return NativeMemTrack_Sum(s_peaks, NATIVE_MEMTRACK_BUFFER_COUNT) + NativeMemTrack_Sum(s_memTrackSlots.peaks, NATIVE_MEMTRACK_SLOT_COUNT) +
 	       NativeMemTrack_Sum(s_rejects.peaks, NATIVE_MEMTRACK_LEAF_REJECT_COUNT);
 }
 
@@ -89,9 +89,9 @@ static void NativeMemTrack_Report(void)
 	                      s_peaks[NATIVE_MEMTRACK_CLIP_RECORDS], s_capacities[NATIVE_MEMTRACK_CLIP_RECORDS]);
 
 	NativeMemTrack_Append(report, sizeof(report), &used, "slots   4x4 %u  subdiv %u  4x2 %u  4x1 %u  water %u  fulldyn %u\n",
-	                      s_slots.peaks[RENDER_LIST_SLOT_4X4], s_slots.peaks[RENDER_LIST_SLOT_DYNAMIC_SUBDIV],
-	                      s_slots.peaks[RENDER_LIST_SLOT_4X2], s_slots.peaks[RENDER_LIST_SLOT_4X1], s_slots.peaks[RENDER_LIST_SLOT_WATER],
-	                      s_slots.peaks[RENDER_LIST_SLOT_FULL_DYNAMIC]);
+	                      s_memTrackSlots.peaks[RENDER_LIST_SLOT_4X4], s_memTrackSlots.peaks[RENDER_LIST_SLOT_DYNAMIC_SUBDIV],
+	                      s_memTrackSlots.peaks[RENDER_LIST_SLOT_4X2], s_memTrackSlots.peaks[RENDER_LIST_SLOT_4X1], s_memTrackSlots.peaks[RENDER_LIST_SLOT_WATER],
+	                      s_memTrackSlots.peaks[RENDER_LIST_SLOT_FULL_DYNAMIC]);
 
 	NativeMemTrack_Append(report, sizeof(report), &used, "dropped box %u  frustum %u  vis %u  stack %u\n",
 	                      s_rejects.peaks[NATIVE_MEMTRACK_LEAF_REJECTED_BOX], s_rejects.peaks[NATIVE_MEMTRACK_LEAF_REJECTED_FRUSTUM],
@@ -189,7 +189,7 @@ void NativeMemTrack_CountLeafSlot(int renderListSlot)
 		return;
 	}
 
-	s_slots.frame[renderListSlot]++;
+	s_memTrackSlots.frame[renderListSlot]++;
 }
 
 void NativeMemTrack_CountLeafReject(enum NativeMemTrackLeafReject reject)
@@ -213,7 +213,7 @@ void NativeMemTrack_SampleArenas(struct GameTracker *gGT)
 	NativeMemTrack_Observe((gGT->swapchainIndex == 0) ? NATIVE_MEMTRACK_OT_MEM_0 : NATIVE_MEMTRACK_OT_MEM_1,
 	                       (u32)((u8 *)db->otMem.cursor - (u8 *)db->otMem.start), db->otMem.capacityBytes);
 
-	NativeMemTrack_FoldTallies(s_slots.frame, s_slots.peaks, NATIVE_MEMTRACK_SLOT_COUNT);
+	NativeMemTrack_FoldTallies(s_memTrackSlots.frame, s_memTrackSlots.peaks, NATIVE_MEMTRACK_SLOT_COUNT);
 	NativeMemTrack_FoldTallies(s_rejects.frame, s_rejects.peaks, NATIVE_MEMTRACK_LEAF_REJECT_COUNT);
 
 	NativeMemTrack_ReportIfStepped();
@@ -223,7 +223,7 @@ void NativeMemTrack_ResetPeaks(void)
 {
 	memset(s_peaks, 0, sizeof(s_peaks));
 	memset(s_capacities, 0, sizeof(s_capacities));
-	memset(&s_slots, 0, sizeof(s_slots));
+	memset(&s_memTrackSlots, 0, sizeof(s_memTrackSlots));
 	memset(&s_rejects, 0, sizeof(s_rejects));
 	s_reportedTotal = 0;
 	s_reportedOnce = 0;

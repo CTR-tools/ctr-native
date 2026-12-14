@@ -118,16 +118,17 @@ typedef struct
 	struct NativeGpuViewStyle style;
 	bool clearBeforeDraw;
 
-	u16 startVertex;
-	u16 numVerts;
+	int startVertex;
+	int numVerts;
 
 	const char *debugText;
 } GPUDrawSplit;
 
-#define MAX_DRAW_SPLITS 4096
+// Large enough that a heavy frame stays in one batch: a second vertex upload in
+// the same frame stalls on the draws of the first.
+#define MAX_DRAW_SPLITS 16384
 // The longest supported line packet emits three quads after one AddSplit.
 #define NATIVE_GPU_MAX_VERTICES_PER_PRIMITIVE 18
-#define NATIVE_GPU_SPLIT_VERTEX_LIMIT 65535
 
 typedef struct
 {
@@ -969,10 +970,8 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, 
 		s_gpu.framebufferFeedbackRunActive = false;
 	}
 
-	// Split vertex offsets and lengths are u16 even though the vertex buffer is
-	// larger. Finish the batch before either field or the buffer can overflow.
-	if (s_gpu.vertexIndex > NATIVE_GPU_SPLIT_VERTEX_LIMIT - NATIVE_GPU_MAX_VERTICES_PER_PRIMITIVE ||
-	    s_gpu.vertexIndex > (int)MAX_VERTEX_BUFFER_SIZE - NATIVE_GPU_MAX_VERTICES_PER_PRIMITIVE)
+	// Finish the batch before the vertex buffer can overflow.
+	if (s_gpu.vertexIndex > (int)MAX_VERTEX_BUFFER_SIZE - NATIVE_GPU_MAX_VERTICES_PER_PRIMITIVE)
 	{
 		NativeGpu_FlushFullBatch();
 	}

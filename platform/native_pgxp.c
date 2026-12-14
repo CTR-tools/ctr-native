@@ -355,7 +355,7 @@ void NativePgxp_InvalidateTransform(int reg)
 	}
 }
 
-int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result)
+CTR_SSE_MATH int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result)
 {
 	if ((mx >= 3) || (cv >= 3) || !s_pgxpRotationValid[mx] || !s_pgxpTranslationValid[cv])
 	{
@@ -374,7 +374,7 @@ int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *res
 	return 1;
 }
 
-void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result)
+CTR_SSE_MATH void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result)
 {
 	for (int row = 0; row < 3; row++)
 	{
@@ -648,6 +648,31 @@ void NativePgxp_GteLoadSXY(int reg, const void *src, u32 value)
 	{
 		fifoReg->vertex = *vertex;
 		fifoReg->valid = 1;
+	}
+}
+
+void NativePgxp_LoadTriangle(const void *a, const void *b, const void *c, u32 sxy0, u32 sxy1, u32 sxy2)
+{
+	const NativePgxpVertex *vertices[3] = {
+		NativePgxp_FindShadow(a, sxy0), NativePgxp_FindShadow(b, sxy1), NativePgxp_FindShadow(c, sxy2)
+	};
+
+	// A missing binding can recover from earlier writes, even when two
+	// different precise vertices share one packed SXY. Preserve MTC2 order
+	// on partial hits, then apply the address bindings.
+	if (!vertices[0] || !vertices[1] || !vertices[2])
+	{
+		NativePgxp_GteWriteSXY(12, sxy0);
+		NativePgxp_GteWriteSXY(13, sxy1);
+		NativePgxp_GteWriteSXY(14, sxy2);
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		if (vertices[i])
+		{
+			s_pgxpFifo[i].vertex = *vertices[i];
+			s_pgxpFifo[i].valid = 1;
+		}
 	}
 }
 

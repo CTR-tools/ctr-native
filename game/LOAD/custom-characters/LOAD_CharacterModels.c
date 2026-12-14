@@ -5,6 +5,10 @@
 #include <platform/native_external_file.h>
 #include <platform/native_log.h>
 #include <platform/native_memory.h>
+#include <platform/native_task.h>
+#if defined(CTR_INTERNAL)
+#include <platform/native_replay_scheduler.h>
+#endif
 #include <game/custom-characters/character_policy.h>
 #include <game/LOAD/LOAD_CharacterDetail.h>
 #include "LOAD_CharacterAnimations.c"
@@ -39,8 +43,41 @@ static void LOAD_ReleaseCharacterPreview(struct LOAD_CharacterPreview *preview)
 	memset(preview, 0, sizeof(*preview));
 }
 
+// The rebuild of one model's animations. It touches only its own memory, so it can
+// run beside the game.
+struct CharacterAnimationJob
+{
+	struct Model *model;
+	struct Model *retail;
+	void *retailFile;
+	const unsigned char *choices;
+	void *destination;
+	struct NativeTask *task;
+	bool built;
+};
+
+static struct CharacterAnimationJob s_animationJobs[len(((struct sData *)0)->customDriverModels)];
+static int s_animationJobCount;
+static bool s_deferAnimations;
+
+static void LOAD_RunAnimationJob(void *context)
+{
+	struct CharacterAnimationJob *job = context;
+	job->built = LOAD_BuildCharacterAnimations(job->model, job->retail, job->choices, job->destination);
+}
+
+static void LOAD_CompleteAnimationJob(const struct CharacterAnimationJob *job)
+{
+	if (!job->built)
+	{
+		Platform_LogWarn("[Custom Characters] Cannot build the animations of %.16s; keeping its own\n", job->model->name);
+	}
+	free(job->retailFile);
+}
+
 void LOAD_ResetCharacterModelCache(void)
 {
+	LOAD_FinishCharacterModelBuilds();
 	NativeCharacterTextures_Reset();
 	memset(sdata->customDriverModels, 0, sizeof(sdata->customDriverModels));
 	LOAD_ResetModelFootprints();
@@ -161,20 +198,29 @@ static void *LOAD_AnimateCharacterModel(struct Model *model, int baseID, int det
                                         bool host)
 {
 	if (model == NULL || choices == NULL) { return NULL; }
-	struct Model *retail = NULL;
-	void *retailFile = LOAD_CharacterAnimationsUseFallback(choices) ? LOAD_ReadRetailCharacterModel(baseID, detail, &retail) : NULL;
-	int bytes = LOAD_CharacterAnimationBytes(model, retail, choices);
-	void *destination = NULL;
+	struct CharacterAnimationJob job = {.model = model, .choices = choices};
+	job.retailFile = LOAD_CharacterAnimationsUseFallback(choices) ? LOAD_ReadRetailCharacterModel(baseID, detail, &job.retail) : NULL;
+	int bytes = LOAD_CharacterAnimationBytes(model, job.retail, choices);
 	if (bytes > 0)
 	{
-		destination = host ? malloc((size_t)bytes) : Platform_ModelArenaAlloc(bytes);
-		if (destination == NULL || !LOAD_BuildCharacterAnimations(model, retail, choices, destination))
-		{
-			Platform_LogWarn("[Custom Characters] Cannot build the animations of %.16s; keeping its own\n", model->name);
-		}
+		job.destination = host ? malloc((size_t)bytes) : Platform_ModelArenaAlloc(bytes);
 	}
-	free(retailFile);
-	return host ? destination : NULL;
+	if (job.destination == NULL)
+	{
+		job.built = bytes <= 0;
+		LOAD_CompleteAnimationJob(&job);
+		return NULL;
+	}
+	if (s_deferAnimations && !host && s_animationJobCount < (int)len(s_animationJobs))
+	{
+		struct CharacterAnimationJob *deferred = &s_animationJobs[s_animationJobCount++];
+		*deferred = job;
+		deferred->task = NativeTask_Start(LOAD_RunAnimationJob, deferred);
+		return NULL;
+	}
+	LOAD_RunAnimationJob(&job);
+	LOAD_CompleteAnimationJob(&job);
+	return host ? job.destination : NULL;
 }
 
 // Podium models share the driver arena, so the podium's retail files keep all of their pack.
@@ -293,13 +339,6 @@ static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterMode
 	return cached != NULL && strcmp(cached->identity, request->identity) == 0 ? cached->model : NULL;
 }
 
-static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelRequest *request, bool load)
-{
-	if (request->baseID < 0 || request->baseID >= GAME_CHARACTER_COUNT) { return NULL; }
-	struct Model *model = LOAD_ResolveCustomCharacterModel(request, load);
-	return model != NULL ? model : LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[request->baseID].name_Debug);
-}
-
 static struct CharacterModelRequest LOAD_SelectionModelRequest(const struct CustomCharacterSelection *selection, int detail)
 {
 	return (struct CharacterModelRequest){
@@ -319,9 +358,11 @@ static struct CharacterModelRequest LOAD_DriverModelRequest(int driverID, int ba
 
 struct Model *LOAD_GetDriverModel(int driverID, int baseID)
 {
+	if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { return NULL; }
 	struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, baseID);
 	// Spawning only resolves prepared assets; it never allocates.
-	return LOAD_ResolveCharacterModel(&request, false);
+	struct Model *model = LOAD_ResolveCustomCharacterModel(&request, false);
+	return model != NULL ? model : LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[baseID].name_Debug);
 }
 
 // One read attempt per cached identity; a failure is remembered as a NULL model.
@@ -439,13 +480,51 @@ struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection
 	return LOAD_ResolveCustomCharacterModel(&request, false);
 }
 
-void LOAD_FinalizeCharacterModels(void)
+static void LOAD_PrepareDriverModels(void)
 {
-	struct GameTracker *gGT = sdata->gGT;
-	if ((gGT->gameMode1 & MAIN_MENU) == 0) { LOAD_FinalizeCharacterIcons(); }
+	if ((sdata->gGT->gameMode1 & MAIN_MENU) != 0) { return; }
 	for (int driverID = 0; driverID < (int)len(sdata->customCharacters); driverID++)
 	{
-		struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, data.characterIDs[driverID]);
-		LOAD_ResolveCharacterModel(&request, true);
+		const int baseID = data.characterIDs[driverID];
+		if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { continue; }
+		struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, baseID);
+		LOAD_ResolveCustomCharacterModel(&request, true);
 	}
+}
+
+void LOAD_StartCharacterModelBuilds(void)
+{
+	if (s_animationJobCount != 0) { return; }
+	s_deferAnimations = true;
+#if defined(CTR_INTERNAL)
+	// Replays count loading frames, which must not depend on the host's speed.
+	s_deferAnimations = !NativeReplayScheduler_IsCapturing();
+#endif
+	LOAD_PrepareDriverModels();
+	s_deferAnimations = false;
+}
+
+bool LOAD_CharacterModelBuildsRunning(void)
+{
+	for (int index = 0; index < s_animationJobCount; index++)
+	{
+		if (!NativeTask_IsDone(s_animationJobs[index].task)) { return true; }
+	}
+	return false;
+}
+
+void LOAD_FinishCharacterModelBuilds(void)
+{
+	for (int index = 0; index < s_animationJobCount; index++)
+	{
+		NativeTask_Finish(s_animationJobs[index].task);
+		LOAD_CompleteAnimationJob(&s_animationJobs[index]);
+	}
+	s_animationJobCount = 0;
+}
+
+void LOAD_FinalizeCharacterModels(void)
+{
+	LOAD_FinalizeCharacterIcons();
+	LOAD_PrepareDriverModels();
 }
