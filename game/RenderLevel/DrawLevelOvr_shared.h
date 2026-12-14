@@ -44,4 +44,25 @@ int DrawLevelOvr1P_DrawSplitGroundListABspList(struct VisMemBspListNode *slot, s
 int Ovr226_800a2904_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
                                                             struct PrimMem *primMem, u32 defaultHandlerAddress);
 
+struct DrawLevelOvrSplitConfig
+{
+	const struct DrawLevelOvrSplitRDATA *rdata;
+	u32 bucketSetupBase;
+	u32 waterBspListPrimReserveBias;
+	u32 splitGroundListBPrimReserveBias;
+	u32 terminalPrimReserveBias;
+	u32 waterBspListHandler;
+	u32 waterRenderedHandler;
+	u32 waterRenderedDefaultWrapper;
+	u32 splitGroundListAHandler;
+	u32 splitGroundRenderedAHandler;
+	u32 splitGroundListBHandler;
+	u32 splitGroundRenderedBHandler;
+	u32 wideDynamicHandler;
+	u32 quad4x4RenderedHandler;
+};
+
+void DrawLevelOvrSplit_Run(const struct DrawLevelOvrSplitConfig *cfg, int playerCount, void *LevRenderList, struct PushBuffer *pb, struct BSP *bspList,
+                           struct PrimMem *primMem, const int *const *visFaceLists, const struct TextureLayout *waterEnvMap);
+
 #endif
