@@ -8,9 +8,7 @@ struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape");
 
 // NOTE(aalhendi): GhostReplay.c and GhostTape.c shared one retail translation
 // unit, so GhostReplay accesses these three GhostTape globals via $gp.
-extern s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".sbss");
 extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".sbss");
-extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".sbss");
 
 internal inline s32 Ghost_LerpRot12(s32 curr, s32 next, s32 t)
 {

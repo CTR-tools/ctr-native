@@ -95,7 +95,7 @@ struct Driver;
 
 extern s16 *arcade_difficultyParams;
 extern s16 *cup_difficultyParams;
-extern char driver_pathIndexIDs[8] CTR_PSX_MATCH_SECTION(".data");
+extern char driver_pathIndexIDs[8];
 extern s32 AI_AccelFrameCount;
 extern s32 AI_AccelFrameSteps;
 extern s32 AI_VelY_WhenBlasted_0x3000;

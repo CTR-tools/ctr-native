@@ -11,7 +11,7 @@ char s_screen[8] = "screen";
 char s_garage[8] = "garage";
 char s_hub[4] = "hub";
 char s_credit[8] = "credit";
-struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".sdata.modelMaskHints3D") = NULL;
+struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".sbss.modelMaskHints3D");
 // NOTE(aalhendi): Sibling LOAD units address load_inProgress via $gp in retail.
 extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");
 

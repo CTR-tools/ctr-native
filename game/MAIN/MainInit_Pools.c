@@ -1,6 +1,6 @@
 #include <common.h>
 
-void *PtrClipBuffer[4] CTR_PSX_MATCH_SECTION(".data.PtrClipBuffer") = {0};
+void *PtrClipBuffer[4];
 
 char s_ThreadPool[0xC] = "ThreadPool";
 char s_InstancePool[0x10] = "InstancePool";

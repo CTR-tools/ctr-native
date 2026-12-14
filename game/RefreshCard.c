@@ -29,8 +29,8 @@ struct RectMenu menuSaveGame = {
 char memcardBytes[0x1680];
 char memcardIcon_HeaderGHOST[0x40];
 struct MemcardState g_memcardState;
-void *ptrToMemcardBuffer1 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer1") = &memcardBytes[0];
-void *ptrToMemcardBuffer2 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer2") = &memcardBytes[0];
+void *ptrToMemcardBuffer1 = &memcardBytes[0];
+void *ptrToMemcardBuffer2 = &memcardBytes[0];
 s16 mcStart = 2;
 s16 mcScreenText = 5;
 s16 LoadSave_SpinRateY[4] CTR_PSX_MATCH_SECTION(".data.LoadSave_SpinRateY") = {64, -47, 51, 0};

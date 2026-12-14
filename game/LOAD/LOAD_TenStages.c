@@ -14,13 +14,13 @@ char s_lightredon[0x1c] = "lightredon";
 char s_lightgreenoff[0x20] = "lightgreenoff";
 char s_lightgreenon[0x20] = "lightgreenon";
 s32 ptrMPK;
-void *PatchMem_Ptr CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Ptr") = NULL;
+void *PatchMem_Ptr;
 s32 PatchMem_Size;
 s32 g_loadBookmarkID;
 s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata.load_inProgress") = 0;
 s16 g_loadLevelLOD;
 s16 g_loadLevelID;
-void *ptrHubAlloc CTR_PSX_MATCH_SECTION(".sbss.ptrHubAlloc") = NULL;
+void *ptrHubAlloc;
 s32 boolFirstBoot = 1;
 
 #ifdef CTR_NATIVE

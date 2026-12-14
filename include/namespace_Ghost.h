@@ -196,10 +196,10 @@ struct GhostRecording
 // PSX; the owning ghost and memcard translation units override to .sbss.
 extern b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".bss");
 extern b16 boolGhostTooBigToSave CTR_PSX_MATCH_SECTION(".bss");
-extern s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".bss");
+extern s16 ghostOverflowTextTimer;
 extern struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss");
 extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".bss");
-extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".bss");
+extern b16 boolCanSaveGhost;
 extern b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".bss");
 extern struct GhostRecording GhostRecording;
 extern char s_ghost[8];

@@ -9,15 +9,13 @@ s32 boolDebugDispEnv CTR_PSX_MATCH_SECTION(".data.boolDebugDispEnv") = 0;
 s32 boolPlayVideoSTR;
 s16 AkuHint_RequestedHint = -1;
 s16 AkuHint_boolInterruptWarppad;
-s16 errorMessagePosIndex CTR_PSX_MATCH_SECTION(".sbss.errorMessagePosIndex");
+s16 errorMessagePosIndex;
 DISPENV blank_debug_DispEnv;
 // NOTE(aalhendi): MainFrame_RenderFrame shared the retail MAIN TU, so these scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
-extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss");
-extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 #include <platform/native_perf.h>

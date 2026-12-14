@@ -1,14 +1,13 @@
 #include <common.h>
 
-s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss.AkuAkuHintState");
+s16 AkuAkuHintState;
 RECT videoSTR_src_vramRect CTR_PSX_MATCH_SECTION(".sdata") = {0};
-s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss.videoSTR_dst_vramX");
-s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss.videoSTR_dst_vramY");
+s16 videoSTR_dst_vramX;
+s16 videoSTR_dst_vramY;
 // NOTE(aalhendi): MainFrame_Services shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
-extern s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss");
 
 void MainFrame_TogglePauseAudio(b32 bool_pause)
 {

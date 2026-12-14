@@ -3,9 +3,9 @@
 char s_ghost1[8] = "ghost1";
 char s_ghost0[8] = "ghost0";
 b16 boolGhostTooBigToSave CTR_PSX_MATCH_SECTION(".sbss.boolGhostTooBigToSave");
-s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".sbss.ghostOverflowTextTimer");
+s16 ghostOverflowTextTimer;
 struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".sbss.ptrGhostTapePlaying");
-b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".sbss.boolCanSaveGhost");
+b16 boolCanSaveGhost;
 struct GhostRecording GhostRecording;
 
 void GhostTape_Start(void)

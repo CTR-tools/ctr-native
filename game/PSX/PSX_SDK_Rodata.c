@@ -145,19 +145,19 @@ struct PsxSdkRodataCdBiosTail
 	char cdBiosId[56];
 };
 
-const struct PsxSdkRodataCdNone psxSdkRodataCdNone CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_none") = {
+const struct PsxSdkRodataCdNone psxSdkRodataCdNone = {
     "none",
 };
 
-const struct PsxSdkRodataCdInitPad psxSdkRodataCdInitPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_init_pad") = {
+const struct PsxSdkRodataCdInitPad psxSdkRodataCdInitPad = {
     {0},
 };
 
-const struct PsxSdkRodataCdSearchPrePad psxSdkRodataCdSearchPrePad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_search_pre_pad") = {
+const struct PsxSdkRodataCdSearchPrePad psxSdkRodataCdSearchPrePad = {
     {0},
 };
 
-const struct PsxSdkRodataCdGpuMid psxSdkRodataCdGpuMid CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_gpu_mid") = {
+const struct PsxSdkRodataCdGpuMid psxSdkRodataCdGpuMid = {
     {0},
     "CD_newmedia: Read error in cd_read(PVD)\n",
     "CD001",
@@ -175,69 +175,69 @@ const struct PsxSdkRodataCdGpuMid psxSdkRodataCdGpuMid CTR_PSX_MATCH_SECTION(".r
     "$Id: sys.c,v 1.140 1998/01/12 07:52:27 noda Exp yos $",
 };
 
-const struct PsxSdkRodataGpuSetQue psxSdkRodataGpuSetQue CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_set_que") = {
+const struct PsxSdkRodataGpuSetQue psxSdkRodataGpuSetQue = {
     {0},
     "SetGrapQue(%d)...\n",
 };
 
-const struct PsxSdkRodataGpuSyncTailPad psxSdkRodataGpuSyncTailPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_sync_tail_pad") = {
+const struct PsxSdkRodataGpuSyncTailPad psxSdkRodataGpuSyncTailPad = {
     {0},
 };
 
-const struct PsxSdkRodataGpuClearImage psxSdkRodataGpuClearImage CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_clear_image") = {
+const struct PsxSdkRodataGpuClearImage psxSdkRodataGpuClearImage = {
     "ClearImage",
     "ClearImage2",
 };
 
-const struct PsxSdkRodataGpuClearOTag psxSdkRodataGpuClearOTag CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_clear_otag") = {
+const struct PsxSdkRodataGpuClearOTag psxSdkRodataGpuClearOTag = {
     {0},
     "ClearOTag(%08x,%d)...\n",
 };
 
-const struct PsxSdkRodataGpuDrawOTagEnv psxSdkRodataGpuDrawOTagEnv CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_draw_otag_env") = {
+const struct PsxSdkRodataGpuDrawOTagEnv psxSdkRodataGpuDrawOTagEnv = {
     {0},
     "DrawOTagEnv(%08x,&08x)...\n",
 };
 
-const struct PsxSdkRodataGpuTimeoutPrePad psxSdkRodataGpuTimeoutPrePad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_timeout_pre_pad") = {
+const struct PsxSdkRodataGpuTimeoutPrePad psxSdkRodataGpuTimeoutPrePad = {
     {0},
 };
 
-const struct PsxSdkRodataGpuLoadImage2 psxSdkRodataGpuLoadImage2 CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_load_image2") = {
+const struct PsxSdkRodataGpuLoadImage2 psxSdkRodataGpuLoadImage2 = {
     {0},
     "LoadImage2",
 };
 
-const struct PsxSdkRodataCdReadPrePad psxSdkRodataCdReadPrePad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_read_pre_pad") = {
+const struct PsxSdkRodataCdReadPrePad psxSdkRodataCdReadPrePad = {
     {0},
 };
 
-const struct PsxSdkRodataIntrId psxSdkRodataIntrId CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_intr_id") = {
+const struct PsxSdkRodataIntrId psxSdkRodataIntrId = {
     {0},
     "$Id: intr.c,v 1.75 1997/02/07 09:00:36 makoto Exp $",
 };
 
-const struct PsxSdkRodataIntrPad psxSdkRodataIntrPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_intr_pad") = {
+const struct PsxSdkRodataIntrPad psxSdkRodataIntrPad = {
     {0},
 };
 
-const struct PsxSdkRodataCdErr psxSdkRodataCdErr CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_err") = {
+const struct PsxSdkRodataCdErr psxSdkRodataCdErr = {
     "Command Error: ",
     "CD001",
 };
 
-const struct PsxSdkRodataMdecPad psxSdkRodataMdecPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_mdec_pad") = {
+const struct PsxSdkRodataMdecPad psxSdkRodataMdecPad = {
     {0},
 };
 
-const struct PsxSdkRodataCdTables psxSdkRodataCdTables CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_tables") = {
+const struct PsxSdkRodataCdTables psxSdkRodataCdTables = {
     {0},         "CdlReadS", "CdlSeekP",  "CdlSeekL", "CdlGetTD",    "CdlGetTN",   "CdlGetlocP", "CdlGetlocL",  "?",          "CdlSetmode", "CdlSetfilter",
     "CdlDemute", "CdlMute",  "CdlReset",  "CdlPause", "CdlStop",     "CdlStandby", "CdlReadN",   "CdlBackward", "CdlForward", "CdlPlay",    "CdlSetloc",
     "CdlNop",    "CdlSync",  "DiskError", "DataEnd",  "Acknowledge", "Complete",   "DataReady",  "NoIntr",
 };
 
-const struct PsxSdkRodataCdBiosTail psxSdkRodataCdBiosTail CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_bios_tail") = {
+const struct PsxSdkRodataCdBiosTail psxSdkRodataCdBiosTail = {
     "$Id: bios.c,v 1.86 1997/03/28 07:42:42 makoto Exp yos $",
 };
 
-const u8 psxSdkRodataTailPad[5] CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_tail_pad") = {0};
+const u8 psxSdkRodataTailPad[5] = {0};

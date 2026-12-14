@@ -188,7 +188,6 @@ extern u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata");
 extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata");
 extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
 extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
-extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 
 // NOTE(aalhendi): The resident build binds this table to its linked symbol;

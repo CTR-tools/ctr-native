@@ -1,7 +1,7 @@
 #include <common.h>
 
 s32 vsyncTillFlip;
-void *MainDrawCb_DrawSyncPtr CTR_PSX_MATCH_SECTION(".sdata.MainDrawCb_DrawSyncPtr") = NULL;
+void *MainDrawCb_DrawSyncPtr;
 // NOTE(aalhendi): Sibling MAIN units address tracker and gamepad pointers via $gp in retail.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");

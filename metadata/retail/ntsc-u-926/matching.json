@@ -420,7 +420,7 @@
       {"source": "game/PSX/PSX_SDK_PressReset.c", "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-ffunction-sections", "-fdata-sections", "-fno-common"], "small_data_limit": 0},
       {"source": "game/PSX/PSX_SDK_PressVlc_psx.s", "small_data_limit": 0},
       {"source": "game/PSX/PSX_SDK_RCnt.c", "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-ffunction-sections", "-fdata-sections", "-fno-common"], "small_data_limit": 0},
-      {"source": "game/PSX/PSX_SDK_Rodata.c", "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"], "small_data_limit": 0, "normalize_directives": false},
+      {"source": "game/PSX/PSX_SDK_Rodata.c", "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-fdata-sections"], "small_data_limit": 0, "normalize_directives": false},
       {"source": "game/PSX/PSX_SDK_Sprintf.c", "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-ffunction-sections", "-fdata-sections", "-fno-common"], "small_data_limit": 0, "assembler": "gnu-as"},
       {"source": "game/PSX/PSX_SDK_SpuAddr_psx.s", "small_data_limit": 0},
       {"source": "game/PSX/PSX_SDK_SpuAdsr_psx.s", "small_data_limit": 0},

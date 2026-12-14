@@ -2,7 +2,7 @@
 
 s32 howlChainState;
 CdlFILE *howlChain_cdlFile;
-void *howlChain_ptrDest CTR_PSX_MATCH_SECTION(".sbss.howlChain_ptrDest") = NULL;
+void *howlChain_ptrDest;
 s32 howlChain_firstSector;
 s32 howlChain_numSector;
 
