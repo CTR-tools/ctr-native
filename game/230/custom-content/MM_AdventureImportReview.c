@@ -99,21 +99,6 @@ bool MM_ContentImport_GetAdventureReview(struct AdventureImportReviewView *view)
 	return true;
 }
 
-static void AdventureImportReview_PollText(void)
-{
-	const enum NativeTextEditResult result = NativeTextEdit_Result();
-	if (result == NATIVE_TEXT_EDIT_ACTIVE)
-	{
-		return;
-	}
-	if (result == NATIVE_TEXT_EDIT_ACCEPTED)
-	{
-		MM_AdventureLibrary_SetText(&s_adventureReview.details, s_adventureReview.row == ADVENTURE_REVIEW_NAME, NativeTextEdit_Value());
-	}
-	NativeTextEdit_Close();
-	s_adventureReview.editing = false;
-}
-
 static void AdventureImportReview_EditText(const char *text)
 {
 	s_adventureReview.editing = ContentMenu_BeginTextEdit(text, NATIVE_ADVENTURE_TEXT_SIZE) != 0;
@@ -124,7 +109,11 @@ static void AdventureImportReview_Update(u32 buttons)
 {
 	if (s_adventureReview.editing)
 	{
-		AdventureImportReview_PollText();
+		char value[NATIVE_ADVENTURE_TEXT_SIZE];
+		if (ContentMenu_PollTextEdit(&s_adventureReview.editing, value, sizeof(value)))
+		{
+			MM_AdventureLibrary_SetText(&s_adventureReview.details, s_adventureReview.row == ADVENTURE_REVIEW_NAME, value);
+		}
 		return;
 	}
 	struct FullScreenMenu_Scroll scroll = {0};

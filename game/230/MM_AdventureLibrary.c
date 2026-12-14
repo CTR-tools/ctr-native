@@ -233,23 +233,6 @@ static void AdventureLibrary_AcceptText(const char *text)
 	}
 }
 
-static void AdventureLibrary_PollText(void)
-{
-	const enum NativeTextEditResult result = NativeTextEdit_Result();
-	if (result == NATIVE_TEXT_EDIT_ACTIVE)
-	{
-		return;
-	}
-	if (result == NATIVE_TEXT_EDIT_ACCEPTED)
-	{
-		AdventureLibrary_AcceptText(NativeTextEdit_Value());
-	}
-	NativeTextEdit_Close();
-	s_library.editing = false;
-	// The keys that ended the text are not for the menu.
-	RECTMENU_ClearInput();
-}
-
 static void AdventureLibrary_EditText(void)
 {
 	const char *text = s_library.detailsRow == ADV_LIBRARY_ROW_NAME ? s_library.details.name : s_library.details.author;
@@ -350,7 +333,9 @@ static void AdventureLibrary_Input(struct GamepadBuffer *pad)
 	const u32 tapped = (u32)pad->buttonsTapped;
 	if (s_library.editing)
 	{
-		AdventureLibrary_PollText();
+		char value[NATIVE_ADVENTURE_TEXT_SIZE];
+		if (ContentMenu_PollTextEdit(&s_library.editing, value, sizeof(value))) { AdventureLibrary_AcceptText(value); }
+		if (!s_library.editing) { RECTMENU_ClearInput(); }
 		return;
 	}
 	if (tapped != 0)

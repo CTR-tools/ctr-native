@@ -231,13 +231,12 @@ static void ContentReview_AuthorFailed(void)
 }
 
 // Replaces every author; an empty one leaves them as they are.
-static void ContentReview_SetAuthor(const char *author)
+static void ContentReview_SetAuthor(void)
 {
-	snprintf(s_contentReviewAuthor, sizeof(s_contentReviewAuthor), "%s", author);
 	s_contentImportMessage = LNG_RESULT_OK;
 	s_contentReviewAuthored = 0;
-	s_contentReviewAuthoring = author[0] != '\0';
-	if (s_contentReviewAuthoring && !MM_AdventureLibrary_SetText(&s_adventureReview.details, false, author))
+	s_contentReviewAuthoring = s_contentReviewAuthor[0] != '\0';
+	if (s_contentReviewAuthoring && !MM_AdventureLibrary_SetText(&s_adventureReview.details, false, s_contentReviewAuthor))
 	{
 		ContentReview_AuthorFailed();
 	}
@@ -262,21 +261,6 @@ static void ContentReview_ApplyAuthor(void)
 	s_contentReviewAuthoring = s_contentReviewAuthored < total;
 }
 
-static void ContentReview_PollAuthor(void)
-{
-	const enum NativeTextEditResult result = NativeTextEdit_Result();
-	if (result == NATIVE_TEXT_EDIT_ACTIVE)
-	{
-		return;
-	}
-	if (result == NATIVE_TEXT_EDIT_ACCEPTED)
-	{
-		ContentReview_SetAuthor(NativeTextEdit_Value());
-	}
-	NativeTextEdit_Close();
-	s_contentReviewEditing = false;
-}
-
 static void ContentReview_EditAuthor(void)
 {
 	s_contentReviewEditing = ContentMenu_BeginTextEdit(s_contentReviewAuthor, sizeof(s_contentReviewAuthor)) != 0;
@@ -287,7 +271,7 @@ static void ContentReview_Update(u32 buttons)
 {
 	if (s_contentReviewEditing)
 	{
-		ContentReview_PollAuthor();
+		if (ContentMenu_PollTextEdit(&s_contentReviewEditing, s_contentReviewAuthor, sizeof(s_contentReviewAuthor))) { ContentReview_SetAuthor(); }
 		return;
 	}
 	if (s_contentReviewAuthoring)

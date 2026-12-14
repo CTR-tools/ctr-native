@@ -11,6 +11,7 @@
 #include "../menu-helpers/MM_ContentMenu.c"
 #include "../menu-helpers/MM_CharacterEdit.c"
 #include "../MM_TrackRelic.c"
+#include "../menu-helpers/MM_TrackEdit.c"
 #include "../menu-helpers/MM_TrackPreviewPage.c"
 #include "../menu-helpers/MM_TrackMinimapPage.c"
 
@@ -68,7 +69,7 @@ static b32 s_customContentEditingEnabled;
 static char s_customContentRefreshMessage[128];
 static int s_customTracksIndex;
 static const char *s_customTracksMessage;
-static int s_customTracksEditing;
+static bool s_customTracksEditing;
 static int s_customTracksPreview;
 
 static void CustomTracks_PreviewMusic(const struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track);
@@ -79,7 +80,7 @@ static void CustomTracks_CloseDetail(void)
 	s_relicPage = s_relicEditing = 0;
 	TrackPreviewPage_Close();
 	TrackMinimapPage_Close();
-	if (s_customTracksEditing) { NativeTextEdit_Close(); s_customTracksEditing = 0; }
+	if (s_customTracksEditing) { NativeTextEdit_Close(); s_customTracksEditing = false; }
 	if (s_customTracksPreview) { MusicPreview_Restore(); s_customTracksPreview = 0; }
 }
 
@@ -359,21 +360,12 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	}
 	else if (s_customTracksEditing)
 	{
-		enum NativeTextEditResult result = NativeTextEdit_Result();
-		if (result != NATIVE_TEXT_EDIT_ACTIVE)
+		char value[NATIVE_TEXT_EDIT_MAX];
+		if (ContentMenu_PollTextEdit(&s_customTracksEditing, value, sizeof(value)))
 		{
-			if (result == NATIVE_TEXT_EDIT_ACCEPTED)
-			{
-				const char *value = NativeTextEdit_Value();
-				if (!NativeTrackLibrary_SetDetails(track, menu->rowSelected == TRACK_REVIEW_TITLE ? value : track->title,
-				    menu->rowSelected == TRACK_REVIEW_AUTHOR ? value : (track->author != NULL ? track->author : "")))
-				{ s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED); OtherFX_Play(2, 1); }
-				else if (!NativeTrackLibrary_Reload(NULL, track)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
-				else { s_customTracksMessage = NULL; }
-			}
-			NativeTextEdit_Close();
-			s_customTracksEditing = 0;
-			goto draw;
+			const enum ExpandedLngString result = TrackEdit_SaveText(NULL, track, menu->rowSelected, value);
+			if (result == LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED) { OtherFX_Play(2, 1); }
+			s_customTracksMessage = result == LNG_RESULT_OK ? NULL : LANG_GetString(result);
 		}
 	}
 	else
@@ -404,15 +396,12 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 		}
 		else if (s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_TRACKROM_LOD && choiceDirection != 0)
 		{
-			int mode = FullScreenMenu_CycleChoice(track->trackRomLodOverride, NATIVE_TRACK_ROM_LOD_COUNT, choiceDirection);
-			if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED); }
-			else if (!NativeTrackLibrary_Reload(NULL, track)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
-			else { s_customTracksMessage = NULL; }
+			const enum ExpandedLngString result = TrackEdit_StepLod(NULL, track, choiceDirection);
+			s_customTracksMessage = result == LNG_RESULT_OK ? NULL : LANG_GetString(result);
 		}
 		else if (confirm && s_customContentEditingEnabled && (menu->rowSelected == TRACK_REVIEW_TITLE || menu->rowSelected == TRACK_REVIEW_AUTHOR))
 		{
-			const char *value = menu->rowSelected == TRACK_REVIEW_TITLE ? track->title : track->author;
-			s_customTracksEditing = ContentMenu_BeginTextEdit(value, 256);
+			s_customTracksEditing = TrackEdit_Begin(track, menu->rowSelected);
 			if (!s_customTracksEditing) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_EDITOR_FAILED); }
 		}
 		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_PREVIEW)

@@ -214,8 +214,9 @@ int NativeTrackLibrary_SetMusic(const struct NativeTrackMetadata *track, int ret
 }
 int NativeTrackLibrary_TrackRomLod(const struct NativeTrackMetadata *track)
 { return track != NULL && (track->trackRomLodOverride == NATIVE_TRACK_ROM_LOD_ON || (track->trackRomLodOverride == NATIVE_TRACK_ROM_LOD_AUTO && track->trackRomLodDetected)); }
+static int s_savedLod;
 int NativeTrackLibrary_SetTrackRomLod(const struct NativeTrackMetadata *track, int mode)
-{ (void)track; (void)mode; return 1; }
+{ (void)track; s_savedLod = mode; return 1; }
 
 int NativeFolderDialog_Open(void) { s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING; return 1; }
 int NativeFileDialog_OpenPatch(void) { return NativeFolderDialog_Open(); }
@@ -836,6 +837,11 @@ int main(void)
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
+	const int reloads = s_trackReloads;
+	s_trackReviewRow = TRACK_REVIEW_TRACKROM_LOD;
+	MM_ContentImport_Update(BTN_LEFT);
+	CTR_TEST_CHECK(s_savedLod == NATIVE_TRACK_ROM_LOD_OFF && s_trackReloads == reloads + 1,
+	               "cycling back from automatic LOD saves Off and reloads the reviewed track once");
 	s_trackReviewRow = TRACK_REVIEW_MINIMAP;
 	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);
