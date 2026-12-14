@@ -48,6 +48,16 @@ CTR_STATIC_ASSERT(sizeof(void *) == 4);
 #define local_persist                            static
 #define global_variable                          static
 
+// SSE floating point for one hot function. The 32-bit default is x87, which is
+// much slower, but gameplay float rounding depends on it: do not enable SSE
+// globally, and keep this off code that feeds the simulation. Clang and MSVC
+// already default to SSE.
+#if defined(__GNUC__) && !defined(__clang__) && defined(__i386__)
+#define CTR_SSE_MATH __attribute__((target("sse2,fpmath=sse")))
+#else
+#define CTR_SSE_MATH
+#endif
+
 #define len(arr)                                 (sizeof(arr) / sizeof(arr[0]))
 #define OFFSETOF(TYPE, ELEMENT)                  ((u32)offsetof(TYPE, ELEMENT))
 #define CTR_OFFSET_OF_ARRAY(TYPE, MEMBER, INDEX) (offsetof(TYPE, MEMBER) + (u32)(INDEX) * sizeof(((TYPE *)0)->MEMBER[0]))

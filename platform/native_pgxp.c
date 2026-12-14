@@ -355,7 +355,7 @@ void NativePgxp_InvalidateTransform(int reg)
 	}
 }
 
-int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result)
+CTR_SSE_MATH int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result)
 {
 	if ((mx >= 3) || (cv >= 3) || !s_pgxpRotationValid[mx] || !s_pgxpTranslationValid[cv])
 	{
@@ -374,7 +374,7 @@ int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *res
 	return 1;
 }
 
-void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result)
+CTR_SSE_MATH void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result)
 {
 	for (int row = 0; row < 3; row++)
 	{
