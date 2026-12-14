@@ -1,0 +1,96 @@
+--- a/flags.h
++++ b/flags.h
+@@ -372,6 +372,11 @@
+ 
+ extern int flag_data_sections;
+ 
++/* Nonzero means small string-initialized char arrays may use small data
++   sections when within the target small-data threshold.  */
++
++extern int flag_sdata_strings;
++
+ /* -fverbose-asm causes extra commentary information to be produced in
+    the generated assembly code (to make it more readable).  This option
+    is generally only of use to those who actually need to read the
+--- a/toplev.c
++++ b/toplev.c
+@@ -496,6 +496,11 @@
+ 
+ int flag_data_sections = 0;
+ 
++/* Nonzero means small string-initialized char arrays may use small data
++   sections when within the target small-data threshold.  */
++
++int flag_sdata_strings = 1;
++
+ /* Nonzero to inhibit use of define_optimization peephole opts.  */
+ 
+ int flag_no_peephole = 0;
+@@ -724,6 +729,7 @@
+   {"inhibit-size-directive", &flag_inhibit_size_directive, 1},
+   {"function-sections", &flag_function_sections, 1},
+   {"data-sections", &flag_data_sections, 1},
++  {"sdata-strings", &flag_sdata_strings, 1},
+   {"verbose-asm", &flag_verbose_asm, 1},
+   {"gnu-linker", &flag_gnu_linker, 1},
+   {"pack-struct", &flag_pack_struct, 1},
+--- a/config/mips/mips.c
++++ b/config/mips/mips.c
+@@ -9338,6 +9338,20 @@
+     }
+ }
+ 
++/* Return nonzero when DECL is a char array initialized from a string literal.  */
++
++static int
++mips_string_array_decl_p (decl)
++     tree decl;
++{
++  return (decl != NULL_TREE
++	  && TREE_CODE (decl) == VAR_DECL
++	  && TREE_CODE (TREE_TYPE (decl)) == ARRAY_TYPE
++	  && TYPE_MODE (TREE_TYPE (TREE_TYPE (decl))) == QImode
++	  && DECL_INITIAL (decl) != NULL_TREE
++	  && TREE_CODE (DECL_INITIAL (decl)) == STRING_CST);
++}
++
+ /* Choose the section to use for DECL.  RELOC is true if its value contains
+    any relocatable expression.  */
+ 
+@@ -9346,6 +9360,8 @@
+      int reloc;
+ {
+   int size = int_size_in_bytes (TREE_TYPE (decl));
++  int allow_sdata = (size > 0 && size <= mips_section_threshold
++		     && (flag_sdata_strings || !mips_string_array_decl_p (decl)));
+ 
+   if (TARGET_EMBEDDED_PIC
+       && TREE_CODE (decl) == STRING_CST
+@@ -9373,7 +9389,7 @@
+ 		   || !flag_writable_strings)))
+ 	  && ! (flag_pic && reloc))
+ 	READONLY_DATA_SECTION ();
+-      else if (size > 0 && size <= mips_section_threshold)
++      else if (allow_sdata)
+ 	SMALL_DATA_SECTION ();
+       else
+ 	data_section ();
+@@ -9383,7 +9399,7 @@
+       /* For hosted applications, always put an object in small data if
+ 	 possible, as this gives the best performance.  */
+ 
+-      if (size > 0 && size <= mips_section_threshold)
++      if (allow_sdata)
+ 	SMALL_DATA_SECTION ();
+       else if (((TREE_CODE (decl) == VAR_DECL
+ 		 && TREE_READONLY (decl) && !TREE_SIDE_EFFECTS (decl)
+@@ -9430,7 +9446,8 @@
+   else
+     {
+       int size = int_size_in_bytes (TREE_TYPE (decl));
+-      int small = (size > 0 && size <= mips_section_threshold);
++      int small = (size > 0 && size <= mips_section_threshold
++		   && (flag_sdata_strings || !mips_string_array_decl_p (decl)));
+       int readonly = (TREE_CODE (decl) == VAR_DECL
+ 		      && TREE_READONLY (decl) && !TREE_SIDE_EFFECTS (decl)
+ 		      && DECL_INITIAL (decl)

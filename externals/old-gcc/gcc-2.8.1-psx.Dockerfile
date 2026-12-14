@@ -65,6 +65,9 @@ RUN chmod u+w c-common.c local-alloc.c global.c Makefile.in && patch --batch --f
 RUN echo 'dc77d7ac0079bbd809244e67b16f7c810506a58153b8eeed524de075a29ef550  ../patches/generic-data-sections-2.8.1.patch' | sha256sum -c -
 RUN chmod u+w flags.h toplev.c varasm.c config/mips/mips.h config/mips/mips.c && patch --batch --forward --fuzz=0 --no-backup-if-mismatch -u -p1 < ../patches/generic-data-sections-2.8.1.patch
 
+RUN echo '31334cbdfbef477afac12258e026fac6bce8a44a3cecc06c0879afa027369ea5  ../patches/mips-sdata-strings-2.8.1.patch' | sha256sum -c -
+RUN chmod u+w flags.h toplev.c config/mips/mips.c && patch --batch --forward --fuzz=0 --no-backup-if-mismatch -u -p1 < ../patches/mips-sdata-strings-2.8.1.patch
+
 RUN ./configure \
     --target=mips-sony-psx \
     --prefix=/opt/cross \
@@ -108,6 +111,7 @@ RUN sh /work/tests/check_delay_slot_target_first.sh /work/gcc-${VERSION}/gcc /wo
 RUN sh /work/tests/check_continuation_constants.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 RUN sh /work/tests/check_spill_home.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 RUN sh /work/tests/check_data_sections.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
+RUN sh /work/tests/check_sdata_strings.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 
 FROM scratch AS export
 COPY prebuilt/linux-i386/2.8.1/ /

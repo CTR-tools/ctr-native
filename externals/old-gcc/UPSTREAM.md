@@ -776,3 +776,21 @@ companion binaries are unchanged). `tests/check_data_sections.sh` verifies
 default-OFF cross-compiler identity, flag precedence, `-G0`/`-G8` section
 classification, `-fcommon`/`-fno-common`, function-local statics, aggregates,
 and explicit section preservation.
+
+## Small-data string-array opt-out (`-fno-sdata-strings`)
+
+`mips-sdata-strings-2.8.1.patch` adds `-fsdata-strings` / `-fno-sdata-strings`
+(default ON so existing compilation is unchanged). When `-fno-sdata-strings` is
+passed, `STRING_CST`-initialized `char` arrays within `-G` are placed in regular
+`.data`/`.rodata` (or `.data.<sym>`/`.rodata.<sym>` under `-fdata-sections`)
+rather than `.sdata`, while leaving scalars, pointers, and non-string byte
+arrays in `.sdata` and keeping `SYMBOL_REF_FLAG` lowering unchanged.
+
+The patch follows `generic-data-sections-2.8.1.patch`. Its SHA-256 is
+`31334cbdfbef477afac12258e026fac6bce8a44a3cecc06c0879afa027369ea5`, and the
+rebuilt statically linked Linux i386 `cc1` SHA-256 is
+`4b5603e616fdcb9226b0bc220f1d834df66cb76d8bb4efdc6e96d480d5f206a9` (the four
+companion binaries are unchanged). `tests/check_sdata_strings.sh` checks
+default-ON cross-compiler identity, precedence, plain and `-fdata-sections`
+modes, and separation between string-initialized `char` arrays and non-string
+byte arrays/scalars.
