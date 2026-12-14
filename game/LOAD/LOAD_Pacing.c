@@ -15,7 +15,7 @@ enum
 
 // The vanilla screen keeps the retail pace, which gives its flying text the time
 // to play.
-static bool LOAD_IsHurried(const struct GameTracker *gGT)
+static bool LOAD_IsHurried(int levelID)
 {
 #if defined(CTR_INTERNAL)
 	// Replays count loading frames.
@@ -25,15 +25,17 @@ static bool LOAD_IsHurried(const struct GameTracker *gGT)
 	}
 #endif
 	// The intro holds its copyright screen and music for the length of the load.
-	return g_config.loadingScreen != LOADING_SCREEN_VANILLA && gGT->levelID != NAUGHTY_DOG_CRATE;
+	return g_config.loadingScreen != LOADING_SCREEN_VANILLA && levelID != NAUGHTY_DOG_CRATE;
 }
 
 // New sound banks overwrite samples that are read live, so a hurried load that
 // replaces them, too quick for the retail fades, is silent.
 void LOAD_UpdateSoundFade(const struct GameTracker *gGT)
 {
-	const bool loading = sdata->Loading.stage == LOAD_REQUESTED || sdata->Loading.stage >= LOAD_TEN_STAGES_0;
-	NativeAudio_SetSpuFadedOut(loading && LOAD_IsHurried(gGT) && !LOAD_KeepsSoundBanks(gGT->levelID));
+	const bool requested = sdata->Loading.stage == LOAD_REQUESTED;
+	const bool loading = requested || sdata->Loading.stage >= LOAD_TEN_STAGES_0;
+	const int levelID = requested ? (int)sdata->Loading.Lev_ID_To_Load : gGT->levelID;
+	NativeAudio_SetSpuFadedOut(loading && LOAD_IsHurried(levelID) && !LOAD_KeepsSoundBanks(levelID));
 }
 
 // Retail takes one step a frame, which is mostly waiting on a host.
@@ -42,7 +44,7 @@ static bool LOAD_MayContinueInFrame(const struct GameTracker *gGT)
 	// XA fades and starts advance with real frames, and the sounds need theirs
 	// to fade out. At boot those frames also hide the stall the graphics driver
 	// has after its first presents.
-	return LOAD_IsHurried(gGT) && sdata->XA_State == XA_IDLE && (LOAD_KeepsSoundBanks(gGT->levelID) || NativeAudio_IsSpuSilent());
+	return LOAD_IsHurried(gGT->levelID) && sdata->XA_State == XA_IDLE && (LOAD_KeepsSoundBanks(gGT->levelID) || NativeAudio_IsSpuSilent());
 }
 
 static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile)
@@ -78,7 +80,7 @@ static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile)
 {
 	LOAD_RunStages(gGT, bigfile);
-	if (!LOAD_IsHurried(gGT) || sdata->Loading.stage >= LOAD_TEN_STAGES_0)
+	if (!LOAD_IsHurried(gGT->levelID) || sdata->Loading.stage >= LOAD_TEN_STAGES_0)
 	{
 		return;
 	}

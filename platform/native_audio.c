@@ -349,13 +349,19 @@ struct NativeAudioXAState
 	s16 volumeRight;
 };
 
+CTR_STATIC_ASSERT(NATIVE_AUDIO_SPU_FADE_FRAMES <= UINT16_MAX);
+
 struct NativeAudioSnapshot
 {
 	u32 magic;
 	u32 version;
 	u32 size;
 	b32 init;
-	b32 muted;
+	// Version 5 stored muted as a little-endian 0 or 1 in four bytes.
+	// Its three zero bytes decode as an inactive fade in older checkpoints.
+	u8 muted;
+	u8 fadeOutSpu;
+	u16 spuFadeFrames;
 	u32 pausedVoices;
 	b32 pauseXA;
 	int spuAllocCursor;
@@ -2572,7 +2578,9 @@ int NativeAudio_CaptureState(void *dst, int dstSize)
 	snapshot->version = NATIVE_AUDIO_STATE_VERSION;
 	snapshot->size = sizeof(*snapshot);
 	snapshot->init = s_audio.init;
-	snapshot->muted = s_audio.muted;
+	snapshot->muted = s_audio.muted != 0;
+	snapshot->fadeOutSpu = s_audio.fadeOutSpu != 0;
+	snapshot->spuFadeFrames = (u16)s_audio.spuFadeFrames;
 	snapshot->pausedVoices = s_audio.pausedVoices;
 	snapshot->pauseXA = s_audio.pauseXA;
 	snapshot->spuAllocCursor = s_audio.spu.allocCursor;
@@ -2615,6 +2623,11 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 		return 0;
 	}
 	if ((snapshot->magic != NATIVE_AUDIO_STATE_MAGIC) || (snapshot->version != NATIVE_AUDIO_STATE_VERSION) || (snapshot->size != sizeof(*snapshot)))
+	{
+		return 0;
+	}
+	if (snapshot->fadeOutSpu > 1 || snapshot->spuFadeFrames > NATIVE_AUDIO_SPU_FADE_FRAMES ||
+	    (!snapshot->fadeOutSpu && snapshot->spuFadeFrames != 0))
 	{
 		return 0;
 	}
@@ -2672,6 +2685,8 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 
 	s_audio.init = restoreInit;
 	s_audio.muted = snapshot->muted;
+	s_audio.fadeOutSpu = snapshot->fadeOutSpu;
+	s_audio.spuFadeFrames = snapshot->spuFadeFrames;
 	s_audio.pausedVoices = snapshot->pausedVoices;
 	s_audio.pauseXA = snapshot->pauseXA;
 	s_audio.spu.allocCursor = snapshot->spuAllocCursor;
@@ -2991,10 +3006,21 @@ internal int SDLCALL NativeAudio_OpenStreamThread(void *result)
 	return 0;
 }
 
+static bool s_audioSubsystemInitialized;
+
+internal bool NativeAudio_EnsureSubsystem(void)
+{
+	if (!s_audioSubsystemInitialized)
+	{
+		NativeAudio_SelectDriverHint();
+		s_audioSubsystemInitialized = SDL_InitSubSystem(SDL_INIT_AUDIO);
+	}
+	return s_audioSubsystemInitialized;
+}
+
 void NativeAudio_BeginOpenDevice(void)
 {
-	NativeAudio_SelectDriverHint();
-	if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+	if (!NativeAudio_EnsureSubsystem())
 	{
 		return;
 	}
@@ -3027,9 +3053,7 @@ internal int NativeAudio_OpenDevice(void)
 		return 1;
 	}
 
-	NativeAudio_SelectDriverHint();
-
-	if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0)
+	if (!NativeAudio_EnsureSubsystem())
 	{
 		return 0;
 	}
@@ -3097,7 +3121,11 @@ void NativeAudio_Shutdown(void)
 	}
 
 	NativeAudio_CloseXANoLock();
-	SDL_QuitSubSystem(SDL_INIT_AUDIO);
+	if (s_audioSubsystemInitialized)
+	{
+		SDL_QuitSubSystem(SDL_INIT_AUDIO);
+		s_audioSubsystemInitialized = false;
+	}
 }
 
 s32 NativeAudio_SpuInit(void)

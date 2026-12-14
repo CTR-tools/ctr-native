@@ -66,8 +66,7 @@ static b32 s_fadedOut;
 
 bool LOAD_KeepsSoundBanks(int levelID)
 {
-	(void)levelID;
-	return s_keepsBanks;
+	return s_keepsBanks || levelID == ADVENTURE_GARAGE;
 }
 static int s_rebases;
 
@@ -96,6 +95,11 @@ int main(void)
 	s_keepsBanks = false;
 
 	CTR_TEST_SECTION("sounds fade out only while a hurried load runs");
+	sdata->Loading.Lev_ID_To_Load = ADVENTURE_GARAGE;
+	CTR_TEST_CHECK(!FadedOutAt(LOAD_REQUESTED, LOADING_SCREEN_FADE), "a pending garage load keeps the outgoing music");
+	CTR_TEST_CHECK(!FadedOutAt(LOAD_REQUESTED, LOADING_SCREEN_NO_TEXT), "the waving flag also keeps garage music");
+	CTR_TEST_CHECK(FadedOutAt(LOAD_TEN_STAGES_0, LOADING_SCREEN_FADE), "the active level supersedes the pending destination");
+	sdata->Loading.Lev_ID_To_Load = CRASH_COVE;
 	CTR_TEST_CHECK(FadedOutAt(LOAD_REQUESTED, LOADING_SCREEN_FADE), "from the request");
 	CTR_TEST_CHECK(FadedOutAt(LOAD_TEN_STAGES_0, LOADING_SCREEN_FADE), "through the stages");
 	CTR_TEST_CHECK(!FadedOutAt(LOAD_FINISHED, LOADING_SCREEN_FADE), "back once finished");
