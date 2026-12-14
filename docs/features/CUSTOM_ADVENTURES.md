@@ -41,6 +41,7 @@ campaign, so it replaces earlier changes; apply it again for a different result.
 |--------------------|---------|------------------------------------------------------------------------------------------------------------------------|
 | **Destinations**   | On      | Deals tracks, gem cups and crystal arenas out among all the warp pads. Nothing repeats until everything has been used. |
 | **Gem Cup Tracks** | On      | Gives each gem cup four different tracks, if enough are available.                                                     |
+| **One Lap Gem Cups** | Off   | Every race of the gem cups lasts one lap instead of three.                                                             |
 | **Rewards**        | On      | Shuffles trophies, tokens, relics and gems among all the events.                                                       |
 | **Key Positions**  | On      | Lets boss keys move too. With Rewards off, each key trades places with another reward.                                 |
 | **Requirements**   |         | What opens **Portals** (on), **Boss Garages** (on) and **Gates** (off).                                                |
@@ -65,6 +66,7 @@ differences:
 |-------------------------------|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Retail Tracks**             | On            | Includes the original tracks.                                                                                                                                                                |
 | **Custom Tracks**             | All with bots | **All with bots** includes every active [custom track](CUSTOM_TRACKS.md) with a detected bot path. **All complete** also requires CTR letters and Relic Race support. **Off** excludes them. |
+| **Choose Custom Tracks**      | All on        | Lists the custom tracks allowed above, to turn off those you do not want. Your choices last until you close the game and only affect Randomize.                                              |
 | **Ensure Gem Cups**           | On            | Every gem cup gets a warp pad, even with a large pool.                                                                                                                                       |
 | **Ensure Crystal Challenges** | On            | The same for the four crystal arenas.                                                                                                                                                        |
 
@@ -86,6 +88,8 @@ Customize works on a copy of the current arrangement. Nothing changes until you 
   [custom](CUSTOM_CHARACTERS.md) ones. Oxide's garage has no reward to choose, and also
   holds the requirements of the final challenge.
 - **Gates:** choose what opens the doors between hubs and the gem cup room.
+- **One Lap Gem Cups:** every race of the gem cups lasts one lap instead of three. Other races
+  keep three laps.
 
 Each requirement can ask for up to four different things: trophies, keys, sapphire, gold
 or platinum relics, gems, and CTR tokens by color.
@@ -173,7 +177,7 @@ the main menu and choose it, or copy it into `custom-adventures/`. It joins your
 ready for **Load Configuration**. An Adventure without a name takes the one of its file, and
 importing a file twice adds it twice.
 
-The file holds destinations, events, rewards, requirements and bosses. It does not hold your
+The file holds destinations, events, rewards, requirements, bosses and One Lap Gem Cups. It does not hold your
 progress, difficulty, characters, Chaos rules or Surprise Mode choices.
 
 **Custom content is not included.** Whoever imports the file needs:

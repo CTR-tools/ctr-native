@@ -32,6 +32,7 @@ enum CustomizeRowKind
 {
 	CUSTOMIZE_ROW_HUB,
 	CUSTOMIZE_ROW_GATES,
+	CUSTOMIZE_ROW_ONE_LAP_CUPS,
 	CUSTOMIZE_ROW_FIX,
 	CUSTOMIZE_ROW_APPLY,
 	CUSTOMIZE_ROW_PORTAL,
@@ -184,6 +185,7 @@ static bool Customize_Step(const struct CustomizeRow *row, int direction)
 	struct AdventureBoss *boss = &s_customize.rules.bosses[s_customize.hub];
 	switch (row->kind)
 	{
+	case CUSTOMIZE_ROW_ONE_LAP_CUPS: s_customize.rules.oneLapCups = !s_customize.rules.oneLapCups; return true;
 	case CUSTOMIZE_ROW_EVENT: Customize_ToggleEvent(row->index); return true;
 	case CUSTOMIZE_ROW_REWARD:
 	{

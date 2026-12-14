@@ -24,6 +24,7 @@ enum
 	ADV_RULES_MAX_EVENTS = ADV_RULES_PORTAL_COUNT * ADV_RULES_RACE_PORTAL_EVENTS + LOAD_ADV_HUB_COUNT + 1,
 	ADV_RULES_CUP_TOKENS_NEEDED = 4,
 	ADV_RULES_CUP_RACE_COUNT = 4,
+	ADV_RULES_RACE_LAPS = 3,
 	// The hub doors are the retail door reward bits, in bit order.
 	ADV_RULES_DOOR_COUNT = ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY + 1,
 	// A hub's only door, which needs no instance ID to tell it from another.
@@ -207,6 +208,8 @@ struct AdventureRules
 	struct AdventureBoss bosses[LOAD_ADV_HUB_COUNT];
 	// The tracks of each gem cup in racing order, wherever its portal is; -1 while it has none.
 	int16_t cupTracks[ADV_REWARD_GEM_COUNT][ADV_RULES_CUP_RACE_COUNT];
+	// Every race of the gem cups lasts a single lap.
+	bool oneLapCups;
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal

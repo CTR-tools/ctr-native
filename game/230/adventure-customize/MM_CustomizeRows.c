@@ -117,6 +117,7 @@ static struct CustomizeRows Customize_Rows(void)
 			Customize_AddRow(&list, CUSTOMIZE_ROW_HUB, (i + ADV_HUB_N_SANITY_BEACH) % LOAD_ADV_HUB_COUNT, 0);
 		}
 		Customize_AddRow(&list, CUSTOMIZE_ROW_GATES, 0, 0);
+		Customize_AddRow(&list, CUSTOMIZE_ROW_ONE_LAP_CUPS, 0, 0);
 		Customize_AddRow(&list, CUSTOMIZE_ROW_FIX, 0, 0);
 		Customize_AddRow(&list, CUSTOMIZE_ROW_APPLY, 0, 0);
 		break;

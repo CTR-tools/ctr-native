@@ -44,6 +44,7 @@ static void Customize_RowLabel(const struct CustomizeRow *row, char *text, size_
 	{
 	case CUSTOMIZE_ROW_HUB: label = Customize_HubName(row->index); break;
 	case CUSTOMIZE_ROW_GATES: label = LANG_GetString(LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_GATES); break;
+	case CUSTOMIZE_ROW_ONE_LAP_CUPS: label = LANG_GetString(LNG_EXPANDED_ADVENTURE_ONE_LAP_CUPS); break;
 	case CUSTOMIZE_ROW_FIX: label = LANG_GetString(LNG_EXPANDED_ADVENTURE_FIX_REQUIREMENTS); break;
 	case CUSTOMIZE_ROW_APPLY: label = LANG_GetString(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY); break;
 	case CUSTOMIZE_ROW_PORTAL: label = Customize_PortalName(&s_customize.rules, s_customize.hub, row->index, title, sizeof(title)); break;
@@ -80,6 +81,7 @@ static void Customize_RowValue(const struct CustomizeRow *row, char *text, size_
 			value = Customize_LevelName(s_customize.rules.portals[s_customize.hub][row->index].level, title, sizeof(title));
 		}
 		break;
+	case CUSTOMIZE_ROW_ONE_LAP_CUPS: value = LANG_GetString(s_customize.rules.oneLapCups ? LNG_EXPANDED_ON : LNG_EXPANDED_OFF); break;
 	case CUSTOMIZE_ROW_DESTINATION: value = Customize_LevelName(portal->level, title, sizeof(title)); break;
 	case CUSTOMIZE_ROW_CUP_TRACK:
 		value = Customize_LevelName(s_customize.rules.cupTracks[AdventureRules_CupOfLevel(portal->level)][row->index], title, sizeof(title));

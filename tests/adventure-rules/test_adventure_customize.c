@@ -206,6 +206,14 @@ static void TestLeaving(void)
 	CTR_TEST_CHECK(Left(), "and leaves nothing to lose");
 
 	Enter();
+	Press(CUSTOMIZE_ROW_ONE_LAP_CUPS, 0, 0, BTN_RIGHT);
+	CTR_TEST_CHECK(s_customize.rules.oneLapCups && s_customize.playable && Customize_IsDirty(), "the gem cups can race a single lap");
+	Press(CUSTOMIZE_ROW_APPLY, 0, 0, BTN_CROSS);
+	CTR_TEST_CHECK(s_begun == 1 && s_active.oneLapCups, "which Apply keeps");
+	Press(CUSTOMIZE_ROW_ONE_LAP_CUPS, 0, 0, BTN_RIGHT);
+	CTR_TEST_CHECK(!s_customize.rules.oneLapCups, "until it is turned off again");
+
+	Enter();
 	OpenPortal(ADV_HUB_N_SANITY_BEACH, 0);
 	Press(CUSTOMIZE_ROW_REWARD, ADV_EVENT_TROPHY_RACE, 0, BTN_LEFT);
 	BackToMain();

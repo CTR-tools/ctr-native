@@ -118,7 +118,12 @@ retrying others. The order of its phases matters:
    leave nothing else to ask for.
 6. The result is validated, then becomes the active Adventure. On failure nothing changes.
 
-Custom tracks are drawn from those that `NativeTrackLibrary_IsOffered` accepts for Arcade.
+Custom tracks are drawn from those that `NativeTrackLibrary_IsOffered` accepts for Arcade, except the
+ones left out on the screen. `AdventureRandomizerExclusions` keeps these by identity, only while the
+game runs, and nothing but the randomizer reads them.
+
+`oneLapCups` is a rule, copied from the options as it is. `MainInit_FinalizeInit` takes the laps of
+every Adventure race from `AdventureSession_RaceLaps`.
 
 ## Customize
 
@@ -228,7 +233,8 @@ requirement = [
 ```
 
 `schemaVersion` must be `2`. `name` and `author`, up to 120 bytes each, are optional and describe the
-file: they are not part of the rules, and slot files never have them. At least one event is required. This fragment shows the syntax;
+file: they are not part of the rules, and slot files never have them. `one-lap-cups`, also optional, is
+`true` when the gem cups race a single lap. At least one event is required. This fragment shows the syntax;
 a file must describe a whole Adventure to pass validation on import. **Save Configuration** on the
 original campaign writes a complete one.
 

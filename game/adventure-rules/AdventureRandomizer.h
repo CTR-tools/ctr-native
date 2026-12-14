@@ -15,11 +15,20 @@ enum AdventureRandomizerCustomTracks
 	ADV_RANDOMIZER_CUSTOM_COUNT,
 };
 
+// Custom tracks left out of the pool, by identity: level IDs change when the library does.
+struct AdventureRandomizerExclusions
+{
+	char **identities;
+	int count;
+};
+
 // What to randomize. Keys move only when asked, whether or not the other rewards do.
 struct AdventureRandomizerOptions
 {
 	bool destinations;
 	bool cupTracks;
+	// Not drawn: the gem cups of the new adventure race a single lap.
+	bool oneLapCups;
 	bool rewards;
 	bool keys;
 	bool bossCharacters;
@@ -33,10 +42,19 @@ struct AdventureRandomizerOptions
 	// The tracks that portals, gem cups and bosses draw from. It must not be empty for those.
 	bool retailTracks;
 	int customTracks;
+	struct AdventureRandomizerExclusions excluded;
 	// Gem cups and crystal challenges always get a portal, however many tracks there are.
 	bool ensureCups;
 	bool ensureArenas;
 };
+
+// The levels of the custom tracks the options can draw from, those left out included. The caller
+// frees the list, which can be NULL when it is empty.
+int16_t *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count);
+
+// Whether a custom track is left out of the pool, and the change from one to the other.
+bool AdventureRandomizer_IsExcluded(const struct AdventureRandomizerOptions *options, int level);
+void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, int level);
 
 // Deals the tracks of the pool, the gem cups and the crystal arenas out among the portals, garages
 // aside, any one to any portal. Tracks repeat only once everything is used. Events a destination

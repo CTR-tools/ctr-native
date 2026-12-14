@@ -36,6 +36,9 @@ int AdventureSession_RaceDestination(int pad);
 // The track of a gem cup's race, both counted from 0.
 int AdventureSession_CupTrack(int cup, int race);
 
+// How many laps a race lasts, in a gem cup or on its own.
+int AdventureSession_RaceLaps(bool inCup);
+
 // The hub level a gem cup was entered from, where it returns.
 int AdventureSession_CupHub(void);
 
