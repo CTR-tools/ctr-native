@@ -146,8 +146,12 @@ int main(void)
 	CTR_TEST_CHECK(sameCups, "the original cups race on the game's own tracks");
 	struct AdventureRules otherCups = s_retailRules;
 	otherCups.cupTracks[ADV_REWARD_GEM_COUNT - 1][2] = TURBO_TRACK;
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceLaps(true), ADV_RULES_RACE_LAPS, "the original cups race three laps");
+	otherCups.oneLapCups = true;
 	AdventureSession_BeginCustom(&otherCups);
 	CTR_TEST_CHECK_EQ(AdventureSession_CupTrack(ADV_REWARD_GEM_COUNT - 1, 2), TURBO_TRACK, "a custom adventure races its own");
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceLaps(true), 1, "and can shorten them to a lap");
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceLaps(false), ADV_RULES_RACE_LAPS, "which leaves every other race alone");
 	CTR_TEST_CHECK_EQ(AdventureSession_CupHub(), GEM_STONE_VALLEY, "a cup returns to Gem Stone Valley");
 	RetailFixture_Portal(&retail, &otherCups, TIGER_TEMPLE)->level = (int16_t)AdventureRules_CupLevel(1);
 	AdventureSession_BeginCustom(&otherCups);

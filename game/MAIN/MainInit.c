@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/graphics/native_draw_distance.h>
 
@@ -459,6 +460,10 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 	    CustomCupRace_Current(&sdata->customCupRace, NULL, &customLaps))
 	{
 		gGT->numLaps = customLaps;
+	}
+	else if ((gGT->gameMode1 & ADVENTURE_MODE) != 0)
+	{
+		gGT->numLaps = AdventureSession_RaceLaps((gGT->gameMode1 & ADVENTURE_CUP) != 0);
 	}
 
 	// Developer hack: force every race down to a single lap, with no exception

@@ -131,6 +131,28 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	s_randomizes++;
 	return s_randomizeResult;
 }
+// The custom tracks the pool can offer, and those left out of it.
+static int s_poolTracks;
+static bool s_poolExcluded[2];
+int16_t *AdventureRandomizer_ListCustomTracks(const struct AdventureRandomizerOptions *options, int *count)
+{
+	(void)options;
+	int16_t *levels = malloc(len(s_poolExcluded) * sizeof(*levels));
+	for (int i = 0; levels != NULL && i < (int)len(s_poolExcluded); i++)
+	{
+		levels[i] = (int16_t)i;
+	}
+	*count = levels != NULL ? s_poolTracks : 0;
+	return levels;
+}
+bool AdventureRandomizer_IsExcluded(const struct AdventureRandomizerOptions *options, int level) { (void)options; return s_poolExcluded[level]; }
+void AdventureRandomizer_ToggleExcluded(struct AdventureRandomizerOptions *options, int level) { (void)options; s_poolExcluded[level] = !s_poolExcluded[level]; }
+const char *LevelInfo_DisplayTitle(int levelID, char *const *languageStrings, char *buffer, size_t capacity)
+{
+	(void)languageStrings;
+	snprintf(buffer, capacity, "TRACK %d", levelID);
+	return buffer;
+}
 // Customize has a suite of its own.
 static int s_customizes;
 struct RectMenu *MM_AdventureCustomize_Enter(void)
@@ -1163,11 +1185,12 @@ static void TestRandomizeScreen(void)
 		for (int row = 0; row < s_randomizePages[page].rowCount; row++)
 		{
 			const struct AdventureRandomizeRow *entry = &s_randomizePages[page].rows[row];
-			off += entry->kind == ADV_RANDOMIZE_ROW_TOGGLE && entry->toggle != &s_randomizeOptions.gateRequirements && !*entry->toggle;
+			off += entry->kind == ADV_RANDOMIZE_ROW_TOGGLE && entry->toggle != &s_randomizeOptions.gateRequirements &&
+			       entry->toggle != &s_randomizeOptions.oneLapCups && !*entry->toggle;
 		}
 	}
 	CTR_TEST_CHECK(off == 0 && s_randomizeOptions.customTracks != ADV_RANDOMIZER_CUSTOM_NONE, "every option starts on");
-	CTR_TEST_CHECK(!s_randomizeOptions.gateRequirements, "but the requirements of the gates");
+	CTR_TEST_CHECK(!s_randomizeOptions.gateRequirements && !s_randomizeOptions.oneLapCups, "but the requirements of the gates and the short cups");
 	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
 	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
 	s_randomizeResult = true;
@@ -1224,6 +1247,23 @@ static void TestRandomizeScreen(void)
 	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL_CUSTOM);
 	AdventureFrame(menu, BTN_LEFT);
 	CTR_TEST_CHECK_EQ(s_randomizeOptions.customTracks, ADV_RANDOMIZER_CUSTOM_COMPLETE, "the pool's page picks the custom tracks");
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL_CHOOSE);
+	const s16 chooseRow = menu->rowSelected;
+	s_poolTracks = 0;
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizePage == ADV_RANDOMIZE_PAGE_POOL && s_randomizeNotice == LNG_EXPANDED_ADVENTURE_RANDOMIZE_NO_TRACKS, "without any there is nothing to choose");
+	s_poolTracks = len(s_poolExcluded);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizePage == ADV_RANDOMIZE_PAGE_TRACKS && s_drawnRows == s_poolTracks, "otherwise each has a row");
+	AdventureFrame(menu, BTN_DOWN);
+	AdventureFrame(menu, BTN_CROSS);
+	AdventureFrame(menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(!s_poolExcluded[0] && s_poolExcluded[1] && s_randomizePage == ADV_RANDOMIZE_PAGE_POOL && menu->rowSelected == chooseRow,
+	               "that leaves it out, and Back returns to the pool");
+	s_randomizeOptions.customTracks = ADV_RANDOMIZER_CUSTOM_NONE;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizePage == ADV_RANDOMIZE_PAGE_POOL, "with custom tracks off they cannot be chosen");
 	AdventureFrame(menu, BTN_TRIANGLE);
 	s_lacksTracks = true;
 	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);

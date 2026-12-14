@@ -467,7 +467,10 @@ static void TestCupTracks(const struct AdventureRules *original)
 	CTR_TEST_CHECK_EQ(repeatedInCup, 0, "a cup never has the same track twice");
 	CTR_TEST_CHECK_EQ(unused, 0, "every race track is used before any repeats");
 	CTR_TEST_CHECK_EQ(leaked, 0, "only the cups' tracks change");
+	const struct AdventureRandomizerOptions oneLap = {.oneLapCups = true};
+	CTR_TEST_CHECK(AdventureRandomizer_Apply(&oneLap, 3) && s_active.oneLapCups, "cups can race a single lap");
 	AdventureRandomizer_Apply(&destinationsOnly, 3);
+	CTR_TEST_CHECK(!s_active.oneLapCups, "only when asked to");
 	CTR_TEST_CHECK(memcmp(s_active.cupTracks, original->cupTracks, sizeof(s_active.cupTracks)) == 0, "and they stay unless asked to change");
 }
 
@@ -568,6 +571,30 @@ static void TestPool(const struct AdventureRules *original)
 	options.ensureCups = true;
 	CTR_TEST_CHECK(AdventureRandomizer_Apply(&options, 3) && TracksOutside(FIRST, FIRST) == 0, "a disabled track is never drawn, and one track can fill every place");
 	s_disabledTrack = "";
+
+	InstallTracks(2, 1, 1);
+	int count = 0;
+	int16_t *listed = AdventureRandomizer_ListCustomTracks(&options, &count);
+	CTR_TEST_CHECK(options.customTracks == ADV_RANDOMIZER_CUSTOM_COMPLETE && count == 2 && listed[0] == FIRST && listed[1] == FIRST + 1,
+	               "the tracks to choose from are those of the asked kind");
+	free(listed);
+	AdventureRandomizer_ToggleExcluded(&options, FIRST);
+	CTR_TEST_CHECK(AdventureRandomizer_IsExcluded(&options, FIRST) && !AdventureRandomizer_IsExcluded(&options, FIRST + 1), "a track can be left out on its own");
+	CTR_TEST_CHECK(AdventureRandomizer_Apply(&options, 3) && TracksOutside(FIRST + 1, FIRST + 1) == 0, "and is never drawn");
+	listed = AdventureRandomizer_ListCustomTracks(&options, &count);
+	CTR_TEST_CHECK_EQ(count, 2, "though it can still be chosen");
+	free(listed);
+	AdventureRandomizer_ToggleExcluded(&options, FIRST + 1);
+	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options), "leaving all of them out empties the pool");
+	AdventureRandomizer_ToggleExcluded(&options, FIRST);
+	CTR_TEST_CHECK(!AdventureRandomizer_IsExcluded(&options, FIRST) && AdventureRandomizer_IsExcluded(&options, FIRST + 1), "putting one back keeps the others out");
+	// The second track takes the first level of another library.
+	NativeTrackRegistry_Destroy(s_fixtureTracks);
+	s_fixtureTracks = NativeTrackRegistry_Create();
+	NativeTrackRegistry_Add(s_fixtureTracks, &(struct NativeTrackMetadata){.identity = "track-1", .title = "track-1", .levPath = "track.lev", .vrmPath = "track.vrm"}, NULL);
+	CTR_TEST_CHECK(AdventureRandomizer_IsExcluded(&options, FIRST), "a track stays out when its level changes");
+	AdventureRandomizer_ToggleExcluded(&options, FIRST);
+	free(options.excluded.identities);
 	NativeTrackRegistry_Destroy(s_fixtureTracks);
 	s_fixtureTracks = NULL;
 }

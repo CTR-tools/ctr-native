@@ -229,6 +229,11 @@ int AdventureSession_CupTrack(int cup, int race)
 	return AdventureSession_Rules()->cupTracks[cup][race];
 }
 
+int AdventureSession_RaceLaps(bool inCup)
+{
+	return inCup && AdventureSession_Rules()->oneLapCups ? 1 : ADV_RULES_RACE_LAPS;
+}
+
 int AdventureSession_CupHub(void)
 {
 	// Builds the table of pads if nothing has yet.

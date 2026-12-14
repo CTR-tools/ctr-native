@@ -80,6 +80,18 @@ int main(void)
 	               "a cup keeps its tracks, even one that asks for nothing");
 	CTR_TEST_CHECK(strstr(s_text, "tracks = [\"retail:slide-coliseum\", \"retail:papu-pyramid\", \"retail:dragon-mines\", \"retail:hot-air-skyway\"]") != NULL,
 	               "listed in racing order");
+	CTR_TEST_CHECK(strstr(s_text, "one-lap-cups") == NULL, "files say nothing of laps unless they change");
+	edited.oneLapCups = true;
+	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "cups of a single lap come back");
+	char *flag = strstr(s_text, "one-lap-cups = true");
+	CTR_TEST_CHECK(flag != NULL, "named before the portals");
+	if (flag != NULL)
+	{
+		memcpy(flag, "one-lap-cups = 1   ", strlen("one-lap-cups = true"));
+		CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && error.line > 0, "which must be true or false");
+	}
 
 	edited = original;
 	edited.portals[ADV_HUB_N_SANITY_BEACH][0].level = (int16_t)AdventureRules_CupLevel(4);

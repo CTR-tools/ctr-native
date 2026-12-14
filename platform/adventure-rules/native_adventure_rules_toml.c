@@ -112,6 +112,18 @@ static bool ReadInt(struct Decoder *decoder, toml_datum_t table, const char *key
 	return true;
 }
 
+// A missing field is false.
+static bool ReadFlag(struct Decoder *decoder, toml_datum_t table, const char *key, bool *value)
+{
+	const toml_datum_t field = toml_get(table, key);
+	if (field.type != TOML_UNKNOWN && field.type != TOML_BOOLEAN)
+	{
+		return Fail(decoder, &field, "'%s' must be true or false", key);
+	}
+	*value = field.type == TOML_BOOLEAN && field.u.boolean;
+	return true;
+}
+
 static bool ReadName(struct Decoder *decoder, toml_datum_t table, const char *key, const char *const *names, int count, bool required, int *value)
 {
 	toml_datum_t field = toml_get(table, key);
@@ -470,7 +482,7 @@ static bool ReadDetail(struct Decoder *decoder, toml_datum_t root, const char *k
 bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
                                      struct NativeAdventureDetails *details, struct NativeAdventureRulesError *error)
 {
-	static const char *const rootKeys[] = {"name", "author", "schemaVersion", "portal", "event", "door"};
+	static const char *const rootKeys[] = {"name", "author", "schemaVersion", "one-lap-cups", "portal", "event", "door"};
 	struct Decoder decoder = {.error = error, .rules = rules, .tracks = tracks};
 	memset(details, 0, sizeof(*details));
 	if (error != NULL)
@@ -496,7 +508,8 @@ bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const stru
 	toml_datum_t events = toml_get(parsed.toptab, "event");
 	bool ok = ReadDetail(&decoder, parsed.toptab, "name", details->name) && ReadDetail(&decoder, parsed.toptab, "author", details->author) &&
 	          OnlyKeys(&decoder, parsed.toptab, rootKeys, (int)LEN(rootKeys)) &&
-	          ReadInt(&decoder, parsed.toptab, "schemaVersion", 0, INT16_MAX, true, &version);
+	          ReadInt(&decoder, parsed.toptab, "schemaVersion", 0, INT16_MAX, true, &version) &&
+	          ReadFlag(&decoder, parsed.toptab, "one-lap-cups", &rules->oneLapCups);
 	if (ok && version != NATIVE_ADVENTURE_RULES_TOML_VERSION)
 	{
 		ok = Fail(&decoder, NULL, "schema version %d is not supported", version);
@@ -736,6 +749,10 @@ size_t NativeAdventureRulesToml_Encode(const struct AdventureRules *rules, const
 	             "# CTR and relic races share the challenge gate. A trophy race opens first when present.\n"
 	             "schemaVersion = %d\n",
 	    NATIVE_ADVENTURE_RULES_TOML_VERSION);
+	if (rules->oneLapCups)
+	{
+		Put(&writer, "one-lap-cups = true\n");
+	}
 	PutPortals(&writer, rules);
 	for (int i = 0; i < rules->eventCount; i++)
 	{
