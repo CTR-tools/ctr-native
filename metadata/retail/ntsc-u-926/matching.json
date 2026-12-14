@@ -215,7 +215,7 @@
       "normalize_directives": true
     },
     "units": [
-      {"source": "game/BOTS.c", "forced_includes": ["tools/matching/retail_bindings.h"], "maspsx_force_g0": true},
+      {"source": "game/BOTS.c", "maspsx_force_g0": true},
       "game/CAM.c",
       {"source": "game/CAM/CAM_FollowDriver_AngleAxis.c", "compiler_flags": ["-O2", "-G8", "-msoft-float", "-fno-crossjumping", "-ffunction-sections", "-fdata-sections", "-fno-common"]},
       "game/CAM/CAM_FollowDriver_TrackPath.c",
@@ -276,7 +276,7 @@
       "game/HOWL/HOWL_Engine.c",
       "game/HOWL/HOWL_Garage.c",
       {"source": "game/HOWL/HOWL_LevelAudio.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
-      {"source": "game/HOWL/HOWL_Load.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
+      "game/HOWL/HOWL_Load.c",
       "game/HOWL/HOWL_Music.c",
       "game/HOWL/HOWL_OtherFX.c",
       "game/HOWL/HOWL_OtherFXRecycle.c",
@@ -299,7 +299,7 @@
       "game/LOAD/LOAD_LangFile.c",
       "game/LOAD/LOAD_Level.c",
       "game/LOAD/LOAD_ModelPtrs.c",
-      {"source": "game/LOAD/LOAD_Overlays.c", "compiler_flags": ["-O2", "-G8", "-mno-split-addresses", "-msoft-float", "-ffunction-sections", "-fdata-sections", "-fno-common"], "forced_includes": ["tools/matching/retail_bindings.h"], "small_data_limit": 8},
+      {"source": "game/LOAD/LOAD_Overlays.c", "compiler_flags": ["-O2", "-G8", "-mno-split-addresses", "-msoft-float", "-ffunction-sections", "-fdata-sections", "-fno-common"], "small_data_limit": 8},
       {"source": "game/LOAD/LOAD_Queue.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/LOAD/LOAD_TenStages.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       "game/LevInstDef.c",
@@ -545,7 +545,7 @@
       "game/Vehicle/VehPhysJoystick.c",
       {"source": "game/Vehicle/VehPhysProc.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/Vehicle/VehPickState.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
-      {"source": "game/Vehicle/VehPickupItem.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
+      "game/Vehicle/VehPickupItem.c",
       {"source": "game/Vehicle/VehStuckProc.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       "game/Vehicle/VehTalkMask.c",
       "game/Vehicle/VehTurbo.c",
@@ -561,9 +561,6 @@
       "source": "game/221.c",
       "include_directories": [
         "include"
-      ],
-      "forced_includes": [
-        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlay.ld",
       "output_section": ".overlay",
@@ -611,9 +608,6 @@
       "source": "game/222.c",
       "include_directories": [
         "include"
-      ],
-      "forced_includes": [
-        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlay.ld",
       "output_section": ".overlay",
