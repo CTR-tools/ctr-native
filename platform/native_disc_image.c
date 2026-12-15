@@ -77,11 +77,6 @@ internal int NativeDiscImage_FindHostImagePath(char *dst, size_t dstSize, Native
 #endif
 }
 
-internal u32 NativeDiscImage_ReadLE32(const u8 *data)
-{
-	return ((u32)data[0]) | ((u32)data[1] << 8) | ((u32)data[2] << 16) | ((u32)data[3] << 24);
-}
-
 internal int NativeDiscImage_CheckRawSectorHeader(const u8 *sector)
 {
 	if ((sector[0] != 0x00) || (sector[11] != 0x00) || (sector[15] != 0x02))
@@ -147,8 +142,8 @@ internal int NativeDiscImage_ParseDirRecord(const u8 *src, size_t available, str
 		return 0;
 	}
 
-	record->lba = NativeDiscImage_ReadLE32(&src[2]);
-	record->size = NativeDiscImage_ReadLE32(&src[10]);
+	record->lba = CTR_ReadU32LE(&src[2]);
+	record->size = CTR_ReadU32LE(&src[10]);
 	record->flags = src[25];
 	record->nameLen = src[32];
 	record->name = &src[33];

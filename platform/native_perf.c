@@ -9,17 +9,8 @@
 
 #include <SDL3/SDL.h>
 
-#include <errno.h>
 #include <stdio.h>
 #include <string.h>
-
-#if defined(_WIN32)
-#include <direct.h>
-#include <sys/stat.h>
-#else
-#include <sys/stat.h>
-#include <sys/types.h>
-#endif
 
 #define NATIVE_PERF_PATH_MAX         1024
 #define NATIVE_PERF_DEFAULT_DIR      "debug/perf/perf-latest"
@@ -138,88 +129,6 @@ internal const char *NativePerf_BucketName(enum NativePerfBucket bucket)
 	}
 
 	return s_bucketInfo[bucket].name;
-}
-
-internal s32 NativePerf_PathExists(const char *path)
-{
-	struct stat st;
-
-	if (path == NULL)
-	{
-		return 0;
-	}
-
-	return stat(path, &st) == 0;
-}
-
-internal s32 NativePerf_MakeDir(const char *path)
-{
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 1;
-	}
-
-#if defined(_WIN32)
-	if (_mkdir(path) == 0)
-		return 1;
-#else
-	if (mkdir(path, 0777) == 0)
-	{
-		return 1;
-	}
-#endif
-
-	return (errno == EEXIST) && NativePerf_PathExists(path);
-}
-
-internal s32 NativePerf_CreateDirs(const char *path)
-{
-	char copy[NATIVE_PERF_PATH_MAX];
-	s32 ok = 1;
-
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 0;
-	}
-
-	if (!NativePath_NormalizeSlashes(copy, sizeof(copy), NativeStr8_FromCString(path)))
-	{
-		return 0;
-	}
-
-	char *cursor = copy;
-	if (NativePath_IsSeparator((u8)cursor[0]))
-	{
-		cursor++;
-	}
-#if defined(_WIN32)
-	if ((cursor[0] != '\0') && (cursor[1] == ':') && NativePath_IsSeparator((u8)cursor[2]))
-		cursor += 3;
-#endif
-
-	while (*cursor != '\0')
-	{
-		if (NativePath_IsSeparator((u8)*cursor))
-		{
-			char saved = *cursor;
-
-			*cursor = '\0';
-			if ((copy[0] != '\0') && !NativePerf_MakeDir(copy))
-			{
-				ok = 0;
-				break;
-			}
-			*cursor = saved;
-		}
-		cursor++;
-	}
-
-	if ((ok != 0) && !NativePerf_MakeDir(copy))
-	{
-		ok = 0;
-	}
-
-	return ok;
 }
 
 internal s32 NativePerf_SetOutputDir(const char *path)
@@ -403,7 +312,7 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 		return 1;
 	}
 
-	if (!NativePerf_CreateDirs(s_outputDir))
+	if (!NativePlatform_CreateDirs(s_outputDir))
 	{
 		fprintf(stderr, "[CTR Perf] failed to create perf output directory: %s\n", s_outputDir);
 		return 1;

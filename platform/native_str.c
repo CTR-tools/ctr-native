@@ -140,16 +140,6 @@ global_variable const struct NativeSTRAcGroup s_acGroups[] = {
     {0x1, 12, 4, 16, {0x0412, 0x0411, 0x0410, 0x040f, 0x1803, 0x4002, 0x3c02, 0x3802, 0x3402, 0x3002, 0x2c02, 0x7c01, 0x7801, 0x7401, 0x7001, 0x6c01}},
 };
 
-internal u16 NativeSTR_ReadLE16(const u8 *p)
-{
-	return (u16)(p[0] | (p[1] << 8));
-}
-
-internal u32 NativeSTR_ReadLE32(const u8 *p)
-{
-	return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
-}
-
 internal s32 NativeSTR_Sign10(u32 value)
 {
 	value &= 0x3ff;
@@ -186,7 +176,7 @@ internal u32 NativeSTR_ReadBits(struct NativeSTRBitReader *br, s32 count)
 
 		if (byteOffset + 1 < br->size)
 		{
-			word = NativeSTR_ReadLE16(&br->data[byteOffset]);
+			word = CTR_ReadU16LE(&br->data[byteOffset]);
 		}
 
 		value = (value << 1) | ((word >> bit) & 1);
@@ -421,10 +411,10 @@ internal s32 NativeSTR_DecodeFrame(void)
 {
 	struct NativeSTRBitReader br;
 
-	u16 mdecSize = NativeSTR_ReadLE16(&s_str.frameData[0]);
-	u16 bsId = NativeSTR_ReadLE16(&s_str.frameData[2]);
-	u16 quant = NativeSTR_ReadLE16(&s_str.frameData[4]);
-	u16 version = NativeSTR_ReadLE16(&s_str.frameData[6]);
+	u16 mdecSize = CTR_ReadU16LE(&s_str.frameData[0]);
+	u16 bsId = CTR_ReadU16LE(&s_str.frameData[2]);
+	u16 quant = CTR_ReadU16LE(&s_str.frameData[4]);
+	u16 version = CTR_ReadU16LE(&s_str.frameData[6]);
 
 	(void)mdecSize;
 
@@ -458,13 +448,13 @@ internal s32 NativeSTR_ParseSectorHeader(const u8 *sector, s32 headerOffset, str
 {
 	const u8 *src = &sector[headerOffset];
 
-	header->id = NativeSTR_ReadLE32(&src[0]);
-	header->chunkIndex = NativeSTR_ReadLE16(&src[4]);
-	header->chunkCount = NativeSTR_ReadLE16(&src[6]);
-	header->frameIndex = NativeSTR_ReadLE32(&src[8]);
-	header->frameSize = NativeSTR_ReadLE32(&src[12]);
-	header->width = NativeSTR_ReadLE16(&src[16]);
-	header->height = NativeSTR_ReadLE16(&src[18]);
+	header->id = CTR_ReadU32LE(&src[0]);
+	header->chunkIndex = CTR_ReadU16LE(&src[4]);
+	header->chunkCount = CTR_ReadU16LE(&src[6]);
+	header->frameIndex = CTR_ReadU32LE(&src[8]);
+	header->frameSize = CTR_ReadU32LE(&src[12]);
+	header->width = CTR_ReadU16LE(&src[16]);
+	header->height = CTR_ReadU16LE(&src[18]);
 
 	return (header->id == NATIVE_STR_ID) && (header->chunkCount > 0) && (header->chunkCount <= NATIVE_STR_MAX_FRAME_SECTORS) &&
 	       (header->frameSize <= NATIVE_STR_MAX_FRAME_BYTES) && (header->width > 0) && (header->width <= NATIVE_STR_MAX_WIDTH) && (header->height > 0) &&

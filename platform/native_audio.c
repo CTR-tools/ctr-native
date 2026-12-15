@@ -1289,16 +1289,6 @@ internal void NativeAudio_DecodePackedAdsrToFields(struct NativeAudioVoice *voic
 	}
 }
 
-internal int NativeAudio_ReadLE32(const u8 *bytes)
-{
-	return (int)((u32)bytes[0] | ((u32)bytes[1] << 8) | ((u32)bytes[2] << 16) | ((u32)bytes[3] << 24));
-}
-
-internal int NativeAudio_ReadLE16Signed(const u8 *bytes)
-{
-	return (s16)((u16)bytes[0] | ((u16)bytes[1] << 8));
-}
-
 internal int NativeAudio_ReadFileBytes(const char *path, struct NativeAudioByteBuffer *bytes)
 {
 	struct NativeAssetsByteBuffer assetBytes;
@@ -1680,15 +1670,14 @@ internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, struct Nati
 		return 0;
 	}
 
-	if ((NativeAudio_ReadLE32(&xnf.data[0]) != 0x464e4958) || (NativeAudio_ReadLE32(&xnf.data[4]) != 102) ||
-	    (NativeAudio_ReadLE32(&xnf.data[8]) != XA_NUM_TYPES))
+	if (((int)CTR_ReadU32LE(&xnf.data[0]) != 0x464e4958) || ((int)CTR_ReadU32LE(&xnf.data[4]) != 102) || ((int)CTR_ReadU32LE(&xnf.data[8]) != XA_NUM_TYPES))
 	{
 		NativeAudio_FreeByteBuffer(&xnf);
 		return 0;
 	}
 
-	int numXasTotal = NativeAudio_ReadLE32(&xnf.data[XA_NUM_XAS_TOTAL_OFFSET]);
-	int numTracksTotal = NativeAudio_ReadLE32(&xnf.data[XA_NUM_TRACKS_TOTAL_OFFSET]);
+	int numXasTotal = (int)CTR_ReadU32LE(&xnf.data[XA_NUM_XAS_TOTAL_OFFSET]);
+	int numTracksTotal = (int)CTR_ReadU32LE(&xnf.data[XA_NUM_TRACKS_TOTAL_OFFSET]);
 	if ((numXasTotal < 0) || (numTracksTotal < 0) || (numXasTotal > ((INT_MAX - XA_HEADER_SIZE) / 4)))
 	{
 		NativeAudio_FreeByteBuffer(&xnf);
@@ -1709,8 +1698,8 @@ internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, struct Nati
 		return 0;
 	}
 
-	int numSongs = NativeAudio_ReadLE32(&xnf.data[XA_NUM_SONGS_OFFSET + categoryID * 4]);
-	int firstSongIndex = NativeAudio_ReadLE32(&xnf.data[XA_FIRST_SONG_INDEX_OFFSET + categoryID * 4]);
+	int numSongs = (int)CTR_ReadU32LE(&xnf.data[XA_NUM_SONGS_OFFSET + categoryID * 4]);
+	int firstSongIndex = (int)CTR_ReadU32LE(&xnf.data[XA_FIRST_SONG_INDEX_OFFSET + categoryID * 4]);
 	if (xaID >= numSongs)
 	{
 		NativeAudio_FreeByteBuffer(&xnf);
@@ -1727,7 +1716,7 @@ internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, struct Nati
 	const u8 *entry = &xnf.data[xaSizeOffset + entryIndex * XA_SIZE_ENTRY_BYTES];
 	info->channelFilter = entry[0];
 	info->fileNumber = entry[1];
-	info->numSectors = NativeAudio_ReadLE16Signed(entry + 2);
+	info->numSectors = (int)CTR_ReadS16LE(entry + 2);
 
 	NativeAudio_FreeByteBuffer(&xnf);
 	return info->numSectors > 0;

@@ -651,11 +651,6 @@ internal int NativeAssets_ReadExact(FILE *file, void *dst, size_t size)
 	return fread(dst, 1, size, file) == size;
 }
 
-internal u32 NativeAssets_ReadLE32(const u8 *data)
-{
-	return ((u32)data[0]) | ((u32)data[1] << 8) | ((u32)data[2] << 16) | ((u32)data[3] << 24);
-}
-
 internal int NativeAssets_ReadHostBytes(const char *path, struct NativeAssetsByteBuffer *bytes)
 {
 	bytes->data = NULL;
@@ -791,16 +786,16 @@ internal int NativeAssets_ValidateXA(u32 *missing)
 		return 0;
 	}
 
-	if ((xnf.size < NATIVE_ASSETS_XA_HEADER_SIZE) || (NativeAssets_ReadLE32(&xnf.data[0]) != 0x464e4958) || (NativeAssets_ReadLE32(&xnf.data[4]) != 102) ||
-	    (NativeAssets_ReadLE32(&xnf.data[8]) != NATIVE_ASSETS_XA_TYPE_COUNT))
+	if ((xnf.size < NATIVE_ASSETS_XA_HEADER_SIZE) || (CTR_ReadU32LE(&xnf.data[0]) != 0x464e4958) || (CTR_ReadU32LE(&xnf.data[4]) != 102) ||
+	    (CTR_ReadU32LE(&xnf.data[8]) != NATIVE_ASSETS_XA_TYPE_COUNT))
 	{
 		NativeAssets_FreeBytes(&xnf);
 		fprintf(stderr, "[CTR Native] invalid XA manifest: %s\n", NATIVE_ASSETS_XNF_PATH);
 		return 0;
 	}
 
-	u32 numXasTotal = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_NUM_XAS_TOTAL_OFFSET]);
-	u32 numTracksTotal = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_NUM_TRACKS_TOTAL_OFFSET]);
+	u32 numXasTotal = CTR_ReadU32LE(&xnf.data[NATIVE_ASSETS_XA_NUM_XAS_TOTAL_OFFSET]);
+	u32 numTracksTotal = CTR_ReadU32LE(&xnf.data[NATIVE_ASSETS_XA_NUM_TRACKS_TOTAL_OFFSET]);
 	// Bound both tables before multiplying untrusted counts into byte offsets.
 	if (numXasTotal > ((u32)xnf.size - NATIVE_ASSETS_XA_HEADER_SIZE) / 4u)
 	{
@@ -819,8 +814,8 @@ internal int NativeAssets_ValidateXA(u32 *missing)
 
 	for (categoryID = 0; categoryID < NATIVE_ASSETS_XA_TYPE_COUNT; categoryID++)
 	{
-		u32 numSongs = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_NUM_SONGS_OFFSET + categoryID * 4u]);
-		u32 firstSongIndex = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_FIRST_SONG_INDEX_OFFSET + categoryID * 4u]);
+		u32 numSongs = CTR_ReadU32LE(&xnf.data[NATIVE_ASSETS_XA_NUM_SONGS_OFFSET + categoryID * 4u]);
+		u32 firstSongIndex = CTR_ReadU32LE(&xnf.data[NATIVE_ASSETS_XA_FIRST_SONG_INDEX_OFFSET + categoryID * 4u]);
 
 		if ((firstSongIndex > numTracksTotal) || (numSongs > numTracksTotal) || (firstSongIndex + numSongs > numTracksTotal))
 		{

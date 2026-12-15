@@ -7,6 +7,7 @@
 #include "platform/native_gpu.h"
 #include "platform/native_input.h"
 #include "platform/native_log.h"
+#include "platform/native_path.h"
 #include "platform/native_perf.h"
 #include "platform/native_renderer.h"
 #include "platform/native_replay_scheduler.h"
@@ -17,6 +18,13 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#if defined(_WIN32)
+#include "platform/native_win32.h"
+#else
+#include <errno.h>
+#include <sys/stat.h>
+#endif
 
 SDL_Window *g_window = NULL;
 int g_dbg_polygonSelected = 0;
@@ -774,4 +782,97 @@ void Platform_WaitUntilVBlank(int targetVBlank)
 #if defined(CTR_INTERNAL)
 	NativeReplayScheduler_RecordVSyncPacket(emittedVBlanks);
 #endif
+}
+
+s32 NativePlatform_PathExists(const char *path)
+{
+#if defined(_WIN32)
+	DWORD attributes;
+
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+	attributes = GetFileAttributesA(path);
+	return attributes != INVALID_FILE_ATTRIBUTES;
+#else
+	struct stat st;
+
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+	return stat(path, &st) == 0;
+#endif
+}
+
+s32 NativePlatform_MakeDir(const char *path)
+{
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+#if defined(_WIN32)
+	if (CreateDirectoryA(path, NULL) != 0)
+	{
+		return 1;
+	}
+
+	return (GetLastError() == ERROR_ALREADY_EXISTS) || NativePlatform_PathExists(path);
+#else
+	if (mkdir(path, 0777) == 0)
+	{
+		return 1;
+	}
+
+	return (errno == EEXIST) && NativePlatform_PathExists(path);
+#endif
+}
+
+s32 NativePlatform_CreateDirs(const char *path)
+{
+	char copy[1024];
+
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+	if (!NativePath_NormalizeSlashes(copy, sizeof(copy), NativeStr8_FromCString(path)))
+	{
+		return 0;
+	}
+
+	char *cursor = copy;
+	if (NativePath_IsSeparator((u8)cursor[0]))
+	{
+		cursor++;
+	}
+#if defined(_WIN32)
+	if ((cursor[0] != '\0') && (cursor[1] == ':') && NativePath_IsSeparator((u8)cursor[2]))
+	{
+		cursor += 3;
+	}
+#endif
+
+	while (*cursor != '\0')
+	{
+		if (NativePath_IsSeparator((u8)*cursor))
+		{
+			char saved = *cursor;
+
+			*cursor = '\0';
+			if ((copy[0] != '\0') && !NativePlatform_MakeDir(copy))
+			{
+				return 0;
+			}
+			*cursor = saved;
+		}
+		cursor++;
+	}
+
+	return (copy[0] == '\0') || NativePlatform_MakeDir(copy);
 }

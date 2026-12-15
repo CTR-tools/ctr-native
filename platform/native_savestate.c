@@ -7,16 +7,7 @@
 #include "platform/native_checkpoint_file.h"
 #include "platform/native_log.h"
 
-#include <errno.h>
 #include <stdlib.h>
-
-#if defined(_WIN32)
-#include <direct.h>
-#include <sys/stat.h>
-#else
-#include <sys/stat.h>
-#include <sys/types.h>
-#endif
 
 #define NATIVE_SAVESTATE_ROOT       "debug"
 #define NATIVE_SAVESTATE_DIR        "debug/states"
@@ -27,40 +18,9 @@ global_variable s32 s_quickLoadRequested;
 global_variable u8 *s_quickPayload;
 global_variable int s_quickPayloadSize;
 
-internal s32 NativeSaveState_PathExists(const char *path)
-{
-	struct stat st;
-
-	if (path == NULL)
-	{
-		return 0;
-	}
-
-	return stat(path, &st) == 0;
-}
-
-internal s32 NativeSaveState_MakeDir(const char *path)
-{
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 0;
-	}
-
-#if defined(_WIN32)
-	if (_mkdir(path) == 0)
-#else
-	if (mkdir(path, 0755) == 0)
-#endif
-	{
-		return 1;
-	}
-
-	return (errno == EEXIST) && NativeSaveState_PathExists(path);
-}
-
 internal s32 NativeSaveState_PrepareDir(void)
 {
-	return NativeSaveState_MakeDir(NATIVE_SAVESTATE_ROOT) && NativeSaveState_MakeDir(NATIVE_SAVESTATE_DIR);
+	return NativePlatform_MakeDir(NATIVE_SAVESTATE_ROOT) && NativePlatform_MakeDir(NATIVE_SAVESTATE_DIR);
 }
 
 internal s32 NativeSaveState_PreparePayload(void)

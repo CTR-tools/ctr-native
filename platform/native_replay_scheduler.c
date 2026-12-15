@@ -12,19 +12,10 @@
 #include "platform/native_path.h"
 #include "platform/native_state.h"
 
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-#if defined(_WIN32)
-#include <direct.h>
-#include <sys/stat.h>
-#else
-#include <sys/stat.h>
-#include <sys/types.h>
-#endif
 
 // NOTE(aalhendi): Little-endian tags `CTRR`/`RFRM` = CTR native Replay.
 #define NATIVE_REPLAY_FILE_MAGIC                 0x52525443u
@@ -415,13 +406,6 @@ internal s32 NativeReplayScheduler_FileExists(const char *path)
 	return 1;
 }
 
-internal s32 NativeReplayScheduler_PathExists(const char *path)
-{
-	struct stat st;
-
-	return (path != NULL) && (stat(path, &st) == 0);
-}
-
 internal char *NativeReplayScheduler_DupString(const char *text)
 {
 	NativeStr8 textView = NativeStr8_FromCString(text);
@@ -464,77 +448,6 @@ internal char *NativeReplayScheduler_JoinPath(const char *left, const char *righ
 	}
 
 	return path;
-}
-
-internal s32 NativeReplayScheduler_MakeDir(const char *path)
-{
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 1;
-	}
-
-#if defined(_WIN32)
-	if (_mkdir(path) == 0)
-		return 1;
-#else
-	if (mkdir(path, 0777) == 0)
-	{
-		return 1;
-	}
-#endif
-
-	return errno == EEXIST;
-}
-
-internal s32 NativeReplayScheduler_CreateDirs(const char *path)
-{
-	s32 ok = 1;
-
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 0;
-	}
-
-	char *copy = NativeReplayScheduler_DupString(path);
-	if (copy == NULL)
-	{
-		return 0;
-	}
-
-	char *cursor = copy;
-	if (NativePath_IsSeparator(cursor[0]))
-	{
-		cursor++;
-	}
-#if defined(_WIN32)
-	if ((cursor[0] != '\0') && (cursor[1] == ':') && NativePath_IsSeparator(cursor[2]))
-		cursor += 3;
-#endif
-
-	while (*cursor != '\0')
-	{
-		if (NativePath_IsSeparator(*cursor))
-		{
-			char saved = *cursor;
-
-			*cursor = '\0';
-			if ((copy[0] != '\0') && !NativeReplayScheduler_MakeDir(copy))
-			{
-				ok = 0;
-				break;
-			}
-			*cursor = saved;
-		}
-		cursor++;
-	}
-
-	if ((ok != 0) && !NativeReplayScheduler_MakeDir(copy))
-	{
-		ok = 0;
-	}
-
-	free(copy);
-	return ok;
 }
 
 internal void NativeReplayScheduler_FreeReportPaths(void)
@@ -611,7 +524,7 @@ internal s32 NativeReplayScheduler_PrepareReportPaths(const char *root)
 		{
 			goto fail;
 		}
-		if (!NativeReplayScheduler_PathExists(s_reportDir))
+		if (!NativePlatform_PathExists(s_reportDir))
 		{
 			break;
 		}
@@ -638,7 +551,7 @@ internal s32 NativeReplayScheduler_PrepareReportPaths(const char *root)
 		goto fail;
 	}
 
-	if (!NativeReplayScheduler_CreateDirs(s_reportDir))
+	if (!NativePlatform_CreateDirs(s_reportDir))
 	{
 		goto fail;
 	}
@@ -824,7 +737,7 @@ internal s32 NativeReplayScheduler_ActivatePlaybackMemcardSandbox(const char *re
 		return 0;
 	}
 
-	if (!NativeReplayScheduler_PathExists(sourcePath))
+	if (!NativePlatform_PathExists(sourcePath))
 	{
 		Platform_Log("[CTR Replay] replay is missing memcard seed: %s\n", sourcePath);
 		free(sourcePath);

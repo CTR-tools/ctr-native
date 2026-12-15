@@ -121,28 +121,6 @@ internal int NativeMemcard_BuildSlotRoot(char *dst, int dst_size, const char *ro
 	return NativeMemcard_JoinPath(dst, dst_size, root, slotDir);
 }
 
-internal int NativeMemcard_PathExists(const char *path)
-{
-#if defined(_WIN32)
-	DWORD attributes;
-
-	if ((path == NULL) || (path[0] == '\0'))
-		return 0;
-
-	attributes = GetFileAttributesA(path);
-	return attributes != INVALID_FILE_ATTRIBUTES;
-#else
-	struct stat st;
-
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 0;
-	}
-
-	return stat(path, &st) == 0;
-#endif
-}
-
 internal int NativeMemcard_PathIsDirectory(const char *path)
 {
 #if defined(_WIN32)
@@ -169,33 +147,11 @@ internal int NativeMemcard_PathIsDirectory(const char *path)
 #endif
 }
 
-internal int NativeMemcard_MakeDir(const char *path)
-{
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 0;
-	}
-
-#if defined(_WIN32)
-	if (CreateDirectoryA(path, NULL) != 0)
-		return 1;
-
-	return GetLastError() == ERROR_ALREADY_EXISTS;
-#else
-	if (mkdir(path, 0777) == 0)
-	{
-		return 1;
-	}
-
-	return errno == EEXIST;
-#endif
-}
-
 internal int NativeMemcard_EnsureSlotRoot(const char *root, int slot)
 {
 	char slotRoot[NATIVE_MEMCARD_MAX_PATH];
 
-	if (!NativeMemcard_MakeDir(root))
+	if (!NativePlatform_MakeDir(root))
 	{
 		return 0;
 	}
@@ -204,7 +160,7 @@ internal int NativeMemcard_EnsureSlotRoot(const char *root, int slot)
 		return 0;
 	}
 
-	return NativeMemcard_MakeDir(slotRoot);
+	return NativePlatform_MakeDir(slotRoot);
 }
 
 internal int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *save_name, int ensureSlotRoot)
@@ -292,7 +248,7 @@ internal enum NativeMemcardResult NativeMemcard_CopyOneSave(const char *src_root
 	{
 		return NATIVE_MEMCARD_OK;
 	}
-	if ((overwrite == 0) && NativeMemcard_PathExists(dst_path))
+	if ((overwrite == 0) && NativePlatform_PathExists(dst_path))
 	{
 		return NATIVE_MEMCARD_OK;
 	}
@@ -304,11 +260,11 @@ internal enum NativeMemcardResult NativeMemcard_CopyCtrSavesFromDir(const char *
 {
 	enum NativeMemcardResult result;
 
-	if (!NativeMemcard_PathExists(src_root))
+	if (!NativePlatform_PathExists(src_root))
 	{
 		return NATIVE_MEMCARD_OK;
 	}
-	if (!NativeMemcard_MakeDir(dst_root))
+	if (!NativePlatform_MakeDir(dst_root))
 	{
 		return NATIVE_MEMCARD_OPEN_FAILED;
 	}
@@ -579,7 +535,7 @@ enum NativeMemcardResult NativeMemcard_RemoveRoot(const char *root_path)
 		return NATIVE_MEMCARD_IO_ERROR;
 	}
 
-	if (!NativeMemcard_PathExists(root_path))
+	if (!NativePlatform_PathExists(root_path))
 	{
 		return NATIVE_MEMCARD_OK;
 	}
@@ -698,12 +654,12 @@ enum NativeMemcardResult NativeMemcard_CloneRoot(const char *src_root, const cha
 		return result;
 	}
 
-	if (!NativeMemcard_MakeDir(dst_root))
+	if (!NativePlatform_MakeDir(dst_root))
 	{
 		return NATIVE_MEMCARD_OPEN_FAILED;
 	}
 
-	if (!NativeMemcard_PathExists(src_root))
+	if (!NativePlatform_PathExists(src_root))
 	{
 		return NATIVE_MEMCARD_OK;
 	}
@@ -721,7 +677,7 @@ enum NativeMemcardResult NativeMemcard_CloneRoot(const char *src_root, const cha
 		{
 			return NATIVE_MEMCARD_IO_ERROR;
 		}
-		if (!NativeMemcard_PathExists(srcSlotRoot))
+		if (!NativePlatform_PathExists(srcSlotRoot))
 		{
 			continue;
 		}
