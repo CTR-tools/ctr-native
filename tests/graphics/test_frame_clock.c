@@ -141,6 +141,16 @@ static void TestSlowDisplay(void)
 int main(void)
 {
 	TestPlayableMode();
+	struct NativeFrameClock menu = NativeFrameClock_Start(0, 1000, 60, 1);
+	NativeFrameClock_Advance(&menu);
+	NativeFrameClock_AlignLateFlip(&menu, 12);
+	NativeFrameClock_AlignLateFlip(&menu, 20);
+	CTR_TEST_CHECK(menu.next == 16, "on-time frames and ordinary menu jitter keep the original deadline");
+	NativeFrameClock_AlignLateFlip(&menu, 145);
+	CTR_TEST_CHECK(menu.next == 145, "the current callback is due immediately after a cold swap");
+	NativeFrameClock_Advance(&menu);
+	CTR_TEST_CHECK(menu.next == 162 && !NativeFrameClock_TickDue(menu, 145),
+	               "the next audio update waits a full interval and retains fractional carry");
 	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(2, 1, false), "unused midpoint has a second window");
 	CTR_TEST_CHECK(!NativeFrameClock_RetryMidpoint(2, 1, true) && !NativeFrameClock_RetryMidpoint(2, 2, false) &&
 	               !NativeFrameClock_RetryMidpoint(1, 1, false) && !NativeFrameClock_RetryMidpoint(4, 1, false),

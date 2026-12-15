@@ -43,6 +43,17 @@ static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clo
 	return clock->step && now < clock->next && clock->next - now > budget;
 }
 
+// A cold renderer can take longer than the interval between two callbacks.
+// Keep the pending callback and fractional carry, but do not burst through
+// missed music updates when the menu has no simulation debt to repay.
+static inline void NativeFrameClock_AlignLateFlip(struct NativeFrameClock *clock, uint64_t now)
+{
+	if (clock->step && now > clock->next && now - clock->next >= clock->step)
+	{
+		clock->next = now;
+	}
+}
+
 // After the flip, skip its presentation only if the following tick is due.
 // Leave both deadlines pending for the next pair of simulation callbacks.
 static inline bool NativeFrameClock_TickDue(struct NativeFrameClock clock, uint64_t now)
