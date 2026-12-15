@@ -50,7 +50,8 @@ b32 NativeTextVertices_Get(const void *primitive, float *left, float *right)
 	(void)primitive; (void)left; (void)right; CtrTest_Bail("unexpected text parsing"); return 0;
 }
  static bool s_testingUi;
-void NativeRenderer_UpdateVRAM(void) { CTR_TEST_CHECK(s_testingUi, "only the UI boundary submits a batch in this fixture"); }
+static int s_updates;
+void NativeRenderer_UpdateVRAM(void) { s_updates++; }
 void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
 {
 	CTR_TEST_CHECK(s_testingUi && vertices == s_gpu.vertexBuffer && count == 12, "all world vertices upload before UI");
@@ -285,6 +286,13 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[0].format, TF_4_BIT, "the first polygon keeps its format");
 	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[3].format, TF_8_BIT, "the second polygon keeps its own");
 	s_allowPrimitiveParsing = false;
+	CTR_TEST_SECTION("overdue screen batches keep VRAM updates and skip vertex upload");
+	s_gpu.splits[1].drawenv.dfe = 1;
+	NativeGpu_SkipScreenRaster(true);
+	DrawAllSplits();
+	NativeGpu_SkipScreenRaster(false);
+	CTR_TEST_CHECK_EQ(s_updates, 1, "VRAM transfers still run");
+	CTR_TEST_CHECK(!NativeGpu_HasPendingSplits() && !s_gpu.vertexIndex, "dropped vertices cannot leak into the next frame");
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();
 	s_testingUi = true;
