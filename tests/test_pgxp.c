@@ -660,17 +660,22 @@ static void TestInstanceTranslationScaling(void)
 
 				// Before the fix this tested the already-scaled retailDepth, losing
 				// the near factor in [1024, 4095] and applying it twice for far DRAW_HUGE.
-				const struct RenderPose pose = RenderPose_Capture(&inst);
+				struct RenderPose pose = RenderPose_Capture(&inst);
+				pose.translationFraction[0] = FP_ONE / 2;
 				RenderBucket_StoreMvpTranslationPrecise(&pb, &pose, &idpp, cases[c].depth);
+				const double identity[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};
+				idpp.mvp.m[0][0] ^= 1;
+				RenderBucket_StoreMvpRotationPrecise(&idpp, identity);
+				NativePgxp_LoadTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, 4);
 				double rotation[9], translation[3];
 				NativePgxp_GetTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, rotation, translation);
-				const double identity[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};
 				const double zero[3] = {0, 0, 0};
 				double transformed[3];
 				NativePgxp_Transform(0, 0, identity, zero, zero, transformed);
 				for (int axis = 0; axis < 3; axis++)
 				{
-					const double expected = original[axis] * scale * ((flags[f] & DRAW_HUGE) ? 0.25 : 1.0);
+					const double residual = axis == 0 && !(flags[f] & SCREENSPACE_INSTANCE) ? 0.5 : 0.0;
+					const double expected = (original[axis] + residual) * scale * ((flags[f] & DRAW_HUGE) ? 0.25 : 1.0);
 					CTR_TEST_CHECK_NEAR(translation[axis], expected, "stored PGXP translation uses the original depth's scale");
 					CTR_TEST_CHECK_NEAR(transformed[axis] / 4096.0, expected, "live GTE translation uses the same scale as the stored transform");
 				}

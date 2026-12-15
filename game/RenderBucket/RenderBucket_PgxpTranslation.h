@@ -54,4 +54,15 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 	NativePgxp_LoadTransform(&idpp->mvp, &idpp->mvp.m[0][0], idpp->mvp.t, 4);
 }
 
+// Building the rotation replaces the transform cache entry. Retain the
+// fractional translation so Execute can reload it after queuing other models.
+static void RenderBucket_StoreMvpRotationPrecise(struct InstDrawPerPlayer *idpp, const double *rotation)
+{
+	double unused[9], translation[3];
+	MATRIX *mvp = &idpp->mvp;
+	NativePgxp_GetTransform(mvp, &mvp->m[0][0], mvp->t, unused, translation);
+	NativePgxp_SetTransform(mvp, &mvp->m[0][0], mvp->t, rotation, translation);
+	NativePgxp_LoadTransform(mvp, &mvp->m[0][0], mvp->t, 0);
+}
+
 #endif

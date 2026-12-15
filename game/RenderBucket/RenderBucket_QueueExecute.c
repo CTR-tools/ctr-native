@@ -1341,9 +1341,7 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 				}
 			}
 		}
-		const double translation[3] = {idpp->mvp.t[0], idpp->mvp.t[1], idpp->mvp.t[2]};
-		NativePgxp_SetTransform(&idpp->mvp, &idpp->mvp.m[0][0], idpp->mvp.t, result, translation);
-		NativePgxp_LoadTransform(&idpp->mvp, &idpp->mvp.m[0][0], idpp->mvp.t, 0);
+		RenderBucket_StoreMvpRotationPrecise(idpp, result);
 	}
 
 	*projectionMvp = idpp->mvp;
