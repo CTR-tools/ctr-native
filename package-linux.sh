@@ -33,6 +33,8 @@ cp LICENSE "${PACKAGE_DIR}/"
 cp THIRD_PARTY_NOTICES.md "${PACKAGE_DIR}/"
 mkdir -p "${PACKAGE_DIR}/resources/presets"
 cp resources/presets/vanilla.ini resources/presets/expanded.ini "${PACKAGE_DIR}/resources/presets/"
+# Shipped translations are read from resources/text beside the executable.
+cp -r resources/text "${PACKAGE_DIR}/resources/"
 
 cat >"${PACKAGE_DIR}/README.txt" <<EOF
 Crash Team Racing Expanded Linux x86 ${VERSION} build
