@@ -82,18 +82,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		}
 	}
 
-	if ((sdata->ptrActiveMenu != 0) || ((gGT->gameMode1 & END_OF_RACE) != 0))
-	{
-		RECTMENU_CollectInput();
-	}
-
-	if (sdata->ptrActiveMenu != 0)
-	{
-		if (sdata->Loading.stage == LOAD_IDLE)
-		{
-			RECTMENU_ProcessState();
-		}
-	}
+	RECTMENU_RunTick(gGT);
 
 	if ((gGT->gameMode1 & MAIN_MENU) != 0)
 	{
