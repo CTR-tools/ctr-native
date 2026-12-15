@@ -1031,7 +1031,7 @@ s32 _mtapCanExecCmd(struct PsxPadSlot *slot)
 		{
 			struct PsxPadSlot *sub;
 			struct PsxPadSlot *parent;
-			s32 i CTR_PSX_GLOBAL_REGISTER_HINT("$5") = 0;
+			s32 i = 0;
 			u32 idleStage;
 
 			parent = slot->parent;

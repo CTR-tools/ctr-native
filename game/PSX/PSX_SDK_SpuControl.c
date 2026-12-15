@@ -111,8 +111,8 @@ void _SpuInit(s32 mode)
 		// NOTE(aalhendi): Keep retail's $v0/$v1 pointer-and-counter assignment
 		// and place the 0xc000 constant load into the branch delay slot.
 		u16 centerNote = 0xc000;
-		u16 *note CTR_PSX_GLOBAL_REGISTER_HINT("$2");
-		s32 i CTR_PSX_GLOBAL_REGISTER_HINT("$3");
+		u16 *note;
+		s32 i;
 
 		CTR_PSX_KEEP_VALUE(centerNote);
 		i = 23;

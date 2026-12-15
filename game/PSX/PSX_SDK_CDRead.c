@@ -28,7 +28,7 @@ int CdRead(int sectors, u32 *buf, int mode)
 	{
 		// NOTE(aalhendi): Keep retail's base pointer in $a0 across the mode
 		// switch and keep the default branch's base/constant in $v1/$v0.
-		struct PsxCdReadState *modeSt CTR_PSX_GLOBAL_REGISTER_HINT("$4") = &CD_readState;
+		struct PsxCdReadState *modeSt = &CD_readState;
 
 		modeSt->mode = mode;
 		switch (modeSt->mode & 0x30)
@@ -91,8 +91,8 @@ int CdReadSync(int mode, u8 *result)
 	s32 left;
 	// NOTE(aalhendi): Keep retail's startTick ($s1) and active ($s2 = $s1 + 8)
 	// pointers across the polling loop.
-	volatile s32 *startPtr CTR_PSX_GLOBAL_REGISTER_HINT("$17") = &CD_readState.startTick;
-	volatile s32 *active CTR_PSX_GLOBAL_REGISTER_HINT("$18") = startPtr + 2;
+	volatile s32 *startPtr = &CD_readState.startTick;
+	volatile s32 *active = startPtr + 2;
 
 	do
 	{

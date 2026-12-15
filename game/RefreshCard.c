@@ -598,7 +598,6 @@ void RefreshCard_Unknown3(void)
 		// NOTE(aalhendi): Keep the polling flag in s2 without fixing its C lifetime.
 		mcStart = 2;
 		// NOTE(aalhendi): The no-card stores remain separate from the shared error tail.
-		CTR_PSX_OBSERVE_MEMORY(mcStart);
 		CTR_PSX_COPY_VALUE(error, keepPolling);
 		boolError = error;
 		break;

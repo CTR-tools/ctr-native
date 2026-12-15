@@ -349,7 +349,7 @@ static __inline__ void RenderAllNormalParticles(struct GameTracker *gGT)
 
 static __inline__ void RenderDispEnv_World(struct GameTracker *gGT)
 {
-	s32 i CTR_PSX_GLOBAL_REGISTER_HINT("$17");
+	s32 i;
 	s32 playerCount;
 	s16 *overrideRect;
 	struct PushBuffer *pb;

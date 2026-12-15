@@ -160,8 +160,6 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 	(void)thread;
 	CTR_PSX_OBSERVE_MEMORY(actionsFlagSet);
 	CTR_PSX_OBSERVE_MEMORY(elapsedTimeMS);
-	CTR_PSX_OBSERVE_MEMORY(terrain);
-
 	{
 		int remainingRot;
 		int previousRot;
@@ -1094,7 +1092,6 @@ int VehPhysGeneral_LerpToForwards(struct Driver *d, int currentAngle, int curren
 	velocity = VehCalc_InterpBySpeed(velocity, driver->const_ModelTurnVelocityLerp, desiredVelocity);
 	if (mirrored)
 	{
-		CTR_PSX_FORGET_VALUE(velocity);
 		CTR_PSX_CLOBBER("$2");
 		return CTR_MipsNegLo(velocity);
 	}

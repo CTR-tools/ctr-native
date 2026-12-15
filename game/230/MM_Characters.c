@@ -998,7 +998,6 @@ void MM_Characters_RestoreIDs(void)
 			unlockAlways = MM_CHARACTER_UNLOCK_ALWAYS;
 			CTR_PSX_LOAD_SYMBOL_PAGE(progressPage, "gameSave");
 			CTR_PSX_ADD_SYMBOL_LOW(progress, progressPage, "gameSave", &gameSave.progress);
-			CTR_PSX_CLOBBER("$7");
 			loopGT = gGT;
 
 			do

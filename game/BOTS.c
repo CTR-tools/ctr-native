@@ -1259,7 +1259,6 @@ static inline void BOTS_Adv_LerpCupDifficulty(s16 factor, s16 *sourceHi, s16 *so
 	s16 next;
 	register s16 i CTR_PSX_REGISTER("$17") = 0;
 	CTR_PSX_LOAD_WORD_AFTER(loopDst, cup_difficultyParams, i);
-	CTR_PSX_DEPEND_VALUE(boundSourceLo, loopDst);
 	CTR_PSX_COPY_VALUE(lo, boundSourceLo);
 	hi = sourceHi;
 	shiftedFactor = CTR_MipsSll(factor, 16);
@@ -1856,7 +1855,6 @@ void BOTS_Adv_AdjustDifficulty(void)
 				u8 *topSlot;
 				register u32 topValue CTR_PSX_REGISTER("$4");
 				register u32 bestValue CTR_PSX_REGISTER("$5");
-				CTR_PSX_DEPEND_VALUE(bestOffset, bestDriverIndex);
 				CTR_PSX_BIND_VALUE_CLOBBER(bestOffset, "$2");
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(bestSlot, orderBase, bestOffset);
 				CTR_PSX_DEPEND_VALUE(topAccelIndex, bestSlot);
@@ -2235,7 +2233,6 @@ void BOTS_Killplane(struct Thread *botThread)
 	usingTinyArenaOverride = false;
 	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(arenaPage, "s_asphalt2_thisAppearsTwice", usingTinyArenaOverride);
 	tracker = GAME_TRACKER;
-	CTR_PSX_DEPEND_VALUE(arenaPage, tracker);
 	CTR_PSX_ADD_SYMBOL_LOW(arenaName, arenaPage, "s_asphalt2_thisAppearsTwice", s_asphalt2_thisAppearsTwice);
 	bot = savedThread->object;
 
@@ -4471,7 +4468,6 @@ u32 BOTS_ChangeState(struct Driver *driverVictim, int damageType, struct Driver 
 			CTR_PSX_STORE_HALF(driverVictim->botData.aiDamageState, spinState);
 			CTR_PSX_BIND_VALUE_CLOBBER(characterPage, "$2");
 			victimID = driverVictim->driverID;
-			CTR_PSX_DEPEND_VALUE(characterPage, victimID);
 			CTR_PSX_ADD_SYMBOL_LOW(characters, characterPage, "g_characterIDs", g_characterIDs);
 			driverVictim->botData.aiPhysics.turboMeter = 0;
 

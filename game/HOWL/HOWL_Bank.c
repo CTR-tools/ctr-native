@@ -156,7 +156,6 @@ stage1:
 			// NOTE(aalhendi): Keep the retail indexed lookup; GCC otherwise advances a pointer.
 			CTR_PSX_ADD_POINTER_OFFSET(sampleEntry, sampleBlock, byteOffset);
 			// NOTE(aalhendi): The index advances after its address has been formed.
-			CTR_PSX_DEPEND_VALUE(i, sampleEntry);
 			i++;
 			sampleIndex = sampleEntry[1];
 			count = sampleBlock->numSamples;

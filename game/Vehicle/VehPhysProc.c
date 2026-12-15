@@ -753,9 +753,6 @@ itemRollDone:
 	approximateSpeedRaw = buttonsHeld & BTN_SQUARE_one;
 	square = (u32)approximateSpeedRaw;
 	CTR_PSX_OBSERVE_MEMORY(cross);
-	CTR_PSX_OBSERVE_MEMORY(square);
-
-	// state of kart
 	approximateSpeedRaw = driver->kartState;
 	CTR_PSX_KEEP_VALUE(approximateSpeedRaw);
 	kartState = approximateSpeedRaw;

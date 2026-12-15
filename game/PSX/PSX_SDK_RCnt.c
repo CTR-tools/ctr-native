@@ -20,7 +20,7 @@ s32 SetRCnt(u32 spec, u16 target, s32 mode)
 {
 	// NOTE(aalhendi): Keep idx in $t0 and the return value in $v0 across the
 	// shared exit so GCC emits retail's jump to the single jr $ra epilogue.
-	s32 idx CTR_PSX_GLOBAL_REGISTER_HINT("$8") = spec & 0xffffu;
+	s32 idx = spec & 0xffffu;
 	u32 regMode = 0x48;
 	register s32 ok CTR_PSX_REGISTER("$2");
 
@@ -108,7 +108,7 @@ s32 StopRCnt(u32 spec)
 s32 ResetRCnt(u32 spec)
 {
 	// NOTE(aalhendi): Keep idx in $v1 and ok in $v0 across the shared exit.
-	s32 idx CTR_PSX_GLOBAL_REGISTER_HINT("$3") = spec & 0xffffu;
+	s32 idx = spec & 0xffffu;
 	register s32 ok CTR_PSX_REGISTER("$2");
 
 	if (idx < 3)
