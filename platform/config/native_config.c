@@ -57,6 +57,13 @@ static const ConfigEnumValue kBossCutsceneValues[] = {
 };
 #define NUM_BOSS_CUTSCENE_MODES (sizeof(kBossCutsceneValues) / sizeof(kBossCutsceneValues[0]))
 
+static const ConfigEnumValue kFrameRateValues[] = {
+    {"Original", NATIVE_PRESENT_ORIGINAL, LNG_EXPANDED_CONFIG_ORIGINAL},
+    {"60", NATIVE_PRESENT_60, LNG_EXPANDED_CONFIG_FPS_60},
+    {"Auto", NATIVE_PRESENT_AUTO, LNG_EXPANDED_CONFIG_FPS_AUTO},
+    {"Unlocked", NATIVE_PRESENT_UNLOCKED, LNG_EXPANDED_CONFIG_FPS_UNLOCKED},
+};
+
 static const ConfigEnumValue kAspectRatioValues[] = {
     {"4:3", 0, 0},
     {"16:9", 1, 0},
@@ -589,6 +596,16 @@ const ConfigEntry g_configEntries[] = {
     },
     {
         .section = "Graphics",
+        .key = "frame_rate",
+        .availableDuringPause = true,
+        .lngKey = LNG_EXPANDED_CONFIG_FRAME_RATE,
+        .type = CFG_ENUM,
+        .valuePtr = &g_config.frameRate,
+        .enumValues = kFrameRateValues,
+        .numEnumValues = sizeof(kFrameRateValues) / sizeof(kFrameRateValues[0])
+    },
+    {
+        .section = "Graphics",
         .key = "aspect_ratio",
         .availableDuringPause = true,
         .lngKey = LNG_EXPANDED_CONFIG_ASPECT_RATIO,
@@ -876,6 +893,10 @@ ConfigLoadResult NativeConfig_Load(void)
         return result;
     }
 
+    if (g_config.frameRate < NATIVE_PRESENT_ORIGINAL || g_config.frameRate > NATIVE_PRESENT_UNLOCKED)
+    {
+        g_config.frameRate = NATIVE_PRESENT_ORIGINAL;
+    }
     printf("[Config] config.ini opened OK\n");
 
     // Applied after the whole file is parsed so key order in config.ini does

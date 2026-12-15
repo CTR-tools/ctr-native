@@ -13,10 +13,19 @@ enum
 
 static int s_benchRedraws;
 static enum NativePresentationMode s_presentation;
+static bool s_benchActive;
 
 enum NativePresentationMode NativePresentation_Mode(void)
 {
-	return s_presentation;
+	if (s_benchActive || s_presentation != NATIVE_PRESENT_ORIGINAL)
+	{
+		return s_presentation;
+	}
+	if (g_config.frameRate < NATIVE_PRESENT_ORIGINAL || g_config.frameRate > NATIVE_PRESENT_UNLOCKED)
+	{
+		return NATIVE_PRESENT_ORIGINAL;
+	}
+	return g_config.frameRate;
 }
 
 static enum NativePresentationMode NativePresentation_Parse(const char *arg, bool bench)
@@ -41,7 +50,7 @@ static enum NativePresentationMode NativePresentation_Parse(const char *arg, boo
 
 bool NativePresentation_Enabled(void)
 {
-	return s_presentation != NATIVE_PRESENT_ORIGINAL;
+	return NativePresentation_Mode() != NATIVE_PRESENT_ORIGINAL;
 }
 
 int NativeBench_Redraws(void)
@@ -49,7 +58,6 @@ int NativeBench_Redraws(void)
 	return s_benchRedraws;
 }
 
-static bool s_benchActive;
 static bool s_benchUnpaced;
 static int s_benchLevelID;
 static int s_benchRaceFrames = NATIVE_BENCH_FPS * NATIVE_BENCH_DEFAULT_SECONDS;
@@ -80,7 +88,7 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	for (int i = 1; i < argc; i++)
 	{
 		s_presentation = NativePresentation_Parse(argv[i], s_benchActive);
-		if (NativePresentation_Enabled())
+		if (s_presentation != NATIVE_PRESENT_ORIGINAL)
 		{
 			break;
 		}

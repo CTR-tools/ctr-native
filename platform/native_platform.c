@@ -30,6 +30,7 @@
 SDL_Window *g_window = NULL;
 static bool s_refreshDirty = true;
 static bool s_visualVsync;
+static enum NativePresentationMode s_visualMode;
 static void Native_RefreshPresentation(void);
 
 uint32_t Platform_RandomSeed(void)
@@ -419,7 +420,13 @@ void Platform_BeginFrame(void)
 		NativeRenderer_ResetDevice();
 		s_refreshDirty = true;
 	}
-	if (NativePresentation_Enabled() && (s_refreshDirty || s_visualVsync != g_config.vsync))
+	const enum NativePresentationMode mode = NativePresentation_Mode();
+	if (mode != s_visualMode)
+	{
+		s_visualMode = mode;
+		s_refreshDirty = true;
+	}
+	if (mode != NATIVE_PRESENT_ORIGINAL && (s_refreshDirty || s_visualVsync != g_config.vsync))
 	{
 		Native_RefreshPresentation();
 	}
@@ -750,7 +757,7 @@ internal void Native_WaitAndEmitVBlank(void)
 
 static void Native_RefreshPresentation(void)
 {
-	const enum NativePresentationMode mode = NativePresentation_Mode();
+	const enum NativePresentationMode mode = s_visualMode;
 	s_refreshDirty = false;
 	s_visualVsync = g_config.vsync;
 	s_unlocked = mode == NATIVE_PRESENT_UNLOCKED && !s_visualVsync;

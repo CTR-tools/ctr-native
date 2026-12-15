@@ -3,6 +3,8 @@
 
 #include <platform/native_bench.c>
 
+NativeConfig g_config;
+
 void Platform_RequestUnpacedVBlanks(void)
 {
 	CtrTest_Bail("unexpected unpaced mode");
@@ -23,7 +25,13 @@ static void TestPlayableMode(void)
 	char *demo[] = {"game", "--bench-level", "0", "--bench-present-60"};
 	NativeBench_ConfigureFromArgs(1, normal);
 	CTR_TEST_CHECK(!NativePresentation_Enabled() && !NativeBench_Active(), "ordinary launch stays unchanged");
+	g_config.frameRate = NATIVE_PRESENT_AUTO;
+	CTR_TEST_CHECK(NativePresentation_Mode() == NATIVE_PRESENT_AUTO, "live switch picks up the configured rate");
+	g_config.frameRate = -1;
+	CTR_TEST_CHECK(!NativePresentation_Enabled(), "unknown mode falls back to original");
+	g_config.frameRate = NATIVE_PRESENT_UNLOCKED;
 	NativeBench_ConfigureFromArgs(2, play);
+	CTR_TEST_CHECK(NativePresentation_Mode() == NATIVE_PRESENT_60, "explicit launch mode overrides saved rate");
 	CTR_TEST_CHECK(NativePresentation_Enabled() && !NativeBench_Active() && !NativeBench_Unpaced() && !NativeBench_Redraws(),
 	               "interactive mode has no demo, forced timing or stress passes");
 	NativeBench_ConfigureFromArgs(2, autoPlay);
@@ -32,6 +40,8 @@ static void TestPlayableMode(void)
 	CTR_TEST_CHECK(NativePresentation_Mode() == NATIVE_PRESENT_UNLOCKED, "interactive unlocked mode");
 	NativeBench_ConfigureFromArgs(4, demo);
 	CTR_TEST_CHECK(NativePresentation_Enabled() && NativeBench_Active(), "paced demo stays available");
+	NativeBench_ConfigureFromArgs(3, demo);
+	CTR_TEST_CHECK(!NativePresentation_Enabled(), "baseline demo ignores the user's video mode");
 }
 
 static void TestRate(uint32_t numerator, uint32_t denominator)

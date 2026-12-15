@@ -357,6 +357,7 @@ weapon icons and battle points/lives icons will be missing on those tracks.
 | `disable_split_screen_lod` | `true` / `false`                       | `false`  | Use full-detail tracks, models, and effects in split-screen                                            |
 | `fullscreen`               | `true` / `false`                       | `true`   | Borderless fullscreen on startup                                                                       |
 | `vsync`                    | `true` / `false`                       | `false`  | Synchronize presentation to the display refresh; applies immediately, gameplay timing stays unchanged   |
+| `frame_rate`               | `Original`, `60`, `Auto`, `Unlocked` | `Original` | Select the presentation rate independently of the simulation |
 | `aspect_ratio`             | `4:3`, `16:9`, `16:10`, `21:9`         | `4:3`    | Display aspect ratio                                                                                   |
 | `dithering`                | `true` / `false`                       | `true`   | Enable color dithering                                                                                 |
 | `render_scale`             | `Original`, `2X`, `3X`, `4X`, `Native` | `Native` | Internal render resolution; Native follows the presentation viewport                                   |
@@ -365,6 +366,13 @@ weapon icons and battle points/lives icons will be missing on those tracks.
 | `texture_filtering`        | `true` / `false`                       | `false`  | Enable bilinear filtering for PSX textures                                                             |
 | `anisotropic_filtering`    | `true` / `false`                       | `false`  | Hardware anisotropy up to 16x for minification. Close-ups follow `texture_filtering`.                  |
 | `pgxp`                     | `Off`, `Geometry`, `Perspective`       | `Off`    | Sub-pixel vertex precision; `Geometry` removes PS1 polygon wobble, `Perspective` also un-warps textures |
+
+**Frame rate.** Original keeps the game's timing. 60 adds a midpoint between simulation ticks (about 59.82 FPS).
+Auto uses the current display refresh rate and temporarily falls back to 60 Hz if the system cannot report it.
+Unlocked uses spare time between simulation updates. VSync limits presentation to the display refresh rate in all modes.
+Changes take effect in play without restarting. Extra frames cost CPU and GPU time, especially at native resolution.
+The renderer can skip overdue images, but sustained work beyond the simulation budget can still slow the game down.
+Use Geometry or Perspective PGXP for subpixel motion.
 
 ### Developer Hacks
 
