@@ -1,18 +1,3 @@
-static u32 DrawLevelOvr1P_GetPreparedProjectedMaxDepthCount(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count)
-{
-	u32 maxDepth = projected[indices[0]].depth;
-
-	for (s32 vertexIndex = 1; vertexIndex < count; vertexIndex++)
-	{
-		if (maxDepth < projected[indices[vertexIndex]].depth)
-		{
-			maxDepth = projected[indices[vertexIndex]].depth;
-		}
-	}
-
-	return maxDepth;
-}
-
 static int DrawLevelOvr1P_SourceInsideClipRecordWindow(const struct DrawLevelOvr1PScratchVertex *src)
 {
 	const s16 *center = CTR_VECTOR_DATA(&(DrawLevelOvr1P_Scratch()->projectedCenter));
@@ -86,88 +71,6 @@ static u32 DrawLevelOvr1P_GetRenderedClipRecordHeader(const struct QuadBlock *bl
 	}
 
 	return header;
-}
-
-static int DrawLevelOvr1P_WriteRenderedClippedRecordAtOt(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count, int faceIndex,
-                                                         const struct TextureLayout *texture, int otIndexOverride)
-{
-	struct DrawLevelOvr1PClipRecord *record;
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-	u32 maxDepth;
-	int otIndex;
-
-	(void)texture;
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_HasClipRecordSpace(recordSize))
-	{
-		return 1;
-	}
-
-	maxDepth = DrawLevelOvr1P_GetPreparedProjectedMaxDepthCount(projected, indices, count);
-	otIndex = DrawLevelOvr1P_ResolveProjectedOtIndex(block, projected, maxDepth, faceIndex, otIndexOverride);
-
-	record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)&pb->ptrOT[otIndex];
-	// NOTE(aalhendi): Retail terminal near writers 0x800a89dc/0x800aa5fc
-	// store the freshly selected scratch UV metadata, not the caller texture.
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
-static int DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOt(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count, int faceIndex,
-                                                              int otIndexOverride)
-{
-	struct DrawLevelOvr1PClipRecord *record;
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-	u32 maxDepth;
-	int otIndex;
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_HasClipRecordSpace(recordSize))
-	{
-		return 1;
-	}
-
-	maxDepth = DrawLevelOvr1P_GetPreparedProjectedMaxDepthCount(projected, indices, count);
-	otIndex = DrawLevelOvr1P_ResolveProjectedOtIndex(block, projected, maxDepth, faceIndex, otIndexOverride);
-
-	record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	// NOTE(aalhendi): Retail water direct helpers 0x800a34d4/0x800a3578 set
-	// bit 31 on clipped-record headers so the consumer keeps the NCLIP result.
-	record->header = count == 4 ? 0x80000001u : 0x80000000u;
-	record->otEntry = (u32)&pb->ptrOT[otIndex];
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
 }
 
 static int Ovr226_800a34d4_WriteWaterRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct DrawLevelOvr1PScratchVertex *projected,

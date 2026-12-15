@@ -833,32 +833,6 @@ static void DrawLevelOvr1P_SetGridFaceSlotWord(const struct DrawLevelOvr1PScratc
 	CTR_WriteU32LE((u8 *)projected + 0xb4, slotWord);
 }
 
-static u32 DrawLevelOvr1P_GetDefaultGridFaceSlotWord(u32 handlerAddress, int faceIndex)
-{
-	static const u32 sNormalSlotWords[] = {0x0, 0x4, 0x8, 0xc};
-	static const u32 sWide2SlotWords[] = {0x0, 0xc, 0x18, 0x24};
-	static const u32 sWide4SlotWords[] = {0x0, 0xc, 0x30, 0x3c};
-
-	// NOTE(aalhendi): Retail default composite helpers stride frame+0xb4 by the
-	// copied helper family's deepest UV reload span, not always by faceIndex*4.
-	// The wide4 helpers intentionally use QuadBlock-relative slots 0/0xc/0x30/0x3c.
-	switch (handlerAddress)
-	{
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X2_LIST_HELPER_DEFAULT:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X2_RENDERED_HELPER_DEFAULT:
-		return sWide2SlotWords[faceIndex];
-
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_DYNAMIC_LIST_HELPER_DEFAULT:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_DYNAMIC_RENDERED_HELPER_DEFAULT:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_QUAD_4X4_LIST_HELPER_DEFAULT:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_QUAD_4X4_RENDERED_HELPER_DEFAULT:
-		return sWide4SlotWords[faceIndex];
-
-	default:
-		return sNormalSlotWords[faceIndex];
-	}
-}
-
 static struct DrawLevelOvr1PScratchVertex *DrawLevelOvr1P_GetScratchVertices(void)
 {
 	// NOTE(aalhendi): Retail 4x1 handlers build 20-byte projected vertex records at scratch 0x1f8001b4.
@@ -911,15 +885,6 @@ static u8 *DrawLevelOvr1P_GetClipRecordEnd(void)
 static u32 DrawLevelOvr1P_GetClipRecordSize(int count)
 {
 	return count == 4 ? DRAW_LEVEL_OVR1P_CLIP_RECORD_GT4_SIZE : DRAW_LEVEL_OVR1P_CLIP_RECORD_GT3_SIZE;
-}
-
-static int DrawLevelOvr1P_HasClipRecordSpace(u32 size)
-{
-	u8 *start = DrawLevelOvr1P_GetClipRecordStart();
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u8 *end = DrawLevelOvr1P_GetClipRecordEnd();
-
-	return start != NULL && cursor != NULL && end != NULL && cursor >= start && cursor <= end && size <= (u32)(end - cursor);
 }
 
 static u8 DrawLevelOvr1P_MipsSubuSignBit(u32 lhs, u32 rhs)

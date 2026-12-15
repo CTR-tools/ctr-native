@@ -382,79 +382,11 @@ static u32 DrawLevelOvr1P_GetProjectedWaterNearMask(const struct DrawLevelOvr1PS
 	return DrawLevelOvr1P_GetProjectedRecursiveNearMask(projected, indices);
 }
 
-static u32 DrawLevelOvr1P_GetProjectedCopiedGridNearMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices)
-{
-	// NOTE(aalhendi): Copied/default body entries use scratch 0x28 here.
-	// Selector labels inside the same spans, like 0x800a7668/0x800a8380,
-	// reselect texture first and then compute the near mask from 0x24.
-	return DrawLevelOvr1P_GetProjectedRecursiveNearMask(projected, indices);
-}
-
 static void DrawLevelOvr1P_StoreProjectedDepthWord(struct DrawLevelOvr1PScratchVertex *projected, u32 depth)
 {
 	projected->depth = (u16)depth;
 	projected->clipNear = (u8)(depth >> 16);
 	projected->clipHalfNear = (u8)(depth >> 24);
-}
-
-static void DrawLevelOvr1P_ProjectCopiedGridListMidpoint(struct DrawLevelOvr1PScratchVertex *projected)
-{
-	u32 depth;
-
-	CTR_GteLoadS16TripletV0(&projected->pos[0]);
-	gte_rtps();
-	CTR_GteStoreSXY(&projected->posScreen[0]);
-	gte_stsz(&depth);
-
-	// NOTE(aalhendi): Retail copied/default list helpers store full SZ3 at +0x10.
-	DrawLevelOvr1P_StoreProjectedDepthWord(projected, depth);
-}
-
-static void DrawLevelOvr1P_ProjectCopiedGridRenderedMidpoint(struct DrawLevelOvr1PScratchVertex *projected)
-{
-	u32 depth;
-	u32 threshold = (u32)DrawLevelOvr1P_GetDepthClipThreshold();
-
-	CTR_GteLoadS16TripletV0(&projected->pos[0]);
-	gte_rtps();
-	CTR_GteStoreSXY(&projected->posScreen[0]);
-	gte_stsz(&depth);
-
-	DrawLevelOvr1P_StoreProjectedDepthWord(projected, depth);
-	projected->clipNear = DrawLevelOvr1P_MipsSubuSignBit(depth, threshold);
-	projected->clipHalfNear = DrawLevelOvr1P_MipsSubuSignBit(depth << 1, threshold);
-}
-
-static void DrawLevelOvr1P_BuildMidpointValue(struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
-                                              const struct DrawLevelOvr1PScratchVertex *srcB, int writeClipBytes)
-{
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	u8 *dstUv = (u8 *)&dstMid->flags;
-	const u8 *srcAUv = (const u8 *)&srcA->flags;
-	const u8 *srcBUv = (const u8 *)&srcB->flags;
-	dstUv[0] = (u8)(((u32)srcAUv[0] + (u32)srcBUv[0]) >> 1);
-	dstUv[1] = (u8)(((u32)srcAUv[1] + (u32)srcBUv[1]) >> 1);
-
-	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
-	{
-		dstMid->color_hi[colorChannel] = (u8)(((u32)srcA->color_hi[colorChannel] + (u32)srcB->color_hi[colorChannel]) >> 1);
-	}
-
-	// NOTE(aalhendi): Retail midpoint helpers only write RGB at 0x8..0xa; model
-	// the pre-cleared code byte explicitly in native scratch.
-	dstMid->color_hi[3] = 0;
-	if (writeClipBytes)
-	{
-		DrawLevelOvr1P_ProjectCopiedGridRenderedMidpoint(dstMid);
-	}
-	else
-	{
-		DrawLevelOvr1P_ProjectCopiedGridListMidpoint(dstMid);
-	}
 }
 
 static void DrawLevelOvr1P_BuildSubdivideMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstB,
@@ -567,35 +499,11 @@ static void DrawLevelOvr1P_BuildDynamicSubdivisionFrame(struct DrawLevelOvr1PScr
 	}
 }
 
-static void DrawLevelOvr1P_BuildMidpointFromFirstEndpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                          const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB,
-                                                          int writeClipBytes)
-{
-	*dstA = *srcA;
-	dstA->color_hi[3] = 0;
-	DrawLevelOvr1P_BuildMidpointValue(dstMid, srcA, srcB, writeClipBytes);
-}
-
 static u32 DrawLevelOvr1P_GetProjectedMaxDepth(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices)
 {
 	u32 maxDepth = projected[indices[0]].depth;
 
 	for (s32 vertexIndex = 1; vertexIndex < 4; vertexIndex++)
-	{
-		if (maxDepth < projected[indices[vertexIndex]].depth)
-		{
-			maxDepth = projected[indices[vertexIndex]].depth;
-		}
-	}
-
-	return maxDepth;
-}
-
-static u32 DrawLevelOvr1P_GetProjectedTriMaxDepth(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices)
-{
-	u32 maxDepth = projected[indices[0]].depth;
-
-	for (s32 vertexIndex = 1; vertexIndex < 3; vertexIndex++)
 	{
 		if (maxDepth < projected[indices[vertexIndex]].depth)
 		{
