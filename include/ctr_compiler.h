@@ -95,11 +95,13 @@
 	do                                                   \
 	{                                                    \
 		(page) = 0;                                      \
+		(void)(page);                                    \
 	} while (0)
 #define CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(page, symbolExpression, dependency) \
 	do                                                                     \
 	{                                                                      \
 		(page) = 0;                                                        \
+		(void)(page);                                                      \
 		(void)(dependency);                                                \
 	} while (0)
 #define CTR_PSX_LOAD_WORD_FROM_PAGE(value, page, symbolExpression, nativeValue) \

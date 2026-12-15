@@ -36,7 +36,7 @@ void MM_Title_MenuUpdate(void)
 	struct RectMenu *mainMenu;
 	const SVec2 *menuPos;
 	struct TransitionMeta *transition;
-	register MainMenuState *menuState CTR_PSX_REGISTER("$2");
+	MainMenuState *menuState;
 	register MainMenuState scrapbookState CTR_PSX_REGISTER("$3");
 
 	// 0 - watching Crash + C-T-R letters animation
@@ -318,11 +318,11 @@ void MM_Title_KillThread(void)
 void MM_Title_SetTrophyDPP(void)
 {
 	struct Title *title;
-	register u32 secondaryFlags CTR_PSX_REGISTER("$6");
-	register struct Instance *secondary CTR_PSX_REGISTER("$5");
-	register struct Instance *primary CTR_PSX_REGISTER("$4");
+	u32 secondaryFlags;
+	struct Instance *secondary;
+	struct Instance *primary;
 	register u32 drawFlags CTR_PSX_REGISTER("$2");
-	register u32 primaryFlags CTR_PSX_REGISTER("$3");
+	u32 primaryFlags;
 
 	title = mm_titleObject;
 
@@ -384,11 +384,11 @@ static inline void MM_Title_UpdateTrophySpecLight(struct Instance *titleInst)
 	SVec3 rot;
 	SVec3 *viewPtr;
 	register u32 gteValue CTR_PSX_REGISTER("$7");
-	register u16 lightX CTR_PSX_REGISTER("$6");
+	u16 lightX;
 	register u16 viewX CTR_PSX_REGISTER("$2");
 	register u16 viewY CTR_PSX_REGISTER("$4");
-	register u16 lightZ CTR_PSX_REGISTER("$3");
-	register u16 viewZ CTR_PSX_REGISTER("$5");
+	u16 lightZ;
+	u16 viewZ;
 	register u16 lightY CTR_PSX_REGISTER("$2");
 	register s32 viewMacValue CTR_PSX_REGISTER("$7");
 
@@ -438,7 +438,6 @@ static inline void MM_Title_UpdateTrophySpecLight(struct Instance *titleInst)
 	viewX = (u16)viewMac.vx;
 	viewY = (u16)viewMac.vy;
 	lightZ = (u16)lightMac.vz;
-	CTR_PSX_KEEP_VALUE(lightZ);
 	viewMac.vz = viewMacValue;
 	viewZ = (u16)viewMac.vz;
 	view.x = (s16)(lightX + viewX);
@@ -456,8 +455,8 @@ u16 MM_Title_ThTick(struct Thread *title)
 	struct Instance **titleInstances;
 	struct Instance *titleInst;
 	struct Title *ptrTitle;
-	register s32 timer CTR_PSX_REGISTER("$20");
-	register s16 index CTR_PSX_REGISTER("$19");
+	s32 timer;
+	s16 index;
 	struct TitleSoundCue *sounds;
 	s32 timerSigned;
 	s16 animFram;
@@ -483,7 +482,6 @@ u16 MM_Title_ThTick(struct Thread *title)
 	}
 	index = 0;
 	sounds = mm_titleSounds;
-	CTR_PSX_CLOBBER("$16");
 	timerSigned = (s16)timer;
 
 	// play queued title sounds

@@ -17,7 +17,7 @@ Color mm_cupColor = COLOR_CODE_PACKED_INIT(0xC0C0C0);
 
 static inline s32 MM_CupSelect_GetStarY(s16 starIndex, s32 startY)
 {
-	register s32 starY CTR_PSX_REGISTER("$6");
+	s32 starY;
 	starY = (s32)starIndex * MM_CUP_SELECT_STAR_Y_STEP;
 	starY += MM_CUP_SELECT_STAR_Y_OFFSET;
 	return (s16)startY + starY;
@@ -39,8 +39,8 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 {
 	// NOTE(aalhendi): Register-shaped intermediates preserve GCC 2.8.1's
 	// retail schedule while CTR_PSX_* keeps the native path semantic.
-	register struct RectMenu *menuState CTR_PSX_REGISTER("$23") = menu;
-	register s16 cupIndex CTR_PSX_REGISTER("$18");
+	struct RectMenu *menuState = menu;
+	s16 cupIndex;
 	s16 driverIndex;
 	RECT cupBox;
 
@@ -130,11 +130,11 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 	{
 		struct TransitionMeta *cupTransitions;
-		register u32 arcadeCupsAddress CTR_PSX_REGISTER("$17");
+		u32 arcadeCupsAddress;
 
 		{
 			register s32 titleFont CTR_PSX_REGISTER("$7");
-			register struct TransitionMeta *transitionBase CTR_PSX_REGISTER("$2");
+			struct TransitionMeta *transitionBase;
 			titleFont = FONT_BIG;
 			cupIndex = 0;
 			transitionBase = mm_cupTransitions;
@@ -146,18 +146,18 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 			                   (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currY + MM_CUP_SELECT_TITLE_Y_OFFSET, titleFont, MM_CUP_SELECT_TEXT_COLOR);
 		}
 		{
-			register u32 arcadeCupsPage CTR_PSX_REGISTER("$2");
+			u32 arcadeCupsPage;
 			CTR_PSX_LOAD_SYMBOL_PAGE(arcadeCupsPage, "ArcadeCups");
 			CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsAddress, arcadeCupsPage, "ArcadeCups", (u32)ArcadeCups);
 		}
 
 		// Draw the four cup names before the cup contents.
 		{
-			register s16 nextCupIndex CTR_PSX_REGISTER("$2");
+			s16 nextCupIndex;
 			do
 			{
 				register s32 transitionAddressOrNameX CTR_PSX_REGISTER("$5");
-				register s32 nameY CTR_PSX_REGISTER("$6");
+				s32 nameY;
 				register s32 cupOrNameYWork CTR_PSX_REGISTER("$4");
 				register u32 languageStringAddress CTR_PSX_REGISTER("$3");
 				register s32 signedCupIndex CTR_PSX_REGISTER("$7");
@@ -166,30 +166,21 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					register s32 coordinateOffset CTR_PSX_REGISTER("$2");
 					cupOrNameYWork = (u32)(u16)cupIndex << 16;
 					signedCupIndex = cupOrNameYWork >> 16;
-					CTR_PSX_KEEP_VALUE(signedCupIndex);
 					transitionAddressOrNameX = signedCupIndex * 10 + (u32)cupTransitions;
 					coordinateOffset = (cupIndex & 1) * MM_CUP_SELECT_COLUMN_WIDTH;
-					CTR_PSX_OBSERVE_VALUE(coordinateOffset);
 					cupOrNameYWork = signedCupIndex + ((u32)cupOrNameYWork >> 31);
 					cupOrNameYWork >>= 1;
 					CTR_PSX_LOAD_SYMBOL_PAGE(languageStringAddress, "lngStrings");
 					nameY = (u16)((struct TransitionMeta *)transitionAddressOrNameX)->currX;
 					CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(languageStringAddress, languageStringAddress, "lngStrings", (u32)lngStrings, nameY);
 					nameY += coordinateOffset;
-					CTR_PSX_OBSERVE_VALUE(nameY);
 					coordinateOffset = cupOrNameYWork << 2;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset += cupOrNameYWork;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset <<= 2;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset += cupOrNameYWork;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset <<= 2;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					nameY += MM_CUP_SELECT_NAME_X_OFFSET;
 					nameY <<= 16;
-					CTR_PSX_DEPEND_VALUE(transitionAddressOrNameX, coordinateOffset);
 					cupOrNameYWork = (u16)((struct TransitionMeta *)transitionAddressOrNameX)->currY;
 					transitionAddressOrNameX = nameY >> 16;
 					cupOrNameYWork += coordinateOffset;
@@ -198,11 +189,8 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					register s32 workV0 CTR_PSX_REGISTER("$2");
 
 					workV0 = signedCupIndex << 3;
-					CTR_PSX_KEEP_VALUE(workV0);
 					workV0 += signedCupIndex;
-					CTR_PSX_KEEP_VALUE(workV0);
 					workV0 <<= 1;
-					CTR_PSX_KEEP_VALUE(workV0);
 					workV0 += arcadeCupsAddress;
 					CTR_PSX_KEEP_VALUE(workV0);
 					cupOrNameYWork += MM_CUP_SELECT_NAME_Y_OFFSET;
@@ -244,29 +232,28 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 	// Draw each cup's stars, tracks, selection box, and background.
 	{
 		register s32 signedCupIndex CTR_PSX_REGISTER("$16");
-		register s32 startX CTR_PSX_REGISTER("$21");
+		s32 startX;
 		register s32 startY CTR_PSX_REGISTER("$19");
-		register s32 signedStartX CTR_PSX_REGISTER("$20");
-		register s16 starIndex CTR_PSX_REGISTER("$17");
+		s32 signedStartX;
+		s16 starIndex;
 		u32 gameUnlocksBase;
 		register u32 starWinBitsBase CTR_PSX_REGISTER("$22");
 		register u32 gameTrackerPage CTR_PSX_REGISTER("$16");
 
 		cupIndex = 0;
 		{
-			register u32 symbolPage CTR_PSX_REGISTER("$2");
+			u32 symbolPage;
 			CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "gameSave");
 			CTR_PSX_ADD_SYMBOL_LOW(gameUnlocksBase, symbolPage, "gameSave", (u32)gameSave.progress.unlocks - sizeof(u32));
-			CTR_PSX_KEEP_VALUE(gameUnlocksBase);
 		}
 		CTR_PSX_ZERO_VALUE(starIndex);
 
 		{
-			register s16 nextCupIndex CTR_PSX_REGISTER("$2");
+			s16 nextCupIndex;
 			do
 			{
 				{
-					register u32 symbolPage CTR_PSX_REGISTER("$2");
+					u32 symbolPage;
 					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, "mm_cupStarWinBits", cupIndex);
 					CTR_PSX_ADD_SYMBOL_LOW(starWinBitsBase, symbolPage, "mm_cupStarWinBits", (u32)mm_cupStarWinBits);
 				}
@@ -275,7 +262,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					register u32 transitionAddress CTR_PSX_REGISTER("$5");
 					register s32 xWork CTR_PSX_REGISTER("$6");
 					register s32 yWork CTR_PSX_REGISTER("$3");
-					register s32 coordinateOffset CTR_PSX_REGISTER("$2");
+					s32 coordinateOffset;
 					register s32 signedCupWork CTR_PSX_REGISTER("$2");
 					register u32 transitionPage CTR_PSX_REGISTER("$8");
 
@@ -288,24 +275,18 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(transitionPage, "mm_cupTransitions", (u32)mm_cupTransitions);
 					transitionAddress += transitionPage;
 					coordinateOffset = (cupIndex & 1) * MM_CUP_SELECT_COLUMN_WIDTH;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset += MM_CUP_SELECT_CONTENT_X_OFFSET;
 					cupShift = signedCupIndex + ((u32)cupShift >> 31);
 					cupShift >>= 1;
 					xWork = (u16)((struct TransitionMeta *)transitionAddress)->currX;
 					yWork = (u16)((struct TransitionMeta *)transitionAddress)->currY;
 					xWork += coordinateOffset;
-					CTR_PSX_KEEP_VALUE(xWork);
 					startX = xWork;
 					CTR_PSX_OBSERVE_VALUE(startX);
 					coordinateOffset = cupShift << 2;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset += cupShift;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset <<= 2;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset += cupShift;
-					CTR_PSX_KEEP_VALUE(coordinateOffset);
 					coordinateOffset <<= 2;
 					coordinateOffset += MM_CUP_SELECT_CONTENT_Y_OFFSET;
 					startY = yWork + coordinateOffset;
@@ -315,20 +296,18 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 				// loop through 3 stars to draw
 				{
-					register s16 nextStarIndex CTR_PSX_REGISTER("$2");
+					s16 nextStarIndex;
 					do
 					{
-						register s32 starOffset CTR_PSX_REGISTER("$4");
-						register s32 cupWinBitIndex CTR_PSX_REGISTER("$3");
+						s32 starOffset;
+						s32 cupWinBitIndex;
 						register s32 workV0 CTR_PSX_REGISTER("$2");
 
 						workV0 = (u32)(u16)starIndex << 16;
 						starOffset = workV0 >> 15;
 						workV0 = starOffset;
 						workV0 = workV0 + starWinBitsBase;
-						CTR_PSX_KEEP_VALUE(workV0);
 						cupWinBitIndex = *(s16 *)workV0;
-						CTR_PSX_KEEP_VALUE(cupWinBitIndex);
 						cupWinBitIndex += signedCupIndex;
 						workV0 = cupWinBitIndex >> 5;
 						workV0 <<= 2;
@@ -343,15 +322,14 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							register s32 starX CTR_PSX_REGISTER("$5");
 							struct GameTracker *gameTracker;
 							register u32 *orderingTable CTR_PSX_REGISTER("$3");
-							register struct IconGroup *iconGroup CTR_PSX_REGISTER("$4");
-							register struct DB *backBuffer CTR_PSX_REGISTER("$7");
+							struct IconGroup *iconGroup;
+							struct DB *backBuffer;
 							register u32 workV0 CTR_PSX_REGISTER("$2");
 
 							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, "mm_cupStarColors");
 							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, "mm_cupStarColors", (u32)mm_cupStarColors);
 							workV0 = starOffset + workV0;
 							starColorIndex = *(u16 *)workV0;
-							CTR_PSX_KEEP_VALUE(starColorIndex);
 
 							starX = 0;
 							if ((signedCupIndex != 0) && (signedCupIndex != 2))
@@ -365,10 +343,8 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							gameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, workV0, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 							CTR_PSX_DEPEND_VALUE(starX, gameTracker);
 							starX = signedStartX + starX;
-							CTR_PSX_OBSERVE_VALUE(starX);
 							orderingTable = gameTracker->pushBuffer_UI.ptrOT;
 							iconGroup = gameTracker->iconGroup[MM_CUP_SELECT_STAR_ICON_GROUP];
-							CTR_PSX_OBSERVE_VALUE(iconGroup);
 							backBuffer = gameTracker->backBuffer;
 							CTR_PSX_OBSERVE_VALUE(backBuffer);
 							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, "g_ptrColor");
@@ -388,19 +364,19 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 				// loop through all four track icons in one cup
 				{
-					register s16 trackIndex CTR_PSX_REGISTER("$17");
+					s16 trackIndex;
 					register u32 arcadeCupsBase CTR_PSX_REGISTER("$22");
 					register s32 cupTrackOffset CTR_PSX_REGISTER("$20");
-					register s16 nextTrackIndex CTR_PSX_REGISTER("$2");
+					s16 nextTrackIndex;
 
 					trackIndex = 0;
 					{
-						register u32 symbolPage CTR_PSX_REGISTER("$2");
+						u32 symbolPage;
 						CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "ArcadeCups");
 						CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsBase, symbolPage, "ArcadeCups", (u32)ArcadeCups);
 					}
 					{
-						register s32 signedCupWork CTR_PSX_REGISTER("$3");
+						s32 signedCupWork;
 						register s32 offsetWork CTR_PSX_REGISTER("$2");
 						signedCupWork = (s16)cupIndex;
 						offsetWork = signedCupWork << 3;
@@ -412,16 +388,15 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					{
 						register s32 posX CTR_PSX_REGISTER("$5");
 						register s32 posY CTR_PSX_REGISTER("$6");
-						register s32 signedTrackIndex CTR_PSX_REGISTER("$3");
-						register u32 trackAddress CTR_PSX_REGISTER("$3");
-						register s32 iconID CTR_PSX_REGISTER("$3");
-						register struct GameTracker *gameTracker CTR_PSX_REGISTER("$4");
+						s32 signedTrackIndex;
+						u32 trackAddress;
+						s32 iconID;
+						struct GameTracker *gameTracker;
 						register struct DB *backBuffer CTR_PSX_REGISTER("$7");
 						register u32 *orderingTable CTR_PSX_REGISTER("$2");
 
 						posX = startX + (trackIndex & 1) * MM_CUP_SELECT_TRACK_X_STEP;
 						posX = (s16)posX;
-						CTR_PSX_KEEP_VALUE(posX);
 						posY = startY + (trackIndex / 2) * MM_CUP_SELECT_TRACK_Y_STEP;
 						CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
 						signedTrackIndex = (s16)trackIndex;
@@ -429,7 +404,6 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 						trackAddress += cupTrackOffset;
 						trackAddress += arcadeCupsBase;
 						posY = (s16)posY;
-						CTR_PSX_KEEP_VALUE(posY);
 						iconID = *(s16 *)(trackAddress + 4);
 						gameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 						iconID <<= 2;
@@ -461,7 +435,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 				// background box
 				{
-					register struct GameTracker *backgroundGameTracker CTR_PSX_REGISTER("$3");
+					struct GameTracker *backgroundGameTracker;
 					backgroundGameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 					cupBox.x = startX + MM_CUP_SELECT_BACKGROUND_X_OFFSET;
 					cupBox.y = startY + MM_CUP_SELECT_BACKGROUND_Y_OFFSET;

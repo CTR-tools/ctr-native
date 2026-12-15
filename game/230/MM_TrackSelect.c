@@ -84,7 +84,6 @@ s16 mm_trackVideoMemAllocated;
 s16 mm_trackVideoStateCurr;
 s16 mm_trackVideoStatePrev;
 
-
 enum TrackSelectVideoState
 {
 	MM_TRACK_VIDEO_ICON = 1,
@@ -544,10 +543,10 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	s16 currTrack;
 	u16 numTracks;
 	u32 trackCountWork;
-	register s32 trackChangeFrames CTR_PSX_REGISTER("$2");
-	register struct TransitionMeta *levelTitleTransition CTR_PSX_REGISTER("$16");
+	s32 trackChangeFrames;
+	struct TransitionMeta *levelTitleTransition;
 	struct PushBuffer *uiPushBuffer;
-	register b32 resetPreviewVideo CTR_PSX_REGISTER("$4");
+	b32 resetPreviewVideo;
 	s16 rowIndex;
 	(void)trackCountWork;
 	menuLocal = menu;
@@ -556,9 +555,9 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	case ENTERING_MENU:
 	{
 		s32 posIndex = 1;
-		register struct TransitionMeta *enteringTransitions CTR_PSX_REGISTER("$4");
+		struct TransitionMeta *enteringTransitions;
 		register u32 enteringFramePage CTR_PSX_REGISTER("$16");
-		register s32 enteringFrame CTR_PSX_REGISTER("$5");
+		s32 enteringFrame;
 		register s32 slideFrames CTR_PSX_REGISTER("$6");
 		if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 		{
@@ -645,32 +644,31 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	// Battle and race modes use different track tables and row counts.
 	if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 	{
-		register u32 trackTablePage CTR_PSX_REGISTER("$2");
+		u32 trackTablePage;
 		register s16 trackCountValue CTR_PSX_REGISTER("$12");
 		trackTablePage = MM_OVERLAY_PAGE_VALUE;
 		CTR_PSX_KEEP_VALUE(trackTablePage);
 		CTR_PSX_ADD_SYMBOL_LOW(selectMenu, trackTablePage, "mm_battleTracks", mm_battleTracks);
 		trackCountValue = MM_TRACK_SELECT_BATTLE_TRACK_COUNT;
-		CTR_PSX_KEEP_VALUE_RELAXED(trackCountValue);
 		numTracks = trackCountValue;
 	}
 	else
 	{
-		register u32 trackTablePage CTR_PSX_REGISTER("$2");
+		u32 trackTablePage;
 		register s16 trackCountValue CTR_PSX_REGISTER("$13");
 		CTR_PSX_LOAD_SYMBOL_PAGE(trackTablePage, "mm_arcadeTracks");
 		CTR_PSX_ADD_SYMBOL_LOW(selectMenu, trackTablePage, "mm_arcadeTracks", mm_arcadeTracks);
 		currTrack = MM_TRACK_SELECT_ARCADE_TRACK_COUNT;
 		trackCountValue = currTrack;
-		CTR_PSX_KEEP_VALUE_RELAXED(trackCountValue);
 		numTracks = trackCountValue;
 	}
 	{
-		register u32 trackStatePage CTR_PSX_REGISTER("$2");
+		u32 trackStatePage;
 		register struct RectMenu *menuView CTR_PSX_REGISTER("$14");
-		register s32 trackChangeValue CTR_PSX_REGISTER("$3");
+		s32 trackChangeValue;
 #ifdef CTR_NATIVE
 		trackStatePage = 0;
+		(void)trackStatePage;
 		trackChangeValue = mm_trackChangeFrames;
 #else
 		asm("lui %0,%%hi("
@@ -692,22 +690,21 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		// Ignore navigation while the selected row is still moving.
 		if (trackChangeValue == 0)
 		{
-			register u32 lapStatePage CTR_PSX_REGISTER("$19");
+			u32 lapStatePage;
 			lapStatePage = MM_OVERLAY_PAGE_VALUE;
 			CTR_PSX_KEEP_VALUE(lapStatePage);
 			if (CTR_PSX_PAGE_LVALUE(s16, lapStatePage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, mm_trackLapBoxOpen) == 0)
 			{
 				register u32 transitionStatePage CTR_PSX_REGISTER("$18");
-				register s32 transitionState CTR_PSX_REGISTER("$16");
+				s32 transitionState;
 				transitionStatePage = MM_OVERLAY_PAGE_VALUE;
 				CTR_PSX_KEEP_VALUE(transitionStatePage);
 				transitionState = CTR_PSX_PAGE_LVALUE(s16, transitionStatePage, MM_TRACK_TRANSITION_STATE_PAGE_OFFSET, mm_trackTransitionState);
 				if (transitionState == IN_MENU)
 				{
-					register s32 buttonTap CTR_PSX_REGISTER("$4");
+					s32 buttonTap;
 					register u32 inputMask CTR_PSX_REGISTER("$3");
 					inputMask = MM_OVERLAY_PAGE_VALUE;
-					CTR_PSX_KEEP_VALUE(inputMask);
 					inputMask = MM_TRACK_SELECT_INPUT;
 					buttonTap = buttonTapPerPlayer[0];
 					{
@@ -720,12 +717,11 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 								if (downPressed != 0)
 								{
 									register u32 wrapTrackCountLoad CTR_PSX_REGISTER("$15");
-									register s32 wrapTrackCount CTR_PSX_REGISTER("$16");
+									s32 wrapTrackCount;
 									OtherFX_Play(0, 1);
 									wrapTrackCountLoad = numTracks;
 									CTR_PSX_KEEP_VALUE_RELAXED(wrapTrackCountLoad);
 									wrapTrackCount = wrapTrackCountLoad;
-									CTR_PSX_KEEP_VALUE_RELAXED(wrapTrackCount);
 									do
 									{
 										currTrack++;
@@ -742,12 +738,10 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 								else if ((buttonTap & BTN_UP) != 0)
 								{
 									register u32 wrapTrackCount CTR_PSX_REGISTER("$12");
-									register s32 wrapLastTrack CTR_PSX_REGISTER("$16");
+									s32 wrapLastTrack;
 									OtherFX_Play(0, 1);
 									wrapTrackCount = numTracks;
-									CTR_PSX_KEEP_VALUE_RELAXED(wrapTrackCount);
 									wrapLastTrack = wrapTrackCount - 1;
-									CTR_PSX_KEEP_VALUE_RELAXED(wrapLastTrack);
 									do
 									{
 										currTrack--;
@@ -768,7 +762,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 										u32 gameMode = GAME_TRACKER->gameMode1;
 										if ((gameMode & BATTLE_MODE) != 0)
 										{
-											register u32 startAfterPage CTR_PSX_REGISTER("$2");
+											u32 startAfterPage;
 											startAfterPage = MM_OVERLAY_PAGE_VALUE;
 											CTR_PSX_KEEP_VALUE(startAfterPage);
 											CTR_PSX_PAGE_LVALUE(s16, startAfterPage, MM_TRACK_TRANSITION_START_AFTER_EXIT_PAGE_OFFSET,
@@ -789,7 +783,6 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 								{
 									register u32 backPressed CTR_PSX_REGISTER("$2");
 									backPressed = buttonTap & MM_TRACK_SELECT_INPUT_BACK;
-									CTR_PSX_KEEP_VALUE_RELAXED(backPressed);
 									if (backPressed == 0)
 									{
 										goto trackClearInput;
@@ -822,9 +815,10 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	}
 	// The lap menu is drawn on top of Track Select when it is open.
 	{
-		register u32 lapReloadPage CTR_PSX_REGISTER("$2");
+		u32 lapReloadPage;
 #ifdef CTR_NATIVE
 		lapReloadPage = 0;
+		(void)lapReloadPage;
 #else
 		asm(".set\tnoreorder\n\t"
 		    ".set\tnomacro\n\t"
@@ -845,7 +839,6 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 				register u32 lapMenuPage CTR_PSX_REGISTER("$3");
 				lapMenuPage = MM_OVERLAY_PAGE_VALUE;
 #ifdef CTR_NATIVE
-				CTR_PSX_KEEP_VALUE(lapMenuPage);
 #else
 				asm volatile(".endif" : "+r"(lapMenuPage));
 #endif
@@ -882,10 +875,10 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 trackSelectionMenuDone:
 	// Finish a row transition by publishing the selected track to the menu.
 	{
-		register u32 trackChangePage CTR_PSX_REGISTER("$3");
+		u32 trackChangePage;
 		trackChangePage = MM_OVERLAY_PAGE_VALUE;
 #ifdef CTR_NATIVE
-		CTR_PSX_KEEP_VALUE(trackChangePage);
+		(void)trackChangePage;
 #else
 		asm volatile("$LPSXTrackSelectionDone:" : "+r"(trackChangePage));
 #endif
@@ -896,7 +889,7 @@ trackSelectionMenuDone:
 			CTR_PSX_PAGE_LVALUE(s32, trackChangePage, MM_TRACK_CHANGE_FRAMES_PAGE_OFFSET, mm_trackChangeFrames) = trackChangeFrames;
 			if (trackChangeFrames == 0)
 			{
-				register u32 currentTrack CTR_PSX_REGISTER("$2");
+				u32 currentTrack;
 				register struct RectMenu *menuUpdate CTR_PSX_REGISTER("$13");
 #ifdef CTR_NATIVE
 				currentTrack = mm_trackCurrentTrack;
@@ -928,11 +921,11 @@ trackSelectionMenuDone:
 	MM_TrackSelect_Video_State(resetPreviewVideo);
 	// Find the first visible row before drawing the nine-row carousel.
 	{
-		register s16 lastTrack CTR_PSX_REGISTER("$16");
-		register s16 nextRowIndex CTR_PSX_REGISTER("$2");
+		s16 lastTrack;
+		s16 nextRowIndex;
 		register s16 trackCount CTR_PSX_REGISTER("$14");
 		register struct RectMenu *scanMenu CTR_PSX_REGISTER("$15");
-		register struct GameTracker *scanTracker CTR_PSX_REGISTER("$3");
+		struct GameTracker *scanTracker;
 		register s32 selectedTrack CTR_PSX_REGISTER("$4");
 #ifdef CTR_NATIVE
 		scanTracker = GAME_TRACKER;
@@ -993,10 +986,10 @@ trackSelectionMenuDone:
 		// Draw each visible row, wrapping past locked and final tracks.
 		do
 		{
-			register s32 rowBaseY CTR_PSX_REGISTER("$3");
+			s32 rowBaseY;
 			register s16 rowY CTR_PSX_REGISTER("$20");
 			b32 trackOpen;
-			register u32 rowAngle CTR_PSX_REGISTER("$4");
+			u32 rowAngle;
 			register u32 packedTrig CTR_PSX_REGISTER("$16");
 			register struct TrigTable *trigTable CTR_PSX_REGISTER("$12");
 			register u32 trigIndex CTR_PSX_REGISTER("$2");
@@ -1008,21 +1001,19 @@ trackSelectionMenuDone:
 			register s32 rowBaseAngle CTR_PSX_REGISTER("$5");
 			register s32 rowBaseIndex CTR_PSX_REGISTER("$2");
 			register s32 rowPhaseTemp CTR_PSX_REGISTER("$3");
-			register s32 changeFrames CTR_PSX_REGISTER("$2");
+			s32 changeFrames;
 			register s32 rowCalc CTR_PSX_REGISTER("$2");
 			register s32 rowBaseX CTR_PSX_REGISTER("$4");
 			register struct TransitionMeta *rowTransition CTR_PSX_REGISTER("$13");
-			register struct GameTracker *rowTracker CTR_PSX_REGISTER("$4");
-			register struct GameTracker *rowDrawTracker CTR_PSX_REGISTER("$2");
-			register s32 rowDrawZero CTR_PSX_REGISTER("$5");
-			register u32 *rowDrawOt CTR_PSX_REGISTER("$6");
+			struct GameTracker *rowTracker;
+			struct GameTracker *rowDrawTracker;
+			s32 rowDrawZero;
+			u32 *rowDrawOt;
 			register u16 rowDrawTrackCount CTR_PSX_REGISTER("$15");
 			register s32 rowLoopTrackCount CTR_PSX_REGISTER("$16");
 			rowBaseIndex = ((s16)rowIndex) - MM_TRACK_SELECT_CENTER_ROW;
 			rowPhaseTemp = rowBaseIndex * (MM_TRACK_SELECT_ROW_ANGLE_STEP + 1);
-			CTR_PSX_KEEP_VALUE_RELAXED(rowPhaseTemp);
 			rowBaseAngle = rowPhaseTemp - rowBaseIndex;
-			CTR_PSX_KEEP_VALUE_RELAXED(rowBaseAngle);
 			changeFrames = mm_trackChangeFrames;
 			rowAngle = rowBaseAngle;
 			if (changeFrames <= 0)
@@ -1126,10 +1117,8 @@ trackSelectionMenuDone:
 			rowCalc >>= MM_TRACK_SELECT_ROW_Y_SHIFT;
 			CTR_PSX_COPY_VALUE(rowX, rowBaseX);
 			rowRect.x = (s16)rowBaseX;
-			CTR_PSX_MEMORY_BARRIER();
 			rowBaseY = (u16)rowTransition->currY;
 			rowTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
-			CTR_PSX_KEEP_VALUE(rowTracker);
 			rowBaseY += rowCalc;
 			rowBaseY += MM_TRACK_SELECT_ROW_Y_OFFSET;
 			CTR_PSX_COPY_VALUE(rowY, rowBaseY);
@@ -1145,7 +1134,6 @@ trackSelectionMenuDone:
 				previousLevelID = rowTracker->levelID;
 				timeTrialTrackOffset = ((s16)currTrack) << 4;
 				timeTrialTrack = (struct MainMenu_LevelRow *)(timeTrialTrackOffset + ((u32)selectMenu));
-				CTR_PSX_KEEP_VALUE_RELAXED(timeTrialTrack);
 				for (; starIndex < MM_TRACK_SELECT_TT_STAR_COUNT; starIndex++)
 				{
 					s16 beatenFlagBit;
@@ -1194,9 +1182,9 @@ trackSelectionMenuDone:
 						struct IconGroup *starIconGroup;
 						struct DB *starBackBuffer;
 						u32 **colorPtr;
-						register s16 starColorIndex CTR_PSX_REGISTER("$3");
+						s16 starColorIndex;
 #ifndef CTR_NATIVE
-						register u32 colorPointerPage CTR_PSX_REGISTER("$2");
+						u32 colorPointerPage;
 #endif
 						{
 							register u16 *starColors CTR_PSX_REGISTER("$2");
@@ -1243,10 +1231,10 @@ trackSelectionMenuDone:
 			}
 			{
 				register u32 uiPage CTR_PSX_REGISTER("$21");
-				register struct MetaDataLEV *levelMeta CTR_PSX_REGISTER("$4");
+				struct MetaDataLEV *levelMeta;
 				struct MainMenu_LevelRow *trackEntry;
-				register s32 trackLevelID CTR_PSX_REGISTER("$3");
-				register s32 rowNameX CTR_PSX_REGISTER("$5");
+				s32 trackLevelID;
+				s32 rowNameX;
 				register s32 rowNameY CTR_PSX_REGISTER("$6");
 				s16 trackNameIndex;
 #ifdef CTR_NATIVE
@@ -1280,7 +1268,7 @@ trackSelectionMenuDone:
 				if ((mm_trackChangeFrames == 0) && (((s16)rowIndex) == MM_TRACK_SELECT_CENTER_ROW))
 				{
 					RECT16 highlightRect;
-					register RECT16 *clearRectArg CTR_PSX_REGISTER("$4");
+					RECT16 *clearRectArg;
 					register u32 highlightColorPage CTR_PSX_REGISTER("$5");
 					register struct GameTracker *highlightTracker CTR_PSX_REGISTER("$2");
 					if ((CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->gameMode1 & TIME_TRIAL) != 0)
@@ -1289,13 +1277,12 @@ trackSelectionMenuDone:
 						if (ghostProfileCount != 0)
 						{
 							register s32 ghostTextX CTR_PSX_REGISTER("$5");
-							register s32 ghostTextY CTR_PSX_REGISTER("$6");
-							register s32 ghostTextFlags CTR_PSX_REGISTER("$2");
+							s32 ghostTextY;
+							s32 ghostTextFlags;
 							register char **ghostStrings CTR_PSX_REGISTER("$4");
 							{
 								register s32 ghostTextXCalc CTR_PSX_REGISTER("$2");
 								ghostTextXCalc = (rowX + MM_TRACK_SELECT_ROW_NAME_X_OFFSET) + MM_TRACK_SELECT_GHOST_TEXT_FROM_NAME_X;
-								CTR_PSX_KEEP_VALUE_RELAXED(ghostTextXCalc);
 								ghostTextX = (s16)ghostTextXCalc;
 							}
 							{
@@ -1305,7 +1292,6 @@ trackSelectionMenuDone:
 #else
 								asm("addiu %0,%1,%2" : "=r"(ghostTextYCalc) : "r"(rowY), "I"(22));
 #endif
-								CTR_PSX_KEEP_VALUE_RELAXED(ghostTextYCalc);
 #ifdef CTR_NATIVE
 								ghostTextFlags = frameCounter;
 								ghostStrings = lngStrings;
@@ -1338,7 +1324,7 @@ trackSelectionMenuDone:
 					highlightTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 					highlightRect.h = rowRect.h - MM_TRACK_SELECT_HIGHLIGHT_H_SHRINK;
 					{
-						register Color *highlightColorPtr CTR_PSX_REGISTER("$5");
+						Color *highlightColorPtr;
 						CTR_PSX_ADD_SYMBOL_LOW(highlightColorPtr, highlightColorPage, "menuRowHighlight_Normal", &menuRowHighlight_Normal);
 						CTR_Box_DrawClearBox(clearRectArg, highlightColorPtr, TRANS_50_DECAL, highlightTracker->backBuffer->otMem.uiOT,
 						                     &highlightTracker->backBuffer->primMem);
@@ -1362,14 +1348,14 @@ trackSelectionMenuDone:
 				trackOpen = MM_TrackSelect_boolTrackOpen(&selectMenu[currTrack]);
 			} while (!trackOpen);
 			{
-				register s16 nextRowIndex CTR_PSX_REGISTER("$2");
+				s16 nextRowIndex;
 				nextRowIndex = rowIndex + 1;
 				rowIndex = nextRowIndex;
 			}
 			if (MM_TRACK_SELECT_VISIBLE_ROWS <= rowIndex)
 			{
 				// The preview, title, and minimap are drawn after the row list.
-				register s32 previewX CTR_PSX_REGISTER("$3");
+				s32 previewX;
 				register s32 previewY CTR_PSX_REGISTER("$2");
 				RECT16 previewRect;
 				previewRect.w = MM_TRACK_VIDEO_WIDTH;
@@ -1390,7 +1376,6 @@ trackSelectionMenuDone:
 				{
 					register struct RectMenu *previewMenu CTR_PSX_REGISTER("$12");
 					previewMenu = menuLocal;
-					CTR_PSX_KEEP_VALUE(previewMenu);
 					if ((-1) < selectMenu[previewMenu->rowSelected].mapTextureID)
 					{
 						previewRect.y = MM_TRACK_PREVIEW_Y + MM_TRACK_SELECT_PREVIEW_Y_WITH_MAP;
@@ -1474,7 +1459,6 @@ trackSelectionMenuDone:
 						register struct RectMenu *mapCheckMenu CTR_PSX_REGISTER("$13");
 						mapCheckMenu = menuLocal;
 #ifdef CTR_NATIVE
-						CTR_PSX_KEEP_VALUE(mapCheckMenu);
 #else
 						asm volatile(".set $18,$s2\n\t.set $17,$s1" : "+r"(mapCheckMenu));
 #endif
@@ -1522,19 +1506,18 @@ trackSelectionMenuDone:
 								{
 									register s32 mapFromX CTR_PSX_REGISTER("$5");
 									register s32 mapToX CTR_PSX_REGISTER("$2");
-									register s32 mapRectX CTR_PSX_REGISTER("$3");
+									s32 mapRectX;
 									mapFromX = (u16)mapTransitions[1].currX;
 									mapToX = (u16)mapTransitions[2].currX;
 									mapRectX = (u16)mapRect.x;
 									mapMenu = menuLocal;
-									CTR_PSX_KEEP_VALUE(mapMenu);
 									mapToX -= mapFromX;
 									mapRectX += mapToX;
 									mapRect.x = mapRectX;
 								}
 								{
 									register s32 mapFromY CTR_PSX_REGISTER("$5");
-									register s32 mapToY CTR_PSX_REGISTER("$3");
+									s32 mapToY;
 									register s32 mapRectY CTR_PSX_REGISTER("$2");
 									mapFromY = (u16)mapTransitions[1].currY;
 									mapToY = (u16)mapTransitions[2].currY;
@@ -1574,7 +1557,7 @@ trackSelectionMenuDone:
 							mapOffsetBase = mm_trackDrawMapOffset;
 #else
 							{
-								register u32 mapOffsetPage CTR_PSX_REGISTER("$4");
+								u32 mapOffsetPage;
 								asm("lui %0,%%hi("
 								    "mm_trackDrawMapOffset"
 								    ")"
@@ -1597,7 +1580,7 @@ trackSelectionMenuDone:
 								register struct TrackSelectMapOffset *mapOffset CTR_PSX_REGISTER("$4");
 								register struct RectMenu *mapDrawMenu CTR_PSX_REGISTER("$15");
 								register struct GameTracker *mapDrawTracker CTR_PSX_REGISTER("$8");
-								register s32 mapLayerIndex CTR_PSX_REGISTER("$2");
+								s32 mapLayerIndex;
 								mapDrawTracker = GAME_TRACKER;
 								mapHalfWidth = ((s32)((s16)mapRect.w)) / 2;
 								mapLayerIndex = (s16)mapLayer;

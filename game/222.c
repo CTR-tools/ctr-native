@@ -65,10 +65,10 @@ void AA_EndEvent_DrawMenu(void)
 	register struct PushBuffer *pushBuffer CTR_PSX_REGISTER("$22");
 	struct UiElement2D *hudArray;
 	struct Instance *hudC;
-	register struct Instance *hudT CTR_PSX_REGISTER("$6");
-	register struct Instance *hudWork CTR_PSX_REGISTER("$4");
+	struct Instance *hudT;
+	struct Instance *hudWork;
 	register struct Instance *hudToken CTR_PSX_REGISTER("$5");
-	register struct UiElement3D *letter CTR_PSX_REGISTER("$5");
+	struct UiElement3D *letter;
 	register char *driverRankString;
 	SVec2 pos;
 	s16 timeOffsetFrames;
@@ -168,7 +168,6 @@ void AA_EndEvent_DrawMenu(void)
 		{
 			register s32 tokenRewardBit CTR_PSX_REGISTER("$3");
 
-			CTR_PSX_CLOBBER("$3");
 			tokenRewardBit = adventureGameTracker->levelID + ADV_REWARD_FIRST_CTR_TOKEN;
 
 			if (CHECK_ADV_BIT(advProgress.rewards, tokenRewardBit))
@@ -242,7 +241,7 @@ void AA_EndEvent_DrawMenu(void)
 						{
 							register struct Instance *growthHudT CTR_PSX_REGISTER("$5");
 							register u16 growthScale CTR_PSX_REGISTER("$2");
-							register u32 growthHudPage CTR_PSX_REGISTER("$3");
+							u32 growthHudPage;
 
 							// NOTE(aalhendi): GCC 2.8.1 interleaves the next HUD pointer load
 							// with each letter's scale stores. Keep the split updates in order.
@@ -346,7 +345,7 @@ void AA_EndEvent_DrawMenu(void)
 	{
 		struct GameTracker *iconGameTracker;
 		register struct MetaDataCHAR *characterMetadata CTR_PSX_REGISTER("$23");
-		register s32 totalRacers CTR_PSX_REGISTER("$6");
+		s32 totalRacers;
 		register s32 totalRacersPending CTR_PSX_REGISTER("$7");
 		s32 loopTotalRacers;
 		register s32 lastRacerIndex CTR_PSX_REGISTER("$20");
@@ -384,12 +383,10 @@ void AA_EndEvent_DrawMenu(void)
 		i = 0;
 		if (numIconsEOR > 0)
 		{
-			register u32 characterMetadataPage CTR_PSX_REGISTER("$2");
+			u32 characterMetadataPage;
 
 			loopTotalRacers = totalRacersPending;
-			CTR_PSX_KEEP_VALUE(loopTotalRacers);
 			lastRacerIndex = loopTotalRacers - 1;
-			CTR_PSX_KEEP_VALUE(lastRacerIndex);
 			// NOTE(aalhendi): Materialize the absolute table address in retail's
 			// two steps so the icon loop keeps the same register allocation.
 			CTR_PSX_LOAD_SYMBOL_PAGE(characterMetadataPage, "MetaDataCharacters");
@@ -400,7 +397,7 @@ void AA_EndEvent_DrawMenu(void)
 			do
 			{
 				register s16 *characterIDs CTR_PSX_REGISTER("$3");
-				register char *rankText CTR_PSX_REGISTER("$4");
+				char *rankText;
 				u32 iconColor;
 				s32 characterID;
 				s32 driverIconCurrentFrame;
@@ -545,15 +542,14 @@ race_won:
 	framesSinceRaceEnded = 0;
 	numIconsEOR = 1;
 	{
-		register u32 arenaConfigMask CTR_PSX_REGISTER("$4");
-		register u32 addConfig0Page CTR_PSX_REGISTER("$3");
+		u32 arenaConfigMask;
+		u32 addConfig0Page;
 		u32 addConfig0Value;
 
 		// NOTE(aalhendi): A normal lvalue lets GCC fold this address and changes
 		// the retail register schedule, so keep the read/modify/write page-relative.
 		CTR_PSX_MEMORY_BARRIER();
 		CTR_PSX_LOAD_SYMBOL_PAGE(addConfig0Page, "g_loadingAddBitsConfig0");
-		CTR_PSX_KEEP_VALUE(addConfig0Page);
 		arenaConfigMask = ADVENTURE_ARENA;
 		gameTrackerSlot = &GAME_TRACKER;
 		raceGameTracker = gameTrackerSlot[0];
@@ -654,7 +650,7 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	struct GameTracker *gGT;
 	register u32 gameTrackerPage CTR_PSX_REGISTER("$2");
 	register struct GameTracker *hudGT CTR_PSX_REGISTER("$4");
-	register struct UiElement2D **hudStructs CTR_PSX_REGISTER("$3");
+	struct UiElement2D **hudStructs;
 	struct UiElement2D *hudArray;
 	struct UiElement2D *hud;
 	RECT timeBoxRect;

@@ -220,7 +220,6 @@ s16 mm_characterSelectNameTextY;
 struct TransitionMeta *mm_characterSelectTransitionMeta;
 s16 mm_characterSelectTransitionFrame;
 
-
 enum
 {
 	MM_CHARACTER_SELECT_SCREEN_W = 0x200,
@@ -347,8 +346,8 @@ void MM_Characters_AnimateColors(u8 *colorData, s16 playerID, s16 flag)
 {
 	s32 colorAdjustmentValue;
 	s32 scaledColorAdjustment;
-	register u8 *colorOutput CTR_PSX_REGISTER("$8");
-	register u8 *ptrColor CTR_PSX_REGISTER("$7");
+	u8 *colorOutput;
+	u8 *ptrColor;
 	register s32 trigApprox CTR_PSX_REGISTER("$4");
 	u32 trigApproximationIndex;
 
@@ -399,7 +398,7 @@ void MM_Characters_AnimateColors(u8 *colorData, s16 playerID, s16 flag)
 }
 s32 MM_Characters_GetNextDriver(s32 direction, s16 characterID)
 {
-	register s16 nextIcon CTR_PSX_REGISTER("$5");
+	s16 nextIcon;
 	s32 characterIndex;
 	s32 directionIndex;
 	s16 unlocked;
@@ -466,7 +465,6 @@ struct Model *MM_Characters_GetModelByName(const char *name)
 
 		if (modelList != NULL)
 		{
-			CTR_PSX_KEEP_VALUE(modelList);
 			models = modelList;
 
 			// loop through all models in array
@@ -493,15 +491,15 @@ void MM_Characters_DrawWindows(b32 showDrivers)
 		struct Instance instance;
 		struct InstDrawPerPlayer idpp[4];
 	};
-	register b32 boolShowDrivers CTR_PSX_REGISTER("$22");
-	register struct MetaDataCHAR *characterMetadata CTR_PSX_REGISTER("$23");
-	register s16 *desiredCharacterIDs CTR_PSX_REGISTER("$21");
+	b32 boolShowDrivers;
+	struct MetaDataCHAR *characterMetadata;
+	s16 *desiredCharacterIDs;
 	register u32 dataPointer CTR_PSX_REGISTER("$2");
 	register u32 transitionOffsetOrPointer CTR_PSX_REGISTER("$3");
-	register struct PushBuffer *pb CTR_PSX_REGISTER("$8");
+	struct PushBuffer *pb;
 	struct Instance *driverInst;
 	struct InstanceWithIDPP *driverWithIDPP;
-	register struct GameTracker *loopGameTracker CTR_PSX_REGISTER("$5");
+	struct GameTracker *loopGameTracker;
 	struct Model *model;
 	register SVec2 *windowPos CTR_PSX_REGISTER("$7");
 	s16 *currCharacterID;
@@ -578,9 +576,9 @@ LAB_Characters_DrawWindows_Loop:
 	}
 
 	{
-		register s32 rectPosition CTR_PSX_REGISTER("$4");
-		register s32 rectEnd CTR_PSX_REGISTER("$2");
-		register s32 rectSize CTR_PSX_REGISTER("$3");
+		s32 rectPosition;
+		s32 rectEnd;
+		s32 rectSize;
 
 		// startX + sizeX out of bounds
 		rectEnd = (s16)pb->rect.x;
@@ -589,7 +587,6 @@ LAB_Characters_DrawWindows_Loop:
 		rectPosition = (u16)pb->rect.x;
 		rectEnd += rectSize;
 		rectEnd = rectEnd < MM_CHARACTER_SELECT_SCREEN_W + 1;
-		CTR_PSX_RELOAD(pb->rect.w);
 		rectSize = (u16)pb->rect.w;
 		CTR_PSX_OBSERVE_VALUE(rectSize);
 		if (rectEnd == 0)
@@ -617,7 +614,6 @@ LAB_Characters_DrawWindows_Loop:
 		rectPosition = (u16)pb->rect.y;
 		rectEnd += rectSize;
 		rectEnd = rectEnd < MM_CHARACTER_SELECT_SCREEN_H + 1;
-		CTR_PSX_RELOAD(pb->rect.h);
 		rectSize = (u16)pb->rect.h;
 		CTR_PSX_OBSERVE_VALUE(rectSize);
 		if (rectEnd == 0)
@@ -645,12 +641,9 @@ LAB_Characters_DrawWindows_Loop:
 
 	CTR_PSX_CLOBBER("$2");
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "g_gameTrackerPtr");
-	CTR_PSX_CLOBBER("$4");
 	playerWindowIndex = playerIndex;
-	CTR_PSX_OBSERVE_VALUE(playerWindowIndex);
 	CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(loopGameTracker, dataPointer, "g_gameTrackerPtr", GAME_TRACKER, playerWindowIndex);
 	dataPointer = playerWindowIndex * sizeof(loopGameTracker->drivers[0]);
-	CTR_PSX_OBSERVE_VALUE(dataPointer);
 
 	// pushBuffer pos and rot to all zero
 	pb->pos.x = 0;
@@ -786,8 +779,8 @@ LAB_Characters_DrawWindows_Loop:
 	}
 
 	{
-		register s32 rotationY CTR_PSX_REGISTER("$6");
-		register MATRIX *driverMatrix CTR_PSX_REGISTER("$4");
+		s32 rotationY;
+		MATRIX *driverMatrix;
 
 		// driver rotation
 		CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectDriverRot");
@@ -988,9 +981,9 @@ void MM_Characters_RestoreIDs(void)
 	{
 		struct CharacterSelectMeta *activeMeta;
 		struct GameTracker *gGT;
-		register struct GameTracker *loopGT CTR_PSX_REGISTER("$7");
+		struct GameTracker *loopGT;
 		register struct GameProgress *progress CTR_PSX_REGISTER("$9");
-		register s32 unlockAlways CTR_PSX_REGISTER("$10");
+		s32 unlockAlways;
 		u32 progressPage;
 		s16 *characterIDs;
 		s16 unlockPlayerIndex;
@@ -1080,7 +1073,7 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 {
 	s16 iconPerPlayer[4];
 	s16 playerIndex;
-	register s16 *iconMetaTail CTR_PSX_REGISTER("$16");
+	s16 *iconMetaTail;
 	SVec2 *windowPos;
 	RECT drawRect;
 	s32 iconPosX;
@@ -1088,12 +1081,10 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	s32 collisionPlayerIndexStart;
 	u32 outerGameTrackerPage;
 	register struct GameTracker *outerGameTracker CTR_PSX_REGISTER("$2");
-	register struct GameTracker *outerLoopGameTracker CTR_PSX_REGISTER("$3");
+	struct GameTracker *outerLoopGameTracker;
 	struct CharacterSelectMeta *preInputCharacterMeta;
 
-
 	(void)unused;
-
 
 	for (playerIndex = 0; playerIndex < MM_CHARACTER_SELECT_MAX_PLAYERS; playerIndex++)
 	{
@@ -1273,8 +1264,8 @@ dontDrawSelectCharacter:
 					b32 deadEndCandidateInUse;
 					b32 candidateInUseByOtherPlayer;
 					b32 navigationCandidateInvalid;
-					register s32 collisionCandidateWord CTR_PSX_REGISTER("$2");
-					register struct GameTracker *collisionGameTracker CTR_PSX_REGISTER("$3");
+					s32 collisionCandidateWord;
+					struct GameTracker *collisionGameTracker;
 					s32 collisionPlayerCount;
 					s32 collisionCandidate;
 					register b32 loopCandidateInUse CTR_PSX_REGISTER("$2");
@@ -1284,7 +1275,7 @@ dontDrawSelectCharacter:
 					s32 alternateIcon;
 					u32 previousCandidateIcon;
 					s16 *playerIconPtr;
-					register u8 *fallbackTable CTR_PSX_REGISTER("$2");
+					u8 *fallbackTable;
 
 					hitNavigationDeadEnd = 0;
 
@@ -1332,7 +1323,6 @@ dontDrawSelectCharacter:
 							     ((u32)navigationCandidateInvalid << 16) != 0))
 							{
 								fallbackTable = MM_CHARACTER_SELECT_FALLBACK_1_REPEAT;
-								CTR_PSX_OBSERVE_VALUE(fallbackTable);
 								fallbackTable = (u8 *)((u32)direction + (u32)fallbackTable);
 								stepIcon = (s16)MM_Characters_GetNextDriver(fallbackTable[0], *playerIconPtr);
 								candidateIcon = MM_Characters_GetNextDriver(direction, stepIcon);
@@ -1351,7 +1341,6 @@ dontDrawSelectCharacter:
 									     ((u32)navigationCandidateInvalid << 16) != 0))
 									{
 										fallbackTable = MM_CHARACTER_SELECT_FALLBACK_2_REPEAT;
-										CTR_PSX_OBSERVE_VALUE(fallbackTable);
 										fallbackTable = (u8 *)((u32)direction + (u32)fallbackTable);
 										stepIcon = (s16)MM_Characters_GetNextDriver(fallbackTable[0], *playerIconPtr);
 										candidateIcon = MM_Characters_GetNextDriver(direction, stepIcon);
@@ -1374,7 +1363,6 @@ dontDrawSelectCharacter:
 						if (GAME_TRACKER_RELOAD()->numPlyrNextGame != 0)
 						{
 							collisionCandidateWord = candidateIcon << 16;
-							CTR_PSX_OBSERVE_VALUE(collisionCandidateWord);
 							MM_CHARACTERS_LOAD_COLLISION_GAME_TRACKER(collisionGameTracker);
 							collisionCandidate = collisionCandidateWord >> 16;
 							collisionPlayerCount = collisionGameTracker->numPlyrNextGame;
@@ -1414,9 +1402,9 @@ dontDrawSelectCharacter:
 					} while (loopCandidateInUse);
 				}
 				{
-					register struct GameTracker *finalCollisionGameTracker CTR_PSX_REGISTER("$2");
+					struct GameTracker *finalCollisionGameTracker;
 					register s32 finalCollisionPlayerOffset CTR_PSX_REGISTER("$3");
-					register s16 *finalCollisionPlayerIcon CTR_PSX_REGISTER("$7");
+					s16 *finalCollisionPlayerIcon;
 					s32 finalCollisionPlayerCount;
 					s32 finalCollisionPlayerIndex;
 
@@ -1425,7 +1413,6 @@ dontDrawSelectCharacter:
 					{
 						finalCollisionPlayerIndex = (s16)playerIndex;
 						finalCollisionPlayerOffset = finalCollisionPlayerIndex * sizeof(*finalCollisionPlayerIcon);
-						CTR_PSX_OBSERVE_VALUE(finalCollisionPlayerOffset);
 						MM_CHARACTERS_CAPTURE_FINAL_COLLISION_PAGE(finalCollisionGameTracker);
 						finalCollisionPlayerIcon = (s16 *)((u32)navigationIconBase + finalCollisionPlayerOffset);
 						finalCollisionGameTracker =
@@ -1504,9 +1491,6 @@ dontDrawSelectCharacter:
 		currentIconTransition = (struct TransitionMeta *)(currentIconTransitionOffset + (u32)currentIconTransitionBase);
 
 		// NOTE(aalhendi): Three observations retain GCC 2.8.1's retail pre-draw schedule.
-		CTR_PSX_OBSERVE_VALUE(preInputCharacterMeta);
-		CTR_PSX_OBSERVE_VALUE(preInputCharacterMeta);
-		CTR_PSX_OBSERVE_VALUE(preInputCharacterMeta);
 
 		drawRect.x = currentIconTransition->currX + preInputCharacterMeta->posX;
 		drawRect.y = currentIconTransition->currY + preInputCharacterMeta->posY;
@@ -1557,10 +1541,10 @@ outerPlayerLoopComplete:
 			    // also the variable written by cheats
 			    CHECK_ADV_BIT(gameSave.progress.unlocks, unlockRequirement))
 			{
-				register struct TransitionMeta *iconTransition CTR_PSX_REGISTER("$3");
-				register struct MetaDataCHAR *iconCharacterMetadata CTR_PSX_REGISTER("$4");
+				struct TransitionMeta *iconTransition;
+				struct MetaDataCHAR *iconCharacterMetadata;
 				register u32 iconGameTrackerPage CTR_PSX_REGISTER("$7");
-				register u32 iconWork CTR_PSX_REGISTER("$2");
+				u32 iconWork;
 				const Color *iconColor;
 				s32 iconTransitionIndex;
 				s32 iconTransitionByteOffset;
@@ -1607,7 +1591,7 @@ outerPlayerLoopComplete:
 	}
 
 	{
-		register struct CharacterSelectMeta *characterIDMeta CTR_PSX_REGISTER("$6");
+		struct CharacterSelectMeta *characterIDMeta;
 		s16 *characterIDOutput;
 		s16 *iconPerPlayerBase;
 		s16 *iconPerPlayerAtIndex;
@@ -1649,10 +1633,10 @@ outerPlayerLoopComplete:
 			// if player has not selected a character
 			if (!playerSelected)
 			{
-				register struct GameTracker *highlightGameTracker CTR_PSX_REGISTER("$2");
+				struct GameTracker *highlightGameTracker;
 				register RECT *highlightRect CTR_PSX_REGISTER("$4");
-				register s32 highlightTransitionY CTR_PSX_REGISTER("$3");
-				register s32 highlightMetadataY CTR_PSX_REGISTER("$5");
+				s32 highlightTransitionY;
+				s32 highlightMetadataY;
 				u16 selectedPlayerFlag;
 
 				selectedPlayerFlag = (u16)(1 << menuPlayerIndex);
@@ -1667,11 +1651,8 @@ outerPlayerLoopComplete:
 
 				drawRect.x = mm_characterSelectTransitionMeta[playerIcon].currX + preInputCharacterMeta->posX + MM_CHARACTER_SELECT_HIGHLIGHT_OFFSET_X;
 				highlightRect = &drawRect;
-				CTR_PSX_OBSERVE_VALUE(highlightRect);
 				highlightTransitionY = (u16)mm_characterSelectTransitionMeta[playerIcon].currY;
 				highlightMetadataY = (u16)preInputCharacterMeta->posY;
-				CTR_PSX_OBSERVE_VALUE(highlightTransitionY);
-				CTR_PSX_OBSERVE_VALUE(highlightMetadataY);
 				drawRect.w = MM_CHARACTER_SELECT_HIGHLIGHT_W;
 				drawRect.h = MM_CHARACTER_SELECT_HIGHLIGHT_H;
 				MM_CHARACTERS_LOAD_HIGHLIGHT_GAME_TRACKER(highlightGameTracker, highlightTransitionY, highlightMetadataY);

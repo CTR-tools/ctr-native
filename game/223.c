@@ -185,7 +185,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 	u16 iconX;
 	s32 iconYBase;
 	struct HighScoreEntry *scoreEntry;
-	register s32 timeboxYBase CTR_PSX_REGISTER("$22");
+	s32 timeboxYBase;
 	s32 timeboxX;
 	u32 rowOffsetY;
 	s32 rowOffsetYCopy;
@@ -393,7 +393,6 @@ void RR_EndEvent_DrawMenu(void)
 		framesSinceRaceEnded = RR_RELIC_SKIP_FRAME;
 	}
 
-
 	// Draw Race Clock,
 	// Reset local frame counter
 	{
@@ -411,7 +410,6 @@ void RR_EndEvent_DrawMenu(void)
 
 		UI_DrawRaceClock(pos.x, pos.y - 8, UI_RACE_CLOCK_SHOW_RESULTS, driver);
 	}
-
 
 	// Draw Relic,
 	// Reset local frame counter
@@ -495,7 +493,6 @@ draw_relic_done:
 		sprintf(crateCountText, s_crateCountFormat223, driver->numTimeCrates, CTR_PRINTF_PSX_LONG(GAME_TRACKER->timeCratesInLEV));
 		DecalFont_DrawLine(crateCountText, pos.x + 0x21, pos.y - 0xe, 1, 0);
 	}
-
 
 	// if collected all time boxes in level
 	if (GAME_TRACKER->drivers[0]->numTimeCrates == GAME_TRACKER->timeCratesInLEV)
@@ -655,7 +652,6 @@ skip_new_high_score:
 
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(&box, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
-
 
 	if ( // If you have not pressed X to continue
 	    ((menuReadyToPass & RR_MENU_READY_FLAG) == 0) &&

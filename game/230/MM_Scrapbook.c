@@ -5,7 +5,6 @@ static char s_mm_testStr[12] = "\\TEST.STR;1";
 #endif
 ScrapbookState mm_scrapbookState = SCRAP_INIT;
 
-
 void MM_Scrapbook_Init(void)
 {
 	mm_scrapbookState = SCRAP_INIT;
@@ -168,7 +167,6 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		getButtonPress = (buttonTapPerPlayer[0] & SCRAPBOOK_SKIP_INPUT);
 		nativeUploaded = 0;
 
-
 		MM_Scrapbook_GetNativeSource(&nativeSrcX, &nativeSrcY, &nativeDisplayY);
 		if (getButtonPress == 0)
 		{
@@ -238,7 +236,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 	case SCRAP_EXIT:
 		if (RaceFlag_IsFullyOnScreen() == 1)
 		{
-			register s32 lev CTR_PSX_REGISTER("$4");
+			s32 lev;
 
 			// change checkered flag back
 			RaceFlag_SetDrawOrder(0);

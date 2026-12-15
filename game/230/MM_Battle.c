@@ -183,20 +183,20 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 	register struct Icon *drawIcon CTR_PSX_REGISTER("$12");
 	register u32 drawX CTR_PSX_REGISTER("$14");
 	register const u32 *iconColor CTR_PSX_REGISTER("$25");
-	register u16 iconRotation CTR_PSX_REGISTER("$11");
+	u16 iconRotation;
 	register s32 iconScale CTR_PSX_REGISTER("$4");
 	register u8 iconTransparency CTR_PSX_REGISTER("$8");
 	register u32 uv1 CTR_PSX_REGISTER("$9");
-	register u32 uv2 CTR_PSX_REGISTER("$13");
-	register u32 packedY CTR_PSX_REGISTER("$6");
+	u32 uv2;
+	u32 packedY;
 	register s32 scaledWidth CTR_PSX_REGISTER("$24");
 	register s32 scaledHeight CTR_PSX_REGISTER("$15");
 	CtrPackedU32 *packet;
 	u32 uv0;
-	register u32 topLeft CTR_PSX_REGISTER("$4");
-	register u32 topRight CTR_PSX_REGISTER("$6");
+	u32 topLeft;
+	u32 topRight;
 	register u32 bottomLeft CTR_PSX_REGISTER("$5");
-	register u32 bottomRight CTR_PSX_REGISTER("$9");
+	u32 bottomRight;
 	u32 farX;
 	u32 farY;
 
@@ -221,7 +221,7 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 	uv0 = CTR_ReadU32AlignedLE(&drawIcon->texLayout.u0);
 	{
 		register s32 widthDifference CTR_PSX_REGISTER("$3");
-		register s32 widthBase CTR_PSX_REGISTER("$2");
+		s32 widthBase;
 		register s32 widthProduct CTR_PSX_REGISTER("$5");
 
 		widthDifference = (s32)(uv1 & 0xff);
@@ -231,7 +231,7 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 		scaledWidth = widthProduct >> 0xc;
 	}
 	{
-		register s32 heightDifference CTR_PSX_REGISTER("$3");
+		s32 heightDifference;
 		register s32 heightValue CTR_PSX_REGISTER("$2");
 
 		heightValue = ((s32)uv0 >> 8) & 0xff;
@@ -281,8 +281,6 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 		topRight = farX | packedY;
 		bottomLeft = drawX | farY;
 		bottomRight = farX | farY;
-		CTR_PSX_KEEP_VALUE(farX);
-		CTR_PSX_KEEP_VALUE(farY);
 
 		if ((s16)iconRotation == BATTLE_WEAPON_ICON_ROTATE_RIGHT)
 		{
@@ -307,8 +305,6 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 		topLeft = drawX | packedY;
 		bottomLeft = drawX | farY;
 		bottomRight = farX | farY;
-		CTR_PSX_KEEP_VALUE(farX);
-		CTR_PSX_KEEP_VALUE(farY);
 		topRight = farX | packedY;
 
 		if (((u32)iconRotation << 0x10) == 0)
@@ -504,7 +500,7 @@ LAB_Battle_ValidSetup:
 			}
 			else if ((buttonTapP1 & BTN_DOWN) != 0)
 			{
-				register s32 battleTypeRow CTR_PSX_REGISTER("$4") = (s16)mm_menuBattleType.rowSelected;
+				s32 battleTypeRow = (s16)mm_menuBattleType.rowSelected;
 				if ((battleTypeRow == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
 					battleSetupRowHighlighted = battleTypeRow;
@@ -569,11 +565,11 @@ LAB_Battle_ValidSetup:
 				case BATTLE_ROW_WEAPON_BOTTOM:
 				{
 					register u32 gameTrackerPage CTR_PSX_REGISTER("$6");
-					register u32 weaponItemsAddress CTR_PSX_REGISTER("$4");
+					u32 weaponItemsAddress;
 					register u32 rowPage CTR_PSX_REGISTER("$5");
-					register s32 itemIndex CTR_PSX_REGISTER("$2");
+					s32 itemIndex;
 					register s32 rowOffset CTR_PSX_REGISTER("$3");
-					register struct GameTracker *gameTracker CTR_PSX_REGISTER("$5");
+					struct GameTracker *gameTracker;
 					register u32 enabledWeapons CTR_PSX_REGISTER("$3");
 					CTR_PSX_LOAD_SYMBOL_PAGE(itemIndex, "g_gameTrackerPtr");
 					CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
@@ -606,14 +602,14 @@ LAB_Battle_ValidSetup:
 					}
 					{
 						struct GameTracker *battleTracker = GAME_TRACKER;
-						register s32 eventTimeMinutes CTR_PSX_REGISTER("$2");
-						register u32 gameTrackerPage CTR_PSX_REGISTER("$6");
+						s32 eventTimeMinutes;
+						u32 gameTrackerPage;
 						register struct GameTracker *timeTracker CTR_PSX_REGISTER("$5");
-						register struct GameTracker *setupTracker CTR_PSX_REGISTER("$4");
+						struct GameTracker *setupTracker;
 						register struct GameTracker *setupTrackerWork CTR_PSX_REGISTER("$2");
 						register u32 weaponFlagBase CTR_PSX_REGISTER("$7");
-						register const u8 *lifeLimits CTR_PSX_REGISTER("$2");
-						register const u8 *lifeLimitAddress CTR_PSX_REGISTER("$3");
+						const u8 *lifeLimits;
+						const u8 *lifeLimitAddress;
 						u32 lifeLimit;
 						battleTracker->battleSetup.killLimit = mm_battlePointLimitValues[mm_menuBattleLengthPoints.rowSelected];
 						if (mm_menuBattleType.rowSelected == BATTLE_TIME_LIMIT_TYPE_ROW)
@@ -627,7 +623,6 @@ LAB_Battle_ValidSetup:
 						gameTrackerPage = MM_GAME_TRACKER_PAGE_VALUE;
 						timeTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 						battleTracker->originalEventTime = eventTimeMinutes;
-						CTR_PSX_MEMORY_BARRIER();
 						originalEventTime = timeTracker->originalEventTime;
 						if (0 < originalEventTime)
 						{
@@ -646,10 +641,9 @@ LAB_Battle_ValidSetup:
 						do
 						{
 							register u32 enabledWeapons CTR_PSX_REGISTER("$2");
-							register u32 weaponFlag CTR_PSX_REGISTER("$3");
+							u32 weaponFlag;
 							enabledWeapons = setupTracker->battleSetup.enabledWeapons;
 							weaponFlag = weaponFlagBase << weaponFlagIndex;
-							CTR_PSX_KEEP_VALUE(weaponFlag);
 							if ((enabledWeapons & weaponFlag) != 0)
 							{
 								setupTracker->battleSetup.RNG_itemSetCustom[setupTracker->battleSetup.numWeapons] = weaponFlagIndex;
@@ -684,8 +678,8 @@ LAB_Battle_ValidSetup:
 				register u32 highlightedRow CTR_PSX_REGISTER("$3") = (u16)battleSetupRowHighlighted;
 				if (((u32)(highlightedRow - BATTLE_ROW_WEAPON_TOP)) < BATTLE_WEAPON_ROW_COUNT)
 				{
-					register s32 highlightedWeaponRowOffset CTR_PSX_REGISTER("$6");
-					register s32 highlightedWeapon CTR_PSX_REGISTER("$3");
+					s32 highlightedWeaponRowOffset;
+					s32 highlightedWeapon;
 					highlightedWeaponRowOffset = highlightedRow - (BATTLE_ROW_WEAPON_TOP - 1);
 					if (battleSetupWeaponHighlighted < 0)
 					{
@@ -700,8 +694,8 @@ LAB_Battle_ValidSetup:
 				}
 			}
 			{
-				register u32 highlightedRowPage CTR_PSX_REGISTER("$2");
-				register s32 currentHighlightedRow CTR_PSX_REGISTER("$3");
+				u32 highlightedRowPage;
+				s32 currentHighlightedRow;
 				register s32 previousHighlightedRowSigned CTR_PSX_REGISTER("$2");
 				highlightedRowPage = MM_GAME_TRACKER_PAGE_VALUE;
 				CTR_PSX_KEEP_VALUE(highlightedRowPage);
@@ -803,7 +797,7 @@ LAB_Battle_ValidSetup:
 		RECT16 teamHighlightRect;
 		RECT16 teamColorRect;
 		RECT16 menuPanelRect;
-		register s16 weaponPanelY CTR_PSX_REGISTER("$16");
+		s16 weaponPanelY;
 		register s32 menuStateMask CTR_PSX_REGISTER("$23");
 		struct RectMenu *battleTypeMenu;
 		// Draw the variable-height type, length, team, and weapon panels.
@@ -865,9 +859,9 @@ LAB_Battle_ValidSetup:
 	LAB_Battle_DrawLength:
 	{
 		register s32 selectedLengthRow CTR_PSX_REGISTER("$5");
-		register s32 visibleState CTR_PSX_REGISTER("$2");
+		s32 visibleState;
 		register s32 expandedRow CTR_PSX_REGISTER("$3");
-		register s32 highlightedRow CTR_PSX_REGISTER("$2");
+		s32 highlightedRow;
 #ifdef CTR_NATIVE
 		selectedLengthRow = BATTLE_ROW_LENGTH;
 		visibleState = lengthMenu->state & menuStateMask;
@@ -914,7 +908,7 @@ LAB_Battle_ValidSetup:
 			mm_menuBattleLengthLifeTime.state |= SHOW_ONLY_HIGHLIT_ROW;
 		}
 		{
-			register s32 highlightedRow CTR_PSX_REGISTER("$2");
+			s32 highlightedRow;
 #ifdef CTR_NATIVE
 			highlightedRow = battleSetupRowHighlighted;
 #else
@@ -995,10 +989,9 @@ LAB_Battle_ValidSetup:
 			teamIndex++;
 		} while (teamIndex < BATTLE_TEAM_COUNT);
 		remainingWidthResult = BATTLE_TEAM_PANEL_TOTAL_WIDTH - accumulatedTeamWidth;
-		CTR_PSX_KEEP_VALUE(remainingWidthResult);
 		remainingTeamWidth = remainingWidthResult;
 		{
-			register s16 truncatedRemainingTeamWidth CTR_PSX_REGISTER("$2");
+			s16 truncatedRemainingTeamWidth;
 			s32 paddedRemainingTeamWidth;
 #ifdef CTR_NATIVE
 			truncatedRemainingTeamWidth = (s16)remainingWidthResult;
@@ -1027,7 +1020,7 @@ LAB_Battle_ValidSetup:
 		for (teamIndex = 0; teamIndex < BATTLE_TEAM_COUNT; teamIndex++)
 		{
 			s16 playerIndex;
-			register s32 teamSegmentWidth CTR_PSX_REGISTER("$19");
+			s32 teamSegmentWidth;
 			int playerIconX;
 			teamSegmentWidth = teamWidthScratch.teamSegmentWidths[teamIndex];
 			playerIconX =
@@ -1084,7 +1077,7 @@ LAB_Battle_ValidSetup:
 			s32 errorLine2;
 			s32 weaponPanelOffset;
 			s32 errorState;
-			register struct GameTracker *battleTracker CTR_PSX_REGISTER("$4");
+			struct GameTracker *battleTracker;
 			register s32 weaponIndex CTR_PSX_REGISTER("$19");
 			DecalFont_DrawLine(lngStrings[LNG_WEAPONS], mm_battleTransitions[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
 			                   (mm_battleTransitions[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currY + weaponPanelY) + 0x1a, FONT_BIG, BATTLE_LABEL_TEXT_FLAGS);
@@ -1144,7 +1137,7 @@ LAB_Battle_ValidSetup:
 					u32 enabledWeapons;
 					u32 weaponFlag;
 					u32 weaponTextColor;
-					register s32 weaponGridY CTR_PSX_REGISTER("$4");
+					s32 weaponGridY;
 					s32 weaponGridX;
 					s16 weaponPosX;
 					s16 weaponPosY;
@@ -1179,9 +1172,8 @@ LAB_Battle_ValidSetup:
 					    (u32 *)CTR_PSX_PAGE_LVALUE(struct GameTracker *, weaponTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->pushBuffer_UI.ptrOT, 1,
 					    BATTLE_ICON_SCALE, BATTLE_WEAPON_ICON_ROTATE_RIGHT, (const u32 *)weaponColor);
 					{
-						register s32 nextWeaponIndex CTR_PSX_REGISTER("$2");
+						s32 nextWeaponIndex;
 						nextWeaponIndex = weaponIndex + 1;
-						CTR_PSX_KEEP_VALUE(nextWeaponIndex);
 						weaponIndex = nextWeaponIndex;
 						CTR_PSX_KEEP_VALUE(nextWeaponIndex);
 						if (((s16)nextWeaponIndex) >= BATTLE_WEAPON_ITEM_COUNT)

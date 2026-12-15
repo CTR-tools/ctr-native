@@ -184,8 +184,8 @@ s32 MM_TransitionInOut(struct TransitionMeta *meta, s32 framesPassed, s32 numFra
 
 void MM_MenuProc_Main(struct RectMenu *menu)
 {
-	register u32 timeTrialSetupTracker CTR_PSX_REGISTER("$3");
-	register struct RectMenu *mainMenu CTR_PSX_REGISTER("$16");
+	u32 timeTrialSetupTracker;
+	struct RectMenu *mainMenu;
 	struct Title *titleObj;
 	s16 choose;
 
@@ -390,7 +390,6 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 		mainMenu->state |= DRAW_NEXT_MENU_IN_HIERARCHY;
 		return;
 	}
-		CTR_PSX_CLOBBER("$7");
 
 	// High Score
 	case LNG_HIGH_SCORE:
@@ -494,7 +493,7 @@ UNINITIALIZED:
 
 void MM_MenuProc_2p3p4p(struct RectMenu *menu)
 {
-	register struct RectMenu *menuOwner CTR_PSX_REGISTER("$4") = menu;
+	struct RectMenu *menuOwner = menu;
 	struct RectMenu *selectedMenu;
 	s16 row;
 
@@ -600,10 +599,9 @@ void MM_ToggleRows_Difficulty(void)
 		// get current value of lng index,
 		// for easy, medium, hard
 		signedDifficultyIndex = (s16)difficultyIndex;
-		CTR_PSX_KEEP_VALUE(signedDifficultyIndex);
 		stringIndexOffset = signedDifficultyIndex * sizeof(s16);
 		{
-			register s16 *stringIndices CTR_PSX_REGISTER("$2");
+			s16 *stringIndices;
 
 			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(stringIndices, "mm_cupDifficultyStringIndex", stringIndexOffset);
 			CTR_PSX_ADD_SYMBOL_LOW(stringIndices, stringIndices, "mm_cupDifficultyStringIndex", mm_cupDifficultyStringIndex);
@@ -637,7 +635,7 @@ void MM_ToggleRows_Difficulty(void)
 }
 void MM_MenuProc_Difficulty(struct RectMenu *menu)
 {
-	register struct RectMenu *menuOwner CTR_PSX_REGISTER("$4") = menu;
+	struct RectMenu *menuOwner = menu;
 	struct RectMenu *selectedMenu;
 	s16 row;
 
@@ -820,8 +818,8 @@ void MM_JumpTo_Title_Returning(void)
 
 void MM_JumpTo_Title_FirstTime(void)
 {
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$4");
-	register struct RectMenu *mainMenu CTR_PSX_REGISTER("$5");
+	struct GameTracker *gGT;
+	struct RectMenu *mainMenu;
 
 	MM_ResetAllMenus();
 
@@ -852,7 +850,7 @@ void MM_JumpTo_Title_FirstTime(void)
 
 void MM_JumpTo_BattleSetup(void)
 {
-	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
+	struct RectMenu *menu;
 
 	// Go to battle setup
 	menu = &mm_menuBattleWeapons;
@@ -865,7 +863,7 @@ void MM_JumpTo_BattleSetup(void)
 
 void MM_JumpTo_TrackSelect(void)
 {
-	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
+	struct RectMenu *menu;
 
 	// return to track selection
 	menu = &mm_menuTrackSelect;
@@ -878,7 +876,7 @@ void MM_JumpTo_TrackSelect(void)
 
 void MM_JumpTo_Characters(void)
 {
-	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
+	struct RectMenu *menu;
 
 	// return to character selection
 	menu = &mm_menuCharacterSelect;
@@ -891,7 +889,7 @@ void MM_JumpTo_Characters(void)
 
 void MM_JumpTo_Scrapbook(void)
 {
-	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
+	struct RectMenu *menu;
 
 	// go to scrapbook
 	menu = &mm_menuScrapbook;

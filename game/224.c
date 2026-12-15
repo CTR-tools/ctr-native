@@ -58,7 +58,7 @@ void TT_EndEvent_DisplayTime(s32 paramX, s16 paramY, u32 raceClockFlags)
 	s32 endX;
 	s16 textWidth;
 
-	register struct Driver *d CTR_PSX_REGISTER("$22");
+	struct Driver *d;
 
 	d = GAME_TRACKER->drivers[0];
 
@@ -107,7 +107,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 	u16 iconX;
 	s32 iconYBase;
 	struct HighScoreEntry *scoreEntry;
-	register s32 timeboxYBase CTR_PSX_REGISTER("$22");
+	s32 timeboxYBase;
 	s32 timeboxX;
 	u32 rowOffsetY;
 	s32 rowOffsetYCopy;
@@ -245,7 +245,6 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(&box, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
 }
-
 
 void TT_EndEvent_DrawMenu(void)
 {
