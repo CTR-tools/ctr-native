@@ -342,7 +342,14 @@ void MM_Title_KillThread(void)
 	}
 }
 
-void MM_Title_SetTrophyDPP(void)
+enum { TITLE_TROPHY_SLOT = 1, TITLE_TROPHY_OWNER_SLOT = 2 };
+
+struct Instance *MM_Title_Trophy(void)
+{
+	return MM_TITLE_OBJECT ? MM_TITLE_OBJECT->i[TITLE_TROPHY_SLOT] : NULL;
+}
+
+bool MM_Title_SetTrophyDPP(struct Instance *(*sample)(struct Instance *))
 {
 	struct Title *title;
 	register u32 secondaryFlags CTR_PSX_REGISTER("$6");
@@ -352,18 +359,27 @@ void MM_Title_SetTrophyDPP(void)
 	register u32 primaryFlags CTR_PSX_REGISTER("$3");
 
 	title = MM_TITLE_OBJECT;
-
-	if (title == NULL)
+	if (!title)
 	{
-		return;
+		return true;
 	}
 
-	secondary = title->i[2];
+	primary = MM_Title_Trophy();
+	secondary = title->i[TITLE_TROPHY_OWNER_SLOT];
+	if (sample)
+	{
+		primary = sample(primary);
+		secondary = sample(secondary);
+		// Never link sampled primitives into the confirmed ordering table.
+		if (!primary || !secondary)
+		{
+			return !primary;
+		}
+	}
 	secondaryFlags = INST_GETIDPP(secondary)->instFlags;
-	primary = title->i[1];
 	if ((secondaryFlags & PUSHBUFFER_EXISTS) != 0)
 	{
-		return;
+		return !sample;
 	}
 
 	drawFlags = secondaryFlags | ~DRAW_SUCCESSFUL;
@@ -374,6 +390,7 @@ void MM_Title_SetTrophyDPP(void)
 	INST_GETIDPP(primary)->otRangeSecondary = INST_GETIDPP(secondary)->otRangeSecondary;
 	INST_GETIDPP(primary)->depthOffset[0] = INST_GETIDPP(secondary)->depthOffset[0];
 	INST_GETIDPP(primary)->depthOffset[1] = INST_GETIDPP(secondary)->depthOffset[1];
+	return true;
 }
 
 void MM_Title_CameraMove(struct Title *title, s16 frameIndex)

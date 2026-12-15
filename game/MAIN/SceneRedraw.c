@@ -150,6 +150,10 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	{
 		RenderGroundSkids(game);
 	}
+	if (!RenderAllTitleDPP(game, SceneRedraw_ModelOwner))
+	{
+		return false;
+	}
 	RenderBucket_Execute(buf->entries, &db->primMem);
 	if (renderCapture.layers.tires.first)
 	{

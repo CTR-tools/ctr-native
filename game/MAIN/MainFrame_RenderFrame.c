@@ -173,7 +173,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	}
 
 	RenderAllFlag0x40(gGT); // I need a better name
-	RenderAllTitleDPP(gGT);
+	RenderAllTitleDPP(gGT, NULL);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EXECUTE_INSTANCES);
@@ -682,17 +682,13 @@ void RenderAllFlag0x40(struct GameTracker *gGT)
 	}
 }
 
-void RenderAllTitleDPP(struct GameTracker *gGT)
+bool RenderAllTitleDPP(struct GameTracker *gGT, struct Instance *(*sample)(struct Instance *))
 {
-	if ((gGT->gameMode1 & MAIN_MENU) == 0)
+	if (!(gGT->gameMode1 & MAIN_MENU) || !LOAD_IsOpen_MainMenu())
 	{
-		return;
+		return true;
 	}
-	if (!LOAD_IsOpen_MainMenu())
-	{
-		return;
-	}
-	MM_Title_SetTrophyDPP();
+	return MM_Title_SetTrophyDPP(sample);
 }
 
 void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT)

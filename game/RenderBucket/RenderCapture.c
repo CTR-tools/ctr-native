@@ -20,6 +20,7 @@ static struct
 	struct NativeScreenLayers screen;
 	size_t capacity, count;
 	const struct GameTracker *game;
+	const struct Instance *trophy;
 	u32 epoch;
 	bool recording, valid;
 } renderCapture;
@@ -52,6 +53,7 @@ static void RenderCapture_Queue(void)
 		renderCapture.layers.models = calloc(capacity, sizeof(*renderCapture.layers.models));
 		renderCapture.capacity = renderCapture.items && renderCapture.layers.models ? capacity : 0;
 	}
+	renderCapture.trophy = (renderCapture.game->gameMode1 & MAIN_MENU) && LOAD_IsOpen_MainMenu() ? MM_Title_Trophy() : NULL;
 	renderCapture.epoch = renderHistoryEpoch;
 	renderCapture.recording = renderCapture.valid = renderCapture.capacity != 0;
 }
@@ -60,7 +62,8 @@ static void RenderCapture_Queue(void)
 // resolved packets are authoritative, as are the custom push-buffer passes.
 static bool RenderCapture_RebuildModel(const struct Instance *inst, const struct InstDrawPerPlayer *view, int player)
 {
-	return !(inst->flags & (VISIBLE_DURING_GAMEPLAY | PUSHBUFFER_EXISTS | SCREENSPACE_INSTANCE)) &&
+	return (!(inst->flags & VISIBLE_DURING_GAMEPLAY) || inst == renderCapture.trophy) &&
+	       !(inst->flags & (PUSHBUFFER_EXISTS | SCREENSPACE_INSTANCE)) &&
 	       view->pushBuffer == &renderCapture.game->pushBuffer[player];
 }
 
