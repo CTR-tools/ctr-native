@@ -52,12 +52,22 @@ static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game
 	{
 		return *to;
 	}
-	phase = PresentationPhase_Bounded(game, phase);
-	if (phase == FP_ONE)
+	const bool screen = (to->flags & SCREENSPACE_INSTANCE) != 0;
+	if (screen && ((from->flags ^ to->flags) & (HIDE_MODEL | PUSHBUFFER_EXISTS)))
+	{
+		return *to;
+	}
+	if (!screen || (game->gameMode1 & LOADING))
+	{
+		phase = PresentationPhase_Bounded(game, phase);
+	}
+	if (phase >= FP_ONE)
 	{
 		return *to;
 	}
 	struct RenderPose result = *from;
+	// Visibility and draw modes belong to this tick, even at phase zero.
+	result.flags = to->flags;
 	if (phase > 0)
 	{
 		int step = to->animFrame - from->animFrame;

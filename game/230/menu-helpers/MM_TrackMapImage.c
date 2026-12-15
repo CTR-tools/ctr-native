@@ -1,6 +1,7 @@
 #ifndef CTR_MM_TRACK_MAP_IMAGE_C
 #define CTR_MM_TRACK_MAP_IMAGE_C
 
+#include "../../RenderBucket/ScreenElements.h"
 #include <custom-tracks/track_import_view.h>
 #include <custom-tracks/track_map_view.h>
 #include <platform/custom-tracks/native_track_minimap.h>
@@ -17,12 +18,15 @@ static struct TrackMapImage s_trackMapImage;
 static void TrackMapImage_DrawLayers(struct Icon *top, struct Icon *bottom, int x, int y)
 {
 	struct GameTracker *gGT = sdata_static.gGT;
+	uint64_t parent = screenElements.scope;
 	for (int i = 0; i < MM_TRACK_MAP_LAYER_COUNT; i++)
 	{
 		struct TrackSelectMapOffset *offset = &MM_TRACK_DRAW_MAP_OFFSET[i];
+		screenElements.scope = ScreenKey(parent, (uintptr_t)offset);
 		UI_Map_DrawMap(top, bottom, x + offset->offsetX, y + offset->offsetY,
 		               &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, offset->type);
 	}
+	screenElements.scope = parent;
 }
 
 static void TrackMapImage_Draw(int centerX, int centerY)

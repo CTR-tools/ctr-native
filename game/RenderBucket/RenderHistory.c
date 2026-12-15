@@ -115,12 +115,12 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 	const struct JitPool *pool = &game->JitPools.instance;
 	int views = game->numPlyrCurrGame;
 	if (!pool->ptrPoolData || pool->maxItems <= 0 || pool->itemSize < sizeof(struct Instance) ||
-	    views <= 0 || views > (int)len(renderHistory.current) || (game->gameMode1 & (PAUSE_ALL | LOADING)))
+	    views <= 0 || views > (int)len(renderHistory.current) || (game->gameMode1 & LOADING))
 	{
 		RenderHistory_Reset();
 		return;
 	}
-	const u32 sceneMode = game->gameMode1 & (MAIN_MENU | GAME_CUTSCENE | ADVENTURE_ARENA | BATTLE_MODE);
+	const u32 sceneMode = game->gameMode1 & (MAIN_MENU | GAME_CUTSCENE | ADVENTURE_ARENA | BATTLE_MODE | PAUSE_ALL);
 	if (sceneMode != renderHistory.sceneMode || game->levelID != renderHistory.level ||
 	    (uintptr_t)pool->ptrPoolData != renderHistory.base || pool->itemSize != renderHistory.stride ||
 	    (size_t)pool->maxItems != renderHistory.count || views != renderHistory.views)
@@ -138,6 +138,10 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 	renderHistory.cameraCut = false;
 	renderHistory.tick = tick;
 	renderHistory.views = views;
+	if (sceneMode & PAUSE_ALL)
+	{
+		return;
+	}
 	ParticleMotion_Begin(game);
 	for (size_t i = 0; i < len(game->drivers); i++)
 	{
@@ -168,6 +172,13 @@ static void RenderHistory_Record(const struct Instance *inst, const struct Rende
 	slot->tick = renderHistory.tick;
 }
 
+// Only a model admitted by the original queue can have been explicitly
+// suppressed later (invisibility, flicker or a mine's per-player substitute).
+static inline bool RenderHistory_Suppressed(bool queued, const struct InstDrawPerPlayer *confirmed)
+{
+	return queued && !(confirmed->instFlags & DRAW_SUCCESSFUL);
+}
+
 static inline bool RenderHistory_Sample(const struct GameTracker *game, const struct Instance *inst, int phase, struct RenderPose *pose)
 {
 	const struct RenderHistorySlot *slot = RenderHistory_Find(inst);
@@ -175,6 +186,13 @@ static inline bool RenderHistory_Sample(const struct GameTracker *game, const st
 	{
 		return false;
 	}
-	*pose = RenderPose_Sample(game, slot->consecutive ? &slot->previous : NULL, &slot->current, phase);
+	const struct RenderPose *previous = slot->consecutive ? &slot->previous : NULL;
+	*pose = RenderPose_Sample(game, previous, &slot->current, phase);
+	if ((slot->current.flags & SCREENSPACE_INSTANCE) && inst->model->id == STATIC_BIG1)
+	{
+		// Rank depth selects a glyph. Never sweep through intervening digits.
+		pose->matrix.t[2] = slot->current.matrix.t[2];
+		pose->translationFraction[2] = 0;
+	}
 	return true;
 }

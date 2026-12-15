@@ -49,5 +49,20 @@ int main(void)
 	CTR_TEST_CHECK(!ScenePackets_Collect(&list, &layers, live, sample, 2, 2, (uintptr_t)(rebuilt + 2)), "bounded traversal on a cyclic link");
 	Link(rebuilt, NULL, 0);
 	CTR_TEST_CHECK(!ScenePackets_Collect(&list, &layers, live, sample, 2, 2, (uintptr_t)(rebuilt + 2)), "reject a missing depth marker");
+	// A VRAM-backed fruit pass sits between two live commands. Replace only
+	// the packets after the draw environment, preserving its continuation.
+	Link(sample + 1, sample, 0);
+	Link(rebuilt + 2, rebuilt, 0);
+	Link(rebuilt, sample, 1);
+	layers = (struct SceneLayers){0};
+	list.offscreen = (struct SceneOffscreen){
+		.environment = packets + 6, .liveStart = packets + 2, .sampleEnd = rebuilt + 2, .sampleStart = sample,
+	};
+	u32 *fruit[] = {live + 1, packets + 8, packets + 6, rebuilt, packets, live};
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, live, sample, 2, 2, 0) &&
+	               list.count == len(fruit) && !memcmp(fruit, items, sizeof(fruit)), "fruit is redrawn once inside its own pass");
+	CTR_TEST_CHECK(!memcmp(before, packets, sizeof(packets)), "offscreen substitution preserves live OT links");
+	Link(rebuilt, rebuilt, 0);
+	CTR_TEST_CHECK(!ScenePackets_Collect(&list, &layers, live, sample, 2, 2, 0), "cyclic offscreen chains are bounded");
 	return CtrTest_Summary();
 }

@@ -1864,11 +1864,12 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 		queueState->otBase = pb->ptrOT;
 	}
 
+	struct RenderCandidate *candidate = NULL;
 	struct RenderPose pose = queueState->sample ? *queueState->sample : RenderPose_Capture(inst);
 	if (renderCapture.recording)
 	{
 		RenderHistory_Record(inst, &pose);
-		RenderCapture_Add(inst, idpp, playerIndex, lodMask);
+		candidate = RenderCapture_Add(inst, idpp, playerIndex, lodMask);
 	}
 	RenderBucket_ApplyOwnerPushBufferGate(inst, playerIndex, &queuedFlags);
 	RenderBucket_GetViewPosition(&pose, pb, &viewPos);
@@ -1934,6 +1935,10 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	RenderBucket_SelectRetailHandlers(&queuedFlags, &split, &drawFunc, &uncompressFunc);
 	rbi->inst = inst;
 	rbi->instPlayerBase = instPlayerBase;
+	if (candidate)
+	{
+		candidate->queued = true;
+	}
 	queuedFlags |= DRAW_SUCCESSFUL;
 	idpp->unkEC = drawFunc;
 	idpp->unkF0 = uncompressFunc;

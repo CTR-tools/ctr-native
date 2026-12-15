@@ -14,6 +14,7 @@ struct RenderCandidate
 	size_t modelIndex;
 	int player;
 	u32 mask;
+	bool queued;
 };
 
 static struct
@@ -27,7 +28,7 @@ static struct
 	const struct GameTracker *game;
 	const struct Instance *trophy;
 	u32 epoch;
-	bool recording, valid, adventureDigits;
+	bool recording, valid, adventureDigits, hudOnly;
 } renderCapture;
 
 static bool SceneRedraw_Present(struct GameTracker *game, int phase);
@@ -41,6 +42,7 @@ void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_
 
 static void RenderCapture_Begin(const struct GameTracker *game)
 {
+	renderCapture.hudOnly = (game->gameMode1 & PAUSE_ALL) != 0;
 	renderCapture.adventureDigits = false;
 	renderCapture.valid = false;
 	renderCapture.recording = false;
@@ -74,35 +76,42 @@ static void RenderCapture_Queue(void)
 // resolved packets are authoritative, as are the custom push-buffer passes.
 static bool RenderCapture_RebuildModel(const struct Instance *inst, const struct InstDrawPerPlayer *view, int player)
 {
-	return (!(inst->flags & VISIBLE_DURING_GAMEPLAY) || inst == renderCapture.trophy) &&
-	       !(inst->flags & (PUSHBUFFER_EXISTS | SCREENSPACE_INSTANCE)) &&
+	if (inst->flags & SCREENSPACE_INSTANCE)
+	{
+		return player == 0 && (view->pushBuffer == &renderCapture.game->pushBuffer_UI ||
+		                       (view->pushBuffer == &sdata->pushBuffer_DecalMP && (inst->flags & PUSHBUFFER_EXISTS)));
+	}
+	return !renderCapture.hudOnly && (!(inst->flags & VISIBLE_DURING_GAMEPLAY) || inst == renderCapture.trophy) &&
+	       !(inst->flags & PUSHBUFFER_EXISTS) &&
 	       view->pushBuffer == &renderCapture.game->pushBuffer[player];
 }
 
-static void RenderCapture_Add(struct Instance *inst, const struct InstDrawPerPlayer *idpp, int player, u32 mask)
+static struct RenderCandidate *RenderCapture_Add(struct Instance *inst, const struct InstDrawPerPlayer *idpp, int player, u32 mask)
 {
 	if (!RenderCapture_RebuildModel(inst, idpp, player))
 	{
-		return;
+		return NULL;
 	}
 	if (renderCapture.count == renderCapture.capacity)
 	{
 		renderCapture.valid = false;
-		return;
+		return NULL;
 	}
 	struct RenderHistorySlot *slot = RenderHistory_Find(inst);
 	if (!slot)
 	{
 		renderCapture.valid = false;
-		return;
+		return NULL;
 	}
 	if (slot->candidate == SIZE_MAX)
 	{
 		slot->candidate = renderCapture.count;
 	}
-	renderCapture.items[renderCapture.count++] = (struct RenderCandidate){
+	struct RenderCandidate *candidate = &renderCapture.items[renderCapture.count++];
+	*candidate = (struct RenderCandidate){
 		.source = inst, .view = *idpp, .modelIndex = (size_t)(slot - renderHistory.slots), .player = player, .mask = mask,
 	};
+	return candidate;
 }
 
 static struct RenderHistorySlot *RenderCapture_FindOwner(struct Instance *inst)
@@ -146,11 +155,11 @@ static bool RenderCapture_BindTires(struct Thread *group)
 	return true;
 }
 
-// Only replace world packets. Menus and custom push buffers retain their
-// original commands, text bindings and once-per-tick callbacks.
+// The split-screen fruit has its own offscreen chain. It is substituted
+// at its draw environment rather than merged into a world depth bucket.
 static void RenderCapture_MarkModel(const struct Instance *inst, const struct InstDrawPerPlayer *view, void *start, void *end)
 {
-	if (start == end)
+	if (start == end || view->pushBuffer == &sdata->pushBuffer_DecalMP)
 	{
 		return;
 	}

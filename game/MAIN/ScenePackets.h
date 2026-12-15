@@ -14,8 +14,16 @@ struct SceneLayers
 	size_t spans;
 };
 
+// An offscreen model is drawn between a live draw environment and the
+// continuation of its OT chain. Only its private geometry is substituted.
+struct SceneOffscreen
+{
+	u32 *environment, *liveStart, *sampleEnd, *sampleStart;
+};
+
 struct ScenePacketList
 {
+	struct SceneOffscreen offscreen;
 	u32 **items;
 	size_t count, capacity;
 };
@@ -97,6 +105,20 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 			if (!ScenePackets_Append(buf, *cursor))
 			{
 				return false;
+			}
+			const struct SceneOffscreen *pass = &buf->offscreen;
+			if (!takeSample && live == pass->environment)
+			{
+				for (u32 *part = pass->sampleEnd; part != pass->sampleStart; part = nextPrim(part))
+				{
+					if (!part || !budget || (getlen(part) && !ScenePackets_Append(buf, part)))
+					{
+						return false;
+					}
+					budget--;
+				}
+				live = nextPrim(pass->liveStart);
+				continue;
 			}
 			*cursor = nextPrim(*cursor);
 		}

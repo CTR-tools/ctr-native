@@ -561,7 +561,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				}
 
 				// draw star icon for boss
-				UI_Map_DrawRawIcon(map, (const VecElement *)&pos3D, AH_MAP_ICON_BOSS_STAR, bossIconColor, 0, 0x1000);
+				UI_Map_DrawRawIcon(map, (const VecElement *)&pos3D, AH_MAP_ICON_BOSS_STAR, bossIconColor, item, 0x1000);
 			}
 			item++;
 		} while (item->posX != AH_HUB_ITEM_LIST_END_POS_X);

@@ -152,7 +152,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 	uintptr_t particleStart = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	RenderAllNormalParticles(gGT);
-	bool sampleParticles = renderCapture.valid && (uintptr_t)gGT->backBuffer->primMem.cursor != particleStart;
+	bool sampleParticles = !renderCapture.hudOnly && renderCapture.valid && (uintptr_t)gGT->backBuffer->primMem.cursor != particleStart;
 	for (int i = 0; sampleParticles && i < gGT->numPlyrCurrGame; i++)
 	{
 		sampleParticles = gGT->pushBuffer[i].cameraID == i;
@@ -710,7 +710,7 @@ void RenderAllTires(struct GameTracker *gGT)
 		gGT->threadBuckets[GHOST].thread,
 		DrawTires_GetStandIns(),
 	};
-	bool sample = renderCapture.valid && renderCapture.epoch == renderHistoryEpoch;
+	bool sample = !renderCapture.hudOnly && renderCapture.valid && renderCapture.epoch == renderHistoryEpoch;
 	uintptr_t first = (uintptr_t)prim->cursor;
 	for (size_t i = 0; i < len(groups); i++)
 	{
@@ -946,7 +946,7 @@ SkyboxGlow:
 void RenderAllLevelGeometry(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
 {
 	int animated = 0;
-	if (level && renderCapture.valid && renderHistory.consecutive)
+	if (level && !renderCapture.hudOnly && renderCapture.valid && renderHistory.consecutive)
 	{
 		animated = (level->configFlags & 4) ? level->numSCVert : level->numWaterVertices;
 	}
@@ -1123,6 +1123,15 @@ static void RenderVSYNC_Wait(struct GameTracker *gGT)
 
 void RenderVSYNC(struct GameTracker *gGT)
 {
+	if (renderCapture.hudOnly)
+	{
+		// During pause the confirmed world, particles and shadows are replayed
+		// verbatim. Only UI instances were admitted to the private model list.
+		renderCapture.layers = (struct SceneLayers){
+			.models = renderCapture.layers.models, .spans = renderCapture.layers.spans,
+		};
+		renderCapture.adventureDigits = false;
+	}
 	struct NativeScreenLayers *screen = &renderCapture.screen;
 	screen->elements = screenElements.items;
 	screen->elementCount = (gGT->gameMode1 & LOADING) ? 0 : screenElements.count;

@@ -679,7 +679,7 @@ static void TestInstanceTranslationScaling(void)
 				NativePgxp_Transform(0, 0, identity, zero, zero, transformed);
 				for (int axis = 0; axis < 3; axis++)
 				{
-					const double residual = axis == 0 && !(flags[f] & SCREENSPACE_INSTANCE) ? 0.5 : 0.0;
+					const double residual = axis == 0 ? 0.5 : 0.0;
 					const double expected = (original[axis] + residual) * scale * ((flags[f] & DRAW_HUGE) ? 0.25 : 1.0);
 					CTR_TEST_CHECK_NEAR(translation[axis], expected, "stored PGXP translation uses the original depth's scale");
 					CTR_TEST_CHECK_NEAR(transformed[axis] / 4096.0, expected, "live GTE translation uses the same scale as the stored transform");

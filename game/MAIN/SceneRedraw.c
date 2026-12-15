@@ -17,6 +17,7 @@ struct SceneBuffers
 {
 	struct GameTracker game;
 	struct VisMem visibility;
+	struct PushBuffer fruit;
 	struct Driver shadowDrivers[len(((struct GameTracker *)0)->drivers)];
 	u32 scratch[RENDER_BUCKET_SCRATCH_END / sizeof(u32)];
 	struct QuadBlock *rendered[len(((struct GameTracker *)0)->pushBuffer)][NATIVE_HIGH_DETAIL_RENDERED_QUADBLOCK_CAPACITY];
@@ -106,6 +107,10 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	struct DB *db = game->backBuffer;
 	struct RenderBucketEntry *entry = buf->entries;
 	struct RenderBucketQueueState queue = {.otCurr = db->otMem.start, .otEndMinusOne = db->otMem.end - 1};
+	buf->packets.offscreen = (struct SceneOffscreen){0};
+	buf->fruit = sdata->pushBuffer_DecalMP;
+	buf->fruit.ptrOT = game->pushBuffer_UI.ptrOT;
+	buf->fruit.renderBucketOTRangeEnd = NULL;
 	RenderBucket_CopyDispatchTables();
 	for (size_t i = 0; i < renderCapture.count; i++)
 	{
@@ -128,12 +133,51 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 		}
 		struct InstDrawPerPlayer *view = &model->views[candidate->player];
 		*view = candidate->view;
-		view->pushBuffer = &game->pushBuffer[candidate->player];
+		const struct InstDrawPerPlayer *confirmed = &candidate->source->idpp[candidate->player];
+		if (RenderHistory_Suppressed(candidate->queued, confirmed))
+		{
+			view->instFlags &= ~DRAW_SUCCESSFUL;
+			continue;
+		}
+		if (view->pushBuffer == &sdata->pushBuffer_DecalMP)
+		{
+			// A detached range is only displayed if its draw environment was linked.
+			const uintptr_t rangeStart = (uintptr_t)confirmed->otRangeNormal + confirmed->depthOffset[0] * sizeof(u32);
+			if (!candidate->queued || !(confirmed->instFlags & PUSHBUFFER_EXISTS) ||
+			    rangeStart != (uintptr_t)sdata->pushBuffer_DecalMP.ptrOT)
+			{
+				continue;
+			}
+			view->pushBuffer = &buf->fruit;
+		}
+		else if (view->pushBuffer == &renderCapture.game->pushBuffer_UI)
+		{
+			view->pushBuffer = &game->pushBuffer_UI;
+		}
+		else
+		{
+			view->pushBuffer = &game->pushBuffer[candidate->player];
+		}
 		queue.sample = &model->pose;
 		struct RenderBucketEntry *next = RenderBucket_QueueDraw(&model->instance, entry, candidate->player, candidate->mask, 0, &queue);
 		if (next == entry)
 		{
 			view->instFlags &= ~DRAW_SUCCESSFUL;
+		}
+		else if (view->pushBuffer == &buf->fruit)
+		{
+			const struct PushBuffer *live = &sdata->pushBuffer_DecalMP;
+			if (!buf->fruit.renderBucketOTRangeEnd || !(view->instFlags & PUSHBUFFER_EXISTS))
+			{
+				return false;
+			}
+			if (CtrGpu_IsCurrentOTRange(renderCapture.game->backBuffer, live->ptrOT, live->renderBucketOTRangeEnd))
+			{
+				buf->packets.offscreen = (struct SceneOffscreen){
+					.environment = nextPrim(live->renderBucketOTRangeEnd), .liveStart = live->ptrOT,
+					.sampleEnd = buf->fruit.renderBucketOTRangeEnd, .sampleStart = buf->fruit.ptrOT,
+				};
+			}
 		}
 		entry = next;
 	}
@@ -154,7 +198,7 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	{
 		AH_WarpPad_AllWarppadNum(SceneRedraw_ModelOwner);
 	}
-	if (!RenderAllTitleDPP(game, SceneRedraw_ModelOwner))
+	if (!renderCapture.hudOnly && !RenderAllTitleDPP(game, SceneRedraw_ModelOwner))
 	{
 		return false;
 	}
@@ -247,7 +291,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	u32 *root = source->pushBuffer[0].ptrOT + SCENE_VIEW_WORDS - 1;
 	if (phase >= FP_ONE || !renderCapture.valid || renderHistoryEpoch != renderCapture.epoch ||
 	    renderHistory.views != source->numPlyrCurrGame || !renderHistory.consecutive ||
-	    (source->gameMode1 & (PAUSE_ALL | LOADING)))
+	    (source->gameMode1 & LOADING) || renderCapture.hudOnly != ((source->gameMode1 & PAUSE_ALL) != 0))
 	{
 		bool animateMenu = phase < FP_ONE && renderCapture.screen.elementCount && !(source->gameMode1 & LOADING);
 		if (animateMenu)
@@ -277,7 +321,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	memcpy(buf->scratch, scratch, sizeof(buf->scratch));
 	gCTRNativeScratchpadBase = (u8 *)buf->scratch;
 	bool changed = false;
-	for (int i = 0; i < renderHistory.views; i++)
+	for (int i = 0; !renderCapture.hudOnly && i < renderHistory.views; i++)
 	{
 		struct PushBuffer *pb = &buf->game.pushBuffer[i];
 		CameraView_Rebuild(pb, &renderHistory.previous[i], &renderHistory.current[i], source, phase);

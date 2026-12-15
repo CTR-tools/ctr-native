@@ -105,8 +105,38 @@ static void TestHistory(void)
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!renderHistory.consecutive, "a new level may reuse the same pool");
 	game.gameMode1 = PAUSE_ALL;
+	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);
-	CTR_TEST_CHECK(!RenderHistory_Find(inst), "pause drops the active pool");
+	CTR_TEST_CHECK(!renderHistory.consecutive, "pause cuts world history");
+	inst->model->id = STATIC_BIG1;
+	pose.flags = SCREENSPACE_INSTANCE;
+	pose.matrix.t[0] = 10;
+	pose.matrix.t[2] = 501;
+	RenderHistory_Record(inst, &pose);
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 21;
+	pose.matrix.t[2] = 508;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, FP_ONE / 2, &result) && result.matrix.t[0] == 15 &&
+	               result.translationFraction[0] == FP_ONE / 2 && result.matrix.t[2] == 508 && !result.translationFraction[2],
+	               "paused UI moves at subpixel precision without changing the rank glyph");
+	pose.flags |= HIDE_MODEL;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && (result.flags & HIDE_MODEL),
+	               "a hidden profile icon disappears on every sample");
+	game.gameMode1 = 0;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "unpause starts fresh world history");
+	struct InstDrawPerPlayer views[2] = {{.instFlags = DRAW_SUCCESSFUL}, {0}};
+	CTR_TEST_CHECK(!RenderHistory_Suppressed(true, &views[0]) && RenderHistory_Suppressed(true, &views[1]),
+	               "invisible kart or follower stays visible only to its owner");
+	CTR_TEST_CHECK(!RenderHistory_Suppressed(false, &views[1]), "camera culling is evaluated again for the sampled view");
+	views[0].instFlags = 0;
+	CTR_TEST_CHECK(RenderHistory_Suppressed(true, &views[0]), "flicker suppresses even the owner's view");
 	RenderHistory_Reset();
 }
 

@@ -8,6 +8,7 @@ static struct DB s_buffer;
 static struct UIMapSpawnMetadata s_metadata;
 static Color s_color;
 static int s_draws;
+static uint64_t s_iconScope;
 static char *s_arrowColors;
 
 #include <game/UI/UI_MapProjection.c>
@@ -27,6 +28,7 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *memor
 {
 	(void)icon; (void)x; (void)y; (void)memory; (void)ot;
 	(void)b; (void)c; (void)d; (void)transparency; (void)scale;
+	s_iconScope = screenElements.scope;
 	s_color = a;
 	s_draws++;
 }
@@ -104,6 +106,14 @@ int main(void)
 	thread.object = NULL;
 	UI_Map_DrawGhosts(&map, &thread);
 	CTR_TEST_CHECK_EQ(s_draws, draws, "unallocated ghosts emit no map icon");
+	struct HubItem bosses[2] = {0};
+	UI_Map_DrawRawIcon(&map, position, 0, WHITE, &bosses[0], FP_ONE);
+	uint64_t first = s_iconScope;
+	UI_Map_DrawRawIcon(&map, position, 0, WHITE, &bosses[1], FP_ONE);
+	CTR_TEST_CHECK(s_iconScope != first, "boss stars can share a temporary position without sharing motion");
+	s32 anotherPosition[3] = {50, 0, 10};
+	UI_Map_DrawRawIcon(&map, anotherPosition, 0, WHITE, &bosses[0], FP_ONE);
+	CTR_TEST_CHECK(s_iconScope == first && !screenElements.scope, "marker identity survives a different coordinate buffer");
 	return CtrTest_Summary();
 }
 

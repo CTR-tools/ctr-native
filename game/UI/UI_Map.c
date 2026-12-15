@@ -180,7 +180,7 @@ void UI_Map_DrawAdvPlayer(struct UIMap *map, const s32 worldPos[3], s32 unused1,
 	return;
 }
 
-static void UI_Map_DrawIconColors(struct UIMap *map, const s32 worldPos[3], int iconID, const Color colors[4], s16 scale)
+static void UI_Map_DrawIconColors(struct UIMap *map, const s32 worldPos[3], int iconID, const Color colors[4], s16 scale, const void *owner)
 {
 	int posX;
 	int posY;
@@ -202,21 +202,19 @@ static void UI_Map_DrawIconColors(struct UIMap *map, const s32 worldPos[3], int 
 	}
 
 	uint64_t parent = screenElements.scope;
-	screenElements.scope = ScreenKey(parent, (uintptr_t)worldPos);
+	screenElements.scope = ScreenKey(parent, (uintptr_t)owner);
 	DecalHUD_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, colors[0], colors[1], colors[2], colors[3], 0,
 	                     (int)scale);
 	screenElements.scope = parent;
 }
 
 // Draw icon on map
-void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, s32 unused, s16 scale)
+void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, const void *owner, s16 scale)
 {
 	const u32 *ptrColor = UI_MAP_COLORS[(s16)colorID];
 	const Color colors[4] = {ColorCode_Load(&ptrColor[0]), ColorCode_Load(&ptrColor[1]), ColorCode_Load(&ptrColor[2]), ColorCode_Load(&ptrColor[3])};
 
-	(void)unused;
-
-	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale);
+	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale, owner ? owner : worldPos);
 }
 
 // Draw icon on map in a flat 0xRRGGBB colour
@@ -225,7 +223,7 @@ static void UI_Map_DrawRgbIcon(struct UIMap *map, const s32 worldPos[3], int ico
 	const Color color = Character_RgbToColor(rgb);
 	const Color colors[4] = {color, color, color, color};
 
-	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale);
+	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale, worldPos);
 }
 
 void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIconCounter)

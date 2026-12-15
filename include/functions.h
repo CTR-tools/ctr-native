@@ -1441,7 +1441,7 @@ b32 RaceFlag_IsTransitioning(void);
 void LOAD_Robots1P(int characterID);
 b32 LOAD_UsesExtendedMultiplayerGrid(void);
 int LOAD_AdventureBossDriverSlot(void);
-void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, s32 unused, s16 scale);
+void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, const void *owner, s16 scale);
 s32 RaceFlag_GetCanDraw(void);
 void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIconCounter);
 b32 VehTalkMask_boolNoXA(void);

@@ -23,7 +23,7 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 	{
 		for (int i = 0; i < 3; i++)
 		{
-			result[i] = pose->matrix.t[i];
+			result[i] = pose->matrix.t[i] + (double)pose->translationFraction[i] / FP_ONE;
 		}
 	}
 	else
