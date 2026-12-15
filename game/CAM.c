@@ -639,12 +639,12 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 	// a separate local shortens pb's live range and swaps retail's s3/s4 (d/pb)
 	// allocation in GCC 2.8.1 global.c.
 #define pb ((struct PushBuffer *)pushBufferPos)
-	s16 uVar8;
-	s32 sVar10;
+	s16 camRotParam;
+	s32 reverseYawOffset;
 	u32 backupFlags;
 	s32 blend;
-	SVec3 local_40;
-	SVec3 local_38;
+	SVec3 targetPos;
+	SVec3 targetRot;
 	struct FlyInData flyInData;
 
 	// backup flags
@@ -679,7 +679,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 
 	// 0 = forwards
 	// 0x800 = backwards
-	sVar10 = ((cDC->flags & CAMERA_FLAG_REVERSE) != 0) * 0x800;
+	reverseYawOffset = ((cDC->flags & CAMERA_FLAG_REVERSE) != 0) * 0x800;
 
 	// if camera angle changed
 	if ((cDC->flags & CAMERA_FLAG_DIRECTION_CHANGED) != 0)
@@ -705,17 +705,17 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 		}
 	}
 
-	uVar8 = 0;
+	camRotParam = 0;
 	if (GAME_TRACKER->numPlyrCurrGame != 2)
 	{
-		uVar8 = 0xff9c;
+		camRotParam = 0xff9c;
 	}
 
-	scratchWork->camera.rot.x = uVar8;
+	scratchWork->camera.rot.x = camRotParam;
 
 	// 0x20e
 	// camera RotY
-	scratchWork->camera.rot.y = (d->angle + 0x800 + d->rotCurr.w + sVar10) & 0xfff;
+	scratchWork->camera.rot.y = (d->angle + 0x800 + d->rotCurr.w + reverseYawOffset) & 0xfff;
 
 	scratchWork->camera.rot.z = (s16)((-(u32)(u16)cDC->desiredRot.x) << 1);
 
@@ -733,9 +733,9 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 	scratchWork->camera.rot.x = 0;
 	scratchWork->camera.rot.y = 0;
 
-	uVar8 = VehCalc_MapToRange(cDC->cameraMoveSpeed, (s32)zoom->speedMin, (s32)zoom->speedMax, (s32)zoom->distMin, (s32)zoom->distMax);
+	camRotParam = VehCalc_MapToRange(cDC->cameraMoveSpeed, (s32)zoom->speedMin, (s32)zoom->speedMax, (s32)zoom->distMin, (s32)zoom->distMax);
 
-	scratchWork->camera.rot.z = uVar8;
+	scratchWork->camera.rot.z = camRotParam;
 
 	if (cDC->fireSpeedZoom.timer != 0)
 	{
@@ -798,17 +798,17 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 
 	scratchWork->camera.pos.z += scratchWork->camera.delta.z;
 
-	uVar8 = 0;
+	camRotParam = 0;
 	if (GAME_TRACKER->numPlyrCurrGame != 2)
 	{
-		uVar8 = 0xff9c;
+		camRotParam = 0xff9c;
 	}
 
 	// rotX
-	scratchWork->camera.rot.x = uVar8;
+	scratchWork->camera.rot.x = camRotParam;
 
 	// rotY
-	scratchWork->camera.rot.y = (((s16)(d->rotCurr.w + 0x800) + d->angle) + d->turnAngleCurr + sVar10) & 0xfff;
+	scratchWork->camera.rot.y = (((s16)(d->rotCurr.w + 0x800) + d->angle) + d->turnAngleCurr + reverseYawOffset) & 0xfff;
 
 	// rotZ
 	scratchWork->camera.rot.z = 0;
@@ -984,14 +984,14 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 				cDC->heightSmoothing.framesRemaining = 8;
 				cDC->heightSmoothing.startOffset = cDC->heightSmoothing.currentOffset;
 				scratchWork->camera.pos.y = (s32)cDC->heightSmoothing.startOffset + CTR_MipsSra(d->posCurr.y, 8);
-				goto LAB_8001ab04;
+				goto afterHeightSmoothing;
 			}
 
 			cDC->heightSmoothing.framesRemaining = 8;
 			cDC->heightSmoothing.startOffset = (s16)scratchWork->camera.pos.y - (s16)CTR_MipsSra(d->posCurr.y, 8);
 		}
 		cDC->heightSmoothing.currentOffset = (s16)scratchWork->camera.pos.y - CTR_MipsSra(d->posCurr.y, 8);
-	LAB_8001ab04:
+	afterHeightSmoothing:
 
 		// if mask grabs you when you're underwater
 		if (((GAME_TRACKER->level1->configFlags & 2) != 0) && (scratchWork->camera.pos.y < zoom->vertDistance))
@@ -1112,7 +1112,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 		// if end-of-race battle
 		if ((backupFlags & CAMERA_FLAG_BATTLE_END_OF_RACE) != 0)
 		{
-			CAM_FollowDriver_Spin360(cDC, scratchWork, d, &local_40, &local_38);
+			CAM_FollowDriver_Spin360(cDC, scratchWork, d, &targetPos, &targetRot);
 
 			// reverse interpolation of fly-in [0x1000 to 0]
 			blend = 0x1000 - cDC->transitionBlend;
@@ -1125,13 +1125,13 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 			if ((backupFlags & CAMERA_FLAG_TRANSITION_AWAY) != 0)
 			{
 				// cameraDC TransitionTo pos and rot
-				local_40.x = cDC->transitionTo.pos.x;
-				local_40.y = cDC->transitionTo.pos.y;
-				local_40.z = cDC->transitionTo.pos.z;
+				targetPos.x = cDC->transitionTo.pos.x;
+				targetPos.y = cDC->transitionTo.pos.y;
+				targetPos.z = cDC->transitionTo.pos.z;
 
-				local_38.x = cDC->transitionTo.rot.x;
-				local_38.y = cDC->transitionTo.rot.y;
-				local_38.z = cDC->transitionTo.rot.z;
+				targetRot.x = cDC->transitionTo.rot.x;
+				targetRot.y = cDC->transitionTo.rot.y;
+				targetRot.z = cDC->transitionTo.rot.z;
 
 				// interpolate fly-in [0 to 0x1000]
 				blend = cDC->transitionBlend;
@@ -1162,7 +1162,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 						flyInFrame = 0x96;
 					}
 
-					CAM_StartLine_FlyIn(&flyInData, 0x96, flyInFrame, &local_40, &local_38);
+					CAM_StartLine_FlyIn(&flyInData, 0x96, flyInFrame, &targetPos, &targetRot);
 
 					blend = (s32)cDC->transitionBlend;
 				}
@@ -1198,7 +1198,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 		}
 
 		// use camera pos+rot, TransitionTo pos+rot, camera pos+rot, and interpolation
-		CAM_ProcessTransition(&pb->pos, &pb->rot, &local_40, &local_38, &pb->pos, &pb->rot, blend);
+		CAM_ProcessTransition(&pb->pos, &pb->rot, &targetPos, &targetRot, &pb->pos, &pb->rot, blend);
 
 		scratchWork->camera.pos.x = (s32)pb->pos.x;
 		scratchWork->camera.pos.y = (s32)pb->pos.y;
@@ -1350,12 +1350,12 @@ void CAM_ThTick(struct Thread *t)
 	// prologue check while keeping later literal shifts/compares immediate.
 	s32 maxZoom CTR_PSX_GLOBAL_REGISTER_HINT("$5");
 	struct ZoomData *ptrZoomData;
-	struct SpawnType1 *psVar14;
-	struct CheckpointNode *psVar15;
-	s16 *psVar19;
-	s16 *psVar20;
-	s16 *psVar21;
-	s16 sVar6;
+	struct SpawnType1 *spawnType1;
+	struct CheckpointNode *checkpointNode;
+	s16 *eorRecordData;
+	s16 *eorCursor;
+	s16 *matchedEor;
+	s16 eorCount;
 	s32 tmpA2;
 	SVec3 stackMemPos;
 
@@ -1380,10 +1380,10 @@ void CAM_ThTick(struct Thread *t)
 	{
 		if ((d->kartState != KS_FREEZE) && ((gGT->gameMode2 & 4) == 0) && ((g_gamepadsPtr->gamepad[cDC->cameraID].buttonsTapped & BTN_L2_one) != 0))
 		{
-			u16 uVar4 = (u16)(cDC->zoomToggleState + 1);
+			u16 nextZoomToggle = (u16)(cDC->zoomToggleState + 1);
 
-			cDC->zoomToggleState = uVar4;
-			if (1 < uVar4)
+			cDC->zoomToggleState = nextZoomToggle;
+			if (1 < nextZoomToggle)
 			{
 				cDC->zoomToggleState = 0;
 			}
@@ -1409,77 +1409,79 @@ void CAM_ThTick(struct Thread *t)
 
 	if ((cDC->flags & CAMERA_FLAG_ARCADE_END_OF_RACE_REQUESTED) != 0)
 	{
-		psVar14 = GAME_TRACKER->level1->ptrSpawnType1;
+		spawnType1 = GAME_TRACKER->level1->ptrSpawnType1;
 
-		psVar21 = 0;
-		if (psVar14->count < 3)
+		matchedEor = 0;
+		if (spawnType1->count < 3)
 		{
 			goto SkipNewCameraEOR;
 		}
 
 		{
-			void **ptrs = ST1_GETPOINTERS(psVar14);
-			psVar20 = ptrs[ST1_CAMERA_EOR];
+			void **ptrs = ST1_GETPOINTERS(spawnType1);
+			eorCursor = ptrs[ST1_CAMERA_EOR];
 
 			// number of EOR cameras
-			sVar6 = *psVar20++;
+			eorCount = *eorCursor++;
 
 			stackMemPos.x = (s16)CTR_MipsSra(d->posCurr.x, 8);
 			stackMemPos.y = (s16)CTR_MipsSra(d->posCurr.y, 8);
 			stackMemPos.z = (s16)CTR_MipsSra(d->posCurr.z, 8);
 
-			if (sVar6 != 0)
+			if (eorCount != 0)
 			{
-				for (; sVar6 != 0; sVar6--)
+				for (; eorCount != 0; eorCount--)
 				{
 					s32 mode;
 					s16 respawnPoint;
 
-					psVar19 = psVar20 + 1;
-					// NOTE(aalhendi): Keep psVar19 alive across the stride step so
-					// global.c preserves retail's a1/a2 assignment for psVar19/psVar20.
-					CTR_PSX_KEEP_VALUE_RELAXED(psVar19);
+					eorRecordData = eorCursor + 1;
+					// NOTE(aalhendi): Keep eorRecordData alive across the stride step so
+					// global.c preserves retail's a1/a2 assignment for eorRecordData/eorCursor.
+					CTR_PSX_KEEP_VALUE_RELAXED(eorRecordData);
 
 					// camera mode
-					mode = *psVar19;
+					mode = *eorRecordData;
 
 					// respawnPoint
-					respawnPoint = *psVar20;
+					respawnPoint = *eorCursor;
 
 					// +2 to include respawnPoint and modeID
-					psVar20 = psVar19 + 1;
+					eorCursor = eorRecordData + 1;
 
 					mode = abs(mode);
 
-					psVar20 = (s16 *)((u8 *)psVar20 + EndOfRace_Camera_Size[(s16)mode]);
+					eorCursor = (s16 *)((u8 *)eorCursor + EndOfRace_Camera_Size[(s16)mode]);
 
 					if (d->checkpoint.currentIndex == respawnPoint)
 					{
-						psVar21 = psVar19;
+						matchedEor = eorRecordData;
 					}
 					else
 					{
-						psVar15 = (struct CheckpointNode *)((size_t)(respawnPoint * (s32)sizeof(struct CheckpointNode)) +
-						                                    (size_t)GAME_TRACKER_RELOAD()->level1->ptr_restart_points);
-						if ((d->checkpoint.currentIndex == psVar15->nextIndex_forward) || (d->checkpoint.currentIndex == psVar15->nextIndex_left) ||
-						    (d->checkpoint.currentIndex == psVar15->nextIndex_backward) || (d->checkpoint.currentIndex == psVar15->nextIndex_right))
+						checkpointNode = (struct CheckpointNode *)((size_t)(respawnPoint * (s32)sizeof(struct CheckpointNode)) +
+						                                           (size_t)GAME_TRACKER_RELOAD()->level1->ptr_restart_points);
+						if ((d->checkpoint.currentIndex == checkpointNode->nextIndex_forward) ||
+						    (d->checkpoint.currentIndex == checkpointNode->nextIndex_left) ||
+						    (d->checkpoint.currentIndex == checkpointNode->nextIndex_backward) ||
+						    (d->checkpoint.currentIndex == checkpointNode->nextIndex_right))
 						{
-							psVar21 = psVar19;
+							matchedEor = eorRecordData;
 						}
 					}
 				}
 			}
 
 			// if no EOR found, or EOR is already in-use
-			if ((psVar21 == 0) || (psVar21 == cDC->currEOR))
+			if ((matchedEor == 0) || (matchedEor == cDC->currEOR))
 			{
 				goto SkipNewCameraEOR;
 			}
 
-			cDC->currEOR = psVar21;
+			cDC->currEOR = matchedEor;
 
 			{
-				s16 eorMode = *psVar21++;
+				s16 eorMode = *matchedEor++;
 				cDC->cameraMode = (s16)abs(eorMode);
 				cDC->flags |= CAMERA_FLAG_RESET_RAIN_POS | CAMERA_FLAG_DIRECTION_CHANGED;
 				cDC->flags &= ~CAMERA_FLAG_ARCADE_END_OF_RACE_ACTIVE;
@@ -1502,42 +1504,42 @@ void CAM_ThTick(struct Thread *t)
 				cDC->heightSmoothing.startOffset = 0;
 				break;
 			case 3:
-				pb->pos.x = psVar21[0];
-				pb->pos.y = psVar21[1];
-				pb->pos.z = psVar21[2];
-				pb->rot.x = psVar21[3];
-				pb->rot.y = psVar21[4];
-				pb->rot.z = psVar21[5];
-				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->action + 0, (u16)psVar21[0]);
-				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->action + 2, (u16)psVar21[1]);
-				cDC->mode = psVar21[2];
-				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->unk0xC + 0, (u16)psVar21[3]);
-				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->unk0xC + 2, (u16)psVar21[4]);
-				cDC->desiredRot.x = psVar21[5];
+				pb->pos.x = matchedEor[0];
+				pb->pos.y = matchedEor[1];
+				pb->pos.z = matchedEor[2];
+				pb->rot.x = matchedEor[3];
+				pb->rot.y = matchedEor[4];
+				pb->rot.z = matchedEor[5];
+				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->action + 0, (u16)matchedEor[0]);
+				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->action + 2, (u16)matchedEor[1]);
+				cDC->mode = matchedEor[2];
+				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->unk0xC + 0, (u16)matchedEor[3]);
+				CAM_WRITE_U16_ALIGNED((u8 *)&cDC->unk0xC + 2, (u16)matchedEor[4]);
+				cDC->desiredRot.x = matchedEor[5];
 				break;
 			case 4:
-				pb->pos.x = psVar21[0];
-				pb->pos.y = psVar21[1];
-				pb->pos.z = psVar21[2];
+				pb->pos.x = matchedEor[0];
+				pb->pos.y = matchedEor[1];
+				pb->pos.z = matchedEor[2];
 				break;
 			case 7:
-				(cDC->transitionTo).pos.x = *psVar21++;
-				(cDC->transitionTo).pos.y = psVar21[0];
+				(cDC->transitionTo).pos.x = *matchedEor++;
+				(cDC->transitionTo).pos.y = matchedEor[0];
 				cDC->flags &= ~CAMERA_FLAG_TRACK_PATH_FACE_DRIVER;
-				if (psVar21[1] != 0)
+				if (matchedEor[1] != 0)
 				{
 					cDC->flags |= CAMERA_FLAG_TRACK_PATH_FACE_DRIVER;
 				}
 				break;
 			case 8:
 			case 14:
-				cDC->driverOffset_CamEyePos.x = psVar21[0];
-				cDC->driverOffset_CamEyePos.y = psVar21[1];
-				cDC->driverOffset_CamEyePos.z = psVar21[2];
+				cDC->driverOffset_CamEyePos.x = matchedEor[0];
+				cDC->driverOffset_CamEyePos.y = matchedEor[1];
+				cDC->driverOffset_CamEyePos.z = matchedEor[2];
 
-				cDC->driverOffset_CamLookAtPos.x = psVar21[3];
-				cDC->driverOffset_CamLookAtPos.y = psVar21[4];
-				cDC->driverOffset_CamLookAtPos.z = psVar21[5];
+				cDC->driverOffset_CamLookAtPos.x = matchedEor[3];
+				cDC->driverOffset_CamLookAtPos.y = matchedEor[4];
+				cDC->driverOffset_CamLookAtPos.z = matchedEor[5];
 
 				cDC->angleAxisLerpRatio = (s16)VehCalc_MapToRange(cDC->driverOffset_CamEyePos.x * cDC->driverOffset_CamEyePos.x +
 				                                                      cDC->driverOffset_CamEyePos.y * cDC->driverOffset_CamEyePos.y +
@@ -1547,16 +1549,16 @@ void CAM_ThTick(struct Thread *t)
 			case 9:
 			case 13:
 			{
-				s32 nodeIdx = *psVar21++;
+				s32 nodeIdx = *matchedEor++;
 				cDC->trackPathNode = GAME_TRACKER->level1->ptr_restart_points + nodeIdx;
 				cDC->trackPathProgress = 0;
-				(cDC->transitionTo).pos.x = *psVar21++;
-				(cDC->transitionTo).pos.y = *psVar21++;
-				(cDC->transitionTo).pos.z = *psVar21++;
-				(cDC->transitionTo).rot.x = *psVar21++;
-				(cDC->transitionTo).rot.y = *psVar21++;
-				(cDC->transitionTo).rot.z = *psVar21++;
-				cDC->eorModeData.trackPathSpeed = *psVar21;
+				(cDC->transitionTo).pos.x = *matchedEor++;
+				(cDC->transitionTo).pos.y = *matchedEor++;
+				(cDC->transitionTo).pos.z = *matchedEor++;
+				(cDC->transitionTo).rot.x = *matchedEor++;
+				(cDC->transitionTo).rot.y = *matchedEor++;
+				(cDC->transitionTo).rot.z = *matchedEor++;
+				cDC->eorModeData.trackPathSpeed = *matchedEor;
 				break;
 			}
 
@@ -1565,34 +1567,34 @@ void CAM_ThTick(struct Thread *t)
 			{
 				s16 val;
 				// spinSpeed
-				val = *psVar21++;
-				goto LAB_8001b928;
+				val = *matchedEor++;
+				goto storeEorTransitionPos;
 			case 11:
 			{
 				s16 dist = (s16)pb->distanceToScreen_CURR;
-				pb->pos.x = psVar21[0];
-				pb->pos.y = psVar21[1];
-				pb->pos.z = psVar21[2];
-				psVar21 += 3;
-				val = *psVar21++ - dist;
+				pb->pos.x = matchedEor[0];
+				pb->pos.y = matchedEor[1];
+				pb->pos.z = matchedEor[2];
+				matchedEor += 3;
+				val = *matchedEor++ - dist;
 			}
-			LAB_8001b928:
+			storeEorTransitionPos:
 				(cDC->transitionTo).pos.x = val;
-				(cDC->transitionTo).pos.y = psVar21[0];
-				(cDC->transitionTo).pos.z = psVar21[1];
+				(cDC->transitionTo).pos.y = matchedEor[0];
+				(cDC->transitionTo).pos.z = matchedEor[1];
 				break;
 			}
 			case 12:
-				(cDC->transitionTo).pos.x = psVar21[0];
-				(cDC->transitionTo).pos.y = psVar21[1];
-				(cDC->transitionTo).pos.z = psVar21[2];
-				(cDC->transitionTo).rot.x = psVar21[3];
-				(cDC->transitionTo).rot.y = psVar21[4];
-				(cDC->transitionTo).rot.z = psVar21[5];
-				cDC->eorModeData.pointPath.endPos.x = psVar21[6];
-				cDC->eorModeData.pointPath.endPos.y = psVar21[7];
-				cDC->eorModeData.pointPath.endPos.z = psVar21[8];
-				cDC->eorModeData.pointPath.speed = psVar21[9];
+				(cDC->transitionTo).pos.x = matchedEor[0];
+				(cDC->transitionTo).pos.y = matchedEor[1];
+				(cDC->transitionTo).pos.z = matchedEor[2];
+				(cDC->transitionTo).rot.x = matchedEor[3];
+				(cDC->transitionTo).rot.y = matchedEor[4];
+				(cDC->transitionTo).rot.z = matchedEor[5];
+				cDC->eorModeData.pointPath.endPos.x = matchedEor[6];
+				cDC->eorModeData.pointPath.endPos.y = matchedEor[7];
+				cDC->eorModeData.pointPath.endPos.z = matchedEor[8];
+				cDC->eorModeData.pointPath.speed = matchedEor[9];
 				break;
 
 			// first-person cameras take no end-of-race record data
@@ -1661,7 +1663,7 @@ SkipNewCameraEOR:
 			scratchWork->camera.pos.y = pb->pos.y;
 			scratchWork->camera.pos.z = pb->pos.z;
 			CAM_FindClosestQuadblock((struct ScratchpadStruct *)scratchWork, cDC, d, &scratchWork->camera.pos);
-			goto LAB_8001c150;
+			goto updateCameraModePrev;
 		}
 		else if (cDC->cameraMode == 0xc)
 		{
@@ -1784,7 +1786,7 @@ SkipNewCameraEOR:
 				CAM_FollowDriver_AngleAxis(cDC, d, CameraScratchWork_AsAngleAxis(scratchWork), &pb->pos, &pb->rot);
 			}
 			cDC->botFlagsPrevFrame = botDriver->botData.botFlags;
-			goto LAB_8001c150;
+			goto updateCameraModePrev;
 		}
 		else if ((cDC->cameraMode == 9) || (cDC->cameraMode == 0xd))
 		{
@@ -1836,7 +1838,7 @@ SkipNewCameraEOR:
 		CAM_FindClosestQuadblock((struct ScratchpadStruct *)scratchWork, cDC, d, &scratchWork->camera.pos);
 	}
 
-LAB_8001c150:
+updateCameraModePrev:
 	cDC->cameraModePrev = cDC->cameraMode;
 
 	if (cDC->ptrQuadBlock != 0)

@@ -21,20 +21,20 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 {
 	register struct GameTracker *gGT CTR_PSX_REGISTER("$21") = frameTracker;
 	u16 wasPausedAtFrameStart;
-	s16 sVar2;
-	u32 uVar3;
+	s16 submitMenuStatus;
+	u32 timerOrEndMode;
 	u32 frameMode;
 	struct GameTracker *modeTracker;
 	u32 modeMask;
 	u32 initialMode;
-	int iVar4;
-	DriverFunc pcVar5;
-	u32 uVar5;
+	int loopIndex;
+	DriverFunc driverStageFunc;
+	u32 isRacingOrBattleOpen;
 	u32 connectedPads;
-	struct Driver *psVar8;
-	struct Driver *psVar9;
-	int iVar11;
-	struct Thread *psVar12;
+	struct Driver *leastAttackingDriver;
+	struct Driver *secondLeastAttackingDriver;
+	int driverStageIndex;
+	struct Thread *bucketThread;
 	u8 *threadBucketBase;
 	int threadBucketOffset;
 	int stageBucketOffset;
@@ -47,9 +47,9 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 	if ((initialMode & PAUSE_ALL) == 0)
 	{
 		{
-			struct Driver *psVar9;
+			struct Driver *clockDriver;
 			struct PushBuffer *pushBuffer;
-			struct Thread *psVar12;
+			struct Thread *clockThread;
 			struct GameTracker *clockTracker;
 			register u32 clockValue CTR_PSX_REGISTER("$2");
 			s32 blurValue;
@@ -57,31 +57,31 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 			clockTracker = GAME_TRACKER;
 			wasPausedAtFrameStart = false;
 			pushBuffer = clockTracker->pushBuffer;
-			for (psVar12 = clockTracker->threadBuckets[0].thread; psVar12 != 0; psVar12 = psVar12->siblingThread)
+			for (clockThread = clockTracker->threadBuckets[0].thread; clockThread != 0; clockThread = clockThread->siblingThread)
 			{
-				psVar9 = (struct Driver *)psVar12->object;
-				if (psVar9->clockSend)
-					psVar9->clockSend--;
-				clockValue = psVar9->clockFlash;
+				clockDriver = (struct Driver *)clockThread->object;
+				if (clockDriver->clockSend)
+					clockDriver->clockSend--;
+				clockValue = clockDriver->clockFlash;
 				if (clockValue != 0)
 				{
 					blurValue = clockValue;
 					CTR_PSX_KEEP_VALUE_RELAXED(blurValue);
 					DISPLAY_Blur_Main(pushBuffer, -blurValue);
-					psVar9->clockFlash--;
+					clockDriver->clockFlash--;
 					goto clockNext;
 				}
-				else if (psVar9->clockReceive != 0)
+				else if (clockDriver->clockReceive != 0)
 				{
-					if ((psVar9->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
-						psVar9->clockReceive = 0;
-					blurValue = psVar9->clockReceive;
+					if ((clockDriver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
+						clockDriver->clockReceive = 0;
+					blurValue = clockDriver->clockReceive;
 					blurBuffer = pushBuffer;
 					goto drawClock;
 				}
 				else
 				{
-					clockValue = psVar9->clockSend;
+					clockValue = clockDriver->clockSend;
 					blurValue = clockValue;
 					if (clockValue != 0)
 					{
@@ -107,12 +107,12 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 		GAME_TRACKER->unk1cc4[4] = 0;
 
 		{
-			int iVar4;
-			iVar4 = Timer_GetTime_Elapsed(gGT->clockFrameStart, &gGT->clockFrameStart);
-			iVar4 = (iVar4 << 5) / 100;
+			int elapsedMs;
+			elapsedMs = Timer_GetTime_Elapsed(gGT->clockFrameStart, &gGT->clockFrameStart);
+			elapsedMs = (elapsedMs << 5) / 100;
 
-			gGT->elapsedTimeMS = iVar4;
-			if (iVar4 < 0)
+			gGT->elapsedTimeMS = elapsedMs;
+			if (elapsedMs < 0)
 			{
 				gGT->elapsedTimeMS = 0x20;
 			}
@@ -149,10 +149,10 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 						}
 						else
 						{
-							uVar3 = GAME_TRACKER->timer;
-							if (uVar3 == (uVar3 / 6) * 6)
+							timerOrEndMode = GAME_TRACKER->timer;
+							if (timerOrEndMode == (timerOrEndMode / 6) * 6)
 							{
-								if (uVar3 == (uVar3 / 0xc) * 0xc)
+								if (timerOrEndMode == (timerOrEndMode / 0xc) * 0xc)
 								{
 									OtherFX_Play_LowLevel(0x40, '\0', 0x8c9080);
 								}
@@ -179,39 +179,39 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 
 		{
 			struct GameTracker *tallyTracker = GAME_TRACKER;
-			struct Thread *psVar12;
-			psVar8 = 0;
-			psVar12 = tallyTracker->threadBuckets[0].thread;
-			psVar9 = psVar8;
-			if (psVar12 != 0)
+			struct Thread *tallyThread;
+			leastAttackingDriver = 0;
+			tallyThread = tallyTracker->threadBuckets[0].thread;
+			secondLeastAttackingDriver = leastAttackingDriver;
+			if (tallyThread != 0)
 			{
-				for (; psVar12 != 0; psVar12 = psVar12->siblingThread)
+				for (; tallyThread != 0; tallyThread = tallyThread->siblingThread)
 				{
-					struct Driver *currentDriver = psVar12->object;
+					struct Driver *currentDriver = tallyThread->object;
 
 					if (currentDriver->driverID == 0)
 					{
-						psVar8 = currentDriver;
+						leastAttackingDriver = currentDriver;
 						continue;
 					}
 
 					if (currentDriver->driverID == 1)
 					{
-						psVar9 = currentDriver;
+						secondLeastAttackingDriver = currentDriver;
 					}
 
 #if defined(CTR_NATIVE)
 					// NOTE(aalhendi): Retail may read PSX low memory before driver 0 appears.
-					if (psVar8 == NULL)
+					if (leastAttackingDriver == NULL)
 					{
 						continue;
 					}
 #endif
 
-					if (currentDriver->numTimesAttacking < psVar8->numTimesAttacking)
+					if (currentDriver->numTimesAttacking < leastAttackingDriver->numTimesAttacking)
 					{
-						psVar9 = psVar8;
-						psVar8 = currentDriver;
+						secondLeastAttackingDriver = leastAttackingDriver;
+						leastAttackingDriver = currentDriver;
 					}
 				}
 			}
@@ -219,30 +219,31 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 
 		{
 			int attackDifference;
-			if (((psVar8 != 0) && (psVar9 != 0)) &&
-			    (attackDifference = (u32)psVar9->numTimesAttacking - (u32)psVar8->numTimesAttacking, psVar8->quip2 < attackDifference))
+			if (((leastAttackingDriver != 0) && (secondLeastAttackingDriver != 0)) &&
+			    (attackDifference = (u32)secondLeastAttackingDriver->numTimesAttacking - (u32)leastAttackingDriver->numTimesAttacking,
+			     leastAttackingDriver->quip2 < attackDifference))
 			{
-				psVar8->quip2 = (s16)attackDifference;
+				leastAttackingDriver->quip2 = (s16)attackDifference;
 			}
 		}
 
-		iVar4 = 0;
+		loopIndex = 0;
 		threadBucketBase = (u8 *)gGT;
-		stageBucketOffset = iVar4;
+		stageBucketOffset = loopIndex;
 		threadBucketOffset = offsetof(struct GameTracker, threadBuckets);
-		for (; iVar4 < PAUSE; threadBucketBase += sizeof(struct ThreadBucket), stageBucketOffset += sizeof(struct ThreadBucket), iVar4++,
-		                      threadBucketOffset += sizeof(struct ThreadBucket))
+		for (; loopIndex < PAUSE; threadBucketBase += sizeof(struct ThreadBucket), stageBucketOffset += sizeof(struct ThreadBucket), loopIndex++,
+		                          threadBucketOffset += sizeof(struct ThreadBucket))
 		{
 			struct GameTracker *bucketGlobal = GAME_TRACKER;
 			struct ThreadBucket *currentBucket;
 			currentBucket = (struct ThreadBucket *)((u8 *)gGT + threadBucketOffset);
 			if ((((bucketGlobal->gameMode1 & DEBUG_MENU) == 0) || ((currentBucket->boolCantPause & 1) != 0)) && currentBucket->thread != 0)
 			{
-				if (iVar4 == 0)
+				if (loopIndex == 0)
 				{
-					for (psVar12 = bucketGlobal->threadBuckets[0].thread; psVar12 != 0; psVar12 = psVar12->siblingThread)
+					for (bucketThread = bucketGlobal->threadBuckets[0].thread; bucketThread != 0; bucketThread = bucketThread->siblingThread)
 					{
-						VehPickupItem_ShootOnCirclePress((struct Driver *)psVar12->object);
+						VehPickupItem_ShootOnCirclePress((struct Driver *)bucketThread->object);
 					}
 
 					// run all driver funcPtrs,
@@ -250,31 +251,31 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 					// at the same time, that's why the stages exist
 					{
 						int driverStageOffset;
-						iVar11 = 0;
+						driverStageIndex = 0;
 						driverStageOffset = stageBucketOffset;
-						for (; iVar11 < DRIVER_FUNC_COUNT; iVar11++)
+						for (; driverStageIndex < DRIVER_FUNC_COUNT; driverStageIndex++)
 						{
 							struct ThreadBucket *stageBucket;
 							// NOTE(aalhendi): 32-bit address sums preserve retail operand order;
 							// the loads still address the actual bucket and Driver fields.
 							stageBucket = (struct ThreadBucket *)((u32)GAME_TRACKER + (u32)driverStageOffset + offsetof(struct GameTracker, threadBuckets));
-							psVar12 = stageBucket->thread;
-							if (psVar12 != 0)
+							bucketThread = stageBucket->thread;
+							if (bucketThread != 0)
 							{
-								int driverFuncOffset = iVar11 * sizeof(DriverFunc);
+								int driverFuncOffset = driverStageIndex * sizeof(DriverFunc);
 								do
 								{
-									if (psVar12->funcThTick == 0)
+									if (bucketThread->funcThTick == 0)
 									{
-										struct Driver *stageDriver = (struct Driver *)psVar12->object;
+										struct Driver *stageDriver = (struct Driver *)bucketThread->object;
 										u8 *stageFuncAddress;
 										stageFuncAddress = (u8 *)((u32)stageDriver + (u32)driverFuncOffset);
-										pcVar5 = *(DriverFunc *)(stageFuncAddress + offsetof(struct Driver, funcPtrs));
-										if (pcVar5 != 0)
-											pcVar5(psVar12, stageDriver);
+										driverStageFunc = *(DriverFunc *)(stageFuncAddress + offsetof(struct Driver, funcPtrs));
+										if (driverStageFunc != 0)
+											driverStageFunc(bucketThread, stageDriver);
 									}
-									psVar12 = psVar12->siblingThread;
-								} while (psVar12 != 0);
+									bucketThread = bucketThread->siblingThread;
+								} while (bucketThread != 0);
 							}
 						}
 					}
@@ -301,8 +302,8 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 		}
 	}
 
-	uVar5 = LOAD_IsOpen_RacingOrBattle();
-	if (uVar5 != 0)
+	isRacingOrBattleOpen = LOAD_IsOpen_RacingOrBattle();
+	if (isRacingOrBattleOpen != 0)
 	{
 		if ((GAME_TRACKER->gameMode1 & PAUSE_ALL) == 0)
 		{
@@ -350,30 +351,30 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 		}
 		else
 		{
-			uVar3 = GAME_TRACKER->gameModeEnd;
-			if ((uVar3 & AKU_SONG) == 0)
+			timerOrEndMode = GAME_TRACKER->gameModeEnd;
+			if ((timerOrEndMode & AKU_SONG) == 0)
 			{
-				if ((uVar3 & CRYSTAL_CHALLENGE) != 0)
+				if ((timerOrEndMode & CRYSTAL_CHALLENGE) != 0)
 				{
 					if (GAME_TRACKER->unk_timerCooldown_similarTo_1d36 == 0)
 					{
-						u32 endPause = uVar3 & PAUSE_2;
+						u32 endPause = timerOrEndMode & PAUSE_2;
 						if (endPause == 0)
 						{
 							return;
 						}
 
-						sVar2 = SubmitName_DrawMenu(0x140);
+						submitMenuStatus = SubmitName_DrawMenu(0x140);
 
 						// if not done yet
-						if (sVar2 == 0)
+						if (submitMenuStatus == 0)
 						{
 							return;
 						}
 
 
 						// if SAVE
-						if (sVar2 == 1)
+						if (submitMenuStatus == 1)
 						{
 							boolSaveCupProgress = 0;
 
@@ -458,7 +459,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 								{
 									struct GamepadBuffer *pausePad;
 									int padPlayers;
-									iVar4 = 0;
+									loopIndex = 0;
 									if (gGT->numPlyrCurrGame != 0)
 									{
 										pausePad = &gGamepads->gamepad[0];
@@ -480,9 +481,9 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 
 											padPlayers = gGT->numPlyrCurrGame;
 											CTR_PSX_KEEP_VALUE_RELAXED(padPlayers);
-											iVar4++;
+											loopIndex++;
 											pausePad++;
-										} while (iVar4 < padPlayers);
+										} while (loopIndex < padPlayers);
 									}
 								}
 							}

@@ -176,20 +176,20 @@ s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".sbss.framesDrivingSameDir
 
 void UI_RenderFrame_Racing()
 {
-	s8 bVar3;
+	s8 anyDriverRollingItem;
 	int partTimeVariable1;
-	char *pbVar6;
+	char *spawnOrderSlot;
 	int i;
 	struct PushBuffer *pb;
 	u32 partTimeVariable5;
 	u32 *primMemCurr;
 	POLY_G4 *TurboCounterBar;
-	s16 sVar17;
+	s16 rankColorIdx;
 	struct Driver *playerStruct;
 	struct UiElement2D *hudStructPtr;
 	struct UiElement2D *hud;
 	struct UIMap *levPtrMap;
-	int cVar22;
+	int anyDriverWrongWay;
 	struct Thread *playerThread;
 	struct DB *backBuffer;
 	// NOTE(aalhendi): turboThread crosses zero calls in flow.c, so GCC 2.8.1's
@@ -220,10 +220,10 @@ void UI_RenderFrame_Racing()
 		{
 			rankIconsTransitionTimer[j] = 0;
 
-			pbVar6 = &kartSpawnOrderArray[j];
+			spawnOrderSlot = &kartSpawnOrderArray[j];
 
-			rankIconsDesired[j] = (u16)*pbVar6;
-			rankIconsCurr[j] = (u16)*pbVar6;
+			rankIconsDesired[j] = (u16)*spawnOrderSlot;
+			rankIconsCurr[j] = (u16)*spawnOrderSlot;
 		}
 	}
 
@@ -279,7 +279,7 @@ void UI_RenderFrame_Racing()
 	CTR_PSX_OBSERVE_VALUE(unusedZero);
 	CTR_PSX_OBSERVE_VALUE(unusedZero);
 
-	cVar22 = 0;
+	anyDriverWrongWay = 0;
 	if (playerThread != 0)
 	{
 		SVec2 wumpaModelPos;
@@ -316,7 +316,7 @@ void UI_RenderFrame_Racing()
 					// The text will not show if the last u8 is more than 0x00 and less than 0x7F.
 					// This is what makes the text flicker, rather than drawing solid
 
-					cVar22 = 1;
+					anyDriverWrongWay = 1;
 				}
 			}
 
@@ -596,7 +596,7 @@ void UI_RenderFrame_Racing()
 				                                                                        // Not Arcade Mode (must be VS or Battle)
 				                                                                        ((partTimeVariable5 & ARCADE_MODE) == 0))))
 				{
-					sVar17 = 0;
+					rankColorIdx = 0;
 					UI_DrawPosSuffix(hud[UI_HUD_SLOT_RANK].x, hud[UI_HUD_SLOT_RANK].y, playerStruct, 0);
 				}
 				else
@@ -604,11 +604,11 @@ void UI_RenderFrame_Racing()
 					// if numPlyrCurrGame is less than 3
 					if (GAME_TRACKER->numPlyrCurrGame < 3)
 					{
-						goto LAB_80053af4;
+						goto afterRankDraw;
 					}
 
-					sVar17 = ((GAME_TRACKER->timer & 1) == 0) << 2;
-					UI_DrawPosSuffix(hud[UI_HUD_SLOT_RANK].x, hud[UI_HUD_SLOT_RANK].y, playerStruct, (u16)sVar17);
+					rankColorIdx = ((GAME_TRACKER->timer & 1) == 0) << 2;
+					UI_DrawPosSuffix(hud[UI_HUD_SLOT_RANK].x, hud[UI_HUD_SLOT_RANK].y, playerStruct, (u16)rankColorIdx);
 				}
 
 				if (GAME_TRACKER->numPlyrCurrGame > 2)
@@ -623,8 +623,8 @@ void UI_RenderFrame_Racing()
 					    &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 
 					    // color data
-					    ColorCode_Load(&g_ptrColor[sVar17][0]), ColorCode_Load(&g_ptrColor[sVar17][1]), ColorCode_Load(&g_ptrColor[sVar17][2]),
-					    ColorCode_Load(&g_ptrColor[sVar17][3]),
+					    ColorCode_Load(&g_ptrColor[rankColorIdx][0]), ColorCode_Load(&g_ptrColor[rankColorIdx][1]),
+					    ColorCode_Load(&g_ptrColor[rankColorIdx][2]), ColorCode_Load(&g_ptrColor[rankColorIdx][3]),
 
 					    0, FP(1.0));
 				}
@@ -655,7 +655,7 @@ void UI_RenderFrame_Racing()
 
 				    0, FP(1.0));
 			}
-		LAB_80053af4:
+		afterRankDraw:
 
 			// draw lock-on target for driver, if
 			// a missile or warpball is chasing them
@@ -692,10 +692,10 @@ void UI_RenderFrame_Racing()
 		} while (playerThread != 0);
 	}
 
-	if (WrongWayDirection_bool != cVar22)
+	if (WrongWayDirection_bool != anyDriverWrongWay)
 	{
 		framesDrivingSameDirection = 0;
-		WrongWayDirection_bool = cVar22;
+		WrongWayDirection_bool = anyDriverWrongWay;
 	}
 
 	framesDrivingSameDirection++;
@@ -863,11 +863,11 @@ void UI_RenderFrame_Racing()
 	if (((GAME_TRACKER->numPlyrCurrGame == 1) && (levPtrMap != 0) && ((HudAndDebugFlags & 8) == 0)) ||
 	    ((GAME_TRACKER->numPlyrCurrGame == 3) && (levPtrMap != 0)))
 	{
-		s16 local_30;
-		local_30 = 0;
+		s16 driverIconCounter;
+		driverIconCounter = 0;
 
-		UI_Map_DrawDrivers(levPtrMap, GAME_TRACKER->threadBuckets[PLAYER].thread, &local_30);
-		UI_Map_DrawDrivers(levPtrMap, GAME_TRACKER->threadBuckets[ROBOT].thread, &local_30);
+		UI_Map_DrawDrivers(levPtrMap, GAME_TRACKER->threadBuckets[PLAYER].thread, &driverIconCounter);
+		UI_Map_DrawDrivers(levPtrMap, GAME_TRACKER->threadBuckets[ROBOT].thread, &driverIconCounter);
 
 		UI_Map_DrawGhosts(levPtrMap, GAME_TRACKER->threadBuckets[GHOST].thread);
 
@@ -915,7 +915,7 @@ void UI_RenderFrame_Racing()
 		}
 	}
 
-	bVar3 = false;
+	anyDriverRollingItem = false;
 
 	for (i = 0; i < (int)GAME_TRACKER->numPlyrCurrGame; i++)
 	{
@@ -973,7 +973,7 @@ void UI_RenderFrame_Racing()
 		// if item roll is not done
 		if (d->itemRollTimer != 0)
 		{
-			bVar3 = true;
+			anyDriverRollingItem = true;
 		}
 	}
 	if ((
@@ -981,7 +981,7 @@ void UI_RenderFrame_Racing()
 	        ((GAME_TRACKER->gameMode1 & PAUSE_ALL) == 0) &&
 
 	        // item roll is done
-	        (!bVar3)) &&
+	        (!anyDriverRollingItem)) &&
 
 	    // If you're drawing Weapon Roulette (randomizing)
 	    ((GAME_TRACKER->gameMode1 & ROLLING_ITEM) != 0))
@@ -1141,16 +1141,16 @@ void UI_RenderFrame_CrystChall(void)
 		// a published crystal HUD model.
 		if (hiddenCrystal == NULL)
 		{
-			goto LAB_800545e8;
+			goto afterCrystalDraw;
 		}
 #endif
 
 		// make invisible
 		hiddenCrystal->flags |= HIDE_MODEL;
-		goto LAB_800545e8;
+		goto afterCrystalDraw;
 	}
 
-LAB_800545e8:
+afterCrystalDraw:
 
 	// quit if game is paused, or item is
 	// rolling, or not drawing roulette
