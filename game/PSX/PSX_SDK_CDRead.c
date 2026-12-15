@@ -19,7 +19,6 @@ int CdRead(int sectors, u32 *buf, int mode)
 
 				CdSyncCallback(CD_readState.savedSyncCb);
 				timeoutSt = &CD_readState;
-				CTR_PSX_KEEP_VALUE(timeoutSt);
 				timeoutSt->active = 0;
 				break;
 			}
@@ -31,7 +30,6 @@ int CdRead(int sectors, u32 *buf, int mode)
 		// switch and keep the default branch's base/constant in $v1/$v0.
 		struct PsxCdReadState *modeSt CTR_PSX_GLOBAL_REGISTER_HINT("$4") = &CD_readState;
 
-		CTR_PSX_KEEP_VALUE(modeSt);
 		modeSt->mode = mode;
 		switch (modeSt->mode & 0x30)
 		{
@@ -56,7 +54,6 @@ int CdRead(int sectors, u32 *buf, int mode)
 	// NOTE(aalhendi): Keep CD_readState's base in $s0, place NULL in $a0
 	// during the mode load delay slot, and keep sectors stored after buf.
 	st = &CD_readState;
-	CTR_PSX_KEEP_VALUE(st);
 	{
 		s32 nextMode = st->mode | 0x20;
 		register CdlCB nullCb CTR_PSX_REGISTER("$4") = NULL;
@@ -80,7 +77,6 @@ int CdRead(int sectors, u32 *buf, int mode)
 		register u32 cmd CTR_PSX_REGISTER("$4") = 9;
 		register u8 *nullParam CTR_PSX_REGISTER("$5") = NULL;
 
-		CTR_PSX_ORDER_VALUES(nullParam, cmd);
 		CTR_PSX_FORGET_VALUE(nullParam);
 		CdControlB(9, nullParam, NULL);
 	}

@@ -13,9 +13,8 @@ static inline void psxCdCopyResultA3(const u8 *src, u8 *dst)
 		s32 i = 7;
 		// NOTE(aalhendi): Pin the -1 countdown sentinel in $a3 so GCC keeps it
 		// inside the copy loop instead of hoisting it into a saved register.
-		register s32 end CTR_PSX_REGISTER("$7") = -1;
+		s32 end = -1;
 
-		CTR_PSX_KEEP_VALUE(end);
 		do
 		{
 			*dst++ = *src++;
@@ -29,9 +28,8 @@ static inline void psxCdCopyResultA1(const u8 *src, u8 *dst)
 	{
 		s32 i = 7;
 		// NOTE(aalhendi): Pin the -1 countdown sentinel in $a1 matching CD_cw.
-		register s32 end CTR_PSX_REGISTER("$5") = -1;
+		s32 end = -1;
 
-		CTR_PSX_KEEP_VALUE(end);
 		do
 		{
 			*dst++ = *src++;
@@ -110,7 +108,7 @@ s32 CD_sync(s32 mode, u8 *result)
 	// NOTE(aalhendi): Hoist the string tables, controller-state pointers, and
 	// CdlComplete constant into retail's saved registers before the wait loop.
 	const char *const *comStr;
-	register const char *const *intStr CTR_PSX_REGISTER("$20");
+	const char *const *intStr;
 	register volatile u8 *st CTR_PSX_REGISTER("$18");
 	register volatile u8 *st1 CTR_PSX_REGISTER("$21");
 	register u32 cdlComplete CTR_PSX_REGISTER("$19");
@@ -125,11 +123,9 @@ s32 CD_sync(s32 mode, u8 *result)
 		CTR_PSX_KEEP_VALUE(intStr);
 		st = CD_controllerState;
 		CTR_PSX_ORDER_VALUES(intStr, st);
-		CTR_PSX_KEEP_VALUE(st);
 		st1 = st + 1;
 		CTR_PSX_KEEP_VALUE(st1);
 		cdlComplete = 2;
-		CTR_PSX_ORDER_VALUES(st1, cdlComplete);
 		CTR_PSX_KEEP_VALUE(cdlComplete);
 		psxCdAlarmVSync = deadline + 960;
 		psxCdAlarmCount = 0;
@@ -137,7 +133,6 @@ s32 CD_sync(s32 mode, u8 *result)
 	}
 	// NOTE(aalhendi): Prevent CSE from hoisting &psxCdAlarmCount across the
 	// alarm initialization into the poll loop.
-	CTR_PSX_MEMORY_BARRIER();
 	do
 	{
 		// NOTE(aalhendi): Keep mode ($s6) and result ($s7) ahead of comStr ($s8)
@@ -193,8 +188,8 @@ int CD_ReadyController(int mode, u8 *result)
 	// NOTE(aalhendi): Hoist the string tables and controller-state pointers
 	// into retail's saved registers before the wait loop.
 	const char *const *comStr;
-	register const char *const *intStr CTR_PSX_REGISTER("$21");
-	register volatile u8 *st CTR_PSX_REGISTER("$18");
+	const char *const *intStr;
+	volatile u8 *st;
 	register volatile u8 *st1 CTR_PSX_REGISTER("$22");
 	register volatile u8 *st2 CTR_PSX_REGISTER("$20");
 
@@ -212,19 +207,16 @@ int CD_ReadyController(int mode, u8 *result)
 		st1 = st + 1;
 		CTR_PSX_KEEP_VALUE(st1);
 		st2 = st + 2;
-		CTR_PSX_ORDER_VALUES(st1, st2);
 		CTR_PSX_KEEP_VALUE(st2);
 		psxCdAlarmVSync = deadline + 960;
 		psxCdAlarmCount = 0;
 		psxCdAlarmTag = "CD_ready";
 	}
 	// NOTE(aalhendi): Prevent CSE from hoisting &psxCdAlarmCount into the loop.
-	CTR_PSX_MEMORY_BARRIER();
 	do
 	{
 		// NOTE(aalhendi): Keep result ($s3) and mode ($s7) ahead of comStr ($s8)
 		// in GCC's register-priority order so all nine saved registers match.
-		CTR_PSX_KEEP_VALUE(result);
 		CTR_PSX_KEEP_VALUE(result);
 		CTR_PSX_KEEP_VALUE(result);
 		CTR_PSX_KEEP_VALUE(mode);
@@ -238,7 +230,6 @@ int CD_ReadyController(int mode, u8 *result)
 			register u8 bank CTR_PSX_REGISTER("$17");
 			s32 ev;
 
-			CTR_PSX_KEEP_VALUE(raw);
 			bank = raw & 3u;
 			while ((ev = psxCdBiosIntr()) != 0)
 			{
@@ -270,15 +261,12 @@ int CD_ReadyController(int mode, u8 *result)
 					// delay slot matching retail libcd.
 					register const u8 *src CTR_PSX_REGISTER("$4") = psxCdDataEndResult;
 
-					CTR_PSX_KEEP_VALUE(src);
 					if (result != NULL)
 					{
 						register u8 *dst CTR_PSX_REGISTER("$5") = result;
 						s32 i = 7;
-						register s32 end CTR_PSX_REGISTER("$7") = -1;
+						s32 end = -1;
 
-						CTR_PSX_KEEP_VALUE(dst);
-						CTR_PSX_KEEP_VALUE(end);
 						do
 						{
 							*dst++ = *src++;
@@ -327,7 +315,7 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 	{
 		// NOTE(aalhendi): Keep both zero arguments materialized separately so
 		// move $a0, $zero fills the guard branch and move $a1, $zero fills jal.
-		register s32 mode0 CTR_PSX_REGISTER("$4") = 0;
+		s32 mode0 = 0;
 		register u8 *nullRes CTR_PSX_REGISTER("$5");
 
 		CTR_PSX_KEEP_VALUE(mode0);
@@ -337,7 +325,6 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 	}
 	// NOTE(aalhendi): Keep param ($s0) ahead of com ($s1) in GCC's register
 	// priority order matching retail's prologue save order.
-	CTR_PSX_KEEP_VALUE(param);
 	CTR_PSX_KEEP_VALUE(param);
 	{
 		// NOTE(aalhendi): Keep the zero-extended command byte in $v1 across the
@@ -363,11 +350,10 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 			// clearsReady ($v1), and paramBase ($v0) so the parameter-count
 			// lookup derives paramBase via clearsReady + 256 matching retail.
 			register volatile u8 *st CTR_PSX_REGISTER("$5") = CD_controllerState;
-			register u32 off CTR_PSX_REGISTER("$4") = cval << 2;
+			u32 off = cval << 2;
 			register s32 *clearsReady CTR_PSX_REGISTER("$3");
 			register s32 *paramCount CTR_PSX_REGISTER("$3");
 
-			CTR_PSX_KEEP_VALUE(st);
 			st[0] = 0;
 			{
 				s32 clr = psxCdCmdInfo[1][cval];
@@ -383,17 +369,15 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 			{
 				register s32 *paramBase CTR_PSX_REGISTER("$2") = clearsReady + 64;
 
-				CTR_PSX_KEEP_VALUE(paramBase);
 				paramCount = (s32 *)(off + (unsigned long)paramBase);
 			}
-			CTR_PSX_KEEP_VALUE(paramCount);
 			{
 				s32 nParams = *paramCount;
-				register s32 i CTR_PSX_REGISTER("$4") = 0;
+				s32 i = 0;
 
 				if (nParams > 0)
 				{
-					register s32 *pCnt CTR_PSX_REGISTER("$5") = paramCount;
+					s32 *pCnt = paramCount;
 
 					do
 					{
@@ -421,17 +405,14 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 			// NOTE(aalhendi): Hoist the string tables and state pointers into
 			// retail's saved registers for the synchronous command wait loop.
 			register const char *const *comStr CTR_PSX_REGISTER("$21") = psxCdComStr;
-			register const char *const *intStr CTR_PSX_REGISTER("$19") = psxCdIntStr;
+			const char *const *intStr = psxCdIntStr;
 			volatile u8 *st = CD_controllerState;
-			register volatile u8 *st1 CTR_PSX_REGISTER("$20");
+			volatile u8 *st1;
 
 			CTR_PSX_KEEP_VALUE(comStr);
 			CTR_PSX_KEEP_VALUE(intStr);
-			CTR_PSX_ORDER_VALUES(intStr, st);
 			CTR_PSX_KEEP_VALUE(st);
 			st1 = st + 1;
-			CTR_PSX_KEEP_VALUE(st1);
-			CTR_PSX_MEMORY_BARRIER();
 			do
 			{
 				PSX_CD_CHECK_ALARM(comStr, intStr, st);
@@ -443,7 +424,6 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 					register u8 bank CTR_PSX_REGISTER("$17");
 					s32 ev;
 
-					CTR_PSX_KEEP_VALUE(raw);
 					bank = raw & 3u;
 					while ((ev = psxCdBiosIntr()) != 0)
 					{

@@ -109,12 +109,10 @@ s32 psxCdBiosIntr(void)
 			// NOTE(aalhendi): Materialize the ready-state byte in $v1 before
 			// addressing CD_controllerState so the store uses base+1 matching
 			// retail libcd.
-			register u8 val CTR_PSX_REGISTER("$3") = (err != 0) ? 5 : 1;
+			u8 val = (err != 0) ? 5 : 1;
 			volatile u8 *st;
 
-			CTR_PSX_KEEP_VALUE(val);
 			st = CD_controllerState;
-			CTR_PSX_KEEP_VALUE(st);
 			st[1] = val;
 		}
 		psxCdIntrCopyResult(psxCdReadyResult, res);
@@ -128,10 +126,7 @@ s32 psxCdBiosIntr(void)
 		register u8 *dst CTR_PSX_REGISTER("$4") = psxCdDataEndResult;
 		volatile u8 *st;
 
-		CTR_PSX_KEEP_VALUE(dst);
 		st = CD_controllerState;
-		CTR_PSX_ORDER_VALUES(dst, st);
-		CTR_PSX_KEEP_VALUE(st);
 		st[1] = st[2] = 4;
 		psxCdIntrCopyResult(dst, res);
 	}

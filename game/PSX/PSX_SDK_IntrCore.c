@@ -68,11 +68,9 @@ void trapIntr(void)
 		// NOTE(aalhendi): Load I_STAT and env->mask ahead of setting inTrap,
 		// then read I_MASK non-volatilely so GCC omits redundant 16-bit masks.
 		register u16 *stat CTR_PSX_REGISTER("$4") = (u16 *)(void *)psxIntrStatReg;
-		register u32 m CTR_PSX_REGISTER("$3") = env->mask;
+		u32 m = env->mask;
 		u32 p;
 
-		CTR_PSX_KEEP_VALUE(stat);
-		CTR_PSX_KEEP_VALUE(m);
 		env->inTrap = 1;
 		CTR_PSX_MEMORY_BARRIER();
 		{
@@ -80,7 +78,6 @@ void trapIntr(void)
 			u32 sv = *stat;
 			u32 kv = *imask;
 
-			CTR_PSX_ORDER_VALUES(kv, sv);
 			p = kv & (m & sv);
 		}
 		pending = (u16)p;
@@ -89,10 +86,9 @@ void trapIntr(void)
 			// NOTE(aalhendi): Pin the shift base 1 in $s3 and callback table
 			// base in $s4 across the nested dispatch loop matching retail.
 			register s32 bit1 CTR_PSX_REGISTER("$19") = 1;
-			register void (**cbBase)(void) CTR_PSX_REGISTER("$20") = env->callbacks;
+			void (**cbBase)(void) = env->callbacks;
 
 			CTR_PSX_KEEP_VALUE(bit1);
-			CTR_PSX_KEEP_VALUE(cbBase);
 			do
 			{
 				s32 i = 0;
@@ -116,7 +112,6 @@ void trapIntr(void)
 						cb++;
 						// NOTE(aalhendi): Keep cb increment ahead of pending >>= 1
 						// so GCC places addiu s1,s1,1 in the bnez delay slot.
-						CTR_PSX_OBSERVE_VALUE(cb);
 						pending >>= 1;
 					}
 				}
@@ -124,17 +119,15 @@ void trapIntr(void)
 					// NOTE(aalhendi): Pin and order the I_STAT, env->mask, and
 					// I_MASK reloads so GCC emits the exact retail poll sequence.
 					register u16 *stat2 CTR_PSX_REGISTER("$4") = (u16 *)(void *)psxIntrStatReg;
-					register u32 m2 CTR_PSX_REGISTER("$3") = psxIntrEnv.mask;
+					u32 m2 = psxIntrEnv.mask;
 					register u16 *imask2 CTR_PSX_REGISTER("$2") = (u16 *)(void *)psxIntrMaskReg;
 					u32 sv2;
 					u32 kv2;
 
 					CTR_PSX_KEEP_VALUE(stat2);
 					CTR_PSX_KEEP_VALUE(m2);
-					CTR_PSX_ORDER_VALUES(imask2, m2);
 					sv2 = *stat2;
 					kv2 = *imask2;
-					CTR_PSX_ORDER_VALUES(kv2, sv2);
 					p = kv2 & (m2 & sv2);
 					pending = (u16)p;
 				}
@@ -186,7 +179,6 @@ struct PsxIntrEnv *stopIntr(void)
 		psxIntrEnv.savedMask = *imask;
 		savedDpcr = *dpcr;
 		stat = psxIntrStatReg;
-		CTR_PSX_ORDER_VALUES(stat, savedDpcr);
 		psxIntrEnv.savedDpcr = savedDpcr;
 		*imask = 0;
 		*stat = *imask;

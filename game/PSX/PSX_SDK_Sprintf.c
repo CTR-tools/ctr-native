@@ -40,7 +40,6 @@ static inline u32 psxFmtBit(u32 flags, u32 shift)
 	// single shifted-mask andi.
 	register u32 sh CTR_PSX_REGISTER("$2") = flags >> shift;
 
-	CTR_PSX_KEEP_VALUE(sh);
 	return sh & 1u;
 }
 
@@ -52,8 +51,8 @@ int sprintf(char *buf, const char *fmt, ...)
 	s32 outLen;
 	// NOTE(aalhendi): Pin the current format character in $a1 and the work
 	// buffer cursor in $s1 across the format loop matching retail libapi.
-	register s32 ch CTR_PSX_REGISTER("$5");
-	register s8 *p CTR_PSX_REGISTER("$17");
+	s32 ch;
+	s8 *p;
 	s32 len;
 
 	PSX_VA_START(ap, fmt);
@@ -66,12 +65,11 @@ int sprintf(char *buf, const char *fmt, ...)
 		register s32 chMinus CTR_PSX_REGISTER("$23") = '-';
 		register s32 chPlus CTR_PSX_REGISTER("$22") = '+';
 		register s32 chSpace CTR_PSX_REGISTER("$21") = ' ';
-		register s32 chZero CTR_PSX_REGISTER("$19") = '0';
+		s32 chZero = '0';
 
 		CTR_PSX_KEEP_VALUE(chMinus);
 		CTR_PSX_KEEP_VALUE(chPlus);
 		CTR_PSX_KEEP_VALUE(chSpace);
-		CTR_PSX_KEEP_VALUE(chZero);
 		do
 		{
 			if (ch != '%')
@@ -85,10 +83,9 @@ int sprintf(char *buf, const char *fmt, ...)
 				register const u32 *def CTR_PSX_REGISTER("$5") = psxFmtDefault;
 				register u32 w0 CTR_PSX_REGISTER("$2") = def[0];
 				register u32 w1 CTR_PSX_REGISTER("$3") = def[1];
-				register u32 w2 CTR_PSX_REGISTER("$4") = def[2];
+				u32 w2 = def[2];
 
 				CTR_PSX_ORDER_VALUES(w0, w1);
-				CTR_PSX_ORDER_VALUES(w1, w2);
 				specU.w[0] = w0;
 				specU.w[1] = w1;
 				specU.w[2] = w2;
@@ -97,10 +94,9 @@ int sprintf(char *buf, const char *fmt, ...)
 			{
 				// NOTE(aalhendi): Hoist '#' into $v1 across the flag-scan loop
 				// matching retail libapi.
-				register s32 chHash CTR_PSX_REGISTER("$3") = '#';
+				s32 chHash = '#';
 				const s8 *f;
 
-				CTR_PSX_KEEP_VALUE(chHash);
 				for (;;)
 				{
 					f = (const s8 *)fmt;
@@ -169,7 +165,6 @@ int sprintf(char *buf, const char *fmt, ...)
 					// NOTE(aalhendi): Compute f + 2 ahead of storing prec so
 					// addiu precedes sw $v1, 536($sp) matching retail.
 					f2 = f + 2;
-					CTR_PSX_KEEP_VALUE(f2);
 					specU.s.prec = pr;
 					fmt = (const char *)f2;
 					ch = f[2];
@@ -200,7 +195,7 @@ int sprintf(char *buf, const char *fmt, ...)
 		{
 			// NOTE(aalhendi): Pin the integer conversion value in $a0
 			// across %d/%i/%u/%o/%x/%X matching retail libapi.
-			register u32 uval CTR_PSX_REGISTER("$4");
+			u32 uval;
 
 			switch (ch)
 			{
@@ -283,8 +278,8 @@ int sprintf(char *buf, const char *fmt, ...)
 				{
 					// NOTE(aalhendi): Pin quotient ($v1) and digit ($v0) so
 					// sb fills the loop-back delay slot matching retail.
-					register u32 q CTR_PSX_REGISTER("$3") = uval / 10u;
-					register u32 rem CTR_PSX_REGISTER("$2");
+					u32 q = uval / 10u;
+					u32 rem;
 
 					--p;
 					len++;
@@ -354,7 +349,7 @@ int sprintf(char *buf, const char *fmt, ...)
 				// NOTE(aalhendi): Pin the hex digit table in $a3, width in
 				// $a2, and the alt-prefix adjusted precision in $v0 ($2)
 				// matching retail libapi.
-				register const char *digits CTR_PSX_REGISTER("$7") = "0123456789ABCDEF";
+				const char *digits = "0123456789ABCDEF";
 				u32 flags;
 
 				goto format_hex;
@@ -412,7 +407,7 @@ int sprintf(char *buf, const char *fmt, ...)
 				// NOTE(aalhendi): Load ap into $v0 and place li $s0, 1 in
 				// its load-delay slot matching retail; little-endian byte 0
 				// of the 4-byte promoted int slot holds the character.
-				register psx_va_list vp CTR_PSX_REGISTER("$2");
+				psx_va_list vp;
 				u8 cval;
 
 				--p;
@@ -429,12 +424,10 @@ int sprintf(char *buf, const char *fmt, ...)
 			{
 				// NOTE(aalhendi): Interleave loading flags ($v1) into ap's
 				// ($v0) load-delay slot and advance ap before testing flags.
-				register psx_va_list vp CTR_PSX_REGISTER("$2") = ap;
-				register u32 flags CTR_PSX_REGISTER("$3");
+				psx_va_list vp = ap;
+				u32 flags;
 
-				CTR_PSX_KEEP_VALUE(vp);
 				flags = specU.w[0];
-				CTR_PSX_ORDER_VALUES(vp, flags);
 				p = *(s8 **)vp;
 				vp += 4;
 				ap = vp;
@@ -472,12 +465,10 @@ int sprintf(char *buf, const char *fmt, ...)
 			{
 				// NOTE(aalhendi): Interleave loading flags ($v1) into ap's
 				// ($v0) load-delay slot and advance ap before testing flags.
-				register psx_va_list vp CTR_PSX_REGISTER("$2") = ap;
+				psx_va_list vp = ap;
 				register u32 flags CTR_PSX_REGISTER("$3");
 
-				CTR_PSX_KEEP_VALUE(vp);
 				flags = specU.w[0];
-				CTR_PSX_ORDER_VALUES(vp, flags);
 				p = *(s8 **)vp;
 				vp += 4;
 				ap = vp;

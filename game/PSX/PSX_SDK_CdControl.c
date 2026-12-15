@@ -4,9 +4,9 @@ static inline void psxCdNopReset(void)
 {
 	// NOTE(aalhendi): Materialize each zero argument separately after CdlNop
 	// so li $a0 fills the shell-open guard branch and move $a3, $zero fills jal.
-	register s32 c CTR_PSX_REGISTER("$4") = CdlNop;
-	register u8 *p CTR_PSX_REGISTER("$5");
-	register u8 *r CTR_PSX_REGISTER("$6");
+	s32 c = CdlNop;
+	u8 *p;
+	u8 *r;
 
 	CTR_PSX_KEEP_VALUE(c);
 	p = NULL;
@@ -20,10 +20,10 @@ int CdControl(u8 com, u8 *param, u8 *result)
 {
 	// NOTE(aalhendi): Pin the saved retry-loop state in $s0-$s7 matching retail
 	// libcd sys.c so the prologue saves interleave with invariant setup.
-	register u8 *p CTR_PSX_REGISTER("$17") = param;
+	u8 *p = param;
 	register u8 *res CTR_PSX_REGISTER("$18") = result;
 	register u8 rawCom CTR_PSX_REGISTER("$20") = com;
-	register s32 retry CTR_PSX_REGISTER("$16");
+	s32 retry;
 	register u32 c CTR_PSX_REGISTER("$19");
 	register const s32 *tbl CTR_PSX_REGISTER("$3");
 	register CdlCB saved CTR_PSX_REGISTER("$21");
@@ -40,7 +40,6 @@ int CdControl(u8 com, u8 *param, u8 *result)
 	needsLoc = (const s32 *)(const void *)((const u8 *)tbl + cOff);
 	ret = 0;
 	neg1 = -1;
-	CTR_PSX_KEEP_VALUE(neg1);
 	do
 	{
 		CD_cbsync = NULL;
@@ -100,11 +99,9 @@ int CdControlF(u8 com, u8 *param)
 	needsLoc = (const s32 *)(const void *)((const u8 *)tbl + cOff);
 	ret = 0;
 	neg1 = -1;
-	CTR_PSX_KEEP_VALUE(neg1);
 	do
 	{
 		CD_cbsync = NULL;
-		CTR_PSX_KEEP_VALUE(c1);
 		if (c != c1 && (*(const u8 *)&CD_status & CdlStatShellOpen) != 0u)
 		{
 			psxCdNopReset();
@@ -114,10 +111,9 @@ int CdControlF(u8 com, u8 *param)
 			// NOTE(aalhendi): Materialize CdlSetloc, param, and NULL result in
 			// $a0/$a1/$a2 so move $a3, $zero fills jal CD_cw matching retail.
 			register s32 c2 CTR_PSX_REGISTER("$4") = CdlSetloc;
-			register u8 *p2 CTR_PSX_REGISTER("$5") = p;
-			register u8 *r CTR_PSX_REGISTER("$6");
+			u8 *p2 = p;
+			u8 *r;
 
-			CTR_PSX_KEEP_VALUE(c2);
 			CTR_PSX_KEEP_VALUE(p2);
 			r = NULL;
 			CTR_PSX_KEEP_VALUE(r);
@@ -155,8 +151,8 @@ int CdControlB(u8 com, u8 *param, u8 *result)
 	register u32 cOff CTR_PSX_REGISTER("$2");
 	register const s32 *needsLoc CTR_PSX_REGISTER("$22");
 	register s32 neg1 CTR_PSX_REGISTER("$23");
-	register s32 status CTR_PSX_REGISTER("$2");
-	register s32 ret CTR_PSX_REGISTER("$2");
+	s32 status;
+	s32 ret;
 
 	retry = 3;
 	c1 = CdlNop;
@@ -166,11 +162,9 @@ int CdControlB(u8 com, u8 *param, u8 *result)
 	cOff = c << 2;
 	needsLoc = (const s32 *)(const void *)((const u8 *)tbl + cOff);
 	neg1 = -1;
-	CTR_PSX_KEEP_VALUE(neg1);
 	do
 	{
 		CD_cbsync = NULL;
-		CTR_PSX_KEEP_VALUE(c1);
 		if (c != c1 && (*(const u8 *)&CD_status & CdlStatShellOpen) != 0u)
 		{
 			psxCdNopReset();
@@ -209,6 +203,5 @@ loop_done:
 			ret = 0;
 		}
 	}
-	CTR_PSX_KEEP_VALUE(ret);
 	return ret;
 }

@@ -72,12 +72,11 @@ void CD_InterruptHandler(void)
 	volatile u8 *reg0 = psxCdReg0;
 	// NOTE(aalhendi): Hoist the ready/sync state pointers into $s1/$s3 ahead of
 	// the poll loop matching retail libcd's register allocation and prologue.
-	register volatile u8 *readySt CTR_PSX_REGISTER("$17") = &psxCdBiosSyncState[1];
+	volatile u8 *readySt = &psxCdBiosSyncState[1];
 	register volatile u8 *syncSt CTR_PSX_REGISTER("$19");
 	u8 savedBank;
 	s32 ev;
 
-	CTR_PSX_KEEP_VALUE(readySt);
 	savedBank = *reg0 & 3;
 	syncSt = readySt - 1;
 	while ((ev = CD_PollController()) != 0)

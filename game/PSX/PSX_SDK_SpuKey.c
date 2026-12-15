@@ -4,7 +4,7 @@ void SpuSetKey(int on_off, unsigned int voice_bit)
 {
 	// NOTE(aalhendi): Pin the upper 8 voice bits in $a2 so both SPU_ON and
 	// SPU_OFF branches share the retail register allocation.
-	register u32 hi CTR_PSX_REGISTER("$6");
+	u32 hi;
 
 	voice_bit &= 0x00ffffffu;
 	hi = voice_bit >> 16;
@@ -19,11 +19,10 @@ void SpuSetKey(int on_off, unsigned int voice_bit)
 			// NOTE(aalhendi): Pin the deferred request table in $a0 and keep
 			// the queue mask/voice updates ordered ahead of clearing opposite
 			// key-off bits matching retail libspu.
-			register volatile u16 *rq CTR_PSX_REGISTER("$4") = (volatile u16 *)psxSpuRqTable;
+			volatile u16 *rq = (volatile u16 *)psxSpuRqTable;
 
 			rq[0] = (u16)voice_bit;
 			rq[1] = (u16)hi;
-			CTR_PSX_MEMORY_BARRIER();
 			psxSpuRQMask |= 1u;
 			CTR_PSX_MEMORY_BARRIER();
 			psxSpuRQVoice |= voice_bit;
@@ -55,18 +54,16 @@ void SpuSetKey(int on_off, unsigned int voice_bit)
 	{
 		// NOTE(aalhendi): Pin the deferred request table in $a0 and preserve
 		// ~voice_bit in $v1 across the RQVoice mask and rq[0] clear.
-		register volatile u16 *rq CTR_PSX_REGISTER("$4") = (volatile u16 *)psxSpuRqTable;
+		volatile u16 *rq = (volatile u16 *)psxSpuRqTable;
 
 		rq[2] = (u16)voice_bit;
 		rq[3] = (u16)hi;
-		CTR_PSX_MEMORY_BARRIER();
 		psxSpuRQMask |= 1u;
 		CTR_PSX_MEMORY_BARRIER();
 		{
-			register u32 invLo CTR_PSX_REGISTER("$3") = ~voice_bit;
+			u32 invLo = ~voice_bit;
 
 			psxSpuRQVoice &= invLo;
-			CTR_PSX_KEEP_VALUE(invLo);
 			CTR_PSX_MEMORY_BARRIER();
 			if ((rq[0] & voice_bit) != 0u)
 			{

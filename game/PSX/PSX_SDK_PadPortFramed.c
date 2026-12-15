@@ -25,7 +25,6 @@ s32 psxPadWaitAck(void)
 	{
 		// NOTE(aalhendi): Keep the pre-check branch separated from the timeout
 		// poll loop matching retail libpad's peeled ACK wait.
-		CTR_PSX_MEMORY_BARRIER();
 		do
 		{
 			if (_padCheckWait() != 0)

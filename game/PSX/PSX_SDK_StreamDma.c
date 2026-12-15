@@ -23,7 +23,7 @@ void psxStStartDma(u32 ch, void *madr, u32 bcrHi, u32 bcrLo, u32 chcr, u32 irqEn
 	u32 dummy;
 	// NOTE(aalhendi): Pin the DMA channel register pointer in $a1 so MADR/BCR
 	// and CHCR writes match retail libcd's streaming DMA starter.
-	register volatile u32 *dmaReg CTR_PSX_REGISTER("$5");
+	volatile u32 *dmaReg;
 	u8 irqFlag = (u8)irqEnable;
 	u32 timeout = 0;
 
@@ -64,22 +64,19 @@ void psxStStartDma(u32 ch, void *madr, u32 bcrHi, u32 bcrLo, u32 chcr, u32 irqEn
 		// pointer in $a0, and DMA base in $a1 so the shift/addiu sequence and
 		// BCR schedule match retail libcd.
 		register u32 shift CTR_PSX_REGISTER("$6") = ch << 2;
-		register u32 dpcrBit CTR_PSX_REGISTER("$3");
+		u32 dpcrBit;
 		register u32 dmaBase CTR_PSX_REGISTER("$5");
 		register volatile u32 *dpcr CTR_PSX_REGISTER("$4");
 		register u32 dpcrVal CTR_PSX_REGISTER("$6");
 
 		CTR_PSX_KEEP_VALUE(shift);
 		shift += 3u;
-		CTR_PSX_KEEP_VALUE(shift);
 		dpcrBit = 1u << shift;
 		CTR_PSX_KEEP_VALUE(dpcrBit);
 		dmaBase = 0x1f801080u;
-		CTR_PSX_KEEP_VALUE(dmaBase);
 		dmaReg = (volatile u32 *)((ch << 4) + dmaBase);
 		CTR_PSX_KEEP_VALUE(dmaReg);
 		dpcr = psxStDpcr;
-		CTR_PSX_KEEP_VALUE(dpcr);
 		dpcrVal = *dpcr;
 		dpcrVal |= dpcrBit;
 		*dpcr = dpcrVal;

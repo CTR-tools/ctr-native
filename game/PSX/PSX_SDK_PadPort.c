@@ -78,12 +78,10 @@ s32 psxPadStartPort(struct PsxPadSlot *slot)
 
 		if (psxPadPortSubCount[psxPadPollCur] >= 0)
 		{
-			CTR_PSX_KEEP_VALUE(sub0);
 			if (psxPadPortSubCount[psxPadPollCur] > 0)
 			{
 				register s32 *subPtr CTR_PSX_REGISTER("$17") = sub0;
 
-				CTR_PSX_KEEP_VALUE(subPtr);
 				do
 				{
 					s32 idx = --subPtr[psxPadPollCur];
@@ -94,12 +92,11 @@ s32 psxPadStartPort(struct PsxPadSlot *slot)
 			{
 				// NOTE(aalhendi): Load psxPadPollCur into $v0 before
 				// psxPadPortSubCount into $v1 to fill the load-delay slot.
-				register s32 cur CTR_PSX_REGISTER("$2") = psxPadPollCur;
-				register s32 *sub1 CTR_PSX_REGISTER("$3");
+				s32 cur = psxPadPollCur;
+				s32 *sub1;
 
 				CTR_PSX_KEEP_VALUE(cur);
 				sub1 = psxPadPortSubCount;
-				CTR_PSX_ORDER_VALUES(cur, sub1);
 				if (sub1[cur] == 0)
 				{
 					sub1[cur] = -1;
@@ -202,13 +199,11 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 	// NOTE(aalhendi): Pin slot ($s0), txByte ($s3), rx ($s1), and baud ($s2),
 	// ordering $s0 ahead of $s3 to match retail's prologue save sequence.
 	register struct PsxPadSlot *sl CTR_PSX_REGISTER("$16") = slot;
-	register s32 tx CTR_PSX_REGISTER("$19") = txByte;
-	register s32 rx CTR_PSX_REGISTER("$17");
-	register s32 baud CTR_PSX_REGISTER("$18");
+	s32 tx = txByte;
+	s32 rx;
+	s32 baud;
 
 	CTR_PSX_KEEP_VALUE(sl);
-	CTR_PSX_ORDER_VALUES(sl, tx);
-	CTR_PSX_KEEP_VALUE(tx);
 	if (tx < 0)
 	{
 		// NOTE(aalhendi): Hold the initial SIO data byte in $a0 across the
@@ -225,7 +220,6 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 			if ((sio->stat & 1u) == 0)
 			{
 				rx = raw & 0xffu;
-				CTR_PSX_MEMORY_BARRIER();
 				do
 				{
 				} while ((sio->stat & 1u) == 0);
@@ -241,7 +235,6 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		{
 			register u32 inv CTR_PSX_REGISTER("$2") = (u32)~tx;
 
-			CTR_PSX_KEEP_VALUE(inv);
 			psxPadSioBase->data = (u8)inv;
 		}
 		return rx;
@@ -250,11 +243,10 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		// NOTE(aalhendi): Keep rxBuf[0] signed for sra $v0, $v0, 4 and load 8
 		// into $v1 in the byte-load delay slot matching retail libpad.
 		s32 b0 = sl->rxBuf[0];
-		register s32 eight CTR_PSX_REGISTER("$3");
+		s32 eight;
 
 		CTR_PSX_KEEP_VALUE(b0);
 		eight = 8;
-		CTR_PSX_ORDER_VALUES(b0, eight);
 		baud = 0x88;
 		if ((b0 >> 4) == eight && sl->recvBufLen >= 9)
 		{
@@ -268,7 +260,7 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		// NOTE(aalhendi): Keep the RX-ready poll pointer in $v1 inside the
 		// peeled wait loop matching retail libpad.
 		struct PsxPadSioHw *sio = psxPadSioBase;
-		register struct PsxPadSioHw *sio2 CTR_PSX_REGISTER("$3");
+		struct PsxPadSioHw *sio2;
 
 		if ((sio->stat & 2u) == 0)
 		{
@@ -281,20 +273,17 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 	{
 		// NOTE(aalhendi): Load psxPadSioBase ($v0) ahead of psxPadIrqRegs
 		// ($v1) and keep raw in $a0 so andi $s1, $a0, 0xff fills the bnez slot.
-		register struct PsxPadSioHw *sio CTR_PSX_REGISTER("$2") = psxPadSioBase;
-		register volatile u32 *irq CTR_PSX_REGISTER("$3");
+		struct PsxPadSioHw *sio = psxPadSioBase;
+		volatile u32 *irq;
 		register u32 raw CTR_PSX_REGISTER("$4");
 
-		CTR_PSX_KEEP_VALUE(sio);
 		irq = psxPadIrqRegs;
-		CTR_PSX_ORDER_VALUES(sio, irq);
 		raw = sio->data;
 		*(volatile u16 *)&sio->baud = (u16)baud;
 		CTR_PSX_KEEP_VALUE(raw);
 		if ((*irq & 0x80u) == 0)
 		{
 			rx = raw & 0xffu;
-			CTR_PSX_MEMORY_BARRIER();
 			do
 			{
 				if (_padCheckWait() != 0)
@@ -314,7 +303,7 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		// NOTE(aalhendi): Pin irq ($v1) and sio ($a0) matching retail's ACK
 		// clear sequence.
 		register volatile u32 *irq CTR_PSX_REGISTER("$3") = psxPadIrqRegs;
-		register struct PsxPadSioHw *sio CTR_PSX_REGISTER("$4") = psxPadSioBase;
+		struct PsxPadSioHw *sio = psxPadSioBase;
 
 		*irq = ~0x80u;
 		*(volatile u16 *)&sio->ctrl |= 0x10u;
@@ -332,22 +321,19 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 	// NOTE(aalhendi): Pin slot ($s0), txByte ($s3), baud ($s1), and rx ($s2),
 	// ordering $s0 ahead of $s3 to match retail's prologue save sequence.
 	register struct PsxPadSlot *sl CTR_PSX_REGISTER("$16") = slot;
-	register s32 tx CTR_PSX_REGISTER("$19") = txByte;
-	register s32 baud CTR_PSX_REGISTER("$17");
+	s32 tx = txByte;
+	s32 baud;
 	register s32 rx CTR_PSX_REGISTER("$18");
 
 	CTR_PSX_KEEP_VALUE(sl);
-	CTR_PSX_ORDER_VALUES(sl, tx);
-	CTR_PSX_KEEP_VALUE(tx);
 	{
 		// NOTE(aalhendi): Keep rxBuf[0] signed for sra $v0, $v0, 4 and load 8
 		// into $v1 in the byte-load delay slot matching retail libpad.
 		s32 b0 = sl->rxBuf[0];
-		register s32 eight CTR_PSX_REGISTER("$3");
+		s32 eight;
 
 		CTR_PSX_KEEP_VALUE(b0);
 		eight = 8;
-		CTR_PSX_ORDER_VALUES(b0, eight);
 		baud = 0x88;
 		if ((b0 >> 4) == eight && sl->recvBufLen >= 9)
 		{
@@ -365,11 +351,9 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 		register u32 raw CTR_PSX_REGISTER("$2");
 		u8 rlen;
 
-		CTR_PSX_KEEP_VALUE(sio);
 		raw = sio->data;
 		CTR_PSX_KEEP_VALUE(raw);
 		rlen = sl->recvBufLen;
-		CTR_PSX_ORDER_VALUES(raw, rlen);
 		rx = raw & 0xff;
 		if (rlen != 0 || (rx >> 4) != 8)
 		{
@@ -388,26 +372,21 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 
 		if ((*irq0 & 0x80u) == 0)
 		{
-			register volatile u16 *rcntMode CTR_PSX_REGISTER("$7") = (volatile u16 *)0x1f801124u;
-			register volatile u16 *rcntVal CTR_PSX_REGISTER("$9") = (volatile u16 *)0x1f801120u;
-			register volatile u16 *rcntTgt CTR_PSX_REGISTER("$6") = (volatile u16 *)0x1f801128u;
+			volatile u16 *rcntMode = (volatile u16 *)0x1f801124u;
+			volatile u16 *rcntVal = (volatile u16 *)0x1f801120u;
+			volatile u16 *rcntTgt = (volatile u16 *)0x1f801128u;
 			register s32 wrap CTR_PSX_REGISTER("$10") = 0x10000;
 			register volatile u32 *irq CTR_PSX_REGISTER("$8") = irq0;
-			register s32 start CTR_PSX_REGISTER("$4");
-			register s32 limit CTR_PSX_REGISTER("$5");
+			s32 start;
+			s32 limit;
 
 			CTR_PSX_KEEP_VALUE(wrap);
-			CTR_PSX_ORDER_VALUES(rcntTgt, wrap);
-			CTR_PSX_ORDER_VALUES(wrap, irq);
-			CTR_PSX_KEEP_VALUE(irq);
-			CTR_PSX_MEMORY_BARRIER();
 			start = psxPadWaitStart;
 			limit = psxPadWaitLimit;
-			CTR_PSX_ORDER_VALUES(start, limit);
 			do
 			{
 				register u32 rawCur CTR_PSX_REGISTER("$2");
-				register s32 cur CTR_PSX_REGISTER("$3");
+				s32 cur;
 
 				(void)*rcntMode;
 				rawCur = *rcntVal;
@@ -425,7 +404,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 					}
 				}
 				{
-					register u32 modeVal CTR_PSX_REGISTER("$2") = *rcntMode;
+					u32 modeVal = *rcntMode;
 
 					modeVal &= 0x200u;
 					if (modeVal != 0)
@@ -463,7 +442,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 		// NOTE(aalhendi): Pin irq ($v1) and sio ($a0) matching retail's ACK
 		// clear sequence.
 		register volatile u32 *irq CTR_PSX_REGISTER("$3") = psxPadIrqRegs;
-		register struct PsxPadSioHw *sio CTR_PSX_REGISTER("$4") = psxPadSioBase;
+		struct PsxPadSioHw *sio = psxPadSioBase;
 
 		*irq = ~0x80u;
 		*(volatile u16 *)&sio->ctrl |= 0x10u;

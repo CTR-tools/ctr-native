@@ -4,9 +4,9 @@ static inline s32 psxCdCwZero(s32 com)
 {
 	// NOTE(aalhendi): Materialize each zero argument separately after com so
 	// li $a0 fills the guard branch and move $a3, $zero fills the jal delay slot.
-	register s32 c CTR_PSX_REGISTER("$4") = com;
-	register u8 *p CTR_PSX_REGISTER("$5");
-	register u8 *r CTR_PSX_REGISTER("$6");
+	s32 c = com;
+	u8 *p;
+	u8 *r;
 
 	CTR_PSX_KEEP_VALUE(c);
 	p = NULL;
@@ -38,10 +38,10 @@ s32 CD_init(void)
 	{
 		// NOTE(aalhendi): Interleave the initial CdlNop zero arguments with
 		// CD_controllerState and register resets matching retail libcd bios.c.
-		register s32 c1 CTR_PSX_REGISTER("$4") = CdlNop;
-		register u8 *p CTR_PSX_REGISTER("$5");
-		register volatile u8 *st CTR_PSX_REGISTER("$3");
-		register u8 *r CTR_PSX_REGISTER("$6");
+		s32 c1 = CdlNop;
+		u8 *p;
+		volatile u8 *st;
+		u8 *r;
 		register volatile u8 *r0 CTR_PSX_REGISTER("$7");
 
 		CTR_PSX_KEEP_VALUE(c1);
@@ -53,12 +53,10 @@ s32 CD_init(void)
 		{
 			u8 z = st[2];
 
-			CTR_PSX_KEEP_VALUE(z);
 			CTR_PSX_ZERO_VALUE(r);
 			st[1] = z;
 		}
 		r0 = psxCdReg0;
-		CTR_PSX_KEEP_VALUE(r0);
 		st[0] = 2;
 		*r0 = 0;
 		*psxCdReg3 = 0;
@@ -95,9 +93,9 @@ s32 CD_datasync(s32 mode)
 {
 	// NOTE(aalhendi): Pin mode ($s2) and the four alarm loop invariants
 	// (intStr $s0, st $s1, comStr $s3, maxCnt $s4) matching retail libcd bios.c.
-	register s32 m CTR_PSX_REGISTER("$18") = mode;
-	register const char *const *intStr CTR_PSX_REGISTER("$16");
-	register volatile u8 *st CTR_PSX_REGISTER("$17");
+	s32 m = mode;
+	const char *const *intStr;
+	volatile u8 *st;
 	register const char *const *comStr CTR_PSX_REGISTER("$19");
 	register s32 maxCnt CTR_PSX_REGISTER("$20");
 
@@ -116,18 +114,17 @@ s32 CD_datasync(s32 mode)
 	{
 		// NOTE(aalhendi): Keep the alarm timeout result in $v0 and split the
 		// counter reload/store across a barrier matching retail libcd bios.c.
-		register s32 cdTimeout CTR_PSX_REGISTER("$2");
+		s32 cdTimeout;
 
 		if (VSync(-1) > psxCdAlarmVSync)
 		{
 			goto alarm_fired;
 		}
 		{
-			register s32 c0 CTR_PSX_REGISTER("$2") = psxCdAlarmCount;
+			s32 c0 = psxCdAlarmCount;
 			register s32 c1 CTR_PSX_REGISTER("$3") = c0;
 
 			CTR_PSX_KEEP_VALUE(c1);
-			CTR_PSX_MEMORY_BARRIER();
 			psxCdAlarmCount = c0 + 1;
 			if (c1 <= maxCnt)
 			{
@@ -143,30 +140,23 @@ s32 CD_datasync(s32 mode)
 			register u32 s1 CTR_PSX_REGISTER("$2");
 			register const char *tag CTR_PSX_REGISTER("$5");
 			const char *const *rdyPtr;
-			register u32 s0Off CTR_PSX_REGISTER("$4");
-			register const char *rdy CTR_PSX_REGISTER("$3");
-			register u32 comIdx CTR_PSX_REGISTER("$2");
+			u32 s0Off;
+			const char *rdy;
+			u32 comIdx;
 			const char *const *syncPtr;
 			const char *const *comPtr;
 
-			CTR_PSX_KEEP_VALUE(s0);
 			s1 = st[1];
 			tag = psxCdAlarmTag;
-			CTR_PSX_ORDER_VALUES(s0, s1);
-			CTR_PSX_ORDER_VALUES(s1, tag);
 			rdyPtr = (const char *const *)((s1 << 2) + (unsigned long)intStr);
 			CTR_PSX_KEEP_VALUE(rdyPtr);
 			s0Off = s0 << 2;
-			CTR_PSX_ORDER_VALUES(rdyPtr, s0Off);
 			rdy = *rdyPtr;
 			CTR_PSX_KEEP_VALUE(rdy);
 			comIdx = CD_com;
 			CTR_PSX_KEEP_VALUE(comIdx);
 			syncPtr = (const char *const *)(s0Off + (unsigned long)intStr);
-			CTR_PSX_ORDER_VALUES(comIdx, syncPtr);
 			comPtr = (const char *const *)((comIdx << 2) + (unsigned long)comStr);
-			CTR_PSX_KEEP_VALUE(comPtr);
-			CTR_PSX_KEEP_VALUE(syncPtr);
 			printf(psxCdTimeoutFmt, tag, *comPtr, *syncPtr, rdy);
 		}
 		CD_ResetController();
@@ -175,7 +165,6 @@ s32 CD_datasync(s32 mode)
 	alarm_ok:
 		cdTimeout = 0;
 	alarm_done:
-		CTR_PSX_KEEP_VALUE(cdTimeout);
 		if (cdTimeout != 0)
 		{
 			return -1;

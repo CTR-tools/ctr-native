@@ -18,14 +18,11 @@ void PadInitMtap(unsigned char *buf1, unsigned char *buf2)
 	_mtapInit();
 	port = 0;
 	ff = 0xff;
-	CTR_PSX_KEEP_VALUE(port);
-	CTR_PSX_KEEP_VALUE(ff);
 	// NOTE(aalhendi): Keep the base slot pointer materialized before loading
 	// psxPadPortStatus so GCC emits lw v0,-14432(v0) / move t3,v0 matching retail.
 	base = psxPadRootSlots;
 	CTR_PSX_KEEP_VALUE(base);
 	status = psxPadPortStatus;
-	CTR_PSX_ORDER_VALUES(status, base);
 	root = base;
 	root[0].recvBuf = buf1;
 	root[1].recvBuf = buf2;
@@ -46,11 +43,10 @@ void PadInitMtap(unsigned char *buf1, unsigned char *buf2)
 		{
 			// NOTE(aalhendi): Pin the inner buffer byte offsets in $t1/$a3
 			// matching retail libpad's stride registers.
-			register s32 txOff CTR_PSX_REGISTER("$9");
-			register s32 rxOff CTR_PSX_REGISTER("$7");
+			s32 txOff;
+			s32 rxOff;
 
 			sub = 0;
-			CTR_PSX_KEEP_VALUE(sub);
 			txOff = 3;
 			rxOff = 2;
 			do
@@ -79,7 +75,6 @@ void PadInitMtap(unsigned char *buf1, unsigned char *buf2)
 				sub++;
 				// NOTE(aalhendi): Observe sub ahead of slot++ so GCC places
 				// addiu t0,t0,240 in the inner loop branch delay slot.
-				CTR_PSX_OBSERVE_VALUE(sub);
 				slot++;
 			} while (sub < 4);
 		}
@@ -87,7 +82,6 @@ void PadInitMtap(unsigned char *buf1, unsigned char *buf2)
 		port++;
 		// NOTE(aalhendi): Observe port ahead of root++ so GCC places
 		// addiu t3,t3,240 in the outer loop branch delay slot.
-		CTR_PSX_OBSERVE_VALUE(port);
 		root++;
 	} while (port < 2);
 	psxPadComActive = 1;
@@ -118,7 +112,6 @@ void PadStartCom(void)
 		// shifting the base to &psxPadPollState[1].
 		s32 *state = psxPadPollState;
 
-		CTR_PSX_KEEP_VALUE(state);
 		state[1] = 0;
 		state[0] = 0;
 	}

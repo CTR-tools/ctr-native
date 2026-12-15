@@ -10,11 +10,10 @@ s32 _padComRecvHeader(struct PsxPadSlot *slot)
 		// NOTE(aalhendi): Keep rxBuf[0] signed for sra $v0, $v0, 4 and load 8
 		// into $v1 in the byte-load delay slot matching retail libpad.
 		s32 b0 = slot->rxBuf[0];
-		register s32 eight CTR_PSX_REGISTER("$3");
+		s32 eight;
 
 		CTR_PSX_KEEP_VALUE(b0);
 		eight = 8;
-		CTR_PSX_ORDER_VALUES(b0, eight);
 		if ((b0 >> 4) == eight)
 		{
 			mtap = (slot->flag55 == 0);
@@ -39,15 +38,12 @@ static inline s32 psxPadWaitAck60(s32 lim)
 	// SIO ($a0) pointers before clearing the ACK IRQ and latching wait bounds,
 	// matching retail libpad's inlined ACK-wait sequence.
 	register s32 start CTR_PSX_REGISTER("$5") = *(volatile u16 *)0x1f801120u;
-	register volatile u32 *irq CTR_PSX_REGISTER("$3");
-	register struct PsxPadSioHw *sio CTR_PSX_REGISTER("$4");
+	volatile u32 *irq;
+	struct PsxPadSioHw *sio;
 	u16 st;
 
-	CTR_PSX_KEEP_VALUE(start);
 	irq = psxPadIrqRegs;
-	CTR_PSX_ORDER_VALUES(start, irq);
 	sio = psxPadSioBase;
-	CTR_PSX_ORDER_VALUES(irq, sio);
 	*irq = ~0x80u;
 	st = sio->stat;
 	psxPadWaitLimit = lim;
@@ -56,7 +52,6 @@ static inline s32 psxPadWaitAck60(s32 lim)
 	{
 		// NOTE(aalhendi): Keep the pre-check branch separated from the timeout
 		// poll loop matching retail libpad's peeled ACK wait.
-		CTR_PSX_MEMORY_BARRIER();
 		do
 		{
 			if (_padCheckWait() != 0)
@@ -73,7 +68,7 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 {
 	// NOTE(aalhendi): Pin psxPadMtapActive in $s4 across all three transfer
 	// loops so loop invariants match retail register assignments.
-	register s32 mtap CTR_PSX_REGISTER("$20");
+	s32 mtap;
 	s32 res;
 
 	if (psxPadMtapActive != 0)
@@ -121,11 +116,8 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 			register u32 byteOff CTR_PSX_REGISTER("$2");
 			register s32 *subPtr CTR_PSX_REGISTER("$17");
 
-			CTR_PSX_KEEP_VALUE(subBase);
 			byteOff = (u32)otherPort << 2;
-			CTR_PSX_ORDER_VALUES(subBase, byteOff);
 			subPtr = (s32 *)(byteOff + (unsigned long)subBase);
-			CTR_PSX_KEEP_VALUE(subPtr);
 			do
 			{
 				s32 cnt = *subPtr;
@@ -173,8 +165,8 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 		// NOTE(aalhendi): Hoist the fast-baud constant ($s3), wait limit ($s1),
 		// and root-counter 2 MMIO pointer ($s0) into the loop preheader
 		// matching retail libpad.
-		register s32 baudFast CTR_PSX_REGISTER("$19") = 0x22;
-		register s32 lim60 CTR_PSX_REGISTER("$17") = 60;
+		s32 baudFast = 0x22;
+		s32 lim60 = 60;
 		register volatile u16 *rcnt CTR_PSX_REGISTER("$16") = (volatile u16 *)0x1f801120u;
 
 		do
@@ -204,7 +196,6 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 					{
 						// NOTE(aalhendi): Keep the pre-check branch separated
 						// from the timeout poll loop matching retail libpad.
-						CTR_PSX_MEMORY_BARRIER();
 						do
 						{
 							if (_padCheckWait() != 0)
@@ -233,12 +224,11 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 		// and sum as index+base so addu matches retail's $v1, $a0 operand order.
 		register u32 idx CTR_PSX_REGISTER("$3") = slot->recvBufLen;
 		register u32 val CTR_PSX_REGISTER("$2");
-		register u8 *buf CTR_PSX_REGISTER("$4");
+		u8 *buf;
 
 		slot->recvBufLen = (u8)(idx + 1);
 		val = psxPadSioBase->data;
 		buf = slot->rxBuf;
-		CTR_PSX_ORDER_VALUES(val, buf);
 		*(u8 *)(idx + (unsigned long)buf) = (u8)val;
 	}
 	psxPadEndComCb(0);

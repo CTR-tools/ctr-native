@@ -79,7 +79,6 @@ DISPENV *PutDispEnv(DISPENV *env)
 			// a single boolean so GCC emits the retail bnez + slti delay slot.
 			dispH = env->disp.h;
 			isSmall = (env->pad0 != 0) ? (dispH < 289) : (dispH < 257);
-			CTR_PSX_KEEP_VALUE(isSmall);
 			if (!isSmall)
 			{
 				modeCmd |= 0x24u;
@@ -184,9 +183,7 @@ DISPENV *PutDispEnv(DISPENV *env)
 				u32 cmd;
 
 				CTR_PSX_KEEP_VALUE(hi);
-				CTR_PSX_KEEP_VALUE(lo);
 				cmd = 0x07000000u;
-				CTR_PSX_KEEP_VALUE(cmd);
 				psxGpuJtb->cwc(hi | (lo | cmd));
 			}
 		}

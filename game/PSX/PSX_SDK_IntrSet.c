@@ -4,10 +4,10 @@ void *setIntr(s32 irqArg, void (*funcArg)(void))
 {
 	// NOTE(aalhendi): Pin irq, func, callback table base, and slot pointer to
 	// match retail libetc's prologue save order and register allocation.
-	register s32 irq CTR_PSX_REGISTER("$17") = irqArg;
+	s32 irq = irqArg;
 	register void (*func)(void) CTR_PSX_REGISTER("$18") = funcArg;
-	register void (**table)(void) CTR_PSX_REGISTER("$5");
-	register void (**slot)(void) CTR_PSX_REGISTER("$4");
+	void (**table)(void);
+	void (**slot)(void);
 	void (*old)(void);
 
 	table = psxIntrEnv.callbacks;
@@ -15,7 +15,6 @@ void *setIntr(s32 irqArg, void (*funcArg)(void))
 	old = *slot;
 	// NOTE(aalhendi): Observe irq after loading old so GCC keeps irq in $s1
 	// from prologue entry rather than deferring move s1,a0 into beq's delay slot.
-	CTR_PSX_OBSERVE_VALUE(irq);
 	if (func != old && psxIntrEnv.active != 0)
 	{
 		u32 savedMask;

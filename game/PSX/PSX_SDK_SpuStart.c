@@ -12,7 +12,6 @@ void SpuStart(void)
 
 		CTR_PSX_KEEP_VALUE(called);
 		statePage = 0x80090000u;
-		CTR_PSX_ORDER_VALUES(statePage, called);
 		CTR_PSX_KEEP_VALUE(statePage);
 		*(s32 *)(statePage - 15452u) = called;
 		EnterCriticalSection();
@@ -22,7 +21,6 @@ void SpuStart(void)
 			register u32 evArg CTR_PSX_REGISTER("$4") = ev;
 
 			statePage = 0x80090000u;
-			CTR_PSX_ORDER_VALUES(statePage, evArg);
 			CTR_PSX_KEEP_VALUE(statePage);
 			*(u32 *)(statePage - 15556u) = evArg;
 			EnableEvent(evArg);

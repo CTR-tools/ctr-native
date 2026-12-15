@@ -11,7 +11,7 @@ s32 _spu_init(s32 cold)
 	u16 *rq;
 	// NOTE(aalhendi): Materialize the zero return value in $v0 ahead of the
 	// trailing SPU state stores matching retail libspu.
-	register s32 ret CTR_PSX_REGISTER("$2");
+	s32 ret;
 
 	*psxSpuDmaDpcr |= 0x000b0000u;
 	psxSpuRevVoiceHw = 0;
@@ -48,7 +48,6 @@ s32 _spu_init(s32 cold)
 	// slti/addiu loop matching retail libspu.
 	i = 0;
 	rq = psxSpuRqTable;
-	CTR_PSX_ORDER_VALUES(rq, i);
 	for (; i < 10; i++, rq++)
 	{
 		*rq = 0;
@@ -122,7 +121,7 @@ void psxSpuWriteByIO(u8 *addr, u32 size)
 		u32 count;
 		// NOTE(aalhendi): Pin the SPUCNT read in $a0 and observe it after the
 		// mask/OR so GCC emits lhu a0,426(v1); andi v0,a0,0xffcf matching retail.
-		register u16 ctrl CTR_PSX_REGISTER("$4");
+		u16 ctrl;
 
 		for (i = 0; i < chunk; i += 2)
 		{
@@ -175,7 +174,6 @@ void psxSpuWriteByIO(u8 *addr, u32 size)
 					printf("SPU:T/O [%s]\n", "wait (dmaf clear/W)");
 					break;
 				}
-				CTR_PSX_MEMORY_BARRIER();
 				count++;
 			} while ((psxSpuRegs[215] & 0x7ffu) != mask);
 		}

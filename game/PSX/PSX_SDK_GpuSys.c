@@ -6,13 +6,11 @@ void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 	// establish $s0 ahead of $s1 so sched2 emits the retail sw $s0 / sw $s1
 	// prologue save order.
 	register DRAWENV *e CTR_PSX_REGISTER("$16") = env;
-	register PsxGpuWord *code CTR_PSX_REGISTER("$17") = (PsxGpuWord *)(void *)dr_env;
+	PsxGpuWord *code = (PsxGpuWord *)(void *)dr_env;
 	s32 n;
 	RECT16 clip;
 
 	CTR_PSX_KEEP_VALUE(e);
-	CTR_PSX_ORDER_VALUES(e, code);
-	CTR_PSX_KEEP_VALUE(code);
 	code[1] = psxGpuGetClipStart(e->clip.x, e->clip.y);
 	code[2] = psxGpuGetClipEnd(e->clip.w + e->clip.x - 1, e->clip.y + e->clip.h - 1);
 	code[3] = psxGpuGetOffset(e->ofs[0], e->ofs[1]);
@@ -43,13 +41,11 @@ void psxGpuBuildDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 	// establish $s0 ahead of $s1 so sched2 emits the retail sw $s0 / sw $s1
 	// prologue save order.
 	register DRAWENV *e CTR_PSX_REGISTER("$16") = env;
-	register PsxGpuWord *code CTR_PSX_REGISTER("$17") = (PsxGpuWord *)(void *)dr_env;
+	PsxGpuWord *code = (PsxGpuWord *)(void *)dr_env;
 	s32 n;
 	RECT16 clip;
 
 	CTR_PSX_KEEP_VALUE(e);
-	CTR_PSX_ORDER_VALUES(e, code);
-	CTR_PSX_KEEP_VALUE(code);
 	code[1] = psxGpuGetClipStart(e->clip.x, e->clip.y);
 	code[2] = psxGpuGetClipEnd(e->clip.w + e->clip.x - 1, e->clip.y + e->clip.h - 1);
 	code[3] = psxGpuGetOffset(e->ofs[0], e->ofs[1]);
@@ -87,7 +83,7 @@ u32 psxGpuGetMode(s32 dfe, s32 dtd, u16 tpage)
 {
 	// NOTE(aalhendi): Pin the command high word in $v1 and low flags in $v0
 	// matching retail libgpu's branchless merge.
-	register u32 hi CTR_PSX_REGISTER("$3") = dtd ? 0xe1000200u : 0xe1000000u;
+	u32 hi = dtd ? 0xe1000200u : 0xe1000000u;
 	register u32 lo CTR_PSX_REGISTER("$2") = tpage & 0x9ffu;
 
 	if (dfe)
@@ -123,8 +119,8 @@ u32 psxGpuGetTexWin(RECT16 *tw)
 	// and uses signed right shifts after masking -w/-h to 8 bits.
 	u32 win[4];
 	volatile u32 *wp = win;
-	register u32 xv CTR_PSX_REGISTER("$5");
-	register s32 wv CTR_PSX_REGISTER("$6");
+	u32 xv;
+	s32 wv;
 	register u32 yv CTR_PSX_REGISTER("$2");
 	register s32 hv CTR_PSX_REGISTER("$3");
 	u32 ret;
@@ -141,16 +137,13 @@ u32 psxGpuGetTexWin(RECT16 *tw)
 	CTR_PSX_KEEP_VALUE(wv);
 	wv >>= 3;
 	wp[2] = (u32)wv;
-	CTR_PSX_MEMORY_BARRIER();
 	yv = (u32)(u8)tw->y;
 	CTR_PSX_ORDER_VALUES(yv, xv);
 	xv <<= 10;
 	yv >>= 3;
 	wp[1] = yv;
-	CTR_PSX_MEMORY_BARRIER();
 	yv <<= 15;
 	hv = tw->h;
-	CTR_PSX_KEEP_VALUE(hv);
 	{
 		// NOTE(aalhendi): Stage 0xe2000000 in $a0 after loading tw->h so the
 		// shift/or schedule matches retail libgpu.
@@ -160,14 +153,12 @@ u32 psxGpuGetTexWin(RECT16 *tw)
 		xv |= cmd;
 	}
 	yv |= xv;
-	CTR_PSX_ORDER_VALUES(yv, hv);
 	hv = (-hv) & 0xff;
 	CTR_PSX_KEEP_VALUE(hv);
 	hv >>= 3;
 	ret = yv | ((u32)hv << 5) | (u32)wv;
 	wp[3] = (u32)hv;
 done:
-	CTR_PSX_KEEP_VALUE(ret);
 	return ret;
 }
 
@@ -187,7 +178,6 @@ s32 psxGpuOtc(u32 *ot, s32 n)
 		register u32 chcrHi CTR_PSX_REGISTER("$3") = 0x11000000u;
 
 		*psxGpuOtcBcr = (u32)n;
-		CTR_PSX_KEEP_VALUE(chcrHi);
 		*psxGpuOtcChcr = chcrHi | 2u;
 	}
 	psxGpuResetTimeout();
@@ -195,12 +185,11 @@ s32 psxGpuOtc(u32 *ot, s32 n)
 		// NOTE(aalhendi): Keep the initial busy mask opaque to CSE and isolate
 		// the retry loop's $s1 mask load behind a barrier so reorg fills the
 		// early-exit beqz delay slot with move $v0, $s0 matching retail.
-		register u32 stat CTR_PSX_REGISTER("$2") = *psxGpuOtcChcr;
+		u32 stat = *psxGpuOtcChcr;
 		register u32 busy0 CTR_PSX_REGISTER("$3");
 
 		CTR_PSX_KEEP_VALUE(stat);
 		busy0 = 0x01000000u;
-		CTR_PSX_KEEP_VALUE(busy0);
 		if ((stat & busy0) == 0)
 		{
 			return n;
@@ -210,7 +199,6 @@ s32 psxGpuOtc(u32 *ot, s32 n)
 
 			CTR_PSX_MEMORY_BARRIER();
 			busy1 = 0x01000000u;
-			CTR_PSX_KEEP_VALUE(busy1);
 			do
 			{
 				if (psxGpuCheckTimeout() != 0)
@@ -238,7 +226,7 @@ s32 psxGpuWriteBuf(u32 *p, s32 n)
 {
 	// NOTE(aalhendi): Pin the decremented word counter in $a2 matching
 	// retail libgpu's loop register assignment.
-	register s32 c CTR_PSX_REGISTER("$6") = n - 1;
+	s32 c = n - 1;
 
 	*psxGpuStatReg = 0x04000000u;
 	if (n != 0)
@@ -282,7 +270,6 @@ s32 psxGpuAddQue(void (*fn)(void *, s32), void *arg1, s32 size, s32 arg3)
 	// NOTE(aalhendi): Anchor the base pointer to psxGpuEnv so isque,
 	// drawSyncPending, and drawSyncCb share one base register matching retail.
 	env = &psxGpuEnv;
-	CTR_PSX_KEEP_VALUE(env);
 	env->drawSyncPending = 1;
 	if (env->isque == 0 || (psxGpuQueHead == psxGpuQueTail && (*psxGpuDmaChcr & 0x01000000u) == 0 && env->drawSyncCb == NULL))
 	{
@@ -299,16 +286,15 @@ s32 psxGpuAddQue(void (*fn)(void *, s32), void *arg1, s32 size, s32 arg3)
 		// queue data base ($t0), and write the queued payload words through a
 		// volatile pointer so reorg fills the backedge jump delay slot with
 		// move $v0, $s1 matching retail libgpu.
-		register s32 i CTR_PSX_REGISTER("$6") = 0;
+		s32 i = 0;
 
 		if (size != 0)
 		{
 			register u32 *src CTR_PSX_REGISTER("$7");
-			register u32 *base CTR_PSX_REGISTER("$8") = psxGpuQue[0].data;
+			u32 *base = psxGpuQue[0].data;
 
 			CTR_PSX_KEEP_VALUE(base);
 			src = (u32 *)arg1;
-			CTR_PSX_ORDER_VALUES(base, src);
 			while (i < size / 4)
 			{
 				*(volatile u32 *)(void *)((u8 *)base + (u32)psxGpuQueHead * 96u + (u32)i * 4u) = *src++;
@@ -345,7 +331,7 @@ s32 psxGpuDmaIntr(void)
 		// NOTE(aalhendi): Hoist the GPU-ready and DMA-busy masks into $s1/$s0
 		// across the drain loop matching retail libgpu's loop invariants.
 		register u32 readyBit CTR_PSX_REGISTER("$17") = 0x04000000u;
-		register u32 busyBit CTR_PSX_REGISTER("$16") = 0x01000000u;
+		u32 busyBit = 0x01000000u;
 
 		CTR_PSX_KEEP_VALUE(readyBit);
 		CTR_PSX_KEEP_VALUE(busyBit);
@@ -358,13 +344,12 @@ s32 psxGpuDmaIntr(void)
 			{
 				// NOTE(aalhendi): Pin the GPU_STAT pointer in $v1 and poll mask
 				// in $a0 matching retail's inner ready-wait loop.
-				register volatile u32 *stat CTR_PSX_REGISTER("$3") = psxGpuStatReg;
+				volatile u32 *stat = psxGpuStatReg;
 
 				if ((*stat & readyBit) == 0)
 				{
 					register u32 bit CTR_PSX_REGISTER("$4") = 0x04000000u;
 
-					CTR_PSX_KEEP_VALUE(bit);
 					do
 					{
 					} while ((*stat & bit) == 0);
@@ -375,21 +360,18 @@ s32 psxGpuDmaIntr(void)
 				// and split the *96 stride into *3 / <<5 so GCC fills the third
 				// tail reload's load-delay slot matching retail libgpu.
 				register s32 t0 CTR_PSX_REGISTER("$5") = psxGpuQueTail;
-				register s32 t1 CTR_PSX_REGISTER("$3") = psxGpuQueTail;
+				s32 t1 = psxGpuQueTail;
 				register u32 off1 CTR_PSX_REGISTER("$2");
-				register u32 off0 CTR_PSX_REGISTER("$3");
+				u32 off0;
 				void *a1;
-				register s32 t2 CTR_PSX_REGISTER("$5");
+				s32 t2;
 				s32 a2;
 
-				CTR_PSX_ORDER_VALUES(t0, t1);
 				off1 = (u32)t1 * 96u;
-				CTR_PSX_ORDER_VALUES(off1, t0);
 				off0 = (u32)t0 * 3u;
 				a1 = ((struct PsxGpuQueEntry *)(void *)((u8 *)psxGpuQue + off1))->arg1;
 				CTR_PSX_ORDER_VALUES(a1, off0);
 				t2 = psxGpuQueTail;
-				CTR_PSX_ORDER_VALUES(a1, t2);
 				off0 <<= 5;
 				a2 = psxGpuQue[t2].arg2;
 				((struct PsxGpuQueEntry *)(void *)((u8 *)psxGpuQue + off0))->fn(a1, a2);
@@ -404,7 +386,7 @@ s32 psxGpuDmaIntr(void)
 		{
 			// NOTE(aalhendi): Pin the sync callback in $a0 and keep the pending
 			// flag cleared ahead of jalr $a0 matching retail libgpu.
-			register void (*cb)(void) CTR_PSX_REGISTER("$4") = psxGpuEnv.drawSyncCb;
+			void (*cb)(void) = psxGpuEnv.drawSyncCb;
 
 			if (cb != NULL)
 			{

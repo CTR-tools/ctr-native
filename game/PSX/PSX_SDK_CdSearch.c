@@ -27,10 +27,10 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name)
 	s8 part[32];
 	// NOTE(aalhendi): Match retail PsyQ iso9660 callee-saved register layout
 	// (src=s0, dst=s1, depth=s2, name=s3, notFound=s4, slash=s5, fp=s6).
-	register const s8 *src CTR_PSX_REGISTER("$16");
-	register s8 *dst CTR_PSX_REGISTER("$17");
+	const s8 *src;
+	s8 *dst;
 	s32 dirId;
-	register s32 depth CTR_PSX_REGISTER("$18");
+	s32 depth;
 	register s32 slash CTR_PSX_REGISTER("$21");
 	register s32 notFound CTR_PSX_REGISTER("$20");
 
@@ -139,7 +139,6 @@ parsed:
 
 		depth = 0;
 		tableNameBase = (s8 *)(void *)&psxCdFileTable[0] + 8;
-		CTR_PSX_KEEP_VALUE(tableNameBase);
 		entry = (CdlFILE *)(void *)(tableNameBase - 8);
 		entryName = tableNameBase;
 		CTR_PSX_ZERO_VALUE(byteOff);
@@ -153,7 +152,7 @@ parsed:
 				// struct through v0/v1/a0/a1 (GCC 2.8.1's movstrsi_internal
 				// skips those call-clobbered regs via bad_spill_regs).
 				register u32 w0 CTR_PSX_REGISTER("$2");
-				register u32 w1 CTR_PSX_REGISTER("$3");
+				u32 w1;
 				register u32 w2 CTR_PSX_REGISTER("$4");
 				register u32 w3 CTR_PSX_REGISTER("$5");
 
@@ -207,9 +206,9 @@ s32 CD_searchdir(s32 parent, const s8 *name)
 {
 	// NOTE(aalhendi): Match retail's s0/s1/s2 loop registers and zero byteOff
 	// from $zero rather than CSE-copying i.
-	register s32 i CTR_PSX_REGISTER("$16");
-	register s8 *entryName CTR_PSX_REGISTER("$18");
-	register s32 byteOff CTR_PSX_REGISTER("$17");
+	s32 i;
+	s8 *entryName;
+	s32 byteOff;
 
 	i = 0;
 	entryName = psxCdDirTable[0].name;

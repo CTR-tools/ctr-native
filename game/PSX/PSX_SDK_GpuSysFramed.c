@@ -46,17 +46,15 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 	// word count ($a0), block count ($s4), and remainder ($s0), and order $s1
 	// ahead of $s2 so sched2 matches retail's prologue save sequence.
 	register RECT16 *r CTR_PSX_REGISTER("$17");
-	register u32 *src CTR_PSX_REGISTER("$18");
-	register s32 n CTR_PSX_REGISTER("$4");
-	register s32 b CTR_PSX_REGISTER("$20");
-	register s32 rem CTR_PSX_REGISTER("$16");
+	u32 *src;
+	s32 n;
+	s32 b;
+	s32 rem;
 	s32 mode;
 
 	r = rect;
 	src = p;
 	CTR_PSX_KEEP_VALUE(r);
-	CTR_PSX_ORDER_VALUES(r, src);
-	CTR_PSX_KEEP_VALUE(src);
 	psxGpuResetTimeout();
 	// NOTE(aalhendi): Keep mode initialized after the timeout reset so GCC
 	// places move $s5, $zero in the width clamp branch delay slot.
@@ -71,7 +69,6 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		register s32 prod1 CTR_PSX_REGISTER("$3");
 
 		r->h = h;
-		CTR_PSX_MEMORY_BARRIER();
 		prod1 = prod + 1;
 		n = prod1 / 2;
 		rem = n >> 4;
@@ -86,10 +83,9 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		// $s3 matching retail libgpu.
 		register s32 tmp CTR_PSX_REGISTER("$3") = rem;
 		register s32 sh CTR_PSX_REGISTER("$2");
-		register u32 stat CTR_PSX_REGISTER("$2");
+		u32 stat;
 		register u32 ready0 CTR_PSX_REGISTER("$3");
 
-		CTR_PSX_KEEP_VALUE(tmp);
 		sh = tmp << 4;
 		rem = n - sh;
 		stat = *(volatile u32 *)psxGpuStatReg;
@@ -99,9 +95,8 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		CTR_PSX_KEEP_VALUE(ready0);
 		if ((stat & ready0) == 0)
 		{
-			register u32 ready1 CTR_PSX_REGISTER("$19") = 0x04000000u;
+			u32 ready1 = 0x04000000u;
 
-			CTR_PSX_KEEP_VALUE(ready1);
 			do
 			{
 				if (psxGpuCheckTimeout() != 0)
@@ -114,10 +109,9 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 	{
 		// NOTE(aalhendi): Keep the CPU-to-VRAM command opcode in $a0 and keep
 		// the mode branch ordered after loading psxGpuDataReg matching retail.
-		register u32 cmd CTR_PSX_REGISTER("$4") = 0xa0000000u;
+		u32 cmd = 0xa0000000u;
 		volatile u32 *dataPtr;
 
-		CTR_PSX_KEEP_VALUE(cmd);
 		*psxGpuStatReg = 0x04000000u;
 		*psxGpuDataReg = 0x01000000u;
 		dataPtr = psxGpuDataReg;
@@ -131,19 +125,17 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 	// NOTE(aalhendi): Order the remainder pre-decrement with the rect size
 	// write and keep the loop sentinels opaque to CSE matching retail.
 	*psxGpuDataReg = *(const PsxGpuWord *)(const void *)&r->x;
-	CTR_PSX_MEMORY_BARRIER();
 	rem--;
 	*psxGpuDataReg = *(const PsxGpuWord *)(const void *)&r->w;
 	CTR_PSX_MEMORY_BARRIER();
 	{
-		register s32 end0 CTR_PSX_REGISTER("$2") = -1;
-		register s32 end1 CTR_PSX_REGISTER("$4");
+		s32 end0 = -1;
+		s32 end1;
 
 		CTR_PSX_KEEP_VALUE(end0);
 		if (rem != end0)
 		{
 			end1 = -1;
-			CTR_PSX_KEEP_VALUE(end1);
 			do
 			{
 				*psxGpuDataReg = *src++;
@@ -158,9 +150,7 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		volatile u32 *madr;
 		register u32 chcrHi CTR_PSX_REGISTER("$4");
 
-		CTR_PSX_KEEP_VALUE(cmdHi);
 		*psxGpuStatReg = cmdHi | 2u;
-		CTR_PSX_MEMORY_BARRIER();
 		madr = psxGpuDmaMadr;
 		chcrHi = 0x01000000u;
 		*madr = (u32)src;
@@ -178,10 +168,10 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 	// ($s2), word count ($a0), block count ($s4), and remainder ($s0) matching
 	// retail libgpu's register layout.
 	register RECT16 *r CTR_PSX_REGISTER("$17") = rect;
-	register u32 *dst CTR_PSX_REGISTER("$18") = p;
-	register s32 n CTR_PSX_REGISTER("$4");
-	register s32 b CTR_PSX_REGISTER("$20");
-	register s32 rem CTR_PSX_REGISTER("$16");
+	u32 *dst = p;
+	s32 n;
+	s32 b;
+	s32 rem;
 
 	CTR_PSX_ORDER_VALUES(r, dst);
 	psxGpuResetTimeout();
@@ -194,7 +184,6 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		register s32 prod1 CTR_PSX_REGISTER("$3");
 
 		r->h = h;
-		CTR_PSX_MEMORY_BARRIER();
 		prod1 = prod + 1;
 		n = prod1 / 2;
 		rem = n >> 4;
@@ -209,10 +198,9 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		// $s3 matching retail libgpu.
 		register s32 tmp CTR_PSX_REGISTER("$3") = rem;
 		register s32 sh CTR_PSX_REGISTER("$2");
-		register u32 stat CTR_PSX_REGISTER("$2");
+		u32 stat;
 		register u32 ready0 CTR_PSX_REGISTER("$3");
 
-		CTR_PSX_KEEP_VALUE(tmp);
 		sh = tmp << 4;
 		rem = n - sh;
 		stat = *(volatile u32 *)psxGpuStatReg;
@@ -224,7 +212,6 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		{
 			register u32 ready1 CTR_PSX_REGISTER("$19") = 0x04000000u;
 
-			CTR_PSX_KEEP_VALUE(ready1);
 			do
 			{
 				if (psxGpuCheckTimeout() != 0)
@@ -242,7 +229,7 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 	{
 		// NOTE(aalhendi): Keep the VRAM-ready status value and initial mask
 		// opaque to CSE so the retry loop reloads 0x08000000 into $s1.
-		register u32 stat CTR_PSX_REGISTER("$2") = *(volatile u32 *)psxGpuStatReg;
+		u32 stat = *(volatile u32 *)psxGpuStatReg;
 		register u32 vram0 CTR_PSX_REGISTER("$3");
 
 		CTR_PSX_KEEP_VALUE(stat);
@@ -252,7 +239,6 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		{
 			register u32 vram1 CTR_PSX_REGISTER("$17") = 0x08000000u;
 
-			CTR_PSX_KEEP_VALUE(vram1);
 			do
 			{
 				if (psxGpuCheckTimeout() != 0)
@@ -265,15 +251,13 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 	{
 		// NOTE(aalhendi): Materialize both -1 sentinels in $v0/$v1 so reorg
 		// fills the empty-remainder branch delay slot with li $v1, -1.
-		register s32 end0 CTR_PSX_REGISTER("$2");
-		register s32 end1 CTR_PSX_REGISTER("$3");
+		s32 end0;
+		s32 end1;
 
 		rem--;
 		end0 = -1;
-		CTR_PSX_ORDER_VALUES(rem, end0);
 		CTR_PSX_KEEP_VALUE(end0);
 		end1 = -1;
-		CTR_PSX_ORDER_VALUES(end0, end1);
 		CTR_PSX_KEEP_VALUE(end1);
 		if (rem != end0)
 		{
@@ -291,9 +275,7 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		volatile u32 *madr;
 		register u32 chcrHi CTR_PSX_REGISTER("$4");
 
-		CTR_PSX_KEEP_VALUE(cmdHi);
 		*psxGpuStatReg = cmdHi | 3u;
-		CTR_PSX_MEMORY_BARRIER();
 		madr = psxGpuDmaMadr;
 		chcrHi = 0x01000000u;
 		*madr = (u32)dst;

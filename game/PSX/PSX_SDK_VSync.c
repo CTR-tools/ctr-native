@@ -17,7 +17,7 @@ int VSync(int modeArg)
 {
 	// NOTE(aalhendi): Keep mode in $a0 matching retail libetc rather than
 	// copying it into $a2 before the H-counter stabilization loop.
-	register int mode CTR_PSX_REGISTER("$4") = modeArg;
+	int mode = modeArg;
 	u32 gpuStat = *psxVsyncGpuStat;
 	// NOTE(aalhendi): Match retail libetc's volatile local H-counter sample
 	// spilled at 16(sp) across the double-read stabilization check.
@@ -47,7 +47,6 @@ int VSync(int modeArg)
 			// mode so GCC places addu v0,v0,a0 in the jump delay slot.
 			s32 base = psxVsyncLastTick - 1;
 
-			CTR_PSX_KEEP_VALUE(base);
 			target = base + mode;
 		}
 		else
@@ -60,14 +59,12 @@ int VSync(int modeArg)
 	// NOTE(aalhendi): Keep the GPUSTAT read ahead of loading psxVsyncTick and
 	// pinning the count argument 1 in $a1 so GCC places addiu a0,a0,1 in the
 	// jal delay slot instead of CSEing 1 into addu a0,a0,a1.
-	CTR_PSX_MEMORY_BARRIER();
 	{
 		s32 tick = psxVsyncTick;
-		register s32 one CTR_PSX_REGISTER("$5");
+		s32 one;
 
 		CTR_PSX_KEEP_VALUE(tick);
 		one = 1;
-		CTR_PSX_ORDER_VALUES(one, tick);
 		CTR_PSX_KEEP_VALUE(one);
 		psxVsyncWait(tick + 1, one);
 	}

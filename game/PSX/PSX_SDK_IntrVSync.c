@@ -11,8 +11,8 @@ void _trapIntrVSync(void)
 {
 	// NOTE(aalhendi): Match retail saved-register homes ($s0=slot cursor,
 	// $s1=loop index) under GCC 2.8.1.
-	register s32 i CTR_PSX_REGISTER("$17");
-	register void (**slot)(void) CTR_PSX_REGISTER("$16");
+	s32 i;
+	void (**slot)(void);
 
 	psxVSyncCount++;
 	i = 0;
@@ -30,7 +30,7 @@ void *_setIntrVSync(s32 idx, void (*func)(void))
 {
 	// NOTE(aalhendi): Match retail leaf register homes ($v0=table base,
 	// $a0=slot address) and offset-first pointer add order under GCC 2.8.1.
-	register void (**base)(void) CTR_PSX_REGISTER("$2") = psxVSyncCallbacks;
+	void (**base)(void) = psxVSyncCallbacks;
 	register void (**slot)(void) CTR_PSX_REGISTER("$4");
 	void (*old)(void);
 

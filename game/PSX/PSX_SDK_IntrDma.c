@@ -23,7 +23,6 @@ void _trapIntrDMA(void)
 		u32 lowMask = 0x00ffffffu;
 		void (**callbacks)(void) = psxDmaCallbacks;
 
-		CTR_PSX_KEEP_VALUE(one);
 		do
 		{
 			for (i = 0; flags != 0 && i < 7; i++, flags >>= 1)
@@ -79,7 +78,6 @@ void *_setIntrDMA(s32 ch, void (*func)(void))
 			mask = (1u << (chReg + 16)) | 0x00800000u;
 			// NOTE(aalhendi): Keep chReg live across the DICR update so $a2 stays
 			// pinned and does not merge with scratch temporaries.
-			CTR_PSX_OBSERVE_VALUE(chReg);
 			*dicr = cur | mask;
 		}
 		else
@@ -92,7 +90,6 @@ void *_setIntrDMA(s32 ch, void (*func)(void))
 			CTR_PSX_KEEP_VALUE_RELAXED(funcReg);
 			*slot = NULL;
 			*dicr = ((*dicr & 0x00ffffffu) | 0x00800000u) & ~(1u << (chReg + 16));
-			CTR_PSX_OBSERVE_VALUE(chReg);
 		}
 	}
 	ret = old;

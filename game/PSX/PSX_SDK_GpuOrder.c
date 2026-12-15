@@ -20,8 +20,8 @@ void DrawOTag(void *p)
 	struct PsxGpuJumpTable *jtb;
 	// NOTE(aalhendi): Keep $a1 loaded before psxGpuJtb and prevent CSE from
 	// copying $a2 into $a3 instead of zeroing $a3 directly.
-	register void *otArg CTR_PSX_REGISTER("$5");
-	register s32 sizeArg CTR_PSX_REGISTER("$6");
+	void *otArg;
+	s32 sizeArg;
 
 	if (psxGpuEnv.debug >= 2)
 	{
@@ -32,7 +32,6 @@ void DrawOTag(void *p)
 	jtb = psxGpuJtb;
 	CTR_PSX_ORDER_VALUES(jtb, otArg);
 	sizeArg = 0;
-	CTR_PSX_ORDER_VALUES(sizeArg, jtb);
 	CTR_PSX_FORGET_VALUE(sizeArg);
 	jtb->addque(jtb->otc, otArg, sizeArg, NULL);
 }

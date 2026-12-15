@@ -96,11 +96,9 @@ s32 StopRCnt(u32 spec)
 	u32 page;
 	u32 mask;
 
-	CTR_PSX_KEEP_VALUE(offset);
 	intReg = psxIntReg;
 	CTR_PSX_ORDER_VALUES(intReg, offset);
 	page = 0x80090000u;
-	CTR_PSX_ORDER_VALUES(page, intReg);
 	CTR_PSX_KEEP_VALUE(page);
 	mask = *(u32 *)((page + offset) - 16228u);
 	intReg[1] &= ~mask;

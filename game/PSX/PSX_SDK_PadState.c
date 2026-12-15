@@ -103,7 +103,7 @@ s32 _mtapPreCom(struct PsxPadSlot *slotArg)
 {
 	// NOTE(aalhendi): Keep slot in $a1 so sub-slot traversal uses $a0/$v1 and
 	// tail calls move $a1 into $a0 in their delay slots.
-	register struct PsxPadSlot *slot CTR_PSX_REGISTER("$5") = slotArg;
+	struct PsxPadSlot *slot = slotArg;
 
 	if (slot->subSlots == NULL)
 	{
@@ -122,7 +122,7 @@ s32 _mtapPreCom(struct PsxPadSlot *slotArg)
 		}
 		else
 		{
-			register s32 i CTR_PSX_REGISTER("$3");
+			s32 i;
 			register struct PsxPadSlot *subBase CTR_PSX_REGISTER("$4") = slot->parent->subSlots;
 			struct PsxPadSlot *sub = subBase;
 
@@ -138,13 +138,11 @@ s32 _mtapPreCom(struct PsxPadSlot *slotArg)
 	{
 		// NOTE(aalhendi): Preserve the retail rxBuf[0] == 0xf3 check and barrier
 		// so GCC 2.8.1 keeps both checks without caching 0xf3 across the inner test.
-		register u8 *rxBuf CTR_PSX_REGISTER("$2") = *(u8 *const volatile *)&slot->rxBuf;
-		register u32 rx0 CTR_PSX_REGISTER("$3");
-		register u32 tag CTR_PSX_REGISTER("$2");
+		u8 *rxBuf = *(u8 *const volatile *)&slot->rxBuf;
+		u32 rx0;
+		u32 tag;
 
-		CTR_PSX_KEEP_VALUE(rxBuf);
 		rx0 = rxBuf[0];
-		CTR_PSX_KEEP_VALUE(rx0);
 		tag = 0xf3;
 		CTR_PSX_KEEP_VALUE(tag);
 		if (rx0 == tag)

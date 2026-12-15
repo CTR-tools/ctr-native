@@ -18,7 +18,6 @@ void StClearRing(void)
 {
 	register u32 statePage CTR_PSX_REGISTER("$1");
 	u32 count = St_ringCount;
-	CTR_PSX_OBSERVE_VALUE(count);
 	ST_STORE(u32, St_state8009ec30, 5072u, 0);
 	ST_STORE(u32, St_state8009ec2c, 5076u, 0);
 	ST_STORE(u32, St_state8009ec28, 5080u, 0);

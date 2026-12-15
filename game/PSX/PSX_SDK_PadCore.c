@@ -38,7 +38,6 @@ s32 _padRecvActAlign(struct PsxPadSlot *slot)
 		// numAct load in retail order.
 		CTR_PSX_FORGET_VALUE(act);
 		empty = 0xff;
-		CTR_PSX_KEEP_VALUE(empty);
 		actOffs = 0;
 		do
 		{
@@ -260,7 +259,6 @@ s32 _padGetActSize(struct PsxPadSlot *slot)
 
 	// NOTE(aalhendi): Keep the +4 constant associated with actBytes ($v1)
 	// rather than folding into modeBytes ($v0).
-	CTR_PSX_OBSERVE_VALUE(actBytes);
 	return modeBytes + actBytes + (s32)extra;
 }
 
@@ -363,7 +361,6 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 			if ((info->func == rx[4]) && (info->sub == (rx[5] & 0x7f)) && (info->size == rx[6]) && (info->curr == rx[7]))
 			{
 				b5 = rx[5];
-				CTR_PSX_FORGET_VALUE(b5);
 				if (info->sign == (b5 >> 7))
 				{
 					slot->verifyVal = 0;
@@ -384,7 +381,6 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 			info->size = (*(u8 *const volatile *)&slot->rxBuf)[6];
 			info->curr = (*(u8 *const volatile *)&slot->rxBuf)[7];
 			b5 = (*(u8 *const volatile *)&slot->rxBuf)[5];
-			CTR_PSX_FORGET_VALUE(b5);
 			info->sign = (u8)(b5 >> 7);
 		}
 		if (slot->verifyVal != 0)
@@ -449,7 +445,7 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 		CTR_PSX_FORGET_VALUE(firstStop);
 		if (count != firstStop)
 		{
-			register u8 *endPtr CTR_PSX_REGISTER("$8") = &slot->numModes;
+			u8 *endPtr = &slot->numModes;
 			register u16 mismatch CTR_PSX_REGISTER("$10") = 0xffff;
 			u8 **cursorPtr = &psxPadCombCursor;
 			register s32 stop CTR_PSX_REGISTER("$9");
@@ -458,7 +454,6 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 			CTR_PSX_KEEP_VALUE(mismatch);
 			CTR_PSX_KEEP_VALUE(cursorPtr);
 			stop = -1;
-			CTR_PSX_KEEP_VALUE(stop);
 			do
 			{
 				if (slot->combRem == 0)
@@ -648,10 +643,10 @@ void _mtapInit(void)
 {
 	// NOTE(aalhendi): Match retail saved-register assignment ($s0=slots, $s1=subs)
 	// and keep the final callback store ordered before the epilogue restores.
-	register struct PsxPadSlot *slots CTR_PSX_REGISTER("$16") = psxPadSlots;
-	register struct PsxPadSlot *subs CTR_PSX_REGISTER("$17");
-	register u8 *rx CTR_PSX_REGISTER("$2");
-	register u8 *tx CTR_PSX_REGISTER("$3");
+	struct PsxPadSlot *slots = psxPadSlots;
+	struct PsxPadSlot *subs;
+	u8 *rx;
+	u8 *tx;
 	void (*recvAuto)(struct PsxPadSlot *);
 
 	bzero(slots, sizeof(psxPadSlots));
@@ -675,11 +670,9 @@ void _mtapInit(void)
 	psxPadPreComCb = _mtapPreCom;
 	psxPadCanExecCmd = _mtapCanExecCmd;
 	recvAuto = _mtapRecvAuto;
-	CTR_PSX_KEEP_VALUE(recvAuto);
 	psxPadRootSlots = slots;
 	slots[1].txBuf = tx;
 	slots[1].subSlots = subs;
-	CTR_PSX_MEMORY_BARRIER();
 	psxPadRecvAutoCb = recvAuto;
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -725,10 +718,10 @@ void _mtapEndCom(s32 status)
 {
 	// NOTE(aalhendi): Hoist loop-invariant table bases and sentinel into retail
 	// saved registers ($s0=slots, $s1=subCount, $s2=-9, $s3=statusTbl) with $a1=status.
-	register s32 st CTR_PSX_REGISTER("$5") = status;
+	s32 st = status;
 	register struct PsxPadSlot *slots CTR_PSX_REGISTER("$16") = psxPadSlots;
-	register s32 *statusTbl CTR_PSX_REGISTER("$19") = psxPadPortStatus;
-	register s32 neg9 CTR_PSX_REGISTER("$18") = -9;
+	s32 *statusTbl = psxPadPortStatus;
+	s32 neg9 = -9;
 	register s32 *subCountTbl CTR_PSX_REGISTER("$17") = psxPadPortSubCount;
 	s32 started;
 
@@ -789,7 +782,7 @@ s32 _mtapTxByte(struct PsxPadSlot *slotArg, s32 mtapActive)
 	// NOTE(aalhendi): Keep slot in $a0 and converge leaf returns on $v0 so the
 	// command-byte switch shares the single epilogue and byte-load tail.
 	struct PsxPadSlot *slot CTR_PSX_GLOBAL_REGISTER_HINT("$4") = slotArg;
-	register s32 ret CTR_PSX_REGISTER("$2");
+	s32 ret;
 	s32 rawIdx = (s32)slot->txIdx - 3;
 	s32 idx;
 	s32 cmd;
@@ -845,7 +838,6 @@ s32 _mtapTxByte(struct PsxPadSlot *slotArg, s32 mtapActive)
 			goto done;
 		}
 	}
-	CTR_PSX_OBSERVE_VALUE(idx);
 	{
 		s32 rem CTR_PSX_LOCAL_REGISTER_HINT("$4") = idx + 2;
 
@@ -902,14 +894,13 @@ void _mtapFailAuto(struct PsxPadSlot *slot, s32 unused)
 {
 	// NOTE(aalhendi): Keep slot in $s1 so the recursive multitap loop assigns
 	// the loop counter to $s2 and idHi stays materialized in $s3 before checks.
-	register struct PsxPadSlot *s CTR_PSX_REGISTER("$17") = slot;
+	struct PsxPadSlot *s = slot;
 	u32 idHi;
 	struct PsxPadSlot *sub;
 	u8 prev55;
 
 	(void)unused;
 	idHi = s->rxBuf[0] >> 4;
-	CTR_PSX_KEEP_VALUE(idHi);
 	if (s->mtapType != 8)
 	{
 		if (idHi == 8 && s == s->parent)
@@ -1024,7 +1015,7 @@ s32 _mtapCanExecCmd(struct PsxPadSlot *slot)
 {
 	// NOTE(aalhendi): Converge leaf returns on $v0 and place the sub-slot load
 	// delay before the loop header so the back-edge targets the first loop load.
-	register s32 ret CTR_PSX_REGISTER("$2");
+	s32 ret;
 
 	if (slot->modeId == 0)
 	{

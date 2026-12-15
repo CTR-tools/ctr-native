@@ -28,7 +28,6 @@ int CdInit(void)
 		s32 res = psxCdInitStep();
 		s32 ok = 1;
 
-		CTR_PSX_ORDER_VALUES(ok, res);
 		CTR_PSX_KEEP_VALUE(ok);
 		if (res == ok)
 		{

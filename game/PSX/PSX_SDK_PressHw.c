@@ -111,7 +111,7 @@ s32 psxDctTimeoutHw(const char *msg)
 {
 	// NOTE(aalhendi): Materialize the zero return value in $v0 between the
 	// DMA1 CHCR clear and the trailing MDEC reset matching retail libpress.
-	register s32 ret CTR_PSX_REGISTER("$2");
+	s32 ret;
 
 	printf("%s timeout:\n", msg);
 	*psxMdecCtrl = 0x80000000u;

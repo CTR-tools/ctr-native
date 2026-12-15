@@ -7,9 +7,9 @@ int SpuSetReverbModeParam(SpuReverbAttr *attr)
 	// nine callee-saved registers so clearWa spills to 88(sp), revOn lands in
 	// s7, and fbChanged lands in s8 without manual $30 pinning.
 	register u32 mask CTR_PSX_REGISTER("$19");
-	register s32 all CTR_PSX_REGISTER("$21");
-	register s32 modeChanged CTR_PSX_REGISTER("$20");
-	register s32 delayChanged CTR_PSX_REGISTER("$22");
+	s32 all;
+	s32 modeChanged;
+	s32 delayChanged;
 	s32 fbChanged;
 	s32 clearWa = 0;
 	s32 revOn;
@@ -28,7 +28,7 @@ int SpuSetReverbModeParam(SpuReverbAttr *attr)
 	{
 		// NOTE(aalhendi): Keep mode in s0 and the start-address table base in
 		// s1 so the table pointer loads in the _SpuIsInAllocateArea_ delay slot.
-		register s32 mode CTR_PSX_REGISTER("$16") = attr->mode;
+		s32 mode = attr->mode;
 		register u32 *startAddr CTR_PSX_REGISTER("$17");
 
 		if ((mode & SPU_REV_MODE_CLEAR_WA) != 0)
