@@ -10,6 +10,7 @@ struct RenderPose
 	MATRIX matrix;
 	SVec3 scale;
 	u16 animFrame;
+	s16 animPhase;
 	s16 vertSplit;
 	u8 animIndex;
 	u32 flags;
@@ -21,6 +22,7 @@ struct RenderPoseFrames
 	struct ModelFrame *next;
 	int deltaArray;
 	int lastTick;
+	u16 vertexBlend;
 };
 
 static inline struct RenderPose RenderPose_Capture(const struct Instance *inst)
@@ -40,7 +42,7 @@ static inline int RenderPose_Lerp(int from, int to, int phase)
 	return from + ((s64)to - from) * phase / FP_ONE;
 }
 
-// Only pair consecutive samples of the same instance. Vertex frames remain discrete.
+// Only pair consecutive samples of the same instance.
 static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game, const struct RenderPose *from,
                                                   const struct RenderPose *to, int phase)
 {
@@ -56,6 +58,11 @@ static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game
 	struct RenderPose result = *from;
 	if (phase > 0)
 	{
+		int step = to->animFrame - from->animFrame;
+		if (from->animIndex == to->animIndex && (step == 1 || step == -1))
+		{
+			result.animPhase = step * phase;
+		}
 		RenderRotation_Sample(&result.matrix, &from->matrix, &to->matrix, phase);
 		for (int axis = 0; axis < 3; axis++)
 		{
@@ -96,13 +103,26 @@ static inline struct RenderPoseFrames RenderPose_Resolve(const struct RenderPose
 	frames.deltaArray = (int)anim->ptrDeltaArray;
 	frames.lastTick = (anim->numFrames & RENDER_POSE_COUNT_MASK) - 1;
 	const bool halfSteps = (anim->numFrames & RENDER_POSE_HALF_STEPS) != 0;
-	const int last = halfSteps ? frames.lastTick / 2 : frames.lastTick;
-	const int index = halfSteps ? pose->animFrame / 2 : pose->animFrame;
+	int tick = pose->animFrame;
+	int time = tick * FP_ONE;
+	if (tick > frames.lastTick)
+	{
+		time = frames.lastTick * FP_ONE;
+	}
+	else if (time + pose->animPhase >= 0 && time + pose->animPhase <= frames.lastTick * FP_ONE)
+	{
+		time += pose->animPhase;
+	}
+	if (halfSteps)
+	{
+		time /= 2;
+	}
 	const u16 stride = (u16)anim->frameSize;
 	u8 *first = (u8 *)anim + sizeof(*anim);
-	u8 *current = first + (u32)(index > last ? last : index) * stride;
+	u8 *current = first + (u32)(time / FP_ONE) * stride;
 	frames.current = (struct ModelFrame *)current;
-	if (halfSteps && (pose->animFrame & 1))
+	frames.vertexBlend = time % FP_ONE;
+	if (frames.vertexBlend)
 	{
 		frames.next = (struct ModelFrame *)(current + stride);
 	}

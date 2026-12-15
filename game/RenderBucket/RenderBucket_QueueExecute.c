@@ -3,6 +3,7 @@
 #include <platform/graphics/native_draw_distance.h>
 #include <render_bucket_scratch.h>
 #include "RenderBucket_PgxpTranslation.h"
+#include "RenderVertex.h"
 #include <widescreen.h>
 
 
@@ -71,20 +72,6 @@ typedef struct
 	u8 y;
 	u8 z;
 } RenderBucketCompVertex;
-
-typedef struct
-{
-	u8 x;
-	u8 y;
-	u8 z;
-	u8 w;
-} RenderBucketVertex;
-
-struct RenderBucketPackedVertex
-{
-	u32 xy;
-	u32 z;
-};
 
 struct RenderBucketFrameOriginScratch
 {
@@ -998,39 +985,11 @@ static void RenderBucket_ProjectBoundsUpdate3(struct RenderBucketBounds *bounds,
 	RenderBucket_BoundsUpdate_80071524(bounds, sxy2, depth2);
 }
 
-static u32 RenderBucket_PackedFrameXY(struct ModelFrame *frame, struct ModelFrame *nextFrame)
-{
-	u32 packedXY = RenderBucket_ReadPackedWord(&frame->pos.x);
-	int blendedY;
-	int blendedX;
-
-	if (nextFrame == 0)
-	{
-		return packedXY;
-	}
-
-	// NOTE(aalhendi): Retail QueueDraw averages current/next frame bounds at
-	// 0x80070db4-0x80070df0 before the 0x3fc bbox projection.
-	blendedY = RenderBucket_MipsSll(RenderBucket_MipsAdd(nextFrame->pos.y, (s32)packedXY >> 16) >> 2, 17);
-	blendedX = (RenderBucket_MipsAdd(nextFrame->pos.x, (s16)packedXY) >> 1) & 0xffff;
-	return blendedY | blendedX;
-}
-
-static int RenderBucket_FrameZ(struct ModelFrame *frame, struct ModelFrame *nextFrame)
-{
-	if (nextFrame == 0)
-	{
-		return frame->pos.z;
-	}
-
-	return RenderBucket_MipsAdd(frame->pos.z, nextFrame->pos.z) >> 1;
-}
-
-static void RenderBucket_ProjectFrameBounds(struct ModelFrame *frame, struct ModelFrame *nextFrame, struct PushBuffer *pb, const MATRIX *projectionMvp,
+static void RenderBucket_ProjectFrameBounds(SVec3 origin, struct PushBuffer *pb, const MATRIX *projectionMvp,
                                             struct RenderBucketBounds *bounds, int *geomScreenHalf)
 {
-	u32 minXY = RenderBucket_MipsSll(RenderBucket_PackedFrameXY(frame, nextFrame), 2) & 0xfff8ffff;
-	u32 minZ = RenderBucket_MipsSll(RenderBucket_FrameZ(frame, nextFrame), 2);
+	u32 minXY = RenderBucket_MipsSll(CTR_PackS16Pair(origin.x, origin.y), 2) & 0xfff8ffff;
+	u32 minZ = RenderBucket_MipsSll(origin.z, 2);
 	u32 maxXMinY = RenderBucket_MipsAdd(minXY, 0x3fc) & 0xfff8ffff;
 	u32 maxXMaxY = RenderBucket_MipsAdd(maxXMinY, 0x03fc0000);
 	u32 minXMaxY = RenderBucket_MipsAdd(minXY, 0x03fc0000);
@@ -1489,7 +1448,7 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 	*projectionMvp = idpp->mvp;
 }
 
-static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct RenderPose *pose, struct ModelHeader *mh, struct ModelFrame *frame,
+static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct RenderPose *pose, struct ModelHeader *mh, SVec3 origin,
                                                                   struct ModelFrame *nextFrame, struct PushBuffer *pb, struct InstDrawPerPlayer *idpp,
                                                                   int viewDepth, u32 *instFlags, const struct RenderBucketMatrixState *matrixState,
                                                                   MATRIX *projectionMvp)
@@ -1578,7 +1537,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		return split;
 	}
 
-	frameY = (s16)(RenderBucket_PackedFrameXY(frame, nextFrame) >> 16);
+	frameY = origin.y;
 	baseY = RenderBucket_MipsAdd(pose->matrix.t[1], (frameY / matrixState->scratch76) >> 12);
 	rawSplit = RenderBucket_MipsSub(pose->vertSplit, baseY);
 	matrixOr = matrixState->m0 | matrixState->m1 | matrixState->m2 | matrixState->m3 | matrixState->m4;
@@ -1760,7 +1719,7 @@ static int RenderBucket_ShouldAllocateSecondaryRange(u32 instFlags, const struct
 	return RenderBucket_HasSplitOutput(split);
 }
 
-static int RenderBucket_BuildDepthRange(struct Instance *inst, struct ModelFrame *frame, struct ModelFrame *nextFrame, struct PushBuffer *pb,
+static int RenderBucket_BuildDepthRange(struct Instance *inst, SVec3 origin, struct PushBuffer *pb,
                                         struct InstDrawPerPlayer *idpp, struct RenderBucketQueueState *queueState, int viewDepth, int normalDepthBias,
                                         int secondaryDepthBias, u32 *instFlags, const struct RenderBucketSplitState *split, const MATRIX *projectionMvp)
 {
@@ -1771,7 +1730,7 @@ static int RenderBucket_BuildDepthRange(struct Instance *inst, struct ModelFrame
 	int minDepth;
 	int maxDepth;
 
-	RenderBucket_ProjectFrameBounds(frame, nextFrame, pb, projectionMvp, &bounds, &geomScreenHalf);
+	RenderBucket_ProjectFrameBounds(origin, pb, projectionMvp, &bounds, &geomScreenHalf);
 	const bool coversKart = bounds.minX <= pb->rect.w / 2 && bounds.maxX >= pb->rect.w / 2 &&
 	    bounds.minY <= pb->rect.h / 2 && bounds.maxY >= pb->rect.h / 2;
 	if (Chaos_HideCameraInstance(pb, inst, bounds.minZ, coversKart))
@@ -1953,10 +1912,12 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	RenderPose_Advance(inst, &pose, frames.lastTick, gameMode1, playerIndex, &queuedFlags);
 	idpp->ptrCurrFrame = frame;
 	idpp->ptrNextFrame = nextFrame;
+	idpp->vertexBlend = frames.vertexBlend;
+	SVec3 origin = RenderVertex_Origin(&frames);
 	RenderBucket_StoreMatrixWords(&idpp->m3x3, matrixState.m0, matrixState.m1, matrixState.m2, matrixState.m3, matrixState.m4);
-	split = RenderBucket_BuildSplitState(&pose, mh, frame, nextFrame, pb, idpp, viewDepth, &queuedFlags, &matrixState, &projectionMvp);
+	split = RenderBucket_BuildSplitState(&pose, mh, origin, nextFrame, pb, idpp, viewDepth, &queuedFlags, &matrixState, &projectionMvp);
 
-	if (RenderBucket_BuildDepthRange(inst, frame, nextFrame, pb, idpp, queueState, viewDepth, normalDepthBias, secondaryDepthBias, &queuedFlags, &split,
+	if (RenderBucket_BuildDepthRange(inst, origin, pb, idpp, queueState, viewDepth, normalDepthBias, secondaryDepthBias, &queuedFlags, &split,
 	                                 &projectionMvp) == 0)
 	{
 		idpp->instFlags = queuedFlags;
@@ -2048,55 +2009,10 @@ void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otState
 	return entry;
 }
 
-static u32 RenderBucket_PackModelVertexXY(struct RenderBucketDrawContext *ctx, const RenderBucketVertex *vertex)
-{
-	u32 frameOriginXY = (u16)(ctx->mf->pos.x & 0x7fff) | ((u32)(u16)ctx->mf->pos.y << 16);
-	u32 vertexXZ = ((u32)vertex->x) | ((u32)vertex->z << 16);
-
-	// NOTE(aalhendi): Retail does a single packed 32-bit add:
-	// `((vertex & 0x00ff00ff) + frameOriginXY) << 2`, so preserve possible
-	// carry from the low X half into the packed Z half. Execute masks frame X
-	// with 0x7fff before writing the non-interpolated origin scratch word.
-	return ((vertexXZ + frameOriginXY) << 2) & 0xfff8ffff;
-}
-
-static u32 RenderBucket_PackInterpolatedModelVertexXY(struct RenderBucketDrawContext *ctx, const RenderBucketVertex *curr, const RenderBucketVertex *next)
-{
-	struct ModelFrame *nextFrame = ctx->idpp->ptrNextFrame;
-	u32 frameOriginXY = (u16)(ctx->mf->pos.x + nextFrame->pos.x);
-	u32 currXZ = ((u32)curr->x) | ((u32)curr->z << 16);
-	u32 nextXZ = ((u32)next->x) | ((u32)next->z << 16);
-
-	frameOriginXY |= (u32)(u16)(ctx->mf->pos.y + nextFrame->pos.y) << 16;
-
-	// NOTE(aalhendi): Source-backs retail next-frame decoder 0x8006b464-
-	// 0x8006b480: current and next vertex X/Z bytes are added with the summed
-	// frame origin, then shifted by one instead of the non-interpolated << 2.
-	return ((currXZ + nextXZ + frameOriginXY) << 1) & 0xfff8ffff;
-}
-
-static u32 RenderBucket_ModelVertexZ(struct RenderBucketDrawContext *ctx, const RenderBucketVertex *vertex)
-{
-	return ((u32)(ctx->mf->pos.z + vertex->y)) << 2;
-}
-
-static u32 RenderBucket_InterpolatedModelVertexZ(struct RenderBucketDrawContext *ctx, const RenderBucketVertex *curr, const RenderBucketVertex *next)
-{
-	struct ModelFrame *nextFrame = ctx->idpp->ptrNextFrame;
-	int z = (int)curr->y + (int)next->y + (int)ctx->mf->pos.z + (int)nextFrame->pos.z;
-
-	// NOTE(aalhendi): Source-backs retail 0x8006b480-0x8006b49c. The vertical
-	// byte pair and summed frame Z are doubled, producing the halfway frame.
-	return (u32)RenderBucket_MipsSll(z, 1);
-}
-
 static struct RenderBucketPackedVertex RenderBucket_CachePackedVertex(struct RenderBucketDrawContext *ctx, u16 stackIndex)
 {
 	struct RenderBucketPackedVertex *scratchVertex = RenderBucket_PackedVertexScratch(stackIndex);
-	struct RenderBucketPackedVertex packed;
-
-	packed.xy = RenderBucket_PackModelVertexXY(ctx, &ctx->stack[stackIndex]);
-	packed.z = RenderBucket_ModelVertexZ(ctx, &ctx->stack[stackIndex]);
+	struct RenderBucketPackedVertex packed = RenderVertex_Pack(ctx->mf, &ctx->stack[stackIndex]);
 	ctx->packedStack[stackIndex] = packed;
 	*scratchVertex = packed;
 	return packed;
@@ -2106,10 +2022,7 @@ static struct RenderBucketPackedVertex RenderBucket_CacheInterpolatedPackedVerte
                                                                                   const RenderBucketVertex *curr, const RenderBucketVertex *next)
 {
 	struct RenderBucketPackedVertex *scratchVertex = RenderBucket_PackedVertexScratch(stackIndex);
-	struct RenderBucketPackedVertex packed;
-
-	packed.xy = RenderBucket_PackInterpolatedModelVertexXY(ctx, curr, next);
-	packed.z = RenderBucket_InterpolatedModelVertexZ(ctx, curr, next);
+	struct RenderBucketPackedVertex packed = RenderVertex_Blend(ctx->mf, ctx->idpp->ptrNextFrame, curr, next, ctx->idpp->vertexBlend);
 	ctx->packedStack[stackIndex] = packed;
 	*scratchVertex = packed;
 	return packed;

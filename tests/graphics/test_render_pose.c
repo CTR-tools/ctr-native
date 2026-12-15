@@ -1,5 +1,5 @@
 #include <shared/ctr_test.h>
-#include <game/RenderBucket/RenderPose.h>
+#include <game/RenderBucket/RenderVertex.h>
 
 static void TestFrameSelection(void)
 {
@@ -45,6 +45,58 @@ static void TestFrameSelection(void)
 	header.unk3 = 42;
 	frames = RenderPose_Resolve(&pose, &header);
 	CTR_TEST_CHECK(frames.current == header.ptrFrameData && frames.deltaArray == 42 && frames.lastTick < 0, "static LOD ignores clip index");
+}
+
+static void TestVertexSampling(void)
+{
+	static struct GameTracker game;
+	struct
+	{
+		struct ModelAnim anim;
+		struct ModelFrame frames[3];
+	} clip = {0};
+	clip.anim.frameSize = sizeof(struct ModelFrame);
+	clip.anim.numFrames = 3;
+	struct ModelAnim *clips[] = {&clip.anim};
+	struct ModelHeader header = {.ptrAnimations = clips, .numAnimations = 1};
+	struct RenderPose a = {0}, b = {.animFrame = 1}, c = {.animFrame = 2};
+	struct RenderPose sample = RenderPose_Sample(&game, &a, &b, FP_ONE / 4);
+	struct RenderPoseFrames frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK(frames.current == clip.frames && frames.next == clip.frames + 1, "ordinary adjacent samples share a vertex pair");
+	CTR_TEST_CHECK_EQ(frames.vertexBlend, FP_ONE / 4, "ordinary forward interpolation");
+	sample = RenderPose_Sample(&game, &b, &a, FP_ONE / 4);
+	frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK(frames.current == clip.frames && frames.vertexBlend == FP_ONE * 3 / 4, "reverse chooses the preceding pair");
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &c, &a, FP_ONE / 2).animPhase, 0, "discontinuous frame jump");
+	game.gameMode1 = PAUSE_ALL;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &a, &b, FP_ONE / 2).animPhase, 0, "pause holds vertex positions");
+	game.gameMode1 = 0;
+	clip.anim.numFrames |= RENDER_POSE_HALF_STEPS;
+	sample = RenderPose_Sample(&game, &a, &b, FP_ONE / 2);
+	frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK_EQ(frames.vertexBlend, FP_ONE / 4, "first half step");
+	sample = RenderPose_Sample(&game, &b, &c, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(RenderPose_Resolve(&sample, &header).vertexBlend, FP_ONE * 3 / 4, "second half step");
+	CTR_TEST_CHECK_EQ(RenderPose_Resolve(&b, &header).vertexBlend, FP_ONE / 2, "original odd step");
+	b.animIndex = 1;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &a, &b, FP_ONE / 2).animPhase, 0, "clip change holds the earlier frame");
+
+	struct ModelFrame *first = frames.current, *last = frames.next;
+	first->pos = (SVec3){-10, -5, -12};
+	last->pos = (SVec3){6, 9, 4};
+	SVec3 origin = RenderVertex_Origin(&frames);
+	CTR_TEST_CHECK(origin.x == -6 && origin.y == -1 && origin.z == -8, "bounds follow the quarter step");
+	RenderBucketVertex v = {2, 4, 1, 0}, w = {10, 12, 3, 0};
+	for (int i = 0; i <= 4; i++)
+	{
+		struct RenderBucketPackedVertex packed = RenderVertex_Blend(first, last, &v, &w, i * FP_ONE / 4);
+		CTR_TEST_CHECK_EQ((s16)packed.xy, -32 + 24 * i, "signed X");
+		CTR_TEST_CHECK_EQ((s16)(packed.xy >> 16), -16 + 16 * i, "packed Y");
+		CTR_TEST_CHECK_EQ((s32)packed.z, -32 + 24 * i, "vertical byte");
+	}
+	last->pos.y = 7;
+	struct RenderBucketPackedVertex mid = RenderVertex_Blend(first, last, &v, &w, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(mid.xy, CTR_PackS16Pair(16, 8), "retail midpoint masks the low three Y bits");
 }
 
 static void TestAdvance(void)
@@ -186,6 +238,7 @@ static void TestRotations(void)
 int main(void)
 {
 	TestFrameSelection();
+	TestVertexSampling();
 	TestAdvance();
 	TestPoseSampling();
 	TestRotations();
