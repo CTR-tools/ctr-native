@@ -218,7 +218,6 @@ struct MetaPhys g_metaPhys[65] = {
 };
 #undef PHYSWRAP
 
-
 enum
 {
 	VEH_BIRTH_ADV_RETURN_LEVEL_COUNT = 0x14,
@@ -286,12 +285,12 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 		if ((GAME_TRACKER->podiumRewardID == STATIC_KEY) && (GAME_TRACKER->currAdvProfile.numKeys == 1))
 		{
 			register int numInstances CTR_PSX_REGISTER("$3");
-			register int instIndex CTR_PSX_REGISTER("$6");
-			register int loopLimit CTR_PSX_REGISTER("$7");
-			register u8 *nameCursor CTR_PSX_REGISTER("$4");
+			int instIndex;
+			int loopLimit;
+			u8 *nameCursor;
 			register u8 *doorName CTR_PSX_REGISTER("$5");
-			register u32 firstNameWord CTR_PSX_REGISTER("$8");
-			register int doorModelID CTR_PSX_REGISTER("$9");
+			u32 firstNameWord;
+			int doorModelID;
 
 			// NOTE(aalhendi): Retail compares the fixed-width door name as four
 			// words; the may-alias type keeps those loads valid in native C.
@@ -452,9 +451,9 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 
 		VehBirth_StartlinePosition:
 		{
-			register u8 *spawnOrder CTR_PSX_REGISTER("$3");
-			register u32 driverID CTR_PSX_REGISTER("$2");
-			register struct GameTracker *tracker CTR_PSX_REGISTER("$4");
+			u8 *spawnOrder;
+			u32 driverID;
+			struct GameTracker *tracker;
 			register u32 spawnIndex CTR_PSX_REGISTER("$5");
 
 			spawnOrder = (u8 *)kartSpawnOrderArray;
@@ -513,7 +512,7 @@ VehBirth_PositionReady:
 	{
 		register u32 normalX CTR_PSX_REGISTER("$2") = (u16)driver->AxisAngle3_normalVec.x;
 		register u32 normalY CTR_PSX_REGISTER("$3") = (u16)driver->AxisAngle3_normalVec.y;
-		register u32 normalZ CTR_PSX_REGISTER("$4") = (u16)driver->AxisAngle3_normalVec.z;
+		u32 normalZ = (u16)driver->AxisAngle3_normalVec.z;
 
 		driver->AxisAngle1_normalVec.x = normalX;
 		driver->AxisAngle2_normalVec.x = normalX;
@@ -524,7 +523,7 @@ VehBirth_PositionReady:
 	}
 
 	{
-		register int normalIndex CTR_PSX_REGISTER("$6") = 0;
+		int normalIndex = 0;
 		register struct Driver *normalDriver CTR_PSX_REGISTER("$5") = driver;
 
 		do
@@ -558,9 +557,9 @@ VehBirth_PositionReady:
 
 			if (shouldSpawnOutside)
 			{
-				register struct GameTracker *bossTracker CTR_PSX_REGISTER("$4");
+				struct GameTracker *bossTracker;
 				register u32 rotY CTR_PSX_REGISTER("$5");
-				register u32 updatedRotY CTR_PSX_REGISTER("$2");
+				u32 updatedRotY;
 
 				bossTracker = GAME_TRACKER;
 				updatedRotY = (u16)bossTracker->level1->ptrSpawnType2_PosRot[1].coords.posRot[1].rot.y;
@@ -580,12 +579,10 @@ VehBirth_PositionReady:
 					{
 						// NOTE(aalhendi): Make the redundant retail store observable so
 						// GCC can schedule it into the following jump's delay slot.
-						CTR_PSX_FORGET_VALUE(rotY);
 						driver->rotCurr.y = rotY;
 						goto VehBirth_BossRotationReady;
 					}
 
-					CTR_PSX_RELOAD(driver->rotCurr.y);
 					updatedRotY = (u16)driver->rotCurr.y + ANG_PI;
 
 				VehBirth_UpdateBossRotation:
@@ -674,12 +671,11 @@ VehBirth_RotationReady:
 	{
 		return;
 	}
-	CTR_PSX_KEEP_VALUE(spawnFlag);
 
 	if (driver->instSelf->thread->modelIndex == DYNAMIC_PLAYER)
 	{
 		register int funcIndex CTR_PSX_REGISTER("$6");
-		register u8 *funcCursor CTR_PSX_REGISTER("$2");
+		u8 *funcCursor;
 
 		// NOTE(aalhendi): Retail carries a base at Driver+0x30 and clears
 		// the function table through a +0x54 displacement.
@@ -761,7 +757,6 @@ VehBirth_RotationReady:
 	}
 }
 
-
 void VehBirth_TeleportAll(struct GameTracker *gGT, u32 spawnFlags)
 {
 	struct Driver *d;
@@ -809,8 +804,8 @@ typedef u32 VehBirthWord CTR_MAY_ALIAS;
 struct Model *VehBirth_GetModelByName(char *searchName)
 {
 	int i;
-	register struct Model *m CTR_PSX_REGISTER("$6");
-	register struct Model **loadedModels CTR_PSX_REGISTER("$2");
+	struct Model *m;
+	struct Model **loadedModels;
 	struct Model *extraModel;
 	struct Model **models;
 
@@ -858,10 +853,10 @@ FoundModel:
 
 void VehBirth_SetConsts(struct Driver *driver)
 {
-	register struct MetaPhys *metaPhysBase CTR_PSX_REGISTER("$8");
+	struct MetaPhys *metaPhysBase;
 	register struct MetaPhys *metaPhys CTR_PSX_REGISTER("$5");
-	register u32 metaPhysPage CTR_PSX_REGISTER("$2");
-	register u32 metaPhysByteOffset CTR_PSX_REGISTER("$6");
+	u32 metaPhysPage;
+	u32 metaPhysByteOffset;
 	register u32 i CTR_PSX_REGISTER("$7");
 	struct MetaDataCHAR *characterMetadata;
 	register s16 *characterIDs;
@@ -916,7 +911,7 @@ void VehBirth_EngineAudio_AllPlayers(void)
 	struct GameTracker *gGT = GAME_TRACKER;
 	struct Thread *th;
 	struct Driver *d;
-	register u32 driverID CTR_PSX_REGISTER("$3");
+	u32 driverID;
 	register int engine CTR_PSX_REGISTER("$4");
 
 	for (th = gGT->threadBuckets[PLAYER].thread; th != 0; th = th->siblingThread)
@@ -924,7 +919,6 @@ void VehBirth_EngineAudio_AllPlayers(void)
 		d = th->object;
 		driverID = d->driverID;
 		engine = MetaDataCharacters[g_characterIDs[driverID]].engineID;
-		CTR_PSX_MEMORY_BARRIER();
 		engine = (engine * 4) + driverID;
 
 		EngineAudio_InitOnce((u16)engine, HOWL_SFX_CENTER_NO_DISTORTION);
@@ -996,7 +990,6 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	// the end of the function
 	collisionValue = DYNAMIC_PLAYER;
 	CTR_PSX_KEEP_VALUE(playerIndex);
-	CTR_PSX_KEEP_VALUE(collisionValue);
 	t->modelIndex = (s16)collisionValue;
 
 	collisionValue = THREAD_DRIVER_HIT_RADIUS;
@@ -1018,7 +1011,7 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	else
 	{
 		register s16 *characterIDs CTR_PSX_REGISTER("$2");
-		register s16 *characterID CTR_PSX_REGISTER("$3");
+		s16 *characterID;
 
 		characterIDs = g_characterIDs;
 		characterID = &characterIDs[playerIndex];
@@ -1077,8 +1070,8 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 
 struct Driver *VehBirth_Player(int index)
 {
-	register struct Thread *t CTR_PSX_REGISTER("$16");
-	register struct Driver *d CTR_PSX_REGISTER("$17");
+	struct Thread *t;
+	struct Driver *d;
 	int teamID;
 
 	t = PROC_BirthWithObject(VEH_BIRTH_PLAYER_THREAD_FLAGS, 0, s_player, 0);

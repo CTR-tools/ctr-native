@@ -44,22 +44,20 @@ enum
 	VEH_PICK_BATTLE_HUD_COOLDOWN = 5,
 };
 
-
 int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Driver *attackDriver, int reason)
 {
 	int victimState = victimDriver->kartState;
 	register int victimID CTR_PSX_REGISTER("$2");
-	register int voiceType CTR_PSX_REGISTER("$4");
-	register u32 characterPage CTR_PSX_REGISTER("$3");
+	int voiceType;
+	u32 characterPage;
 	register s16 *characterIDs CTR_PSX_REGISTER("$3");
 	struct Thread *victimThread;
 	int battleResultPass;
 	SVec4 worldPosition;
 	SVec2 posScreen;
-	register s16 *screenPosition CTR_PSX_REGISTER("$6");
+	s16 *screenPosition;
 	register int one CTR_PSX_REGISTER("$20") = 1;
 
-	CTR_PSX_KEEP_VALUE(one);
 	victimDriver->pendingDamageType = 0;
 
 	if (victimState == KS_MASK_GRABBED)
@@ -82,12 +80,11 @@ int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Dr
 	if (victimDriver->instBubbleHold != NULL)
 	{
 		{
-			register struct Shield *shield CTR_PSX_REGISTER("$3");
-			register u32 shieldFlags CTR_PSX_REGISTER("$2");
+			struct Shield *shield;
+			u32 shieldFlags;
 
 			shield = victimDriver->instBubbleHold->thread->object;
 			shieldFlags = shield->flags;
-			CTR_PSX_OBSERVE_VALUE(shieldFlags);
 			voiceType = VEH_PICK_VOICELINE_VICTIM_LAUGH;
 			shield->flags = (u16)(shieldFlags | SHIELD_FLAG_POP_ON_DAMAGE);
 			CTR_PSX_OBSERVE_MEMORY(shield->flags);
@@ -156,8 +153,8 @@ Blast:
 
 	{
 		register u32 tumblePage CTR_PSX_REGISTER("$2");
-		register DriverFunc currentInit CTR_PSX_REGISTER("$3");
-		register DriverFunc tumbleInit CTR_PSX_REGISTER("$5");
+		DriverFunc currentInit;
+		DriverFunc tumbleInit;
 
 		tumblePage = VEH_TUMBLE_INIT_PAGE;
 		CTR_PSX_FORGET_VALUE(tumblePage);
@@ -186,7 +183,7 @@ Blast:
 MaskGrab:
 	voiceType = VEH_PICK_VOICELINE_COMMON_DAMAGE;
 	{
-		register int noInputTimer CTR_PSX_REGISTER("$2");
+		int noInputTimer;
 
 		noInputTimer = VEH_PICK_MASK_GRAB_NO_INPUT_TIMER;
 		victimDriver->NoInputTimer = noInputTimer;
@@ -198,7 +195,6 @@ MaskGrab:
 		plantEatenInit = VehStuckProc_PlantEaten_Init;
 		VEH_LOAD_CHARACTER_IDS_PAGE(characterPage);
 		victimDriver->funcPtrs[DRIVER_FUNC_INIT] = plantEatenInit;
-		CTR_PSX_OBSERVE_MEMORY(victimDriver->funcPtrs[DRIVER_FUNC_INIT]);
 	}
 	victimID = victimDriver->driverID;
 	CTR_PSX_OBSERVE_VALUE(victimID);
@@ -206,7 +202,7 @@ MaskGrab:
 
 CommonDamageVoice:
 {
-	register s16 *characterEntry CTR_PSX_REGISTER("$2");
+	s16 *characterEntry;
 
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(characterEntry, characterIDs, CTR_MipsSll((u32)victimID, voiceType));
 	Voiceline_RequestPlay(voiceType, *characterEntry, VEH_PICK_VOICELINE_PRIORITY);

@@ -63,7 +63,7 @@ b32 VehGroundShadow_Subset1(struct TextureLayout *pDst, int iconIndex)
 {
 	// get pointer to icon
 	struct Icon *pIcon = GAME_TRACKER->ptrIcons[iconIndex];
-	register VehGroundShadowWord textureWord CTR_PSX_REGISTER("$2");
+	VehGroundShadowWord textureWord;
 
 	// validate icon pointer
 	if (!pIcon)
@@ -93,21 +93,21 @@ static inline void VehGroundShadow_LoadGteRotMatrix(const MATRIX *m)
 
 void VehGroundShadow_Main(void)
 {
-	register u8 *scratch CTR_PSX_REGISTER("$19");
+	u8 *scratch;
 	u32 *prim;
 	register s32 playerIndex CTR_PSX_REGISTER("$23");
-	register u8 *entryBase CTR_PSX_REGISTER("$21");
+	u8 *entryBase;
 	register u8 *pushBufferCursor CTR_PSX_REGISTER("$22");
-	register u32 colorOrDistance CTR_PSX_REGISTER("$20");
+	u32 colorOrDistance;
 	register u8 *entryCursor CTR_PSX_REGISTER("$18");
 	register s32 height CTR_PSX_REGISTER("$17");
-	register MATRIX *axisMatrix CTR_PSX_REGISTER("$16");
-	register size_t x CTR_PSX_REGISTER("$8");
+	MATRIX *axisMatrix;
+	size_t x;
 	register size_t y CTR_PSX_REGISTER("$6");
 	register size_t z CTR_PSX_REGISTER("$4");
-	register s32 culledState CTR_PSX_REGISTER("$11");
-	register s32 readyState CTR_PSX_REGISTER("$15");
-	register u8 *localVector CTR_PSX_REGISTER("$24");
+	s32 culledState;
+	s32 readyState;
+	u8 *localVector;
 	register size_t v0Value CTR_PSX_REGISTER("$2");
 	register size_t v1Value CTR_PSX_REGISTER("$3");
 	register size_t gteWord0 CTR_PSX_REGISTER("$12");
@@ -119,12 +119,12 @@ void VehGroundShadow_Main(void)
 	s32 axisAngle;
 	u32 *texture;
 	u32 *ot;
-	register s32 entryPlayerIndex CTR_PSX_REGISTER("$7");
+	s32 entryPlayerIndex;
 	s32 isSmallScreen;
 	s32 quadIndex;
 	s32 depthIndex;
-	register s32 localZ0 CTR_PSX_REGISTER("$10");
-	register s32 localZ1 CTR_PSX_REGISTER("$9");
+	s32 localZ0;
+	s32 localZ1;
 	s32 packetAddress;
 	s32 geomX;
 	s32 geomY;
@@ -135,7 +135,6 @@ void VehGroundShadow_Main(void)
 	scratch = CTR_SCRATCHPAD_PTR(u8, 0);
 	if (!VehGroundShadow_Subset1((struct TextureLayout *)z, (int)(size_t)localOutput))
 		return;
-	CTR_PSX_MEMORY_BARRIER();
 	if (!VehGroundShadow_Subset1((struct TextureLayout *)(scratch + 0x230), VEH_GROUND_SHADOW_ICON_RIGHT))
 		return;
 
@@ -144,7 +143,6 @@ void VehGroundShadow_Main(void)
 		struct DB *backBuffer = tracker->backBuffer;
 
 		prim = (u32 *)backBuffer->primMem.cursor;
-		CTR_PSX_KEEP_VALUE(prim);
 		if (prim + VEH_GROUND_SHADOW_PRIM_GUARD_WORDS >= (u32 *)backBuffer->primMem.guardEnd)
 			return;
 	}
@@ -246,7 +244,6 @@ void VehGroundShadow_Main(void)
 		driver = *(struct Driver **)(entryBase + 0x14);
 		if (driver == NULL)
 			goto drivers_done;
-		CTR_PSX_MEMORY_BARRIER();
 		VehGroundShadow_AddPointer(entryCursor, scratch, 0xb8);
 		do
 		{

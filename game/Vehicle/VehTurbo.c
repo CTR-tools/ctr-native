@@ -62,18 +62,18 @@ enum
 
 void VehTurbo_ProcessBucket(struct Thread *turboThread)
 {
-	register struct GameTracker *initialGameTracker CTR_PSX_REGISTER("$11");
-	register struct GameTracker *loopGameTracker CTR_PSX_REGISTER("$9");
+	struct GameTracker *initialGameTracker;
+	struct GameTracker *loopGameTracker;
 	struct Turbo *turbo;
 	register struct Instance *primaryBase CTR_PSX_REGISTER("$5");
-	register struct Instance *driverBase CTR_PSX_REGISTER("$2");
+	struct Instance *driverBase;
 	register u32 primary CTR_PSX_REGISTER("$7");
 	register u32 secondary CTR_PSX_REGISTER("$6");
 	register u32 driver CTR_PSX_REGISTER("$5");
-	register u32 clearMask CTR_PSX_REGISTER("$10");
+	u32 clearMask;
 	u32 range;
 	u16 depth;
-	register int i CTR_PSX_REGISTER("$8");
+	int i;
 
 	clearMask = ~DRAW_SUCCESSFUL;
 	if (turboThread == NULL)
@@ -152,10 +152,10 @@ void VehTurbo_ThTick(struct Thread *turboThread)
 	s16 elapsedTime;
 	u8 kartState;
 	// NOTE(aalhendi): These transient bindings preserve the retail allocator choices; CTR_NATIVE ignores them and keeps the same C semantics.
-	register u32 fireAudioDistort CTR_PSX_REGISTER("$4");
+	u32 fireAudioDistort;
 	register int fireSfxVolume CTR_PSX_REGISTER("$3");
 	register u32 fireAudioDistortSource CTR_PSX_REGISTER("$2");
-	register u32 fireAudioVolumeField CTR_PSX_REGISTER("$5");
+	u32 fireAudioVolumeField;
 	register u32 fireSfxParams CTR_PSX_REGISTER("$2");
 	register u32 fireRecycleParams CTR_PSX_REGISTER("$6");
 	u32 stopSfxParams;
@@ -169,7 +169,6 @@ void VehTurbo_ThTick(struct Thread *turboThread)
 
 		        // if alpha of turbo is zero
 		        ((u16)instance->alphaScale == 0)) &&
-
 
 		    (instanceDriver->thread->modelIndex != DYNAMIC_GHOST))
 		{

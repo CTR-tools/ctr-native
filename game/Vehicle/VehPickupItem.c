@@ -208,7 +208,7 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 	b32 boolGoodGuy;
 	u32 actionsFlagSet;
 	register char *beamName CTR_PSX_REGISTER("$5");
-	register struct Thread *beamThread CTR_PSX_REGISTER("$6");
+	struct Thread *beamThread;
 
 	if (!LOAD_IsOpen_RacingOrBattle() || ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) != 0))
 	{
@@ -228,8 +228,8 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 
 		currThread->funcThTick = RB_MaskWeapon_ThTick;
 		{
-			register s32 existingDuration CTR_PSX_REGISTER("$2");
-			register struct MaskHeadWeapon *existingMask CTR_PSX_REGISTER("$3");
+			s32 existingDuration;
+			struct MaskHeadWeapon *existingMask;
 
 			existingDuration = driver->numWumpas;
 			existingDuration = existingDuration < DRIVER_WUMPA_JUICED_COUNT;
@@ -243,7 +243,6 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 				existingDuration = MASK_HEAD_DURATION_NORMAL;
 				existingMask = currThread->object;
 			}
-			CTR_PSX_MEMORY_BARRIER();
 			existingMask->duration = (s16)existingDuration;
 		}
 
@@ -464,7 +463,7 @@ struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 
 #ifdef CTR_NATIVE
 		{
-			register u32 flagValue CTR_PSX_REGISTER("$12");
+			u32 flagValue;
 
 			flagValue = CFC2(31);
 			CTR_PSX_GTE_READ_DELAY();
@@ -472,7 +471,7 @@ struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 		}
 #else
 		{
-			register volatile s32 *flagPtr CTR_PSX_REGISTER("$2");
+			volatile s32 *flagPtr;
 
 			flagPtr = &projection.gteFlag;
 			__asm__ volatile("cfc2 $12,$31\n\t"
@@ -547,22 +546,18 @@ b32 VehPickupItem_PotionThrow(struct MineWeapon *mine, struct Instance *inst, u3
 		matrixX = inst->matrix.m[0][2];
 		CTR_PSX_KEEP_VALUE(matrixX);
 		result = 1;
-		CTR_PSX_KEEP_VALUE(result);
 		mine->velocity.x = (s16)((matrixX * 15) >> 9);
-		CTR_PSX_OBSERVE_MEMORY(mine->velocity.x);
 		matrixZ = inst->matrix.m[2][2];
 		mine->velocity.y = POTION_THROW_Y_VELOCITY;
 		mine->crateInst = NULL;
 		tailValue = (u16)mine->flags;
 		tailValue |= MINE_WEAPON_FLAG_THROWN;
 		mine->flags = (u16)tailValue;
-		CTR_PSX_OBSERVE_MEMORY(mine->flags);
 		tailValue = (matrixZ * 15) >> 9;
 	}
 	else if ((flags & POTION_THROW_BACKWARD) != 0)
 	{
 		result = 1;
-		CTR_PSX_KEEP_VALUE(result);
 		matrixX = inst->matrix.m[0][2];
 		mine->velocity.x = (s16)((matrixX * -POTION_THROW_SPEED) >> POTION_THROW_MATRIX_SHIFT);
 		CTR_PSX_OBSERVE_MEMORY(mine->velocity.x);
@@ -572,7 +567,6 @@ b32 VehPickupItem_PotionThrow(struct MineWeapon *mine, struct Instance *inst, u3
 		tailValue = (u16)mine->flags;
 		tailValue |= MINE_WEAPON_FLAG_THROWN;
 		mine->flags = (u16)tailValue;
-		CTR_PSX_OBSERVE_MEMORY(mine->flags);
 		tailValue = (matrixZ * -POTION_THROW_SPEED) >> POTION_THROW_MATRIX_SHIFT;
 	}
 	else
@@ -585,7 +579,6 @@ b32 VehPickupItem_PotionThrow(struct MineWeapon *mine, struct Instance *inst, u3
 		throwVelocity = (RngDeadCoed(&advRng) & POTION_THROW_RANDOM_MASK) - POTION_THROW_RANDOM_BIAS;
 		tailValue = inst->matrix.m[0][2];
 		mine->velocity.x = (s16)((tailValue * throwVelocity) >> POTION_THROW_MATRIX_SHIFT);
-		CTR_PSX_OBSERVE_MEMORY(mine->velocity.x);
 		tailValue = inst->matrix.m[2][2];
 		randomVelocityZ = (tailValue * throwVelocity) >> POTION_THROW_MATRIX_SHIFT;
 		mine->velocity.y = POTION_THROW_Y_VELOCITY;
@@ -594,7 +587,6 @@ b32 VehPickupItem_PotionThrow(struct MineWeapon *mine, struct Instance *inst, u3
 		result = 1;
 		tailValue |= MINE_WEAPON_FLAG_THROWN;
 		mine->flags = (u16)tailValue;
-		CTR_PSX_OBSERVE_MEMORY(mine->flags);
 		tailValue = randomVelocityZ;
 	}
 
@@ -660,10 +652,10 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 	ShootNowBombMissile:
 #endif
 	{
-		register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
+		struct Instance *weaponInst;
 		struct TrackerWeapon *tw;
-		register struct Driver *victim CTR_PSX_REGISTER("$17");
-		register MATRIX *weaponMatrix CTR_PSX_REGISTER("$20");
+		struct Driver *victim;
+		MATRIX *weaponMatrix;
 		int closest;
 
 		if ((s32)GAME_TRACKER->numMissiles >= ACTIVE_MISSILE_LIMIT)
@@ -693,7 +685,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 					int distX;
 					int distZ;
 #endif
-					register int dist CTR_PSX_REGISTER("$3");
+					int dist;
 
 					if (candidate == 0)
 					{
@@ -780,8 +772,8 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 #endif
 		weaponMatrix = &weaponInst->matrix;
 		{
-			register MATRIX *matrixArgument CTR_PSX_REGISTER("$4");
-			register const struct Instance *copySource CTR_PSX_REGISTER("$2");
+			MATRIX *matrixArgument;
+			const struct Instance *copySource;
 
 			copySource = d->instSelf;
 			CTR_PSX_KEEP_VALUE(copySource);
@@ -941,8 +933,8 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 #endif
 	{
 		register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
-		register s32 scale CTR_PSX_REGISTER("$16");
-		register struct Shield *shieldObj CTR_PSX_REGISTER("$17");
+		s32 scale;
+		struct Shield *shieldObj;
 
 		weaponInst =
 			INSTANCE_BirthWithThread(SHIELD_DARK_MODEL, s_shielddark, MEDIUM, OTHER, RB_ShieldDark_ThTick_Grow, sizeof(struct Shield), d->instSelf->thread);
@@ -1031,7 +1023,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 #endif
 	{
 		register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
-		register struct TrackerWeapon *tw CTR_PSX_REGISTER("$16");
+		struct TrackerWeapon *tw;
 		struct Driver *victim;
 		struct CheckpointNode *checkpoints;
 		struct Particle *p;
@@ -1154,16 +1146,16 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 	ShootNowMine:
 #endif
 	{
-		register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
-		register struct MineWeapon *mw CTR_PSX_REGISTER("$16");
+		struct Instance *weaponInst;
+		struct MineWeapon *mw;
 		register struct ScratchpadStruct *sps CTR_PSX_REGISTER("$17");
-		register s32 soundID CTR_PSX_REGISTER("$4");
-		register struct Instance *soundInstance CTR_PSX_REGISTER("$5");
-		register struct InstDef *instDef CTR_PSX_REGISTER("$3");
+		s32 soundID;
+		struct Instance *soundInstance;
+		struct InstDef *instDef;
 		register s32 modelTouched CTR_PSX_REGISTER("$4");
-		register MATRIX *matrixArgument CTR_PSX_REGISTER("$4");
-		register s16 *rotationNormal CTR_PSX_REGISTER("$5");
-		register s32 rotationAngle CTR_PSX_REGISTER("$6");
+		MATRIX *matrixArgument;
+		s16 *rotationNormal;
+		s32 rotationAngle;
 
 		sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, MINE_COLL_SCRATCH_OFFSET);
 
@@ -1183,7 +1175,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		}
 #endif
 		{
-			register const struct Instance *copySource CTR_PSX_REGISTER("$2");
+			const struct Instance *copySource;
 
 			soundID = SOUND_MINE_DROP;
 			CTR_PSX_KEEP_VALUE(soundID);
@@ -1230,13 +1222,11 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		mineProbeBottom.x = (s16)(u16)weaponInst->matrix.t[0];
 		mineProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
 		{
-			register struct GameTracker *gameTracker CTR_PSX_REGISTER("$3");
+			struct GameTracker *gameTracker;
 			register s32 probeBottomZ CTR_PSX_REGISTER("$4");
 
 			gameTracker = GAME_TRACKER;
-			CTR_PSX_KEEP_VALUE(gameTracker);
 			probeBottomZ = (u16)weaponInst->matrix.t[2];
-			CTR_PSX_KEEP_VALUE(probeBottomZ);
 			sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
 			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
 			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
@@ -1288,7 +1278,6 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		{
 			mw->stopFallAtY = sps->Union.QuadBlockColl.hitPos.y;
 			rotationAngle = d->angle;
-			CTR_PSX_KEEP_VALUE(rotationAngle);
 			rotationNormal = VehPickupItem_GetCollisionNormal(sps);
 		}
 		else
@@ -1319,16 +1308,16 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 	ShootNowBeaker:
 #endif
 	{
-		register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
+		struct Instance *weaponInst;
 		register struct MineWeapon *mw CTR_PSX_REGISTER("$16");
 		register struct ScratchpadStruct *sps CTR_PSX_REGISTER("$17");
-		register struct InstDef *instDef CTR_PSX_REGISTER("$3");
-		register s32 soundID CTR_PSX_REGISTER("$4");
-		register struct Instance *soundInstance CTR_PSX_REGISTER("$5");
+		struct InstDef *instDef;
+		s32 soundID;
+		struct Instance *soundInstance;
 		register s32 modelTouched CTR_PSX_REGISTER("$4");
-		register MATRIX *matrixArgument CTR_PSX_REGISTER("$4");
-		register s16 *rotationNormal CTR_PSX_REGISTER("$5");
-		register s32 rotationAngle CTR_PSX_REGISTER("$6");
+		MATRIX *matrixArgument;
+		s16 *rotationNormal;
+		s32 rotationAngle;
 		struct GamepadBuffer *gamepad;
 		struct ModelHeader *modelHeader;
 		u16 modelHeaderFlags;
@@ -1360,10 +1349,9 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		}
 
 		{
-			register const struct Instance *copySource CTR_PSX_REGISTER("$2");
+			const struct Instance *copySource;
 
 			copySource = d->instSelf;
-			CTR_PSX_KEEP_VALUE(copySource);
 			VehPickupItem_CopyInstanceMatrix(weaponInst, copySource);
 		}
 
@@ -1381,10 +1369,9 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Generic;
 
 		{
-			register struct Instance *parentInstance CTR_PSX_REGISTER("$3");
+			struct Instance *parentInstance;
 
 			parentInstance = d->instSelf;
-			CTR_PSX_KEEP_VALUE(parentInstance);
 			mw->parentSafetyFrames = MINE_PARENT_SAFETY_FRAMES;
 			mw->boolDestroyed = 0;
 			mw->crateInst = 0;
@@ -1426,13 +1413,11 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		beakerProbeBottom.x = (s16)(u16)weaponInst->matrix.t[0];
 		beakerProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
 		{
-			register struct GameTracker *gameTracker CTR_PSX_REGISTER("$3");
-			register s32 probeBottomZ CTR_PSX_REGISTER("$4");
+			struct GameTracker *gameTracker;
+			s32 probeBottomZ;
 
 			gameTracker = GAME_TRACKER;
-			CTR_PSX_KEEP_VALUE(gameTracker);
 			probeBottomZ = (u16)weaponInst->matrix.t[2];
-			CTR_PSX_KEEP_VALUE(probeBottomZ);
 			sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
 			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
 			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
@@ -1483,7 +1468,6 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		{
 			mw->stopFallAtY = sps->Union.QuadBlockColl.hitPos.y;
 			rotationAngle = d->angle;
-			CTR_PSX_KEEP_VALUE(rotationAngle);
 			rotationNormal = VehPickupItem_GetCollisionNormal(sps);
 		}
 		else
@@ -1502,7 +1486,6 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		d->actionsFlagSet |= ACTION_DROPPING_MINE;
 		break;
 	}
-
 
 	// Super Engine
 	case WEAPON_ID_SUPER_ENGINE:
@@ -1526,7 +1509,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 	ShootNowInvisibility:
 #endif
 	{
-		register s32 time CTR_PSX_REGISTER("$2");
+		s32 time;
 
 		if (d->invisibleTimer == 0)
 		{

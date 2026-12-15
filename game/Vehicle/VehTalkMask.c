@@ -46,7 +46,7 @@ void VehTalkMask_ThTick(struct Thread *t)
 	s32 currentMouthFrame;
 	s32 mouthFrameDelta;
 	u32 threadFlags;
-	register s32 firstLerpTarget CTR_PSX_REGISTER("$4");
+	s32 firstLerpTarget;
 
 	if (VEH_MODEL_MASK_HINTS_3D != 0)
 	{
@@ -204,7 +204,7 @@ struct Instance *VehTalkMask_Init(void)
 void VehTalkMask_PlayXA(struct Instance *i, s32 id)
 {
 	struct Driver *d;
-	register s32 originalID CTR_PSX_REGISTER("$17");
+	s32 originalID;
 	register s32 xaID CTR_PSX_REGISTER("$16");
 
 	(void)i;

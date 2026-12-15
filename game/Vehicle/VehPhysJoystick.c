@@ -11,10 +11,9 @@ enum
 	JOYSTICK_STRENGTH_CURVE_SEGMENTS = 5,
 };
 
-
 int VehPhysJoystick_ReturnToRest(int stickVal, int half, struct RacingWheelData *rwd)
 {
-	register int outputHalf CTR_PSX_REGISTER("$3");
+	int outputHalf;
 	int center;
 	int deadZone;
 	int range;

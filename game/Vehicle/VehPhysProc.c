@@ -112,7 +112,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	int mapCallStackPad1;
 #endif
 	int kartState;
-	register u8 heldItemID CTR_PSX_REGISTER("$3");
+	u8 heldItemID;
 	u8 hasJuicedWumpa;
 	u16 driverTimerNegativeFinal;
 	int approxTrig;
@@ -129,7 +129,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	int airborneTimer;
 	register int trigForce CTR_PSX_REGISTER("$2");
 	u16 clockReceiveRaw;
-	register int clockWaddleTimer CTR_PSX_REGISTER("$6");
+	int clockWaddleTimer;
 	register u32 actionsFlagSetCopy CTR_PSX_REGISTER("$18");
 	register int targetBaseSpeed CTR_PSX_REGISTER("$23");
 	struct GamepadBuffer *ptrgamepad;
@@ -143,25 +143,25 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	int distanceDriven;
 	int distanceScaled;
 #endif
-	register int reservesTimer CTR_PSX_REGISTER("$3");
-	register int turboTimer CTR_PSX_REGISTER("$4");
-	register int audioTimer CTR_PSX_REGISTER("$5");
-	register int wallTimer CTR_PSX_REGISTER("$6");
-	register int forcedJumpTimer CTR_PSX_REGISTER("$7");
-	register int jumpCooldownTimer CTR_PSX_REGISTER("$8");
-	register int highJumpTimer CTR_PSX_REGISTER("$9");
-	register int burnTimer CTR_PSX_REGISTER("$10");
-	register int squishTimer CTR_PSX_REGISTER("$11");
-	register int clockTimer CTR_PSX_REGISTER("$15");
-	register int accelTapTimer CTR_PSX_REGISTER("$16");
-	register int vShiftGuardTimer CTR_PSX_REGISTER("$12");
-	register int vShiftWindowTimer CTR_PSX_REGISTER("$13");
-	register int superEngineTimer CTR_PSX_REGISTER("$14");
-	register int jumpTenBuffer CTR_PSX_REGISTER("$18");
-	register int rainCloudEffect CTR_PSX_REGISTER("$20");
+	int reservesTimer;
+	int turboTimer;
+	int audioTimer;
+	int wallTimer;
+	int forcedJumpTimer;
+	int jumpCooldownTimer;
+	int highJumpTimer;
+	int burnTimer;
+	int squishTimer;
+	int clockTimer;
+	int accelTapTimer;
+	int vShiftGuardTimer;
+	int vShiftWindowTimer;
+	int superEngineTimer;
+	int jumpTenBuffer;
+	int rainCloudEffect;
 	u32 itemSound;
 	register u32 actionsFlagSetNext CTR_PSX_REGISTER("$18");
-	register u32 buttonsHeld CTR_PSX_REGISTER("$5");
+	u32 buttonsHeld;
 	register int stickRY CTR_PSX_REGISTER("$21");
 	int scratchValue;
 	struct Shield *shield;
@@ -187,7 +187,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	// boundary so GCC saves s5 before assigning the driver to s1.
 	__asm__("" : "+r"(driverThread));
 #endif
-	CTR_PSX_KEEP_VALUE(driver);
 #if !defined(CTR_NATIVE)
 	// NOTE(aalhendi): The matching call below writes its fifth argument
 	// explicitly. Preserve the two-word frame alignment GCC would remove.
@@ -195,9 +194,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	CTR_PSX_OBSERVE_MEMORY(mapCallStackPad1);
 #endif
 
-
 	// === Count Timers ===
-
 
 	// elapsed milliseconds per frame, ~32
 	msPerFrame = GAME_TRACKER->elapsedTimeMS;
@@ -385,7 +382,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		driver->timeSpentInMud = CTR_MipsSubLo(driver->timeSpentInMud, msPerFrameNeg);
 	}
 
-
 	// === Check Last Place ===
 
 	// Last Place, and time is unfrozen
@@ -441,7 +437,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 
 		CTR_PSX_LOAD_STACK_WORD(approximateSpeedRaw, 32, approximateSpeed);
 		trigForce = approximateSpeedRaw < VEH_PHYS_PROC_HAZARD_LOW_SPEED_THRESHOLD;
-		CTR_PSX_KEEP_VALUE(trigForce);
 		// Touching the ground at speed applies the clock-waddle feedback.
 		if (trigForce != 0)
 		{
@@ -479,7 +474,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		CTR_PSX_KEEP_VALUE(normalVecIndex);
 
 		trigForce = CTR_MipsSra(approxTrig, VEH_PHYS_PROC_CLOCK_WADDLE_TRIG_FORCE_SHIFT);
-		CTR_PSX_KEEP_VALUE(trigForce);
 #if defined(CTR_NATIVE)
 		clockWaddleTimer = CTR_MipsAddLo(clockWaddleTimer, trigForce);
 		approximateSpeedRaw = approximateSpeed;
@@ -505,7 +499,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	airborneHazard:
 		CTR_PSX_LOAD_STACK_WORD(approximateSpeedRaw, 32, approximateSpeed);
 		trigForce = approximateSpeedRaw < VEH_PHYS_PROC_HAZARD_LOW_SPEED_THRESHOLD;
-		CTR_PSX_KEEP_VALUE(trigForce);
 		if (trigForce != 0)
 		{
 			goto speedIsLow;
@@ -541,7 +534,6 @@ applyNormalHazard:
 #endif
 	timerHazard = driver->hazardTimer;
 	trigForce = approximateSpeedRaw < (VEH_PHYS_PROC_HAZARD_MOVING_SPEED_MIN + 1);
-	CTR_PSX_KEEP_VALUE(trigForce);
 	// Hazard timer will not go down unless you keep moving.
 	if (trigForce == 0)
 	{
@@ -558,9 +550,7 @@ applyNormalHazard:
 
 hazardDone:
 
-
 	// === Item Roll ===
-
 
 	// if Held Item = None (rolling)
 	if (driver->heldItemID == HELD_ITEM_ROULETTE)
@@ -594,12 +584,9 @@ hazardDone:
 itemRollDone:
 	CTR_PSX_KEEP_VALUE(normalVecIndex);
 
-
 	// === Item Used By Player ===
 
-
 	normalVecIndex = driver->noItemTimer;
-	CTR_PSX_KEEP_VALUE(normalVecIndex);
 	if (normalVecIndex != 0)
 	{
 		// if Item is about to be gone and Number of Items = 0
@@ -642,7 +629,6 @@ itemRollDone:
 		{
 			driver->invisibleTimer = 0;
 		}
-		CTR_PSX_MEMORY_BARRIER();
 
 		// if newly visible
 		if (driver->invisibleTimer == 0)
@@ -653,9 +639,7 @@ itemRollDone:
 		}
 	}
 
-
 	// === Normal Vector ===
-
 
 	// action flags
 	driver->actionsFlagSetPrevFrame = actionsFlagSetCopy;
@@ -680,7 +664,6 @@ itemRollDone:
 	}
 
 	trigForce = (u8)driver->normalVecID;
-	CTR_PSX_OBSERVE_VALUE(trigForce);
 	normalVecIndex = trigForce + 1;
 	if (normalVecIndex > 0)
 	{
@@ -699,15 +682,12 @@ itemRollDone:
 		normalDestination[2] = driver->AxisAngle2_normalVec.z;
 	}
 	driver->normalVecID = (s8)normalVecIndex;
-	CTR_PSX_MEMORY_BARRIER();
-
 
 	// === Check Mask Weapon ===
 
-
 	{
 		register int maskModelAku CTR_PSX_REGISTER("$2");
-		register struct Thread *maskThread CTR_PSX_REGISTER("$4");
+		struct Thread *maskThread;
 		int maskModelUka;
 		u32 maskAction;
 
@@ -749,9 +729,7 @@ itemRollDone:
 		(void)maskAction;
 	}
 
-
 	// === Check Buttons ===
-
 
 	// pointer to gamepad input of current player (driver)
 	ptrgamepad = &g_gamepadsPtr->gamepad[(u32)driver->driverID];
@@ -776,16 +754,13 @@ itemRollDone:
 	square = (u32)approximateSpeedRaw;
 	CTR_PSX_OBSERVE_MEMORY(cross);
 	CTR_PSX_OBSERVE_MEMORY(square);
-	CTR_PSX_OBSERVE_MEMORY(approximateSpeed);
 
 	// state of kart
 	approximateSpeedRaw = driver->kartState;
 	CTR_PSX_KEEP_VALUE(approximateSpeedRaw);
 	kartState = approximateSpeedRaw;
 
-
 	// === Check Weapons ===
-
 
 	if ((((buttonsTapped & BTN_CIRCLE) != 0) &&
 
@@ -968,9 +943,9 @@ CheckJumpDone:
 		// If you are not holding Cross
 		if (approximateSpeedRaw == 0)
 		{
-			register int gasStickArg CTR_PSX_REGISTER("$4");
-			register int gasCenterArg CTR_PSX_REGISTER("$5");
-			register struct RacingWheelData *gasWheelArg CTR_PSX_REGISTER("$6");
+			int gasStickArg;
+			int gasCenterArg;
+			struct RacingWheelData *gasWheelArg;
 
 #if !defined(CTR_NATIVE)
 			__asm__("" : "=r"(approximateSpeedRaw) : "0"(approximateSpeedRaw));
@@ -979,7 +954,6 @@ CheckJumpDone:
 			gasCenterArg = VEH_PHYS_PROC_STICK_CENTER;
 			gasWheelArg = NULL;
 			trigForce = CTR_MipsNegLo(VehPhysJoystick_ReturnToRest(gasStickArg, gasCenterArg, gasWheelArg));
-			CTR_PSX_KEEP_VALUE(trigForce);
 
 			if (trigForce < 1)
 			{
@@ -993,7 +967,6 @@ CheckJumpDone:
 		{
 			CTR_PSX_LOAD_WORD(approximateSpeedRaw, approximateSpeed);
 			trigForce = approximateSpeedRaw < (VEH_PHYS_PROC_BRAKE_HIGH_SPEED_THRESHOLD + 1);
-			CTR_PSX_KEEP_VALUE(trigForce);
 			if (trigForce == 0)
 			{
 				// back wheel skids
@@ -1009,19 +982,17 @@ CheckJumpDone:
 			square = 0;
 		}
 		approximateSpeedRaw = VEH_PHYS_PROC_ASSUMED_CROSS_BUTTON;
-		CTR_PSX_KEEP_VALUE(approximateSpeedRaw);
 
 		// Assume you're holding Cross, because
 		// you have Reserves and you aren't slowing down
 		cross = (u32)approximateSpeedRaw;
 	}
 
-
 	// === Gas/Brake section ===
 
 	{
 		register int gasTargetSpeed CTR_PSX_REGISTER("$19");
-		register int gasStickLY CTR_PSX_REGISTER("$20");
+		int gasStickLY;
 		register int gasScratchValue CTR_PSX_REGISTER("$16");
 
 		gasStickLY = VEH_PHYS_PROC_STICK_CENTER;
@@ -1084,7 +1055,6 @@ CheckJumpDone:
 	gasBrakeReverse:
 		trigForce = CTR_MipsNegLo(driver->const_BackwardSpeed);
 		tireSpeedRaw = CTR_MipsSll(trigForce, 1);
-		CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
 		trigForce = CTR_MipsAddLo(tireSpeedRaw, trigForce);
 		gasTargetSpeed = CTR_MipsSra(trigForce, VEH_PHYS_PROC_BRAKE_REVERSE_SCALE_SHIFT);
 		if (trigForce < 0)
@@ -1179,7 +1149,6 @@ CheckJumpDone:
 		{
 			goto gasReverseFromNeutral;
 		}
-		CTR_PSX_CLOBBER("$2");
 		trigForce = ACTION_REVERSING_ENGINE;
 		if (centeredStick <= 0)
 		{
@@ -1373,9 +1342,7 @@ CheckJumpDone:
 		driver->terrainScaledBaseSpeed = (s16)targetBaseSpeed;
 		driver->baseSpeed = (s16)gasTargetSpeed;
 
-
 		// === Steering Section ===
-
 
 		// assume neutral steer (drive straight)
 		gasScratchValue = VEH_PHYS_PROC_STICK_CENTER;
@@ -1401,7 +1368,6 @@ CheckJumpDone:
 		__asm__("mfhi %0" : "=r"(approximateSpeedRaw) : "r"(trigForce));
 		CTR_PSX_OBSERVE_VALUE(approximateSpeedRaw);
 		tireSpeedRaw = CTR_MipsSra(approximateSpeedRaw, 1);
-		CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
 		tireSpeedRaw = CTR_MipsSubLo(tireSpeedRaw, trigForce);
 		CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
 		steerStrength = CTR_MipsAddLo((int)buttonsTapped, tireSpeedRaw);
@@ -1414,7 +1380,6 @@ CheckJumpDone:
 		}
 		CTR_PSX_LOAD_WORD(approximateSpeedRaw, approximateSpeed);
 		trigForce = approximateSpeedRaw < VEH_PHYS_PROC_STEER_ACCEL_TAP_SPEED_MAX;
-		CTR_PSX_OBSERVE_VALUE(trigForce);
 		if (trigForce != 0)
 		{
 			steerStrength = CTR_MipsNegLo(VehPhysJoystick_GetStrengthAbsolute(gasScratchValue, VEH_PHYS_PROC_STEER_ACCEL_TAP_STRENGTH, ptrgamepad->rwd));
@@ -1448,10 +1413,9 @@ CheckJumpDone:
 		// === if holding Square + Cross ===
 		{
 			register int mapInputMax CTR_PSX_REGISTER("$5");
-			register int mapClassSpeed CTR_PSX_REGISTER("$6");
-			register int mapOutputMin CTR_PSX_REGISTER("$7");
+			int mapClassSpeed;
+			int mapOutputMin;
 			mapInputMax = VEH_PHYS_PROC_BRAKE_HIGH_SPEED_THRESHOLD;
-			CTR_PSX_OBSERVE_VALUE(mapInputMax);
 			mapClassSpeed = (u16)driver->const_Speed_ClassStat;
 
 			// absolute value driver speed
@@ -1613,13 +1577,11 @@ CheckJumpDone:
 	return;
 }
 
-
 void VehPhysProc_Driving_Audio(struct Thread *t, struct Driver *d)
 {
 	(void)t;
 	EngineSound_Player(d);
 }
-
 
 void VehPhysProc_Driving_Update(struct Thread *t, struct Driver *d)
 {
@@ -1683,7 +1645,6 @@ void VehPhysProc_Driving_Update(struct Thread *t, struct Driver *d)
 	}
 }
 
-
 void VehPhysProc_Driving_Init(struct Thread *t, struct Driver *d)
 {
 	(void)t;
@@ -1722,7 +1683,6 @@ void VehPhysProc_Driving_Init(struct Thread *t, struct Driver *d)
 	}
 }
 
-
 void VehPhysProc_FreezeEndEvent_PhysLinear(struct Thread *t, struct Driver *d)
 {
 	s32 jumpTenBuffer;
@@ -1749,7 +1709,6 @@ void VehPhysProc_FreezeEndEvent_PhysLinear(struct Thread *t, struct Driver *d)
 		d->jump_TenBuffer = 0;
 	}
 }
-
 
 void VehPhysProc_FreezeEndEvent_Init(struct Thread *t, struct Driver *d)
 {
@@ -1778,7 +1737,6 @@ void VehPhysProc_FreezeEndEvent_Init(struct Thread *t, struct Driver *d)
 	d->funcPtrs[DRIVER_FUNC_PARTICLES] = VehEmitter_DriverMain;
 }
 
-
 void VehPhysProc_FreezeVShift_Update(struct Thread *t, struct Driver *d)
 {
 	// if firespeed = 0 and
@@ -1797,7 +1755,6 @@ void VehPhysProc_FreezeVShift_Update(struct Thread *t, struct Driver *d)
 		d->speedApprox = 0;
 	}
 }
-
 
 void VehPhysProc_FreezeVShift_ReverseOneFrame(struct Thread *t, struct Driver *d)
 {
@@ -1829,7 +1786,6 @@ void VehPhysProc_FreezeVShift_ReverseOneFrame(struct Thread *t, struct Driver *d
 	}
 }
 
-
 void VehPhysProc_FreezeVShift_Init(struct Thread *t, struct Driver *d)
 {
 	(void)t;
@@ -1855,28 +1811,27 @@ void VehPhysProc_FreezeVShift_Init(struct Thread *t, struct Driver *d)
 	d->actionsFlagSet &= ~ACTION_HUMAN_HUMAN_COLLISION;
 }
 
-
 void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver)
 {
 	register int axisAngleDelta CTR_PSX_REGISTER("$16");
-	register int cameraSpinRate CTR_PSX_REGISTER("$18");
+	int cameraSpinRate;
 	int currentSpinRate;
 	register int driftTurnInput CTR_PSX_REGISTER("$19");
-	register b32 spinRateNegated CTR_PSX_REGISTER("$20");
+	b32 spinRateNegated;
 	register int steerInput CTR_PSX_REGISTER("$4");
 	int steerInputRange;
 	register int desiredSpinRate CTR_PSX_REGISTER("$18");
-	register b32 clampSpinRate CTR_PSX_REGISTER("$2");
+	b32 clampSpinRate;
 	int signedSpinRate;
 	int driftTurnAngleBase;
 	int driftTurnInputAbs;
 	register int driftTurnScaled CTR_PSX_REGISTER("$3");
 	register int driftTurnMagic CTR_PSX_REGISTER("$2");
-	register int driftTurnQuotient CTR_PSX_REGISTER("$6");
+	int driftTurnQuotient;
 	register int driftMapZero CTR_PSX_REGISTER("$5");
 	register int driftMapEnd CTR_PSX_REGISTER("$7");
-	register int driftTurnBase CTR_PSX_REGISTER("$8");
-	register int driftAngleScale CTR_PSX_REGISTER("$2");
+	int driftTurnBase;
+	int driftAngleScale;
 #if defined(CTR_NATIVE)
 	s64 driftTurnProduct;
 #endif
@@ -1896,7 +1851,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 	register int wrappedAxisAngle CTR_PSX_REGISTER("$2");
 	(void)th;
 	wrappedAxisAngle = ((driver->axisRotationX - driver->angle) + ANG_PI) & (ANG_TWO_PI - 1);
-	CTR_PSX_OBSERVE_VALUE(wrappedAxisAngle);
 	axisAngleDelta = wrappedAxisAngle - ANG_PI;
 	CTR_PSX_KEEP_VALUE(axisAngleDelta);
 	CTR_PSX_MEMORY_BARRIER();
@@ -1905,7 +1859,7 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 	{
 		// decrease by 1/8
 		// val = val * 7/8
-		register int axisAngleStepLimit CTR_PSX_REGISTER("$4");
+		int axisAngleStepLimit;
 		register int scaledElapsedTime CTR_PSX_REGISTER("$2");
 
 		axisAngleDelta = CTR_MipsSra(axisAngleDelta, VEH_PHYS_PROC_DRIFT_ANGLE_LERP_SHIFT);
@@ -1915,7 +1869,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 		}
 
 		scaledElapsedTime = GAME_TRACKER->elapsedTimeMS << VEH_PHYS_PROC_DRIFT_AXIS_STEP_MS_SHIFT;
-		CTR_PSX_KEEP_VALUE(scaledElapsedTime);
 		axisAngleStepLimit = scaledElapsedTime >> VEH_PHYS_PROC_DRIFT_MS_SCALE_SHIFT;
 		CTR_PSX_KEEP_VALUE(axisAngleStepLimit);
 
@@ -1941,7 +1894,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 		register int cameraSpinRateMagnitude CTR_PSX_REGISTER("$2");
 
 		cameraSpinRateMagnitude = (int)driver->const_Drifting_CameraSpinRate;
-		CTR_PSX_KEEP_VALUE(cameraSpinRateMagnitude);
 
 		// negative cam spin rate
 		cameraSpinRate = -cameraSpinRateMagnitude;
@@ -1956,10 +1908,10 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 		int remainingRotation = CTR_MipsSubLo(driver->rotCurr.w, cameraSpinRate);
 		register int rotationStep CTR_PSX_REGISTER("$16");
 		int maxRotationStep;
-		register int previousRotation CTR_PSX_REGISTER("$4");
+		int previousRotation;
 		register int rotationProduct CTR_PSX_REGISTER("$3");
-		register int currentRotation CTR_PSX_REGISTER("$4");
-		register int targetRotation CTR_PSX_REGISTER("$6");
+		int currentRotation;
+		int targetRotation;
 
 		if (remainingRotation < 0)
 		{
@@ -1968,7 +1920,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 		CTR_PSX_KEEP_VALUE(remainingRotation);
 
 		rotationStep = CTR_MipsSra(remainingRotation, VEH_PHYS_PROC_DRIFT_ANGLE_LERP_SHIFT);
-		CTR_PSX_KEEP_VALUE(rotationStep);
 		if (rotationStep == 0)
 		{
 			rotationStep = 1;
@@ -1976,7 +1927,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 
 		maxRotationStep = (u8)driver->const_DriftCameraLerpStep;
 		previousRotation = driver->rotPrev.w;
-		CTR_PSX_KEEP_VALUE(previousRotation);
 		if (rotationStep < maxRotationStep)
 		{
 			maxRotationStep = rotationStep;
@@ -1986,9 +1936,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 		rotationProduct = CTR_MipsMulLo(driver->rotPrev.w, GAME_TRACKER->elapsedTimeMS);
 		targetRotation = cameraSpinRate;
 		currentRotation = driver->rotCurr.w;
-		CTR_PSX_KEEP_VALUE(targetRotation);
-		CTR_PSX_KEEP_VALUE(currentRotation);
-		CTR_PSX_KEEP_VALUE(rotationProduct);
 		driver->rotCurr.w = VehCalc_InterpBySpeed(currentRotation, rotationProduct >> VEH_PHYS_PROC_DRIFT_MS_SCALE_SHIFT, targetRotation);
 	}
 
@@ -2041,8 +1988,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 			                                     CTR_MipsSll((s8)driver->const_SteerVel_DriftSwitchWay, FRACTIONAL_BITS_8));
 		}
 	}
-
-	CTR_PSX_FORGET_VALUE(desiredSpinRate);
 
 	if ((desiredSpinRate < 0) || ((clampSpinRate = desiredSpinRate < currentSpinRate), (desiredSpinRate == 0 && currentSpinRate < 0)))
 	{
@@ -2116,8 +2061,8 @@ driftFrameDone:
 	// Map value from [oldMin, oldMax] to [newMin, newMax]
 	// inverting newMin and newMax will give an inverse range mapping
 	{
-		register int driftElapsedTime CTR_PSX_REGISTER("$4") = (int)driver->KartStates.Drifting.driftTotalTimeMS;
-		register int driftRampFrames CTR_PSX_REGISTER("$6") = (u8)driver->const_DriftTurnRampFrames;
+		int driftElapsedTime = (int)driver->KartStates.Drifting.driftTotalTimeMS;
+		int driftRampFrames = (u8)driver->const_DriftTurnRampFrames;
 
 		driftTurnInput =
 		    VehCalc_MapToRange(driftElapsedTime, 0, CTR_MipsSll(driftRampFrames, VEH_PHYS_PROC_FRAME_TIME_SHIFT),
@@ -2235,12 +2180,10 @@ driftFrameDone:
 		{
 			driftTurnAngleBase = 1;
 		}
-		CTR_PSX_MEMORY_BARRIER();
 		{
-			register int turnAngleNext CTR_PSX_REGISTER("$2");
+			int turnAngleNext;
 
 			turnAngleNext = CTR_MipsAddLo(turnAngleCurrent, driftTurnAngleBase);
-			CTR_PSX_KEEP_VALUE(turnAngleNext);
 			driver->turnAngleCurr = (s16)turnAngleNext;
 		}
 	}
@@ -2308,7 +2251,7 @@ driftFrameDone:
 
 	turnWobbleTimerSigned = driver->turnWobbleTimer;
 	{
-		register int turnWobbleTimerUnsigned CTR_PSX_REGISTER("$3");
+		int turnWobbleTimerUnsigned;
 
 		turnWobbleTimerUnsigned = (u16)driver->turnWobbleTimer;
 
@@ -2319,11 +2262,9 @@ driftFrameDone:
 			register int turnWobbleVelocityUnsigned CTR_PSX_REGISTER("$4");
 
 			turnWobbleTimerUnsigned--;
-			CTR_PSX_KEEP_VALUE(turnWobbleTimerUnsigned);
 			turnWobbleAngleUnsigned = (u16)driver->turnWobbleAngle;
 			turnWobbleVelocityUnsigned = (u16)driver->turnWobbleVelocity;
 			driver->turnWobbleTimer = (s16)turnWobbleTimerUnsigned;
-			CTR_PSX_MEMORY_BARRIER();
 
 			// move up each frame
 			turnWobbleAngleNext = turnWobbleAngleUnsigned + turnWobbleVelocityUnsigned;
@@ -2361,7 +2302,6 @@ driftFrameDone:
 	angleTracker = GAME_TRACKER;
 	CTR_PSX_KEEP_VALUE(angleTracker);
 	ampTurnState = CTR_MipsAddLo(signedSpinRate, driftTurnInput);
-	CTR_PSX_KEEP_VALUE(ampTurnState);
 	driver->ampTurnState = (s16)ampTurnState;
 
 	driver->angle = (s16)ANG_MODULO_TWO_PI(
@@ -2372,12 +2312,12 @@ driftFrameDone:
 	if (driftBoostTimeSigned != 0)
 	{
 		register int axisKick CTR_PSX_REGISTER("$16");
-		register int axisKickRate CTR_PSX_REGISTER("$3");
+		int axisKickRate;
 #if !defined(CTR_NATIVE)
-		register int axisKickElapsed CTR_PSX_REGISTER("$2");
+		int axisKickElapsed;
 #endif
-		register int axisKickProduct CTR_PSX_REGISTER("$9");
-		register int turnAngleForKick CTR_PSX_REGISTER("$2");
+		int axisKickProduct;
+		int turnAngleForKick;
 
 		// decrease by elpased time
 		elapsedTimeUnsigned = (u16)angleTracker->elapsedTimeMS;
@@ -2454,7 +2394,6 @@ void VehPhysProc_PowerSlide_Finalize(struct Driver *d)
 	d->previousFrameMultDrift = d->multDrift;
 	d->timeUntilDriftSpinout = (s16)CTR_MipsSll((u8)d->const_DriftReleaseTurnAssistFrames, VEH_PHYS_PROC_FRAME_TIME_SHIFT);
 }
-
 
 void VehPhysProc_PowerSlide_Update(struct Thread *t, struct Driver *d)
 {
@@ -2559,7 +2498,6 @@ void VehPhysProc_PowerSlide_Update(struct Thread *t, struct Driver *d)
 	}
 }
 
-
 void VehPhysProc_PowerSlide_PhysLinear(struct Thread *thread, struct Driver *driver)
 {
 	VehPhysProc_Driving_PhysLinear(thread, driver);
@@ -2567,14 +2505,12 @@ void VehPhysProc_PowerSlide_PhysLinear(struct Thread *thread, struct Driver *dri
 	driver->timeSpentDrifting = CTR_MipsAddLo(driver->timeSpentDrifting, GAME_TRACKER->elapsedTimeMS);
 }
 
-
 void VehPhysProc_PowerSlide_InitSetUpdate(struct Thread *t, struct Driver *d)
 {
 	(void)t;
 	d->funcPtrs[DRIVER_FUNC_INIT] = 0;
 	d->funcPtrs[DRIVER_FUNC_UPDATE] = VehPhysProc_PowerSlide_Update;
 }
-
 
 void VehPhysProc_PowerSlide_Init(struct Thread *t, struct Driver *d)
 {
@@ -2626,10 +2562,9 @@ void VehPhysProc_PowerSlide_Init(struct Thread *t, struct Driver *d)
 	d->turbo_MeterRoomLeft = (s16)CTR_MipsSll((u8)d->const_turboMaxRoom, VEH_PHYS_PROC_FRAME_TIME_SHIFT);
 }
 
-
 void VehPhysProc_SlamWall_PhysAngular(struct Thread *t, struct Driver *d)
 {
-	register u16 angle CTR_PSX_REGISTER("$2");
+	u16 angle;
 
 	(void)t;
 
@@ -2647,13 +2582,11 @@ void VehPhysProc_SlamWall_PhysAngular(struct Thread *t, struct Driver *d)
 	VehPhysForce_RotAxisAngle(&d->matrixMovingDir, CTR_VECTOR_DATA(&(d->AxisAngle1_normalVec)), d->angle);
 }
 
-
 void VehPhysProc_SlamWall_Update(struct Thread *t, struct Driver *d)
 {
 	(void)t;
 	(void)d;
 }
-
 
 void VehPhysProc_SlamWall_PhysLinear(struct Thread *t, struct Driver *d)
 {
@@ -2662,7 +2595,6 @@ void VehPhysProc_SlamWall_PhysLinear(struct Thread *t, struct Driver *d)
 	d->baseSpeed = 0;
 	d->fireSpeed = 0;
 }
-
 
 void VehPhysProc_SlamWall_Animate(struct Thread *t, struct Driver *d)
 {
@@ -2693,7 +2625,6 @@ void VehPhysProc_SlamWall_Animate(struct Thread *t, struct Driver *d)
 
 	d->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_Driving_Init;
 }
-
 
 void VehPhysProc_SlamWall_Init(struct Thread *t, struct Driver *d)
 {
@@ -2748,7 +2679,6 @@ void VehPhysProc_SlamWall_Init(struct Thread *t, struct Driver *d)
 	d->funcPtrs[DRIVER_FUNC_PARTICLES] = VehEmitter_DriverMain;
 }
 
-
 void VehPhysProc_SpinFirst_Update(struct Thread *t, struct Driver *d)
 {
 	int speedApprox;
@@ -2775,7 +2705,6 @@ void VehPhysProc_SpinFirst_Update(struct Thread *t, struct Driver *d)
 	VehPhysProc_SpinLast_Init(t, d);
 }
 
-
 void VehPhysProc_SpinFirst_PhysLinear(struct Thread *t, struct Driver *d)
 {
 	d->NoInputTimer = (s16)CTR_MipsSubLo((u16)d->NoInputTimer, (u16)GAME_TRACKER->elapsedTimeMS);
@@ -2793,7 +2722,6 @@ void VehPhysProc_SpinFirst_PhysLinear(struct Thread *t, struct Driver *d)
 
 	d->timeSpentSpinningOut = CTR_MipsAddLo(d->timeSpentSpinningOut, GAME_TRACKER->elapsedTimeMS);
 }
-
 
 void VehPhysProc_SpinFirst_PhysAngular(struct Thread *t, struct Driver *d)
 {
@@ -2833,14 +2761,12 @@ void VehPhysProc_SpinFirst_PhysAngular(struct Thread *t, struct Driver *d)
 	VehPhysForce_RotAxisAngle(&d->matrixMovingDir, CTR_VECTOR_DATA(&(d->AxisAngle1_normalVec)), d->angle);
 }
 
-
 void VehPhysProc_SpinFirst_InitSetUpdate(struct Thread *t, struct Driver *d)
 {
 	(void)t;
 	d->funcPtrs[DRIVER_FUNC_INIT] = 0;
 	d->funcPtrs[DRIVER_FUNC_UPDATE] = VehPhysProc_SpinFirst_Update;
 }
-
 
 void VehPhysProc_SpinFirst_Init(struct Thread *t, struct Driver *d)
 {
@@ -2894,7 +2820,6 @@ void VehPhysProc_SpinFirst_Init(struct Thread *t, struct Driver *d)
 	}
 }
 
-
 void VehPhysProc_SpinLast_Update(struct Thread *t, struct Driver *d)
 {
 	int driftAngle = d->turnAngleCurr;
@@ -2911,7 +2836,6 @@ void VehPhysProc_SpinLast_Update(struct Thread *t, struct Driver *d)
 	}
 }
 
-
 void VehPhysProc_SpinLast_PhysLinear(struct Thread *t, struct Driver *d)
 {
 	VehPhysProc_Driving_PhysLinear(t, d);
@@ -2922,12 +2846,11 @@ void VehPhysProc_SpinLast_PhysLinear(struct Thread *t, struct Driver *d)
 	d->actionsFlagSet |= ACTION_WARP | ACTION_ACCEL_PREVENTION;
 }
 
-
 void VehPhysProc_SpinLast_PhysAngular(struct Thread *t, struct Driver *d)
 {
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$5");
-	register u16 angle CTR_PSX_REGISTER("$2");
-	register s32 turnAngleCurr CTR_PSX_REGISTER("$4");
+	struct GameTracker *gGT;
+	u16 angle;
+	s32 turnAngleCurr;
 	int driftAngleCurr;
 
 	(void)t;
@@ -2997,7 +2920,6 @@ void VehPhysProc_SpinLast_PhysAngular(struct Thread *t, struct Driver *d)
 	VehPhysForce_RotAxisAngle(&d->matrixMovingDir, CTR_VECTOR_DATA(&(d->AxisAngle1_normalVec)), d->angle);
 }
 
-
 void VehPhysProc_SpinLast_Init(struct Thread *t, struct Driver *d)
 {
 	(void)t;
@@ -3017,13 +2939,11 @@ void VehPhysProc_SpinLast_Init(struct Thread *t, struct Driver *d)
 	d->funcPtrs[DRIVER_FUNC_PARTICLES] = VehEmitter_DriverMain;
 }
 
-
 void VehPhysProc_SpinStop_Update(struct Thread *t, struct Driver *d)
 {
 	(void)t;
 	(void)d;
 }
-
 
 void VehPhysProc_SpinStop_PhysLinear(struct Thread *t, struct Driver *d)
 {
@@ -3033,10 +2953,9 @@ void VehPhysProc_SpinStop_PhysLinear(struct Thread *t, struct Driver *d)
 	d->fireSpeed = 0;
 }
 
-
 void VehPhysProc_SpinStop_PhysAngular(struct Thread *t, struct Driver *d)
 {
-	register u16 angle CTR_PSX_REGISTER("$2");
+	u16 angle;
 
 	(void)t;
 
@@ -3051,7 +2970,6 @@ void VehPhysProc_SpinStop_PhysAngular(struct Thread *t, struct Driver *d)
 
 	VehPhysForce_RotAxisAngle(&d->matrixMovingDir, CTR_VECTOR_DATA(&(d->AxisAngle1_normalVec)), d->angle);
 }
-
 
 // only Animate is needed, see StopSpin_Init for details
 
@@ -3113,7 +3031,6 @@ RESUME_DRIVING:
 DONE:
 	return;
 }
-
 
 void VehPhysProc_SpinStop_Init(struct Thread *t, struct Driver *d)
 {

@@ -2050,7 +2050,6 @@ enum
 	VEH_EMITTER_JOG_AIR_DURATION = 0x20,
 };
 
-
 struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR *exhaustVel)
 {
 	int exhaustType;
@@ -2072,12 +2071,10 @@ struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR
 	numPlyr = GAME_TRACKER->numPlyrCurrGame;
 	if (numPlyr >= 3)
 	{
-		CTR_PSX_FORGET_VALUE(emSet);
 		emSet = &emSet_Exhaust_Low[0];
 	}
 	else
 	{
-		CTR_PSX_FORGET_VALUE(emSet);
 		if (numPlyr >= 2)
 		{
 			emSet = &emSet_Exhaust_Med[0];
@@ -2152,15 +2149,13 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 {
 	s32 outZ[3];
 	s32 outX0;
-	register s32 outX1 CTR_PSX_REGISTER("$23");
-	register s32 outX2 CTR_PSX_REGISTER("$22");
-	register s32 outZ20 CTR_PSX_REGISTER("$21");
-	register s32 outZ21 CTR_PSX_REGISTER("$20");
-	register s32 outZ22 CTR_PSX_REGISTER("$19");
+	s32 outX1;
+	s32 outX2;
+	s32 outZ20;
+	s32 outZ21;
+	s32 outZ22;
 	int count;
 	register s32 gteValue CTR_PSX_REGISTER("$7") = 0;
-
-	CTR_PSX_OBSERVE_MEMORY(emSet);
 
 	MTC2(gteValue, 0);
 	gteValue = -0x1800;
@@ -2222,66 +2217,49 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 			{
 				register s32 productZ CTR_PSX_REGISTER("$5");
 				register s32 velocityDelta CTR_PSX_REGISTER("$2");
-				register s32 currentVelocity CTR_PSX_REGISTER("$3");
+				s32 currentVelocity;
 
 				VEH_EMITTER_MUL_BEGIN(productZ, (s32)rng, outX2);
 				velocityDelta = CTR_MipsSra(productX, FRACTIONAL_BITS);
-				CTR_PSX_KEEP_VALUE(velocityDelta);
 				currentVelocity = (u16)p->axis[0].velocity;
 				CTR_PSX_KEEP_VALUE(currentVelocity);
 				velocityDelta = outZ20 + velocityDelta;
-				CTR_PSX_KEEP_VALUE(velocityDelta);
 				currentVelocity += velocityDelta;
 				p->axis[0].velocity = (s16)currentVelocity;
 				velocityDelta = CTR_MipsSra(productY, FRACTIONAL_BITS);
-				CTR_PSX_KEEP_VALUE(velocityDelta);
 				currentVelocity = (u16)p->axis[1].velocity;
 				CTR_PSX_KEEP_VALUE(currentVelocity);
 				velocityDelta = outZ21 + velocityDelta;
-				CTR_PSX_KEEP_VALUE(velocityDelta);
 				currentVelocity += velocityDelta;
 				p->axis[1].velocity = (s16)currentVelocity;
 				currentVelocity = (u16)p->axis[2].velocity;
-				CTR_PSX_KEEP_VALUE(currentVelocity);
 				VEH_EMITTER_MUL_READ_SHIFT(velocityDelta, productZ);
-				CTR_PSX_KEEP_VALUE(productZ);
-				CTR_PSX_KEEP_VALUE(velocityDelta);
 				velocityDelta = outZ22 + velocityDelta;
-				CTR_PSX_KEEP_VALUE(velocityDelta);
 				currentVelocity += velocityDelta;
 				p->axis[2].velocity = (s16)currentVelocity;
 			}
 
 			{
 				register s32 particleVelocity CTR_PSX_REGISTER("$2");
-				register s32 particleStart CTR_PSX_REGISTER("$3");
+				s32 particleStart;
 
 				particleVelocity = p->axis[0].velocity;
-				CTR_PSX_KEEP_VALUE(particleVelocity);
 				gteValue = outZ[0];
-				CTR_PSX_KEEP_VALUE(gteValue);
 				particleStart = p->axis[0].startVal;
-				CTR_PSX_KEEP_VALUE(particleStart);
 				particleVelocity = gteValue + particleVelocity;
 				particleStart += particleVelocity;
 				p->axis[0].startVal = particleStart;
 
 				particleVelocity = p->axis[1].velocity;
-				CTR_PSX_KEEP_VALUE(particleVelocity);
 				gteValue = outZ[1];
-				CTR_PSX_KEEP_VALUE(gteValue);
 				particleStart = p->axis[1].startVal;
-				CTR_PSX_KEEP_VALUE(particleStart);
 				particleVelocity = gteValue + particleVelocity;
 				particleStart += particleVelocity;
 				p->axis[1].startVal = particleStart;
 
 				particleVelocity = p->axis[2].velocity;
-				CTR_PSX_KEEP_VALUE(particleVelocity);
 				gteValue = outZ[2];
-				CTR_PSX_KEEP_VALUE(gteValue);
 				particleStart = p->axis[2].startVal;
-				CTR_PSX_KEEP_VALUE(particleStart);
 				particleVelocity = gteValue + particleVelocity;
 				particleStart += particleVelocity;
 				p->axis[2].startVal = particleStart;
@@ -2297,9 +2275,9 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 
 void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 {
-	register struct Driver *driver CTR_PSX_REGISTER("$20") = d;
-	register struct ParticleEmitter *emitter CTR_PSX_REGISTER("$21");
-	register int numTires CTR_PSX_REGISTER("$19");
+	struct Driver *driver = d;
+	struct ParticleEmitter *emitter;
+	int numTires;
 	register s32 posX CTR_PSX_REGISTER("$16");
 	register s32 posY CTR_PSX_REGISTER("$17");
 	register s32 posZ CTR_PSX_REGISTER("$18");
@@ -2307,7 +2285,6 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 	int speed;
 	int flags;
 
-	CTR_PSX_KEEP_VALUE(driver);
 	flags = driver->actionsFlagSet;
 	emitter = emSet;
 
@@ -2340,7 +2317,6 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 	}
 
 	// if sliding, spawn on 4 tires, otherwise just 2
-	CTR_PSX_CLOBBER("$19");
 	numTires = KS_DRIFTING;
 	if (driver->kartState == numTires)
 	{
@@ -2400,7 +2376,6 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 				packedVelocity = (u16)p->axis[0].velocity;
 				velocityY = CTR_MipsSll(velocityY, 16);
 				packedVelocity |= (u32)velocityY;
-				CTR_PSX_KEEP_VALUE(packedVelocity);
 				MTC2(packedVelocity, 0);
 				gteValue = (u16)p->axis[2].velocity;
 				MTC2(gteValue, 1);
@@ -2419,16 +2394,15 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 		}
 
 		numTires--;
-		CTR_PSX_KEEP_VALUE(numTires);
 	}
 }
 
 void VehEmitter_Sparks_Wall(struct Driver *d, struct ParticleEmitter *emSet)
 {
-	register struct Driver *driver CTR_PSX_REGISTER("$16") = d;
-	register struct ParticleEmitter *emitter CTR_PSX_REGISTER("$20");
-	register s32 tireX CTR_PSX_REGISTER("$17");
-	register s32 tireY CTR_PSX_REGISTER("$18");
+	struct Driver *driver = d;
+	struct ParticleEmitter *emitter;
+	s32 tireX;
+	s32 tireY;
 	register s32 tireZ CTR_PSX_REGISTER("$19");
 	register s32 gteValue CTR_PSX_REGISTER("$8");
 	s32 otherTireX;
@@ -2441,7 +2415,6 @@ void VehEmitter_Sparks_Wall(struct Driver *d, struct ParticleEmitter *emSet)
 	int speedAbs;
 	struct Particle *p;
 
-	CTR_PSX_KEEP_VALUE(driver);
 	emitter = emSet;
 
 	if (driver->fireSpeed == 0)
@@ -2511,17 +2484,14 @@ rumbleDone:
 	otherTireZ = MFC2_S(27);
 
 	packedValue = (u16)tireX;
-	CTR_PSX_KEEP_VALUE(packedValue);
 	distanceX = CTR_MipsSll(tireY, 16);
 	packedValue |= (u32)distanceX;
 	CTC2(packedValue, 8);
 	packedValue = (u16)tireZ;
-	CTR_PSX_KEEP_VALUE(packedValue);
 	distanceX = CTR_MipsSll(otherTireX, 16);
 	packedValue |= (u32)distanceX;
 	CTC2(packedValue, 9);
 	packedValue = (u16)otherTireY;
-	CTR_PSX_KEEP_VALUE(packedValue);
 	distanceX = CTR_MipsSll(otherTireZ, 16);
 	packedValue |= (u32)distanceX;
 	CTC2(packedValue, 10);
@@ -2529,13 +2499,12 @@ rumbleDone:
 	distanceX = CTR_MipsSubLo(CTR_MipsSll(driver->posWallColl.x, 8), driver->posCurr.x);
 	distanceY = CTR_MipsSubLo(CTR_MipsSll(driver->posWallColl.y, 8), driver->posCurr.y);
 	{
-		register u32 packedDistance CTR_PSX_REGISTER("$3");
+		u32 packedDistance;
 		s32 distanceZ;
 
 		packedDistance = (u16)distanceX;
 		distanceY = CTR_MipsSll(distanceY, 16);
 		packedDistance |= (u32)distanceY;
-		CTR_PSX_KEEP_VALUE(packedDistance);
 		MTC2(packedDistance, 0);
 		distanceZ = CTR_MipsSubLo(CTR_MipsSll(driver->posWallColl.z, 8), driver->posCurr.z);
 		MTC2(distanceZ, 1);
@@ -2556,14 +2525,13 @@ rumbleDone:
 	p = Particle_Init(0, GAME_TRACKER->iconGroup[0], emitter);
 	if (p != NULL)
 	{
-		register u32 packedVelocity CTR_PSX_REGISTER("$3");
+		u32 packedVelocity;
 		register s32 particlePosition CTR_PSX_REGISTER("$2");
-		register s32 particlePositionZ CTR_PSX_REGISTER("$3");
+		s32 particlePositionZ;
 		s32 velocityY;
 
 		particlePosition = p->axis[0].startVal;
 		particlePositionZ = p->axis[2].startVal;
-		CTR_PSX_KEEP_VALUE(particlePosition);
 		CTR_PSX_KEEP_VALUE(particlePositionZ);
 		particlePosition += tireX;
 		p->axis[0].startVal = particlePosition;
@@ -2578,7 +2546,6 @@ rumbleDone:
 		packedVelocity = (u16)p->axis[0].velocity;
 		velocityY = CTR_MipsSll(velocityY, 16);
 		packedVelocity |= (u32)velocityY;
-		CTR_PSX_KEEP_VALUE(packedVelocity);
 		MTC2(packedVelocity, 0);
 		gteValue = (u16)p->axis[2].velocity;
 		MTC2(gteValue, 1);
@@ -2617,9 +2584,9 @@ static inline void VehEmitter_SetRotMatrix(MATRIX *m)
 
 static inline void VehEmitter_StoreMAC(s32 *out)
 {
-	register s32 x CTR_PSX_REGISTER("$2");
-	register s32 y CTR_PSX_REGISTER("$3");
-	register s32 z CTR_PSX_REGISTER("$4");
+	s32 x;
+	s32 y;
+	s32 z;
 
 	x = MFC2_S(25);
 	y = MFC2_S(26);
@@ -2639,11 +2606,11 @@ static inline void VehEmitter_Skidmarks(struct Instance *instanceArg, struct Dri
 	int sin;
 	int cos;
 	register int lateralX CTR_PSX_REGISTER("$17");
-	register int lateralZ CTR_PSX_REGISTER("$20");
+	int lateralZ;
 	register int widthX CTR_PSX_REGISTER("$16");
-	register int widthZ CTR_PSX_REGISTER("$10");
+	int widthZ;
 	register int posX CTR_PSX_REGISTER("$6");
-	register int posY CTR_PSX_REGISTER("$9");
+	int posY;
 	register int posZ CTR_PSX_REGISTER("$7");
 	register int skidOffset CTR_PSX_REGISTER("$2");
 	register u8 forcedFlags CTR_PSX_REGISTER("$2");
@@ -2656,14 +2623,13 @@ static inline void VehEmitter_Skidmarks(struct Instance *instanceArg, struct Dri
 #endif
 	int x;
 	int z;
-	register u32 frame CTR_PSX_REGISTER("$8");
+	u32 frame;
 	register TerrainFlags flagsValue CTR_PSX_REGISTER("$11");
-	register u8 *currentMarkBase CTR_PSX_REGISTER("$3");
-	register u8 *previousMarkBase CTR_PSX_REGISTER("$5");
+	u8 *currentMarkBase;
+	u8 *previousMarkBase;
 	register int halfWidthX CTR_PSX_REGISTER("$4");
 	register int halfWidthZ CTR_PSX_REGISTER("$3");
 
-	CTR_PSX_KEEP_VALUE(flags);
 	if ((inst->flags & SPLIT_LINE) == 0)
 	{
 		goto skidColorNormal;
@@ -2681,7 +2647,6 @@ skidColorDone:
 #if defined(CTR_NATIVE)
 	sin = MATH_Sin(d->axisRotationX);
 	lateralZ = VEH_EMITTER_SKID_LATERAL_SCALE;
-	CTR_PSX_KEEP_VALUE(lateralZ);
 	sin *= lateralZ;
 	cos = MATH_Cos(d->axisRotationX);
 	lateralX = VEH_EMITTER_SKID_WIDTH_SCALE;
@@ -2747,9 +2712,7 @@ skidColorDone:
 		frame = d->skidmarkFrameIndex;
 		z = posZ - skidOffset;
 		skidOffset = (u32)frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		currentMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(currentMarkBase);
 		skidOffset = x + widthX;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xc4))->fields.edge0.x = (s16)skidOffset;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xc4))->fields.edge0.y = (s16)posY;
@@ -2761,7 +2724,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xc4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			currentMarkBase[0xcb] = flags | 1;
@@ -2775,9 +2737,7 @@ skidColorDone:
 		skidOffset = frame - 1;
 		frame = skidOffset & DRIVER_SKIDMARK_FRAME_INDEX_MASK;
 		skidOffset = (u32)frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		previousMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(previousMarkBase);
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xc4))->fields.edge0.x = (s16)(x + (widthX >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT));
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xc4))->fields.edge0.y = (s16)posY;
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xc4))->fields.edge0.z = (s16)(z + (widthZ >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT));
@@ -2787,7 +2747,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xc4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			previousMarkBase[0xcb] = flags | 1;
@@ -2814,9 +2773,7 @@ skidColorDone:
 		skidOffset = lateralZ >> VEH_EMITTER_SKID_HALF_LATERAL_SHIFT;
 		z = posZ - skidOffset;
 		skidOffset = frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		currentMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(currentMarkBase);
 		skidOffset = x + widthX;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xd4))->fields.edge0.x = (s16)skidOffset;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xd4))->fields.edge0.y = (s16)posY;
@@ -2828,7 +2785,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xd4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			currentMarkBase[0xdb] = flags | 1;
@@ -2842,9 +2798,7 @@ skidColorDone:
 		skidOffset = frame - 1;
 		frame = skidOffset & DRIVER_SKIDMARK_FRAME_INDEX_MASK;
 		skidOffset = frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		previousMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(previousMarkBase);
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xd4))->fields.edge0.x = (s16)(x + (widthX >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT));
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xd4))->fields.edge0.y = (s16)posY;
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xd4))->fields.edge0.z = (s16)(z + (widthZ >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT));
@@ -2854,7 +2808,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xd4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			previousMarkBase[0xdb] = flags | 1;
@@ -2883,9 +2836,7 @@ skidColorDone:
 		frame = d->skidmarkFrameIndex;
 		z = posZ - skidOffset;
 		skidOffset = frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		currentMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(currentMarkBase);
 		skidOffset = x + widthX;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xe4))->fields.edge0.x = (s16)skidOffset;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xe4))->fields.edge0.y = (s16)posY;
@@ -2897,7 +2848,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xe4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			currentMarkBase[0xeb] = flags | 1;
@@ -2911,9 +2861,7 @@ skidColorDone:
 		skidOffset = frame - 1;
 		frame = skidOffset & DRIVER_SKIDMARK_FRAME_INDEX_MASK;
 		skidOffset = frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		previousMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(previousMarkBase);
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xe4))->fields.edge0.x = (s16)(x + (widthX >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT));
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xe4))->fields.edge0.y = (s16)posY;
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xe4))->fields.edge0.z = (s16)(z + (widthZ >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT));
@@ -2923,7 +2871,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xe4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			previousMarkBase[0xeb] = flags | 1;
@@ -2950,9 +2897,7 @@ skidColorDone:
 		skidOffset = lateralZ >> VEH_EMITTER_SKID_HALF_LATERAL_SHIFT;
 		z = posZ - skidOffset;
 		skidOffset = frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		currentMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(currentMarkBase);
 		skidOffset = x + widthX;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xf4))->fields.edge0.x = (s16)skidOffset;
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xf4))->fields.edge0.y = (s16)posY;
@@ -2964,7 +2909,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(currentMarkBase + 0xf4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			currentMarkBase[0xfb] = flags | 1;
@@ -2978,9 +2922,7 @@ skidColorDone:
 		skidOffset = frame - 1;
 		frame = skidOffset & DRIVER_SKIDMARK_FRAME_INDEX_MASK;
 		skidOffset = frame << 6;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		previousMarkBase = (u8 *)d + skidOffset;
-		CTR_PSX_KEEP_VALUE(previousMarkBase);
 		halfWidthX = widthX >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT;
 		skidOffset = x + halfWidthX;
 		halfWidthZ = widthZ >> VEH_EMITTER_SKID_PREVIOUS_WIDTH_SHIFT;
@@ -2994,7 +2936,6 @@ skidColorDone:
 		((union VehEmitterSkidmark *)(previousMarkBase + 0xf4))->fields.color = color;
 		VEH_EMITTER_LOAD_TERRAIN_FLAGS(flagsValue, terrainFlags);
 		skidOffset = flagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(skidOffset);
 		if (skidOffset != 0)
 		{
 			forcedFlags = flags | 1;
@@ -3018,7 +2959,7 @@ static inline void VehEmitter_MudSplash(struct Driver *driverArg)
 
 	if ((d->actionsFlagSet & ACTION_STARTED_TOUCH_GROUND) != 0)
 	{
-		register int count CTR_PSX_REGISTER("$16") = VEH_EMITTER_MUD_SPLASH_LANDING_COUNT;
+		int count = VEH_EMITTER_MUD_SPLASH_LANDING_COUNT;
 
 		do
 		{
@@ -3058,30 +2999,29 @@ static inline void VehEmitter_MudSplash(struct Driver *driverArg)
 void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 {
 	register struct Driver *d CTR_PSX_REGISTER("$19") = driverArg;
-	register struct Terrain *terrain CTR_PSX_REGISTER("$18");
+	struct Terrain *terrain;
 	register struct Instance *inst CTR_PSX_REGISTER("$23");
 	VECTOR exhaustPos;
 	VECTOR exhaustVel;
 	volatile TerrainFlags terrainFlags;
-	register int skidSound CTR_PSX_REGISTER("$20");
-	register u32 skidFlags CTR_PSX_REGISTER("$22");
+	int skidSound;
+	u32 skidFlags;
 	register int absSpeedApprox CTR_PSX_REGISTER("$4");
 	register TerrainFlags terrainFlagTest CTR_PSX_REGISTER("$2");
 	u32 skidActions;
-	register int jogValue CTR_PSX_REGISTER("$5");
+	int jogValue;
 	int jogDuration;
 	register struct Driver *jogDriver CTR_PSX_REGISTER("$4");
 	register int initialModelIndex CTR_PSX_REGISTER("$2");
-	register int playerModelIndex CTR_PSX_REGISTER("$3");
+	int playerModelIndex;
 
 	{
-		register u32 skidHistory CTR_PSX_REGISTER("$3");
+		u32 skidHistory;
 		register u32 skidIndex CTR_PSX_REGISTER("$2");
-		register u32 skidMask CTR_PSX_REGISTER("$4");
+		u32 skidMask;
 		register struct Thread *initialThread CTR_PSX_REGISTER("$11");
 
 		skidMask = 0xffffff;
-		CTR_PSX_KEEP_VALUE(skidMask);
 		skidHistory = d->skidmarkEnableFlags;
 		VEH_EMITTER_TIE_THREAD_ARGUMENT_AFTER(initialThread, thread, skidHistory);
 		skidIndex = d->skidmarkFrameIndex;
@@ -3099,7 +3039,6 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		register struct Thread *modelThread CTR_PSX_REGISTER("$11");
 
 		initialTerrainFlags = terrain->flags;
-		CTR_PSX_KEEP_VALUE(initialTerrainFlags);
 		terrainFlags = initialTerrainFlags;
 		VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(modelThread, thread, initialTerrainFlags);
 		initialModelIndex = modelThread->modelIndex;
@@ -3113,10 +3052,10 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		register TerrainFlags terrainFlagsValue CTR_PSX_REGISTER("$11");
 		register int soundID CTR_PSX_REGISTER("$17") = -1;
 		register int vol CTR_PSX_REGISTER("$16");
-		register int mapMin CTR_PSX_REGISTER("$5");
+		int mapMin;
 		register int volumeSpeedMax CTR_PSX_REGISTER("$6");
-		register int volumeMin CTR_PSX_REGISTER("$7");
-		register int distort CTR_PSX_REGISTER("$5");
+		int volumeMin;
+		int distort;
 		register u32 volumeFlags CTR_PSX_REGISTER("$6");
 		register u32 audioFlags CTR_PSX_REGISTER("$2");
 		register u32 *terrainAudioPtr CTR_PSX_REGISTER("$4");
@@ -3124,9 +3063,7 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		if ((d->actionsFlagSet & ACTION_TOUCH_GROUND) != 0)
 		{
 			terrainFlagsValue = terrainFlags;
-			CTR_PSX_KEEP_VALUE(terrainFlagsValue);
 			terrainFlagTest = terrainFlagsValue & TERRAIN_FLAG_ONESHOT_GROUND_SOUND;
-			CTR_PSX_KEEP_VALUE(terrainFlagTest);
 			if (terrainFlagTest == 0)
 			{
 				soundID = terrain->sound;
@@ -3136,11 +3073,10 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		CTR_PSX_KEEP_VALUE(mapMin);
 		volumeSpeedMax = VEH_EMITTER_TERRAIN_AUDIO_SPEED_MAX;
 		volumeMin = mapMin;
-		CTR_PSX_KEEP_VALUE(volumeSpeedMax);
 		CTR_PSX_KEEP_VALUE(volumeMin);
 
 		{
-			register int volumeMax CTR_PSX_REGISTER("$2");
+			int volumeMax;
 			int speed = d->speedApprox;
 			volumeMax = VEH_EMITTER_TERRAIN_AUDIO_VOLUME_MAX;
 			CTR_PSX_KEEP_VALUE(volumeMax);
@@ -3153,9 +3089,9 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 
 		{
 			register int distortInputMin CTR_PSX_REGISTER("$5");
-			register int distortSpeedMax CTR_PSX_REGISTER("$6");
-			register int distortMin CTR_PSX_REGISTER("$7");
-			register int distortMax CTR_PSX_REGISTER("$2");
+			int distortSpeedMax;
+			int distortMin;
+			int distortMax;
 			int speed = d->speedApprox;
 			distortInputMin = 0;
 			distortSpeedMax = VEH_EMITTER_TERRAIN_AUDIO_DISTORT_SPEED_MAX;
@@ -3234,9 +3170,7 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		if (GAME_TRACKER->numPlyrCurrGame < 2)
 		{
 			terrainFlagsValue = terrainFlags;
-			CTR_PSX_KEEP_VALUE(terrainFlagsValue);
 			terrainFlagTest = terrainFlagsValue & TERRAIN_FLAG_LANDING_SPARKS;
-			CTR_PSX_KEEP_VALUE(terrainFlagTest);
 			if ((terrainFlagTest != 0) && ((d->actionsFlagSet & ACTION_STARTED_TOUCH_GROUND) != 0))
 			{
 				int landingSpeed = d->speedApprox;
@@ -3330,9 +3264,7 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		register TerrainFlags terrainFlagsValue CTR_PSX_REGISTER("$11");
 
 		terrainFlagsValue = terrainFlags;
-		CTR_PSX_KEEP_VALUE(terrainFlagsValue);
 		terrainFlagTest = terrainFlagsValue & TERRAIN_FLAG_FORCE_SKIDMARKS;
-		CTR_PSX_KEEP_VALUE(terrainFlagTest);
 		if (terrainFlagTest != 0)
 		{
 			d->actionsFlagSet |= ACTION_BACK_SKID | ACTION_FRONT_SKID;
@@ -3389,12 +3321,11 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 	}
 
 	{
-		register int playerModel CTR_PSX_REGISTER("$2");
+		int playerModel;
 		register int skidModelIndex CTR_PSX_REGISTER("$3");
 		register struct Thread *skidThread CTR_PSX_REGISTER("$11");
 
 		playerModel = DYNAMIC_PLAYER;
-		CTR_PSX_KEEP_VALUE(playerModel);
 		VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(skidThread, thread, playerModel);
 		skidModelIndex = skidThread->modelIndex;
 		VEH_EMITTER_ZERO_AFTER_LOAD(skidFlags, skidModelIndex);
@@ -3404,13 +3335,13 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		}
 		CTR_PSX_FORGET_VALUE(skidFlags);
 		{
-			register int absTurn CTR_PSX_REGISTER("$17");
+			int absTurn;
 			register int vol CTR_PSX_REGISTER("$16");
-			register int distort CTR_PSX_REGISTER("$5");
+			int distort;
 			register int inputMin CTR_PSX_REGISTER("$5");
-			register int inputMax CTR_PSX_REGISTER("$6");
-			register int outputMin CTR_PSX_REGISTER("$7");
-			register int outputMax CTR_PSX_REGISTER("$2");
+			int inputMax;
+			int outputMin;
+			int outputMax;
 			register int rawTurn CTR_PSX_REGISTER("$3");
 			register int halfTurn CTR_PSX_REGISTER("$3");
 			register int panFlags CTR_PSX_REGISTER("$6");
@@ -3428,7 +3359,6 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 			CTR_PSX_KEEP_VALUE(outputMin);
 			rawTurn = d->simpTurnState;
 			outputMax = VEH_EMITTER_SKID_AUDIO_VOLUME_MAX;
-			CTR_PSX_KEEP_VALUE(outputMax);
 			absTurn = rawTurn;
 			if (rawTurn < 0)
 			{
@@ -3436,7 +3366,6 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 			}
 			mappedVolume = VehCalc_MapToRange(absSpeedApprox, inputMin, inputMax, outputMin, outputMax);
 			halfTurn = absTurn >> 1;
-			CTR_PSX_KEEP_VALUE(halfTurn);
 			vol = mappedVolume + halfTurn;
 			{
 				inputMin = VEH_EMITTER_SKID_AUDIO_SPEED_MIN;
@@ -3490,7 +3419,6 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 				audioFlags = volumeFlags | (u32)distort;
 			}
 			panFlags = (int)(audioFlags | (u32)panFlags);
-			CTR_PSX_KEEP_VALUE(panFlags);
 			OtherFX_RecycleNew(audioPtr, skidSound, (u32)panFlags);
 		}
 
@@ -3513,13 +3441,13 @@ skidAudioDone:
 	u32 numPlyr;
 	register TerrainFlags terrainFlagsValue CTR_PSX_REGISTER("$11");
 	register struct Thread *exhaustThread CTR_PSX_REGISTER("$11");
-	register int exhaustModelIndex CTR_PSX_REGISTER("$3");
-	register int robotModelIndex CTR_PSX_REGISTER("$2");
+	int exhaustModelIndex;
+	int robotModelIndex;
 	register int packedPosition CTR_PSX_REGISTER("$3");
-	register int packedComponent CTR_PSX_REGISTER("$2");
-	register int positionZ CTR_PSX_REGISTER("$2");
-	register VECTOR *exhaustPosPtr CTR_PSX_REGISTER("$16");
-	register VECTOR *exhaustVelPtr CTR_PSX_REGISTER("$17");
+	int packedComponent;
+	int positionZ;
+	VECTOR *exhaustPosPtr;
+	VECTOR *exhaustVelPtr;
 	register struct Driver *exhaustDriverArg CTR_PSX_REGISTER("$4");
 	register VECTOR *exhaustPosArg CTR_PSX_REGISTER("$5");
 
@@ -3604,8 +3532,6 @@ skidAudioDone:
 	VEH_EMITTER_STORE_MAC_DIRECT(exhaustPosPtr);
 	exhaustDriverArg = d;
 	exhaustPosArg = exhaustPosPtr;
-	CTR_PSX_OBSERVE_VALUE(exhaustDriverArg);
-	CTR_PSX_OBSERVE_VALUE(exhaustPosArg);
 	exhaustVelPtr = &exhaustVel;
 	VehEmitter_Exhaust(exhaustDriverArg, exhaustPosArg, exhaustVelPtr);
 
@@ -3647,7 +3573,6 @@ exhaustDone:
 
 	// NOTE(aalhendi): Retail reaches the ground jog call through two entries;
 	// keeping both paths explicit preserves its branch-delay scheduling.
-	CTR_PSX_MEMORY_BARRIER();
 	jogValue = VEH_EMITTER_JOG_GROUND;
 	if ((d->actionsFlagSet & ACTION_TOUCH_GROUND) != 0)
 	{
@@ -3689,7 +3614,6 @@ jogGroundCall:
 	jogDriver = d;
 	if ((GAME_TRACKER->timer & VEH_EMITTER_JOG_WOBBLE_TIMER_MASK) != 0)
 	{
-		CTR_PSX_MEMORY_BARRIER();
 		jogValue = VEH_EMITTER_JOG_WOBBLE_ALT;
 	}
 	else

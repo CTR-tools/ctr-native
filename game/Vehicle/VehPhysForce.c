@@ -1128,7 +1128,7 @@ void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity)
 	angle = (s16)driver->axisRotationY;
 	{
 		register u32 yQuadrant CTR_PSX_REGISTER("$2");
-		register const VecElement *yTrigPtr CTR_PSX_REGISTER("$3");
+		const VecElement *yTrigPtr;
 
 		yTrigPtr = (const VecElement *)&g_trigApprox[ANG_MODULO_HALF_PI(angle)];
 		sine = *yTrigPtr;
@@ -1164,7 +1164,7 @@ void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity)
 
 	{
 		u32 xQuadrant;
-		register u32 xTrigIndex CTR_PSX_REGISTER("$2");
+		u32 xTrigIndex;
 		const VecElement *xTrigPtr;
 
 		xTrigPtr = (const VecElement *)&g_trigApprox[0];
@@ -1266,7 +1266,6 @@ static inline u16 VehPhysForce_QuadFlags(const struct QuadBlock *quad)
 #endif
 }
 
-
 void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 {
 	int originalLocalZ;
@@ -1275,15 +1274,15 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	register int gravityProduct CTR_PSX_REGISTER("$11");
 	register int gravityScaled CTR_PSX_REGISTER("$2");
 	register int originalLocalX CTR_PSX_REGISTER("$8");
-	register int originalLocalY CTR_PSX_REGISTER("$7");
+	int originalLocalY;
 	register int gravityConstant CTR_PSX_REGISTER("$2");
 	register int gravityY CTR_PSX_REGISTER("$9");
-	register struct GameTracker *gameTracker CTR_PSX_REGISTER("$3");
+	struct GameTracker *gameTracker;
 	register struct QuadBlock *underDriver CTR_PSX_REGISTER("$2");
-	register u32 quadFlags CTR_PSX_REGISTER("$2");
-	register int gravityX CTR_PSX_REGISTER("$4");
-	register int gravityLocalY CTR_PSX_REGISTER("$5");
-	register int gravityZ CTR_PSX_REGISTER("$3");
+	u32 quadFlags;
+	int gravityX;
+	int gravityLocalY;
+	int gravityZ;
 	register int forwardAccelImpulse CTR_PSX_REGISTER("$9");
 	u32 actionsFlagSet;
 	int speedApprox;
@@ -1291,9 +1290,9 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	register int fireSpeed CTR_PSX_REGISTER("$5");
 	register int slopeForwardSpeedBonus CTR_PSX_REGISTER("$4");
 	register int halfSlopeForwardSpeedBonus CTR_PSX_REGISTER("$2");
-	register int localX CTR_PSX_REGISTER("$21");
+	int localX;
 	int localY;
-	register int localZ CTR_PSX_REGISTER("$19");
+	int localZ;
 	register int speedLimit CTR_PSX_REGISTER("$9");
 	TerrainFlags terrainFlags;
 	register int kartState CTR_PSX_REGISTER("$5");
@@ -1304,15 +1303,13 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	register int lowGravitySign CTR_PSX_REGISTER("$2");
 #endif
 
-	CTR_PSX_OBSERVE_MEMORY(velocity);
-
 	{
 		register u32 matrix0 CTR_PSX_REGISTER("$5");
-		register u32 matrix1 CTR_PSX_REGISTER("$4");
+		u32 matrix1;
 		register u32 matrix2 CTR_PSX_REGISTER("$7");
 		register u32 matrix3 CTR_PSX_REGISTER("$6");
 		register s32 matrix4 CTR_PSX_REGISTER("$8");
-		register u32 highMask CTR_PSX_REGISTER("$9");
+		u32 highMask;
 
 		matrix0 = CTR_ReadU32AlignedLE((const char *)&driver->matrixMovingDir);
 		matrix1 = CTR_ReadU32AlignedLE((const char *)&driver->matrixMovingDir + 4);
@@ -1341,7 +1338,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		register Vec3 *inputVelocity CTR_PSX_REGISTER("$10") = velocity;
 		register u32 inputZ CTR_PSX_REGISTER("$11");
 
-		CTR_PSX_KEEP_VALUE(inputVelocity);
 		MTC2(((u32)inputVelocity->x & 0xffffu) | ((u32)inputVelocity->y << 16), 0);
 		inputZ = (u32)inputVelocity->z;
 		MTC2(inputZ, 1);
@@ -1361,7 +1357,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	originalLocalZ = localZ;
 	CTR_PSX_OBSERVE_MEMORY(originalLocalZ);
 	{
-		register int elapsedTimeSource CTR_PSX_REGISTER("$3");
+		int elapsedTimeSource;
 
 		elapsedTimeSource = gameTracker->elapsedTimeMS;
 		CTR_PSX_OBSERVE_VALUE(elapsedTimeSource);
@@ -1393,7 +1389,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 #endif
 	}
 
-	CTR_PSX_OBSERVE_MEMORY(elapsedTimeMS);
 	CTR_PSX_RELOAD(elapsedTimeMS);
 	gravityElapsedTimeMS = elapsedTimeMS;
 	CTR_PSX_KEEP_VALUE(gravityElapsedTimeMS);
@@ -1403,7 +1398,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	CTR_PSX_OBSERVE_VALUE(gravityScaled);
 	MTC2((u32)CTR_MipsSll(gravityScaled, 16), 0);
 	gravityElapsedTimeMS = 0;
-	CTR_PSX_KEEP_VALUE(gravityElapsedTimeMS);
 	MTC2((u32)gravityElapsedTimeMS, 1);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_mvmva(1, 1, 0, 3, 0);
@@ -1411,7 +1405,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	gravityLocalY = MFC2_S(26);
 	gravityZ = MFC2_S(27);
 	forwardAccelImpulse = driver->forwardAccelImpulse;
-	CTR_PSX_OBSERVE_VALUE(forwardAccelImpulse);
 
 	if (((gravityZ < 0) && (forwardAccelImpulse > 0)) || ((gravityZ > 0) && (forwardAccelImpulse < 0)))
 	{
@@ -1432,11 +1425,9 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 
 	fireSpeed = driver->fireSpeed;
 	slopeForwardSpeedBonus = driver->const_SlopeForwardSpeedBonus;
-	CTR_PSX_KEEP_VALUE(fireSpeed);
 	CTR_PSX_KEEP_VALUE(slopeForwardSpeedBonus);
 	localZ = CTR_MipsAddLo(localZ, gravityZ);
 	speedLimit = CTR_MipsAddLo(fireSpeed, slopeForwardSpeedBonus);
-	CTR_PSX_KEEP_VALUE(speedLimit);
 	if (localZ > speedLimit)
 	{
 		localZ = originalLocalZ;
@@ -1449,7 +1440,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	halfSlopeForwardSpeedBonus = CTR_MipsSra(slopeForwardSpeedBonus, 1);
 	CTR_PSX_KEEP_VALUE(halfSlopeForwardSpeedBonus);
 	speedLimit = CTR_MipsSubLo(fireSpeed, halfSlopeForwardSpeedBonus);
-	CTR_PSX_KEEP_VALUE(speedLimit);
 	if (localZ < speedLimit)
 	{
 		localZ = originalLocalZ;
@@ -1460,19 +1450,16 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	}
 
 	{
-		register TerrainFlags terrainFlagsValue CTR_PSX_REGISTER("$2");
-		register int sideTestOrNegativeLimit CTR_PSX_REGISTER("$3");
+		TerrainFlags terrainFlagsValue;
+		int sideTestOrNegativeLimit;
 
 		speedLimit = driver->const_SideSpeedClamp;
 		terrainFlagsValue = driver->terrainMeta1->flags;
-		CTR_PSX_KEEP_VALUE(terrainFlagsValue);
-		CTR_PSX_KEEP_VALUE(speedLimit);
 		sideTestOrNegativeLimit = speedLimit < localX;
 		terrainFlags = terrainFlagsValue;
 		if (sideTestOrNegativeLimit)
 		{
 			localX = originalLocalX;
-			CTR_PSX_CLOBBER("$3");
 			if (localX < speedLimit)
 			{
 				localX = speedLimit;
@@ -1480,7 +1467,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		}
 
 		sideTestOrNegativeLimit = CTR_MipsNegLo(speedLimit);
-		CTR_PSX_KEEP_VALUE(sideTestOrNegativeLimit);
 
 		if (localX < sideTestOrNegativeLimit)
 		{
@@ -1492,7 +1478,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		}
 	}
 
-	CTR_PSX_OBSERVE_MEMORY(terrainFlags);
 	speedLimit = driver->const_TerminalVelocity;
 	if (localY < 0)
 	{
@@ -1500,9 +1485,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		register int mudPhysicsTest CTR_PSX_REGISTER("$2");
 
 		terminalTerrainFlags = terrainFlags;
-		CTR_PSX_KEEP_VALUE(terminalTerrainFlags);
 		mudPhysicsTest = terminalTerrainFlags & TERRAIN_FLAG_MUD_PHYSICS;
-		CTR_PSX_KEEP_VALUE(mudPhysicsTest);
 		if (mudPhysicsTest != 0)
 		{
 			speedLimit = VEH_PHYS_FORCE_MUD_TERMINAL_SPEED;
@@ -1526,7 +1509,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		register int negativeTerminalLimit CTR_PSX_REGISTER("$3");
 
 		negativeTerminalLimit = CTR_MipsNegLo(speedLimit);
-		CTR_PSX_KEEP_VALUE(negativeTerminalLimit);
 		if (localY < negativeTerminalLimit)
 		{
 			localY = originalLocalY;
@@ -1538,7 +1520,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	}
 
 	kartState = driver->kartState;
-	CTR_PSX_KEEP_VALUE(kartState);
 	if (kartState == KS_MASK_GRABBED)
 	{
 		localX = 0;
@@ -1584,7 +1565,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 			{
 				perpendicularFriction = CTR_MipsSra((s32)rawBrakeFriction, 17);
 			}
-			CTR_PSX_OBSERVE_VALUE(perpendicularFriction);
 			forwardFriction = perpendicularFriction;
 		}
 		else
@@ -1717,7 +1697,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 			else
 			{
 				{
-					register int terrainBoostValue CTR_PSX_REGISTER("$2");
+					int terrainBoostValue;
 					register int terrainBoostProduct CTR_PSX_REGISTER("$10");
 					int terrainBoostScaled;
 
@@ -1755,7 +1735,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 			{
 				register int negativeElapsedTimeMS CTR_PSX_REGISTER("$11");
 
-				CTR_PSX_RELOAD(elapsedTimeMS);
 				negativeElapsedTimeMS = elapsedTimeMS;
 				CTR_PSX_KEEP_VALUE(negativeElapsedTimeMS);
 				terrainTimer = CTR_MipsAddLo(terrainTimer, negativeElapsedTimeMS);
@@ -1778,7 +1757,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 			}
 
 			{
-				register int terrainBoostValue CTR_PSX_REGISTER("$2");
+				int terrainBoostValue;
 				register int terrainBoostProduct CTR_PSX_REGISTER("$10");
 				int terrainBoostScaled;
 
@@ -1803,7 +1782,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 			register TerrainFlags mudTerrainFlags CTR_PSX_REGISTER("$11");
 			int mudPhysicsSet;
 
-			CTR_PSX_RELOAD(terrainFlags);
 			mudTerrainFlags = terrainFlags;
 			mudPhysicsSet = mudTerrainFlags & TERRAIN_FLAG_MUD_PHYSICS;
 			CTR_PSX_OBSERVE_VALUE(mudTerrainFlags);
@@ -1929,9 +1907,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		register u32 packedLocalXY CTR_PSX_REGISTER("$2");
 
 		packedLocalXY = (u16)localX;
-		CTR_PSX_KEEP_VALUE(packedLocalXY);
 		packedLocalXY |= (u32)(u16)localY << 16;
-		CTR_PSX_KEEP_VALUE(packedLocalXY);
 		MTC2(packedLocalXY, 0);
 	}
 	MTC2((u32)localZ, 1);
@@ -1940,7 +1916,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	{
 		register Vec3 *outputVelocity CTR_PSX_REGISTER("$11") = velocity;
 
-		CTR_PSX_KEEP_VALUE(outputVelocity);
 		CTR_PSX_STORE_COP2_VEC3(&outputVelocity->x, 25, 26, 27);
 	}
 	driver->actionsFlagSet = actionsFlagSet;
@@ -1958,7 +1933,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 			register int previousLocalZ CTR_PSX_REGISTER("$10");
 
 			previousLocalZ = originalLocalZ;
-			CTR_PSX_KEEP_VALUE(previousLocalZ);
 			if (previousLocalZ < 0)
 			{
 				goto SET_FORWARD_DIRECTION_IF_NONNEGATIVE;
@@ -1974,7 +1948,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 			register int previousLocalZ CTR_PSX_REGISTER("$11");
 
 			previousLocalZ = originalLocalZ;
-			CTR_PSX_KEEP_VALUE(previousLocalZ);
 			if (previousLocalZ > 0)
 			{
 				goto CHECK_ROLLBACK_FROM_FORWARD;
@@ -1993,7 +1966,6 @@ CHECK_ROLLBACK_FROM_PREVIOUS_DIRECTION:
 	register int previousLocalZ CTR_PSX_REGISTER("$10");
 
 	previousLocalZ = originalLocalZ;
-	CTR_PSX_KEEP_VALUE(previousLocalZ);
 	if (previousLocalZ >= 0)
 	{
 		goto CHECK_ROLLBACK_FROM_FORWARD;
@@ -2015,7 +1987,6 @@ CHECK_ROLLBACK_FROM_FORWARD:
 		register int previousLocalZ CTR_PSX_REGISTER("$11");
 
 		previousLocalZ = originalLocalZ;
-		CTR_PSX_KEEP_VALUE(previousLocalZ);
 		if (previousLocalZ > 0)
 		{
 			return;
@@ -2040,8 +2011,8 @@ void VehPhysForce_OnApplyForces(struct Thread *thread, struct Driver *driver)
 	const int maxSpeed = FP8(100);
 	register s32 velocityX CTR_PSX_REGISTER("$2");
 	register s32 velocityZ CTR_PSX_REGISTER("$3");
-	register s32 accelX CTR_PSX_REGISTER("$4");
-	register s32 accelZ CTR_PSX_REGISTER("$5");
+	s32 accelX;
+	s32 accelZ;
 
 	(void)thread;
 	if (driver->speed > maxSpeed)
@@ -2111,7 +2082,7 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 	}
 
 	{
-		register struct Driver *fireDriver CTR_PSX_REGISTER("$4");
+		struct Driver *fireDriver;
 		int reserves;
 		int turboFlags;
 		int fireLevel;
@@ -2181,7 +2152,6 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		{
 			int radiusSum = CTR_MipsAddLo(thread->driverHitRadius, search.bucket.th->driverHitRadius);
 
-			CTR_PSX_CLOBBER("$9");
 			if (search.bucket.bestDistSq < CTR_MipsMulLo(radiusSum, radiusSum))
 			{
 				VehPhysCrash_AnyTwoCars(thread, &search, &driver->velocity);
@@ -2191,29 +2161,28 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 
 	if ((driver->collisionFlags & DRIVER_COLL_FLAG_SURFACE_PUSHBACK) != 0)
 	{
-		int retailStackPad0;
 		int retailStackPad1;
 		int retailStackPad2;
 		int retailStackPad3;
-		register int diffX CTR_PSX_REGISTER("$6");
+		int diffX;
 		register int diffZ CTR_PSX_REGISTER("$5");
 		register int floorDiffY CTR_PSX_REGISTER("$4");
 		register int productX CTR_PSX_REGISTER("$9");
 		register int productY CTR_PSX_REGISTER("$7");
-		register int productZ CTR_PSX_REGISTER("$3");
-		register int dotProduct CTR_PSX_REGISTER("$2");
-		register int hitY CTR_PSX_REGISTER("$8");
+		int productZ;
+		int dotProduct;
+		int hitY;
 #if !defined(CTR_NATIVE)
 		register int normalX CTR_PSX_REGISTER("$4");
-		register int posX CTR_PSX_REGISTER("$2");
+		int posX;
 		register int hitX CTR_PSX_REGISTER("$3");
 		register int floorPosY CTR_PSX_REGISTER("$2");
-		register int normalY CTR_PSX_REGISTER("$3");
+		int normalY;
 		register int posCurrZ CTR_PSX_REGISTER("$2");
 		register int hitZ CTR_PSX_REGISTER("$3");
-		register int normalZ CTR_PSX_REGISTER("$4");
+		int normalZ;
 #endif
-		register int posZ CTR_PSX_REGISTER("$3");
+		int posZ;
 		register int velocityX CTR_PSX_REGISTER("$2");
 
 		// NOTE(aalhendi): GCC 2.8.1 otherwise shortens and reorders these
@@ -2265,7 +2234,6 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		                 : "$3");
 #endif
 
-		CTR_PSX_OBSERVE_MEMORY(retailStackPad0);
 		CTR_PSX_OBSERVE_MEMORY(retailStackPad1);
 		CTR_PSX_OBSERVE_MEMORY(retailStackPad2);
 		CTR_PSX_OBSERVE_MEMORY(retailStackPad3);
@@ -2273,9 +2241,9 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		if (dotProduct < 0)
 		{
 			int diffY;
-			register int shiftedDiffY CTR_PSX_REGISTER("$4");
-			register int velocityY CTR_PSX_REGISTER("$2");
-			register int velocityZ CTR_PSX_REGISTER("$3");
+			int shiftedDiffY;
+			int velocityY;
+			int velocityZ;
 
 			diffX = CTR_MipsSll(diffX, VEH_PHYS_FORCE_SURFACE_PUSHBACK_SHIFT);
 			CTR_PSX_CLOBBER("$11");
@@ -2288,7 +2256,6 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 			shiftedDiffY = CTR_MipsSll(diffY, VEH_PHYS_FORCE_SURFACE_PUSHBACK_SHIFT);
 #else
 			diffY = CTR_MipsSubLo(CTR_MipsSra(posZ, FRACTIONAL_BITS_8), hitY);
-			CTR_PSX_OBSERVE_VALUE(diffY);
 			__asm__ volatile("sll %0,%1,6" : "=r"(shiftedDiffY) : "r"(diffY));
 #endif
 			driver->velocity.x = CTR_MipsAddLo(velocityX, diffX);
@@ -2327,7 +2294,7 @@ static inline u8 VehPhysForce_TranslateMatrix_RemapIndex(u8 matrixIndex, int fro
 	int fromLast = CTR_MipsSubLo(VEH_BAKED_GTE_NUM_ENTRIES(fromArray), 1);
 	register int quotient CTR_PSX_REGISTER("$3");
 	register int blend CTR_PSX_REGISTER("$16");
-	register int fullBlend CTR_PSX_REGISTER("$2");
+	int fullBlend;
 
 	quotient = CTR_MipsDiv(scaledIndex, fromLast);
 	CTR_PSX_OBSERVE_VALUE(quotient);
@@ -2401,7 +2368,6 @@ static inline void VehPhysForce_TranslateMatrix_UpdateMatrixAnimation(struct Dri
 	}
 
 	matrixArraySource = d->matrixArray;
-	CTR_PSX_OBSERVE_VALUE(matrixArraySource);
 	matrixArray = matrixArraySource;
 	if (matrixArraySource == BAKED_GTE_MATRIX_NONE)
 	{
@@ -2481,11 +2447,10 @@ static inline void VehPhysForce_TranslateMatrix_CopyFacingMatrix(struct Instance
 
 static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Instance *inst, struct Driver *d)
 {
-	register int matrixArray CTR_PSX_REGISTER("$2");
+	int matrixArray;
 	register int matrixArrayIndex CTR_PSX_REGISTER("$3");
 
 	matrixArray = d->matrixArray;
-	CTR_PSX_KEEP_VALUE(matrixArray);
 	if (matrixArray != BAKED_GTE_MATRIX_NONE)
 	{
 		struct MatrixND *entry;
@@ -2497,7 +2462,7 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 		MatrixNDOverlapMatrix *matrix;
 		register MATRIX *instMatrix CTR_PSX_REGISTER("$4");
 		register const CtrPackedU32 *facingWords CTR_PSX_REGISTER("$17");
-		register MATRIX *facingArgument CTR_PSX_REGISTER("$5");
+		MATRIX *facingArgument;
 
 		instMatrix = &inst->matrix;
 		facingWords = (const CtrPackedU32 *)&d->matrixFacingDir;
@@ -2513,8 +2478,8 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 		        : "r"(matrixArray), "r"(facingWords), "r"(instMatrix));
 		matrixArrayIndex = CTR_MipsSll(matrixArrayIndex, 3);
 		{
-			register CtrPackedU32 *tableBase CTR_PSX_REGISTER("$2");
-			register CtrPackedU32 *arraySlot CTR_PSX_REGISTER("$3");
+			CtrPackedU32 *tableBase;
+			CtrPackedU32 *arraySlot;
 
 			CTR_PSX_LOAD_SYMBOL_PAGE(tableBase, "bakedGteMath");
 			CTR_PSX_ADD_SYMBOL_LOW(tableBase, tableBase, "bakedGteMath", (CtrPackedU32 *)bakedGteMath);
@@ -2546,7 +2511,6 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 
 		MTC2((u32)(u16)entryVec[0] | ((u32)entryVec[1] << 16), 0);
 		entryZ = (u16)entryVec[2];
-		CTR_PSX_KEEP_VALUE(entryZ);
 		MTC2(entryZ, 1);
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_mvmva(1, 0, 0, 3, 0);
@@ -2596,7 +2560,6 @@ static inline void VehPhysForce_TranslateMatrix_SetWakeRotation(struct Instance 
 
 	angle = d->angle;
 	trigOrSin = (s32)VEH_TRIG_APPROX(angle & 0x3ff);
-	CTR_PSX_OBSERVE_VALUE(angle);
 
 	if ((angle & 0x400) == 0)
 	{
@@ -2703,7 +2666,6 @@ static inline void VehPhysForce_TranslateMatrix_UpdateWake(struct Instance *inst
 
 	wake->scale.x = d->wakeScale;
 	visibleWakeScale = (u16)d->wakeScale;
-	CTR_PSX_OBSERVE_VALUE(visibleWakeScale);
 	wake->scale.z = (s16)visibleWakeScale;
 	return;
 
@@ -2765,7 +2727,7 @@ void VehPhysForce_TranslateMatrix(struct Thread *thread, struct Driver *driver)
 		{
 			register int currentSquish CTR_PSX_REGISTER("$4");
 			register int computedTargetSquish CTR_PSX_REGISTER("$16");
-			register int weightedJumpHeight CTR_PSX_REGISTER("$3");
+			int weightedJumpHeight;
 
 			currentSquish = driver->jumpSquishStretch2;
 			CTR_PSX_OBSERVE_VALUE(currentSquish);
@@ -2917,16 +2879,16 @@ SQUASH_STRETCH_DONE:
 void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 {
 	register s16 *normalVector CTR_PSX_REGISTER("$24");
-	register MATRIX *matrix CTR_PSX_REGISTER("$15");
+	MATRIX *matrix;
 	register u32 normalXBits CTR_PSX_REGISTER("$2");
 	register u32 normalYBits CTR_PSX_REGISTER("$3");
-	register u32 normalZBits CTR_PSX_REGISTER("$4");
+	u32 normalZBits;
 	register s32 normalX CTR_PSX_REGISTER("$11");
-	register s32 normalY CTR_PSX_REGISTER("$5");
+	s32 normalY;
 	register s32 normalZ CTR_PSX_REGISTER("$10");
 	register u32 packedTrig CTR_PSX_REGISTER("$7");
-	register s32 trigCos CTR_PSX_REGISTER("$8");
-	register const CtrPackedU32 *trigBase CTR_PSX_REGISTER("$3");
+	s32 trigCos;
+	const CtrPackedU32 *trigBase;
 	s32 trigLowTemp;
 
 	normalVector = normVec;
@@ -2939,7 +2901,6 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	matrix->m[1][1] = (s16)normalYBits;
 	CTR_PSX_OBSERVE_MEMORY(matrix->m[1][1]);
 	normalY = (s16)normalYBits;
-	CTR_PSX_CLOBBER("$3");
 	// NOTE(aalhendi): Retail overlaps the trig-table page setup with the normal-Z
 	// load and sign extension. Keep that scheduling detail out of native builds.
 #if defined(CTR_NATIVE)
@@ -2979,9 +2940,7 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	else
 	{
 		trigLowTemp = CTR_MipsSll((s32)packedTrig, 16);
-		CTR_PSX_KEEP_VALUE(trigLowTemp);
 		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(trigCos, trigLowTemp, 16);
-		CTR_PSX_KEEP_VALUE(trigCos);
 		packedTrig = (u32)CTR_MipsSra((s32)packedTrig, 16);
 		if (!IS_ANG_THIRD_OR_FOURTH_QUADRANT(angle))
 		{
@@ -2994,7 +2953,7 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 TrigReady:
 {
 	s32 normalXSq = VEH_ROT_MUL_LO(normalX, normalX);
-	register s32 normalZSq CTR_PSX_REGISTER("$4") = VEH_ROT_MUL_LO(normalZ, normalZ);
+	s32 normalZSq = VEH_ROT_MUL_LO(normalZ, normalZ);
 	s32 crossXZ = VEH_ROT_MUL_LO(normalX, VEH_ROT_NEG_LO(normalZ));
 	s32 denom = VEH_ROT_ADD_LO(normalXSq, normalZSq);
 	s32 scaledSinY = VEH_ROT_SRA(VEH_ROT_MUL_LO((s32)packedTrig, normalY), 12);
@@ -3004,7 +2963,7 @@ TrigReady:
 #if defined(CTR_NATIVE)
 	s32 outY;
 #endif
-	register int shift CTR_PSX_REGISTER("$3");
+	int shift;
 	s16 generatedColumn[3];
 
 	MTC2((u32)denom, 30);
@@ -3174,7 +3133,7 @@ TrigReady:
 void VehPhysForce_CounterSteer(struct Driver *driver)
 {
 	int speedApprox;
-	register u32 counterSteerRatio CTR_PSX_REGISTER("$2");
+	u32 counterSteerRatio;
 	u32 counterSteerValue;
 	int angleLimit;
 	int angle;

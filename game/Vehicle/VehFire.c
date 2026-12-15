@@ -31,16 +31,15 @@ enum
 	VEH_FIRE_INITIAL_INSTANCE_FLAGS = DEPTH_FADE | DRAW_BILLBOARD | HIDE_MODEL,
 };
 
-
 void VehFire_Audio(struct Driver *driver, int speed_cap)
 {
-	register struct Driver *audioDriver CTR_PSX_REGISTER("$18") = driver;
+	struct Driver *audioDriver = driver;
 	register u32 volume CTR_PSX_REGISTER("$17");
-	register u32 distortion CTR_PSX_REGISTER("$16");
+	u32 distortion;
 	register u32 volumeFlags CTR_PSX_REGISTER("$5");
 	register u32 distortionFlags CTR_PSX_REGISTER("$4");
 	register u32 packedAudio CTR_PSX_REGISTER("$2");
-	register u32 audioFlags CTR_PSX_REGISTER("$6");
+	u32 audioFlags;
 
 	// if turbo audio cooldown is not done
 	if (audioDriver->VehFire_AudioCooldown != 0)
@@ -92,17 +91,16 @@ PlayAudio:
 	audioDriver->VehFire_AudioCooldown = VEH_FIRE_AUDIO_COOLDOWN;
 }
 
-
 // param1 - driver
 // param2 - reserves to add
 // param3 - add type
 // param4 - fire level
 void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, int fireLevelArg)
 {
-	register struct Driver *driver CTR_PSX_REGISTER("$18") = driverArg;
-	register int reserves CTR_PSX_REGISTER("$20") = reservesArg;
+	struct Driver *driver = driverArg;
+	int reserves = reservesArg;
 	register u32 type CTR_PSX_REGISTER("$19") = typeArg;
-	register int fireLevel CTR_PSX_REGISTER("$21") = fireLevelArg;
+	int fireLevel = fireLevelArg;
 	u8 kartState;
 	s8 count;
 
@@ -283,7 +281,6 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 			turboObj->fireAnimIndex = 0;
 			if ((type & POWER_SLIDE_HANG_TIME) != 0)
 			{
-				CTR_PSX_MEMORY_BARRIER();
 				count = VEH_FIRE_POWER_SLIDE_DISAPPEAR_FRAMES;
 			}
 			else
@@ -383,7 +380,6 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 		GAMEPAD_ShockForce1(driver, VEH_FIRE_RUMBLE_CHANNEL, VEH_FIRE_RUMBLE_FORCE);
 	}
 
-	CTR_PSX_OBSERVE_VALUE(reserves);
 	CTR_PSX_OBSERVE_VALUE(type);
 	CTR_PSX_OBSERVE_VALUE(fireLevel);
 	// #endif

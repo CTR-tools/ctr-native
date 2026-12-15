@@ -43,7 +43,6 @@ enum
 	VEH_PHYS_CRASH_JOG_DURATION = 0x60,
 };
 
-
 static inline u32 VehPhysCrash_LengthSq2(s32 x, s32 z)
 {
 	return (u32)CTR_MipsAddLo(CTR_MipsMulLo(x, x), CTR_MipsMulLo(z, z));
@@ -168,9 +167,9 @@ int VehPhysCrash_BounceSelf(const SVec3 *normal, const Vec3 *origin, Vec3 *vel, 
 
 void VehPhysCrash_AI(struct Driver *bot, Vec3 *vel)
 {
-	register MATRIX *matrix CTR_PSX_REGISTER("$16") = &veh_physCrashMatrix;
-	register Vec3 *forward CTR_PSX_REGISTER("$7");
-	register SVec3 *rotationArgument CTR_PSX_REGISTER("$5");
+	MATRIX *matrix = &veh_physCrashMatrix;
+	Vec3 *forward;
+	SVec3 *rotationArgument;
 	s16 matrixForwardZ;
 	int botSpeed;
 	int velocityZProduct;
@@ -272,8 +271,8 @@ static inline int VehPhysCrash_CurrentFrame(void)
 
 static inline int VehPhysCrash_LastFeedbackFrame(void)
 {
-	register u32 page CTR_PSX_REGISTER("$2");
-	register int frame CTR_PSX_REGISTER("$2");
+	u32 page;
+	int frame;
 
 	CTR_PSX_LOAD_SYMBOL_PAGE(page, "lastFeedbackFrame");
 	CTR_PSX_LOAD_WORD_FROM_PAGE(frame, page, "lastFeedbackFrame", lastFeedbackFrame);
@@ -288,8 +287,8 @@ static inline void VehPhysCrash_RecordFeedbackFrame(void)
 #else
 	// NOTE(aalhendi): Retail addresses lastFeedbackFrame absolutely and reuses
 	// v0 for both the tracker pointer and frame value.
-	register struct GameTracker *gameTracker CTR_PSX_REGISTER("$2");
-	register int currentFrame CTR_PSX_REGISTER("$2");
+	struct GameTracker *gameTracker;
+	int currentFrame;
 	register u32 page CTR_PSX_REGISTER("$1");
 
 	VEH_LOAD_GAME_TRACKER(gameTracker);
@@ -306,9 +305,9 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 	register struct DriverCollisionSearch *search CTR_PSX_REGISTER("$21") = searchArg;
 	register Vec3 *selfVel CTR_PSX_REGISTER("$19") = selfVelArg;
 	int distance;
-	register struct Driver *otherDriver CTR_PSX_REGISTER("$16") = NULL;
-	register struct Driver *selfDriver CTR_PSX_REGISTER("$22");
-	register int hitStrength CTR_PSX_REGISTER("$18") = 0;
+	struct Driver *otherDriver = NULL;
+	struct Driver *selfDriver;
+	int hitStrength = 0;
 	register SVec3 *hitDir CTR_PSX_REGISTER("$20") = NULL;
 	u32 canPlayFeedback;
 	u32 selfActions;
@@ -321,7 +320,6 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 	register int hitDirZ CTR_PSX_REGISTER("$2");
 
 	CTR_PSX_KEEP_VALUE(search);
-	CTR_PSX_KEEP_VALUE(selfVel);
 	distance = MATH_FastSqrt(search->bucket.bestDistSq, 0);
 	hitDirZ = VEH_PHYS_CRASH_UNIT_VECTOR_SCALE;
 
@@ -353,7 +351,6 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 	botMask = ACTION_BOT;
 	selfActions = selfDriver->actionsFlagSet;
 	vehicleCollisionImpactStrength = 0;
-	CTR_PSX_MEMORY_BARRIER();
 
 	if ((selfActions & botMask) != 0)
 	{
@@ -523,16 +520,15 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 	}
 
 	{
-		register int impactStrength CTR_PSX_REGISTER("$4");
-		register int currentFrame CTR_PSX_REGISTER("$3");
-		register int lastFeedbackFrame CTR_PSX_REGISTER("$2");
+		int impactStrength;
+		int currentFrame;
+		int lastFeedbackFrame;
 		register int frameDelta CTR_PSX_REGISTER("$18");
 		register u32 isCoolingDown CTR_PSX_REGISTER("$2");
 
 		currentFrame = VehPhysCrash_CurrentFrame();
 		lastFeedbackFrame = VehPhysCrash_LastFeedbackFrame();
 		impactStrength = vehicleCollisionImpactStrength;
-		CTR_PSX_KEEP_VALUE(impactStrength);
 		frameDelta = CTR_MipsSubLo(currentFrame, lastFeedbackFrame);
 		isCoolingDown = ((u32)frameDelta < VEH_PHYS_CRASH_FEEDBACK_COOLDOWN_FRAMES);
 		canPlayFeedback = isCoolingDown ^ 1;

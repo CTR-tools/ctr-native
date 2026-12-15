@@ -71,7 +71,6 @@ enum
 
 typedef u32 VehStuckProcWord CTR_MAY_ALIAS;
 
-
 static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct ScratchpadStruct *sps)
 {
 	sps->Union.QuadBlockColl.pos.x = (s16)CTR_MipsSra(d->posCurr.x, FRACTIONAL_BITS_8);
@@ -93,10 +92,10 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 	sps->collision.stepFlags = 0;
 
 	{
-		register u16 a0Value CTR_PSX_REGISTER("$4");
-		register u16 a1Value CTR_PSX_REGISTER("$5");
-		register u16 a2Value CTR_PSX_REGISTER("$6");
-		register u16 a3Value CTR_PSX_REGISTER("$7");
+		u16 a0Value;
+		u16 a1Value;
+		u16 a2Value;
+		u16 a3Value;
 
 		a1Value = (u16)sps->Union.QuadBlockColl.pos.x;
 		if (sps->Input1.pos.x < (s16)a1Value)
@@ -106,7 +105,6 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 
 		a0Value = (u16)sps->Union.QuadBlockColl.pos.y;
 		sps->bbox.min.x = (s16)a1Value;
-		CTR_PSX_MEMORY_BARRIER();
 		if ((s16)a0Value > sps->Input1.pos.y)
 		{
 			a0Value = (u16)sps->Input1.pos.y;
@@ -114,7 +112,6 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 
 		a1Value = (u16)sps->Union.QuadBlockColl.pos.z;
 		sps->bbox.min.y = (s16)a0Value;
-		CTR_PSX_MEMORY_BARRIER();
 		if ((s16)a1Value > sps->Input1.pos.z)
 		{
 			a1Value = (u16)sps->Input1.pos.z;
@@ -149,7 +146,7 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 		register u16 hitZ CTR_PSX_REGISTER("$4");
 		register struct mesh_info *mesh CTR_PSX_REGISTER("$6");
 		register struct BoundingBox *bbox CTR_PSX_REGISTER("$5");
-		register struct BSP *root CTR_PSX_REGISTER("$4");
+		struct BSP *root;
 		register struct ScratchpadStruct *callSps CTR_PSX_REGISTER("$7");
 
 		hitX = (u16)sps->Input1.pos.x;
@@ -159,41 +156,33 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 		CTR_PSX_ADD_POINTER_IMMEDIATE(bbox, sps, offsetof(struct ScratchpadStruct, bbox), &sps->bbox);
 		CTR_PSX_OBSERVE_VALUE(hitX);
 		CTR_PSX_OBSERVE_VALUE(hitY);
-		CTR_PSX_OBSERVE_VALUE(hitZ);
-		CTR_PSX_OBSERVE_VALUE(mesh);
-		CTR_PSX_OBSERVE_VALUE(bbox);
 		callSps = sps;
-		CTR_PSX_OBSERVE_VALUE(callSps);
 		sps->Union.QuadBlockColl.hitPos.x = (s16)hitX;
 		sps->Union.QuadBlockColl.hitPos.y = (s16)hitY;
 		sps->Union.QuadBlockColl.hitPos.z = (s16)hitZ;
 		root = mesh->bspRoot;
-		CTR_PSX_OBSERVE_VALUE(root);
 		COLL_SearchBSP_CallbackPARAM(root, bbox, COLL_FIXED_BSPLEAF_TestQuadblocks, callSps);
 	}
 }
 
 void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 {
-	struct Driver *driver CTR_PSX_REGISTER("$17") = d;
-	struct ScratchpadStruct *sps CTR_PSX_REGISTER("$16");
-	struct CheckpointNode *nextRespawn CTR_PSX_REGISTER("$18");
-	register struct CheckpointNode *respawn CTR_PSX_REGISTER("$5");
-	register struct Thread *playerThread CTR_PSX_REGISTER("$4");
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$4");
-	register struct QuadBlock *inputQuad CTR_PSX_REGISTER("$5") = quad;
-	register struct QuadBlock *sourceQuad CTR_PSX_REGISTER("$6");
-	register struct Level *initialLevel CTR_PSX_REGISTER("$3");
-	register int restartCount CTR_PSX_REGISTER("$2");
-	int searchDirection CTR_PSX_REGISTER("$19");
+	struct Driver *driver = d;
+	struct ScratchpadStruct *sps;
+	struct CheckpointNode *nextRespawn;
+	struct CheckpointNode *respawn;
+	struct Thread *playerThread;
+	struct GameTracker *gGT;
+	struct QuadBlock *inputQuad = quad;
+	struct QuadBlock *sourceQuad;
+	struct Level *initialLevel;
+	int restartCount;
+	int searchDirection;
 
 	gGT = GAME_TRACKER;
 	CTR_PSX_KEEP_VALUE(gGT);
-	CTR_PSX_KEEP_VALUE(driver);
 	initialLevel = gGT->level1;
 	restartCount = initialLevel->cnt_restart_points;
-	CTR_PSX_OBSERVE_VALUE(restartCount);
-	CTR_PSX_OBSERVE_VALUE(inputQuad);
 	sourceQuad = inputQuad;
 	if (restartCount < 1)
 	{
@@ -221,45 +210,33 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 		{
 			register struct Level *level CTR_PSX_REGISTER("$2") = gGT->level1;
 			register struct CheckpointNode *restartPoints CTR_PSX_REGISTER("$4");
-			register u32 restartIndex CTR_PSX_REGISTER("$3") = sourceQuad->checkpointIndex;
+			u32 restartIndex = sourceQuad->checkpointIndex;
 			register size_t restartOffset CTR_PSX_REGISTER("$2");
 
 			restartPoints = level->ptr_restart_points;
 			restartOffset = CTR_MipsSll(CTR_MipsAddLo(CTR_MipsSll(restartIndex, 1), restartIndex), 2);
-			CTR_PSX_KEEP_VALUE(level);
-			CTR_PSX_KEEP_VALUE(restartPoints);
-			CTR_PSX_KEEP_VALUE(restartIndex);
-			CTR_PSX_KEEP_VALUE(restartOffset);
 			driver->distanceDrivenBackwards = 0;
 			CTR_PSX_MEMORY_BARRIER();
 			respawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
 		}
-		CTR_PSX_KEEP_VALUE(respawn);
 		nextRespawn = respawn;
 
 	searchRespawn:
 	{
-		CTR_PSX_KEEP_VALUE(respawn);
 		if (searchDirection != 0)
 		{
 			register struct GameTracker *loopTracker CTR_PSX_REGISTER("$3") = GAME_TRACKER;
 			register struct Level *loopLevel CTR_PSX_REGISTER("$3");
 			register struct CheckpointNode *restartPoints CTR_PSX_REGISTER("$3");
-			register u32 restartIndex CTR_PSX_REGISTER("$4") = respawn->nextIndex_backward;
+			u32 restartIndex = respawn->nextIndex_backward;
 			register size_t restartOffset CTR_PSX_REGISTER("$2");
 
 			restartOffset = CTR_MipsSll(restartIndex, 1);
 			loopLevel = loopTracker->level1;
-			CTR_PSX_OBSERVE_VALUE(loopLevel);
 			restartOffset = CTR_MipsAddLo(restartOffset, restartIndex);
 			restartPoints = loopLevel->ptr_restart_points;
 			CTR_PSX_OBSERVE_VALUE(restartPoints);
 			restartOffset = CTR_MipsSll(restartOffset, 2);
-			CTR_PSX_KEEP_VALUE(loopTracker);
-			CTR_PSX_KEEP_VALUE(loopLevel);
-			CTR_PSX_KEEP_VALUE(restartPoints);
-			CTR_PSX_KEEP_VALUE(restartIndex);
-			CTR_PSX_KEEP_VALUE(restartOffset);
 			respawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
 		}
 		else
@@ -267,21 +244,16 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 			register struct GameTracker *loopTracker CTR_PSX_REGISTER("$3") = GAME_TRACKER;
 			register struct Level *loopLevel CTR_PSX_REGISTER("$3");
 			register struct CheckpointNode *restartPoints CTR_PSX_REGISTER("$3");
-			register u32 restartIndex CTR_PSX_REGISTER("$4") = respawn->nextIndex_forward;
-			register size_t restartOffset CTR_PSX_REGISTER("$2");
+			u32 restartIndex = respawn->nextIndex_forward;
+			size_t restartOffset;
 
 			restartOffset = CTR_MipsSll(restartIndex, 1);
 			loopLevel = loopTracker->level1;
-			CTR_PSX_OBSERVE_VALUE(loopLevel);
 			restartOffset = CTR_MipsAddLo(restartOffset, restartIndex);
 			restartPoints = loopLevel->ptr_restart_points;
 			CTR_PSX_OBSERVE_VALUE(restartPoints);
 			restartOffset = CTR_MipsSll(restartOffset, 2);
-			CTR_PSX_KEEP_VALUE(loopTracker);
 			CTR_PSX_KEEP_VALUE(loopLevel);
-			CTR_PSX_KEEP_VALUE(restartPoints);
-			CTR_PSX_KEEP_VALUE(restartIndex);
-			CTR_PSX_KEEP_VALUE(restartOffset);
 			nextRespawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
 		}
 
@@ -307,11 +279,10 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 
 			if (other != driver)
 			{
-				register int diffX CTR_PSX_REGISTER("$2") = driver->posCurr.x;
+				int diffX = driver->posCurr.x;
 				register int otherX CTR_PSX_REGISTER("$3") = other->posCurr.x;
 				int diffZ;
 
-				CTR_PSX_OBSERVE_VALUE(diffX);
 				CTR_PSX_OBSERVE_VALUE(otherX);
 				CTR_PSX_SUBTRACT(diffX, diffX, otherX);
 				if (diffX < 0)
@@ -326,9 +297,8 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 
 				{
 					register int driverZ CTR_PSX_REGISTER("$2") = driver->posCurr.z;
-					register int otherZ CTR_PSX_REGISTER("$3") = other->posCurr.z;
+					int otherZ = other->posCurr.z;
 
-					CTR_PSX_OBSERVE_VALUE(driverZ);
 					CTR_PSX_OBSERVE_VALUE(otherZ);
 					CTR_PSX_SUBTRACT(diffZ, driverZ, otherZ);
 				}
@@ -357,10 +327,9 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 
 fallback:
 {
-	register struct GameTracker *fallbackTracker CTR_PSX_REGISTER("$5");
+	struct GameTracker *fallbackTracker;
 
 	fallbackTracker = GAME_TRACKER;
-	CTR_PSX_KEEP_VALUE(fallbackTracker);
 	driver->posCurr.x = CTR_MipsSll(CTR_MipsAddLo(fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[0]].pos.x,
 	                                              fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[3]].pos.x),
 	                                7);
@@ -376,7 +345,6 @@ fallback:
 finish:
 	GAME_TRACKER->cameraDC[driver->driverID].flags |= 1;
 }
-
 
 void VehStuckProc_MaskGrab_Particles(struct Driver *d)
 {
@@ -399,7 +367,6 @@ void VehStuckProc_MaskGrab_Particles(struct Driver *d)
 		p->axis[2].startVal = CTR_MipsAddLo(p->axis[2].startVal, d->posCurr.z);
 	}
 }
-
 
 void VehStuckProc_MaskGrab_Update(struct Thread *t, struct Driver *d)
 {
@@ -431,10 +398,8 @@ void VehStuckProc_MaskGrab_Update(struct Thread *t, struct Driver *d)
 		d->KartStates.MaskGrab.maskObj->scale = MASK_HEAD_SCALE_NORMAL;
 	}
 
-
 	// CameraDC flag
 	GAME_TRACKER->cameraDC[d->driverID].flags |= CAMERA_FLAG_DIRECTION_CHANGED;
-
 
 	VehStuckProc_MaskGrab_FindDestPos(d, d->lastValid);
 
@@ -442,7 +407,6 @@ void VehStuckProc_MaskGrab_Update(struct Thread *t, struct Driver *d)
 
 	VehStuckProc_RevEngine_Init(t, d);
 }
-
 
 void VehStuckProc_MaskGrab_PhysLinear(struct Thread *t, struct Driver *d)
 {
@@ -454,7 +418,6 @@ void VehStuckProc_MaskGrab_PhysLinear(struct Thread *t, struct Driver *d)
 	actionsFlagSet = d->actionsFlagSet;
 
 	d->fireSpeed = 0;
-	CTR_PSX_OBSERVE_MEMORY(d->fireSpeed);
 	d->jump_TenBuffer = 0;
 	d->fireSpeed = 0;
 	d->baseSpeed = 0;
@@ -464,7 +427,6 @@ void VehStuckProc_MaskGrab_PhysLinear(struct Thread *t, struct Driver *d)
 
 	d->actionsFlagSet = (actionsFlagSet & actionsClearMask) | ACTION_ACCEL_PREVENTION;
 }
-
 
 void VehStuckProc_MaskGrab_Animate(struct Thread *t, struct Driver *d)
 {
@@ -509,7 +471,7 @@ void VehStuckProc_MaskGrab_Animate(struct Thread *t, struct Driver *d)
 		if (VEH_STUCK_MASK_GRAB_CRASH_TIME <= d->NoInputTimer)
 		{
 			register s32 previousX CTR_PSX_REGISTER("$2");
-			register s32 previousY CTR_PSX_REGISTER("$3");
+			s32 previousY;
 			register s32 previousZ CTR_PSX_REGISTER("$4");
 
 			previousX = d->posPrev.x;
@@ -582,7 +544,7 @@ void VehStuckProc_MaskGrab_Animate(struct Thread *t, struct Driver *d)
 
 	if (d->KartStates.MaskGrab.boolLiftingPlayer != false)
 	{
-		register size_t work CTR_PSX_REGISTER("$2");
+		size_t work;
 		register s32 elapsedTime CTR_PSX_REGISTER("$3");
 
 		work = (size_t)GAME_TRACKER;
@@ -617,7 +579,6 @@ void VehStuckProc_MaskGrab_Animate(struct Thread *t, struct Driver *d)
 		d->KartStates.MaskGrab.maskObj->scale = MASK_HEAD_SCALE_NORMAL;
 	}
 }
-
 
 void VehStuckProc_MaskGrab_Init(struct Thread *t, struct Driver *d)
 {
@@ -718,7 +679,6 @@ void VehStuckProc_MaskGrab_Init(struct Thread *t, struct Driver *d)
 	d->funcPtrs[DRIVER_FUNC_PARTICLES] = VehEmitter_DriverMain;
 }
 
-
 void VehStuckProc_PlantEaten_Update(struct Thread *t, struct Driver *d)
 {
 	struct Instance *inst = t->inst;
@@ -747,7 +707,6 @@ void VehStuckProc_PlantEaten_Update(struct Thread *t, struct Driver *d)
 	VehStuckProc_RevEngine_Init(t, d);
 }
 
-
 void VehStuckProc_PlantEaten_PhysLinear(struct Thread *t, struct Driver *d)
 {
 	u32 actionsFlagSet;
@@ -758,7 +717,6 @@ void VehStuckProc_PlantEaten_PhysLinear(struct Thread *t, struct Driver *d)
 	actionsFlagSet = d->actionsFlagSet;
 
 	d->fireSpeed = 0;
-	CTR_PSX_OBSERVE_MEMORY(d->fireSpeed);
 	d->jump_TenBuffer = 0;
 	d->fireSpeed = 0;
 	d->baseSpeed = 0;
@@ -771,21 +729,20 @@ void VehStuckProc_PlantEaten_PhysLinear(struct Thread *t, struct Driver *d)
 	d->timeSpentEaten = CTR_MipsAddLo(d->timeSpentEaten, GAME_TRACKER->elapsedTimeMS);
 }
 
-
 void VehStuckProc_PlantEaten_Animate(struct Thread *t, struct Driver *d)
 {
 	s32 dist;
 	s32 cameraPitch;
 	struct GameTracker *gameTracker;
-	register struct Instance *inst CTR_PSX_REGISTER("$20");
+	struct Instance *inst;
 	SVECTOR plantVector;
 	VECTOR camVec;
 	s32 gteFlags[2];
-	register struct Driver *driver CTR_PSX_REGISTER("$19") = d;
+	struct Driver *driver = d;
 	register struct Thread *plant CTR_PSX_REGISTER("$16") = driver->plantEatingMe;
 	register struct Thread *plantObjectThread CTR_PSX_REGISTER("$3");
 	register int camY CTR_PSX_REGISTER("$18");
-	register s32 plantSide CTR_PSX_REGISTER("$2");
+	s32 plantSide;
 	int camX;
 	int camZ;
 	u8 cameraYOffset;
@@ -811,7 +768,6 @@ void VehStuckProc_PlantEaten_Animate(struct Thread *t, struct Driver *d)
 		driver->KartStates.EatenByPlant.boolInited = true;
 
 		plantSide = ((struct Plant *)plantObjectThread->object)->side;
-		CTR_PSX_KEEP_VALUE(plantSide);
 		if (plantSide != 0)
 		{
 			plantSide = -VEH_STUCK_PLANT_CAMERA_SIDE_OFFSET;
@@ -833,12 +789,11 @@ void VehStuckProc_PlantEaten_Animate(struct Thread *t, struct Driver *d)
 
 		GAME_TRACKER->pushBuffer[driver->driverID].pos.x = camVec.vx;
 		{
-			register u32 driverID CTR_PSX_REGISTER("$3") = driver->driverID;
+			u32 driverID = driver->driverID;
 			u8 *driverGameTracker;
 
 			// NOTE(aalhendi): Keep the driver stride separate from the field
 			// offset so GCC preserves retail's base-first pointer addition.
-			CTR_PSX_KEEP_VALUE(driverID);
 			driverGameTracker = (u8 *)GAME_TRACKER + (driverID * sizeof(struct PushBuffer));
 			*(s16 *)(driverGameTracker + offsetof(struct GameTracker, pushBuffer) + offsetof(struct PushBuffer, pos.y)) =
 			    CTR_MipsAddLo((u16)inst->matrix.t[1], VEH_STUCK_PLANT_CAMERA_Y_OFFSET);
@@ -865,7 +820,6 @@ void VehStuckProc_PlantEaten_Animate(struct Thread *t, struct Driver *d)
 		gameTracker->pushBuffer[driver->driverID].rot.z = 0;
 	}
 }
-
 
 // when eaten by plant on papu pyramid
 void VehStuckProc_PlantEaten_Init(struct Thread *t, struct Driver *d)
@@ -931,7 +885,6 @@ void VehStuckProc_PlantEaten_Init(struct Thread *t, struct Driver *d)
 	d->funcPtrs[DRIVER_FUNC_PARTICLES] = NULL;
 }
 
-
 void VehStuckProc_RIP_Init(struct Thread *t, struct Driver *d)
 {
 	VehStuckProc_PlantEaten_Init(t, d);
@@ -939,7 +892,6 @@ void VehStuckProc_RIP_Init(struct Thread *t, struct Driver *d)
 	d->funcPtrs[DRIVER_FUNC_ANIMATE] = NULL;
 	d->invisibleTimer = 0;
 }
-
 
 void VehStuckProc_RevEngine_Update(struct Thread *t, struct Driver *d)
 {
@@ -990,7 +942,6 @@ void VehStuckProc_RevEngine_Update(struct Thread *t, struct Driver *d)
 	VehPhysProc_Driving_Init(t, d);
 }
 
-
 void VehStuckProc_RevEngine_PhysLinear(struct Thread *t, struct Driver *d)
 {
 	s32 cooldownTimer;
@@ -1032,7 +983,6 @@ void VehStuckProc_RevEngine_PhysLinear(struct Thread *t, struct Driver *d)
 	}
 }
 
-
 void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 {
 	struct Instance *inst = t->inst;
@@ -1071,7 +1021,7 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 		}
 
 		{
-			register int boostMeterSnapshot CTR_PSX_REGISTER("$4");
+			int boostMeterSnapshot;
 			register int activeState CTR_PSX_REGISTER("$3");
 
 			revLevel = VehCalc_InterpBySpeed(d->KartStates.RevEngine.fireLevel, fillStep, d->KartStates.RevEngine.boostMeter);
@@ -1125,7 +1075,7 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 		accelSpeed = d->const_AccelSpeed_ClassStat;
 		if (d->KartStates.RevEngine.fireLevel < accelSpeed)
 		{
-			register s32 interpSpeed CTR_PSX_REGISTER("$5");
+			s32 interpSpeed;
 			register s32 interpTarget CTR_PSX_REGISTER("$6");
 #ifndef CTR_NATIVE
 			register s32 divideMagicHigh CTR_PSX_REGISTER("$2") = 0x55550000;
@@ -1133,7 +1083,6 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 
 			interpSpeed = accelSpeed;
 #ifdef CTR_NATIVE
-			CTR_PSX_KEEP_VALUE(interpSpeed);
 #else
 			__asm__("" : "+r"(interpSpeed) : "r"(divideMagicHigh));
 #endif
@@ -1187,7 +1136,7 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 		d->KartStates.RevEngine.boostMeter = d->const_AccelSpeed_ClassStat + sacredFireThird;
 #else
 		register s32 divideMagic CTR_PSX_REGISTER("$2") = 0x55550000;
-		register s32 sacredFireSpeed CTR_PSX_REGISTER("$3");
+		s32 sacredFireSpeed;
 
 		CTR_PSX_LOAD_SIGNED_HALF(sacredFireSpeed, d, offsetof(struct Driver, const_SacredFireSpeed), d->const_SacredFireSpeed);
 		__asm__("ori %0,%1,0x5556" : "=r"(divideMagic) : "r"(divideMagic), "r"(sacredFireSpeed));
@@ -1260,7 +1209,7 @@ revEngineStateReady:
 	d->distanceDrivenBackwards = 0;
 	{
 		register int squishValue CTR_PSX_REGISTER("$2");
-		register int squishCompare CTR_PSX_REGISTER("$3");
+		int squishCompare;
 
 		squishValue = CTR_MipsSra((s16)d->speedometerNeedleValue, VEH_STUCK_REV_SQUISH_SHIFT);
 		CTR_PSX_KEEP_VALUE(squishValue);
@@ -1291,7 +1240,6 @@ revEngineStateReady:
 	inst->scale.z = (s16)(d->jumpSquishStretch * VEH_STUCK_REV_MODEL_WIDTH_SQUISH_NUMERATOR / VEH_STUCK_REV_MODEL_WIDTH_SQUISH_DENOMINATOR +
 	                      VEH_STUCK_REV_MODEL_BASE_SCALE);
 }
-
 
 void VehStuckProc_RevEngine_Init(struct Thread *t, struct Driver *d)
 {
@@ -1345,7 +1293,6 @@ void VehStuckProc_RevEngine_Init(struct Thread *t, struct Driver *d)
 	d->KartStates.RevEngine.boostMeter = d->const_AccelSpeed_ClassStat + CTR_MipsSra(CTR_MipsSll(d->const_SacredFireSpeed, 16), 16) / 3;
 }
 
-
 void VehStuckProc_Tumble_Update(struct Thread *thread, struct Driver *driver)
 {
 	if (driver->NoInputTimer != 0)
@@ -1357,7 +1304,6 @@ void VehStuckProc_Tumble_Update(struct Thread *thread, struct Driver *driver)
 	driver->matrixIndex = 0;
 	VehPhysProc_Driving_Init(thread, driver);
 }
-
 
 void VehStuckProc_Tumble_PhysLinear(struct Thread *thread, struct Driver *driver)
 {
@@ -1377,13 +1323,12 @@ void VehStuckProc_Tumble_PhysLinear(struct Thread *thread, struct Driver *driver
 	driver->jump_InitialVelY = (s16)CTR_MipsAddLo(CTR_MipsSll((u16)driver->NoInputTimer, VEH_TUMBLE_JUMP_VELOCITY_TIMER_SHIFT), VEH_TUMBLE_JUMP_VELOCITY_BASE);
 }
 
-
 void VehStuckProc_Tumble_PhysAngular(struct Thread *thread, struct Driver *driver)
 {
 	register s32 rotationSpinRate CTR_PSX_REGISTER("$3");
-	register s32 angularValue CTR_PSX_REGISTER("$4");
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$5");
-	register s32 turnAngleCurr CTR_PSX_REGISTER("$2");
+	s32 angularValue;
+	struct GameTracker *gGT;
+	s32 turnAngleCurr;
 
 	(void)thread;
 	rotationSpinRate = (u16)driver->rotationSpinRate;
@@ -1426,7 +1371,6 @@ void VehStuckProc_Tumble_PhysAngular(struct Thread *thread, struct Driver *drive
 	VehPhysForce_RotAxisAngle(&driver->matrixMovingDir, CTR_VECTOR_DATA(&(driver->AxisAngle1_normalVec)), driver->angle);
 }
 
-
 void VehStuckProc_Tumble_Animate(struct Thread *thread, struct Driver *driver)
 {
 	int matrixIndex;
@@ -1450,7 +1394,6 @@ void VehStuckProc_Tumble_Animate(struct Thread *thread, struct Driver *driver)
 
 	driver->matrixIndex = matrixIndex;
 }
-
 
 void VehStuckProc_Tumble_Init(struct Thread *thread, struct Driver *driver)
 {
@@ -1555,7 +1498,7 @@ static const u32 VEH_WARP_DUST_PACKET_TAG = 0x11000000u;
 
 void VehStuckProc_Warp_MoveDustPuff(s16 *points, int span, int radius, s16 *jitterScale)
 {
-	register int radiusHalf CTR_PSX_REGISTER("$16");
+	int radiusHalf;
 	int jitterX = CTR_MipsSra(CTR_MipsMulLo(MixRNG_Scramble() & VEH_WARP_DUST_RANDOM_MASK, radius), VEH_WARP_DUST_RANDOM_SHIFT);
 	int jitterY;
 	int jitterZ;
@@ -1600,7 +1543,6 @@ void VehStuckProc_Warp_MoveDustPuff(s16 *points, int span, int radius, s16 *jitt
 	}
 }
 
-
 void VehStuckProc_Warp_AddDustPuff1(struct ScratchpadStruct *sps)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -1624,7 +1566,6 @@ void VehStuckProc_Warp_AddDustPuff1(struct ScratchpadStruct *sps)
 	p->axis[1].startVal = CTR_MipsAddLo(p->axis[1].startVal, CTR_MipsSll(sps->Input1.pos.y, FRACTIONAL_BITS_8));
 	p->axis[2].startVal = CTR_MipsAddLo(p->axis[2].startVal, CTR_MipsSll(sps->Input1.pos.z, FRACTIONAL_BITS_8));
 }
-
 
 // NOTE(aalhendi): Native builds use the C forms below, while the PSX forms pin
 // the scratchpad, GTE, and packet operations to retail's instruction order.
@@ -2018,20 +1959,20 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 {
 	register u8 *scratch CTR_PSX_REGISTER("$17") = CTR_SCRATCHPAD_PTR(u8, 0x108);
 	register struct PushBuffer *pb CTR_PSX_REGISTER("$21");
-	register u8 *prim CTR_PSX_REGISTER("$19");
+	u8 *prim;
 	s32 offsetX;
 	register s32 offsetY CTR_PSX_REGISTER("$23");
 	register s32 offsetZ CTR_PSX_REGISTER("$22");
 	register u32 edgeColor CTR_PSX_REGISTER("$20");
-	register s32 baseAngle CTR_PSX_REGISTER("$16");
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$7");
-	register u32 cameraZ CTR_PSX_REGISTER("$6");
+	s32 baseAngle;
+	struct GameTracker *gGT;
+	u32 cameraZ;
 	int ring;
 	int repeatRing;
 
 	gGT = GAME_TRACKER;
 	{
-		register u32 driverID CTR_PSX_REGISTER("$3") = d->driverID;
+		u32 driverID = d->driverID;
 		register size_t pushBufferOffset CTR_PSX_REGISTER("$2");
 
 		pushBufferOffset = CTR_MipsSll(driverID, 4);
@@ -2045,18 +1986,16 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 	VehWarpDust_LoadMatrices(&pb->matrix_ViewProj);
 
 	VehWarpDust_SetupCameraOffsets(pb, scratch, cameraZ, offsetX, offsetY);
-	CTR_PSX_KEEP_VALUE(offsetX);
-	CTR_PSX_KEEP_VALUE(offsetY);
 
 	VehWarpDust_InitEndpoint(gGT, d, warp, scratch, cameraZ, prim, offsetZ);
 
 	VehWarpDust_InitRings(ring, edgeColor);
 	do
 	{
-		register int waveIndex CTR_PSX_REGISTER("$18");
+		int waveIndex;
 		register u8 *pointCursor CTR_PSX_REGISTER("$16");
 		register u8 *point CTR_PSX_REGISTER("$9");
-		register u8 *previousProjection CTR_PSX_REGISTER("$6");
+		u8 *previousProjection;
 		register u8 *currentProjection CTR_PSX_REGISTER("$8");
 		register u8 *packetEnd CTR_PSX_REGISTER("$5");
 		register int segment CTR_PSX_REGISTER("$18");
@@ -2145,7 +2084,6 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 	GAME_TRACKER->backBuffer->primMem.cursor = (u32 *)prim;
 }
 
-
 void VehStuckProc_Warp_PhysAngular(struct Thread *th, struct Driver *d)
 {
 	SVec4 flarePos;
@@ -2159,7 +2097,7 @@ void VehStuckProc_Warp_PhysAngular(struct Thread *th, struct Driver *d)
 
 	if ((inst->flags & HIDE_MODEL) == 0)
 	{
-		register s32 quadHeight CTR_PSX_REGISTER("$3") = warp->quadHeight;
+		s32 quadHeight = warp->quadHeight;
 		int beamHeight = CTR_MipsAddLo(d->posCurr.y, VEH_WARP_BEAM_HEIGHT_OFFSET);
 
 		warp->beamHeight = beamHeight;
@@ -2219,7 +2157,7 @@ void VehStuckProc_Warp_PhysAngular(struct Thread *th, struct Driver *d)
 	}
 
 	{
-		register s32 cameraAngle CTR_PSX_REGISTER("$4") = (u16)d->angle;
+		s32 cameraAngle = (u16)d->angle;
 
 		wrappedTurnAngle = CTR_MipsSubLo(CTR_MipsAddLo(CTR_MipsAddLo((u16)d->turnAngleCurr, (u16)warp->timer), VEH_WARP_TURN_WRAP_BIAS) & VEH_WARP_TURN_MASK,
 		                                 VEH_WARP_TURN_WRAP_BIAS);
@@ -2229,7 +2167,6 @@ void VehStuckProc_Warp_PhysAngular(struct Thread *th, struct Driver *d)
 	}
 	d->actionsFlagSet |= ACTION_WARP;
 }
-
 
 void VehStuckProc_Warp_Init(struct Thread *th, struct Driver *d)
 {

@@ -57,12 +57,12 @@ typedef u32 VehGroundSkidsWord CTR_MAY_ALIAS;
 
 void VehGroundSkids_Subset1(u32 *currXY, u32 *prevXY, int depth, struct VehGroundSkidsScratch *scratch)
 {
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$9");
-	register u32 *previousXY CTR_PSX_REGISTER("$10");
+	struct GameTracker *gGT;
+	u32 *previousXY;
 	struct DB *backBuffer;
-	register CtrPackedU32 *polyCursor CTR_PSX_REGISTER("$5");
+	CtrPackedU32 *polyCursor;
 	register CtrPackedU32 *nextPrim CTR_PSX_REGISTER("$8");
-	register CtrPackedU32 *poly CTR_PSX_REGISTER("$8");
+	CtrPackedU32 *poly;
 	struct GameTracker *uvGameTracker;
 	register u32 tpage CTR_PSX_REGISTER("$2");
 	u32 colorNear;
@@ -98,14 +98,12 @@ void VehGroundSkids_Subset1(u32 *currXY, u32 *prevXY, int depth, struct VehGroun
 	{
 		tpage = *(const CtrPackedU32 *)&gGT->ptrIcons[VEH_GROUND_SKIDS_ICON_TIREMARK]->texLayout.u1;
 		tpage &= VEH_GROUND_SKIDS_TPAGE_BLEND_MASK;
-		CTR_PSX_KEEP_VALUE(tpage);
 		tpage |= VEH_GROUND_SKIDS_TPAGE_BLEND_ALT;
 	}
 	else
 	{
 		tpage = *(const CtrPackedU32 *)&gGT->ptrIcons[VEH_GROUND_SKIDS_ICON_TIREMARK]->texLayout.u1;
 		tpage &= VEH_GROUND_SKIDS_TPAGE_BLEND_MASK;
-		CTR_PSX_KEEP_VALUE(tpage);
 		tpage |= VEH_GROUND_SKIDS_TPAGE_BLEND_NORMAL;
 	}
 	poly[6] = tpage;
@@ -140,14 +138,14 @@ void VehGroundSkids_Subset2(struct VehGroundSkidsScratch *scratch, const SVECTOR
 
 void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 {
-	register struct VehGroundSkidsScratch *scratch CTR_PSX_REGISTER("$18");
-	register u32 *currXY CTR_PSX_REGISTER("$20");
-	register u32 *prevXY CTR_PSX_REGISTER("$23");
+	struct VehGroundSkidsScratch *scratch;
+	u32 *currXY;
+	u32 *prevXY;
 	register s32 *currDepth CTR_PSX_REGISTER("$17");
-	register s32 *prevDepth CTR_PSX_REGISTER("$19");
-	register u32 flags CTR_PSX_REGISTER("$21");
+	s32 *prevDepth;
+	u32 flags;
 	register u32 prevFlags;
-	register int frameOffset CTR_PSX_REGISTER("$22");
+	int frameOffset;
 	register union VehEmitterSkidmark *frame CTR_PSX_REGISTER("$16");
 	register s32 value CTR_PSX_REGISTER("$4");
 	register s32 geomX CTR_PSX_REGISTER("$3");
@@ -161,7 +159,7 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 	int depth;
 	s32 absDelta;
 	register s32 coordinate CTR_PSX_REGISTER("$2");
-	register s32 origin CTR_PSX_REGISTER("$3");
+	s32 origin;
 	register u8 *markBytes CTR_PSX_REGISTER("$3");
 	const VehGroundSkidsWord *viewWords;
 	register u32 gteWord0 CTR_PSX_REGISTER("$12");
@@ -170,8 +168,6 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 
 	geomX = (s16)pb->rect.w >> 1;
 	geomY = (s16)pb->rect.h >> 1;
-	CTR_PSX_KEEP_VALUE(geomX);
-	CTR_PSX_KEEP_VALUE(geomY);
 	gteWord0 = (u32)geomX << 16;
 	gteWord1 = (u32)geomY << 16;
 	CTC2(gteWord0, 24);
@@ -226,7 +222,6 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 			initialFrame = (union VehEmitterSkidmark *)(cursor + frameIndex * sizeof(savedDriver->skidmarks[0]));
 
 			coordinate = *(s16 *)((char *)initialFrame + offsetof(struct Driver, skidmarks));
-			CTR_PSX_MEMORY_BARRIER();
 			origin = scratch->origin.x;
 			value = (coordinate - origin) * 4;
 			absDelta = value;
@@ -240,7 +235,6 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 			{
 				scratch->projected[0].vx = (s16)value;
 				coordinate = *(s16 *)((char *)initialFrame + offsetof(struct Driver, skidmarks) + 2);
-				CTR_PSX_MEMORY_BARRIER();
 				origin = scratch->origin.y;
 				value = (coordinate - origin) * 4;
 				absDelta = value;
@@ -253,7 +247,6 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 				{
 					scratch->projected[0].vy = (s16)value;
 					coordinate = *(s16 *)((char *)initialFrame + offsetof(struct Driver, skidmarks) + 4);
-					CTR_PSX_MEMORY_BARRIER();
 					origin = scratch->origin.z;
 					value = (coordinate - origin) * 4;
 					absDelta = value;
@@ -295,7 +288,6 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 						if (value >= VEH_GROUND_SKIDS_MIN_INTENSITY)
 						{
 						intensity_ready:
-							CTR_PSX_MEMORY_BARRIER();
 							coordinate = (u32)value << 8;
 							origin = VEH_GROUND_SKIDS_COLOR_PREFIX;
 							coordinate |= origin;
@@ -388,7 +380,7 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 									    currDepth[7] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH && prevDepth[6] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH &&
 									    (value = (s32)(size_t)&currXY[6], prevDepth[7] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH))
 									{
-										register struct VehGroundSkidsScratch *callScratch CTR_PSX_REGISTER("$7");
+										struct VehGroundSkidsScratch *callScratch;
 
 										cursor = (size_t)*(volatile int *)&frameIndex;
 										markBytes = (u8 *)(cursor * sizeof(savedDriver->skidmarks[0]));

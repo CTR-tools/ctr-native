@@ -10,7 +10,6 @@ enum
 	VEH_LAP_WRONG_WAY_DOT_LIMIT = 0x5a801,
 };
 
-
 void VehLap_UpdateProgress(struct Driver *driver)
 {
 	s16 checkpointIndex;
@@ -95,7 +94,6 @@ void VehLap_UpdateProgress(struct Driver *driver)
 		movingYRaw = driver->matrixMovingDir.m[1][2];
 		movingZRaw = driver->matrixMovingDir.m[2][2];
 		movingY = (u16)CTR_MipsSra(movingYRaw, VEH_LAP_MOVING_DIR_SHIFT);
-		CTR_PSX_KEEP_VALUE(movingY);
 		movingZ = (u16)CTR_MipsSra(movingZRaw, VEH_LAP_MOVING_DIR_SHIFT);
 		CTC2(movingY | (movingZ << 16), 2);
 	}
@@ -114,12 +112,10 @@ void VehLap_UpdateProgress(struct Driver *driver)
 	wrongWayTest = MFC2_S(26);
 	progress = ((u32)progressNode->distToFinish << VEH_LAP_TRACK_DISTANCE_SCALE_SHIFT) + (projection >> VEH_LAP_PROJECTED_DISTANCE_SHIFT);
 	gameTracker = GAME_TRACKER;
-	CTR_PSX_KEEP_VALUE(gameTracker);
 
 	driver->distanceToFinish_curr = progress;
 	// NOTE(aalhendi): Retail publishes the projected distance before wrapping
 	// it by the track length, so preserve both writes.
-	CTR_PSX_OBSERVE_MEMORY(driver->distanceToFinish_curr);
 	trackLength = (s32)gameTracker->level1->ptr_restart_points[0].distToFinish << VEH_LAP_TRACK_DISTANCE_SCALE_SHIFT;
 	// NOTE(aalhendi): Retail uses signed div/mfhi for this remainder.
 	driver->distanceToFinish_curr = progress % trackLength;
