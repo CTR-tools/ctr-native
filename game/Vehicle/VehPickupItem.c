@@ -609,7 +609,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 #ifndef CTR_NATIVE
 	// NOTE(aalhendi): Taking each label's address keeps GCC's case blocks alive,
 	// while dispatch still reads the original resident jump table.
-	static void *const shootNowCaseLabels[] = {
+	static void *const shootNowCaseLabels[] CTR_PSX_MATCH_SECTION(".rodata.shootNowCaseLabels") = {
 	    &&ShootNowTurbo, &&ShootNowDone,  &&ShootNowBombMissile, &&ShootNowMine, &&ShootNowBeaker, &&ShootNowDone,         &&ShootNowShield,
 	    &&ShootNowMask,  &&ShootNowClock, &&ShootNowWarpball,    &&ShootNowDone, &&ShootNowDone,   &&ShootNowInvisibility, &&ShootNowSuperEngine,
 	};

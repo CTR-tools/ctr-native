@@ -87,7 +87,7 @@
     {"address": "0x8001197c", "size": 12, "kind": "data", "sections": [["game/Vehicle/VehPickupItem.c", ".data.s_shielddark"]]},
     {"address": "0x80011988", "size": 12, "kind": "data", "sections": [["game/Vehicle/VehPickupItem.c", ".data.s_highlight"]]},
     {"address": "0x80011994", "size": 12, "kind": "data", "sections": [["game/Vehicle/VehPickupItem.c", ".data.s_warpball"]]},
-    {"address": "0x800119a0", "size": 144, "kind": "rodata", "sections": [["game/Vehicle/VehPhysGeneral.c", ".rodata"], ["game/Vehicle/VehPickState.c", ".rodata"], ["game/Vehicle/VehPickupItem.c", ".rodata.shootNowCaseLabels.230"]]},
+    {"address": "0x800119a0", "size": 144, "kind": "rodata", "sections": [["game/Vehicle/VehPhysGeneral.c", ".rodata"], ["game/Vehicle/VehPickState.c", ".rodata"], ["game/Vehicle/VehPickupItem.c", ".rodata.shootNowCaseLabels"]]},
     {"address": "0x80011a30", "size": 16, "kind": "data", "sections": [["game/PSX/PSX_SDK_Rodata.c", ".rodata.psxSdkRodataCdNone"]]},
     {"address": "0x80011a40", "size": 21, "kind": "rodata", "sections": [["game/PSX/PSX_SDK_CdInit.c", ".rodata"]]},
     {"address": "0x80011a55", "size": 11, "kind": "data", "sections": [["game/PSX/PSX_SDK_Rodata.c", ".rodata.psxSdkRodataCdInitPad"]]},

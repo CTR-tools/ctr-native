@@ -45,11 +45,6 @@ static inline SVec3 *SVec3Slot_AsVec3(SVec3Slot *slot)
 	return (SVec3 *)slot;
 }
 
-static inline const SVec3 *SVec3Slot_AsConstVec3(const SVec3Slot *slot)
-{
-	return (const SVec3 *)slot;
-}
-
 typedef struct Vec2
 {
 	s32 x;
@@ -165,11 +160,6 @@ static inline s32 CTR_MipsMulLo(s32 lhs, s32 rhs)
 }
 
 #define CTR_MipsMulShift(lhs, rhs, shift) CTR_MipsSra(CTR_MipsMulLo((lhs), (rhs)), (shift))
-
-static inline u32 CTR_MipsMulHiU(u32 lhs, u32 rhs)
-{
-	return (u32)(((u64)lhs * (u64)rhs) >> 32);
-}
 
 #ifdef CTR_NATIVE
 // NOTE(aalhendi): Pure signed high half; no emulated HI/LO state is changed.

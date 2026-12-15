@@ -55,16 +55,6 @@ static inline void CTR_GteLoadSV3(const SVECTOR *v0, const SVECTOR *v1, const SV
 	CTR_GteLoadSV2(v2);
 }
 
-static inline void CTR_GteLoadSV3WithPad(const SVECTOR *v0, const SVECTOR *v1, const SVECTOR *v2)
-{
-	MTC2(CTR_PackS16Pair(v0->vx, v0->vy), 0);
-	MTC2(CTR_PackS16Pair(v0->vz, v0->pad), 1);
-	MTC2(CTR_PackS16Pair(v1->vx, v1->vy), 2);
-	MTC2(CTR_PackS16Pair(v1->vz, v1->pad), 3);
-	MTC2(CTR_PackS16Pair(v2->vx, v2->vy), 4);
-	MTC2(CTR_PackS16Pair(v2->vz, v2->pad), 5);
-}
-
 static inline void CTR_GteLoadSVec3V0(const SVec3 *v)
 {
 #if defined(CTR_NATIVE)
@@ -95,20 +85,6 @@ static inline void CTR_GteLoadSVec3V3(const SVec3 *v0, const SVec3 *v1, const SV
 	CTR_GteLoadSVec3V0(v0);
 	CTR_GteLoadSVec3V1(v1);
 	CTR_GteLoadSVec3V2(v2);
-}
-
-static inline void CTR_GteLoadRotRow0SVec3(const SVec3 *v)
-{
-	u32 r13r21 = (CFC2(1) & 0xffff0000U) | (u16)v->z;
-
-	CTC2(CTR_PackS16Pair(v->x, v->y), 0);
-	CTC2(r13r21, 1);
-}
-
-static inline void CTR_GteLoadSVec4V0(const SVec4 *v)
-{
-	MTC2(CTR_PackS16Pair(v->x, v->y), 0);
-	MTC2(CTR_PackS16Pair(v->z, v->w), 1);
 }
 
 static inline void CTR_GteLoadSVec3SlotV0(const SVec3Slot *v)
@@ -246,13 +222,6 @@ static inline void CTR_GteStoreMAC(s32 *out)
 	__asm__ volatile("" : : "r"(value));
 	out[2] = value;
 #endif
-}
-
-static inline void CTR_GteStoreIR(s32 *out)
-{
-	out[0] = (s32)MFC2(9);
-	out[1] = (s32)MFC2(10);
-	out[2] = (s32)MFC2(11);
 }
 
 static inline void CTR_GteStoreSV(SVECTOR *out)
