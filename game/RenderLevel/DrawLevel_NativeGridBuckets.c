@@ -428,7 +428,7 @@ static int DrawLevelOvr1P_GridBucketSelectorNearGate(const struct DrawLevelGridB
 		DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 		u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
 		inheritedOtEntry = Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
-		texture = Ovr226_800a49e0_SelectGround4x1RenderedTexture(block, projected, maxDepth);
+		texture = Ovr226_800a3e00_SelectGround4x1SelectorTexture(block, projected, maxDepth);
 	}
 	else
 	{

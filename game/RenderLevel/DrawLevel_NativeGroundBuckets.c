@@ -1,27 +1,18 @@
-static int Ovr226_800a3eb0_Ground4x1NearOrDirect(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                 const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, int inheritedOtIndex);
-static int Ovr226_800a3f74_DispatchGround4x1Deepest(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                    const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                    const struct TextureLayout *texture, int inheritedOtIndex);
-static int Ovr226_800a402c_DispatchGround4x1DirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                       const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                       const struct TextureLayout *texture, int inheritedOtIndex);
-static int Ovr226_800a46d0_Ground4x1RenderedPreflight(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                      const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                      const struct TextureLayout *texture, int depth, u32 allowedMask, u32 *inheritedOtEntry);
-static int Ovr226_800a44e0_DispatchGround4x1RenderedHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                                   struct DrawLevelOvr1PScratchVertex *projected, int faceIndex,
-                                                                   const struct TextureLayout *texture, int depth, u32 handlerAddress, u32 *inheritedOtEntry);
-static int Ovr226_800a4ad0_Ground4x1RenderedNearOrDirect(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                         const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, u32 *inheritedOtEntry);
-static int Ovr226_800a4b54_DispatchGround4x1RenderedDeepest(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                            const struct TextureLayout *texture, u32 *inheritedOtEntry);
-static int Ovr226_800a4c0c_DispatchGround4x1RenderedDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                               const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                               const struct TextureLayout *texture, u32 *inheritedOtEntry);
+struct DrawLevelGround4x1Config
+{
+	u32 subdivALabel;
+	u32 subdivBLabel;
+	u32 helperDefaultLabel;
+	u32 gt3PrimaryLabel;
+	u32 gt3SecondLabel;
+	u32 gt4Label;
+	int isRendered;
+};
+
+static int DrawLevelOvr1P_Ground4x1NearOrDirect(const struct DrawLevelGround4x1Config *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
+                                                const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
+                                                int faceIndex, const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset,
+                                                u32 *inheritedOtEntry);
 
 static int Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask,
                                                              u32 *directMask)
@@ -49,83 +40,6 @@ static int Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(const struct DrawLe
 	DrawLevelOvr1P_Scratch()->directMask = *directMask;
 
 	return *directMask != 0;
-}
-
-static int Ovr226_800a3b90_Ground4x1DirectPreflight(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                    const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                    const struct TextureLayout *texture, int depth, u32 allowedMask, int inheritedOtIndex)
-{
-	u32 directMask = 0;
-
-	if (!Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
-	{
-		return 1;
-	}
-
-	if (DrawLevelOvr1P_IsDeepestSubdivisionFrame(projected))
-	{
-		return Ovr226_800a3f74_DispatchGround4x1Deepest(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtIndex);
-	}
-
-	return Ovr226_800a3eb0_Ground4x1NearOrDirect(pb, primMem, block, projected, indices, faceIndex, texture, depth, 0x28, inheritedOtIndex);
-}
-
-static int Ovr226_800a39c4_DispatchGround4x1HelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                           struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, const struct TextureLayout *texture,
-                                                           int depth, u32 handlerAddress, int inheritedOtIndex)
-{
-	switch (handlerAddress)
-	{
-	case OVR226_RETAIL_LABEL_GROUND_4X1_LIST_SUBDIV_A:
-	{
-		const int firstIndices[4] = {0, 4, 2, 3};
-		const int secondIndices[4] = {1, 3, 4, 2};
-
-		if (!Ovr226_800a3b90_Ground4x1DirectPreflight(pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                              inheritedOtIndex))
-		{
-			return 0;
-		}
-
-		return Ovr226_800a3b90_Ground4x1DirectPreflight(pb, primMem, block, projected, secondIndices, faceIndex, texture, depth,
-		                                                DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtIndex);
-	}
-
-	case OVR226_RETAIL_LABEL_GROUND_4X1_LIST_SUBDIV_B:
-	{
-		const int firstIndices[4] = {1, 8, 0, 2};
-		const int secondIndices[4] = {0, 1, 8, 3};
-
-		if (!Ovr226_800a3b90_Ground4x1DirectPreflight(pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                              inheritedOtIndex))
-		{
-			return 0;
-		}
-
-		return Ovr226_800a3b90_Ground4x1DirectPreflight(pb, primMem, block, projected, secondIndices, faceIndex, texture, depth,
-		                                                DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtIndex);
-	}
-
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_HELPER_DEFAULT:
-	{
-		const int firstIndices[4] = {0, 4, 2, 8};
-		const int secondIndices[4] = {4, 1, 8, 3};
-
-		DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0x0);
-		if (!Ovr226_800a3b90_Ground4x1DirectPreflight(pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                              inheritedOtIndex))
-		{
-			return 0;
-		}
-
-		DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0xc);
-		return Ovr226_800a3b90_Ground4x1DirectPreflight(pb, primMem, block, projected, secondIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                inheritedOtIndex);
-	}
-
-	default:
-		return 1;
-	}
 }
 
 static int Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 tableWord,
@@ -162,6 +76,14 @@ static int Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(const struct QuadBloc
 	return otIndex < 0 ? 0 : otIndex;
 }
 
+static u32 *Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
+                                                            const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth, int faceIndex)
+{
+	int otIndex = Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
+
+	return &pb->ptrOT[otIndex];
+}
+
 static struct TextureLayout *Ovr226_800a3e00_SelectGround4x1SelectorTexture(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
                                                                             u32 maxDepth)
 {
@@ -191,232 +113,6 @@ static struct TextureLayout *Ovr226_800a3e00_SelectGround4x1SelectorTexture(cons
 	}
 
 	return texture;
-}
-
-static void Ovr226_800a3e44_WriteGround4x1SelectorUv(struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
-                                                     u32 tableWord)
-{
-	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
-}
-
-static int Ovr226_800a3eb0_Ground4x1NearOrDirect(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                 const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, int inheritedOtIndex)
-{
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
-
-	if (nearMask == 0)
-	{
-		return Ovr226_800a402c_DispatchGround4x1DirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtIndex);
-	}
-
-	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(sub, projected, indices, 0);
-
-	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
-	DrawLevelOvr1P_SetPreviousRecursiveHandler(handlerAddress);
-
-	return Ovr226_800a39c4_DispatchGround4x1HelperWrappers(pb, primMem, block, sub, faceIndex, texture, depth + 1, handlerAddress, inheritedOtIndex);
-}
-
-static void Ovr226_800a3f74_PrepareGround4x1DeepestUv(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices)
-{
-	if (projected != CTR_SCRATCHPAD_PTR(struct DrawLevelOvr1PScratchVertex, DRAW_LEVEL_OVR1P_DEEPEST_PROJECTED_FRAME_OFFSET))
-	{
-		return;
-	}
-
-	u32 mosaicBase = DrawLevelOvr1P_Scratch()->mosaicTextureWord;
-	// NOTE(aalhendi): Retail dereferences scratch 0x84 directly. Native can
-	// carry host-rebased level words here, so only follow pointer-shaped
-	// values that belong to level texture data.
-	if (mosaicBase == 0 || ((s32)mosaicBase < 0 && !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase)))
-	{
-		DrawLevelOvr1P_RestoreProjectedUvScratch();
-		return;
-	}
-	if ((s32)mosaicBase > 0 && !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase))
-	{
-		DrawLevelOvr1P_RestoreProjectedUvScratch();
-		return;
-	}
-
-	if (DrawLevelOvr1P_Scratch()->previousDirectHandlerAddress != DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_HELPER_DEFAULT)
-	{
-		DrawLevelOvr1P_RestoreProjectedUvScratch();
-		return;
-	}
-
-	u32 sourceOffset = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_INDEX_OFFSET) << 1;
-	if ((s32)(DrawLevelOvr1P_Scratch()->selected4x1TableWord << 8) < 0)
-	{
-		sourceOffset += 0x30;
-	}
-	sourceOffset += *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_BIAS_OFFSET);
-
-	const u8 *source = (const u8 *)(u32)(mosaicBase + sourceOffset);
-	u32 uv0 = CTR_ReadU32LE(source + 0);
-	u32 uv1 = CTR_ReadU32LE(source + 4);
-
-	struct DrawLevelOvr1PScratchVertex *mutableProjected = (struct DrawLevelOvr1PScratchVertex *)projected;
-	DrawLevelOvr1P_Scratch()->uv.uv0.packed = uv0;
-	mutableProjected[indices[0]].flags = (u16)uv0;
-	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
-	mutableProjected[indices[1]].flags = (u16)uv1;
-	mutableProjected[indices[2]].flags = CTR_ReadU16LE(source + 8);
-	mutableProjected[indices[3]].flags = CTR_ReadU16LE(source + 10);
-}
-
-static int Ovr226_800a3f74_DispatchGround4x1Deepest(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                    const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                    const struct TextureLayout *texture, int inheritedOtIndex)
-{
-	Ovr226_800a3f74_PrepareGround4x1DeepestUv(projected, indices);
-	int result = Ovr226_800a402c_DispatchGround4x1DirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtIndex);
-
-	DrawLevelOvr1P_RestoreProjectedUvScratch();
-	return result;
-}
-
-static u32 *Ovr226_800a4158_ResolveGround4x1DirectOtEntry(struct PushBuffer *pb, int inheritedOtIndex)
-{
-	if (inheritedOtIndex < 0)
-	{
-		return NULL;
-	}
-
-	return &pb->ptrOT[inheritedOtIndex];
-}
-
-static int Ovr226_800a4034_EmitGround4x1GT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                               const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
-                                               int inheritedOtIndex, int secondary)
-{
-	int triIndices[3];
-	u32 *otEntry = Ovr226_800a4158_ResolveGround4x1DirectOtEntry(pb, inheritedOtIndex);
-
-	(void)block;
-	(void)texture;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (secondary)
-	{
-		triIndices[0] = indices[1];
-		triIndices[1] = indices[3];
-		triIndices[2] = indices[2];
-	}
-	else
-	{
-		triIndices[0] = indices[0];
-		triIndices[1] = indices[1];
-		triIndices[2] = indices[2];
-	}
-
-	POLY_GT3 *prim = primMem->cursor;
-	POLY_GT3 *nextPrim = prim + 1;
-
-	DrawLevelOvr1P_StoreProjectedDirectUvScratch(projected, triIndices, 3);
-	u32 uv0 = DrawLevelOvr1P_Scratch()->uv.uv0.packed;
-	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
-	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
-	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x36, 0x34);
-
-	DrawLevelOvr1P_WriteProjectedGT3(prim, projected, triIndices, code, uv0, uv1, uv2);
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 9, otEntry);
-	primMem->cursor = nextPrim;
-	return 1;
-}
-
-static int Ovr226_800a40b8_EmitGround4x1GT4Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                               const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
-                                               int inheritedOtIndex)
-{
-	u32 *otEntry = Ovr226_800a4158_ResolveGround4x1DirectOtEntry(pb, inheritedOtIndex);
-
-	(void)block;
-	(void)texture;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	POLY_GT4 *prim = primMem->cursor;
-	POLY_GT4 *nextPrim = prim + 1;
-
-	DrawLevelOvr1P_StoreProjectedDirectUvScratch(projected, indices, 4);
-	u32 uv0 = DrawLevelOvr1P_Scratch()->uv.uv0.packed;
-	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
-	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
-	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x3e, 0x3c);
-
-	DrawLevelOvr1P_WriteProjectedGT4(prim, projected, indices, code, uv0, uv1, uv2);
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 12, otEntry);
-	primMem->cursor = nextPrim;
-	return 1;
-}
-
-static int Ovr226_800a402c_DispatchGround4x1DirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                       const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                       const struct TextureLayout *texture, int inheritedOtIndex)
-{
-	u32 directMask = DrawLevelOvr1P_Scratch()->directMask;
-	u32 handlerAddress = DrawLevelOvr1P_GetDirectHandlerAddress(directMask);
-
-	(void)faceIndex;
-
-	switch (handlerAddress)
-	{
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_DIRECT_GT3_PRIMARY:
-		return Ovr226_800a4034_EmitGround4x1GT3Raw(pb, primMem, block, projected, indices, texture, inheritedOtIndex, 0);
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_DIRECT_GT3_SECOND:
-		return Ovr226_800a4034_EmitGround4x1GT3Raw(pb, primMem, block, projected, indices, texture, inheritedOtIndex, 1);
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_DIRECT_GT4:
-		return Ovr226_800a40b8_EmitGround4x1GT4Raw(pb, primMem, block, projected, indices, texture, inheritedOtIndex);
-	default:
-		return 1;
-	}
-}
-
-static int Ovr226_800a3c70_Ground4x1SelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                     struct QuadBlock *block, int faceIndex)
-{
-	int indices[4];
-	u32 directMask = 0;
-
-	u32 tableWord = DrawLevelOvr1P_Select4x1ProjectedFace(projected, block, faceIndex, indices);
-	if (!Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
-	{
-		return 1;
-	}
-
-	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
-	int inheritedOtIndex = Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
-	struct TextureLayout *texture = Ovr226_800a3e00_SelectGround4x1SelectorTexture(block, projected, maxDepth);
-	if (texture != NULL)
-	{
-		Ovr226_800a3e44_WriteGround4x1SelectorUv(projected, indices, texture, tableWord);
-	}
-
-	return Ovr226_800a3eb0_Ground4x1NearOrDirect(pb, primMem, block, projected, indices, faceIndex, texture, 0, 0x24, inheritedOtIndex);
-}
-
-static u32 *Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                            const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth, int faceIndex)
-{
-	int otIndex = Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
-
-	return &pb->ptrOT[otIndex];
-}
-
-static struct TextureLayout *Ovr226_800a49e0_SelectGround4x1RenderedTexture(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                            u32 maxDepth)
-{
-	return Ovr226_800a3e00_SelectGround4x1SelectorTexture(block, projected, maxDepth);
 }
 
 static int DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
@@ -452,13 +148,57 @@ static int DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(struct PushBuffer 
 	return 1;
 }
 
-static int Ovr226_800a4c14_EmitGround4x1RenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                             const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
-                                                             const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
+static void DrawLevelOvr1P_PrepareGround4x1DeepestUv(const struct DrawLevelGround4x1Config *cfg, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                     const int *indices)
+{
+	if (projected != CTR_SCRATCHPAD_PTR(struct DrawLevelOvr1PScratchVertex, DRAW_LEVEL_OVR1P_DEEPEST_PROJECTED_FRAME_OFFSET))
+	{
+		return;
+	}
+
+	u32 mosaicBase = DrawLevelOvr1P_Scratch()->mosaicTextureWord;
+	// NOTE(aalhendi): Retail dereferences scratch 0x84 directly. Native can
+	// carry host-rebased level words here, so only follow pointer-shaped
+	// values that belong to level texture data.
+	if (mosaicBase == 0 || !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase))
+	{
+		DrawLevelOvr1P_RestoreProjectedUvScratch();
+		return;
+	}
+
+	if (DrawLevelOvr1P_Scratch()->previousDirectHandlerAddress != cfg->helperDefaultLabel)
+	{
+		DrawLevelOvr1P_RestoreProjectedUvScratch();
+		return;
+	}
+
+	u32 sourceOffset = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_INDEX_OFFSET) << 1;
+	if ((s32)(DrawLevelOvr1P_Scratch()->selected4x1TableWord << 8) < 0)
+	{
+		sourceOffset += 0x30;
+	}
+	sourceOffset += *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_BIAS_OFFSET);
+
+	const u8 *source = (const u8 *)(mosaicBase + sourceOffset);
+	u32 uv0 = CTR_ReadU32LE(source + 0);
+	u32 uv1 = CTR_ReadU32LE(source + 4);
+
+	struct DrawLevelOvr1PScratchVertex *mutableProjected = (struct DrawLevelOvr1PScratchVertex *)projected;
+	DrawLevelOvr1P_Scratch()->uv.uv0.packed = uv0;
+	mutableProjected[indices[0]].flags = (u16)uv0;
+	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
+	mutableProjected[indices[1]].flags = (u16)uv1;
+	mutableProjected[indices[2]].flags = CTR_ReadU16LE(source + 8);
+	mutableProjected[indices[3]].flags = CTR_ReadU16LE(source + 10);
+}
+
+static int DrawLevelOvr1P_EmitGround4x1GT3(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                           const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
+                                           u32 *otEntry, int secondary, int isRendered)
 {
 	int triIndices[3];
 
-	if (inheritedOtEntry == NULL)
+	if (otEntry == NULL)
 	{
 		return 1;
 	}
@@ -476,158 +216,135 @@ static int Ovr226_800a4c14_EmitGround4x1RenderedGT3RawOrClip(struct PushBuffer *
 		triIndices[2] = indices[2];
 	}
 
-	if (DrawLevelOvr1P_AreProjectedVerticesHalfNearSigned(projected, triIndices, 3))
+	if (isRendered)
 	{
-		return 1;
+		if (DrawLevelOvr1P_AreProjectedVerticesHalfNearSigned(projected, triIndices, 3))
+		{
+			return 1;
+		}
+
+		if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
+		{
+			return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, otEntry);
+		}
+
+		return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, texture, otEntry,
+		                                                               DRAW_LEVEL_OVR1P_PRIM_CODE_AUTO);
 	}
 
-	if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
-	{
-		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
-	}
+	POLY_GT3 *prim = primMem->cursor;
+	POLY_GT3 *nextPrim = prim + 1;
 
-	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, texture, inheritedOtEntry,
-	                                                               DRAW_LEVEL_OVR1P_PRIM_CODE_AUTO);
+	DrawLevelOvr1P_StoreProjectedDirectUvScratch(projected, triIndices, 3);
+	u32 uv0 = DrawLevelOvr1P_Scratch()->uv.uv0.packed;
+	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
+	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
+	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x36, 0x34);
+
+	DrawLevelOvr1P_WriteProjectedGT3(prim, projected, triIndices, code, uv0, uv1, uv2);
+	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 9, otEntry);
+	primMem->cursor = nextPrim;
+	return 1;
 }
 
-static int Ovr226_800a4cc8_EmitGround4x1RenderedGT4RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                             const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
-                                                             const struct TextureLayout *texture, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_EmitGround4x1GT4(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                           const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
+                                           u32 *otEntry, int isRendered)
 {
-	if (inheritedOtEntry == NULL)
+	if (otEntry == NULL)
 	{
 		return 1;
 	}
 
-	if (DrawLevelOvr1P_AreProjectedVerticesHalfNear(projected, indices, 4))
+	if (isRendered)
 	{
-		return 1;
+		if (DrawLevelOvr1P_AreProjectedVerticesHalfNear(projected, indices, 4))
+		{
+			return 1;
+		}
+
+		if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
+		{
+			return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, otEntry);
+		}
+
+		return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, otEntry,
+		                                                                DRAW_LEVEL_OVR1P_PRIM_CODE_AUTO);
 	}
 
-	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
-	{
-		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
-	}
+	POLY_GT4 *prim = primMem->cursor;
+	POLY_GT4 *nextPrim = prim + 1;
 
-	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, inheritedOtEntry,
-	                                                                DRAW_LEVEL_OVR1P_PRIM_CODE_AUTO);
+	DrawLevelOvr1P_StoreProjectedDirectUvScratch(projected, indices, 4);
+	u32 uv0 = DrawLevelOvr1P_Scratch()->uv.uv0.packed;
+	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
+	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
+	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x3e, 0x3c);
+
+	DrawLevelOvr1P_WriteProjectedGT4(prim, projected, indices, code, uv0, uv1, uv2);
+	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 12, otEntry);
+	primMem->cursor = nextPrim;
+	return 1;
 }
 
-static int Ovr226_800a4c0c_DispatchGround4x1RenderedDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                               const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                               const struct TextureLayout *texture, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_Ground4x1DirectTail(const struct DrawLevelGround4x1Config *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
+                                              const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
+                                              const struct TextureLayout *texture, u32 *inheritedOtEntry)
 {
 	u32 directMask = DrawLevelOvr1P_Scratch()->directMask;
 	u32 handlerAddress = DrawLevelOvr1P_GetDirectHandlerAddress(directMask);
 
-	(void)faceIndex;
-
-	switch (handlerAddress)
+	if (handlerAddress == cfg->gt3PrimaryLabel)
 	{
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_DIRECT_GT3_PRIMARY:
-		return Ovr226_800a4c14_EmitGround4x1RenderedGT3RawOrClip(pb, primMem, block, projected, indices, texture, inheritedOtEntry, 0);
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_DIRECT_GT3_SECOND:
-		return Ovr226_800a4c14_EmitGround4x1RenderedGT3RawOrClip(pb, primMem, block, projected, indices, texture, inheritedOtEntry, 1);
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_DIRECT_GT4:
-		return Ovr226_800a4cc8_EmitGround4x1RenderedGT4RawOrClip(pb, primMem, block, projected, indices, texture, inheritedOtEntry);
-	default:
-		return 1;
+		return DrawLevelOvr1P_EmitGround4x1GT3(pb, primMem, block, projected, indices, texture, inheritedOtEntry, 0, cfg->isRendered);
 	}
+
+	if (handlerAddress == cfg->gt3SecondLabel)
+	{
+		return DrawLevelOvr1P_EmitGround4x1GT3(pb, primMem, block, projected, indices, texture, inheritedOtEntry, 1, cfg->isRendered);
+	}
+
+	if (handlerAddress == cfg->gt4Label)
+	{
+		return DrawLevelOvr1P_EmitGround4x1GT4(pb, primMem, block, projected, indices, texture, inheritedOtEntry, cfg->isRendered);
+	}
+
+	return 1;
 }
 
-static void Ovr226_800a4b54_PrepareGround4x1RenderedDeepestUv(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices)
+static int DrawLevelOvr1P_Ground4x1Deepest(const struct DrawLevelGround4x1Config *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
+                                           const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
+                                           const struct TextureLayout *texture, u32 *inheritedOtEntry)
 {
-	if (projected != CTR_SCRATCHPAD_PTR(struct DrawLevelOvr1PScratchVertex, DRAW_LEVEL_OVR1P_DEEPEST_PROJECTED_FRAME_OFFSET))
-	{
-		return;
-	}
-
-	u32 mosaicBase = DrawLevelOvr1P_Scratch()->mosaicTextureWord;
-	// NOTE(aalhendi): Native keeps this as a data-boundary guard for
-	// host-rebased level texture words; non-native code follows retail.
-	if (mosaicBase == 0 || ((s32)mosaicBase < 0 && !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase)))
-	{
-		DrawLevelOvr1P_RestoreProjectedUvScratch();
-		return;
-	}
-	if ((s32)mosaicBase > 0 && !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase))
-	{
-		DrawLevelOvr1P_RestoreProjectedUvScratch();
-		return;
-	}
-
-	if (DrawLevelOvr1P_Scratch()->previousDirectHandlerAddress != DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_HELPER_DEFAULT)
-	{
-		DrawLevelOvr1P_RestoreProjectedUvScratch();
-		return;
-	}
-
-	u32 sourceOffset = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_INDEX_OFFSET) << 1;
-	if ((s32)(DrawLevelOvr1P_Scratch()->selected4x1TableWord << 8) < 0)
-	{
-		sourceOffset += 0x30;
-	}
-	sourceOffset += *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_MOSAIC_SOURCE_BIAS_OFFSET);
-
-	const u8 *source = (const u8 *)(u32)(mosaicBase + sourceOffset);
-	u32 uv0 = CTR_ReadU32LE(source + 0);
-	u32 uv1 = CTR_ReadU32LE(source + 4);
-
-	struct DrawLevelOvr1PScratchVertex *mutableProjected = (struct DrawLevelOvr1PScratchVertex *)projected;
-	DrawLevelOvr1P_Scratch()->uv.uv0.packed = uv0;
-	mutableProjected[indices[0]].flags = (u16)uv0;
-	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
-	mutableProjected[indices[1]].flags = (u16)uv1;
-	mutableProjected[indices[2]].flags = CTR_ReadU16LE(source + 8);
-	mutableProjected[indices[3]].flags = CTR_ReadU16LE(source + 10);
-}
-
-static int Ovr226_800a4b54_DispatchGround4x1RenderedDeepest(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                            const struct TextureLayout *texture, u32 *inheritedOtEntry)
-{
-	Ovr226_800a4b54_PrepareGround4x1RenderedDeepestUv(projected, indices);
-	int result = Ovr226_800a4c0c_DispatchGround4x1RenderedDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtEntry);
+	DrawLevelOvr1P_PrepareGround4x1DeepestUv(cfg, projected, indices);
+	int result = DrawLevelOvr1P_Ground4x1DirectTail(cfg, pb, primMem, block, projected, indices, texture, inheritedOtEntry);
 
 	DrawLevelOvr1P_RestoreProjectedUvScratch();
 	return result;
 }
 
-static int Ovr226_800a4ad0_Ground4x1RenderedNearOrDirect(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                         const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, u32 *inheritedOtEntry)
-{
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
-
-	if (nearMask == 0)
-	{
-		return Ovr226_800a4c0c_DispatchGround4x1RenderedDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtEntry);
-	}
-
-	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(sub, projected, indices, 1);
-
-	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
-	DrawLevelOvr1P_SetPreviousRecursiveHandler(handlerAddress);
-
-	return Ovr226_800a44e0_DispatchGround4x1RenderedHelperWrappers(pb, primMem, block, sub, faceIndex, texture, depth + 1, handlerAddress, inheritedOtEntry);
-}
-
-static int Ovr226_800a46d0_Ground4x1RenderedPreflight(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                      const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                      const struct TextureLayout *texture, int depth, u32 allowedMask, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_Ground4x1Preflight(const struct DrawLevelGround4x1Config *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
+                                             const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
+                                             int faceIndex, const struct TextureLayout *texture, int depth, u32 allowedMask, u32 *inheritedOtEntry)
 {
 	u32 directMask = 0;
 
-	if (DrawLevelOvr1P_IsProjectedFaceFullyNear(projected, indices))
+	if (cfg->isRendered)
 	{
-		return 1;
-	}
+		if (DrawLevelOvr1P_IsProjectedFaceFullyNear(projected, indices))
+		{
+			return 1;
+		}
 
-	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
-	{
-		directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
-		DrawLevelOvr1P_Scratch()->directMask = directMask;
+		if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
+		{
+			directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
+			DrawLevelOvr1P_Scratch()->directMask = directMask;
+		}
+		else if (!Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
+		{
+			return 1;
+		}
 	}
 	else if (!Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
 	{
@@ -636,100 +353,157 @@ static int Ovr226_800a46d0_Ground4x1RenderedPreflight(struct PushBuffer *pb, str
 
 	if (DrawLevelOvr1P_IsDeepestSubdivisionFrame(projected))
 	{
-		return Ovr226_800a4b54_DispatchGround4x1RenderedDeepest(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtEntry);
+		return DrawLevelOvr1P_Ground4x1Deepest(cfg, pb, primMem, block, projected, indices, texture, inheritedOtEntry);
 	}
 
-	return Ovr226_800a4ad0_Ground4x1RenderedNearOrDirect(pb, primMem, block, projected, indices, faceIndex, texture, depth, 0x28, inheritedOtEntry);
+	return DrawLevelOvr1P_Ground4x1NearOrDirect(cfg, pb, primMem, block, projected, indices, faceIndex, texture, depth, 0x28, inheritedOtEntry);
 }
 
-static int Ovr226_800a44e0_DispatchGround4x1RenderedHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                                   struct DrawLevelOvr1PScratchVertex *projected, int faceIndex,
-                                                                   const struct TextureLayout *texture, int depth, u32 handlerAddress, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_Ground4x1HelperWrappers(const struct DrawLevelGround4x1Config *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
+                                                  const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected, int faceIndex,
+                                                  const struct TextureLayout *texture, int depth, u32 handlerAddress, u32 *inheritedOtEntry)
 {
-	switch (handlerAddress)
-	{
-	case OVR226_RETAIL_LABEL_GROUND_4X1_RENDERED_SUBDIV_A:
+	if (handlerAddress == cfg->subdivALabel)
 	{
 		const int firstIndices[4] = {0, 4, 2, 3};
 		const int secondIndices[4] = {1, 3, 4, 2};
 
-		if (!Ovr226_800a46d0_Ground4x1RenderedPreflight(pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                inheritedOtEntry))
+		if (!DrawLevelOvr1P_Ground4x1Preflight(cfg, pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                       inheritedOtEntry))
 		{
 			return 0;
 		}
 
-		return Ovr226_800a46d0_Ground4x1RenderedPreflight(pb, primMem, block, projected, secondIndices, faceIndex, texture, depth,
-		                                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry);
+		return DrawLevelOvr1P_Ground4x1Preflight(cfg, pb, primMem, block, projected, secondIndices, faceIndex, texture, depth,
+		                                         DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry);
 	}
 
-	case OVR226_RETAIL_LABEL_GROUND_4X1_RENDERED_SUBDIV_B:
+	if (handlerAddress == cfg->subdivBLabel)
 	{
 		const int firstIndices[4] = {1, 8, 0, 2};
 		const int secondIndices[4] = {0, 1, 8, 3};
 
-		if (!Ovr226_800a46d0_Ground4x1RenderedPreflight(pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                inheritedOtEntry))
+		if (!DrawLevelOvr1P_Ground4x1Preflight(cfg, pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                       inheritedOtEntry))
 		{
 			return 0;
 		}
 
-		return Ovr226_800a46d0_Ground4x1RenderedPreflight(pb, primMem, block, projected, secondIndices, faceIndex, texture, depth,
-		                                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry);
+		return DrawLevelOvr1P_Ground4x1Preflight(cfg, pb, primMem, block, projected, secondIndices, faceIndex, texture, depth,
+		                                         DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry);
 	}
 
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_HELPER_DEFAULT:
+	if (handlerAddress == cfg->helperDefaultLabel)
 	{
 		const int firstIndices[4] = {0, 4, 2, 8};
 		const int secondIndices[4] = {4, 1, 8, 3};
 
 		DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0x0);
-		if (!Ovr226_800a46d0_Ground4x1RenderedPreflight(pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                inheritedOtEntry))
+		if (!DrawLevelOvr1P_Ground4x1Preflight(cfg, pb, primMem, block, projected, firstIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                       inheritedOtEntry))
 		{
 			return 0;
 		}
 
 		DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0xc);
-		return Ovr226_800a46d0_Ground4x1RenderedPreflight(pb, primMem, block, projected, secondIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                  inheritedOtEntry);
+		return DrawLevelOvr1P_Ground4x1Preflight(cfg, pb, primMem, block, projected, secondIndices, faceIndex, texture, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                         inheritedOtEntry);
 	}
 
-	default:
-		return 1;
-	}
+	return 1;
 }
 
-static int Ovr226_800a47f4_Ground4x1RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                             struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_Ground4x1NearOrDirect(const struct DrawLevelGround4x1Config *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
+                                                const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
+                                                int faceIndex, const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset,
+                                                u32 *inheritedOtEntry)
+{
+	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+
+	if (nearMask == 0)
+	{
+		return DrawLevelOvr1P_Ground4x1DirectTail(cfg, pb, primMem, block, projected, indices, texture, inheritedOtEntry);
+	}
+
+	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
+	DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(sub, projected, indices, cfg->isRendered);
+
+	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
+	DrawLevelOvr1P_SetPreviousRecursiveHandler(handlerAddress);
+
+	return DrawLevelOvr1P_Ground4x1HelperWrappers(cfg, pb, primMem, block, sub, faceIndex, texture, depth + 1, handlerAddress, inheritedOtEntry);
+}
+
+static int DrawLevelOvr1P_Ground4x1SelectorNearGate(const struct DrawLevelGround4x1Config *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
+                                                    struct DrawLevelOvr1PScratchVertex *projected, struct QuadBlock *block, int faceIndex)
 {
 	int indices[4];
 	u32 directMask = 0;
 
 	u32 tableWord = DrawLevelOvr1P_Select4x1ProjectedFace(projected, block, faceIndex, indices);
-	if (DrawLevelOvr1P_IsProjectedFaceFullyNear(projected, indices))
+	if (cfg->isRendered)
 	{
-		return 1;
-	}
+		if (DrawLevelOvr1P_IsProjectedFaceFullyNear(projected, indices))
+		{
+			return 1;
+		}
 
-	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
-	{
-		directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
-		DrawLevelOvr1P_Scratch()->directMask = directMask;
+		if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
+		{
+			directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
+			DrawLevelOvr1P_Scratch()->directMask = directMask;
+		}
+		else if (!Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
+		{
+			return 1;
+		}
+
+		DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 	}
 	else if (!Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
 	{
 		return 1;
 	}
 
-	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
 	u32 *inheritedOtEntry = Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
-	struct TextureLayout *texture = Ovr226_800a49e0_SelectGround4x1RenderedTexture(block, projected, maxDepth);
+	struct TextureLayout *texture = Ovr226_800a3e00_SelectGround4x1SelectorTexture(block, projected, maxDepth);
 	if (texture != NULL)
 	{
 		DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 	}
 
-	return Ovr226_800a4ad0_Ground4x1RenderedNearOrDirect(pb, primMem, block, projected, indices, faceIndex, texture, 0, 0x24, inheritedOtEntry);
+	return DrawLevelOvr1P_Ground4x1NearOrDirect(cfg, pb, primMem, block, projected, indices, faceIndex, texture, 0, 0x24, inheritedOtEntry);
+}
+
+static const struct DrawLevelGround4x1Config sDrawLevelGround4x1ListBucket = {
+    .subdivALabel = OVR226_RETAIL_LABEL_GROUND_4X1_LIST_SUBDIV_A,
+    .subdivBLabel = OVR226_RETAIL_LABEL_GROUND_4X1_LIST_SUBDIV_B,
+    .helperDefaultLabel = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_HELPER_DEFAULT,
+    .gt3PrimaryLabel = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_DIRECT_GT3_PRIMARY,
+    .gt3SecondLabel = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_DIRECT_GT3_SECOND,
+    .gt4Label = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_LIST_DIRECT_GT4,
+    .isRendered = 0,
+};
+
+static const struct DrawLevelGround4x1Config sDrawLevelGround4x1RenderedBucket = {
+    .subdivALabel = OVR226_RETAIL_LABEL_GROUND_4X1_RENDERED_SUBDIV_A,
+    .subdivBLabel = OVR226_RETAIL_LABEL_GROUND_4X1_RENDERED_SUBDIV_B,
+    .helperDefaultLabel = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_HELPER_DEFAULT,
+    .gt3PrimaryLabel = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_DIRECT_GT3_PRIMARY,
+    .gt3SecondLabel = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_DIRECT_GT3_SECOND,
+    .gt4Label = DRAW_LEVEL_OVR_RETAIL_LABEL_GROUND_4X1_RENDERED_DIRECT_GT4,
+    .isRendered = 1,
+};
+
+static int Ovr226_800a3c70_Ground4x1SelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                     struct QuadBlock *block, int faceIndex)
+{
+	return DrawLevelOvr1P_Ground4x1SelectorNearGate(&sDrawLevelGround4x1ListBucket, pb, primMem, projected, block, faceIndex);
+}
+
+static int Ovr226_800a47f4_Ground4x1RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                             struct QuadBlock *block, int faceIndex)
+{
+	return DrawLevelOvr1P_Ground4x1SelectorNearGate(&sDrawLevelGround4x1RenderedBucket, pb, primMem, projected, block, faceIndex);
 }
