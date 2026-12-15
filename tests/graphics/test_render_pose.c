@@ -92,10 +92,102 @@ static void TestPoseSampling(void)
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 200, "world and screen coordinates never mix");
 }
 
+static struct RenderPose AxisPose(int axis, double degrees, int scaleX)
+{
+	struct RenderPose pose = {0};
+	const double angle = degrees * 3.141592653589793 / 180;
+	const int j = (axis + 1) % 3;
+	const int k = (axis + 2) % 3;
+	pose.matrix.m[axis][axis] = FP_ONE;
+	pose.matrix.m[j][j] = pose.matrix.m[k][k] = (s16)lround(cos(angle) * FP_ONE);
+	pose.matrix.m[k][j] = (s16)lround(sin(angle) * FP_ONE);
+	pose.matrix.m[j][k] = -pose.matrix.m[k][j];
+	for (int row = 0; row < 3; row++)
+	{
+		pose.matrix.m[row][0] = pose.matrix.m[row][0] * scaleX / FP_ONE;
+	}
+	return pose;
+}
+
+static void CheckOrientation(const struct RenderPose *actual, const struct RenderPose *expected)
+{
+	for (int row = 0; row < 3; row++)
+	{
+		for (int col = 0; col < 3; col++)
+		{
+			const int error = actual->matrix.m[row][col] - expected->matrix.m[row][col];
+			CTR_TEST_CHECK(error >= -2 && error <= 2, "orientation within fixed-point rounding tolerance");
+		}
+	}
+}
+
+static void TestRotations(void)
+{
+	static struct GameTracker game;
+	for (int axis = 0; axis < 3; axis++)
+	{
+		const struct RenderPose start = AxisPose(axis, 0, FP_ONE);
+		const struct RenderPose end = AxisPose(axis, 180, FP_ONE);
+		for (int step = 0; step <= 16; step++)
+		{
+			const struct RenderPose sample = RenderPose_Sample(&game, &start, &end, step * FP_ONE / 16);
+			const struct RenderPose expected = AxisPose(axis, 180.0 * step / 16, FP_ONE);
+			CheckOrientation(&sample, &expected);
+		}
+		const struct RenderPose before = AxisPose(axis, 170, FP_ONE);
+		const struct RenderPose after = AxisPose(axis, -170, FP_ONE);
+		const struct RenderPose half = RenderPose_Sample(&game, &before, &after, FP_ONE / 2);
+		CheckOrientation(&half, &end);
+		const struct RenderPose positive = AxisPose(axis, 110, FP_ONE);
+		const struct RenderPose negative = AxisPose(axis, -110, FP_ONE);
+		const struct RenderPose shortest = RenderPose_Sample(&game, &positive, &negative, FP_ONE / 2);
+		CheckOrientation(&shortest, &end);
+		const struct RenderPose small = AxisPose(axis, 1, FP_ONE);
+		const struct RenderPose smallHalf = RenderPose_Sample(&game, &start, &small, FP_ONE / 2);
+		const struct RenderPose expected = AxisPose(axis, 0.5, FP_ONE);
+		CheckOrientation(&smallHalf, &expected);
+	}
+
+	// Halfway between +90 degrees about X and Y, q = (1, 1, 0, 2) / sqrt(6).
+	const struct RenderPose pitch = AxisPose(0, 90, FP_ONE);
+	const struct RenderPose yaw = AxisPose(1, 90, FP_ONE);
+	const struct RenderPose combined = RenderPose_Sample(&game, &pitch, &yaw, FP_ONE / 2);
+	const int third = FP_ONE / 3;
+	const struct RenderPose diagonal = {.matrix.m = {
+		{2 * third, third, 2 * third},
+		{third, 2 * third, -2 * third},
+		{-2 * third, 2 * third, third},
+	}};
+	CheckOrientation(&combined, &diagonal);
+	const struct RenderPose reverse = RenderPose_Sample(&game, &yaw, &pitch, FP_ONE / 2);
+	CheckOrientation(&reverse, &combined);
+
+	const struct RenderPose left = AxisPose(1, 0, -FP_ONE);
+	const struct RenderPose right = AxisPose(1, 90, -FP_ONE / 2);
+	const struct RenderPose mirrored = RenderPose_Sample(&game, &left, &right, FP_ONE / 2);
+	const struct RenderPose expected = AxisPose(1, 45, -3 * FP_ONE / 4);
+	CheckOrientation(&mirrored, &expected);
+
+	struct RenderPose special = AxisPose(1, 90, FP_ONE);
+	struct RenderPose held = RenderPose_Sample(&game, &left, &special, FP_ONE / 2);
+	CheckOrientation(&held, &left);
+	special.matrix.m[0][1] = FP_ONE / 2;
+	const struct RenderPose identity = AxisPose(0, 0, FP_ONE);
+	held = RenderPose_Sample(&game, &identity, &special, FP_ONE / 2);
+	CheckOrientation(&held, &identity);
+	special = AxisPose(1, 90, 0);
+	held = RenderPose_Sample(&game, &identity, &special, FP_ONE / 2);
+	CheckOrientation(&held, &identity);
+	game.gameMode1 = LOADING;
+	held = RenderPose_Sample(&game, &left, &right, FP_ONE);
+	CheckOrientation(&held, &left);
+}
+
 int main(void)
 {
 	TestFrameSelection();
 	TestAdvance();
 	TestPoseSampling();
+	TestRotations();
 	return CtrTest_Summary();
 }

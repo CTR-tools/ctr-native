@@ -418,6 +418,7 @@ ctr_add_test_suite(test_pgxp
 ctr_add_test_suite(test_render_pose SOURCES graphics/test_render_pose.c)
 ctr_add_test_suite(test_pgxp_gte SOURCES test_pgxp_gte.c)
 if(UNIX)
+    target_link_libraries(test_render_pose PRIVATE m)
     target_link_libraries(test_pgxp_gte PRIVATE m)
 endif()
 

@@ -2,6 +2,7 @@
 
 #include <common.h>
 #include "../MAIN/PresentationPhase.h"
+#include "RenderRotation.h"
 
 // Value data only. Resolve the frame against the LOD chosen for each view.
 struct RenderPose
@@ -39,8 +40,7 @@ static inline int RenderPose_Lerp(int from, int to, int phase)
 	return from + ((s64)to - from) * phase / FP_ONE;
 }
 
-// Only pair consecutive samples of the same instance. Rotation and animation
-// remain discrete until their respective vertex paths can sample them.
+// Only pair consecutive samples of the same instance. Vertex frames remain discrete.
 static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game, const struct RenderPose *from,
                                                   const struct RenderPose *to, int phase)
 {
@@ -56,6 +56,7 @@ static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game
 	struct RenderPose result = *from;
 	if (phase > 0)
 	{
+		RenderRotation_Sample(&result.matrix, &from->matrix, &to->matrix, phase);
 		for (int axis = 0; axis < 3; axis++)
 		{
 			result.matrix.t[axis] = RenderPose_Lerp(from->matrix.t[axis], to->matrix.t[axis], phase);
