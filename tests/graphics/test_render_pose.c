@@ -1,6 +1,64 @@
 #include <shared/ctr_test.h>
 #include <game/RenderBucket/RenderVertex.h>
 
+#include <game/RenderBucket/RenderHistory.c>
+
+struct CameraView CameraView_Capture(const struct PushBuffer *source)
+{
+	return (struct CameraView){.cameraID = source->cameraID, .pose.position = source->pos};
+}
+
+static void TestHistory(void)
+{
+	static struct GameTracker game;
+	struct Model models[2] = {0};
+	struct
+	{
+		struct Instance inst;
+		struct InstDrawPerPlayer view[2];
+	} pool[2] = {0};
+	struct Instance *inst = &pool[1].inst;
+	inst->model = models;
+	game.JitPools.instance = (struct JitPool){.maxItems = 2, .itemSize = sizeof(pool[0]), .ptrPoolData = pool};
+	game.numPlyrCurrGame = 2;
+	game.pushBuffer[1].pos.x = 40;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!RenderHistory_Find((struct Instance *)pool[0].view), "reject interior addresses");
+	CTR_TEST_CHECK(!RenderHistory_Find((struct Instance *)(pool + 2)), "reject one past the pool");
+	struct RenderPose pose = RenderPose_Capture(inst), result;
+	RenderHistory_Record(inst, &pose);
+	pose.matrix.t[0] = 100;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && result.matrix.t[0] == 0, "secondary views reuse the first capture");
+	game.frameTimer_MainFrame_ResetDB++;
+	game.pushBuffer[1].pos.x = 90;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!RenderHistory_Sample(&game, inst, 0, &result), "no stale draw before capture");
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(renderHistory.previous[1].pose.position.x == 40 && renderHistory.current[1].pose.position.x == 90, "camera samples stay per view");
+	for (int i = 0; i <= 4; i++)
+	{
+		CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, i * FP_ONE / 4, &result) && result.matrix.t[0] == i * 25, "repeatable pose samples");
+	}
+	CTR_TEST_CHECK_EQ(inst->matrix.t[0], 0, "sampling leaves live instance unchanged");
+	RenderHistory_Forget(inst);
+	CTR_TEST_CHECK(!RenderHistory_Sample(&game, inst, 0, &result), "death immediately invalidates a slot");
+	pose.matrix.t[0] = 200;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && result.matrix.t[0] == 200, "same model and slot can respawn in the same tick");
+	game.frameTimer_MainFrame_ResetDB += 2;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 300;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && result.matrix.t[0] == 300, "missed tick breaks continuity");
+	inst->model++;
+	CTR_TEST_CHECK(!RenderHistory_Sample(&game, inst, 0, &result), "changed model rejects old pose");
+	game.gameMode1 = PAUSE_ALL;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!RenderHistory_Find(inst), "pause drops the active pool");
+	RenderHistory_Reset();
+}
+
 static void TestFrameSelection(void)
 {
 	struct
@@ -237,6 +295,7 @@ static void TestRotations(void)
 
 int main(void)
 {
+	TestHistory();
 	TestFrameSelection();
 	TestVertexSampling();
 	TestAdvance();

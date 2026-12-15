@@ -1866,6 +1866,7 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	}
 
 	struct RenderPose pose = RenderPose_Capture(inst);
+	RenderHistory_Record(inst, &pose);
 	RenderBucket_ApplyOwnerPushBufferGate(inst, playerIndex, &queuedFlags);
 	RenderBucket_GetViewPosition(&pose, pb, &viewPos);
 	viewDepth = viewPos.vz;

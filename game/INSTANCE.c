@@ -204,6 +204,7 @@ struct Instance *INSTANCE_BirthWithThread_Stack(const struct InstanceBirthParams
 
 void INSTANCE_Death(struct Instance *inst)
 {
+	RenderHistory_Forget(inst);
 	JitPool_Remove(&GAME_TRACKER->JitPools.instance, (struct Item *)inst);
 }
 

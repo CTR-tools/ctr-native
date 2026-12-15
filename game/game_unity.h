@@ -23,6 +23,7 @@
 #include "DrawSky.c"
 
 #include "RenderBucket/RenderBucket_08_InitDepthGTE.c"
+#include "RenderBucket/RenderHistory.c"
 #include "RenderBucket/RenderBucket_QueueExecute.c"
 #include "RenderLevel/AnimateWater.c"
 #include "RenderLevel/RenderLists.c"

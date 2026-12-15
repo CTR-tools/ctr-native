@@ -313,6 +313,7 @@ int main(int argc, char *argv[])
 	NativeCharacterLibrary_RefreshAssets();
 	const int result = CTR_Main();
 
+	RenderHistory_Reset();
 	NativeTrackLibrary_Shutdown();
 	NativeCharacterLibrary_Shutdown();
 	LOAD_ResetCharacterIcons();

@@ -557,6 +557,7 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 		return;
 	}
 
+	RenderHistory_Begin(gGT);
 	lod = numPlyrCurrGame - 1;
 	if (sdata->fullDetailSplitScreenLevel)
 	{
