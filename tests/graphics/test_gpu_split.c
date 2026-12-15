@@ -189,8 +189,39 @@ static void DrawOffscreen(int width, int height)
 	DrawSplit(&model);
 }
 
+static void TestScreenMotion(void)
+{
+	struct NativeScreenLayers layers = {.fades = {10, 20}};
+	GrVertex previous[3] = {{.x = 4, .r = 8}, {.x = 10}, {.x = 18}};
+	GrVertex current[3] = {{.x = 12, .r = 64}, {.x = 18}, {.x = 26}};
+	GrVertex sample[3];
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(1, true, previous, 3);
+	NativeGpu_ScreenPacket(10, false, previous, 3);
+	NativeGpu_EndScreenMotion();
+	for (int i = 1; i < 4; i++)
+	{
+		NativeGpu_BeginScreenMotion(&layers, i * FP_ONE / 4);
+		memcpy(sample, current, sizeof(sample));
+		NativeGpu_ScreenPacket(1, true, sample, 3);
+		CTR_TEST_CHECK(sample[0].x == 4 + 2 * i && sample[0].r == 64, "HUD moves without blending discrete color cues");
+		memcpy(sample, current, sizeof(sample));
+		NativeGpu_ScreenPacket(10, false, sample, 3);
+		CTR_TEST_CHECK(sample[0].r == 8 + 14 * i, "fade samples the same confirmed endpoints");
+		NativeGpu_EndScreenMotion();
+	}
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, current, sizeof(sample));
+	sample[2].u++;
+	NativeGpu_ScreenPacket(1, true, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 12, "glyph changes keep the entire packet discrete");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_ReleaseScreenMotion();
+}
+
 int main(void)
 {
+	TestScreenMotion();
 	CTR_TEST_SECTION("Wumpa-to-kart resizing rebinds the sampler before clearing");
 	for (int frame = 0; frame < 3; frame++)
 	{

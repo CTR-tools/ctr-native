@@ -273,7 +273,9 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	}
 	if (ok)
 	{
+		NativeGpu_BeginScreenMotion(&renderCapture.screen, phase);
 		ok = NativeGpu_DrawSample(root, buf->packets.items, buf->packets.count);
+		NativeGpu_EndScreenMotion();
 	}
 	NativePgxp_EndSample();
 	MainFrame_RegisterGpuLinkRanges(source);
@@ -319,6 +321,7 @@ static void SceneRedraw_Shutdown(void)
 		printf("[Redraw] passes=%zu movedViews=%zu arenaBytes=%zu historyBytes=%zu\n", sceneBuffers.draws, sceneBuffers.changed,
 		       sceneBuffers.capacity, renderHistory.count * sizeof(struct RenderHistorySlot));
 	}
+	NativeGpu_ReleaseScreenMotion();
 	NativePgxp_ReleaseSample();
 	free(sceneBuffers.arena);
 	free(renderCapture.items);

@@ -1,4 +1,5 @@
 #include <platform/native_bench.h>
+#include <platform/native_gpu.h>
 #include "../MAIN/ScenePackets.h"
 
 // Borrowed data is usable only inside this tick, before DrawOTag consumes it.
@@ -15,6 +16,7 @@ static struct
 {
 	struct RenderCandidate *items;
 	struct SceneLayers layers;
+	struct NativeScreenLayers screen;
 	size_t capacity, count;
 	const struct GameTracker *game;
 	u32 epoch;
@@ -28,6 +30,7 @@ static void RenderCapture_Begin(const struct GameTracker *game)
 {
 	renderCapture.valid = false;
 	renderCapture.recording = false;
+	renderCapture.screen = (struct NativeScreenLayers){0};
 	renderCapture.count = renderCapture.layers.spans = 0;
 	renderCapture.layers.level = (struct RenderSpan){0};
 	renderCapture.layers.particles = (struct RenderSpan){0};

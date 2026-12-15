@@ -20,6 +20,20 @@ void NativeGpu_SetUiBoundary(const void *boundary, bool timeStop);
 // NULL packets replay the prepared OT exactly. A merged stream keeps its
 // original slot markers while substituting reprojected world packets.
 bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count);
+
+struct NativeScreenSpan
+{
+	uintptr_t first, end;
+};
+
+struct NativeScreenLayers
+{
+	struct NativeScreenSpan hud, lights, fades, menu;
+};
+
+void NativeGpu_BeginScreenMotion(const struct NativeScreenLayers *layers, int phase);
+void NativeGpu_EndScreenMotion(void);
+void NativeGpu_ReleaseScreenMotion(void);
 // Styles one world viewport from its first ordering-table entry until the next
 // viewport or the UI. A NULL entry forgets the slot.
 struct NativeGpuViewStyle

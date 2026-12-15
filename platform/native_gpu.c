@@ -16,6 +16,7 @@
 #include "platform/native_log.h"
 #include "platform/native_perf.h"
 #include "platform/native_renderer.h"
+#include "graphics/native_screen_motion.h"
 
 #include <assert.h>
 #include <stdbool.h>
@@ -78,6 +79,92 @@ void NativeGpu_SetUiBoundary(const void *boundary, bool timeStop)
 {
 	s_uiBoundary = boundary;
 	s_timeStopPalette = timeStop;
+}
+
+enum ScreenStreamIndex
+{
+	SCREEN_UI,
+	SCREEN_HUD,
+	SCREEN_LIGHTS,
+	SCREEN_FADES,
+	SCREEN_STREAMS
+};
+
+static struct
+{
+	struct NativeScreenStream streams[SCREEN_STREAMS];
+	const struct NativeScreenLayers *layers;
+	int phase;
+} s_screenMotion;
+
+void NativeGpu_BeginScreenMotion(const struct NativeScreenLayers *layers, int phase)
+{
+	s_screenMotion.layers = layers;
+	s_screenMotion.phase = phase;
+	for (size_t i = 0; i < SCREEN_STREAMS; i++)
+	{
+		struct NativeScreenStream *stream = &s_screenMotion.streams[i];
+		stream->cursor = 0;
+		if (phase == FP_ONE || !layers)
+		{
+			stream->count = 0;
+		}
+	}
+}
+
+void NativeGpu_EndScreenMotion(void)
+{
+	s_screenMotion.layers = NULL;
+}
+
+void NativeGpu_ReleaseScreenMotion(void)
+{
+	for (size_t i = 0; i < SCREEN_STREAMS; i++)
+	{
+		free(s_screenMotion.streams[i].vertices);
+	}
+	memset(&s_screenMotion, 0, sizeof(s_screenMotion));
+}
+
+static bool NativeGpu_InScreenSpan(uintptr_t address, struct NativeScreenSpan span)
+{
+	return address >= span.first && address < span.end;
+}
+
+static void NativeGpu_ScreenPacket(uintptr_t address, bool ui, GrVertex *vertices, size_t count)
+{
+	const struct NativeScreenLayers *layers = s_screenMotion.layers;
+	enum ScreenStreamIndex index;
+	if (NativeGpu_InScreenSpan(address, layers->fades))
+	{
+		index = SCREEN_FADES;
+	}
+	else if (NativeGpu_InScreenSpan(address, layers->lights))
+	{
+		index = SCREEN_LIGHTS;
+	}
+	else if (NativeGpu_InScreenSpan(address, layers->hud))
+	{
+		index = SCREEN_HUD;
+	}
+	else if (ui || NativeGpu_InScreenSpan(address, layers->menu))
+	{
+		index = SCREEN_UI;
+	}
+	else
+	{
+		return;
+	}
+
+	struct NativeScreenStream *stream = &s_screenMotion.streams[index];
+	if (s_screenMotion.phase == FP_ONE)
+	{
+		NativeScreen_Append(stream, vertices, count);
+	}
+	else
+	{
+		NativeScreen_Sample(stream, vertices, count, (float)s_screenMotion.phase / FP_ONE, index == SCREEN_FADES);
+	}
 }
 
 #define NATIVE_GPU_MAX_VIEWS 4
@@ -1419,6 +1506,7 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 					break;
 				}
 
+				const int firstVertex = s_gpu.vertexIndex;
 				u8 *currentPacket = basePacket;
 				u8 *endPacket = basePacket + (tagLength + P_LEN) * sizeof(u32);
 				int primLength = 0;
@@ -1432,6 +1520,12 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 				{
 					primLength = ParseTaglessPrimitive((u32 *)currentPacket);
 					currentPacket += primLength * sizeof(u32);
+				}
+
+				if (s_screenMotion.layers && s_gpu.vertexIndex > firstVertex)
+				{
+					NativeGpu_ScreenPacket((uintptr_t)basePacket, s_gpu.uiPhase, s_gpu.vertexBuffer + firstVertex,
+					                       s_gpu.vertexIndex - firstVertex);
 				}
 
 				if (currentPacket != endPacket)

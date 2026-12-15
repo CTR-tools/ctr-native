@@ -93,6 +93,9 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	if ((gGT->gameMode1 & MAIN_MENU) != 0)
 	{
 		MM_Title_DrawBranding();
+		renderCapture.screen.menu = (struct NativeScreenSpan){
+			(uintptr_t)gGT->backBuffer->primMem.start, (uintptr_t)gGT->backBuffer->primMem.cursor,
+		};
 	}
 
 	MainFrame_UpdateUIProjection(gGT);
@@ -126,10 +129,12 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 	if ((gGT->gameMode1 & PAUSE_ALL) == 0 || !g_config.livePauseBackground)
 	{
+		renderCapture.screen.hud.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 		RenderAllHUD(gGT);
 		// HUD layout reserves the row before the timer advances.
 		const struct FinalLapFrame finalLap = UI_FinalLap_Advance(gGT);
 		UI_FinalLap_Draw(gGT, &finalLap, 0);
+		renderCapture.screen.hud.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	}
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 
@@ -180,7 +185,9 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	RenderAllHeatParticles(gGT);
 
 	const struct WindowFadeFrame fades = PushBuffer_AdvanceFades(gGT);
+	renderCapture.screen.fades.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	PushBuffer_DrawFades(gGT, &fades, 0);
+	renderCapture.screen.fades.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
 	if (((gGT->renderFlags & RENDER_FLAG_DRAW_LEVEL) != 0) && (ptr_mesh_info != 0))
@@ -222,6 +229,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		    ((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0) && dotLightsLoadReady)
 		{
 			const struct DotLightSequence race = DotLights_AdvanceRace(gGT);
+			renderCapture.screen.lights.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 			DotLights_Draw(gGT, &race, 0);
 			struct DotLightSequence restarts[CHAOS_MAX_HUMAN_PLAYERS];
 			const int count = Chaos_AdvanceStartLights(gGT, restarts);
@@ -229,6 +237,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 			{
 				DotLights_Draw(gGT, &restarts[i], 0);
 			}
+			renderCapture.screen.lights.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 		}
 
 		if ((gGT->renderFlags & RENDER_FLAG_SPLIT_SCREEN_LINES) != 0)
@@ -1094,7 +1103,7 @@ int ReadyToFlip(struct GameTracker *gGT)
 static void RenderVSYNC_Wait(struct GameTracker *gGT)
 {
 	if (NativePresentation_Enabled() && renderCapture.valid && renderHistory.consecutive &&
-	    !(gGT->gameMode1 & (MAIN_MENU | PAUSE_ALL | LOADING | GAME_CUTSCENE)))
+	    !(gGT->gameMode1 & (PAUSE_ALL | LOADING)))
 	{
 		Platform_WaitForFlip(gGT, sdata->vsyncTillFlip, SceneRedraw_Present);
 	}
@@ -1168,8 +1177,11 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	void *ot = &gGT->pushBuffer[0].ptrOT[0x3ff];
 
+	bool captureScreen = renderCapture.valid && renderCapture.epoch == renderHistoryEpoch;
 	SceneRedraw_Validate(gGT);
+	NativeGpu_BeginScreenMotion(captureScreen ? &renderCapture.screen : NULL, FP_ONE);
 	DrawOTag(ot);
+	NativeGpu_EndScreenMotion();
 
 	gGT->frameTimer_notPaused = gGT->frameTimer_VsyncCallback;
 
