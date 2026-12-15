@@ -1837,7 +1837,7 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	}
 
 	queuedFlags = inst->flags;
-	instPlayerBase = RenderBucket_InstancePlayerBase(inst, queueState->sample ? 0 : playerIndex);
+	instPlayerBase = RenderBucket_InstancePlayerBase(inst, playerIndex);
 	idpp = RenderBucket_InstancePlayerIdpp(instPlayerBase);
 	pb = idpp->pushBuffer;
 

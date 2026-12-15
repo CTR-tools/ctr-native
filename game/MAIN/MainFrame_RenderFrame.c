@@ -155,8 +155,12 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 	uintptr_t particleStart = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	RenderAllNormalParticles(gGT);
-	if (renderCapture.valid && gGT->numPlyrCurrGame == 1 && gGT->pushBuffer[0].cameraID == 0 &&
-	    (uintptr_t)gGT->backBuffer->primMem.cursor != particleStart)
+	bool sampleParticles = renderCapture.valid && (uintptr_t)gGT->backBuffer->primMem.cursor != particleStart;
+	for (int i = 0; sampleParticles && i < gGT->numPlyrCurrGame; i++)
+	{
+		sampleParticles = gGT->pushBuffer[i].cameraID == i;
+	}
+	if (sampleParticles)
 	{
 		renderCapture.layers.particles = (struct RenderSpan){particleStart, (uintptr_t)gGT->backBuffer->primMem.cursor};
 	}
@@ -703,7 +707,7 @@ void RenderAllTires(struct GameTracker *gGT)
 		gGT->threadBuckets[GHOST].thread,
 		DrawTires_GetStandIns(),
 	};
-	bool sample = renderCapture.valid && renderCapture.epoch == renderHistoryEpoch && gGT->numPlyrCurrGame == 1;
+	bool sample = renderCapture.valid && renderCapture.epoch == renderHistoryEpoch;
 	uintptr_t first = (uintptr_t)prim->cursor;
 	for (size_t i = 0; i < len(groups); i++)
 	{

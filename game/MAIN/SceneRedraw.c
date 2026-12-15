@@ -8,9 +8,10 @@
 struct SceneModel
 {
 	struct Instance instance;
-	struct InstDrawPerPlayer view;
+	struct InstDrawPerPlayer views[len(((struct GameTracker *)0)->pushBuffer)];
+	struct RenderPose pose;
 };
-CTR_STATIC_ASSERT(offsetof(struct SceneModel, view) == sizeof(struct Instance));
+CTR_STATIC_ASSERT(offsetof(struct SceneModel, views) == sizeof(struct Instance));
 
 struct SceneBuffers
 {
@@ -46,7 +47,7 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	size_t otBytes = db->otMem.capacityBytes;
 	buf->clipBytes = MainDB_GetClipSize(source->levelID, views) * sizeof(u32);
 	buf->packets.capacity = roots + 2 * (primBytes / sizeof(u32));
-	size_t fixed = primBytes + otBytes + roots * sizeof(u32) + entries * sizeof(*buf->models) +
+	size_t fixed = primBytes + otBytes + roots * sizeof(u32) + renderHistory.count * sizeof(*buf->models) +
 	               (entries + 1) * sizeof(*buf->entries) + views * buf->clipBytes + buf->packets.capacity * sizeof(*buf->packets.items);
 	if (nodes > (SIZE_MAX - fixed) / views / sizeof(*buf->nodes))
 	{
@@ -74,7 +75,7 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	draw->otMem.end = draw->otMem.start + otBytes / sizeof(u32);
 	buf->root = draw->otMem.end;
 	buf->models = (struct SceneModel *)(buf->root + roots);
-	buf->entries = (struct RenderBucketEntry *)(buf->models + entries);
+	buf->entries = (struct RenderBucketEntry *)(buf->models + renderHistory.count);
 	buf->clip = (u8 *)(buf->entries + entries + 1);
 	buf->nodes = (struct VisMemBspListNode *)(buf->clip + views * buf->clipBytes);
 	buf->packets.items = (u32 **)(buf->nodes + views * nodes);
@@ -93,10 +94,10 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	return NativePgxp_BeginSample(buf->arena, primBytes);
 }
 
-static struct Instance *SceneRedraw_ParticleOwner(struct Instance *inst)
+static struct Instance *SceneRedraw_ModelOwner(struct Instance *inst)
 {
 	struct RenderHistorySlot *slot = RenderCapture_FindOwner(inst);
-	return slot ? &sceneBuffers.models[slot->candidate].instance : NULL;
+	return slot ? &sceneBuffers.models[slot - renderHistory.slots].instance : NULL;
 }
 
 static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
@@ -109,33 +110,40 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	for (size_t i = 0; i < renderCapture.count; i++)
 	{
 		const struct RenderCandidate *candidate = &renderCapture.items[i];
-		struct RenderPose pose;
-		if (!RenderHistory_Sample(game, candidate->source, phase, &pose))
+		struct SceneModel *model = &buf->models[candidate->modelIndex];
+		if (renderHistory.slots[candidate->modelIndex].candidate == i)
 		{
-			return false;
+			if (!RenderHistory_Sample(game, candidate->source, phase, &model->pose))
+			{
+				return false;
+			}
+			model->instance = *candidate->source;
+			model->instance.matrix = model->pose.matrix;
+			model->instance.scale = model->pose.scale;
+			model->instance.flags = model->pose.flags;
+			model->instance.animFrame = model->pose.animFrame;
+			model->instance.animIndex = model->pose.animIndex;
+			model->instance.vertSplit = model->pose.vertSplit;
+			memset(model->views, 0, renderHistory.views * sizeof(*model->views));
 		}
-		struct SceneModel *model = &buf->models[i];
-		model->instance = *candidate->source;
-		model->instance.matrix = pose.matrix;
-		model->instance.scale = pose.scale;
-		model->instance.flags = pose.flags;
-		model->instance.animFrame = pose.animFrame;
-		model->instance.animIndex = pose.animIndex;
-		model->instance.vertSplit = pose.vertSplit;
-		model->view = candidate->view;
-		model->view.pushBuffer = &game->pushBuffer[candidate->player];
-		queue.sample = &pose;
+		struct InstDrawPerPlayer *view = &model->views[candidate->player];
+		*view = candidate->view;
+		view->pushBuffer = &game->pushBuffer[candidate->player];
+		queue.sample = &model->pose;
 		struct RenderBucketEntry *next = RenderBucket_QueueDraw(&model->instance, entry, candidate->player, candidate->mask, 0, &queue);
 		if (next == entry)
 		{
-			model->view.instFlags &= ~DRAW_SUCCESSFUL;
+			view->instFlags &= ~DRAW_SUCCESSFUL;
 		}
 		entry = next;
 	}
 	entry->inst = NULL;
 	if (renderCapture.layers.particles.first)
 	{
-		Particle_RenderView(game, &game->pushBuffer[0], game->particleList_ordinary, SceneRedraw_ParticleOwner);
+		for (int i = 0; i < renderHistory.views; i++)
+		{
+			Particle_RenderView(game, &game->pushBuffer[i], game->particleList_ordinary, SceneRedraw_ModelOwner);
+		}
 	}
 	RenderBucket_Execute(buf->entries, &db->primMem);
 	if (renderCapture.layers.tires.first)
@@ -143,11 +151,12 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 		for (size_t i = 0; i < renderCapture.count; i++)
 		{
 			struct Driver *driver = renderCapture.items[i].driver;
-			if (driver && (buf->models[i].view.instFlags & DRAW_SUCCESSFUL))
+			if (driver)
 			{
-				struct Thread tire = {.inst = &buf->models[i].instance, .object = driver};
-				DrawTires_Solid(&tire, &db->primMem, 1);
-				DrawTires_Reflection(&tire, &db->primMem, 1);
+				struct SceneModel *model = &buf->models[renderCapture.items[i].modelIndex];
+				struct Thread tire = {.inst = &model->instance, .object = driver};
+				DrawTires_Solid(&tire, &db->primMem, game->numPlyrCurrGame);
+				DrawTires_Reflection(&tire, &db->primMem, game->numPlyrCurrGame);
 			}
 		}
 	}
@@ -166,7 +175,8 @@ static void SceneRedraw_Shadows(struct SceneBuffers *buf, int phase)
 			continue;
 		}
 		struct Driver *driver = &buf->shadowDrivers[i];
-		driver->instSelf = source->instSelf;
+		struct Instance *sample = SceneRedraw_ModelOwner(source->instSelf);
+		driver->instSelf = sample ? sample : source->instSelf;
 		driver->wheelSize = source->wheelSize;
 		driver->AxisAngle3_normalVec = source->AxisAngle3_normalVec;
 		const struct RenderHistorySlot *slot = RenderHistory_Find(source->instSelf);

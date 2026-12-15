@@ -8,6 +8,7 @@ struct RenderCandidate
 	struct Instance *source;
 	struct Driver *driver;
 	struct InstDrawPerPlayer view;
+	size_t modelIndex;
 	int player;
 	u32 mask;
 };
@@ -83,8 +84,13 @@ static void RenderCapture_Add(struct Instance *inst, const struct InstDrawPerPla
 		renderCapture.valid = false;
 		return;
 	}
-	slot->candidate = renderCapture.count;
-	renderCapture.items[renderCapture.count++] = (struct RenderCandidate){.source = inst, .view = *idpp, .player = player, .mask = mask};
+	if (slot->candidate == SIZE_MAX)
+	{
+		slot->candidate = renderCapture.count;
+	}
+	renderCapture.items[renderCapture.count++] = (struct RenderCandidate){
+		.source = inst, .view = *idpp, .modelIndex = (size_t)(slot - renderHistory.slots), .player = player, .mask = mask,
+	};
 }
 
 static struct RenderHistorySlot *RenderCapture_FindOwner(struct Instance *inst)
@@ -98,8 +104,8 @@ static struct RenderHistorySlot *RenderCapture_FindOwner(struct Instance *inst)
 	return slot;
 }
 
-// In single player each kart has one sampled view. Keep the whole original
-// tire pass if a visible stand-in does not belong to the sampled queue.
+// Bind once per kart. Preserve the original tire pass if a visible
+// stand-in has no sampled model in the queue.
 static bool RenderCapture_BindTires(struct Thread *group)
 {
 	for (struct Thread *thread = group; thread; thread = thread->siblingThread)
@@ -114,9 +120,15 @@ static bool RenderCapture_BindTires(struct Thread *group)
 		{
 			renderCapture.items[slot->candidate].driver = thread->object;
 		}
-		else if (inst->idpp[0].instFlags & DRAW_SUCCESSFUL)
+		else
 		{
-			return false;
+			for (int view = 0; view < renderHistory.views; view++)
+			{
+				if (inst->idpp[view].instFlags & DRAW_SUCCESSFUL)
+				{
+					return false;
+				}
+			}
 		}
 	}
 	return true;
