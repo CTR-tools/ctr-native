@@ -8,6 +8,27 @@ struct CameraView CameraView_Capture(const struct PushBuffer *source)
 	return (struct CameraView){.cameraID = source->cameraID, .pose.position = source->pos};
 }
 
+static void TestWaterMotion(void)
+{
+	struct LevVertex vertices[2] = {0};
+	struct mesh_info mesh = {.numVertex = 2, .ptrVertexArray = vertices};
+	struct WaterMotion motion = {0};
+	WaterMotion_Begin(&motion, &mesh, 1);
+	WaterMotion_Record(&motion, vertices + 2);
+	WaterMotion_Record(&motion, vertices);
+	vertices[0].pos.x = 20;
+	vertices[0].color_hi[0] = 100;
+	vertices[1].pos.y = 42;
+	struct mesh_info view = WaterMotion_Sample(&motion, &mesh, FP_ONE / 2);
+	CTR_TEST_CHECK(view.ptrVertexArray[0].pos.x == 10 && view.ptrVertexArray[0].color_hi[0] == 50, "waves and color share a phase");
+	view = WaterMotion_Sample(&motion, &mesh, FP_ONE / 4);
+	CTR_TEST_CHECK(view.ptrVertexArray[0].pos.x == 5 && view.ptrVertexArray[1].pos.y == 42, "sampling is independent of the last draw");
+	CTR_TEST_CHECK(vertices[0].pos.x == 20 && vertices[0].color_hi[0] == 100, "collision mesh remains canonical");
+	WaterMotion_Begin(&motion, &mesh, 0);
+	CTR_TEST_CHECK(WaterMotion_Sample(&motion, &mesh, FP_ONE / 2).ptrVertexArray == vertices, "dry tracks reuse the mesh");
+	WaterMotion_Reset(&motion);
+}
+
 static void TestHistory(void)
 {
 	static struct GameTracker game;
@@ -320,6 +341,7 @@ static void TestRotations(void)
 
 int main(void)
 {
+	TestWaterMotion();
 	TestHistory();
 	struct Driver shadow = {0};
 	struct RenderGroundPose start = {.instance = 1, .ground = -64, .yaw = ANG_TWO_PI - 10};

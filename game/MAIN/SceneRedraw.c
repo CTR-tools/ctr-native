@@ -259,7 +259,8 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	uintptr_t modelEnd = (uintptr_t)buf->game.backBuffer->primMem.cursor;
 	if (ok && mesh)
 	{
-		SceneRedraw_Level(buf, mesh);
+		struct mesh_info sampled = WaterMotion_Sample(&renderHistory.water, mesh, phase);
+		SceneRedraw_Level(buf, &sampled);
 	}
 	gCTRNativeScratchpadBase = scratch;
 	gteRegs = saved;

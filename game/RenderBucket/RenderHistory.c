@@ -1,5 +1,6 @@
 #include "RenderPose.h"
 #include "../CameraView.h"
+#include "../RenderLevel/WaterMotion.h"
 
 // Owned by the resident rendering unity. Pool and model addresses are identity
 // keys only. No borrowed model, instance or frame is dereferenced on playback.
@@ -55,6 +56,7 @@ static struct
 	struct CameraView previous[len(((struct GameTracker *)0)->pushBuffer)];
 	struct CameraView current[len(((struct GameTracker *)0)->pushBuffer)];
 	struct RenderGroundPose ground[2][len(((struct GameTracker *)0)->drivers)];
+	struct WaterMotion water;
 	bool cameraCut;
 	int views;
 	bool consecutive;
@@ -63,6 +65,7 @@ static struct
 static void RenderHistory_Reset(void)
 {
 	renderHistoryEpoch++;
+	WaterMotion_Reset(&renderHistory.water);
 	free(renderHistory.slots);
 	memset(&renderHistory, 0, sizeof(renderHistory));
 }

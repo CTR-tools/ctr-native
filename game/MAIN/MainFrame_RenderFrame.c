@@ -928,6 +928,12 @@ SkyboxGlow:
 
 void RenderAllLevelGeometry(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
 {
+	int animated = 0;
+	if (level && renderCapture.valid && renderHistory.consecutive)
+	{
+		animated = (level->configFlags & 4) ? level->numSCVert : level->numWaterVertices;
+	}
+	WaterMotion_Begin(&renderHistory.water, mesh, animated);
 	RenderLevel_DrawViews(game, level, mesh, true);
 }
 
