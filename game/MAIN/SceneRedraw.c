@@ -16,6 +16,7 @@ struct SceneBuffers
 {
 	struct GameTracker game;
 	struct VisMem visibility;
+	struct Driver shadowDrivers[len(((struct GameTracker *)0)->drivers)];
 	u32 scratch[RENDER_BUCKET_SCRATCH_END / sizeof(u32)];
 	struct QuadBlock *rendered[len(((struct GameTracker *)0)->pushBuffer)][NATIVE_HIGH_DETAIL_RENDERED_QUADBLOCK_CAPACITY];
 	u8 *arena;
@@ -153,6 +154,31 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	return true;
 }
 
+static void SceneRedraw_Shadows(struct SceneBuffers *buf, int phase)
+{
+	struct GameTracker *game = &buf->game;
+	unsigned current = renderHistory.tick & 1;
+	for (size_t i = 0; i < len(game->drivers); i++)
+	{
+		struct Driver *source = game->drivers[i];
+		if (!source)
+		{
+			continue;
+		}
+		struct Driver *driver = &buf->shadowDrivers[i];
+		driver->instSelf = source->instSelf;
+		driver->wheelSize = source->wheelSize;
+		driver->AxisAngle3_normalVec = source->AxisAngle3_normalVec;
+		const struct RenderHistorySlot *slot = RenderHistory_Find(source->instSelf);
+		const struct RenderGroundPose *previous = slot && slot->consecutive && slot->tick == renderHistory.tick
+		                                              ? &renderHistory.ground[current ^ 1][i] : NULL;
+		RenderHistory_SampleGround(driver, previous, &renderHistory.ground[current][i], phase);
+		game->drivers[i] = driver;
+	}
+	VehGroundShadow_Main(game);
+	memcpy(game->drivers, renderCapture.game->drivers, sizeof(game->drivers));
+}
+
 static void SceneRedraw_Level(struct SceneBuffers *buf, struct mesh_info *mesh)
 {
 	struct GameTracker *game = &buf->game;
@@ -226,6 +252,10 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		changed |= memcmp(&pb->matrix_ViewProj, &source->pushBuffer[i].matrix_ViewProj, sizeof(MATRIX)) != 0;
 	}
 	bool ok = SceneRedraw_Models(buf, phase);
+	if (ok && renderCapture.layers.shadows.first)
+	{
+		SceneRedraw_Shadows(buf, phase);
+	}
 	uintptr_t modelEnd = (uintptr_t)buf->game.backBuffer->primMem.cursor;
 	if (ok && mesh)
 	{

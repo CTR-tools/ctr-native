@@ -12,6 +12,38 @@ struct RenderHistorySlot
 	bool consecutive;
 };
 
+struct RenderGroundPose
+{
+	uintptr_t instance;
+	Vec3 position;
+	int ground;
+	s16 yaw;
+};
+
+static inline struct RenderGroundPose RenderHistory_GroundPose(const struct Driver *driver)
+{
+	if (!driver)
+	{
+		return (struct RenderGroundPose){0};
+	}
+	return (struct RenderGroundPose){(uintptr_t)driver->instSelf, driver->posCurr, driver->quadBlockHeight, driver->rotCurr.y};
+}
+
+static inline void RenderHistory_SampleGround(struct Driver *out, const struct RenderGroundPose *from,
+                                              const struct RenderGroundPose *to, int phase)
+{
+	if (!from || from->instance != to->instance)
+	{
+		from = to;
+	}
+	out->posCurr.x = RenderPose_Lerp(from->position.x, to->position.x, phase);
+	out->posCurr.y = RenderPose_Lerp(from->position.y, to->position.y, phase);
+	out->posCurr.z = RenderPose_Lerp(from->position.z, to->position.z, phase);
+	out->quadBlockHeight = RenderPose_Lerp(from->ground, to->ground, phase);
+	int delta = ANG_MODULO_TWO_PI(to->yaw - from->yaw + ANG_PI) - ANG_PI;
+	out->rotCurr.y = ANG_MODULO_TWO_PI(from->yaw + FP_Mult(delta, phase));
+}
+
 static u32 renderHistoryEpoch;
 
 static struct
@@ -22,6 +54,7 @@ static struct
 	u32 tick;
 	struct CameraView previous[len(((struct GameTracker *)0)->pushBuffer)];
 	struct CameraView current[len(((struct GameTracker *)0)->pushBuffer)];
+	struct RenderGroundPose ground[2][len(((struct GameTracker *)0)->drivers)];
 	bool cameraCut;
 	int views;
 	bool consecutive;
@@ -95,6 +128,10 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 	renderHistory.cameraCut = false;
 	renderHistory.tick = tick;
 	renderHistory.views = views;
+	for (size_t i = 0; i < len(game->drivers); i++)
+	{
+		renderHistory.ground[tick & 1][i] = RenderHistory_GroundPose(game->drivers[i]);
+	}
 	for (int i = 0; i < views; i++)
 	{
 		renderHistory.previous[i] = renderHistory.current[i];

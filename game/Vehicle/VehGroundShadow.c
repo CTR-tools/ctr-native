@@ -87,7 +87,7 @@ static inline void VehGroundShadow_LoadGteRotMatrix(const MATRIX *m)
 
 #include "VehGroundShadowFootprint.c"
 
-void VehGroundShadow_Main(void)
+void VehGroundShadow_Main(struct GameTracker *tracker)
 {
 	register u8 *scratch CTR_PSX_REGISTER("$19");
 	u32 *prim;
@@ -136,7 +136,6 @@ void VehGroundShadow_Main(void)
 		return;
 
 	{
-		struct GameTracker *tracker = GAME_TRACKER;
 		struct DB *backBuffer = tracker->backBuffer;
 
 		prim = (u32 *)backBuffer->primMem.cursor;
@@ -155,7 +154,6 @@ void VehGroundShadow_Main(void)
 	y = (size_t)(scratch + 0xb6);
 	do
 	{
-		struct GameTracker *tracker = GAME_TRACKER;
 
 		driver = tracker->drivers[playerIndex];
 		if (driver != NULL)
@@ -200,7 +198,6 @@ void VehGroundShadow_Main(void)
 	} while (playerIndex < VEH_GROUND_SHADOW_MAX_DRIVERS);
 
 	{
-		struct GameTracker *tracker = GAME_TRACKER;
 
 		*(struct Driver **)(entryBase + 0x14) = NULL;
 		v0Value = tracker->numPlyrCurrGame;
@@ -420,7 +417,7 @@ void VehGroundShadow_Main(void)
 			if (driver->wheelSize == 0)
 			{
 				const struct VehGroundShadowFootprint footprint = {driver, (s16)x, (s16)y, (s16)z, colorOrDistance,
-				    VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1), (const u32 *)(scratch + 0x224), (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c), (const MATRIX *)(scratch + 0x50)};
+				    VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1), (const u32 *)(scratch + 0x224), (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c), (const MATRIX *)(scratch + 0x50), &tracker->backBuffer->primMem};
 				if (VehGroundShadow_DrawFootprint(&footprint, &prim)) { goto next_driver; }
 			}
 
@@ -581,8 +578,5 @@ void VehGroundShadow_Main(void)
 	} while (playerIndex >= 0);
 
 write_cursor:
-{
-	struct GameTracker *tracker = GAME_TRACKER;
 	tracker->backBuffer->primMem.cursor = prim;
-}
 }

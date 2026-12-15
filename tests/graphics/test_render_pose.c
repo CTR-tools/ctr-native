@@ -321,6 +321,14 @@ static void TestRotations(void)
 int main(void)
 {
 	TestHistory();
+	struct Driver shadow = {0};
+	struct RenderGroundPose start = {.instance = 1, .ground = -64, .yaw = ANG_TWO_PI - 10};
+	struct RenderGroundPose end = {.instance = 1, .ground = 64, .yaw = 10, .position.z = 100};
+	RenderHistory_SampleGround(&shadow, &start, &end, FP_ONE / 2);
+	CTR_TEST_CHECK(shadow.quadBlockHeight == 0 && shadow.posCurr.z == 50 && shadow.rotCurr.y == 0, "shadow follows ground and short yaw arc");
+	end.instance++;
+	RenderHistory_SampleGround(&shadow, &start, &end, FP_ONE / 2);
+	CTR_TEST_CHECK(shadow.posCurr.z == 100 && shadow.rotCurr.y == 10, "new kart never inherits a shadow");
 	TestFrameSelection();
 	TestVertexSampling();
 	TestAdvance();

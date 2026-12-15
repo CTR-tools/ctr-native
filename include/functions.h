@@ -907,7 +907,7 @@ void VehTurbo_ProcessBucket(struct Thread *turboThread);
 void VehTurbo_ThTick(struct Thread *t);
 void VehTurbo_ThDestroy(struct Thread *t);
 
-void VehGroundShadow_Main(void);
+void VehGroundShadow_Main(struct GameTracker *tracker);
 void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb);
 
 void Vector_SpecLightSpin2D(struct Instance *inst, const SVec3 *rot, const SVec3 *lightDir);

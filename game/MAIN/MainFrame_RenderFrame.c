@@ -717,7 +717,13 @@ void RenderAllShadows(struct GameTracker *gGT)
 	{
 		return;
 	}
-	VehGroundShadow_Main();
+	struct PrimMem *memory = &gGT->backBuffer->primMem;
+	uintptr_t first = (uintptr_t)memory->cursor;
+	VehGroundShadow_Main(gGT);
+	if (renderCapture.valid && first != (uintptr_t)memory->cursor)
+	{
+		renderCapture.layers.shadows = (struct RenderSpan){first, (uintptr_t)memory->cursor};
+	}
 }
 
 void RenderAllHeatParticles(struct GameTracker *gGT)
