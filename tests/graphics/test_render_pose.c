@@ -348,8 +348,37 @@ static void TestRotations(void)
 	CheckOrientation(&held, &left);
 }
 
+static void TestParticleMotion(void)
+{
+	static struct GameTracker game;
+	struct Particle pool[2] = {0};
+	game.JitPools.particle = (struct JitPool){.ptrPoolData = pool, .maxItems = 2, .itemSize = sizeof(*pool)};
+	game.particleList_ordinary = pool;
+	game.particleList_heatWarp = pool + 1;
+	pool->flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
+	ParticleMotion_Begin(&game);
+	game.frameTimer_MainFrame_ResetDB++;
+	pool->axis[PARTICLE_AXIS_POS_X].startVal = 100;
+	pool->axis[PARTICLE_AXIS_ROT_X_OR_LINE_PREV_X].startVal = -40;
+	pool->axis[PARTICLE_AXIS_COLOR_R].startVal = 80;
+	ParticleMotion_Forget(pool + 1);
+	pool[1].axis[PARTICLE_AXIS_POS_X].startVal = 200;
+	ParticleMotion_Begin(&game);
+	struct Particle *sample = ParticleMotion_Sample(pool, FP_ONE / 2);
+	CTR_TEST_CHECK(sample != pool && sample->axis[PARTICLE_AXIS_POS_X].startVal == 50 &&
+	               sample->axis[PARTICLE_AXIS_ROT_X_OR_LINE_PREV_X].startVal == -20 &&
+	               sample->axis[PARTICLE_AXIS_COLOR_R].startVal == 80, "trail endpoints move together, color stays discrete");
+	sample = ParticleMotion_Sample(pool + 1, FP_ONE / 2);
+	CTR_TEST_CHECK(sample->axis[PARTICLE_AXIS_POS_X].startVal == 200, "reused heat slot starts at its own position");
+	sample = ParticleMotion_Sample(pool, FP_ONE / 4);
+	CTR_TEST_CHECK(sample->axis[PARTICLE_AXIS_POS_X].startVal == 25 &&
+	               pool->axis[PARTICLE_AXIS_POS_X].startVal == 100 && !pool->next, "extra draws preserve live particles");
+	ParticleMotion_Reset();
+}
+
 int main(void)
 {
+	TestParticleMotion();
 	TestWaterMotion();
 	TestHistory();
 	struct Driver shadow = {0};

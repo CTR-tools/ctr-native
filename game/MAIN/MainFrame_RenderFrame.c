@@ -186,7 +186,9 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	RenderAllShadows(gGT);
 
+	renderCapture.layers.heat.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	RenderAllHeatParticles(gGT);
+	renderCapture.layers.heat.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 
 	const struct WindowFadeFrame fades = PushBuffer_AdvanceFades(gGT);
 	renderCapture.screen.fades.first = (uintptr_t)gGT->backBuffer->primMem.cursor;

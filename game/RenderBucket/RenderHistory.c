@@ -1,6 +1,7 @@
 #include "RenderPose.h"
 #include "../CameraView.h"
 #include "../RenderLevel/WaterMotion.h"
+#include "../ParticleMotion.h"
 
 // Owned by the resident rendering unity. Pool and model addresses are identity
 // keys only. No borrowed model, instance or frame is dereferenced on playback.
@@ -66,6 +67,7 @@ static void RenderHistory_Reset(void)
 {
 	renderHistoryEpoch++;
 	WaterMotion_Reset(&renderHistory.water);
+	ParticleMotion_Reset();
 	free(renderHistory.slots);
 	memset(&renderHistory, 0, sizeof(renderHistory));
 }
@@ -131,6 +133,7 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 	renderHistory.cameraCut = false;
 	renderHistory.tick = tick;
 	renderHistory.views = views;
+	ParticleMotion_Begin(game);
 	for (size_t i = 0; i < len(game->drivers); i++)
 	{
 		renderHistory.ground[tick & 1][i] = RenderHistory_GroundPose(game->drivers[i]);

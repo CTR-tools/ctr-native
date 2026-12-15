@@ -32,12 +32,8 @@ static void RenderCapture_Begin(const struct GameTracker *game)
 	renderCapture.valid = false;
 	renderCapture.recording = false;
 	renderCapture.screen = (struct NativeScreenLayers){0};
-	renderCapture.count = renderCapture.layers.spans = 0;
-	renderCapture.layers.level = (struct RenderSpan){0};
-	renderCapture.layers.particles = (struct RenderSpan){0};
-	renderCapture.layers.skids = (struct RenderSpan){0};
-	renderCapture.layers.shadows = (struct RenderSpan){0};
-	renderCapture.layers.tires = (struct RenderSpan){0};
+	renderCapture.count = 0;
+	renderCapture.layers = (struct SceneLayers){.models = renderCapture.layers.models};
 	renderCapture.game = game;
 }
 

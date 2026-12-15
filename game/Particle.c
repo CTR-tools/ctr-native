@@ -1,4 +1,5 @@
 #include <common.h>
+#include "ParticleMotion.h"
 
 enum
 {
@@ -1504,6 +1505,7 @@ struct Particle *Particle_Init(u32 param_1, struct IconGroup *ig, struct Particl
 		return NULL;
 	}
 
+	ParticleMotion_Forget(p);
 	gGT->numParticles++;
 	p->owner.driverInst = NULL;
 	Chaos_ClearParticleOwner(p);

@@ -140,9 +140,10 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	entry->inst = NULL;
 	if (renderCapture.layers.particles.first)
 	{
+		struct Particle *particles = ParticleMotion_Sample(game->particleList_ordinary, phase);
 		for (int i = 0; i < renderHistory.views; i++)
 		{
-			Particle_RenderView(game, &game->pushBuffer[i], game->particleList_ordinary, SceneRedraw_ModelOwner);
+			Particle_RenderView(game, &game->pushBuffer[i], particles, SceneRedraw_ModelOwner);
 		}
 	}
 	if (renderCapture.layers.skids.first)
@@ -269,6 +270,11 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	if (ok && renderCapture.layers.shadows.first)
 	{
 		SceneRedraw_Shadows(buf, phase);
+	}
+	if (ok && renderCapture.layers.heat.first)
+	{
+		buf->game.particleList_heatWarp = ParticleMotion_Sample(buf->game.particleList_heatWarp, phase);
+		RenderAllHeatParticles(&buf->game);
 	}
 	uintptr_t modelEnd = (uintptr_t)buf->game.backBuffer->primMem.cursor;
 	if (ok && mesh)
