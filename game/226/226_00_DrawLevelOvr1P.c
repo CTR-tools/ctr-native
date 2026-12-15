@@ -26,7 +26,7 @@ static int DrawLevelOvr1P_DrawRenderedQuadBlocks(struct QuadBlock **renderedList
 		return DrawLevelOvr1P_DrawNonWaterRenderedList(renderedList, pb, mesh, primMem, role);
 
 	case DRAW_LEVEL_OVR1P_BUCKET_WATER_RENDERED:
-		return Ovr226_800a2904_DrawWaterRenderedList(renderedList, pb, mesh, primMem);
+		return DrawLevelOvr1P_DrawWaterRenderedList(renderedList, pb, mesh, primMem);
 
 	default:
 		return 0;
@@ -62,7 +62,7 @@ static void *DrawLevelOvr1P_GetRenderListBucketValue(struct DrawLevelOvr1PRender
 	return renderList->list[slotIndex].bspListStart;
 }
 
-static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
+static void DrawLevelOvr1P_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
 {
 	for (s32 controlWordIndex = 0; controlWordIndex < 8; controlWordIndex++)
 	{
@@ -80,7 +80,7 @@ static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
 	DrawLevelOvr1P_Scratch()->clipWindowPacked = CTR_ReadU32At(&pb->rect, 4);
 }
 
-static const struct DrawLevelOvr1PBucket *Ovr226_800a0e78_FindBucketByHandler(u32 handlerAddress)
+static const struct DrawLevelOvr1PBucket *DrawLevelOvr1P_FindBucketByHandler(u32 handlerAddress)
 {
 	for (s32 bucketIndex = 0; bucketIndex < OVR226_BUCKET_COUNT; bucketIndex++)
 	{
@@ -93,10 +93,10 @@ static const struct DrawLevelOvr1PBucket *Ovr226_800a0e78_FindBucketByHandler(u3
 	return NULL;
 }
 
-static int Ovr226_800a0e78_DispatchBucketHandler(u32 handlerAddress, void *bucketValue, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                 const int *visFaceList)
+static int DrawLevelOvr1P_DispatchBucketHandler(u32 handlerAddress, void *bucketValue, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                                const int *visFaceList)
 {
-	const struct DrawLevelOvr1PBucket *bucket = Ovr226_800a0e78_FindBucketByHandler(handlerAddress);
+	const struct DrawLevelOvr1PBucket *bucket = DrawLevelOvr1P_FindBucketByHandler(handlerAddress);
 
 	if (bucket == NULL)
 	{
@@ -110,12 +110,12 @@ static int Ovr226_800a0e78_DispatchBucketHandler(u32 handlerAddress, void *bucke
 
 	if (bucket->role == DRAW_LEVEL_OVR1P_BUCKET_FULL_DYNAMIC_LIST)
 	{
-		return Ovr226_800a0ef4_DrawFullDynamicBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
+		return DrawLevelOvr1P_DrawFullDynamicBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
 	}
 
 	if (bucket->role == DRAW_LEVEL_OVR1P_BUCKET_WATER_LIST)
 	{
-		return Ovr226_800a1e30_DrawWaterBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
+		return DrawLevelOvr1P_DrawWaterBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
 	}
 
 	// NOTE(aalhendi): Overlay 226 consumes VisMem BSP-list nodes: word zero is
@@ -133,8 +133,8 @@ static int Ovr226_800a0e78_DispatchBucketHandler(u32 handlerAddress, void *bucke
 	}
 }
 
-static int Ovr226_800a0e10_DispatchBucketTable(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb, struct mesh_info *mesh,
-                                               struct PrimMem *primMem, const int *visFaceList)
+static int DrawLevelOvr1P_DispatchBucketTable(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb, struct mesh_info *mesh,
+                                              struct PrimMem *primMem, const int *visFaceList)
 {
 	for (s32 renderListOffset = DRAW_LEVEL_OVR1P_RENDER_LIST_OFFSET_FULL_DYNAMIC_LIST; renderListOffset >= 0; renderListOffset -= (s32)sizeof(u32))
 	{
@@ -154,9 +154,9 @@ static int Ovr226_800a0e10_DispatchBucketTable(struct DrawLevelOvr1PRenderList *
 			continue;
 		}
 
-		Ovr226_800a0e44_ApplyBucketSetup(setupAddress);
+		DrawLevelOvr1P_ApplyBucketSetup(setupAddress);
 
-		if (!Ovr226_800a0e78_DispatchBucketHandler(handlerAddress, bucketValue, pb, mesh, primMem, visFaceList))
+		if (!DrawLevelOvr1P_DispatchBucketHandler(handlerAddress, bucketValue, pb, mesh, primMem, visFaceList))
 		{
 			return 0;
 		}
@@ -196,19 +196,19 @@ void DrawLevelOvr1P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 	DrawLevelOvr1P_SetRenderedOverflowBase(quadBlocksRendered);
 	DrawLevelOvr1P_SetPrimReserveBias(0);
 	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(1);
-	Ovr226_800a0d20_SeedEntryScratchPointers(renderList, pb);
-	Ovr226_800a0d34_SetEntryGteAndCameraScratch(pb);
-	Ovr226_800a0dc4_ClearProjectedScratch();
-	Ovr226_800a0ddc_CopyScratchInitTable();
+	DrawLevelOvr1P_SeedEntryScratchPointers(renderList, pb);
+	DrawLevelOvr1P_SetEntryGteAndCameraScratch(pb);
+	DrawLevelOvr1P_ClearProjectedScratch();
+	DrawLevelOvr1P_CopyScratchInitTable();
 
-	if (!Ovr226_800a0e10_DispatchBucketTable(renderList, pb, mesh, primMem, visFaceList))
+	if (!DrawLevelOvr1P_DispatchBucketTable(renderList, pb, mesh, primMem, visFaceList))
 	{
 		return;
 	}
 
 	// NOTE(aalhendi): Retail 0x800a0e98 reloads 0x800ab910 into scratch
 	// 0x240 immediately before 0x800aa790 consumes clipped records.
-	Ovr226_800ab3dc_CopyClipRecordJumpTable();
+	DrawLevelOvr1P_CopyClipRecordJumpTable();
 	if (!DrawLevelOvr1P_ConsumeClipRecords(pb, primMem))
 	{
 		return;

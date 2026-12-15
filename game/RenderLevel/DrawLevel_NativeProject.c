@@ -1,5 +1,4 @@
-static void Ovr226_800a1024_ProjectFullDynamicLowFourth(struct LevVertex *vertices, const struct QuadBlock *block,
-                                                        struct DrawLevelOvr1PScratchVertex *projected)
+static void DrawLevelOvr1P_ProjectFullDynamicLowFourth(struct LevVertex *vertices, const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
 {
 	struct LevVertex *vertex = &vertices[block->index[3]];
 	u32 depth;
@@ -13,22 +12,22 @@ static void Ovr226_800a1024_ProjectFullDynamicLowFourth(struct LevVertex *vertic
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[3], depth);
 }
 
-static void Ovr226_800a0f78_ProjectFullDynamicLowQuad(struct LevVertex *vertices, const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
+static void DrawLevelOvr1P_ProjectFullDynamicLowQuad(struct LevVertex *vertices, const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
 {
 	DrawLevelOvr1P_SetGridFaceSlot(projected, 0);
-	Ovr226_800a0f78_ProjectVertexTripleFullDepth(vertices, block, projected, 0, 1, 2);
-	Ovr226_800a1024_ProjectFullDynamicLowFourth(vertices, block, projected);
+	DrawLevelOvr1P_ProjectVertexTripleFullDepth(vertices, block, projected, 0, 1, 2);
+	DrawLevelOvr1P_ProjectFullDynamicLowFourth(vertices, block, projected);
 	DrawLevelOvr1P_SetActiveDrawOrderLow(block);
 }
 
-static void Ovr226_800a0d20_SeedEntryScratchPointers(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb)
+static void DrawLevelOvr1P_SeedEntryScratchPointers(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb)
 {
 	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)PtrClipBuffer[0];
 	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)pb;
 	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)renderList;
 }
 
-static void Ovr226_800a0dc4_ClearProjectedScratch(void)
+static void DrawLevelOvr1P_ClearProjectedScratch(void)
 {
 	u32 *projectedScratch = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_PROJECTED_FRAME0_OFFSET);
 
@@ -168,7 +167,7 @@ static void DrawLevelOvr1P_ProjectRenderedGrid(struct LevVertex *vertices, const
 
 static u32 DrawLevelOvr1P_GetProjectedColorWord(const struct DrawLevelOvr1PScratchVertex *projected);
 
-static u32 Ovr226_800a2234_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
+static u32 DrawLevelOvr1P_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
 {
 	const s16 *center = CTR_VECTOR_DATA(&(DrawLevelOvr1P_Scratch()->projectedCenter));
 	s32 deltaX = (s32)x - center[0];
@@ -211,7 +210,7 @@ static u32 Ovr226_800a2234_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
 	return MFC2(22);
 }
 
-static u32 Ovr226_800a2d30_ApplyWaterRenderedColorFade(u32 color, s16 x, s16 z)
+static u32 DrawLevelOvr1P_ApplyWaterRenderedColorFade(u32 color, s16 x, s16 z)
 {
 	const s16 *center = CTR_VECTOR_DATA(&(DrawLevelOvr1P_Scratch()->projectedCenter));
 	s32 deltaX = (s32)x - center[0];
@@ -254,23 +253,23 @@ static u32 Ovr226_800a2d30_ApplyWaterRenderedColorFade(u32 color, s16 x, s16 z)
 	return MFC2(22);
 }
 
-static void Ovr226_800a211c_ApplyWaterListColorFades(struct DrawLevelOvr1PScratchVertex *projected)
+static void DrawLevelOvr1P_ApplyWaterListColorFades(struct DrawLevelOvr1PScratchVertex *projected)
 {
 	for (s32 waterVertexIndex = 0; waterVertexIndex < 9; waterVertexIndex++)
 	{
 		CTR_WriteU32LE(projected[waterVertexIndex].color_hi,
-		               Ovr226_800a2234_ApplyWaterListColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
-		                                                       projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
+		               DrawLevelOvr1P_ApplyWaterListColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
+		                                                      projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
 	}
 }
 
-static void Ovr226_800a2c4c_ApplyWaterRenderedColorFades(struct DrawLevelOvr1PScratchVertex *projected)
+static void DrawLevelOvr1P_ApplyWaterRenderedColorFades(struct DrawLevelOvr1PScratchVertex *projected)
 {
 	for (s32 waterVertexIndex = 0; waterVertexIndex < 9; waterVertexIndex++)
 	{
 		CTR_WriteU32LE(projected[waterVertexIndex].color_hi,
-		               Ovr226_800a2d30_ApplyWaterRenderedColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
-		                                                           projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
+		               DrawLevelOvr1P_ApplyWaterRenderedColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
+		                                                          projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
 	}
 }
 
@@ -457,8 +456,8 @@ static void DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(struct DrawLevelOvr1PS
 	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[2], &sub[3], &sub[8], &projected[indices[2]], &projected[indices[3]], writeClipBytes);
 }
 
-static void Ovr226_800a56f4_BuildGround4x2ListSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                               const int *indices)
+static void DrawLevelOvr1P_BuildGround4x2ListSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                              const int *indices)
 {
 	DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(sub, projected, indices, 0);
 
@@ -472,8 +471,8 @@ static void Ovr226_800a56f4_BuildGround4x2ListSubdivisionFrame(struct DrawLevelO
 	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[3], NULL, &sub[7], &projected[indices[3]], &projected[indices[1]], 0);
 }
 
-static void Ovr226_800a6510_BuildGround4x2RenderedSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                   const int *indices)
+static void DrawLevelOvr1P_BuildGround4x2RenderedSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                                  const int *indices)
 {
 	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[0], NULL, &sub[4], &projected[indices[0]], &projected[indices[1]], 1);
 	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[2], NULL, &sub[8], &projected[indices[2]], &projected[indices[3]], 1);
@@ -596,9 +595,9 @@ static u32 DrawLevelOvr1P_GetWaterTopFrameOtDepth(const struct DrawLevelOvr1PScr
 	return selectedDepth;
 }
 
-static u32 *Ovr226_800a2690_ResolveWaterListInheritedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                             const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                             u32 *inheritedOtEntry)
+static u32 *DrawLevelOvr1P_ResolveWaterListInheritedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
+                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
+                                                            u32 *inheritedOtEntry)
 {
 	u32 slotWord;
 	s8 drawOrder;
@@ -780,8 +779,8 @@ static u8 DrawLevelOvr1P_LerpU8_16(u8 a, u8 b, s32 factor)
 	return (u8)((s32)a + CTR_MipsMulShift((s32)b - (s32)a, factor, 16));
 }
 
-static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScratchVertex *projected, struct LevVertex *vertices, const struct QuadBlock *block,
-                                                       int midIndex, int endpointAIndex, int endpointBIndex)
+static void DrawLevelOvr1P_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScratchVertex *projected, struct LevVertex *vertices, const struct QuadBlock *block,
+                                                      int midIndex, int endpointAIndex, int endpointBIndex)
 {
 	struct DrawLevelOvr1PScratchVertex *mid = &projected[midIndex];
 	const struct DrawLevelOvr1PScratchVertex *endpointA = &projected[endpointAIndex];
@@ -846,9 +845,9 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 static void DrawLevelOvr1P_AdjustFullDynamicMidVertices(struct DrawLevelOvr1PScratchVertex *projected, struct LevVertex *vertices,
                                                         const struct QuadBlock *block)
 {
-	Ovr226_800a1408_AdjustFullDynamicMidVertex(projected, vertices, block, 4, 0, 1);
-	Ovr226_800a1408_AdjustFullDynamicMidVertex(projected, vertices, block, 5, 0, 2);
-	Ovr226_800a1408_AdjustFullDynamicMidVertex(projected, vertices, block, 6, 1, 2);
-	Ovr226_800a1408_AdjustFullDynamicMidVertex(projected, vertices, block, 7, 1, 3);
-	Ovr226_800a1408_AdjustFullDynamicMidVertex(projected, vertices, block, 8, 2, 3);
+	DrawLevelOvr1P_AdjustFullDynamicMidVertex(projected, vertices, block, 4, 0, 1);
+	DrawLevelOvr1P_AdjustFullDynamicMidVertex(projected, vertices, block, 5, 0, 2);
+	DrawLevelOvr1P_AdjustFullDynamicMidVertex(projected, vertices, block, 6, 1, 2);
+	DrawLevelOvr1P_AdjustFullDynamicMidVertex(projected, vertices, block, 7, 1, 3);
+	DrawLevelOvr1P_AdjustFullDynamicMidVertex(projected, vertices, block, 8, 2, 3);
 }

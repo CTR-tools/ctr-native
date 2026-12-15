@@ -4,7 +4,7 @@ static int DrawLevelOvr1P_Emit4x1ListSelectedFace(struct PushBuffer *pb, struct 
 	// NOTE(aalhendi): Retail 0x800a3c70 owns selector decode, table-word
 	// storage, offscreen/direct-mask preflight, texture/UV selection, and
 	// near-mask dispatch for each 4x1 list face.
-	return Ovr226_800a3c70_Ground4x1SelectorNearGate(pb, primMem, projected, block, faceIndex);
+	return DrawLevelOvr1P_Ground4x1ListSelectorNearGate(pb, primMem, projected, block, faceIndex);
 }
 
 static void DrawLevelOvr1P_SetRenderedListCursor(struct QuadBlock **renderedList)
@@ -25,7 +25,7 @@ static void DrawLevelOvr1P_SetViewportScratchContext(struct PushBuffer *pb, cons
 	DrawLevelOvr1P_Scratch()->visFaceListPtr32 = (u32)visFaceList;
 	DrawLevelOvr1P_SetClipRecordStart(clipStart);
 	DrawLevelOvr1P_SetRenderedOverflowBase(renderedOverflowBase);
-	Ovr226_800a0d34_SetEntryGteAndCameraScratch(pb);
+	DrawLevelOvr1P_SetEntryGteAndCameraScratch(pb);
 }
 
 static void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
@@ -86,7 +86,7 @@ static void DrawLevelOvr1P_TerminateRenderedListCursor(void)
 	}
 }
 
-static struct TextureLayout *Ovr226_800a1058_PrepareFullDynamicLowUv(struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
+static struct TextureLayout *DrawLevelOvr1P_PrepareFullDynamicLowUv(struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
 {
 	const int *indices = sDrawLevelOvr1PFullDynamicLowIndices;
 	struct TextureLayout *texture = block->ptr_texture_low;
@@ -130,9 +130,9 @@ static int DrawLevelOvr1P_DispatchFullDynamicHelperSequence(struct PushBuffer *p
                                                             struct DrawLevelOvr1PScratchVertex *projected, DrawLevelOvrRetailLabel handlerAddress,
                                                             struct TextureLayout *texture, int depth);
 
-static int Ovr226_800a1ce8_EmitFullDynamicGT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                 struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                 struct TextureLayout *texture, int secondary)
+static int DrawLevelOvr1P_EmitFullDynamicGT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, struct TextureLayout *texture,
+                                                int secondary)
 {
 	int triIndices[3];
 
@@ -153,17 +153,16 @@ static int Ovr226_800a1ce8_EmitFullDynamicGT3Raw(struct PushBuffer *pb, struct P
 	                                                          sDrawLevelOvr1P_FullDynamicInheritedOtIndex, DRAW_LEVEL_OVR1P_PRIM_CODE_AUTO);
 }
 
-static int Ovr226_800a1d6c_EmitFullDynamicGT4Raw(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                 struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                 struct TextureLayout *texture)
+static int DrawLevelOvr1P_EmitFullDynamicGT4Raw(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, struct TextureLayout *texture)
 {
 	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOt(pb, primMem, block, projected, indices, faceIndex, texture, 0,
 	                                                           sDrawLevelOvr1P_FullDynamicInheritedOtIndex, DRAW_LEVEL_OVR1P_PRIM_CODE_AUTO);
 }
 
-static int Ovr226_800a1cc4_EmitFullDynamicDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                     struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                     struct TextureLayout *texture)
+static int DrawLevelOvr1P_EmitFullDynamicDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                    struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
+                                                    struct TextureLayout *texture)
 {
 	u32 directMask = DrawLevelOvr1P_Scratch()->directMask;
 	DrawLevelOvrRetailLabel handlerAddress = DrawLevelOvr1P_GetDirectHandlerAddress(directMask);
@@ -173,21 +172,21 @@ static int Ovr226_800a1cc4_EmitFullDynamicDirectTail(struct PushBuffer *pb, stru
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT3_PRIMARY_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT3_PRIMARY_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT3_PRIMARY_229:
-		return Ovr226_800a1ce8_EmitFullDynamicGT3Raw(pb, primMem, block, projected, indices, faceIndex, texture, 0);
+		return DrawLevelOvr1P_EmitFullDynamicGT3Raw(pb, primMem, block, projected, indices, faceIndex, texture, 0);
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT3_SECOND_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT3_SECOND_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT3_SECOND_229:
-		return Ovr226_800a1ce8_EmitFullDynamicGT3Raw(pb, primMem, block, projected, indices, faceIndex, texture, 1);
+		return DrawLevelOvr1P_EmitFullDynamicGT3Raw(pb, primMem, block, projected, indices, faceIndex, texture, 1);
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT4_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT4_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_FULL_DYNAMIC_DIRECT_GT4_229:
-		return Ovr226_800a1d6c_EmitFullDynamicGT4Raw(pb, primMem, block, projected, indices, faceIndex, texture);
+		return DrawLevelOvr1P_EmitFullDynamicGT4Raw(pb, primMem, block, projected, indices, faceIndex, texture);
 	default:
 		return 1;
 	}
 }
 
-static int Ovr226_800a1cc4_IsSplitGroundListADirectHandler(DrawLevelOvrRetailLabel handlerAddress)
+static int DrawLevelOvr1P_IsSplitGroundListADirectHandler(DrawLevelOvrRetailLabel handlerAddress)
 {
 	switch (handlerAddress)
 	{
@@ -203,42 +202,42 @@ static int Ovr226_800a1cc4_IsSplitGroundListADirectHandler(DrawLevelOvrRetailLab
 	}
 }
 
-static int Ovr226_800a1cc4_EmitFullDynamicDeepestDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                            struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                            struct TextureLayout *texture)
+static int DrawLevelOvr1P_EmitFullDynamicDeepestDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                           struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
+                                                           struct TextureLayout *texture)
 {
 	DrawLevelOvrRetailLabel handlerAddress = DrawLevelOvr1P_GetDirectHandlerAddress(DrawLevelOvr1P_Scratch()->directMask);
 
-	if (!Ovr226_800a1cc4_IsSplitGroundListADirectHandler(handlerAddress))
+	if (!DrawLevelOvr1P_IsSplitGroundListADirectHandler(handlerAddress))
 	{
-		return Ovr226_800a1cc4_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
+		return DrawLevelOvr1P_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
 	}
 
 	DrawLevelOvr1P_PrepareDeepestMosaicUv(projected, indices, handlerAddress);
-	int result = Ovr226_800a1cc4_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
+	int result = DrawLevelOvr1P_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
 	DrawLevelOvr1P_RestoreProjectedUvScratch();
 	return result;
 }
 
-static u32 Ovr226_800a1be8_SelectFullDynamicNearMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 scratchOffset)
+static u32 DrawLevelOvr1P_SelectFullDynamicNearMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 scratchOffset)
 {
 	return DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, scratchOffset);
 }
 
-static int Ovr226_800a1be8_DispatchFullDynamicNearSubdivision(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                              struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                              struct TextureLayout *texture, int depth, u32 directMask, u32 thresholdScratchOffset)
+static int DrawLevelOvr1P_DispatchFullDynamicNearSubdivision(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                             struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
+                                                             struct TextureLayout *texture, int depth, u32 directMask, u32 thresholdScratchOffset)
 {
 	(void)directMask;
-	u32 nearMask = Ovr226_800a1be8_SelectFullDynamicNearMask(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_SelectFullDynamicNearMask(projected, indices, thresholdScratchOffset);
 	if (nearMask == 0)
 	{
-		return Ovr226_800a1cc4_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
+		return DrawLevelOvr1P_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
 	}
 
 	if (depth >= DRAW_LEVEL_OVR1P_MAX_NEAR_SUBDIV_DEPTH)
 	{
-		return Ovr226_800a1cc4_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
+		return DrawLevelOvr1P_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
 	}
 
 	DrawLevelOvrRetailLabel handlerAddress = DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_LIST);
@@ -264,17 +263,17 @@ static int DrawLevelOvr1P_EmitFullDynamicTerminalFaceSlotMode(struct PushBuffer 
 	// NOTE(aalhendi): Retail 0x800a18c0..0x800a19a8 owns the full-dynamic
 	// packed-SXY cull, direct-mask fold, max-recursion direct handoff, and
 	// recursive scratch 0x28 near-threshold selection.
-	if (!Ovr226_800a18c0_FullDynamicRecursiveGate(projected, indices, allowedMask, &gate))
+	if (!DrawLevelOvr1P_FullDynamicRecursiveGate(projected, indices, allowedMask, &gate))
 	{
 		return 1;
 	}
 
 	if (gate.forceDirect)
 	{
-		return Ovr226_800a1cc4_EmitFullDynamicDeepestDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
+		return DrawLevelOvr1P_EmitFullDynamicDeepestDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);
 	}
 
-	return Ovr226_800a1be8_DispatchFullDynamicNearSubdivision(pb, primMem, block, projected, indices, faceIndex, texture, depth, gate.directMask, 0x28);
+	return DrawLevelOvr1P_DispatchFullDynamicNearSubdivision(pb, primMem, block, projected, indices, faceIndex, texture, depth, gate.directMask, 0x28);
 }
 
 static int DrawLevelOvr1P_EmitFullDynamicTerminalFacePreserveSlot(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
@@ -284,8 +283,8 @@ static int DrawLevelOvr1P_EmitFullDynamicTerminalFacePreserveSlot(struct PushBuf
 	return DrawLevelOvr1P_EmitFullDynamicTerminalFaceSlotMode(pb, primMem, block, projected, indices, faceIndex, texture, depth, allowedMask, 0);
 }
 
-static int Ovr226_800a19a8_SelectFullDynamicDirectSlot(struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int *indices,
-                                                       struct TextureLayout **texture, u32 *directMask)
+static int DrawLevelOvr1P_SelectFullDynamicDirectSlot(struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int *indices,
+                                                      struct TextureLayout **texture, u32 *directMask)
 {
 	u32 tableWord = DrawLevelOvr1P_Select4x1ProjectedFace(projected, block, faceIndex, indices);
 
@@ -323,12 +322,12 @@ static int DrawLevelOvr1P_EmitFullDynamicSelectorFace(struct PushBuffer *pb, str
 	// NOTE(aalhendi): Retail 0x800a19a8..0x800a1be8 selects the top-level
 	// full-dynamic face slot, rejects empty direct masks before texture/UV
 	// selection, and uses scratch 0x24 for the first near-mask handoff.
-	if (!Ovr226_800a19a8_SelectFullDynamicDirectSlot(block, projected, faceIndex, indices, &texture, &directMask))
+	if (!DrawLevelOvr1P_SelectFullDynamicDirectSlot(block, projected, faceIndex, indices, &texture, &directMask))
 	{
 		return 1;
 	}
 
-	return Ovr226_800a1be8_DispatchFullDynamicNearSubdivision(pb, primMem, block, projected, indices, faceIndex, texture, depth, directMask, 0x24);
+	return DrawLevelOvr1P_DispatchFullDynamicNearSubdivision(pb, primMem, block, projected, indices, faceIndex, texture, depth, directMask, 0x24);
 }
 
 static int DrawLevelOvr1P_DispatchFullDynamicHelperSequence(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
@@ -419,13 +418,13 @@ static int DrawLevelOvr1P_DispatchFullDynamicHelperSequence(struct PushBuffer *p
 	return 1;
 }
 
-static u32 Ovr226_800a10dc_SelectFullDynamicTopNearMask(const struct DrawLevelOvr1PScratchVertex *projected)
+static u32 DrawLevelOvr1P_SelectFullDynamicTopNearMask(const struct DrawLevelOvr1PScratchVertex *projected)
 {
 	return DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, sDrawLevelOvr1PFullDynamicLowIndices, 0x14);
 }
 
-static int Ovr226_800a1338_DispatchFullDynamicLowDirect(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                        struct DrawLevelOvr1PScratchVertex *projected, struct TextureLayout *texture)
+static int DrawLevelOvr1P_DispatchFullDynamicLowDirect(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                       struct DrawLevelOvr1PScratchVertex *projected, struct TextureLayout *texture)
 {
 	const int *indices = sDrawLevelOvr1PFullDynamicLowIndices;
 	u32 directMask;
@@ -442,10 +441,10 @@ static int Ovr226_800a1338_DispatchFullDynamicLowDirect(struct PushBuffer *pb, s
 		return 1;
 	}
 
-	return Ovr226_800a1cc4_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, -1, texture);
+	return DrawLevelOvr1P_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, -1, texture);
 }
 
-static void Ovr226_800a11e0_ProjectFullDynamicLastPair(struct LevVertex *vertices, const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
+static void DrawLevelOvr1P_ProjectFullDynamicLastPair(struct LevVertex *vertices, const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
 {
 	struct LevVertex *vertex7 = &vertices[block->index[7]];
 	struct LevVertex *vertex8 = &vertices[block->index[8]];
@@ -469,17 +468,16 @@ static void Ovr226_800a11e0_ProjectFullDynamicLastPair(struct LevVertex *vertice
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[8], depth8);
 }
 
-static void Ovr226_800a1128_ProjectFullDynamicHighGrid(struct LevVertex *vertices, const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
+static void DrawLevelOvr1P_ProjectFullDynamicHighGrid(struct LevVertex *vertices, const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
 {
-	Ovr226_800a0f78_ProjectVertexTripleFullDepth(vertices, block, projected, 4, 5, 6);
-	Ovr226_800a11e0_ProjectFullDynamicLastPair(vertices, block, projected);
+	DrawLevelOvr1P_ProjectVertexTripleFullDepth(vertices, block, projected, 4, 5, 6);
+	DrawLevelOvr1P_ProjectFullDynamicLastPair(vertices, block, projected);
 }
 
-static int Ovr226_800a1128_DispatchFullDynamicTransitionGrid(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                             struct LevVertex *vertices, struct DrawLevelOvr1PScratchVertex *projected, u32 nearMask,
-                                                             struct TextureLayout *texture)
+static int DrawLevelOvr1P_DispatchFullDynamicTransitionGrid(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block, struct LevVertex *vertices,
+                                                            struct DrawLevelOvr1PScratchVertex *projected, u32 nearMask, struct TextureLayout *texture)
 {
-	Ovr226_800a1128_ProjectFullDynamicHighGrid(vertices, block, projected);
+	DrawLevelOvr1P_ProjectFullDynamicHighGrid(vertices, block, projected);
 	DrawLevelOvr1P_AdjustFullDynamicMidVertices(projected, vertices, block);
 	DrawLevelOvr1P_AdjustFullDynamicMidUvs(projected);
 
@@ -487,25 +485,25 @@ static int Ovr226_800a1128_DispatchFullDynamicTransitionGrid(struct PushBuffer *
 	    pb, primMem, block, projected, DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_LIST), texture, 0);
 }
 
-static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block, struct LevVertex *vertices)
+static int DrawLevelOvr1P_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block, struct LevVertex *vertices)
 {
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
-	Ovr226_800a0f78_ProjectFullDynamicLowQuad(vertices, block, projected);
-	struct TextureLayout *texture = Ovr226_800a1058_PrepareFullDynamicLowUv(block, projected);
+	DrawLevelOvr1P_ProjectFullDynamicLowQuad(vertices, block, projected);
+	struct TextureLayout *texture = DrawLevelOvr1P_PrepareFullDynamicLowUv(block, projected);
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, sDrawLevelOvr1PFullDynamicLowIndices);
 	DrawLevelOvr1P_SetFullDynamicInheritedOtIndex(block, projected, maxDepth, -1);
-	u32 nearMask = Ovr226_800a10dc_SelectFullDynamicTopNearMask(projected);
+	u32 nearMask = DrawLevelOvr1P_SelectFullDynamicTopNearMask(projected);
 
 	if (nearMask == 0)
 	{
-		return Ovr226_800a1338_DispatchFullDynamicLowDirect(pb, primMem, block, projected, texture);
+		return DrawLevelOvr1P_DispatchFullDynamicLowDirect(pb, primMem, block, projected, texture);
 	}
 
-	return Ovr226_800a1128_DispatchFullDynamicTransitionGrid(pb, primMem, block, vertices, projected, nearMask, texture);
+	return DrawLevelOvr1P_DispatchFullDynamicTransitionGrid(pb, primMem, block, vertices, projected, nearMask, texture);
 }
 
-static void Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(const int *visFaceList, const struct QuadBlock *block)
+static void DrawLevelOvr1P_SeedFullDynamicVisibilityScratch(const int *visFaceList, const struct QuadBlock *block)
 {
 	u32 blockID = (u16)block->blockID;
 	const u32 *word = (const u32 *)((const u8 *)visFaceList + ((blockID >> 3) & 0x1fc));
@@ -515,7 +513,7 @@ static void Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(const int *visFaceL
 	DrawLevelOvr1P_Scratch()->visibilityWord = *word;
 }
 
-static int Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit(void)
+static int DrawLevelOvr1P_ConsumeFullDynamicVisibilityBit(void)
 {
 	s32 bitIndex = DrawLevelOvr1P_Scratch()->visibilityBitIndex;
 	u32 word = DrawLevelOvr1P_Scratch()->visibilityWord;
@@ -537,8 +535,8 @@ static int Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit(void)
 	return (s32)shifted < 0;
 }
 
-static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                  const int *visFaceList)
+static int DrawLevelOvr1P_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                                 const int *visFaceList)
 {
 	struct LevVertex *vertices = mesh->ptrVertexArray;
 
@@ -551,7 +549,7 @@ static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot
 		DrawLevelOvr1P_Scratch()->quadCount = quadCount;
 		if (quadCount > 0)
 		{
-			Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(visFaceList, block);
+			DrawLevelOvr1P_SeedFullDynamicVisibilityScratch(visFaceList, block);
 		}
 
 		while (quadCount > 0)
@@ -561,9 +559,9 @@ static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot
 				return 0;
 			}
 
-			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
+			if (DrawLevelOvr1P_ConsumeFullDynamicVisibilityBit())
 			{
-				if (!Ovr226_800a0f78_EmitFullDynamicQuadBlock(pb, primMem, block, vertices))
+				if (!DrawLevelOvr1P_EmitFullDynamicQuadBlock(pb, primMem, block, vertices))
 				{
 					return 0;
 				}
@@ -625,13 +623,13 @@ static int DrawLevelOvr1P_EmitSplitGroundListAQuadBlock(struct PushBuffer *pb, s
 		return 1;
 	}
 
-	struct TextureLayout *texture = Ovr226_800a1058_PrepareFullDynamicLowUv(block, projected);
+	struct TextureLayout *texture = DrawLevelOvr1P_PrepareFullDynamicLowUv(block, projected);
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, sDrawLevelOvr1PFullDynamicLowIndices);
 	DrawLevelOvr1P_SetFullDynamicInheritedOtIndex(block, projected, maxDepth, -1);
-	u32 nearMask = Ovr226_800a10dc_SelectFullDynamicTopNearMask(projected);
+	u32 nearMask = DrawLevelOvr1P_SelectFullDynamicTopNearMask(projected);
 	if (nearMask == 0)
 	{
-		return Ovr226_800a1338_DispatchFullDynamicLowDirect(pb, primMem, block, projected, texture);
+		return DrawLevelOvr1P_DispatchFullDynamicLowDirect(pb, primMem, block, projected, texture);
 	}
 
 	if (DrawLevelOvr1P_ProjectSplitGroundListATransitionGrid(vertices, block, projected))
@@ -656,7 +654,7 @@ static int DrawLevelOvr1P_DrawSplitGroundListABspList(struct VisMemBspListNode *
 		s32 quadCount = bsp->data.leaf.numQuads;
 
 		DrawLevelOvr1P_Scratch()->quadCount = quadCount;
-		Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(visFaceList, block);
+		DrawLevelOvr1P_SeedFullDynamicVisibilityScratch(visFaceList, block);
 
 		while (quadCount > 0)
 		{
@@ -665,7 +663,7 @@ static int DrawLevelOvr1P_DrawSplitGroundListABspList(struct VisMemBspListNode *
 				return 0;
 			}
 
-			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
+			if (DrawLevelOvr1P_ConsumeFullDynamicVisibilityBit())
 			{
 				if (!DrawLevelOvr1P_EmitSplitGroundListAQuadBlock(pb, primMem, mesh, block))
 				{
@@ -734,16 +732,16 @@ static int DrawLevelOvr1P_NonWaterRenderedSelectorNearGate(struct PushBuffer *pb
 	switch (role)
 	{
 	case DRAW_LEVEL_OVR1P_BUCKET_4X1_RENDERED:
-		return Ovr226_800a47f4_Ground4x1RenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
+		return DrawLevelOvr1P_Ground4x1RenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
 
 	case DRAW_LEVEL_OVR1P_BUCKET_4X2_RENDERED:
-		return Ovr226_800a6740_Ground4x2RenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
+		return DrawLevelOvr1P_Ground4x2RenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
 
 	case DRAW_LEVEL_OVR1P_BUCKET_DYNAMIC_RENDERED:
-		return Ovr226_800a8380_DynamicRenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
+		return DrawLevelOvr1P_DynamicRenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
 
 	default:
-		return Ovr226_800a9fa0_Quad4x4RenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
+		return DrawLevelOvr1P_Quad4x4RenderedSelectorNearGate(pb, primMem, projected, block, faceIndex);
 	}
 }
 
@@ -813,13 +811,13 @@ static int DrawLevelOvr1P_EmitBspListQuadBlock(struct PushBuffer *pb, struct Pri
 			ok = DrawLevelOvr1P_Emit4x1ListSelectedFace(pb, primMem, projected, block, faceIndex);
 			break;
 		case DRAW_LEVEL_OVR1P_BUCKET_4X2_LIST:
-			ok = Ovr226_800a58ec_Ground4x2SelectorNearGate(pb, primMem, projected, block, faceIndex);
+			ok = DrawLevelOvr1P_Ground4x2SelectorNearGate(pb, primMem, projected, block, faceIndex);
 			break;
 		case DRAW_LEVEL_OVR1P_BUCKET_DYNAMIC_LIST:
-			ok = Ovr226_800a7668_DynamicListSelectorNearGate(pb, primMem, projected, block, faceIndex);
+			ok = DrawLevelOvr1P_DynamicListSelectorNearGate(pb, primMem, projected, block, faceIndex);
 			break;
 		default:
-			ok = Ovr226_800a9288_WideDynamicSelectorNearGate(pb, primMem, projected, block, faceIndex);
+			ok = DrawLevelOvr1P_WideDynamicSelectorNearGate(pb, primMem, projected, block, faceIndex);
 			break;
 		}
 		if (!ok)
@@ -848,7 +846,7 @@ static int DrawLevelOvr1P_DrawBspListQuadBlocks(struct VisMemBspListNode *slot, 
 		s32 quadCount = bsp->data.leaf.numQuads;
 
 		DrawLevelOvr1P_Scratch()->quadCount = quadCount;
-		Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(visFaceList, block);
+		DrawLevelOvr1P_SeedFullDynamicVisibilityScratch(visFaceList, block);
 
 		while (quadCount > 0)
 		{
@@ -857,7 +855,7 @@ static int DrawLevelOvr1P_DrawBspListQuadBlocks(struct VisMemBspListNode *slot, 
 				return 0;
 			}
 
-			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
+			if (DrawLevelOvr1P_ConsumeFullDynamicVisibilityBit())
 			{
 				if (!DrawLevelOvr1P_EmitBspListQuadBlock(pb, primMem, mesh, block, role))
 				{

@@ -139,12 +139,12 @@ static int DrawLevelOvr2P_DispatchBucketHandler(u32 handlerAddress, void *bucket
 
 	if (bucket->role == DRAW_LEVEL_OVR1P_BUCKET_FULL_DYNAMIC_LIST)
 	{
-		return Ovr226_800a0ef4_DrawFullDynamicBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
+		return DrawLevelOvr1P_DrawFullDynamicBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
 	}
 
 	if (bucket->role == DRAW_LEVEL_OVR1P_BUCKET_WATER_LIST)
 	{
-		return Ovr226_800a1e30_DrawWaterBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
+		return DrawLevelOvr1P_DrawWaterBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
 	}
 
 	switch (bucket->role)
@@ -260,7 +260,7 @@ void DrawLevelOvr2P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 
 	DrawLevelOvr1P_SetPrimReserveBias(OVR227_PRIM_RESERVE_BIAS);
 	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(0);
-	Ovr226_800a0dc4_ClearProjectedScratch();
+	DrawLevelOvr1P_ClearProjectedScratch();
 	DrawLevelOvr2P_CopyScratchInitTable();
 	DrawLevelOvr2P_SeedSharedHelperThresholdScratch();
 

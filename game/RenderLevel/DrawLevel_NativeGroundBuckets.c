@@ -14,8 +14,8 @@ static int DrawLevelOvr1P_Ground4x1NearOrDirect(const struct DrawLevelGround4x1C
                                                 int faceIndex, const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset,
                                                 u32 *inheritedOtEntry);
 
-static int Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask,
-                                                             u32 *directMask)
+static int DrawLevelOvr1P_SelectAndStoreGround4x1DirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask,
+                                                            u32 *directMask)
 {
 	int primaryIndices[3] = {indices[0], indices[1], indices[2]};
 	int secondaryIndices[3] = {indices[3], indices[1], indices[2]};
@@ -42,8 +42,8 @@ static int Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(const struct DrawLe
 	return *directMask != 0;
 }
 
-static int Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 tableWord,
-                                                                     u32 *directMask)
+static int DrawLevelOvr1P_SelectAndStoreGround4x1SelectorDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 tableWord,
+                                                                    u32 *directMask)
 {
 	int primaryIndices[3] = {indices[0], indices[1], indices[2]};
 	int secondaryIndices[3] = {indices[3], indices[1], indices[2]};
@@ -64,8 +64,8 @@ static int Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(const struc
 	return *directMask != 0;
 }
 
-static int Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth,
-                                                           int faceIndex)
+static int DrawLevelOvr1P_ResolveGround4x1SelectorOtIndex(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth,
+                                                          int faceIndex)
 {
 	u32 slotWord = DrawLevelOvr1P_GetProjectedOtSlotWord(projected, faceIndex);
 	s8 drawOrder = DrawLevelOvr1P_ReadRetailQuadBlockByte(block, 0x18 + (slotWord >> 2));
@@ -76,16 +76,16 @@ static int Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(const struct QuadBloc
 	return otIndex < 0 ? 0 : otIndex;
 }
 
-static u32 *Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                            const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth, int faceIndex)
+static u32 *DrawLevelOvr1P_ResolveGround4x1RenderedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
+                                                           const struct DrawLevelOvr1PScratchVertex *projected, u32 maxDepth, int faceIndex)
 {
-	int otIndex = Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
+	int otIndex = DrawLevelOvr1P_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
 
 	return &pb->ptrOT[otIndex];
 }
 
-static struct TextureLayout *Ovr226_800a3e00_SelectGround4x1SelectorTexture(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                            u32 maxDepth)
+static struct TextureLayout *DrawLevelOvr1P_SelectGround4x1SelectorTexture(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                                           u32 maxDepth)
 {
 	struct TextureLayout *texture = DrawLevelOvr1P_ResolveProjectedMidTexture(block, projected);
 
@@ -341,12 +341,12 @@ static int DrawLevelOvr1P_Ground4x1Preflight(const struct DrawLevelGround4x1Conf
 			directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
 			DrawLevelOvr1P_Scratch()->directMask = directMask;
 		}
-		else if (!Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
+		else if (!DrawLevelOvr1P_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
 		{
 			return 1;
 		}
 	}
-	else if (!Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
+	else if (!DrawLevelOvr1P_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
 	{
 		return 1;
 	}
@@ -453,21 +453,21 @@ static int DrawLevelOvr1P_Ground4x1SelectorNearGate(const struct DrawLevelGround
 			directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
 			DrawLevelOvr1P_Scratch()->directMask = directMask;
 		}
-		else if (!Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
+		else if (!DrawLevelOvr1P_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
 		{
 			return 1;
 		}
 
 		DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 	}
-	else if (!Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
+	else if (!DrawLevelOvr1P_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
 	{
 		return 1;
 	}
 
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
-	u32 *inheritedOtEntry = Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
-	struct TextureLayout *texture = Ovr226_800a3e00_SelectGround4x1SelectorTexture(block, projected, maxDepth);
+	u32 *inheritedOtEntry = DrawLevelOvr1P_ResolveGround4x1RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
+	struct TextureLayout *texture = DrawLevelOvr1P_SelectGround4x1SelectorTexture(block, projected, maxDepth);
 	if (texture != NULL)
 	{
 		DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
@@ -496,14 +496,14 @@ static const struct DrawLevelGround4x1Config sDrawLevelGround4x1RenderedBucket =
     .isRendered = 1,
 };
 
-static int Ovr226_800a3c70_Ground4x1SelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                     struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_Ground4x1ListSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                        struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_Ground4x1SelectorNearGate(&sDrawLevelGround4x1ListBucket, pb, primMem, projected, block, faceIndex);
 }
 
-static int Ovr226_800a47f4_Ground4x1RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                             struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_Ground4x1RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                            struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_Ground4x1SelectorNearGate(&sDrawLevelGround4x1RenderedBucket, pb, primMem, projected, block, faceIndex);
 }

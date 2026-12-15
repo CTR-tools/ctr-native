@@ -42,8 +42,8 @@ static u32 DrawLevelOvr1P_SelectDirectMask(const struct QuadBlock *block, const 
 	return directMask & allowedMask;
 }
 
-static int Ovr226_800a18c0_FullDynamicRecursiveGate(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask,
-                                                    struct DrawLevelOvr1PFullDynamicRecursiveGate *gate)
+static int DrawLevelOvr1P_FullDynamicRecursiveGate(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask,
+                                                   struct DrawLevelOvr1PFullDynamicRecursiveGate *gate)
 {
 	u32 tableWord = DrawLevelOvr1P_Scratch()->selected4x1TableWord;
 

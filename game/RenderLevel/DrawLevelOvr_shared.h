@@ -14,7 +14,7 @@ struct MainRenderLevelGeometryScratch *DrawLevelOvr1P_RenderScratch(void);
 
 // Shared overlay scratch controls.
 void DrawLevelOvr1P_SetMosaicReloadSpanOverride(u32 reloadSpan);
-void Ovr226_800a0dc4_ClearProjectedScratch(void);
+void DrawLevelOvr1P_ClearProjectedScratch(void);
 u8 *DrawLevelOvr1P_GetClipRecordCursor(void);
 void DrawLevelOvr1P_SetClipRecordCursor(u8 *cursor);
 void DrawLevelOvr1P_SetClipRecordStart(u8 *start);
@@ -34,15 +34,15 @@ int DrawLevelOvr1P_DrawBspListQuadBlocks(struct VisMemBspListNode *slot, struct 
 int DrawLevelOvr1P_DrawRenderedQuadBlocks(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem, int role);
 
 // Canonical 226 helper bodies reused by 227/228/229.
-int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                           const int *visFaceList);
-int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                     const int *visFaceList);
+int DrawLevelOvr1P_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                          const int *visFaceList);
+int DrawLevelOvr1P_DrawWaterBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                    const int *visFaceList);
 void DrawLevelOvr1P_SetSplitGroundThresholdScratch(void);
 int DrawLevelOvr1P_DrawSplitGroundListABspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
                                                const int *visFaceList);
-int Ovr226_800a2904_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
-                                                            struct PrimMem *primMem, u32 defaultHandlerAddress);
+int DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
+                                                           struct PrimMem *primMem, u32 defaultHandlerAddress);
 
 struct DrawLevelOvrSplitConfig
 {

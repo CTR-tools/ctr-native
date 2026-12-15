@@ -173,7 +173,7 @@ CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrBucketSetupRecord) == 0x64);
 
 static void DrawLevelOvr1P_SetGridFaceSlot(const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex);
 static int DrawLevelOvr1P_IsDeepestSubdivisionFrame(const struct DrawLevelOvr1PScratchVertex *projected);
-static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb);
+static void DrawLevelOvr1P_SetEntryGteAndCameraScratch(struct PushBuffer *pb);
 
 static struct DrawLevelOvr1PStableScratch *DrawLevelOvr1P_Scratch(void)
 {
@@ -216,7 +216,7 @@ static void DrawLevelOvr1P_CopyScratchWords(const u32 *source, const struct Draw
 	}
 }
 
-static void Ovr226_800ab3dc_CopyClipRecordJumpTable(void)
+static void DrawLevelOvr1P_CopyClipRecordJumpTable(void)
 {
 	u32 *clipRecordJumpTable = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_GT3_CLIP_RECORD_JUMP_TABLE_OFFSET);
 
@@ -226,7 +226,7 @@ static void Ovr226_800ab3dc_CopyClipRecordJumpTable(void)
 	}
 }
 
-static int Ovr226_800ab3d4_EmptyGT4ClipRecordLabel(void)
+static int DrawLevelOvr1P_EmptyGT4ClipRecordLabel(void)
 {
 	return 1;
 }
@@ -246,7 +246,7 @@ static const struct DrawLevelOvrBucketSetupRecord *DrawLevelOvr1P_FindBucketSetu
 	return NULL;
 }
 
-static void Ovr226_800a0ddc_CopyScratchInitTable(void)
+static void DrawLevelOvr1P_CopyScratchInitTable(void)
 {
 	u32 *scratch = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_SCRATCH_INIT_TABLE_OFFSET);
 
@@ -256,7 +256,7 @@ static void Ovr226_800a0ddc_CopyScratchInitTable(void)
 	}
 }
 
-static void Ovr226_800a0e44_ApplyBucketSetup(u32 setupAddress)
+static void DrawLevelOvr1P_ApplyBucketSetup(u32 setupAddress)
 {
 	const struct DrawLevelOvrBucketSetupRecord *setup = DrawLevelOvr1P_FindBucketSetupRecord(setupAddress);
 
@@ -939,8 +939,8 @@ static void DrawLevelOvr1P_SetProjectedDepth(struct DrawLevelOvr1PScratchVertex 
 
 static void DrawLevelOvr1P_StoreProjectedDepthWord(struct DrawLevelOvr1PScratchVertex *projected, u32 depth);
 
-static void Ovr226_800a0f78_ProjectVertexTripleFullDepth(struct LevVertex *vertices, const struct QuadBlock *block,
-                                                         struct DrawLevelOvr1PScratchVertex *projected, int index0, int index1, int index2)
+static void DrawLevelOvr1P_ProjectVertexTripleFullDepth(struct LevVertex *vertices, const struct QuadBlock *block,
+                                                        struct DrawLevelOvr1PScratchVertex *projected, int index0, int index1, int index2)
 {
 	struct LevVertex *vertex0 = &vertices[block->index[index0]];
 	struct LevVertex *vertex1 = &vertices[block->index[index1]];

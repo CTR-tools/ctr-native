@@ -149,12 +149,12 @@ static int DrawLevelOvr1P_GridBucketPreflight(const struct DrawLevelGridBucketCo
 			directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
 			DrawLevelOvr1P_Scratch()->directMask = directMask;
 		}
-		else if (!Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
+		else if (!DrawLevelOvr1P_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
 		{
 			return 1;
 		}
 	}
-	else if (!Ovr226_800a3b90_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
+	else if (!DrawLevelOvr1P_SelectAndStoreGround4x1DirectMask(projected, indices, allowedMask, &directMask))
 	{
 		return 1;
 	}
@@ -249,10 +249,10 @@ static int DrawLevelOvr1P_GridBucketNearOrDirect(const struct DrawLevelGridBucke
 	switch (cfg->subdivisionMode)
 	{
 	case DRAW_LEVEL_SUBDIV_GROUND_4X2_LIST:
-		Ovr226_800a56f4_BuildGround4x2ListSubdivisionFrame(sub, projected, indices);
+		DrawLevelOvr1P_BuildGround4x2ListSubdivisionFrame(sub, projected, indices);
 		break;
 	case DRAW_LEVEL_SUBDIV_GROUND_4X2_RENDERED:
-		Ovr226_800a6510_BuildGround4x2RenderedSubdivisionFrame(sub, projected, indices);
+		DrawLevelOvr1P_BuildGround4x2RenderedSubdivisionFrame(sub, projected, indices);
 		break;
 	case DRAW_LEVEL_SUBDIV_DYNAMIC:
 		DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, cfg->isRendered);
@@ -290,27 +290,27 @@ static int DrawLevelOvr1P_GridBucketSelectorNearGate(const struct DrawLevelGridB
 			directMask = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
 			DrawLevelOvr1P_Scratch()->directMask = directMask;
 		}
-		else if (!Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
+		else if (!DrawLevelOvr1P_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
 		{
 			return 1;
 		}
 
 		DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 		u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
-		inheritedOtEntry = Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
-		texture = Ovr226_800a3e00_SelectGround4x1SelectorTexture(block, projected, maxDepth);
+		inheritedOtEntry = DrawLevelOvr1P_ResolveGround4x1RenderedOtEntry(pb, block, projected, maxDepth, faceIndex);
+		texture = DrawLevelOvr1P_SelectGround4x1SelectorTexture(block, projected, maxDepth);
 	}
 	else
 	{
-		if (!Ovr226_800a3c70_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
+		if (!DrawLevelOvr1P_SelectAndStoreGround4x1SelectorDirectMask(projected, indices, tableWord, &directMask))
 		{
 			return 1;
 		}
 
 		u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, indices);
-		int inheritedOtIndex = Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
+		int inheritedOtIndex = DrawLevelOvr1P_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
 		inheritedOtEntry = (inheritedOtIndex < 0) ? NULL : &pb->ptrOT[inheritedOtIndex];
-		texture = Ovr226_800a3e00_SelectGround4x1SelectorTexture(block, projected, maxDepth);
+		texture = DrawLevelOvr1P_SelectGround4x1SelectorTexture(block, projected, maxDepth);
 	}
 
 	if (texture != NULL)
@@ -375,38 +375,38 @@ static const struct DrawLevelGridBucketConfig sDrawLevelQuad4x4RenderedBucket = 
     .useDeepestCompact = 0,
 };
 
-static int Ovr226_800a58ec_Ground4x2SelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                     struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_Ground4x2SelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                    struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_GridBucketSelectorNearGate(&sDrawLevelGround4x2ListBucket, pb, primMem, projected, block, faceIndex);
 }
 
-static int Ovr226_800a7668_DynamicListSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                       struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_DynamicListSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                      struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_GridBucketSelectorNearGate(&sDrawLevelDynamicListBucket, pb, primMem, projected, block, faceIndex);
 }
 
-static int Ovr226_800a9288_WideDynamicSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                       struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_WideDynamicSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                      struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_GridBucketSelectorNearGate(&sDrawLevelWideDynamicBucket, pb, primMem, projected, block, faceIndex);
 }
 
-static int Ovr226_800a6740_Ground4x2RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                             struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_Ground4x2RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                            struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_GridBucketSelectorNearGate(&sDrawLevelGround4x2RenderedBucket, pb, primMem, projected, block, faceIndex);
 }
 
-static int Ovr226_800a8380_DynamicRenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                           struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_DynamicRenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                          struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_GridBucketSelectorNearGate(&sDrawLevelDynamicRenderedBucket, pb, primMem, projected, block, faceIndex);
 }
 
-static int Ovr226_800a9fa0_Quad4x4RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                           struct QuadBlock *block, int faceIndex)
+static int DrawLevelOvr1P_Quad4x4RenderedSelectorNearGate(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                          struct QuadBlock *block, int faceIndex)
 {
 	return DrawLevelOvr1P_GridBucketSelectorNearGate(&sDrawLevelQuad4x4RenderedBucket, pb, primMem, projected, block, faceIndex);
 }

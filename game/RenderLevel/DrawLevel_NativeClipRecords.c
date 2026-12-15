@@ -73,8 +73,8 @@ static u32 DrawLevelOvr1P_GetRenderedClipRecordHeader(const struct QuadBlock *bl
 	return header;
 }
 
-static int Ovr226_800a34d4_WriteWaterRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                    const int *indices, int count, u32 *otEntry)
+static int DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                                   const int *indices, int count, u32 *otEntry)
 {
 	struct DrawLevelOvr1PClipRecord *record;
 	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
@@ -252,11 +252,11 @@ static void DrawLevelOvr1P_ProjectClipRecordEmitVertex(struct DrawLevelOvr1PScra
 	CTR_GteStoreSXY(&dst->posScreen[0]);
 }
 
-static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
-                                             const int *indices, const struct DrawLevelOvr1PClipRecord *record);
+static int DrawLevelOvr1P_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
+                                            const int *indices, const struct DrawLevelOvr1PClipRecord *record);
 
-static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
-                                             const int *indices, const struct DrawLevelOvr1PClipRecord *record)
+static int DrawLevelOvr1P_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
+                                            const int *indices, const struct DrawLevelOvr1PClipRecord *record)
 {
 	struct DrawLevelOvr1PScratchVertex emit[4];
 	int emitIndices[4] = {0, 1, 2, 3};
@@ -270,7 +270,7 @@ static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimM
 	// with vertices 1/3/2 when the first triangle fails its NCLIP fold.
 	if (!DrawLevelOvr1P_ShouldEmitClipRecordNclip(nclip, record))
 	{
-		return Ovr226_800aac00_EmitClipRecordGT3(pb, primMem, otEntry, projected, fallbackIndices, record);
+		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, projected, fallbackIndices, record);
 	}
 
 	DrawLevelOvr1P_ProjectClipRecordEmitVertex(&emit[3], &projected[indices[3]]);
@@ -294,8 +294,8 @@ static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimM
 	return 1;
 }
 
-static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
-                                             const int *indices, const struct DrawLevelOvr1PClipRecord *record)
+static int DrawLevelOvr1P_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
+                                            const int *indices, const struct DrawLevelOvr1PClipRecord *record)
 {
 	struct DrawLevelOvr1PScratchVertex emit[3];
 	int emitIndices[3] = {0, 1, 2};
@@ -334,7 +334,7 @@ static void DrawLevelOvr1P_StoreCurrentIrVector(s16 *out)
 	out[2] = (s16)MFC2_S(11);
 }
 
-static void Ovr226_800aaad0_PrepareClipRecordDepthScratch(struct DrawLevelOvr1PScratchVertex *projected, s32 threshold)
+static void DrawLevelOvr1P_PrepareClipRecordDepthScratch(struct DrawLevelOvr1PScratchVertex *projected, s32 threshold)
 {
 	// NOTE(aalhendi): Retail 0x800aaad0..0x800aab00 doubles the transformed
 	// IR vector with MIPS `sll 1` wrap semantics and stores sourceZ-threshold.
@@ -344,7 +344,7 @@ static void Ovr226_800aaad0_PrepareClipRecordDepthScratch(struct DrawLevelOvr1PS
 	DrawLevelOvr1P_SetClipRecordSourceDelta(projected, (s16)((s32)projected->pos[2] - threshold));
 }
 
-static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScratchVertex *projected, const struct DrawLevelOvr1PClipRecordVertex *src)
+static void DrawLevelOvr1P_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScratchVertex *projected, const struct DrawLevelOvr1PClipRecordVertex *src)
 {
 	s16 ir[3];
 
@@ -369,7 +369,7 @@ static void DrawLevelOvr1P_PrepareClipRecordDepthScratchRange(struct DrawLevelOv
 
 	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
 	{
-		Ovr226_800aaad0_PrepareClipRecordDepthScratch(&projected[vertexIndex], threshold);
+		DrawLevelOvr1P_PrepareClipRecordDepthScratch(&projected[vertexIndex], threshold);
 	}
 }
 
@@ -397,8 +397,8 @@ static void DrawLevelOvr1P_ClearClipRecordProjectedNearBytes(struct DrawLevelOvr
 	}
 }
 
-static void Ovr226_800aab00_InterpolateClipRecordVertex(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *inside,
-                                                        const struct DrawLevelOvr1PScratchVertex *outside)
+static void DrawLevelOvr1P_InterpolateClipRecordVertex(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *inside,
+                                                       const struct DrawLevelOvr1PScratchVertex *outside)
 {
 	const u8 *insideUv = (const u8 *)&inside->flags;
 	const u8 *outsideUv = (const u8 *)&outside->flags;
@@ -428,8 +428,8 @@ static u32 DrawLevelOvr1P_GetClipRecordJumpAddress(int count, u32 nearMask)
 	return *CTR_SCRATCHPAD_PTR(u32, tableOffset + (int)nearMask);
 }
 
-static int Ovr226_800aa96c_DispatchGT3ClipRecordLabel(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, struct DrawLevelOvr1PScratchVertex *work,
-                                                      const struct DrawLevelOvr1PClipRecord *record, u32 handlerAddress)
+static int DrawLevelOvr1P_DispatchGT3ClipRecordLabel(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, struct DrawLevelOvr1PScratchVertex *work,
+                                                     const struct DrawLevelOvr1PClipRecord *record, u32 handlerAddress)
 {
 	int indices[4];
 
@@ -441,53 +441,53 @@ static int Ovr226_800aa96c_DispatchGT3ClipRecordLabel(struct PushBuffer *pb, str
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_NONE:
 	{
 		int tri[3] = {0, 1, 2};
-		return Ovr226_800aac00_EmitClipRecordGT3(pb, primMem, otEntry, work, tri, record);
+		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, tri, record);
 	}
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V0:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
 		indices[0] = 1;
 		indices[1] = 2;
 		indices[2] = 4;
 		indices[3] = 5;
-		return Ovr226_800aad44_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V1:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[2], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[2], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
 		indices[0] = 2;
 		indices[1] = 0;
 		indices[2] = 4;
 		indices[3] = 5;
-		return Ovr226_800aad44_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V0_V1:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[2], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[2], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
 		indices[0] = 2;
 		indices[1] = 5;
 		indices[2] = 4;
-		return Ovr226_800aac00_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V2:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
 		indices[0] = 0;
 		indices[1] = 1;
 		indices[2] = 4;
 		indices[3] = 5;
-		return Ovr226_800aad44_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V0_V2:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
 		indices[0] = 1;
 		indices[1] = 5;
 		indices[2] = 4;
-		return Ovr226_800aac00_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V1_V2:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
 		indices[0] = 0;
 		indices[1] = 5;
 		indices[2] = 4;
-		return Ovr226_800aac00_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_ALL:
 		return 1;
 	default:
@@ -513,7 +513,7 @@ static int DrawLevelOvr1P_EmitClipRecordGT3Table(struct PushBuffer *pb, struct P
 	DrawLevelOvr1P_ClearClipRecordProjectedNearBytes(work, 3);
 	u32 handlerAddress = DrawLevelOvr1P_GetClipRecordJumpAddress(3, nearMask);
 
-	return Ovr226_800aa96c_DispatchGT3ClipRecordLabel(pb, primMem, otEntry, work, record, handlerAddress);
+	return DrawLevelOvr1P_DispatchGT3ClipRecordLabel(pb, primMem, otEntry, work, record, handlerAddress);
 }
 
 static int DrawLevelOvr1P_EmitClipRecordTableTri(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *work,
@@ -521,7 +521,7 @@ static int DrawLevelOvr1P_EmitClipRecordTableTri(struct PushBuffer *pb, struct P
 {
 	int indices[3] = {a, b, c};
 
-	return Ovr226_800aac00_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+	return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
 }
 
 static int DrawLevelOvr1P_EmitClipRecordTableQuad(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *work,
@@ -529,11 +529,11 @@ static int DrawLevelOvr1P_EmitClipRecordTableQuad(struct PushBuffer *pb, struct 
 {
 	int indices[4] = {a, b, c, d};
 
-	return Ovr226_800aad44_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+	return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
 }
 
-static int Ovr226_800aaf70_DispatchGT4ClipRecordLabel(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, struct DrawLevelOvr1PScratchVertex *work,
-                                                      const struct DrawLevelOvr1PClipRecord *record, u32 handlerAddress)
+static int DrawLevelOvr1P_DispatchGT4ClipRecordLabel(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, struct DrawLevelOvr1PScratchVertex *work,
+                                                     const struct DrawLevelOvr1PClipRecord *record, u32 handlerAddress)
 {
 	// NOTE(aalhendi): Retail 0x800aaf70..0x800ab3d4 jump labels branch back to
 	// 0x800aa848 after advancing the clipped-record cursor by 0x3c.
@@ -543,115 +543,115 @@ static int Ovr226_800aaf70_DispatchGT4ClipRecordLabel(struct PushBuffer *pb, str
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_NONE:
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 0, 1, 2, 3);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V0:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 3, 2, 1))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 1, 2, 4, 5);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V1:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[3], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[0], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[3], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[0], &work[1]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 3, 2, 4, 5))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 2, 0, 5, 6);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V0_V1:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[3], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[2], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[3], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[2], &work[0]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 3, 2, 4, 5))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 2, 6, 5);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V2:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[3], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[3], &work[2]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 0, 1, 4, 5))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 1, 3, 5, 6);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V0_V2:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[3], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[3], &work[2]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 1, 5, 4))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 1, 3, 5, 6);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V1_V2:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 0, 5, 4))
 		{
 			return 0;
 		}
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[3], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[3], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[3], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[3], &work[1]);
 		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 3, 5, 4);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V0_V1_V2:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[3], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[3], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[3], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[3], &work[2]);
 		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 3, 5, 4);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V3:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[2], &work[3]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[1], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[2], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[3]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 0, 1, 2))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 2, 1, 4, 5);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V0_V3:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 1, 2, 4, 5))
 		{
 			return 0;
 		}
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[1], &work[3]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[3]);
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 1, 2, 4, 5);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V1_V3:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[2], &work[3]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[0], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[2], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[0], &work[1]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 2, 5, 4))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 2, 0, 5, 6);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V0_V1_V3:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[2], &work[3]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[2], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[2], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[2], &work[0]);
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 4, 2, 5, 6);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V2_V3:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[1], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[1], &work[3]);
 		if (!DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 0, 1, 4, 5))
 		{
 			return 0;
 		}
 		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 1, 6, 5);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V0_V2_V3:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[6], &work[1], &work[3]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[6], &work[1], &work[3]);
 		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 4, 1, 5, 6);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_V1_V2_V3:
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
-		Ovr226_800aab00_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
+		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
 		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 0, 5, 4);
 	case OVR226_RETAIL_LABEL_GT4_CLIP_NEAR_ALL:
-		return Ovr226_800ab3d4_EmptyGT4ClipRecordLabel();
+		return DrawLevelOvr1P_EmptyGT4ClipRecordLabel();
 	default:
 		return 1;
 	}
@@ -676,15 +676,15 @@ static int DrawLevelOvr1P_EmitClipRecordGT4Table(struct PushBuffer *pb, struct P
 	DrawLevelOvr1P_ClearClipRecordProjectedNearBytes(work, 4);
 	u32 handlerAddress = DrawLevelOvr1P_GetClipRecordJumpAddress(4, nearMask);
 
-	return Ovr226_800aaf70_DispatchGT4ClipRecordLabel(pb, primMem, otEntry, work, record, handlerAddress);
+	return DrawLevelOvr1P_DispatchGT4ClipRecordLabel(pb, primMem, otEntry, work, record, handlerAddress);
 }
 
-static int Ovr226_800aaed4_ProjectFourthClipRecordAndDispatchGT4(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
-                                                                 const struct DrawLevelOvr1PClipRecord *record)
+static int DrawLevelOvr1P_ProjectFourthClipRecordAndDispatchGT4(struct PushBuffer *pb, struct PrimMem *primMem, struct DrawLevelOvr1PScratchVertex *projected,
+                                                                const struct DrawLevelOvr1PClipRecord *record)
 {
 	u32 *otEntry = (u32 *)(u32)record->otEntry;
 
-	Ovr226_800aa858_ProjectClipRecordRawVertex(&projected[3], &record->vertex[3]);
+	DrawLevelOvr1P_ProjectClipRecordRawVertex(&projected[3], &record->vertex[3]);
 	DrawLevelOvr1P_PrepareClipRecordDepthScratchRange(projected, 4);
 
 	// NOTE(aalhendi): Retail 0x800aaf28..0x800aaf6c dispatches through scratch
@@ -695,8 +695,7 @@ static int Ovr226_800aaed4_ProjectFourthClipRecordAndDispatchGT4(struct PushBuff
 
 static int DrawLevelOvr1P_HasClipRecordConsumerPrimReserve(const struct PrimMem *primMem);
 
-static int Ovr226_800aa848_ProjectFirstThreeClipRecordsAndDispatch(struct PushBuffer *pb, struct PrimMem *primMem,
-                                                                   const struct DrawLevelOvr1PClipRecord *record)
+static int DrawLevelOvr1P_ProjectFirstThreeClipRecordsAndDispatch(struct PushBuffer *pb, struct PrimMem *primMem, const struct DrawLevelOvr1PClipRecord *record)
 {
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetClipRecordWorkspace();
 	u32 header = record->header;
@@ -712,7 +711,7 @@ static int Ovr226_800aa848_ProjectFirstThreeClipRecordsAndDispatch(struct PushBu
 
 	for (s32 vertexIndex = 0; vertexIndex < 3; vertexIndex++)
 	{
-		Ovr226_800aa858_ProjectClipRecordRawVertex(&projected[vertexIndex], &record->vertex[vertexIndex]);
+		DrawLevelOvr1P_ProjectClipRecordRawVertex(&projected[vertexIndex], &record->vertex[vertexIndex]);
 	}
 
 	// NOTE(aalhendi): Retail delay-slot stores the clipped-record header at
@@ -721,7 +720,7 @@ static int Ovr226_800aa848_ProjectFirstThreeClipRecordsAndDispatch(struct PushBu
 
 	if ((header & 1) != 0)
 	{
-		return Ovr226_800aaed4_ProjectFourthClipRecordAndDispatchGT4(pb, primMem, projected, record);
+		return DrawLevelOvr1P_ProjectFourthClipRecordAndDispatchGT4(pb, primMem, projected, record);
 	}
 
 	DrawLevelOvr1P_PrepareClipRecordDepthScratchRange(projected, 3);
@@ -730,7 +729,7 @@ static int Ovr226_800aa848_ProjectFirstThreeClipRecordsAndDispatch(struct PushBu
 	return DrawLevelOvr1P_EmitClipRecordGT3Table(pb, primMem, (u32 *)(u32)record->otEntry, projected, record);
 }
 
-static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cursor, const u8 *end)
+static int DrawLevelOvr1P_TerminalPreamble(struct PushBuffer *pb, const u8 *cursor, const u8 *end)
 {
 	s16 threshold = (s16)(((u32)pb->distanceToScreen_PREV >> 1) + 1);
 
@@ -817,7 +816,7 @@ static int DrawLevelOvr1P_ConsumeClipRecords(struct PushBuffer *pb, struct PrimM
 		return 1;
 	}
 
-	if (!Ovr226_800aa790_TerminalPreamble(pb, cursor, end))
+	if (!DrawLevelOvr1P_TerminalPreamble(pb, cursor, end))
 	{
 		return 1;
 	}
@@ -833,7 +832,7 @@ static int DrawLevelOvr1P_ConsumeClipRecords(struct PushBuffer *pb, struct PrimM
 			break;
 		}
 
-		if (!Ovr226_800aa848_ProjectFirstThreeClipRecordsAndDispatch(pb, primMem, record))
+		if (!DrawLevelOvr1P_ProjectFirstThreeClipRecordsAndDispatch(pb, primMem, record))
 		{
 			return 0;
 		}

@@ -8,7 +8,7 @@ static void DrawLevelOvr1P_ClearRenderedListForRole(struct DrawLevelOvr1PRenderL
 	}
 }
 
-static u32 Ovr226_800a262c_SelectWaterDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask)
+static u32 DrawLevelOvr1P_SelectWaterDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask)
 {
 	u32 directMask = 0;
 
@@ -29,27 +29,27 @@ static u32 Ovr226_800a262c_SelectWaterDirectMask(const struct DrawLevelOvr1PScra
 	return directMask & allowedMask;
 }
 
-static u32 Ovr226_800a262c_SelectAndStoreWaterDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask)
+static u32 DrawLevelOvr1P_SelectAndStoreWaterDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask)
 {
-	u32 directMask = Ovr226_800a262c_SelectWaterDirectMask(projected, indices, allowedMask);
+	u32 directMask = DrawLevelOvr1P_SelectWaterDirectMask(projected, indices, allowedMask);
 
 	DrawLevelOvr1P_Scratch()->directMask = directMask;
 	return directMask;
 }
 
-static int Ovr226_800a25d0_WaterListFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                             const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
-                                             u32 *inheritedOtEntry);
-static int Ovr226_800a30f0_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
-                                                 u32 allowedMask, u32 *inheritedOtEntry);
+static int DrawLevelOvr1P_WaterListFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
+                                            u32 *inheritedOtEntry);
+static int DrawLevelOvr1P_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                u32 allowedMask, u32 *inheritedOtEntry);
 
 static int DrawLevelOvr1P_WaterFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
                                         u32 *inheritedOtEntry, int isRendered)
 {
-	return isRendered ? Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry)
-	                  : Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry);
+	return isRendered ? DrawLevelOvr1P_WaterRenderedFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry)
+	                  : DrawLevelOvr1P_WaterListFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry);
 }
 
 static int DrawLevelOvr1P_DispatchWaterWrapperSlot(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
@@ -83,7 +83,7 @@ static int DrawLevelOvr1P_DispatchWaterWrapperSlot(struct PushBuffer *pb, struct
 	return 1;
 }
 
-static const int *Ovr226_800a22a4_GetWaterListLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
+static const int *DrawLevelOvr1P_GetWaterListLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
 {
 	// NOTE(aalhendi): Retail water-list leaf wrappers 0x800a22a4..0x800a2330
 	// are contiguous 0x14-byte labels selecting Face[0..3], then Extra[0..3].
@@ -107,16 +107,16 @@ static const int *Ovr226_800a22a4_GetWaterListLeafWrapperIndices(DrawLevelOvrRet
 	return sDrawLevelOvr1PGridExtraFaceIndices[index - 4];
 }
 
-static int Ovr226_800a22a4_DispatchWaterListHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                           const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth,
-                                                           DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_DispatchWaterListHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                          const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth,
+                                                          DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
 {
 	int slot = handlerSlot;
-	const int *leafIndices = Ovr226_800a22a4_GetWaterListLeafWrapperIndices(handlerLabel);
+	const int *leafIndices = DrawLevelOvr1P_GetWaterListLeafWrapperIndices(handlerLabel);
 
 	if (leafIndices != NULL)
 	{
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, leafIndices, faceIndex, depth, allowedMask, inheritedOtEntry);
+		return DrawLevelOvr1P_WaterListFaceGate(pb, primMem, block, projected, leafIndices, faceIndex, depth, allowedMask, inheritedOtEntry);
 	}
 
 	switch (handlerLabel)
@@ -173,9 +173,9 @@ static int Ovr226_800a22a4_DispatchWaterListHelperWrappers(struct PushBuffer *pb
 	return DrawLevelOvr1P_DispatchWaterWrapperSlot(pb, primMem, block, projected, faceIndex, depth, slot, inheritedOtEntry, 0);
 }
 
-static int Ovr226_800a27dc_EmitWaterListGT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                               const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int secondary,
-                                               u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_EmitWaterListGT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int secondary,
+                                              u32 *inheritedOtEntry)
 {
 	int triIndices[3];
 
@@ -216,8 +216,8 @@ static int Ovr226_800a27dc_EmitWaterListGT3Raw(struct PushBuffer *pb, struct Pri
 	return 1;
 }
 
-static int Ovr226_800a2850_EmitWaterListGT4Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                               const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_EmitWaterListGT4Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, u32 *inheritedOtEntry)
 {
 	(void)pb;
 	(void)block;
@@ -241,9 +241,8 @@ static int Ovr226_800a2850_EmitWaterListGT4Raw(struct PushBuffer *pb, struct Pri
 	return 1;
 }
 
-static int Ovr226_800a27b8_EmitWaterListDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                   const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                   u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_EmitWaterListDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                                  const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, u32 *inheritedOtEntry)
 {
 	u32 directMask = DrawLevelOvr1P_Scratch()->directMask;
 	DrawLevelOvrRetailLabel handlerLabel = DrawLevelOvr1P_GetDirectHandlerAddress(directMask);
@@ -258,29 +257,29 @@ static int Ovr226_800a27b8_EmitWaterListDirectTail(struct PushBuffer *pb, struct
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_PRIMARY_229:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_229:
-		return Ovr226_800a27dc_EmitWaterListGT3Raw(pb, primMem, block, projected, indices, faceIndex, 0, inheritedOtEntry);
+		return DrawLevelOvr1P_EmitWaterListGT3Raw(pb, primMem, block, projected, indices, faceIndex, 0, inheritedOtEntry);
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_227:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_229:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_229:
-		return Ovr226_800a27dc_EmitWaterListGT3Raw(pb, primMem, block, projected, indices, faceIndex, 1, inheritedOtEntry);
+		return DrawLevelOvr1P_EmitWaterListGT3Raw(pb, primMem, block, projected, indices, faceIndex, 1, inheritedOtEntry);
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_227:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_229:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_229:
-		return Ovr226_800a2850_EmitWaterListGT4Raw(pb, primMem, block, projected, indices, faceIndex, inheritedOtEntry);
+		return DrawLevelOvr1P_EmitWaterListGT4Raw(pb, primMem, block, projected, indices, faceIndex, inheritedOtEntry);
 	default:
 		return 1;
 	}
 }
 
-static int Ovr226_800a2660_WaterListNearDispatch(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
-                                                 DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_WaterListNearDispatch(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
 {
 	if (DrawLevelOvr1P_IsDeepestSubdivisionFrame(projected))
 	{
@@ -288,7 +287,7 @@ static int Ovr226_800a2660_WaterListNearDispatch(struct PushBuffer *pb, struct P
 		// and 0x800a2668 jumps directly to the direct table at 0x800a27b8
 		// when the recursion frame reaches scratch 0x324.
 		DrawLevelOvr1P_Scratch()->directMask = allowedMask;
-		return Ovr226_800a27b8_EmitWaterListDirectTail(pb, primMem, block, projected, indices, faceIndex, inheritedOtEntry);
+		return DrawLevelOvr1P_EmitWaterListDirectTail(pb, primMem, block, projected, indices, faceIndex, inheritedOtEntry);
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
@@ -296,13 +295,13 @@ static int Ovr226_800a2660_WaterListNearDispatch(struct PushBuffer *pb, struct P
 	// builds five 0x800a24e8 midpoint pairs, then jumps through scratch 0x148.
 	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 0);
 
-	return Ovr226_800a22a4_DispatchWaterListHelperWrappers(pb, primMem, block, sub, faceIndex, depth + 1, handlerLabel, handlerSlot, allowedMask,
-	                                                       inheritedOtEntry);
+	return DrawLevelOvr1P_DispatchWaterListHelperWrappers(pb, primMem, block, sub, faceIndex, depth + 1, handlerLabel, handlerSlot, allowedMask,
+	                                                      inheritedOtEntry);
 }
 
-static int Ovr226_800a25d0_WaterListFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                             const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
-                                             u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_WaterListFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
+                                            u32 *inheritedOtEntry)
 {
 	// NOTE(aalhendi): Retail 0x800a25d0..0x800a27b8 owns the shared water-list
 	// face gate: packed rectangle reject, color-derived direct mask, top-frame
@@ -312,27 +311,27 @@ static int Ovr226_800a25d0_WaterListFaceGate(struct PushBuffer *pb, struct PrimM
 		return 1;
 	}
 
-	u32 directMask = Ovr226_800a262c_SelectAndStoreWaterDirectMask(projected, indices, allowedMask);
+	u32 directMask = DrawLevelOvr1P_SelectAndStoreWaterDirectMask(projected, indices, allowedMask);
 	if (directMask == 0)
 	{
 		return 1;
 	}
 
-	u32 *faceOtEntry = Ovr226_800a2690_ResolveWaterListInheritedOtEntry(pb, block, projected, indices, faceIndex, inheritedOtEntry);
+	u32 *faceOtEntry = DrawLevelOvr1P_ResolveWaterListInheritedOtEntry(pb, block, projected, indices, faceIndex, inheritedOtEntry);
 	u32 nearMask = DrawLevelOvr1P_GetProjectedWaterNearMask(projected, indices);
 	if (nearMask != 0)
 	{
 		DrawLevelOvrRetailLabel handlerLabel = DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_LIST);
 		int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);
 
-		return Ovr226_800a2660_WaterListNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, handlerLabel, handlerSlot, directMask,
-		                                             faceOtEntry);
+		return DrawLevelOvr1P_WaterListNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, handlerLabel, handlerSlot, directMask,
+		                                            faceOtEntry);
 	}
 
-	return Ovr226_800a27b8_EmitWaterListDirectTail(pb, primMem, block, projected, indices, faceIndex, faceOtEntry);
+	return DrawLevelOvr1P_EmitWaterListDirectTail(pb, primMem, block, projected, indices, faceIndex, faceOtEntry);
 }
 
-static void Ovr226_800a1e30_SeedWaterListState(void)
+static void DrawLevelOvr1P_SeedWaterListState(void)
 {
 	const struct TextureLayout *waterEnvMap = (const struct TextureLayout *)(u32)DrawLevelOvr1P_Scratch()->waterEnvMapPtr32;
 
@@ -349,7 +348,7 @@ static void Ovr226_800a1e30_SeedWaterListState(void)
 	DrawLevelOvr1P_Scratch()->uv.uv1.packed = CTR_ReadU32LE((const u8 *)waterEnvMap + 4);
 }
 
-static int Ovr226_800a1ee0_EmitWaterListQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block)
+static int DrawLevelOvr1P_EmitWaterListQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block)
 {
 	struct LevVertex *vertices = mesh->ptrVertexArray;
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
@@ -360,16 +359,16 @@ static int Ovr226_800a1ee0_EmitWaterListQuadBlock(struct PushBuffer *pb, struct 
 		return 1;
 	}
 
-	Ovr226_800a211c_ApplyWaterListColorFades(projected);
+	DrawLevelOvr1P_ApplyWaterListColorFades(projected);
 
-	return Ovr226_800a22a4_DispatchWaterListHelperWrappers(pb, primMem, block, projected, 0, 0, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT5, 5,
-	                                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, NULL);
+	return DrawLevelOvr1P_DispatchWaterListHelperWrappers(pb, primMem, block, projected, 0, 0, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT5, 5,
+	                                                      DRAW_LEVEL_OVR1P_DIRECT_QUAD, NULL);
 }
 
-static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                            const int *visFaceList)
+static int DrawLevelOvr1P_DrawWaterBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                           const int *visFaceList)
 {
-	Ovr226_800a1e30_SeedWaterListState();
+	DrawLevelOvr1P_SeedWaterListState();
 
 	while (slot != NULL)
 	{
@@ -378,7 +377,7 @@ static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, stru
 		s32 quadCount = bsp->data.leaf.numQuads;
 
 		DrawLevelOvr1P_Scratch()->quadCount = quadCount;
-		Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(visFaceList, block);
+		DrawLevelOvr1P_SeedFullDynamicVisibilityScratch(visFaceList, block);
 
 		while (quadCount > 0)
 		{
@@ -387,9 +386,9 @@ static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, stru
 				return 0;
 			}
 
-			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
+			if (DrawLevelOvr1P_ConsumeFullDynamicVisibilityBit())
 			{
-				if (!Ovr226_800a1ee0_EmitWaterListQuadBlock(pb, primMem, mesh, block))
+				if (!DrawLevelOvr1P_EmitWaterListQuadBlock(pb, primMem, mesh, block))
 				{
 					return 0;
 				}
@@ -407,7 +406,7 @@ static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, stru
 	return 1;
 }
 
-static const int *Ovr226_800a2da0_GetWaterRenderedLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
+static const int *DrawLevelOvr1P_GetWaterRenderedLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
 {
 	DrawLevelOvrRetailLabel baseLabel;
 
@@ -445,18 +444,18 @@ static const int *Ovr226_800a2da0_GetWaterRenderedLeafWrapperIndices(DrawLevelOv
 	return sDrawLevelOvr1PGridExtraFaceIndices[index - 4];
 }
 
-static int Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                               const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth,
-                                                               DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_DispatchWaterRenderedHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                              const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth,
+                                                              DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
 {
-	const int *leafIndices = Ovr226_800a2da0_GetWaterRenderedLeafWrapperIndices(handlerLabel);
+	const int *leafIndices = DrawLevelOvr1P_GetWaterRenderedLeafWrapperIndices(handlerLabel);
 	int slot;
 
 	(void)handlerSlot;
 
 	if (leafIndices != NULL)
 	{
-		return Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, leafIndices, faceIndex, depth, allowedMask, inheritedOtEntry);
+		return DrawLevelOvr1P_WaterRenderedFaceGate(pb, primMem, block, projected, leafIndices, faceIndex, depth, allowedMask, inheritedOtEntry);
 	}
 
 	switch (handlerLabel)
@@ -513,9 +512,9 @@ static int Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(struct PushBuffer
 	return DrawLevelOvr1P_DispatchWaterWrapperSlot(pb, primMem, block, projected, faceIndex, depth, slot, inheritedOtEntry, 1);
 }
 
-static u32 *Ovr226_800a31f0_ResolveWaterRenderedInheritedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                                 u32 *inheritedOtEntry)
+static u32 *DrawLevelOvr1P_ResolveWaterRenderedInheritedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
+                                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
+                                                                u32 *inheritedOtEntry)
 {
 	if (inheritedOtEntry != NULL)
 	{
@@ -537,9 +536,9 @@ static u32 *Ovr226_800a31f0_ResolveWaterRenderedInheritedOtEntry(struct PushBuff
 	return &pb->ptrOT[otIndex];
 }
 
-static int Ovr226_800a333c_EmitWaterRenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int secondary,
-                                                         u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_EmitWaterRenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int secondary,
+                                                        u32 *inheritedOtEntry)
 {
 	int triIndices[3];
 
@@ -572,14 +571,14 @@ static int Ovr226_800a333c_EmitWaterRenderedGT3RawOrClip(struct PushBuffer *pb, 
 
 	if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
 	{
-		return Ovr226_800a34d4_WriteWaterRenderedClippedRecordAtOtEntry(pb, projected, triIndices, 3, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOtEntry(pb, projected, triIndices, 3, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, NULL, inheritedOtEntry, 0x36);
 }
 
-static int Ovr226_800a33e0_EmitWaterRenderedGT4RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_EmitWaterRenderedGT4RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 *inheritedOtEntry)
 {
 	if (inheritedOtEntry == NULL)
 	{
@@ -593,14 +592,14 @@ static int Ovr226_800a33e0_EmitWaterRenderedGT4RawOrClip(struct PushBuffer *pb, 
 
 	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
 	{
-		return Ovr226_800a34d4_WriteWaterRenderedClippedRecordAtOtEntry(pb, projected, indices, 4, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOtEntry(pb, projected, indices, 4, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, NULL, inheritedOtEntry, 0x3e);
 }
 
-static int Ovr226_800a3318_DispatchWaterRenderedDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
-                                                           const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_DispatchWaterRenderedDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                                          const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 *inheritedOtEntry)
 {
 	u32 directMask = DrawLevelOvr1P_Scratch()->directMask;
 	DrawLevelOvrRetailLabel handlerLabel = DrawLevelOvr1P_GetDirectHandlerAddress(directMask);
@@ -612,36 +611,36 @@ static int Ovr226_800a3318_DispatchWaterRenderedDirectTail(struct PushBuffer *pb
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_229:
-		return Ovr226_800a333c_EmitWaterRenderedGT3RawOrClip(pb, primMem, block, projected, indices, 0, inheritedOtEntry);
+		return DrawLevelOvr1P_EmitWaterRenderedGT3RawOrClip(pb, primMem, block, projected, indices, 0, inheritedOtEntry);
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_229:
-		return Ovr226_800a333c_EmitWaterRenderedGT3RawOrClip(pb, primMem, block, projected, indices, 1, inheritedOtEntry);
+		return DrawLevelOvr1P_EmitWaterRenderedGT3RawOrClip(pb, primMem, block, projected, indices, 1, inheritedOtEntry);
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_226:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_228:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_229:
-		return Ovr226_800a33e0_EmitWaterRenderedGT4RawOrClip(pb, primMem, block, projected, indices, inheritedOtEntry);
+		return DrawLevelOvr1P_EmitWaterRenderedGT4RawOrClip(pb, primMem, block, projected, indices, inheritedOtEntry);
 	default:
 		return 1;
 	}
 }
 
-static int Ovr226_800a31bc_WaterRenderedNearDispatch(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                     const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
-                                                     u32 allowedMask, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_WaterRenderedNearDispatch(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                    const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                    u32 allowedMask, u32 *inheritedOtEntry)
 {
 	DrawLevelOvr1P_Scratch()->directMask = allowedMask;
 
 	if (DrawLevelOvr1P_IsDeepestSubdivisionFrame(projected))
 	{
-		return Ovr226_800a3318_DispatchWaterRenderedDirectTail(pb, primMem, block, projected, indices, inheritedOtEntry);
+		return DrawLevelOvr1P_DispatchWaterRenderedDirectTail(pb, primMem, block, projected, indices, inheritedOtEntry);
 	}
 
-	u32 *faceOtEntry = Ovr226_800a31f0_ResolveWaterRenderedInheritedOtEntry(pb, block, projected, indices, faceIndex, inheritedOtEntry);
+	u32 *faceOtEntry = DrawLevelOvr1P_ResolveWaterRenderedInheritedOtEntry(pb, block, projected, indices, faceIndex, inheritedOtEntry);
 	u32 nearMask = DrawLevelOvr1P_GetProjectedWaterNearMask(projected, indices);
 	if (nearMask == 0)
 	{
-		return Ovr226_800a3318_DispatchWaterRenderedDirectTail(pb, primMem, block, projected, indices, faceOtEntry);
+		return DrawLevelOvr1P_DispatchWaterRenderedDirectTail(pb, primMem, block, projected, indices, faceOtEntry);
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
@@ -651,13 +650,13 @@ static int Ovr226_800a31bc_WaterRenderedNearDispatch(struct PushBuffer *pb, stru
 
 	DrawLevelOvrRetailLabel handlerAddress = DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
 	int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);
-	return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, sub, faceIndex, depth + 1, handlerAddress, handlerSlot, allowedMask,
-	                                                           faceOtEntry);
+	return DrawLevelOvr1P_DispatchWaterRenderedHelperWrappers(pb, primMem, block, sub, faceIndex, depth + 1, handlerAddress, handlerSlot, allowedMask,
+	                                                          faceOtEntry);
 }
 
-static int Ovr226_800a30f0_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
-                                                 u32 allowedMask, u32 *inheritedOtEntry)
+static int DrawLevelOvr1P_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                u32 allowedMask, u32 *inheritedOtEntry)
 {
 	if (DrawLevelOvr1P_AreProjectedVerticesHalfNear(projected, indices, 4))
 	{
@@ -666,7 +665,7 @@ static int Ovr226_800a30f0_WaterRenderedFaceGate(struct PushBuffer *pb, struct P
 
 	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
 	{
-		return Ovr226_800a31bc_WaterRenderedNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry);
+		return DrawLevelOvr1P_WaterRenderedNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry);
 	}
 
 	if (DrawLevelOvr1P_IsProjectedFaceOffscreen(pb, projected, indices))
@@ -674,13 +673,13 @@ static int Ovr226_800a30f0_WaterRenderedFaceGate(struct PushBuffer *pb, struct P
 		return 1;
 	}
 
-	u32 directMask = Ovr226_800a262c_SelectAndStoreWaterDirectMask(projected, indices, allowedMask);
+	u32 directMask = DrawLevelOvr1P_SelectAndStoreWaterDirectMask(projected, indices, allowedMask);
 	if (directMask == 0)
 	{
 		return 1;
 	}
 
-	return Ovr226_800a31bc_WaterRenderedNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, directMask, inheritedOtEntry);
+	return DrawLevelOvr1P_WaterRenderedNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, directMask, inheritedOtEntry);
 }
 
 static int DrawLevelOvr1P_DrawRenderedWaterQuadBlockWithDefaultHandler(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh,
@@ -690,16 +689,16 @@ static int DrawLevelOvr1P_DrawRenderedWaterQuadBlockWithDefaultHandler(struct Pu
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
 	DrawLevelOvr1P_ProjectRenderedGrid(vertices, block, projected, DRAW_LEVEL_OVR1P_PROJECTED_SOURCE_WATER_COLOR_LO_FLAGS, DRAW_LEVEL_OVR1P_GRID_SLOT_NONE);
-	Ovr226_800a2c4c_ApplyWaterRenderedColorFades(projected);
+	DrawLevelOvr1P_ApplyWaterRenderedColorFades(projected);
 
 	// NOTE(aalhendi): Retail water-rendered helper dispatch enters the current
 	// overlay's default wrapper with no inherited GP/OT pointer.
-	return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, 0, 0, defaultHandlerAddress, 5, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-	                                                           NULL);
+	return DrawLevelOvr1P_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, 0, 0, defaultHandlerAddress, 5, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+	                                                          NULL);
 }
 
-static int Ovr226_800a2904_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
-                                                                   struct PrimMem *primMem, DrawLevelOvrRetailLabel defaultHandlerAddress)
+static int DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
+                                                                  struct PrimMem *primMem, DrawLevelOvrRetailLabel defaultHandlerAddress)
 {
 	if (renderedList == NULL)
 	{
@@ -730,7 +729,7 @@ static int Ovr226_800a2904_DrawWaterRenderedListWithDefaultHandler(struct QuadBl
 	}
 }
 
-static int Ovr226_800a2904_DrawWaterRenderedList(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem)
+static int DrawLevelOvr1P_DrawWaterRenderedList(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem)
 {
-	return Ovr226_800a2904_DrawWaterRenderedListWithDefaultHandler(renderedList, pb, mesh, primMem, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5);
+	return DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler(renderedList, pb, mesh, primMem, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5);
 }

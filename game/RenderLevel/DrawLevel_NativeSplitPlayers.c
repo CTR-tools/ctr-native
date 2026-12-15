@@ -246,13 +246,13 @@ static int DrawLevelOvrSplit_DispatchBucketHandler(const struct DrawLevelOvrSpli
 	if (handlerAddress == cfg->waterBspListHandler)
 	{
 		DrawLevelOvr1P_SetPrimReserveBias(cfg->waterBspListPrimReserveBias);
-		return Ovr226_800a1e30_DrawWaterBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
+		return DrawLevelOvr1P_DrawWaterBspList((struct VisMemBspListNode *)bucketValue, pb, mesh, primMem, visFaceList);
 	}
 
 	if (handlerAddress == cfg->waterRenderedHandler)
 	{
 		DrawLevelOvr1P_SetPrimReserveBias(cfg->waterBspListPrimReserveBias);
-		return Ovr226_800a2904_DrawWaterRenderedListWithDefaultHandler((struct QuadBlock **)bucketValue, pb, mesh, primMem, cfg->waterRenderedDefaultWrapper);
+		return DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler((struct QuadBlock **)bucketValue, pb, mesh, primMem, cfg->waterRenderedDefaultWrapper);
 	}
 
 	if (handlerAddress == cfg->splitGroundListAHandler)
@@ -355,7 +355,7 @@ void DrawLevelOvrSplit_Run(const struct DrawLevelOvrSplitConfig *cfg, int player
 
 	DrawLevelOvr1P_SetPrimReserveBias(0);
 	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(0);
-	Ovr226_800a0dc4_ClearProjectedScratch();
+	DrawLevelOvr1P_ClearProjectedScratch();
 	DrawLevelOvrSplit_CopyScratchInitTable(cfg);
 	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)LevRenderList;
 
