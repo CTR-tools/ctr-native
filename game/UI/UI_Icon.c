@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 
 enum
@@ -184,6 +185,7 @@ void UI_WeaponBG_DrawShine(struct Icon *icon, s16 posX, s16 posY, struct PrimMem
 
 		AddPrim(ot, p);
 
+		ScreenElement(primMem, p, icon, SCREEN_SHINE, quadIndex);
 		primMem->cursor = p + 1;
 	}
 }
@@ -219,6 +221,7 @@ void UI_TrackerBG(struct Icon *targetIcon, s16 centerX, s16 centerY, struct Prim
 	for (quadIndex = 0; quadIndex < UI_ICON_QUAD_COUNT; quadIndex++)
 	{
 		p = primMem->cursor;
+		ScreenElement(primMem, p, targetIcon, SCREEN_TRACKER, quadIndex);
 		primMem->cursor = (p + 1);
 
 		CtrGpu_WriteColorCode(&p->r0, (u32)color);
@@ -329,6 +332,7 @@ void UI_DrawDriverIcon(struct Icon *icon, s16 posX, s16 posY, struct PrimMem *pr
 	p->v[3].texCoords.u = icon->texLayout.u3;
 	p->v[3].texCoords.v = bottomV;
 
+	ScreenElement(primMem, p, icon, SCREEN_DRIVER, 0);
 	AddPrimitive(p, ot);
 	primMem->cursor = p + 1;
 	DecalHUD_EndIcon(icon, texture, primMem, ot);

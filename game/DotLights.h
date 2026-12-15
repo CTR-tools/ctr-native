@@ -2,6 +2,7 @@
 #define DOT_LIGHTS_H
 
 #include <common.h>
+#include <platform/native_gpu.h>
 
 struct DotLightSequence
 {
@@ -12,7 +13,7 @@ struct DotLightSequence
 
 struct DotLightSequence DotLights_Advance(const struct GameTracker *game, s32 timer, s32 previous, u32 players);
 struct DotLightSequence DotLights_AdvanceRace(const struct GameTracker *game);
-void DotLights_Draw(struct GameTracker *game, const struct DotLightSequence *sequence, int phase);
+size_t DotLights_Draw(struct GameTracker *game, const struct DotLightSequence *sequence, int phase, struct NativeScreenGroup *groups);
 
 enum DotLightTimer
 {

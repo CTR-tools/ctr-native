@@ -46,8 +46,9 @@ static int UI_FinalLap_SampleX(int width, int remaining, int phase)
 	return center;
 }
 
-void UI_FinalLap_Draw(const struct GameTracker *game, const struct FinalLapFrame *frame, int phase)
+size_t UI_FinalLap_Draw(const struct GameTracker *game, const struct FinalLapFrame *frame, int phase, struct NativeScreenGroup *groups)
 {
+	size_t count = 0;
 	phase = PresentationPhase_Bounded(game, phase);
 	for (size_t i = 0; i < len(frame->remaining); i++)
 	{
@@ -55,7 +56,20 @@ void UI_FinalLap_Draw(const struct GameTracker *game, const struct FinalLapFrame
 		{
 			// The viewport OT keeps the banner below the character icons.
 			const int x = UI_FinalLap_SampleX(frame->size[i].x, frame->remaining[i], phase);
+			uintptr_t start = groups ? (uintptr_t)game->backBuffer->primMem.cursor : 0;
 			DecalFont_DrawLineOT(sdata->lngStrings[LNG_FINAL_LAP], x, frame->size[i].y / 4, FONT_BIG, JUSTIFY_CENTER | ORANGE, game->pushBuffer[i].ptrOT);
+			if (groups && frame->remaining[i] < UI_FINAL_LAP_FRAMES)
+			{
+				int previous = UI_FinalLap_SampleX(frame->size[i].x, frame->remaining[i] + 1, 0);
+				if (x != previous)
+				{
+					groups[count++] = (struct NativeScreenGroup){
+						.packets = {start, (uintptr_t)game->backBuffer->primMem.cursor},
+						.dx = x - previous,
+					};
+				}
+			}
 		}
 	}
+	return count;
 }

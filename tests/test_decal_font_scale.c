@@ -627,6 +627,20 @@ int main(void)
 		}
 	}
 	CTR_TEST_SECTION("multiline wrapping uses displayed width");
+	ResetDrawing();
+	screenElements.memory = &s_buffer.primMem;
+	DecalFont_DrawLineOT("AAA", 100, 40, FONT_SMALL, ORANGE, s_targetOT);
+	CTR_TEST_CHECK_EQ(screenElements.count, 3, "one identity per emitted glyph");
+	uint64_t first = screenElements.items[0].key;
+	CTR_TEST_CHECK(first != screenElements.items[1].key, "repeated letters have separate identities");
+	ResetDrawing();
+	DecalFont_DrawLineOT("AB", 10, 10, FONT_SMALL, ORANGE, s_targetOT);
+	DecalFont_DrawLineOT("AAA", 130, 48, FONT_SMALL, WHITE, s_targetOT);
+	CTR_TEST_CHECK(screenElements.items[2].key == first, "preceding text, motion and tint preserve glyph identity");
+	CTR_TEST_CHECK(screenElements.items[0].key != first, "another line never borrows the first glyph");
+	free(screenElements.items);
+	screenElements = (struct ScreenElementCapture){0};
+
 	char wrappedText[] = "AB AB";
 	g_config.aspectRatio = 0;
 	ResetDrawing();
@@ -657,7 +671,7 @@ int main(void)
 			s_buffer.primMem.cursor = lights;
 			s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
 			const struct DotLightSequence sequence = {.timer = 960, .players = 1};
-			DotLights_Draw(&s_tracker, &sequence, 0);
+			DotLights_Draw(&s_tracker, &sequence, 0, NULL);
 			RECT bounds;
 			CTR_TEST_CHECK(DotLights_GetBounds(&s_tracker, 0, 960, &bounds), "visible lights provide bounds");
 			for (int i = 0; i < 3; i++)
@@ -681,10 +695,20 @@ int main(void)
 	s_tracker.trafficLightsTimer = 8;
 	sdata->trafficLightsTimer_prevFrame = 40;
 	lightSounds = 0;
+	const struct DotLightSequence moving = {.timer = -320, .step = 32, .players = 1};
+	struct NativeScreenGroup group;
+	RECT previous, current;
+	DotLights_GetBounds(&s_tracker, 0, moving.timer + moving.step, &previous);
+	DotLights_GetBounds(&s_tracker, 0, moving.timer, &current);
+	s_buffer.primMem.cursor = lights;
+	s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
+	CTR_TEST_CHECK(DotLights_Draw(&s_tracker, &moving, 0, &group) == 1 &&
+	               group.dy == current.y - previous.y && !group.dx && group.packets.first == (uintptr_t)lights &&
+	               group.packets.end == (uintptr_t)s_buffer.primMem.cursor, "each panel moves only its own four lights");
 	const struct DotLightSequence beforeGreen = DotLights_AdvanceRace(&s_tracker);
 	s_buffer.primMem.cursor = lights;
 	s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
-	DotLights_Draw(&s_tracker, &beforeGreen, FP_ONE / 2);
+	DotLights_Draw(&s_tracker, &beforeGreen, FP_ONE / 2, NULL);
 	CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, s_icon.texLayout.u0, "prediction past zero cannot turn the lamp green early");
 	CTR_TEST_CHECK_EQ(lightSounds, 0, "prediction past zero cannot sound the green cue early");
 	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_GREEN;
@@ -696,7 +720,7 @@ int main(void)
 		s_buffer.primMem.cursor = lights;
 		s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
 		s_tracker.gameMode1 = i == 2 ? PAUSE_ALL : 0;
-		DotLights_Draw(&s_tracker, &green, i == 0 ? 0 : FP_ONE / 2);
+		DotLights_Draw(&s_tracker, &green, i == 0 ? 0 : FP_ONE / 2, NULL);
 		CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, greenIcon.texLayout.u0, "the lamp stays green on every presentation after the cue");
 		RECT expected;
 		DotLights_GetBounds(&s_tracker, 0, i == 1 ? -16 : 0, &expected);
@@ -712,3 +736,5 @@ int main(void)
 	TestHostIconTextures();
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

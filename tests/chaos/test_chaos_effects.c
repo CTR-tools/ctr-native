@@ -4135,8 +4135,8 @@ static void TestFreshStart(void)
 		Tick(960);
 		const int count = Chaos_AdvanceStartLights(&s_tracker, restarts);
 		CTR_TEST_CHECK_EQ(count, 1, "synchronized restarts prepare one sequence");
-		DotLights_Draw(&s_tracker, &restarts[0], 0);
-		DotLights_Draw(&s_tracker, &restarts[0], FP_ONE / 2);
+		DotLights_Draw(&s_tracker, &restarts[0], 0, NULL);
+		DotLights_Draw(&s_tracker, &restarts[0], FP_ONE / 2, NULL);
 	}
 	CTR_TEST_CHECK_EQ(s_startCountdownSounds, 3, "the three red lights sound once each across both viewports");
 	CTR_TEST_CHECK_EQ(s_startGreenSounds, 1, "green sounds once even if the HUD is drawn again");
@@ -4161,7 +4161,7 @@ static void TestFreshStart(void)
 	CTR_TEST_CHECK(sdata->chaosRuntime.restart[0].active && !sdata->chaosRuntime.restart[1].active, "finished humans are excluded from the restarted sequence");
 	s_startLightDraws = 0;
 	CTR_TEST_CHECK_EQ(Chaos_AdvanceStartLights(&s_tracker, restarts), 1, "one active restart prepares one sequence");
-	DotLights_Draw(&s_tracker, &restarts[0], 0);
+	DotLights_Draw(&s_tracker, &restarts[0], 0, NULL);
 	CTR_TEST_CHECK_EQ(s_startLightDraws, 4, "only the unfinished human viewport receives restart lights");
 	s_tracker.drivers[0]->kartState = KS_MASK_GRABBED;
 	Chaos_Activate(CHAOS_EFFECT_FRESH_START, 1000);

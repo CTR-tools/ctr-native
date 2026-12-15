@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 #include "DecalGlobal.h"
@@ -87,6 +88,7 @@ void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
         Widescreen_CompressFT4(p);
 	p->tag = *ot | 0x09000000;
 	*ot = CtrGpu_PrimToOTLink24(p);
+	ScreenElement(primMem, p, icon, SCREEN_ICON, 0);
 	primMem->cursor = p + 1;
 	DecalHUD_EndIcon(icon, texture, primMem, ot);
 }
@@ -209,6 +211,7 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
         }
 	p->tag = *ot | 0x09000000;
 	*ot = CtrGpu_PrimToOTLink24(p);
+	ScreenElement(primMem, p, icon, SCREEN_WEAPON, 0);
 	primMem->cursor = p + 1;
 	DecalHUD_EndIcon(icon, texture, primMem, ot);
 }
@@ -277,6 +280,7 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMe
 
 	p->tag = *ot | DECAL_HUD_GPU_TAG_LENGTH_POLY_GT4;
 	*ot = CtrGpu_PrimToOTLink24(p);
+	ScreenElement(primMem, p, icon, SCREEN_SHADED_ICON, 0);
 	primMem->cursor = p + 1;
 	DecalHUD_EndIcon(icon, texture, primMem, ot);
 }
@@ -408,5 +412,6 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	CtrGpu_WriteColorCode(&p->r3, ColorCode_GetPacked(&color3));
 	p->tag = *ot | DECAL_HUD_GPU_TAG_LENGTH_POLY_GT4;
 	*ot = CtrGpu_PrimToOTLink24(p);
+	ScreenElement(primMem, p, icon, SCREEN_ARROW, 0);
 	primMem->cursor = p + 1;
 }

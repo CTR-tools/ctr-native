@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <character_icon.h>
 #include <widescreen.h>
@@ -281,6 +282,7 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 	CTR_PSX_KEEP_VALUE(iconRotation);
 	packet[0] = *orderingTable | BATTLE_GPU_TAG_LENGTH_POLY_FT4;
 	*orderingTable = CtrGpu_PrimToOTLink24(packet);
+	ScreenElement(packetMem, packet, icon, SCREEN_BATTLE_ICON, 0);
 	packetMem->cursor = packet + 10;
 
 cleanup:

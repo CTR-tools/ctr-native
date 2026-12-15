@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 
@@ -174,6 +175,7 @@ void UI_JumpMeter_Draw(s16 posX, s16 posY, struct Driver *driver)
 
 	if (primMemCursor <= (u32 *)backDB->primMem.guardEnd)
 	{
+		ScreenElement(&backDB->primMem, primMemCursor, driver, SCREEN_JUMP_EDGE, 0);
 		backDB->primMem.cursor = &primMemCursor[6];
 		p = (POLY_F4 *)primMemCursor;
 	}
@@ -208,6 +210,7 @@ void UI_JumpMeter_Draw(s16 posX, s16 posY, struct Driver *driver)
 
 		if (primMemCursor <= (u32 *)backDB->primMem.guardEnd)
 		{
+			ScreenElement(&backDB->primMem, primMemCursor, driver, SCREEN_JUMP_FILL, 0);
 			backDB->primMem.cursor = &primMemCursor[6];
 			p = (POLY_F4 *)primMemCursor;
 		}
@@ -258,6 +261,7 @@ void UI_JumpMeter_Draw(s16 posX, s16 posY, struct Driver *driver)
 
 			if (primMemCursor <= (u32 *)backDB->primMem.guardEnd)
 			{
+				ScreenElement(&backDB->primMem, primMemCursor, driver, SCREEN_JUMP_BASE, 0);
 				backDB->primMem.cursor = &primMemCursor[6];
 				p = (POLY_F4 *)primMemCursor;
 			}
@@ -344,6 +348,7 @@ void UI_DrawSlideMeter(s16 posX, s16 posY, struct Driver *driver)
 		p->v[2].pos.x = leftX;
 		p->v[3].pos.x = posX;
 
+		ScreenElement(&gGT->backBuffer->primMem, p, driver, SCREEN_TURBO, i);
 		AddPrimitive(p, gGT->pushBuffer_UI.ptrOT);
 		colorCode = MakeColorCode(UI_SLIDE_METER_EMPTY_R, UI_SLIDE_METER_EMPTY_G, UI_SLIDE_METER_EMPTY_B, primCode);
 		meterLength = barWidth;
@@ -400,6 +405,7 @@ void UI_DrawReservesMeter(s16 posX, s16 posY, struct Driver *driver)
 		p->v[2].pos.x = leftX;
 		p->v[3].pos.x = posX;
 
+		ScreenElement(&gGT->backBuffer->primMem, p, driver, SCREEN_RESERVES, i);
 		AddPrimitive(p, gGT->pushBuffer_UI.ptrOT);
 		colorCode = MakeColorCode(0x80, 0x80, 0x80, primCode);
 		meterLength = barWidth;

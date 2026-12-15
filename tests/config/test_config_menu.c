@@ -1963,3 +1963,5 @@ int main(void)
 	               "cycling a choice stored out of range still lands on a valid index");
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

@@ -1,6 +1,9 @@
+#include "ScreenElements.h"
 #include <platform/native_bench.h>
 #include <platform/native_gpu.h>
 #include "../MAIN/ScenePackets.h"
+
+struct ScreenElementCapture screenElements;
 
 // Borrowed data is usable only inside this tick, before DrawOTag consumes it.
 struct RenderCandidate
@@ -18,11 +21,13 @@ static struct
 	struct RenderCandidate *items;
 	struct SceneLayers layers;
 	struct NativeScreenLayers screen;
+	// Final lap, race lights and up to one restart sequence per player.
+	struct NativeScreenGroup panels[len(sdata->finalLapTextTimer) + (1 + CHAOS_MAX_HUMAN_PLAYERS) * len(sdata->gGT->pushBuffer)];
 	size_t capacity, count;
 	const struct GameTracker *game;
 	const struct Instance *trophy;
 	u32 epoch;
-	bool recording, valid;
+	bool recording, valid, adventureDigits;
 } renderCapture;
 
 static bool SceneRedraw_Present(struct GameTracker *game, int phase);
@@ -36,9 +41,10 @@ void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_
 
 static void RenderCapture_Begin(const struct GameTracker *game)
 {
+	renderCapture.adventureDigits = false;
 	renderCapture.valid = false;
 	renderCapture.recording = false;
-	renderCapture.screen = (struct NativeScreenLayers){0};
+	renderCapture.screen = (struct NativeScreenLayers){.panels = renderCapture.panels};
 	renderCapture.count = 0;
 	renderCapture.layers = (struct SceneLayers){.models = renderCapture.layers.models};
 	renderCapture.game = game;

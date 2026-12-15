@@ -1,3 +1,4 @@
+#include "../../RenderBucket/ScreenElements.h"
 #ifndef CTR_MM_TRACK_PREVIEW_IMAGE_C
 #define CTR_MM_TRACK_PREVIEW_IMAGE_C
 
@@ -58,6 +59,7 @@ static void TrackPreviewImage_DrawCustom(const RECT *target, const struct Native
 	poly->tpage = MM_TRACK_PREVIEW_TPAGE;
 	poly->clut = 0;
 	AddPrim(ot, poly);
+	ScreenElement(memory, poly, NULL, SCREEN_PREVIEW, image->texture);
 	memory->cursor = poly + 1;
 
 	DR_PSYX_TEX *bind = memory->cursor;
@@ -103,6 +105,7 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 	nextPrim = DISPLAY_Blur_SubFunc(prim, &tile[0]);
 	for (POLY_FT4 *poly = (POLY_FT4 *)prim; poly < (POLY_FT4 *)nextPrim; poly++)
 	{
+		ScreenElement(&gGT->backBuffer->primMem, poly, NULL, SCREEN_PREVIEW, poly - (POLY_FT4 *)prim);
 		poly->x0 = centerX + Widescreen_ScaleWidth(poly->x0 - centerX);
 		poly->x1 = centerX + Widescreen_ScaleWidth(poly->x1 - centerX);
 		poly->x2 = centerX + Widescreen_ScaleWidth(poly->x2 - centerX);

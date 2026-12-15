@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <character_defaults.h>
 #include <custom-tracks/track_map_view.h>
@@ -103,6 +104,7 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 		}
 		p->code |= UI_MAP_SEMI_TRANS_CODE_BIT;
 		AddPrim(otMem, p);
+		ScreenElement(primMem, p, mapTop, SCREEN_MAP, 0);
 		primMem->cursor = (u8 *)primMem->cursor + sizeof(*p);
 	}
 
@@ -133,6 +135,7 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 	}
 	p->code |= UI_MAP_SEMI_TRANS_CODE_BIT;
 	AddPrim(otMem, p);
+	ScreenElement(primMem, p, mapBottom, SCREEN_MAP, 1);
 	primMem->cursor = (u8 *)primMem->cursor + sizeof(*p);
 }
 
@@ -198,8 +201,11 @@ static void UI_Map_DrawIconColors(struct UIMap *map, const s32 worldPos[3], int 
 		posX -= Widescreen_CenteredEdgeShift(width);
 	}
 
+	uint64_t parent = screenElements.scope;
+	screenElements.scope = ScreenKey(parent, (uintptr_t)worldPos);
 	DecalHUD_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, colors[0], colors[1], colors[2], colors[3], 0,
 	                     (int)scale);
+	screenElements.scope = parent;
 }
 
 // Draw icon on map

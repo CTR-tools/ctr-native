@@ -189,6 +189,67 @@ static void DrawOffscreen(int width, int height)
 	DrawSplit(&model);
 }
 
+static void TestScreenElements(void)
+{
+	struct NativeScreenElement elements[] = {{10, 7}, {20, 9}};
+	struct NativeScreenLayers layers = {.elements = elements, .elementCount = 2, .context = 1};
+	GrVertex start[] = {{.x = 2, .y = 4, .r = 20}, {.x = 8}, {.y = 8}};
+	GrVertex end[] = {{.x = 10, .y = 8, .r = 100}, {.x = 12}, {.x = 4, .y = 16}};
+	GrVertex sample[3];
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(10, start, 3);
+	NativeGpu_ScreenPacket(20, end, 3);
+	NativeGpu_EndScreenMotion();
+	elements[0] = (struct NativeScreenElement){30, 9};
+	elements[1] = (struct NativeScreenElement){40, 7};
+	NativeGpu_PrepareScreenMotion(&layers);
+	for (int i = 1; i <= 3; i++)
+	{
+		NativeGpu_BeginScreenMotion(&layers, i * FP_ONE / 4);
+		memcpy(sample, end, sizeof(sample));
+		NativeGpu_ScreenPacket(40, sample, 3);
+		CTR_TEST_CHECK(sample[0].x == 2 + i * 2 && sample[0].y == 4 + i && sample[0].r == 20 + i * 20 &&
+		               sample[1].x == 8 + i && sample[2].x == i && sample[2].y == 8 + 2 * i,
+		               "vertex motion and tint follow identity across packet reordering and repeated samples");
+		memcpy(sample, end, sizeof(sample));
+		sample[2].u++;
+		NativeGpu_ScreenPacket(40, sample, 3);
+		CTR_TEST_CHECK(sample[0].x == 10, "a texture change rejects the full primitive");
+		NativeGpu_EndScreenMotion();
+	}
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	elements[0].key = 7;
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, end, sizeof(sample));
+	NativeGpu_ScreenPacket(40, sample, 3);
+	NativeGpu_ScreenPacket(30, sample, 3);
+	CTR_TEST_CHECK(!memcmp(sample, end, sizeof(sample)), "ambiguous owners never borrow coordinates");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	elements[0].key = 9;
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	NativeGpu_ScreenPacket(40, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 10, "removing a duplicate cannot revive ambiguous history");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	layers.context++;
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	NativeGpu_ScreenPacket(40, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 10, "entering a different menu cuts motion history");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_ReleaseScreenMotion();
+}
+
 static void TestScreenMotion(void)
 {
 	struct NativeScreenLayers layers = {.fades = {10, 20}};
@@ -196,24 +257,25 @@ static void TestScreenMotion(void)
 	GrVertex current[3] = {{.x = 12, .r = 64}, {.x = 18}, {.x = 26}};
 	GrVertex sample[3];
 	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
-	NativeGpu_ScreenPacket(1, true, previous, 3);
-	NativeGpu_ScreenPacket(10, false, previous, 3);
+	NativeGpu_ScreenPacket(1, previous, 3);
+	NativeGpu_ScreenPacket(10, previous, 3);
 	NativeGpu_EndScreenMotion();
 	for (int i = 1; i < 4; i++)
 	{
 		NativeGpu_BeginScreenMotion(&layers, i * FP_ONE / 4);
 		memcpy(sample, current, sizeof(sample));
-		NativeGpu_ScreenPacket(1, true, sample, 3);
-		CTR_TEST_CHECK(sample[0].x == 4 + 2 * i && sample[0].r == 64, "HUD moves without blending discrete color cues");
-		memcpy(sample, current, sizeof(sample));
-		NativeGpu_ScreenPacket(10, false, sample, 3);
+		NativeGpu_ScreenPacket(1, sample, 3);
+		CTR_TEST_CHECK(!memcmp(sample, current, sizeof(sample)), "identical glyphs at a different position retain their own coordinates");
+		memcpy(sample, previous, sizeof(sample));
+		sample[0].r = 64;
+		NativeGpu_ScreenPacket(10, sample, 3);
 		CTR_TEST_CHECK(sample[0].r == 8 + 14 * i, "fade samples the same confirmed endpoints");
 		NativeGpu_EndScreenMotion();
 	}
 	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
 	memcpy(sample, current, sizeof(sample));
 	sample[2].u++;
-	NativeGpu_ScreenPacket(1, true, sample, 3);
+	NativeGpu_ScreenPacket(1, sample, 3);
 	CTR_TEST_CHECK(sample[0].x == 12, "glyph changes keep the entire packet discrete");
 	NativeGpu_EndScreenMotion();
 	struct NativeScreenGroup group = {.packets = {30, 48}, .dx = 6, .dy = -12};
@@ -222,11 +284,22 @@ static void TestScreenMotion(void)
 	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
 	memcpy(sample, current, sizeof(sample));
 	sample[2].u++;
-	NativeGpu_ScreenPacket(30, true, sample, 3);
+	NativeGpu_ScreenPacket(30, sample, 3);
 	CTR_TEST_CHECK(sample[0].x == 9 && sample[2].x == 23 && sample[1].y == 6, "a row moves as one group across label changes");
 	memcpy(sample, current, sizeof(sample));
-	NativeGpu_ScreenPacket(48, true, sample, 3);
-	CTR_TEST_CHECK(sample[0].x == 8, "a row does not consume unrelated UI history");
+	NativeGpu_ScreenPacket(48, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 12, "packets outside the row stay at their confirmed coordinates");
+	NativeGpu_EndScreenMotion();
+	struct NativeScreenGroup panel = {.packets = {50, 60}, .dy = 8};
+	layers.panels = &panel;
+	layers.panelCount = 1;
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, current, sizeof(sample));
+	NativeGpu_ScreenPacket(50, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 12 && sample[0].y == -4, "lamp motion is independent of preceding UI packets");
+	memcpy(sample, current, sizeof(sample));
+	NativeGpu_ScreenPacket(10, sample, 3);
+	CTR_TEST_CHECK(!memcmp(sample, current, sizeof(sample)), "a different fade window never inherits coordinates or color");
 	NativeGpu_EndScreenMotion();
 	NativeGpu_ReleaseScreenMotion();
 }
@@ -234,6 +307,7 @@ static void TestScreenMotion(void)
 int main(void)
 {
 	TestScreenMotion();
+	TestScreenElements();
 	CTR_TEST_SECTION("Wumpa-to-kart resizing rebinds the sampler before clearing");
 	for (int frame = 0; frame < 3; frame++)
 	{

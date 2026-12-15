@@ -32,13 +32,25 @@ struct NativeScreenGroup
 	int dx, dy;
 };
 
-struct NativeScreenLayers
+struct NativeScreenElement
 {
-	const struct NativeScreenGroup *groups;
-	size_t groupCount;
-	struct NativeScreenSpan hud, lights, fades, menu;
+	uintptr_t address;
+	uint64_t key;
 };
 
+struct NativeScreenLayers
+{
+	const struct NativeScreenElement *elements;
+	size_t elementCount;
+	uint64_t context;
+	const struct NativeScreenGroup *groups;
+	size_t groupCount;
+	const struct NativeScreenGroup *panels;
+	size_t panelCount;
+	struct NativeScreenSpan fades;
+};
+
+void NativeGpu_PrepareScreenMotion(const struct NativeScreenLayers *layers);
 void NativeGpu_BeginScreenMotion(const struct NativeScreenLayers *layers, int phase);
 void NativeGpu_EndScreenMotion(void);
 void NativeGpu_ReleaseScreenMotion(void);

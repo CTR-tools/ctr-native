@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenElements.h"
 #include "RaceFlagFrame.h"
 #include <ctr_gte_transfer.h>
 #include <widescreen.h>
@@ -617,6 +618,7 @@ static void RaceFlag_DrawFade(u32 *ot, s32 position)
 	packet->quad.x3 = 512;
 	packet->quad.y3 = 240;
 	AddPrim(ot, packet);
+	ScreenElement(primMem, packet, NULL, SCREEN_FLAG_FADE, 0);
 	primMem->cursor = packet + 1;
 }
 
@@ -799,6 +801,7 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 						if (next <= ((POLY_G4 *)back->primMem.guardEnd))
 						{
 							poly = next;
+							ScreenElement(&back->primMem, next, NULL, SCREEN_FLAG, column * pointsPerColumn + segment);
 							back->primMem.cursor = next + 1;
 						}
 

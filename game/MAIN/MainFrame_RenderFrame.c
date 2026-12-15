@@ -88,14 +88,13 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		}
 	}
 
+	screenElements.scope = (uintptr_t)sdata->ptrActiveMenu;
 	RECTMENU_RunTick(gGT);
+	screenElements.scope = 0;
 
 	if ((gGT->gameMode1 & MAIN_MENU) != 0)
 	{
 		MM_Title_DrawBranding();
-		renderCapture.screen.menu = (struct NativeScreenSpan){
-			(uintptr_t)gGT->backBuffer->primMem.start, (uintptr_t)gGT->backBuffer->primMem.cursor,
-		};
 	}
 
 	MainFrame_UpdateUIProjection(gGT);
@@ -129,12 +128,10 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 	if ((gGT->gameMode1 & PAUSE_ALL) == 0 || !g_config.livePauseBackground)
 	{
-		renderCapture.screen.hud.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 		RenderAllHUD(gGT);
 		// HUD layout reserves the row before the timer advances.
 		const struct FinalLapFrame finalLap = UI_FinalLap_Advance(gGT);
-		UI_FinalLap_Draw(gGT, &finalLap, 0);
-		renderCapture.screen.hud.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
+		renderCapture.screen.panelCount += UI_FinalLap_Draw(gGT, &finalLap, 0, renderCapture.panels + renderCapture.screen.panelCount);
 	}
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 
@@ -235,15 +232,13 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		    ((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0) && dotLightsLoadReady)
 		{
 			const struct DotLightSequence race = DotLights_AdvanceRace(gGT);
-			renderCapture.screen.lights.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
-			DotLights_Draw(gGT, &race, 0);
+			renderCapture.screen.panelCount += DotLights_Draw(gGT, &race, 0, renderCapture.panels + renderCapture.screen.panelCount);
 			struct DotLightSequence restarts[CHAOS_MAX_HUMAN_PLAYERS];
 			const int count = Chaos_AdvanceStartLights(gGT, restarts);
 			for (int i = 0; i < count; i++)
 			{
-				DotLights_Draw(gGT, &restarts[i], 0);
+				renderCapture.screen.panelCount += DotLights_Draw(gGT, &restarts[i], 0, renderCapture.panels + renderCapture.screen.panelCount);
 			}
-			renderCapture.screen.lights.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 		}
 
 		if ((gGT->renderFlags & RENDER_FLAG_SPLIT_SCREEN_LINES) != 0)
@@ -667,7 +662,8 @@ void RenderAllFlag0x40(struct GameTracker *gGT)
 	{
 		if ((gGT->gameMode1 & ADVENTURE_ARENA) != 0)
 		{
-			AH_WarpPad_AllWarppadNum();
+			renderCapture.adventureDigits = renderCapture.recording;
+			AH_WarpPad_AllWarppadNum(NULL);
 		}
 	}
 
@@ -1114,9 +1110,9 @@ int ReadyToFlip(struct GameTracker *gGT)
 
 static void RenderVSYNC_Wait(struct GameTracker *gGT)
 {
-	if (NativePresentation_Enabled() && !(gGT->gameMode1 & (PAUSE_ALL | LOADING)))
+	if (NativePresentation_Enabled() && !(gGT->gameMode1 & LOADING))
 	{
-		const bool canSample = renderCapture.valid && renderHistory.consecutive;
+		const bool canSample = (renderCapture.valid && renderHistory.consecutive) || renderCapture.screen.elementCount;
 		Platform_WaitForFlip(gGT, sdata->vsyncTillFlip, canSample ? SceneRedraw_Present : NULL);
 	}
 	else
@@ -1127,6 +1123,14 @@ static void RenderVSYNC_Wait(struct GameTracker *gGT)
 
 void RenderVSYNC(struct GameTracker *gGT)
 {
+	struct NativeScreenLayers *screen = &renderCapture.screen;
+	screen->elements = screenElements.items;
+	screen->elementCount = (gGT->gameMode1 & LOADING) ? 0 : screenElements.count;
+	screenElements.memory = NULL;
+	uint64_t context = ScreenKey(gGT->levelID, gGT->numPlyrCurrGame);
+	context = ScreenKey(context, gGT->gameMode1 & (PAUSE_ALL | MAIN_MENU | GAME_CUTSCENE | LOADING | END_OF_RACE));
+	screen->context = ScreenKey(context, (uintptr_t)sdata->ptrActiveMenu);
+	NativeGpu_PrepareScreenMotion(screen);
 	gGT->clockDurationStall = Timer_GetTime_Total();
 
 	// render checkered flag
@@ -1189,7 +1193,8 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	void *ot = &gGT->pushBuffer[0].ptrOT[0x3ff];
 
-	bool captureScreen = renderCapture.valid && renderCapture.epoch == renderHistoryEpoch;
+	bool captureScreen = !(gGT->gameMode1 & LOADING) &&
+	                     (renderCapture.screen.elementCount || (renderCapture.valid && renderCapture.epoch == renderHistoryEpoch));
 	SceneRedraw_Validate(gGT);
 	NativeGpu_BeginScreenMotion(captureScreen ? &renderCapture.screen : NULL, FP_ONE);
 	DrawOTag(ot);

@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 
@@ -177,6 +178,7 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 			return;
 		}
 
+		ScreenElement(primMem, arrow, currInst, SCREEN_BATTLE_ARROW, player->driverID);
 		primMem->cursor = arrow + 1;
 
 		arrow->tpage = UI_BATTLE_HEAD_ARROW_DRAW_MODE;
@@ -456,6 +458,7 @@ UpdateTrackerState:
 			{
 				return;
 			}
+			ScreenElement(primMem, poly, d, SCREEN_TRACKER_EDGE, side);
 			primMem->cursor = poly + 1;
 
 			CtrGpu_WriteColorCode(&poly->r0, color0);
@@ -485,6 +488,7 @@ UpdateTrackerState:
 			{
 				return;
 			}
+			ScreenElement(primMem, poly, d, SCREEN_TRACKER_FILL, side);
 			primMem->cursor = poly + 1;
 
 			// if tracking object is warpball

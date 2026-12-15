@@ -106,3 +106,5 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_draws, draws, "unallocated ghosts emit no map icon");
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

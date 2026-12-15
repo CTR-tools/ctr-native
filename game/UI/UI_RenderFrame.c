@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <custom-tracks/track_map_view.h>
 #include <widescreen.h>
@@ -214,6 +215,7 @@ void UI_RenderFrame_Racing()
 		{
 			// pointer to player structure
 			playerStruct = (struct Driver *)playerThread->object;
+			screenElements.scope = (uintptr_t)playerStruct;
 			// if player has not driven backwards very far,
 			if ((playerStruct->distanceDrivenBackwards < 0x1f5)
 
@@ -632,6 +634,7 @@ void UI_RenderFrame_Racing()
 		} while (playerThread != 0);
 	}
 
+	screenElements.scope = 0;
 	if (sdata->WrongWayDirection_bool != cVar22)
 	{
 		sdata->framesDrivingSameDirection = 0;
@@ -801,6 +804,7 @@ void UI_RenderFrame_Racing()
 
 				if ((int)primMemCurr <= (int)backBuffer->primMem.guardEnd)
 				{
+					ScreenElement(&backBuffer->primMem, primMemCurr, NULL, SCREEN_TURBO_COUNTER, 0);
 					backBuffer->primMem.cursor = primMemCurr + 9;
 					TurboCounterBar = (POLY_G4 *)primMemCurr;
 				}
@@ -1330,6 +1334,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 			prim->b0 = shineColor;
 		}
 
+		ScreenElement(&gGT->backBuffer->primMem, prim, driver, SCREEN_WUMPA, 0);
 		gGT->backBuffer->primMem.cursor = prim + 1;
 		AddPrim(gGT->pushBuffer_UI.ptrOT, prim);
 	}

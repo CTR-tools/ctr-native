@@ -335,6 +335,9 @@ u32 CTR_Main(void)
 
 			// Start new frame (ClearOTagR)
 			MainFrame_ResetDB(gGT);
+			screenElements.count = 0;
+			screenElements.scope = 0;
+			screenElements.memory = NativePresentation_Enabled() || NativeBench_Redraws() ? &gGT->backBuffer->primMem : NULL;
 
 			if (
 			    // If you're in Demo Mode

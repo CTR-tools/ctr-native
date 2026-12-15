@@ -205,3 +205,5 @@ int main(void)
 	CheckMenuTick(rows);
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

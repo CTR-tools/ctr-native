@@ -373,8 +373,9 @@ Unlocked uses spare time between simulation updates. VSync limits presentation t
 Changes take effect in play without restarting. Extra frames cost CPU and GPU time, especially at native resolution.
 The renderer can skip overdue images, but sustained work beyond the simulation budget can still slow the game down.
 Use Geometry or Perspective PGXP for subpixel motion.
-Menu and HUD elements can move between ticks when their graphics stay the same. Counters, icon changes and
-prerecorded frames keep their original cadence. Extra frames pause during loading, full pauses and debug replay
+Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.
+The pause menu continues animating over the frozen scene. New or ambiguous elements and changed glyphs
+use the current artwork immediately. Prerecorded frames keep their original cadence. Extra frames pause during loading and debug replay
 recording or playback. After a camera cut, interpolation resumes once two compatible views are available.
 
 ### Developer Hacks

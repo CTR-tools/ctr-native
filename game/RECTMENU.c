@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 #include "RECTMENU_Text.c"
@@ -68,6 +69,7 @@ void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, stru
 	if (next <= (POLY_G4 *)primMem->guardEnd)
 	{
 		p = next;
+		ScreenElement(primMem, p, NULL, SCREEN_REWARD, 0);
 		primMem->cursor = p + 1;
 	}
 	if (p)
@@ -105,7 +107,10 @@ void RECTMENU_DrawRwdBlueRect(RECT *rect, char *metas, u32 *ot, struct PrimMem *
 		colors[2] = colors[3];
 		pos[1] = rect->y + ((u8)metas[i * 4 + 3] * rect->h / 100);
 		pos[3] = rect->y + ((u8)metas[i * 4 + 7] * rect->h / 100) - pos[1] + 1;
+		uint64_t parent = screenElements.scope;
+		screenElements.scope = ScreenKey(ScreenKey(parent, (uintptr_t)metas), i);
 		RECTMENU_DrawRwdBlueRect_Subset(pos, colors, ot, primMem);
+		screenElements.scope = parent;
 	}
 }
 
@@ -120,6 +125,7 @@ void RECTMENU_DrawRwdTriangle(s16 *position, char *color, u32 *otMem, struct Pri
 	if (primmemCurr <= primMem->guardEnd)
 	{
 		p = primmemCurr;
+		ScreenElement(primMem, p, NULL, SCREEN_TRIANGLE, 0);
 		primMem->cursor = p + 1;
 	}
 
@@ -166,26 +172,32 @@ void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Co
 {
 	s32 borderFlags;
 	RECT r;
+	enum { TOP_EDGE, BOTTOM_EDGE, LEFT_EDGE, RIGHT_EDGE };
+	uint64_t scope = screenElements.scope;
 
 	r.x = p->x;
 	borderFlags = param_5;
 	r.y = p->y;
 	r.w = p->w;
 	r.h = yOffset;
+	screenElements.scope = ScreenKey(scope, TOP_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
 
 	r.y += (p->h - yOffset);
+	screenElements.scope = ScreenKey(scope, BOTTOM_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
 
 	r.y = p->y + yOffset;
 	r.w = xOffset;
 	// NOTE(aalhendi): Double the signed short inset, retaining retail's shift/truncate order.
 	r.h = p->h - (s16)((s32)((u32)yOffset << 16) >> 15);
+	screenElements.scope = ScreenKey(scope, LEFT_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
 
 	r.x += (p->w - xOffset);
+	screenElements.scope = ScreenKey(scope, RIGHT_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
-	return;
+	screenElements.scope = scope;
 }
 
 
@@ -411,6 +423,9 @@ static void RECTMENU_PrepareLayout(struct RectMenu *menu, s16 width)
 // Keep that order on the tick and exclude those hierarchies from generic redraw.
 static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth, bool prepare)
 {
+	uint64_t parent = screenElements.scope;
+	uint64_t owner = ScreenKey(parent, (uintptr_t)menu);
+	screenElements.scope = owner;
 	bool repeatable = true;
 	s16 baseFlags = 0;
 	s16 fontType;
@@ -508,6 +523,7 @@ static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s1
 				// signed result; a direct OR changes GCC 2.8's loop constant folding.
 				if (textIndex > 0)
 				{
+					screenElements.scope = ScreenKey(owner, rowIndex + 1);
 					const char *text = LANG_GetString(textIndex);
 					if (menu->state & CENTER_MENU_TEXT)
 					{
@@ -526,6 +542,7 @@ static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s1
 			++rowIndex;
 		} while (row->stringIndex != -1);
 	}
+	screenElements.scope = owner;
 	if (!(menu->state & (HIDE_ROW_HIGHLIGHT | ONLY_DRAW_TITLE)))
 	{
 		s32 baseY;
@@ -594,6 +611,7 @@ static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s1
 		}
 		RECTMENU_DrawFullRect(menu, &borders);
 	}
+	screenElements.scope = parent;
 	return repeatable;
 }
 

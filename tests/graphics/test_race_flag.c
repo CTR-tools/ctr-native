@@ -125,3 +125,5 @@ int main(void)
 	CTR_TEST_CHECK(!RaceFlag_DrawFrame(&fade) && db.primMem.cursor != packets, "fade emits without flag geometry");
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

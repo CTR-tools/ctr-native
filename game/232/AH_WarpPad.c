@@ -78,21 +78,21 @@ CTR_STATIC_ASSERT(sizeof(struct WarpPad) < THREAD_MEDIUM_STACK_SIZE - sizeof(str
 CTR_STATIC_ASSERT(offsetof(struct WarpPad, lightDirGem) == 0x9c);
 CTR_STATIC_ASSERT(offsetof(struct WarpPad, levelID) == 0xb4);
 
-void AH_WarpPad_AllWarppadNum()
+void AH_WarpPad_AllWarppadNum(struct Instance *(*sample)(struct Instance *))
 {
 	for (struct Thread *t = GAME_TRACKER->threadBuckets[WARPPAD].thread; t != NULL; t = t->siblingThread)
 	{
-		AH_Requirements_SelectDigits(&((struct WarpPad *)t->object)->requirements);
+		AH_Requirements_SelectDigits(&((struct WarpPad *)t->object)->requirements, sample);
 	}
 	for (struct Thread *t = GAME_TRACKER->threadBuckets[STATIC].thread; t != NULL; t = t->siblingThread)
 	{
 		if (t->funcThTick == AH_Door_ThTick)
 		{
-			AH_Requirements_SelectDigits(&((struct WoodDoor *)t->object)->requirements);
+			AH_Requirements_SelectDigits(&((struct WoodDoor *)t->object)->requirements, sample);
 		}
 		else if (t->funcThTick == AH_Garage_ThTick)
 		{
-			AH_Requirements_SelectDigits(&((struct BossGarageDoor *)t->object)->requirements);
+			AH_Requirements_SelectDigits(&((struct BossGarageDoor *)t->object)->requirements, sample);
 		}
 	}
 }

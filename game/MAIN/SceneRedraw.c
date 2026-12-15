@@ -150,6 +150,10 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	{
 		RenderGroundSkids(game);
 	}
+	if (renderCapture.adventureDigits)
+	{
+		AH_WarpPad_AllWarppadNum(SceneRedraw_ModelOwner);
+	}
 	if (!RenderAllTitleDPP(game, SceneRedraw_ModelOwner))
 	{
 		return false;
@@ -238,14 +242,23 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	{
 		return false;
 	}
-	// The confirmed endpoint already includes every post-queue visibility
-	// change and depth tie. Replay those commands verbatim on a cut or pause.
+	// A pause or camera cut freezes world packets. The UI has independent
+	// history and can still animate over that exact ordering table.
 	u32 *root = source->pushBuffer[0].ptrOT + SCENE_VIEW_WORDS - 1;
 	if (phase >= FP_ONE || !renderCapture.valid || renderHistoryEpoch != renderCapture.epoch ||
 	    renderHistory.views != source->numPlyrCurrGame || !renderHistory.consecutive ||
 	    (source->gameMode1 & (PAUSE_ALL | LOADING)))
 	{
+		bool animateMenu = phase < FP_ONE && renderCapture.screen.elementCount && !(source->gameMode1 & LOADING);
+		if (animateMenu)
+		{
+			NativeGpu_BeginScreenMotion(&renderCapture.screen, phase);
+		}
 		bool drawn = NativeGpu_DrawSample(root, NULL, 0);
+		if (animateMenu)
+		{
+			NativeGpu_EndScreenMotion();
+		}
 		buf->draws += drawn;
 		return drawn;
 	}
@@ -310,7 +323,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 
 static bool SceneRedraw_Present(struct GameTracker *game, int phase)
 {
-	if (renderCapture.epoch != renderHistoryEpoch || !Platform_CanDrawSample())
+	if (!Platform_CanDrawSample())
 	{
 		return false;
 	}
@@ -345,6 +358,8 @@ static void SceneRedraw_Shutdown(void)
 		printf("[Redraw] passes=%zu movedViews=%zu arenaBytes=%zu historyBytes=%zu\n", sceneBuffers.draws, sceneBuffers.changed,
 		       sceneBuffers.capacity, renderHistory.count * sizeof(struct RenderHistorySlot));
 	}
+	free(screenElements.items);
+	screenElements = (struct ScreenElementCapture){0};
 	NativeGpu_ReleaseScreenMotion();
 	NativePgxp_ReleaseSample();
 	free(sceneBuffers.arena);

@@ -35,13 +35,14 @@ static int DotLights_Scale(const struct GameTracker *gGT)
 	return gGT->numPlyrCurrGame == 2 ? DOT_LIGHT_SCALE_2P : DOT_LIGHT_SCALE_3P4P;
 }
 
-void DotLights_Draw(struct GameTracker *gGT, const struct DotLightSequence *sequence, int phase)
+size_t DotLights_Draw(struct GameTracker *gGT, const struct DotLightSequence *sequence, int phase, struct NativeScreenGroup *groups)
 {
 	if (gGT->numPlyrCurrGame == 0 || sequence->timer < DOT_LIGHT_TIMER_SHOW_MIN)
 	{
-		return;
+		return 0;
 	}
 
+	size_t count = 0;
 	// Only the panel moves between ticks. Lamp changes stay on their audio cue.
 	const int timer = sequence->timer - FP_Mult(sequence->step, PresentationPhase_Bounded(gGT, phase));
 	const int scale = DotLights_Scale(gGT);
@@ -63,15 +64,25 @@ void DotLights_Draw(struct GameTracker *gGT, const struct DotLightSequence *sequ
 		const int newPosX = bounds.x - pb->rect.x - Widescreen_CenteredEdgeShift(rawWidth);
 		const int newPosY = bounds.y - pb->rect.y;
 
+		uintptr_t start = (uintptr_t)gGT->backBuffer->primMem.cursor;
 		for (s32 lightIndex = 0; lightIndex < DOT_LIGHT_COUNT; lightIndex++)
 		{
 			const int iconIndex = (sequence->timer <= s_dotLightThresholds[lightIndex]) +
 			    DOT_LIGHT_GREEN_ICON_OFFSET * (lightIndex == DOT_LIGHT_GREEN_INDEX);
 			DecalHUD_DrawPolyFT4(gGT->trafficLights.all[iconIndex], newPosX + (sizeX * lightIndex), newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
 		}
+		RECT previous;
+		if (groups && sequence->step && DotLights_GetBounds(gGT, playerIndex, sequence->timer + sequence->step, &previous) &&
+		    bounds.y != previous.y)
+		{
+			groups[count++] = (struct NativeScreenGroup){
+				.packets = {start, (uintptr_t)gGT->backBuffer->primMem.cursor},
+				.dy = bounds.y - previous.y,
+			};
+		}
 	}
+	return count;
 }
-
 
 static s32 DotLights_TweenPos(s32 value)
 {
