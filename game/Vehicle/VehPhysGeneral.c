@@ -260,12 +260,12 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			}
 			if (-1 < rawSpeed)
 			{
-				goto LAB_8005fd74;
+				goto checkForwardDirection;
 			}
 		}
 		else
 		{
-		LAB_8005fd74:
+		checkForwardDirection:
 			if (-1 < baseSpeed)
 			{
 				initialDirection = 1;
@@ -403,7 +403,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 #endif
 					currentRate = CTR_MipsAddLo(currentRate, rate);
 					crossedTarget = rotCurrW_original < currentRate;
-					goto LAB_8005fee4;
+					goto clampTurnRate;
 				}
 				if (rotCurrW_original < currentRate)
 				{
@@ -428,7 +428,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 #endif
 					currentRate = CTR_MipsSubLo(currentRate, rate);
 					crossedTarget = currentRate < rotCurrW_original;
-				LAB_8005fee4:
+				clampTurnRate:
 					if (crossedTarget)
 					{
 						currentRate = rotCurrW_original;
@@ -850,12 +850,12 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 							}
 						}
 					}
-					goto LAB_80060284;
+					goto checkWobbleDisable;
 				}
 			}
 		}
 		wobbleTimer = 0;
-	LAB_80060284:
+	checkWobbleDisable:
 		rotCurrW_interp = turnResistMaxBitshift;
 		if (turnResistMaxBitshift < 0)
 		{

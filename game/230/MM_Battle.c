@@ -485,7 +485,7 @@ LAB_Battle_ValidSetup:
 			{
 				if ((mm_menuBattleType.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
-					goto LAB_800b1d7c;
+					goto LAB_Battle_ResetLifeCountHighlight;
 				}
 				else
 				{
@@ -522,14 +522,14 @@ LAB_Battle_ValidSetup:
 				}
 				else if ((mm_menuBattleType.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
-				LAB_800b1d7c:
-				{
-					register s32 transitionState CTR_PSX_REGISTER("$6");
-					register u32 rowStatePage CTR_PSX_REGISTER("$16");
-					CTR_PSX_CAPTURE_REGISTER(transitionState, mm_battleTransitionState);
-					CTR_PSX_CAPTURE_REGISTER(rowStatePage, 0);
-					CTR_PSX_PAGE_LVALUE(u16, rowStatePage, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted) = transitionState;
-				}
+				LAB_Battle_ResetLifeCountHighlight:
+					{
+						register s32 transitionState CTR_PSX_REGISTER("$6");
+						register u32 rowStatePage CTR_PSX_REGISTER("$16");
+						CTR_PSX_CAPTURE_REGISTER(transitionState, mm_battleTransitionState);
+						CTR_PSX_CAPTURE_REGISTER(rowStatePage, 0);
+						CTR_PSX_PAGE_LVALUE(u16, rowStatePage, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted) = transitionState;
+					}
 				}
 			}
 			else if ((buttonTapP1 & BTN_RIGHT) != 0)
@@ -842,13 +842,13 @@ LAB_Battle_ValidSetup:
 			{
 				goto LAB_Battle_PointLength;
 			}
-			goto LAB_800b25f0;
+			goto LAB_Battle_DrawTeams;
 		}
 		if (battleTypeMenu->rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW)
 		{
 			goto LAB_Battle_LifeLength;
 		}
-		goto LAB_800b25f0;
+		goto LAB_Battle_DrawTeams;
 	LAB_Battle_PointLength:
 		lengthMenu = &mm_menuBattleLengthPoints;
 
@@ -958,7 +958,7 @@ LAB_Battle_ValidSetup:
 		s16 teamIndex;
 		u32 sharedTeamPadding;
 		register s32 teamFont CTR_PSX_REGISTER("$7");
-	LAB_800b25f0:
+	LAB_Battle_DrawTeams:
 		teamFont = FONT_BIG;
 
 		teamPanelX = BATTLE_TEAM_PANEL_START_X;

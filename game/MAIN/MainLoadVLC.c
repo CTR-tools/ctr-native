@@ -5,7 +5,7 @@ char s_VlcTable[0xC] = "VlcTable";
 void *ptrVlcTable;
 s32 bool_IsLoaded_VlcTable;
 
-void MainLoadVLC_Callback(struct LoadQueueSlot *param_1)
+void MainLoadVLC_Callback(struct LoadQueueSlot *slot)
 {
 	// VLC is now loaded
 	bool_IsLoaded_VlcTable = 1;
@@ -13,7 +13,7 @@ void MainLoadVLC_Callback(struct LoadQueueSlot *param_1)
 
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Native keeps the loaded VLC pointer in host-visible state.
-	ptrVlcTable = param_1->ptrDestination;
+	ptrVlcTable = slot->ptrDestination;
 #endif
 }
 

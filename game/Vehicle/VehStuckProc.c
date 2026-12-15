@@ -1053,7 +1053,7 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 				d->KartStates.RevEngine.overRevTimerMS = 0;
 			}
 		}
-		goto LAB_80067dec;
+		goto checkRevEngineBusy;
 	}
 	d->KartStates.RevEngine.overRevTimerMS = 0;
 
@@ -1155,7 +1155,7 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 		d->KartStates.RevEngine.lockoutFlags &= ~REV_ENGINE_LOCKOUT_PEDAL_HELD;
 	}
 
-LAB_80067dec:;
+checkRevEngineBusy:;
 
 	packedStatus = *(VehStuckProcWord *)(void *)&d->KartStates.RevEngine.emptyCooldownTimerMS;
 	if ((packedStatus & REV_ENGINE_PACKED_BUSY_MASK) == 0)

@@ -359,7 +359,7 @@ void LOAD_HowlCallback(u8 result, u8 *unk);
 int LOAD_HowlSectorChainStart(CdlFILE *cdlFileHWL, void *ptrDestination, int firstSector,
                               int numSector); // 2nd param might be `struct SampleBlockHeader*`
 int LOAD_HowlSectorChainEnd(void);
-void MainLoadVLC_Callback(struct LoadQueueSlot *param_1);
+void MainLoadVLC_Callback(struct LoadQueueSlot *slot);
 
 void LOAD_InitCD(void);
 int LOAD_InitCDvol(void);
@@ -382,7 +382,7 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct JitPool *rain, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueLevInstances(struct CameraDC *cDC, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
-void RenderBucket_Execute(void *param_1, struct PrimMem *param_2);
+void RenderBucket_Execute(void *bucketEntry, struct PrimMem *primMem);
 void DrawTires_Solid(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
 void DrawTires_Reflection(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
 void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimMem *primMem, u8 numPlyr, int swapchainIndex);
@@ -459,7 +459,7 @@ void Unknown_8006c558(u32 *r0, u32 *r1, u32 *r2, u32 *r3, u32 *r4);
 void MATRIX_SET_r11r12r13r14r15(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4);
 void Unknown_8006c600(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4);
 #endif
-int SquareRoot0_stub(int param_1);
+int SquareRoot0_stub(int value);
 VECTOR *Unknown_8006c6c8(VECTOR *input, VECTOR *output, MATRIX *matrix);
 VECTOR *ApplyMatrixLV_stub(VECTOR *input, VECTOR *output);
 void MATH_MatrixMul(MATRIX *output, MATRIX *input, MATRIX *transform);
@@ -563,9 +563,9 @@ void RECTMENU_ClearInput(void);
 void RECTMENU_CollectInput(void);
 void RECTMENU_ProcessState(void);
 s32 RECTMENU_ProcessInput(struct RectMenu *m);
-void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 param_3, u32 *otMem);
-void RECTMENU_DrawOuterRect_HighLevel(RECT *r, const Color *color, s16 param_3, u32 *otMem);
-void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Color *color, s16 param_5, u32 *otMem);
+void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 flags, u32 *otMem);
+void RECTMENU_DrawOuterRect_HighLevel(RECT *r, const Color *color, s16 flags, u32 *otMem);
+void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Color *color, s16 flags, u32 *otMem);
 char *RECTMENU_DrawTime(s32 ticks);
 void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, struct PrimMem *primMem);
 void RECTMENU_DrawRwdBlueRect(RECT *rect, char *metas, u32 *ot, struct PrimMem *primMem);
@@ -666,7 +666,7 @@ void UI_Weapon_DrawBG(s16 posX, s16 posY, s16 scale, struct Driver *d);
 void UI_WeaponBG_AnimateShine(void);
 void UI_WeaponBG_DrawShine(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, char transparency, s16 scaleX, s16 scaleY, u32 unusedColor);
 void UI_TrackerBG(struct Icon *icon, s32 centerX, s32 centerY, struct PrimMem *primMem, u32 *ot, char transparency, s16 scaleX, s16 scaleY, u32 color);
-void UI_DrawNumWumpa(s16 param_1, s16 param_2, struct Driver *d);
+void UI_DrawNumWumpa(s16 posX, s16 posY, struct Driver *d);
 void UI_DrawNumKey(s16 posX, s16 posY, struct Driver *driver);
 void UI_DrawNumRelic(s16 posX, s16 posY, struct Driver *driver);
 void UI_DrawNumTrophy(s16 posX, s16 posY, struct Driver *driver);
@@ -1064,7 +1064,7 @@ void AH_MaskHint_SpawnParticles(s16 numParticles, struct ParticleEmitter *emSet,
 void AH_MaskHint_LerpVol(int blend);
 void AH_MaskHint_Update(void);
 
-struct Particle *Particle_Init(u32 param_1, struct IconGroup *ig, struct ParticleEmitter *emSet);
+struct Particle *Particle_Init(u32 unused, struct IconGroup *ig, struct ParticleEmitter *emSet);
 void Particle_FuncPtr_PotionShatter(struct Particle *p);
 void Particle_FuncPtr_SpitTire(struct Particle *p);
 void Particle_FuncPtr_ExhaustUnderwater(struct Particle *p);
@@ -1073,7 +1073,7 @@ void Vector_SpecLightNoSpin3D(struct Instance *inst, const SVec3 *rot, const SVe
 
 // 233
 void CS_Garage_ZoomOut(s16 zoomState);
-void CS_Garage_MenuProc(struct RectMenu *param_1);
+void CS_Garage_MenuProc(struct RectMenu *menu);
 void CS_Garage_Init(void);
 struct RectMenu *CS_Garage_GetMenuPtr(void);
 void CS_BoxScene_InstanceSplitLines(void);

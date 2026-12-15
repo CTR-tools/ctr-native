@@ -37,7 +37,7 @@ void AH_SaveObj_ThTick(struct Thread *t)
 		{
 			save->flags = AH_SAVEOBJ_FLAG_NONE;
 			save->scanlineFrame = AH_SAVEOBJ_SCANLINE_START_FRAME;
-			goto LAB_800af72c;
+			goto advanceSaveObjAnim;
 		}
 
 		// if camera is not transitioning
@@ -99,7 +99,7 @@ void AH_SaveObj_ThTick(struct Thread *t)
 				}
 			}
 		}
-		goto LAB_800af72c;
+		goto advanceSaveObjAnim;
 	}
 	else
 	{
@@ -111,7 +111,7 @@ void AH_SaveObj_ThTick(struct Thread *t)
 		{
 			// dont trigger menu, but play
 			// sound of the load/save screen
-			goto LAB_800af72c;
+			goto advanceSaveObjAnim;
 		}
 
 		// If hint is not unlocked
@@ -164,13 +164,13 @@ void AH_SaveObj_ThTick(struct Thread *t)
 				// clear HUD flags
 				GAME_TRACKER->hudFlags = 0;
 			}
-			goto LAB_800af72c;
+			goto advanceSaveObjAnim;
 		}
 	}
 
 	save->scanlineFrame = AH_SAVEOBJ_SCANLINE_START_FRAME;
 
-LAB_800af72c:
+advanceSaveObjAnim:
 
 	// SaveObj keeps the save/load instance pointer first.
 	if (save->inst != NULL)

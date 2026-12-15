@@ -215,7 +215,7 @@ HANDLE_EXITING:
 			// increment counter
 			demoModeIndex += 1;
 		}
-		goto LAB_800abfc0;
+		goto loadCutsceneLevel;
 
 	// scrapbook
 	case MM_EXIT_ROUTE_SCRAPBOOK:
@@ -229,7 +229,7 @@ HANDLE_EXITING:
 		*menuState = scrapbookState;
 
 		cutsceneLev = SCRAPBOOK;
-	LAB_800abfc0:
+	loadCutsceneLevel:
 
 		// Load level
 		MainRaceTrack_RequestLoad(cutsceneLev);

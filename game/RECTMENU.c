@@ -31,10 +31,10 @@ void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 	RECTMENU_DRAW_GT4(icon, posX, posY, primMem, ot, color0, color1, color2, color3, (u8)transparency, (s16)scale);
 }
 
-void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 param_3, u32 *otMem)
+void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 flags, u32 *otMem)
 {
-	param_3 & 0x20 ? CTR_Box_DrawClearBox(r, color, TRANS_50_DECAL, otMem, &GAME_TRACKER->backBuffer->primMem)
-	               : CTR_Box_DrawSolidBox(r, color, otMem, &GAME_TRACKER->backBuffer->primMem);
+	flags & 0x20 ? CTR_Box_DrawClearBox(r, color, TRANS_50_DECAL, otMem, &GAME_TRACKER->backBuffer->primMem)
+	             : CTR_Box_DrawSolidBox(r, color, otMem, &GAME_TRACKER->backBuffer->primMem);
 }
 
 char s_timeString[0x14] = "%ld:%ld%ld:%ld%ld";
@@ -151,13 +151,13 @@ void RECTMENU_DrawRwdTriangle(s16 *position, char *color, u32 *otMem, struct Pri
 	return;
 }
 
-void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Color *color, s16 param_5, u32 *otMem)
+void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Color *color, s16 flags, u32 *otMem)
 {
 	s32 borderFlags;
 	RECT r;
 
 	r.x = p->x;
-	borderFlags = param_5;
+	borderFlags = flags;
 	r.y = p->y;
 	r.w = p->w;
 	r.h = yOffset;
@@ -177,9 +177,9 @@ void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Co
 	return;
 }
 
-void RECTMENU_DrawOuterRect_HighLevel(RECT *r, const Color *color, s16 param_3, u32 *otMem)
+void RECTMENU_DrawOuterRect_HighLevel(RECT *r, const Color *color, s16 flags, u32 *otMem)
 {
-	RECTMENU_DrawOuterRect_LowLevel(r, 3, 2, color, param_3, otMem);
+	RECTMENU_DrawOuterRect_LowLevel(r, 3, 2, color, flags, otMem);
 	return;
 }
 
