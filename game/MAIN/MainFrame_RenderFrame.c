@@ -632,6 +632,16 @@ void RenderDispEnv_World(struct GameTracker *gGT)
 }
 
 // I need a better name
+static void RenderGroundSkids(struct GameTracker *game)
+{
+	for (int i = 0; i < game->numPlyrCurrGame; i++)
+	{
+		struct PushBuffer *view = &game->pushBuffer[i];
+		VehGroundSkids_Main(game, game->threadBuckets[PLAYER].thread, view);
+		VehGroundSkids_Main(game, game->threadBuckets[ROBOT].thread, view);
+	}
+}
+
 void RenderAllFlag0x40(struct GameTracker *gGT)
 {
 	if ((gGT->renderFlags & RENDER_FLAG_EFFECT_BUCKETS) == 0)
@@ -661,13 +671,12 @@ void RenderAllFlag0x40(struct GameTracker *gGT)
 
 	VehTurbo_ProcessBucket(gGT->threadBuckets[TURBO].thread);
 
-	int i;
-	struct PushBuffer *pb;
-	for (i = 0; i < gGT->numPlyrCurrGame; i++)
+	struct PrimMem *memory = &gGT->backBuffer->primMem;
+	uintptr_t first = (uintptr_t)memory->cursor;
+	RenderGroundSkids(gGT);
+	if (renderCapture.valid && first != (uintptr_t)memory->cursor)
 	{
-		pb = &gGT->pushBuffer[i];
-		VehGroundSkids_Main(gGT->threadBuckets[PLAYER].thread, pb);
-		VehGroundSkids_Main(gGT->threadBuckets[ROBOT].thread, pb);
+		renderCapture.layers.skids = (struct RenderSpan){first, (uintptr_t)memory->cursor};
 	}
 }
 

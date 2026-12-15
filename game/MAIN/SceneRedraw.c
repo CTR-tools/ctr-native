@@ -145,6 +145,10 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 			Particle_RenderView(game, &game->pushBuffer[i], game->particleList_ordinary, SceneRedraw_ModelOwner);
 		}
 	}
+	if (renderCapture.layers.skids.first)
+	{
+		RenderGroundSkids(game);
+	}
 	RenderBucket_Execute(buf->entries, &db->primMem);
 	if (renderCapture.layers.tires.first)
 	{
