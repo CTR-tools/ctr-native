@@ -565,18 +565,11 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		}
 		errorMessagePosIndex = (s16)posIndex;
 		enteringTransitions = mm_trackTransitions;
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(enteringFramePage, "mm_trackTransitionFrame", enteringTransitions);
+		slideFrames = MM_TRACK_SELECT_SLIDE_FRAMES;
 #ifdef CTR_NATIVE
-		enteringFramePage = 0;
 		enteringFrame = mm_trackTransitionFrame;
 #else
-		asm("lui %0,%%hi("
-		    "mm_trackTransitionFrame"
-		    ")"
-		    : "=r"(enteringFramePage)
-		    : "r"(enteringTransitions));
-#endif
-		slideFrames = MM_TRACK_SELECT_SLIDE_FRAMES;
-#ifndef CTR_NATIVE
 		asm("lh %0,%%lo("
 		    "mm_trackTransitionFrame"
 		    ")(%1)"
@@ -636,8 +629,8 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		break;
 	}
 
+	CTR_PSX_RELOAD(menuLocal);
 #ifndef CTR_NATIVE
-	asm("" : "+m"(menuLocal));
 	asm("" : "=m"(trackCountWork));
 #endif
 
@@ -666,19 +659,12 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		u32 trackStatePage;
 		register struct RectMenu *menuView CTR_PSX_REGISTER("$14");
 		s32 trackChangeValue;
+		CTR_PSX_LOAD_SYMBOL_PAGE(trackStatePage, "mm_trackChangeFrames");
+		menuView = menuLocal;
+		CTR_PSX_DEPEND_VALUE(menuView, trackStatePage);
 #ifdef CTR_NATIVE
-		trackStatePage = 0;
-		(void)trackStatePage;
 		trackChangeValue = mm_trackChangeFrames;
 #else
-		asm("lui %0,%%hi("
-		    "mm_trackChangeFrames"
-		    ")"
-		    : "=r"(trackStatePage));
-#endif
-		menuView = menuLocal;
-#ifndef CTR_NATIVE
-		asm("" : "+r"(menuView) : "r"(trackStatePage));
 		asm volatile("lw %0,%%lo("
 		             "mm_trackChangeFrames"
 		             ")(%1)"
@@ -904,9 +890,7 @@ trackSelectionMenuDone:
 				             : "+r"(currentTrack));
 #endif
 				menuUpdate = menuLocal;
-#ifndef CTR_NATIVE
-				asm volatile("" : "+r"(menuUpdate) : "r"(currentTrack));
-#endif
+				CTR_PSX_DEPEND_VALUE(menuUpdate, currentTrack);
 				menuUpdate->rowSelected = currentTrack;
 			}
 		}
@@ -936,12 +920,10 @@ trackSelectionMenuDone:
 		    : "=r"(scanTracker));
 #endif
 		trackCount = numTracks;
-#ifndef CTR_NATIVE
-		asm("" : "+r"(trackCount) : "r"(scanTracker));
-#endif
+		CTR_PSX_DEPEND_VALUE(trackCount, scanTracker);
 		scanMenu = menuLocal;
+		CTR_PSX_DEPEND_VALUE(scanMenu, trackCount);
 #ifndef CTR_NATIVE
-		asm("" : "+r"(scanMenu) : "r"(trackCount));
 		asm volatile("lw %0,%%lo("
 		             "g_gameTrackerPtr"
 		             ")(%0)"
@@ -975,14 +957,7 @@ trackSelectionMenuDone:
 	rowIndex = 0;
 	{
 		register u32 gameTrackerPage CTR_PSX_REGISTER("$23");
-#ifdef CTR_NATIVE
-		gameTrackerPage = 0;
-#else
-		asm("lui %0,%%hi("
-		    "g_gameTrackerPtr"
-		    ")"
-		    : "=r"(gameTrackerPage));
-#endif
+		CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
 		// Draw each visible row, wrapping past locked and final tracks.
 		do
 		{
@@ -1147,24 +1122,11 @@ trackSelectionMenuDone:
 					{
 						register u32 starFlagsAddress CTR_PSX_REGISTER("$2");
 						register u32 gameProgressBase CTR_PSX_REGISTER("$14");
-						asm("lui %0,%%hi("
-						    "mm_timeTrialStarFlags"
-						    ")"
-						    : "=r"(starFlagsAddress));
-						asm("addiu %0,%0,%%lo("
-						    "mm_timeTrialStarFlags"
-						    ")"
-						    : "+r"(starFlagsAddress));
+						CTR_PSX_LOAD_SYMBOL_PAGE(starFlagsAddress, "mm_timeTrialStarFlags");
+						CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(starFlagsAddress, "mm_timeTrialStarFlags", (u32)mm_timeTrialStarFlags);
 						starFlagsAddress = (starIndex << 1) + starFlagsAddress;
-						asm("lui %0,%%hi("
-						    "gameSave"
-						    ")"
-						    : "=r"(gameProgressBase)
-						    : "r"(starFlagsAddress));
-						asm("addiu %0,%0,%%lo("
-						    "gameSave"
-						    ")"
-						    : "+r"(gameProgressBase));
+						CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(gameProgressBase, "gameSave", starFlagsAddress);
+						CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(gameProgressBase, "gameSave", (u32)&gameSave);
 						beatenFlagBit = *((u16 *)starFlagsAddress);
 						timeTrialFlags = ((u32 *)(gameProgressBase + MM_TRACK_SELECT_TIME_TRIAL_FLAGS_OFFSET))
 						    [((*((struct GameTracker **)(((u32)gameTrackerPage) + MM_GAME_TRACKER_PAGE_OFFSET)))->levelID *
@@ -1192,11 +1154,7 @@ trackSelectionMenuDone:
 							starColorIndex = starColors[starIndex];
 						}
 #ifndef CTR_NATIVE
-						asm("lui %0,%%hi("
-						    "g_ptrColor"
-						    ")"
-						    : "=r"(colorPointerPage)
-						    : "r"(starColorIndex));
+						CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(colorPointerPage, "g_ptrColor", starColorIndex);
 						asm("addiu %0,%0,%%lo("
 						    "g_ptrColor"
 						    ")\n\t.set $10,$15"
@@ -1521,18 +1479,12 @@ trackSelectionMenuDone:
 									register s32 mapRectY CTR_PSX_REGISTER("$2");
 									mapFromY = (u16)mapTransitions[1].currY;
 									mapToY = (u16)mapTransitions[2].currY;
-#ifdef CTR_NATIVE
-									mapTrackerPage = 0;
-#else
-									asm("lui %0,%%hi(g_gameTrackerPtr)" : "=r"(mapTrackerPage));
-#endif
+									CTR_PSX_LOAD_SYMBOL_PAGE(mapTrackerPage, "g_gameTrackerPtr");
 									mapRectY = (u16)mapRect.y;
 									mapToY -= mapFromY;
 									mapRectY += mapToY;
 									mapRect.y = mapRectY;
-#ifndef CTR_NATIVE
-									asm volatile("" : : "m"(mapRect.y));
-#endif
+									CTR_PSX_OBSERVE_MEMORY(mapRect.y);
 									mapRectY += MM_TRACK_SELECT_MAP_CENTER_Y_OFFSET;
 									mapRect.y = mapRectY;
 								}
@@ -1553,22 +1505,11 @@ trackSelectionMenuDone:
 							mapHeight = mapHeight - ((s32)mapTopV0);
 							mapHeight += (s32)mapBottomV2;
 							mapHeight -= (s32)mapBottomV0;
-#ifdef CTR_NATIVE
-							mapOffsetBase = mm_trackDrawMapOffset;
-#else
 							{
 								u32 mapOffsetPage;
-								asm("lui %0,%%hi("
-								    "mm_trackDrawMapOffset"
-								    ")"
-								    : "=r"(mapOffsetPage));
-								asm("addiu %0,%1,%%lo("
-								    "mm_trackDrawMapOffset"
-								    ")"
-								    : "=r"(mapOffsetBase)
-								    : "r"(mapOffsetPage));
+								CTR_PSX_LOAD_SYMBOL_PAGE(mapOffsetPage, "mm_trackDrawMapOffset");
+								CTR_PSX_ADD_SYMBOL_LOW(mapOffsetBase, mapOffsetPage, "mm_trackDrawMapOffset", mm_trackDrawMapOffset);
 							}
-#endif
 #ifndef CTR_NATIVE
 							// NOTE(aalhendi): GCC 2.8.1 leaves 15 words different in this C
 							// loop. PSX substitutes the retail register and delay-slot schedule;

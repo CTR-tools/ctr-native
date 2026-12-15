@@ -438,15 +438,11 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 				}
 			}
 
-#if defined(CTR_NATIVE)
-			rotCurrW_original = (int)(s16)currentRate;
-#else
 			{
 				int narrowedRate = CTR_MipsSll(currentRate, 16);
 
-				__asm__("sra %0,%1,16" : "=r"(rotCurrW_original) : "r"(narrowedRate));
+				CTR_PSX_SHIFT_RIGHT_ARITHMETIC(rotCurrW_original, narrowedRate, 16);
 			}
-#endif
 			driver->rotationSpinRate = (s16)currentRate;
 		}
 	}
@@ -504,11 +500,10 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		register u32 brakeActions CTR_PSX_REGISTER("$8");
 		b32 brakeWithAccel;
 
+		CTR_PSX_LOAD_WORD_AFTER(brakeActions, actionsFlagSet, modelRotVelocity);
 #if defined(CTR_NATIVE)
-		brakeActions = actionsFlagSet;
 		brakeWithAccel = (b32)(brakeActions & ACTION_BRAKE_WITH_ACCEL);
 #else
-		__asm__("lw %0,%1" : "=r"(brakeActions) : "m"(actionsFlagSet), "r"(modelRotVelocity));
 		__asm__("andi %0,%1,32" : "=r"(brakeWithAccel) : "r"(brakeActions), "r"(turnResistMaxBitshift));
 #endif
 		if (brakeWithAccel != 0)
@@ -652,23 +647,16 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			register struct Driver *lerpDriver CTR_PSX_REGISTER("$4");
 			register int lerpTurn CTR_PSX_REGISTER("$6");
 			int lerpResult;
-#if !defined(CTR_NATIVE)
 			int narrowedTurnAngle;
-#endif
 
 			CTR_PSX_COPY_VALUE(lerpDriver, driver);
 			CTR_PSX_LOAD_SIGNED_HALF(driftAngleValue, driver, offsetof(struct Driver, turnAngleCurr), driver->turnAngleCurr);
 			CTR_PSX_COPY_VALUE(lerpTurn, turnAngleValue);
 			lerpResult = VehPhysGeneral_LerpToForwards(lerpDriver, driftAngleValue, lerpTurn, lerpTarget);
 
-#if defined(CTR_NATIVE)
-			driver->turnAngleLerpVel = (s16)lerpResult;
-			turnAngleValue = (int)(s16)lerpResult;
-#else
 			narrowedTurnAngle = CTR_MipsSll(lerpResult, 16);
-			__asm__ volatile("sh %1,%0" : "=m"(driver->turnAngleLerpVel) : "r"(lerpResult));
-			__asm__("sra %0,%1,16" : "=r"(turnAngleValue) : "r"(narrowedTurnAngle));
-#endif
+			CTR_PSX_STORE_HALF(driver->turnAngleLerpVel, lerpResult);
+			CTR_PSX_SHIFT_RIGHT_ARITHMETIC(turnAngleValue, narrowedTurnAngle, 16);
 		}
 	}
 
@@ -897,15 +885,9 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			register int frameTime CTR_PSX_REGISTER("$8");
 			register int integratedAngle CTR_PSX_REGISTER("$2");
 
-#if defined(CTR_NATIVE)
-			mapSpeed = speedApprox;
-			mapMinimum = 0;
-			mapMaximum = VEH_PHYS_ANGULAR_AIR_TURN_SPEED_MAX;
-#else
-			__asm__("move %0,$0" : "=r"(mapMinimum));
-			__asm__("li %0,0x600" : "=r"(mapMaximum));
-			__asm__("lw %0,%1" : "=r"(mapSpeed) : "m"(speedApprox));
-#endif
+			CTR_PSX_ZERO_VALUE(mapMinimum);
+			CTR_PSX_LOAD_IMMEDIATE(mapMaximum, VEH_PHYS_ANGULAR_AIR_TURN_SPEED_MAX);
+			CTR_PSX_LOAD_WORD(mapSpeed, speedApprox);
 			CTR_PSX_LOAD_SIGNED_HALF(turnResistMinBitshift, driver, offsetof(struct Driver, angle), driver->angle);
 			driver->turnWobbleTimer = (s16)wobbleTimer;
 			driver->turnWobbleAngle = (s16)turnResistMaxBitshift;
@@ -1334,15 +1316,7 @@ PROCESS_ACCEL:
 	MTC2((u32)(u16)acceleration, 1);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_mvmva(1, 0, 0, 3, 0);
-#if defined(CTR_NATIVE)
-	rotatedX = MFC2_S(25);
-	rotatedY = MFC2_S(26);
-	rotatedZ = MFC2_S(27);
-#else
-	__asm__ volatile("mfc2 %0,$25" : "=r"(rotatedX));
-	__asm__ volatile("mfc2 %0,$26" : "=r"(rotatedY));
-	__asm__ volatile("mfc2 %0,$27" : "=r"(rotatedZ));
-#endif
+	CTR_GteReadMAC123(rotatedX, rotatedY, rotatedZ);
 	{
 		int directionOrImpulse = d->baseSpeed;
 
@@ -1620,15 +1594,7 @@ CHECK_ANTI_GRAVITY:
 				MTC2(0, 1);
 				CTR_PSX_GTE_PIPELINE_DELAY();
 				gte_mvmva(1, 0, 0, 3, 0);
-#if defined(CTR_NATIVE)
-				rotatedX = MFC2_S(25);
-				rotatedY = MFC2_S(26);
-				rotatedZ = MFC2_S(27);
-#else
-				__asm__ volatile("mfc2 %0,$25" : "=r"(rotatedX));
-				__asm__ volatile("mfc2 %0,$26" : "=r"(rotatedY));
-				__asm__ volatile("mfc2 %0,$27" : "=r"(rotatedZ));
-#endif
+				CTR_GteReadMAC123(rotatedX, rotatedY, rotatedZ);
 
 				movement.x = CTR_MipsAddLo(movement.x, rotatedX);
 				movement.y = CTR_MipsAddLo(movement.y, rotatedY);
