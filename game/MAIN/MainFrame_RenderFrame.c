@@ -42,6 +42,7 @@ static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 
 bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepads, struct Level *lev)
 {
+	RenderCapture_Begin(gGT);
 	struct mesh_info *ptr_mesh_info = 0;
 	int decalEntries = 0;
 	for (int i = 0; i < (int)len(gGT->drivers); i++)
@@ -162,6 +163,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EXECUTE_INSTANCES);
 	RenderBucket_ExecuteAllInstances(gGT);
+	renderCapture.recording = false;
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EXECUTE_INSTANCES);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
@@ -182,7 +184,9 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 #endif
 		{
 			MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_LEVEL_GEOMETRY);
+			renderCapture.layers.level.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 			RenderAllLevelGeometry(gGT, lev, ptr_mesh_info);
+			renderCapture.layers.level.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 			MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_LEVEL_GEOMETRY);
 		}
 
@@ -557,7 +561,11 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 		return;
 	}
 
-	RenderHistory_Begin(gGT);
+	if (NativeBench_Redraws())
+	{
+		RenderHistory_Begin(gGT);
+		RenderCapture_Queue();
+	}
 	lod = numPlyrCurrGame - 1;
 	if (sdata->fullDetailSplitScreenLevel)
 	{
@@ -734,7 +742,7 @@ static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 	RenderLists_PreInit();
 }
 
-void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struct mesh_info *ptr_mesh_info)
+static void RenderLevel_DrawViews(struct GameTracker *gGT, struct Level *level1, struct mesh_info *ptr_mesh_info, bool prepare)
 {
 	int i;
 	int numPlyrCurrGame;
@@ -760,18 +768,14 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 	{
 		CTR_ClearRenderLists_1P2P(gGT, 1);
 
-		// === Temporary 60FPS macros ===
-		// Emulate 30fps on 60fps for SCVert and OVert
-
 		// if no SCVert
-		if ((level1->configFlags & 4) == 0)
+		if (prepare && (level1->configFlags & 4) == 0)
 		{
 			// assume OVert (no primitives generated here)
 			AnimateWater1P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0]);
 		}
 
-		// if SCVert
-		else
+		else if (prepare)
 		{
 			// draw SCVert (no primitives generated here
 			AnimateQuad(gGT->timer << 7, level1->numSCVert, level1->ptrSCVert, gGT->visMem1->visSCVertList[0]);
@@ -806,7 +810,7 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 		CTR_ClearRenderLists_1P2P(gGT, 2);
 
 		// if no SCVert
-		if ((level1->configFlags & 4) == 0)
+		if (prepare && (level1->configFlags & 4) == 0)
 		{
 			// assume OVert (no primitives generated here)
 			AnimateWater2P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0],
@@ -850,7 +854,7 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 	}
 
 	// if no SCVert
-	if ((level1->configFlags & 4) == 0)
+	if (prepare && (level1->configFlags & 4) == 0)
 	{
 		if (numPlyrCurrGame == 3)
 		{
@@ -917,6 +921,11 @@ SkyboxGlow:
 	}
 
 	return;
+}
+
+void RenderAllLevelGeometry(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
+{
+	RenderLevel_DrawViews(game, level, mesh, true);
 }
 
 void WindowBoxLines(struct GameTracker *gGT)
@@ -1132,6 +1141,7 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	void *ot = &gGT->pushBuffer[0].ptrOT[0x3ff];
 
+	SceneRedraw_Validate(gGT);
 	DrawOTag(ot);
 
 	gGT->frameTimer_notPaused = gGT->frameTimer_VsyncCallback;

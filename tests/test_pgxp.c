@@ -153,6 +153,33 @@ static void TestShadowGeneration(void)
 	Reset();
 }
 
+static void TestSampleIsolation(void)
+{
+	static u32 live[16], sample[16];
+	const u32 sxy = PackSxy(11, 22);
+	NativePgxpVertex found;
+	Reset();
+	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	NativePgxp_SetPrimRegion(0, live, sizeof(live));
+	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
+	NativePgxp_StoreGteSXY(live, 14, sxy);
+	for (int i = 0; i < 3; i++)
+	{
+		CTR_TEST_CHECK(NativePgxp_BeginSample(sample, sizeof(sample)), "sample region available");
+		CTR_TEST_CHECK(!NativePgxp_Lookup(sample, sxy, &found), "reused sample arena has no stale binding");
+		NativePgxp_GteProject(11.25f, 22.25f, 500.0f, sxy);
+		NativePgxp_StoreGteSXY(sample, 14, sxy);
+		CTR_TEST_CHECK(NativePgxp_Lookup(sample, sxy, &found) && found.x == 11.25f, "sample uses independent precision");
+		NativePgxp_EndSample();
+		NativePgxp_StoreGteSXY(live + 1, 14, sxy);
+		CTR_TEST_CHECK(NativePgxp_Lookup(live + 1, sxy, &found) && found.x == 11.5f, "canonical FIFO restored");
+		CTR_TEST_CHECK(NativePgxp_Lookup(live, sxy, &found) && found.x == 11.5f, "live primitive retained");
+	}
+	NativePgxp_ReleaseSample();
+	NativePgxp_SetPrimRegion(0, NULL, 0);
+	Reset();
+}
+
 static void TestPrimRegions(void)
 {
 	CTR_TEST_SECTION("primitive memory: registered ranges resolve, and a moved range is re-registered");
@@ -661,6 +688,7 @@ int main(void)
 	TestModeLadder();
 	TestShadowRoundTrip();
 	TestShadowGeneration();
+	TestSampleIsolation();
 	TestPrimRegions();
 	TestCopyXY();
 	TestWorldPhaseGate();

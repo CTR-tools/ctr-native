@@ -9707,7 +9707,7 @@ void DrawLevelOvr1P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 	}
 
 	DrawLevelOvr1P_SetClipRecordStart(data.PtrClipBuffer[0]);
-	DrawLevelOvr1P_SetRenderedOverflowBase(sdata_static.quadBlocksRendered);
+	DrawLevelOvr1P_SetRenderedOverflowBase(data.ptrRenderedQuadblockDestination_forEachPlayer[0]);
 	DrawLevelOvr1P_SetPrimReserveBias(0);
 	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(1);
 	Ovr226_800a0d20_SeedEntryScratchPointers(renderList, pb);

@@ -15,6 +15,7 @@ struct RenderBucketEntry
 
 struct RenderBucketQueueState
 {
+	const struct RenderPose *sample;
 	struct PushBuffer *lastPushBuffer;
 	u32 *otBase;
 	u32 *otCurr;
@@ -1838,7 +1839,7 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	}
 
 	queuedFlags = inst->flags;
-	instPlayerBase = RenderBucket_InstancePlayerBase(inst, playerIndex);
+	instPlayerBase = RenderBucket_InstancePlayerBase(inst, queueState->sample ? 0 : playerIndex);
 	idpp = RenderBucket_InstancePlayerIdpp(instPlayerBase);
 	pb = idpp->pushBuffer;
 
@@ -1865,8 +1866,12 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 		queueState->otBase = pb->ptrOT;
 	}
 
-	struct RenderPose pose = RenderPose_Capture(inst);
-	RenderHistory_Record(inst, &pose);
+	struct RenderPose pose = queueState->sample ? *queueState->sample : RenderPose_Capture(inst);
+	if (renderCapture.recording)
+	{
+		RenderHistory_Record(inst, &pose);
+		RenderCapture_Add(inst, idpp, playerIndex, lodMask);
+	}
 	RenderBucket_ApplyOwnerPushBufferGate(inst, playerIndex, &queuedFlags);
 	RenderBucket_GetViewPosition(&pose, pb, &viewPos);
 	viewDepth = viewPos.vz;
@@ -1910,7 +1915,10 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 		return rbi;
 	}
 
-	RenderPose_Advance(inst, &pose, frames.lastTick, gameMode1, playerIndex, &queuedFlags);
+	if (!queueState->sample)
+	{
+		RenderPose_Advance(inst, &pose, frames.lastTick, gameMode1, playerIndex, &queuedFlags);
+	}
 	idpp->ptrCurrFrame = frame;
 	idpp->ptrNextFrame = nextFrame;
 	idpp->vertexBlend = frames.vertexBlend;
@@ -5046,6 +5054,11 @@ void RenderBucket_Execute(void *param_1, struct PrimMem *param_2)
 			continue;
 		}
 
+		void *start = param_2->cursor;
 		RenderBucket_DispatchDrawFunc(&ctx);
+		if (renderCapture.recording)
+		{
+			RenderCapture_MarkModel(ctx.inst, ctx.idpp, start, param_2->cursor);
+		}
 	}
 }

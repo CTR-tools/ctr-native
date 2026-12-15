@@ -16,6 +16,7 @@ void Platform_InitScratchpad(void);
 const struct PlatformMempackArena *Platform_InitMempackArena(void);
 const struct PlatformMempackArena *Platform_GetMempackArena(void);
 void Platform_BeginFrame(void);
+bool Platform_CanDrawSample(void);
 int Platform_BeginScene(void);
 void Platform_EndScene(void);
 void Platform_EndFrame(void);

@@ -253,6 +253,91 @@ static NativePgxpTransform s_pgxpTransformBanks[3];
 static b32 s_pgxpRotationValid[3];
 static b32 s_pgxpTranslationValid[3];
 
+// Save only address-keyed scratch and GTE state. Canonical packet regions
+// remain readable for retained HUD and effect commands.
+struct NativePgxpSampleBackup
+{
+	NativePgxpRegister fifo[3];
+	NativePgxpVertex recent[NATIVE_PGXP_RECENT_COUNT];
+	u32 recentGeneration[NATIVE_PGXP_RECENT_COUNT];
+	u32 recentHead;
+	NativePgxpCacheSlot cache[NATIVE_PGXP_CACHE_COUNT];
+	b32 worldPhase;
+	NativePgxpPositionSlot positions[NATIVE_PGXP_POSITION_COUNT];
+	NativePgxpInput inputs[3];
+	NativePgxpInput mvmvaResult;
+	NativePgxpTransform transforms[NATIVE_PGXP_TRANSFORM_COUNT];
+	NativePgxpTransform transformBanks[3];
+	b32 rotationValid[3];
+	b32 translationValid[3];
+};
+
+static struct NativePgxpSampleBackup *s_sampleBackup;
+
+static void NativePgxp_CopyScratch(void *live, void *saved, size_t size, bool save)
+{
+	memcpy(save ? saved : live, save ? live : saved, size);
+}
+
+static void NativePgxp_TransferScratch(bool save)
+{
+	NativePgxp_CopyScratch(&s_pgxpFifo, &s_sampleBackup->fifo, sizeof(s_pgxpFifo), save);
+	NativePgxp_CopyScratch(&s_pgxpRecent, &s_sampleBackup->recent, sizeof(s_pgxpRecent), save);
+	NativePgxp_CopyScratch(&s_pgxpRecentGeneration, &s_sampleBackup->recentGeneration, sizeof(s_pgxpRecentGeneration), save);
+	NativePgxp_CopyScratch(&s_pgxpRecentHead, &s_sampleBackup->recentHead, sizeof(s_pgxpRecentHead), save);
+	NativePgxp_CopyScratch(&s_pgxpCache, &s_sampleBackup->cache, sizeof(s_pgxpCache), save);
+	NativePgxp_CopyScratch(&s_pgxpWorldPhase, &s_sampleBackup->worldPhase, sizeof(s_pgxpWorldPhase), save);
+	NativePgxp_CopyScratch(&s_pgxpPositions, &s_sampleBackup->positions, sizeof(s_pgxpPositions), save);
+	NativePgxp_CopyScratch(&s_pgxpInputs, &s_sampleBackup->inputs, sizeof(s_pgxpInputs), save);
+	NativePgxp_CopyScratch(&s_pgxpMvmvaResult, &s_sampleBackup->mvmvaResult, sizeof(s_pgxpMvmvaResult), save);
+	NativePgxp_CopyScratch(&s_pgxpTransforms, &s_sampleBackup->transforms, sizeof(s_pgxpTransforms), save);
+	NativePgxp_CopyScratch(&s_pgxpTransformBanks, &s_sampleBackup->transformBanks, sizeof(s_pgxpTransformBanks), save);
+	NativePgxp_CopyScratch(&s_pgxpRotationValid, &s_sampleBackup->rotationValid, sizeof(s_pgxpRotationValid), save);
+	NativePgxp_CopyScratch(&s_pgxpTranslationValid, &s_sampleBackup->translationValid, sizeof(s_pgxpTranslationValid), save);
+}
+
+bool NativePgxp_BeginSample(const void *start, size_t size)
+{
+	if (!NATIVE_PGXP_ACTIVE())
+	{
+		return true;
+	}
+	if (!s_sampleBackup)
+	{
+		s_sampleBackup = malloc(sizeof(*s_sampleBackup));
+		if (!s_sampleBackup)
+		{
+			return false;
+		}
+	}
+	NativePgxp_SetPrimRegion(NATIVE_PGXP_SAMPLE_REGION, start, size);
+	NativePgxpPrimRegion *region = &s_pgxpRegions[NATIVE_PGXP_SAMPLE_REGION];
+	if (!region->slots)
+	{
+		return false;
+	}
+	NativePgxp_TransferScratch(true);
+	memset(region->slots, 0, region->size / sizeof(u32) * sizeof(*region->slots));
+	NativePgxp_SetWorldPhase(1);
+	return true;
+}
+
+void NativePgxp_EndSample(void)
+{
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_TransferScratch(false);
+	}
+}
+
+void NativePgxp_ReleaseSample(void)
+{
+	NativePgxp_SetPrimRegion(NATIVE_PGXP_SAMPLE_REGION, NULL, 0);
+	free(s_sampleBackup);
+	s_sampleBackup = NULL;
+}
+
+
 static NativePgxpTransform *NativePgxp_TransformSlot(const void *key)
 {
 	return &s_pgxpTransforms[((u32)((uintptr_t)key >> 2) * 2654435761u) >> 20];

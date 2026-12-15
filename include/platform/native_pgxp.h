@@ -52,9 +52,13 @@ typedef struct
 // shadow tables cover two host ranges rather than one.
 enum
 {
-	NATIVE_PGXP_PRIM_REGION_COUNT = 2
+	NATIVE_PGXP_SAMPLE_REGION = 2,
+	NATIVE_PGXP_PRIM_REGION_COUNT
 };
 
+bool NativePgxp_BeginSample(const void *start, size_t size);
+void NativePgxp_EndSample(void);
+void NativePgxp_ReleaseSample(void);
 void NativePgxp_SetPrimRegion(int index, const void *start, size_t size);
 
 // CPU-side precision (like DuckStation's "PGXP CPU"): the vertices CTR builds

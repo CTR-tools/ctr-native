@@ -1,0 +1,250 @@
+#include <common.h>
+#include <psx/gtereg.h>
+#include <platform/native_gpu.h>
+#include <platform/native_pgxp.h>
+
+// Private arenas use the same capacities and alignment as the active DB.
+struct SceneModel
+{
+	struct Instance instance;
+	struct InstDrawPerPlayer view;
+};
+CTR_STATIC_ASSERT(offsetof(struct SceneModel, view) == sizeof(struct Instance));
+
+struct SceneBuffers
+{
+	struct GameTracker game;
+	struct VisMem visibility;
+	u32 scratch[RENDER_BUCKET_SCRATCH_END / sizeof(u32)];
+	struct QuadBlock *rendered[len(((struct GameTracker *)0)->pushBuffer)][NATIVE_HIGH_DETAIL_RENDERED_QUADBLOCK_CAPACITY];
+	u8 *arena;
+	size_t capacity;
+	u32 *root;
+	struct SceneModel *models;
+	struct RenderBucketEntry *entries;
+	struct VisMemBspListNode *nodes;
+	u8 *clip;
+	size_t clipBytes;
+	struct ScenePacketList packets;
+	size_t draws, changed;
+};
+
+static struct SceneBuffers sceneBuffers;
+
+enum { SCENE_VIEW_WORDS = 0x400, SCENE_UI_WORDS = 6 };
+
+static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
+{
+	struct SceneBuffers *buf = &sceneBuffers;
+	const struct DB *db = source->backBuffer;
+	size_t views = source->numPlyrCurrGame;
+	size_t roots = views * SCENE_VIEW_WORDS + SCENE_UI_WORDS;
+	size_t entries = renderCapture.capacity;
+	size_t primBytes = db->primMem.capacityBytes;
+	size_t otBytes = db->otMem.capacityBytes;
+	buf->clipBytes = MainDB_GetClipSize(source->levelID, views) * sizeof(u32);
+	buf->packets.capacity = roots + 2 * (primBytes / sizeof(u32));
+	size_t fixed = primBytes + otBytes + roots * sizeof(u32) + entries * sizeof(*buf->models) +
+	               (entries + 1) * sizeof(*buf->entries) + views * buf->clipBytes + buf->packets.capacity * sizeof(*buf->packets.items);
+	if (nodes > (SIZE_MAX - fixed) / views / sizeof(*buf->nodes))
+	{
+		return false;
+	}
+	size_t bytes = fixed + nodes * views * sizeof(*buf->nodes);
+	if (bytes > buf->capacity)
+	{
+		NativePgxp_ReleaseSample();
+		u8 *arena = realloc(buf->arena, bytes);
+		if (!arena)
+		{
+			return false;
+		}
+		buf->arena = arena;
+		buf->capacity = bytes;
+	}
+	struct GameTracker *game = &buf->game;
+	*game = *source;
+	game->backBuffer = &game->db[game->swapchainIndex];
+	struct DB *draw = game->backBuffer;
+	MainDB_PrimMemAt(&draw->primMem, buf->arena, primBytes);
+	draw->primMem.primitiveCount = 0;
+	draw->otMem.start = draw->otMem.cursor = (u32 *)(buf->arena + primBytes);
+	draw->otMem.end = draw->otMem.start + otBytes / sizeof(u32);
+	buf->root = draw->otMem.end;
+	buf->models = (struct SceneModel *)(buf->root + roots);
+	buf->entries = (struct RenderBucketEntry *)(buf->models + entries);
+	buf->clip = (u8 *)(buf->entries + entries + 1);
+	buf->nodes = (struct VisMemBspListNode *)(buf->clip + views * buf->clipBytes);
+	buf->packets.items = (u32 **)(buf->nodes + views * nodes);
+	game->otSwapchainDB[game->swapchainIndex] = buf->root;
+	game->pushBuffer_UI.ptrOT = draw->otMem.uiOT = buf->root + 1;
+	game->ptrRenderBucketInstance = buf->entries;
+	if (!NativeGpuLinks_RegisterRange(buf->arena, primBytes + otBytes + roots * sizeof(u32), NULL))
+	{
+		return false;
+	}
+	ClearOTagR(buf->root, roots);
+	for (size_t i = 0; i < views; i++)
+	{
+		game->pushBuffer[i].ptrOT = buf->root + SCENE_UI_WORDS + (views - 1 - i) * SCENE_VIEW_WORDS;
+	}
+	return NativePgxp_BeginSample(buf->arena, primBytes);
+}
+
+static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
+{
+	struct GameTracker *game = &buf->game;
+	struct DB *db = game->backBuffer;
+	struct RenderBucketEntry *entry = buf->entries;
+	struct RenderBucketQueueState queue = {.otCurr = db->otMem.start, .otEndMinusOne = db->otMem.end - 1};
+	RenderBucket_CopyDispatchTables();
+	for (size_t i = 0; i < renderCapture.count; i++)
+	{
+		const struct RenderCandidate *candidate = &renderCapture.items[i];
+		struct RenderPose pose;
+		if (!RenderHistory_Sample(game, candidate->source, phase, &pose))
+		{
+			return false;
+		}
+		struct SceneModel *model = &buf->models[i];
+		model->instance = *candidate->source;
+		model->instance.matrix = pose.matrix;
+		model->instance.scale = pose.scale;
+		model->instance.flags = pose.flags;
+		model->instance.animFrame = pose.animFrame;
+		model->instance.animIndex = pose.animIndex;
+		model->instance.vertSplit = pose.vertSplit;
+		model->view = candidate->view;
+		model->view.pushBuffer = &game->pushBuffer[candidate->player];
+		queue.sample = &pose;
+		entry = RenderBucket_QueueDraw(&model->instance, entry, candidate->player, candidate->mask, 0, &queue);
+	}
+	entry->inst = NULL;
+	RenderBucket_Execute(buf->entries, &db->primMem);
+	return true;
+}
+
+static void SceneRedraw_Level(struct SceneBuffers *buf, struct mesh_info *mesh)
+{
+	struct GameTracker *game = &buf->game;
+	buf->visibility = *game->visMem1;
+	game->visMem1 = &buf->visibility;
+	void *clips[len(data.PtrClipBuffer)], *blocks[len(data.PtrClipBuffer)], *again[len(data.PtrClipBuffer)];
+	for (int i = 0; i < game->numPlyrCurrGame; i++)
+	{
+		struct VisMemBspListNode *list = buf->nodes + i * mesh->numBspNodes;
+		memcpy(list, buf->visibility.bspList[i], mesh->numBspNodes * sizeof(*list));
+		buf->visibility.bspList[i] = list;
+		clips[i] = data.PtrClipBuffer[i];
+		blocks[i] = data.ptrRenderedQuadblockDestination_forEachPlayer[i];
+		again[i] = data.ptrRenderedQuadblockDestination_again[i];
+		data.PtrClipBuffer[i] = buf->clip + i * buf->clipBytes;
+		data.ptrRenderedQuadblockDestination_forEachPlayer[i] = buf->rendered[i];
+		data.ptrRenderedQuadblockDestination_again[i] = buf->rendered[i];
+	}
+	u8 *clipStart = sDrawLevelOvr1P_ClipRecordStart;
+	struct QuadBlock **overflow = sDrawLevelOvr1P_RenderedOverflowBase;
+	int inherited = sDrawLevelOvr1P_FullDynamicInheritedOtIndex;
+	RenderLevel_DrawViews(game, game->level1, mesh, false);
+	DrawLevelOvr1P_SetClipRecordStart(clipStart);
+	DrawLevelOvr1P_SetRenderedOverflowBase(overflow);
+	sDrawLevelOvr1P_FullDynamicInheritedOtIndex = inherited;
+	for (int i = 0; i < game->numPlyrCurrGame; i++)
+	{
+		data.PtrClipBuffer[i] = clips[i];
+		data.ptrRenderedQuadblockDestination_forEachPlayer[i] = blocks[i];
+		data.ptrRenderedQuadblockDestination_again[i] = again[i];
+	}
+}
+
+static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
+{
+	struct SceneBuffers *buf = &sceneBuffers;
+	if (!Platform_CanDrawSample())
+	{
+		return false;
+	}
+	// The confirmed endpoint already includes every post-queue visibility
+	// change and depth tie. Replay those commands verbatim on a cut or pause.
+	u32 *root = source->pushBuffer[0].ptrOT + SCENE_VIEW_WORDS - 1;
+	if (phase >= FP_ONE || !renderCapture.valid || renderHistoryEpoch != renderCapture.epoch ||
+	    renderHistory.views != source->numPlyrCurrGame || !renderHistory.consecutive ||
+	    (source->gameMode1 & (PAUSE_ALL | LOADING)))
+	{
+		bool drawn = NativeGpu_DrawSample(root, NULL, 0);
+		buf->draws += drawn;
+		return drawn;
+	}
+	struct mesh_info *mesh = renderCapture.layers.level.first && source->level1 ? source->level1->ptr_mesh_info : NULL;
+	if (mesh && (!source->visMem1 || mesh->numBspNodes < 0))
+	{
+		return false;
+	}
+	if (!SceneRedraw_Reserve(source, mesh ? mesh->numBspNodes : 0))
+	{
+		MainFrame_RegisterGpuLinkRanges(source);
+		return false;
+	}
+	GTERegisters saved = gteRegs;
+	u8 *scratch = gCTRNativeScratchpadBase;
+	memcpy(buf->scratch, scratch, sizeof(buf->scratch));
+	gCTRNativeScratchpadBase = (u8 *)buf->scratch;
+	bool changed = false;
+	for (int i = 0; i < renderHistory.views; i++)
+	{
+		struct PushBuffer *pb = &buf->game.pushBuffer[i];
+		CameraView_Rebuild(pb, &renderHistory.previous[i], &renderHistory.current[i], source, phase);
+		changed |= memcmp(&pb->matrix_ViewProj, &source->pushBuffer[i].matrix_ViewProj, sizeof(MATRIX)) != 0;
+	}
+	bool ok = SceneRedraw_Models(buf, phase);
+	uintptr_t modelEnd = (uintptr_t)buf->game.backBuffer->primMem.cursor;
+	if (ok && mesh)
+	{
+		SceneRedraw_Level(buf, mesh);
+	}
+	gCTRNativeScratchpadBase = scratch;
+	gteRegs = saved;
+	if (ok)
+	{
+		size_t words = SCENE_UI_WORDS + SCENE_VIEW_WORDS * source->numPlyrCurrGame;
+		size_t extra = source->backBuffer->otMem.capacityBytes / sizeof(u32);
+		ok = ScenePackets_Collect(&buf->packets, &renderCapture.layers, source->otSwapchainDB[source->swapchainIndex],
+		                          buf->root, words, extra, modelEnd);
+	}
+	if (ok)
+	{
+		ok = NativeGpu_DrawSample(root, buf->packets.items, buf->packets.count);
+	}
+	NativePgxp_EndSample();
+	MainFrame_RegisterGpuLinkRanges(source);
+	buf->draws += ok;
+	buf->changed += ok && changed;
+	return ok;
+}
+
+static void SceneRedraw_Validate(struct GameTracker *game)
+{
+	const int count = NativeBench_Redraws();
+	for (int i = 1; i <= count; i++)
+	{
+		if (!SceneRedraw_Draw(game, i * FP_ONE / (count + 1)))
+		{
+			break;
+		}
+	}
+	renderCapture.valid = false;
+}
+
+static void SceneRedraw_Shutdown(void)
+{
+	if (NativeBench_Redraws())
+	{
+		printf("[Redraw] passes=%zu movedViews=%zu arenaBytes=%zu historyBytes=%zu\n", sceneBuffers.draws, sceneBuffers.changed,
+		       sceneBuffers.capacity, renderHistory.count * sizeof(struct RenderHistorySlot));
+	}
+	NativePgxp_ReleaseSample();
+	free(sceneBuffers.arena);
+	free(renderCapture.items);
+	free(renderCapture.layers.models);
+	RenderHistory_Reset();
+}

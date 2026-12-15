@@ -11,6 +11,8 @@ struct RenderHistorySlot
 	bool consecutive;
 };
 
+static u32 renderHistoryEpoch;
+
 static struct
 {
 	struct RenderHistorySlot *slots;
@@ -25,6 +27,7 @@ static struct
 
 static void RenderHistory_Reset(void)
 {
+	renderHistoryEpoch++;
 	free(renderHistory.slots);
 	memset(&renderHistory, 0, sizeof(renderHistory));
 }
@@ -50,6 +53,7 @@ static void RenderHistory_Forget(const struct Instance *inst)
 	struct RenderHistorySlot *slot = RenderHistory_Find(inst);
 	if (slot)
 	{
+		renderHistoryEpoch++;
 		slot->model = 0;
 		slot->consecutive = false;
 	}

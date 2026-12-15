@@ -11,6 +11,13 @@ enum
 	NATIVE_BENCH_DEFAULT_SECONDS = 180,
 };
 
+static int s_benchRedraws;
+
+int NativeBench_Redraws(void)
+{
+	return s_benchRedraws;
+}
+
 static bool s_benchActive;
 static bool s_benchUnpaced;
 static int s_benchLevelID;
@@ -34,7 +41,18 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	const char *level = NativeBench_ArgValue(argc, argv, "--bench-level");
 	const char *frames = NativeBench_ArgValue(argc, argv, "--bench-frames");
 
+	const char *redraws = NativeBench_ArgValue(argc, argv, "--bench-redraws");
 	s_benchActive = level != NULL;
+	s_benchRedraws = 0;
+	if (s_benchActive && redraws)
+	{
+		enum { MAX_BENCH_REDRAWS = 16 };
+		long count = strtol(redraws, NULL, 10);
+		if (count > 0 && count <= MAX_BENCH_REDRAWS)
+		{
+			s_benchRedraws = (int)count;
+		}
+	}
 	if (s_benchActive)
 	{
 		s_benchLevelID = atoi(level);

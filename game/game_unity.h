@@ -24,6 +24,7 @@
 
 #include "RenderBucket/RenderBucket_08_InitDepthGTE.c"
 #include "RenderBucket/RenderHistory.c"
+#include "RenderBucket/RenderCapture.c"
 #include "RenderBucket/RenderBucket_QueueExecute.c"
 #include "RenderLevel/AnimateWater.c"
 #include "RenderLevel/RenderLists.c"
@@ -132,6 +133,7 @@
 #include "MAIN/MainFrame.c"
 #include "MAIN/MainFrame_Tow.c"
 #include "MAIN/MainFrame_RenderFrame.c"
+#include "MAIN/SceneRedraw.c"
 #include "MAIN/MainFrame_EndTick.c"
 
 #include "MAIN/MainFreeze.c"

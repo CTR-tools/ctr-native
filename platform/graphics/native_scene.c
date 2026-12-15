@@ -41,6 +41,11 @@ void Platform_PinVRAMDisplayRect4x3(int x, int y, int w, int h, int frameCount)
 	}
 }
 
+bool Platform_CanDrawSample(void)
+{
+	return !s_platformBeginScene && !s_pinnedVramDisplayFrames;
+}
+
 int Platform_BeginScene(void)
 {
 	if (s_platformBeginScene)

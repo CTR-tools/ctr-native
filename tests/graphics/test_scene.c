@@ -97,6 +97,7 @@ static void TestPinnedDisplay(void)
 	const int before = stores;
 	Platform_PinVRAMDisplayRect4x3(16, 20, 320, 240, 2);
 	Platform_PinVRAMDisplayFrames(1);
+	CTR_TEST_CHECK(!Platform_CanDrawSample(), "pinned previews reject sampled passes");
 	Platform_PinVRAMDisplayRect4x3(0, 0, 0, 1, 4);
 	Begin();
 	const struct NativeSceneView page = NativeScene_Complete();
@@ -109,6 +110,7 @@ static void TestPinnedDisplay(void)
 	CTR_TEST_CHECK_EQ(stores, before, "the scrapbook bypasses feedback");
 	Begin();
 	Platform_EndScene();
+	CTR_TEST_CHECK(Platform_CanDrawSample(), "samples resume after preview frames");
 	CTR_TEST_CHECK(last.source == NATIVE_SCENE_MAIN && stores == before + 1, "the pin expires after two completed scenes");
 	Platform_PinVRAMDisplayFrames(1);
 	Begin();

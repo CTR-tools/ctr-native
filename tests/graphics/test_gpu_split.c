@@ -6,6 +6,9 @@
 // Compile the dispatcher in its owning source, without extracting production code.
 #include <platform/native_gpu.c>
 
+bool NativeRenderer_BeginSample(void) { return false; }
+void NativeRenderer_EndSample(void) {}
+
 struct sData sdata_static;
 NativeConfig g_config;
 int g_cfg_bilinearFiltering;

@@ -1328,7 +1328,7 @@ internal void NativeGpu_BeginUi(void)
 	}
 }
 
-void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
+static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *packets, size_t count)
 {
 	if (!p)
 	{
@@ -1365,6 +1365,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 	else
 	{
 		// walk OT_TAG linked list
+		size_t index = 0;
 		u8 *basePacket = (u8 *)p;
 		while (true)
 		{
@@ -1373,7 +1374,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 				NativeGpu_BeginUi();
 			}
 			NativeGpu_EnterViewAt(basePacket);
-			if (!isendprim(basePacket))
+			if (!packets && !isendprim(basePacket))
 			{
 				NativeGpu_PrefetchPacket(nextPrim(basePacket));
 			}
@@ -1420,6 +1421,15 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 			GPUDrawSplit *lastSplit = &s_gpu.splits[s_gpu.splitIndex];
 			lastSplit->numVerts = s_gpu.vertexIndex - lastSplit->startVertex;
 
+			if (packets)
+			{
+				if (++index == count)
+				{
+					break;
+				}
+				basePacket = (u8 *)packets[index];
+				continue;
+			}
 			if (isendprim(basePacket))
 			{
 				break;
@@ -1446,6 +1456,38 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 	s_uiBoundary = NULL;
 	s_gpu.uiPhase = false;
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
+}
+
+void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
+{
+	NativeGpu_ParsePackets(p, singlePrimitive, NULL, 0);
+}
+
+bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
+{
+	if (!root || (packets && !count) || g_GPUDisabledState || NativeGpu_HasPendingSplits() || !NativeRenderer_BeginSample())
+	{
+		return false;
+	}
+	DRAWENV draw = activeDrawEnv;
+	DISPENV display = activeDispEnv;
+	const void *ui = s_uiBoundary;
+	NativeGpuPendingView views[NATIVE_GPU_MAX_VIEWS];
+	memcpy(views, s_viewStyles, sizeof(views));
+	// Batch arrays are empty at this boundary. Preserve the parser controls.
+	u8 controls[offsetof(NativeGpuState, vertexBuffer)];
+	memcpy(controls, &s_gpu, sizeof(controls));
+	ClearSplits();
+	NativeGpu_ParsePackets(root, 0, packets, count);
+	DrawAllSplits();
+	NativeRenderer_EndSample();
+	ClearSplits();
+	memcpy(&s_gpu, controls, sizeof(controls));
+	memcpy(s_viewStyles, views, sizeof(views));
+	activeDrawEnv = draw;
+	activeDispEnv = display;
+	s_uiBoundary = ui;
+	return true;
 }
 
 internal inline int IsNull(POLY_FT3 *poly)

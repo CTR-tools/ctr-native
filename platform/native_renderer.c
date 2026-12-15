@@ -110,7 +110,10 @@ struct NativeVramState
 	s32 cpuDirtyRectCount;
 };
 
-global_variable struct NativeVramState s_vram;
+static struct NativeVramState s_canonicalVram;
+static struct NativeVramState *s_sampleVram;
+static struct NativeVramState *s_activeVram = &s_canonicalVram;
+#define s_vram (*s_activeVram)
 
 struct NativeRenderTarget
 {
@@ -123,6 +126,8 @@ struct NativeRenderTarget
 
 global_variable struct NativeRenderTarget s_mainRenderTarget;
 global_variable struct NativeRenderTarget s_worldEffectTarget;
+static struct NativeRenderTarget s_sampleTarget;
+static GLuint s_sampleFramebuffer;
 global_variable GLuint s_timeStopShader;
 global_variable GLuint s_fxaaShader;
 global_variable struct NativeRenderTarget s_offscreenRenderTarget;
@@ -306,6 +311,14 @@ void NativeRenderer_Shutdown(void)
 	glDeleteVertexArrays(2, s_glVertexArray);
 	glDeleteBuffers(2, s_glVertexBuffer);
 
+	if (s_sampleVram)
+	{
+		NativeRenderer_DestroyRenderTarget(&s_sampleTarget);
+		NativeRenderer_DestroyTexture(s_sampleVram->texture);
+		glDeleteFramebuffers(1, &s_sampleFramebuffer);
+		free(s_sampleVram);
+		s_sampleVram = NULL;
+	}
 	NativeRenderer_DestroyRenderTarget(&s_mainRenderTarget);
 	NativeRenderer_DestroyRenderTarget(&s_worldEffectTarget);
 	glDeleteProgram(s_timeStopShader);
@@ -362,26 +375,8 @@ void NativeRenderer_UpdateSwapIntervalState(int swapInterval)
 	SDL_GL_SetSwapInterval(swapInterval);
 }
 
-void NativeRenderer_BeginScene(void)
+static void NativeRenderer_PrepareScene(void)
 {
-#if defined(CTR_INTERNAL)
-	NativeRenderer_ResolveGpuMeasurements(false);
-	const u32 gpuFrameIndex = s_gpuTimerFrameIndex++;
-	if (s_gpuTimerSupported && NativePerf_IsEnabled())
-	{
-		struct NativeGpuTimerQuery *query = &s_gpuTimerQueries[s_gpuTimerNextQuery];
-		if (!query->pending)
-		{
-			query->frameIndex = gpuFrameIndex;
-			query->pending = true;
-			glBeginQuery(GL_TIME_ELAPSED, query->id);
-			s_gpuTimerActive = true;
-			s_gpuTimerNextQuery = (s_gpuTimerNextQuery + 1) % NATIVE_GPU_TIMER_QUERY_COUNT;
-		}
-	}
-#endif
-
-	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_BEGIN_SCENE);
 	s_lastBoundTexture = 0;
 
 	NativeRenderer_UpdatePresentationViewport();
@@ -412,6 +407,29 @@ void NativeRenderer_BeginScene(void)
 		glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT);
 	}
+}
+
+void NativeRenderer_BeginScene(void)
+{
+#if defined(CTR_INTERNAL)
+	NativeRenderer_ResolveGpuMeasurements(false);
+	const u32 gpuFrameIndex = s_gpuTimerFrameIndex++;
+	if (s_gpuTimerSupported && NativePerf_IsEnabled())
+	{
+		struct NativeGpuTimerQuery *query = &s_gpuTimerQueries[s_gpuTimerNextQuery];
+		if (!query->pending)
+		{
+			query->frameIndex = gpuFrameIndex;
+			query->pending = true;
+			glBeginQuery(GL_TIME_ELAPSED, query->id);
+			s_gpuTimerActive = true;
+			s_gpuTimerNextQuery = (s_gpuTimerNextQuery + 1) % NATIVE_GPU_TIMER_QUERY_COUNT;
+		}
+	}
+#endif
+
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_BEGIN_SCENE);
+	NativeRenderer_PrepareScene();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_BEGIN_SCENE);
 }
 
@@ -1609,6 +1627,26 @@ internal void NativeRenderer_InitRG8LUT(void)
 
 #include "graphics/native_anisotropy.c"
 
+static void NativeRenderer_InitVramTarget(TextureID *texture, GLuint *framebuffer)
+{
+	glGenTextures(1, texture);
+	glBindTexture(GL_TEXTURE_2D, *texture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	// set storage size
+	glTexImage2D(GL_TEXTURE_2D, 0, VRAM_INTERNAL_FORMAT, VRAM_WIDTH, VRAM_HEIGHT, 0, VRAM_FORMAT, GL_UNSIGNED_BYTE, NULL);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	// VRAM framebuffer for offscreen blitting to VRAM
+	glGenFramebuffers(1, framebuffer);
+	{
+		glBindFramebuffer(GL_FRAMEBUFFER, *framebuffer);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *texture, 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+}
+
 int NativeRenderer_InitialisePSX(void)
 {
 	SDL_memset(s_vram.cpuPixels, 0, sizeof(s_vram.cpuPixels));
@@ -1657,32 +1695,7 @@ int NativeRenderer_InitialisePSX(void)
 	glBindTexture(GL_TEXTURE_2D, 0);
 	NativeRenderer_InitRenderTarget(&s_offscreenRenderTarget);
 
-	// gen VRAM texture (single, persistent - mirrors PS1's single 1MB VRAM)
-	{
-		glGenTextures(1, &s_vram.texture);
-
-		glBindTexture(GL_TEXTURE_2D, s_vram.texture);
-
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-
-		// set storage size
-		glTexImage2D(GL_TEXTURE_2D, 0, VRAM_INTERNAL_FORMAT, VRAM_WIDTH, VRAM_HEIGHT, 0, VRAM_FORMAT, GL_UNSIGNED_BYTE, NULL);
-
-		glBindTexture(GL_TEXTURE_2D, 0);
-
-		// VRAM framebuffer for offscreen blitting to VRAM
-		glGenFramebuffers(1, &s_glVramFramebuffer);
-		{
-			glBindFramebuffer(GL_FRAMEBUFFER, s_glVramFramebuffer);
-
-			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s_vram.texture, 0);
-			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
-			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
-
-			glBindFramebuffer(GL_FRAMEBUFFER, 0);
-		}
-	}
+	NativeRenderer_InitVramTarget(&s_vram.texture, &s_glVramFramebuffer);
 
 	// gen vertex buffer and index buffer
 	{
@@ -2945,4 +2958,66 @@ void NativeRenderer_PopDebugLabel(void)
 		return;
 	}
 	glPopDebugGroup();
+}
+
+
+// A sampled pass can encounter feedback, MoveImage and offscreen packets.
+// Give it an independent CPU mirror and packed texture as well as a color target.
+static void NativeRenderer_SwapSampleTargets(void)
+{
+	struct NativeRenderTarget target = s_mainRenderTarget;
+	s_mainRenderTarget = s_sampleTarget;
+	s_sampleTarget = target;
+	GLuint framebuffer = s_glVramFramebuffer;
+	s_glVramFramebuffer = s_sampleFramebuffer;
+	s_sampleFramebuffer = framebuffer;
+	s_lastBoundTexture = (TextureID)-1;
+}
+
+bool NativeRenderer_BeginSample(void)
+{
+	if (s_previousOffscreenState || s_activeVram != &s_canonicalVram)
+	{
+		return false;
+	}
+	NativeRenderer_UpdateVRAM();
+	if (!s_sampleVram)
+	{
+		s_sampleVram = malloc(sizeof(*s_sampleVram));
+		if (!s_sampleVram)
+		{
+			return false;
+		}
+		NativeRenderer_InitRenderTarget(&s_sampleTarget);
+		NativeRenderer_InitVramTarget(&s_sampleVram->texture, &s_sampleFramebuffer);
+	}
+	TextureID texture = s_sampleVram->texture;
+	*s_sampleVram = s_canonicalVram;
+	s_sampleVram->texture = texture;
+	NativeRenderer_SetScissorState(0);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_glVramFramebuffer);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_sampleFramebuffer);
+	glBlitFramebuffer(0, 0, VRAM_WIDTH, VRAM_HEIGHT, 0, 0, VRAM_WIDTH, VRAM_HEIGHT, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	s_activeVram = s_sampleVram;
+	NativeRenderer_SwapSampleTargets();
+	NativeRenderer_PrepareScene();
+	if (activeDrawEnv.isbg)
+	{
+		RECT16 clip = activeDrawEnv.clip;
+		NativeRenderer_Clear(clip.x, clip.y, clip.w, clip.h, activeDrawEnv.r0, activeDrawEnv.g0, activeDrawEnv.b0);
+	}
+	return true;
+}
+
+void NativeRenderer_EndSample(void)
+{
+	NativeRenderer_EndScene();
+	const RECT16 rect = activeDispEnv.disp;
+	if (!NativeRenderer_UsesDirectPresent() || !NativeRenderer_TryPresentMainRenderTarget())
+	{
+		NativeRenderer_StoreFrameBuffer(rect.x, rect.y, rect.w, rect.h);
+		NativeRenderer_PresentVRAMRect(rect.x, rect.y, rect.w, rect.h);
+	}
+	s_activeVram = &s_canonicalVram;
+	NativeRenderer_SwapSampleTargets();
 }
