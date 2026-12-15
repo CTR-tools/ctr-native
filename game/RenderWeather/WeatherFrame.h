@@ -28,6 +28,7 @@ struct WeatherFrame
 	s32 velocityY;
 };
 
+ void WeatherFrame_UpdateIntensity(struct GameTracker *game);
 struct WeatherFrame WeatherFrame_Advance(struct GameTracker *game);
 void WeatherFrame_Draw(struct GameTracker *game, const struct WeatherFrame *frame);
 void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct RainFrame *rain);

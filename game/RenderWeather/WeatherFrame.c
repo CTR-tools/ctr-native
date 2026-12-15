@@ -1,5 +1,19 @@
 #include "WeatherFrame.h"
 
+void WeatherFrame_UpdateIntensity(struct GameTracker *game)
+{
+	const int players = game->numPlyrCurrGame;
+	for (int i = 0; i < players; i++)
+	{
+		const struct QuadBlock *block = game->cameraDC[i].ptrQuadBlock;
+		if (block)
+		{
+			game->rainBuffer[i].numParticles_max = (block->weather_intensity << 2) / players;
+			game->rainBuffer[i].vanishRate = (block->weather_vanishRate << 2) / players;
+		}
+	}
+}
+
 static u32 WeatherFrame_NextCount(u32 count, u16 target, u16 rate)
 {
 	// Preserve the original word arithmetic even when a step overshoots.

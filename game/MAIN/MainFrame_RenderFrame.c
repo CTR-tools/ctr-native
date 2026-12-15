@@ -7,6 +7,7 @@
 #include "../RenderWeather/WeatherFrame.h"
 #include "../RenderWeather/RedBeakerRain.h"
 #include "../WindowFade.h"
+#include "../CameraView.h"
 #include "../RaceFlagFrame.h"
 #include <platform/native_pgxp.h>
 #include <platform/native_gpu.h>
@@ -95,7 +96,8 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	MainFrame_UpdateUIProjection(gGT);
 
-	RainLogic(gGT);
+	CameraView_PrepareTick(gGT);
+	WeatherFrame_UpdateIntensity(gGT);
 	DropRain_MakeSound(gGT);
 	MenuHighlight();
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_SETUP);
@@ -344,35 +346,6 @@ void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	window.h += 6;
 
 	RECTMENU_DrawInnerRect(&window, 1, gGT->backBuffer->otMem.uiOT);
-}
-
-void RainLogic(struct GameTracker *gGT)
-{
-	int i;
-	struct QuadBlock *camQB;
-	int numPlyrCurrGame;
-
-	numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	for (i = 0; i < numPlyrCurrGame; i++)
-	{
-		PushBuffer_UpdateFrustum(&gGT->pushBuffer[i]);
-
-		camQB = gGT->cameraDC[i].ptrQuadBlock;
-
-		// skip if camera isn't over quadblock
-		if (camQB == 0)
-		{
-			continue;
-		}
-
-		// assume numPlayers is never zero,
-		// assume weather_intensity is always valid
-
-		gGT->rainBuffer[i].numParticles_max = (camQB->weather_intensity << 2) / numPlyrCurrGame;
-
-		gGT->rainBuffer[i].vanishRate = (camQB->weather_vanishRate << 2) / numPlyrCurrGame;
-	}
 }
 
 void MenuHighlight()

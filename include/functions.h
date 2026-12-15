@@ -429,7 +429,6 @@ void MainFrame_EndTick(struct GameTracker *game, struct GamepadSystem *pads);
 bool MainFrame_BuildScene(struct GameTracker *game, struct GamepadSystem *pads, struct Level *level);
 void MainFrame_FinishScene(struct GameTracker *game, struct Level *level);
 void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
-void RainLogic(struct GameTracker *gGT);
 void MenuHighlight(void);
 void RenderAllHUD(struct GameTracker *gGT);
 void RenderAllBoxSceneSplitLines(struct GameTracker *gGT);

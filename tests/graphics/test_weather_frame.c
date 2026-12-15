@@ -25,6 +25,14 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *mem, u32 particles, u32
 int main(void)
 {
 	game.backBuffer = &db;
+	struct QuadBlock block = {.weather_intensity = 9, .weather_vanishRate = 3};
+	game.numPlyrCurrGame = 2;
+	game.cameraDC[0].ptrQuadBlock = &block;
+	game.rainBuffer[1].numParticles_max = 5;
+	WeatherFrame_UpdateIntensity(&game);
+	CTR_TEST_CHECK_EQ(game.rainBuffer[0].numParticles_max, 18, "local weather is divided between players");
+	CTR_TEST_CHECK_EQ(game.rainBuffer[0].vanishRate, 6, "local vanish rate follows the viewport count");
+	CTR_TEST_CHECK_EQ(game.rainBuffer[1].numParticles_max, 5, "a missing quad leaves local weather unchanged");
 	game.numPlyrCurrGame = 1;
 	game.renderFlags = RENDER_FLAG_RAIN;
 	struct RainBuffer *rain = game.rainBuffer;

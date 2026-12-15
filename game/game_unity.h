@@ -33,6 +33,7 @@
 #include "RenderWeather/RenderWeather.c"
 #include "RenderWeather/WeatherFrame.c"
 
+#include "CameraView.c"
 #include "CAM.c"
 
 #include "BOTS.c"
