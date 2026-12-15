@@ -4,6 +4,7 @@
 #include "../UI/UI_FinalLap.h"
 #include "../DotLights.h"
 #include "../RenderWeather/WeatherFrame.h"
+#include "../RenderWeather/RedBeakerRain.h"
 #include "../WindowFade.h"
 #include <platform/native_pgxp.h>
 #include <platform/native_gpu.h>
@@ -138,7 +139,9 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	NativePgxp_SetWorldPhase(1);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
-	RenderAllBeakerRain(gGT);
+	struct BeakerRainFrame beakerRain;
+	RedBeaker_AdvanceRain(gGT, &beakerRain);
+	RedBeaker_DrawRain(gGT, &beakerRain);
 
 	RenderAllBoxSceneSplitLines(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
@@ -555,25 +558,6 @@ void RenderAllHUD(struct GameTracker *gGT)
 			}
 		}
 	}
-}
-
-void RenderAllBeakerRain(struct GameTracker *gGT)
-{
-	int numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	// only if beaker rain is enabled
-	if ((gGT->renderFlags & RENDER_FLAG_BEAKER_RAIN) == 0)
-	{
-		return;
-	}
-
-	// The high-quality option keeps the effect active in every split-screen mode.
-	if ((numPlyrCurrGame > 2) && !sdata->highDetailSplitScreenLevel)
-	{
-		return;
-	}
-
-	RedBeaker_RenderRain(&gGT->pushBuffer[0], &gGT->backBuffer->primMem, &gGT->JitPools.rain, numPlyrCurrGame, gGT->gameMode1 & PAUSE_ALL);
 }
 
 void RenderAllBoxSceneSplitLines(struct GameTracker *gGT)

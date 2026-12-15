@@ -1,0 +1,91 @@
+#include <shared/ctr_test.h>
+#include <game/RenderWeather/RedBeaker_RenderRain.c>
+
+struct sData sdata_static;
+static u32 scratch[CTR_SCRATCHPAD_SIZE / sizeof(u32)];
+u8 *gCTRNativeScratchpadBase = (u8 *)scratch;
+static struct GameTracker game;
+static struct DB db;
+static u32 ot[4][1024];
+
+void CTC2(u32 value, int reg) { (void)value; (void)reg; }
+void MTC2(u32 value, int reg) { (void)value; (void)reg; }
+u32 MFC2(int reg) { (void)reg; return 0; }
+unsigned int CFC2(int reg) { (void)reg; return 0; }
+int doCOP2(int op) { (void)op; return 0; }
+void NativePgxp_BindWrittenXY(const void *dst, u32 value) { (void)dst; (void)value; }
+void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+{
+	(void)key;
+	(void)rotation;
+	(void)translation;
+	(void)bank;
+}
+
+uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file, int line, const char *function)
+{
+	(void)pointer;
+	(void)file;
+	(void)line;
+	(void)function;
+	return 1;
+}
+
+int main(void)
+{
+	static u32 storage[(sizeof(struct Instance) + sizeof(struct InstDrawPerPlayer) * 4) / sizeof(u32)];
+	struct RainLocal missing = {0};
+	struct RainLocal rain = {0};
+	struct BeakerRainFrame frame;
+	game.backBuffer = &db;
+	game.numPlyrCurrGame = 2;
+	game.JitPools.rain.taken.first = (struct Item *)&missing;
+	missing.next = &rain;
+	rain.cloudInst = (struct Instance *)storage;
+	rain.scroll.z = 32767;
+	rain.vel.z = 1;
+	rain.vel.x = 2;
+	rain.vel.y = 3;
+	RedBeaker_AdvanceRain(&game, &frame);
+	CTR_TEST_CHECK(frame.count == 0 && rain.scroll.x == 0, "disabled effect skips the pool");
+	game.renderFlags = RENDER_FLAG_BEAKER_RAIN;
+	RedBeaker_AdvanceRain(&game, &frame);
+	CTR_TEST_CHECK_EQ(frame.count, 1, "skip missing cloud instances");
+	CTR_TEST_CHECK_EQ(frame.clouds[0].start[0].z, 32767, "first viewport starts before the update");
+	CTR_TEST_CHECK_EQ(frame.clouds[0].start[1].z, -32768, "Z narrows between viewports");
+	CTR_TEST_CHECK_EQ(frame.clouds[0].start[1].y, 2, "packed velocity masks odd Y");
+	CTR_TEST_CHECK(rain.scroll.z == -32767 && rain.scroll.x == 4, "two views advance twice");
+
+	game.numPlyrCurrGame = 4;
+	RedBeaker_AdvanceRain(&game, &frame);
+	CTR_TEST_CHECK(frame.count == 0 && rain.scroll.x == 4, "reduced detail skips four views");
+	sdata->highDetailSplitScreenLevel = 1;
+	game.gameMode1 = PAUSE_ALL;
+	RedBeaker_AdvanceRain(&game, &frame);
+	CTR_TEST_CHECK(frame.count == 1 && frame.clouds[0].start[3].x == 4 && rain.scroll.x == 4, "paused views share one origin");
+
+	for (int i = 0; i < 4; i++)
+	{
+		game.pushBuffer[i].ptrOT = ot[i];
+		game.pushBuffer[i].rect.w = 256;
+		game.pushBuffer[i].rect.h = 108;
+	}
+	INST_GETIDPP(rain.cloudInst)[1].mvp.t[2] = -1;
+	game.gameMode1 = 0;
+	rain.frameCount = 1;
+	rain.vel.z = 0;
+	rain.vel.y = 0;
+	RedBeaker_AdvanceRain(&game, &frame);
+	CTR_TEST_CHECK_EQ(rain.scroll.x, 12, "culled clouds still advance");
+	u32 packets[2][128] = {0};
+	for (int i = 0; i < 2; i++)
+	{
+		memset(ot, 0, sizeof(ot));
+		db.primMem.cursor = packets[i];
+		RedBeaker_DrawRain(&game, &frame);
+		CTR_TEST_CHECK(ot[0][0] && !ot[1][0] && ot[2][0] && ot[3][0], "only visible clouds emit packets");
+		CTR_TEST_CHECK_EQ(rain.scroll.x, 12, "redrawing does not advance the pool");
+	}
+	CTR_TEST_CHECK(memcmp(packets[0], packets[1], sizeof(packets[0])) == 0, "same frame emits identical packets");
+	return CtrTest_Summary();
+}

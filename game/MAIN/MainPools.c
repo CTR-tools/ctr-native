@@ -1,3 +1,4 @@
+#include "MainPools.h"
 #include <common.h>
 #include <race_field.h>
 #include <game/adventure-rules/AdventureSession.h>
@@ -38,7 +39,7 @@ static void MainInit_GetPoolSpecs(struct GameTracker *gGT, struct MainInitPoolSp
 	int objectScale = 1;
 	if ((gameMode & ADVENTURE_ARENA) == 0)
 	{
-		poolScale = (gameMode & MAIN_MENU) != 0 ? 0x400 : 0x1000;
+		poolScale = (gameMode & MAIN_MENU) != 0 ? 0x400 : MAIN_POOL_MAX_SCALE;
 		renderBucketSize = poolScale;
 		objectScale = (gameMode & MAIN_MENU) != 0 ? 1 : MAIN_INIT_RACE_OBJECT_SCALE;
 		if ((gameMode & MAIN_MENU) != 0 && gGT->levelID == ADVENTURE_GARAGE)
@@ -71,7 +72,7 @@ static void MainInit_GetPoolSpecs(struct GameTracker *gGT, struct MainInitPoolSp
 		{&gGT->JitPools.largeStack, numDriver + extraRacers, THREAD_LARGE_STACK_SIZE, rdata.s_LargeStackPool},
 		{&gGT->JitPools.particle, numParticle, sizeof(struct Particle), rdata.s_ParticlePool},
 		{&gGT->JitPools.oscillator, numParticle, 0x18, rdata.s_OscillatorPool},
-		{&gGT->JitPools.rain, poolScale >> 9, sizeof(struct RainLocal), rdata.s_RainPool},
+		{&gGT->JitPools.rain, poolScale / MAIN_POOL_RAIN_DIVISOR, sizeof(struct RainLocal), rdata.s_RainPool},
 	};
 	memcpy(specs, layout, sizeof(layout));
 }

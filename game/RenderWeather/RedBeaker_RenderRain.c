@@ -1,4 +1,4 @@
-#include <common.h>
+#include "RedBeakerRain.h"
 #include <platform/native_pgxp.h>
 
 #define RED_BEAKER_CENTER_XY 0x02000080u
@@ -178,27 +178,65 @@ CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, centerXY) == 0x00);
 CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, colorTop) == 0x18);
 CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, colorBottom) == 0x1C);
 
-void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct JitPool *rain, u8 numPlyr, int gameMode1)
+static u32 RedBeaker_NextXY(u32 xy, u32 velocity)
 {
-	u32 *prim = (u32 *)primMem->cursor;
-	struct RainLocal *firstRain = (struct RainLocal *)rain->taken.first;
-	struct RedBeakerRainScratch *scratch = CTR_SCRATCHPAD_PTR(struct RedBeakerRainScratch, 0x30);
+	return (xy + velocity) & RED_BEAKER_XY_MASK;
+}
 
-	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores callee registers in scratchpad 0x00-0x2c and stores 32-bit pointer cursors at 0x34/0x38.
-	// Native C keeps pointer cursors as host-width locals; restore those exact scratchpad pointer stores before PSX backfeed.
-	if (firstRain == NULL)
+void RedBeaker_AdvanceRain(struct GameTracker *game, struct BeakerRainFrame *frame)
+{
+	frame->count = 0;
+	frame->players = game->numPlyrCurrGame;
+	if (!(game->renderFlags & RENDER_FLAG_BEAKER_RAIN) || (frame->players > 2 && !sdata->highDetailSplitScreenLevel))
 	{
-		primMem->cursor = prim;
 		return;
 	}
+
+	const bool paused = (game->gameMode1 & PAUSE_ALL) != 0;
+	struct RainLocal *rain = (struct RainLocal *)game->JitPools.rain.taken.first;
+	for (; rain != NULL; rain = rain->next)
+	{
+		if (rain->cloudInst == NULL)
+		{
+			continue;
+		}
+
+		struct BeakerRainCloud *cloud = &frame->clouds[frame->count++];
+		cloud->instance = rain->cloudInst;
+		cloud->frameCount = rain->frameCount;
+		cloud->velocityXY = CTR_PackS16Pair(rain->vel.x, rain->vel.y) & RED_BEAKER_XY_MASK;
+		cloud->velocityZ = rain->vel.z;
+		// Each viewport advances even a culled cloud. Z narrows between views.
+		for (int i = 0; i < frame->players; i++)
+		{
+			cloud->start[i] = rain->scroll;
+			if (!paused)
+			{
+				const u32 xy = CTR_PackS16Pair(rain->scroll.x, rain->scroll.y);
+				CTR_WriteU32LE(&rain->scroll.x, RedBeaker_NextXY(xy, cloud->velocityXY));
+				CTR_WriteU32LE(&rain->scroll.z, (u32)(rain->scroll.z + cloud->velocityZ));
+			}
+		}
+	}
+}
+
+void RedBeaker_DrawRain(struct GameTracker *game, const struct BeakerRainFrame *frame)
+{
+	if (!frame->count)
+	{
+		return;
+	}
+	struct PushBuffer *pb = game->pushBuffer;
+	struct PrimMem *primMem = &game->backBuffer->primMem;
+	u32 *prim = primMem->cursor;
+	struct RedBeakerRainScratch *scratch = CTR_SCRATCHPAD_PTR(struct RedBeakerRainScratch, 0x30);
 
 	scratch->centerXY = RED_BEAKER_CENTER_XY;
 	scratch->colorTop = 0;
 	scratch->colorBottom = 0;
 
-	for (int playerIndex = 0; playerIndex < numPlyr; playerIndex++, pb++)
+	for (int playerIndex = 0; playerIndex < frame->players; playerIndex++, pb++)
 	{
-		struct RainLocal *rainLocal;
 		u32 screenBounds;
 		u32 *otBase;
 		int playerOffset;
@@ -218,40 +256,23 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 		otBase = pb->ptrOT;
 		playerOffset = playerIndex * sizeof(struct InstDrawPerPlayer);
 
-		for (rainLocal = firstRain; rainLocal != NULL; rainLocal = rainLocal->next)
+		for (int i = 0; i < frame->count; i++)
 		{
-			char *instBase;
+			const struct BeakerRainCloud *cloud = &frame->clouds[i];
+			const SVec3 start = cloud->start[playerIndex];
+			const u32 scrollXY = CTR_PackS16Pair(start.x, start.y);
+			const s32 scrollZ = start.z;
+			const u32 velocityXY = cloud->velocityXY;
+			const s32 velocityZ = cloud->velocityZ;
+			const u32 nextScrollXY = RedBeaker_NextXY(scrollXY, velocityXY);
+			const s32 nextScrollZ = scrollZ + velocityZ;
+			const char *instBase = (const char *)cloud->instance + playerOffset;
 			s32 cloudZ;
-			u32 scrollXY;
-			s32 scrollZ;
-			u32 velocityXY;
-			s32 velocityZ;
-			u32 nextScrollXY;
-			s32 nextScrollZ;
 			u8 fade;
 			u8 top;
 			s32 otOffset;
 			u32 *ot;
 
-			if (rainLocal->cloudInst == NULL)
-			{
-				continue;
-			}
-
-			scrollXY = CTR_PackS16Pair(rainLocal->scroll.x, rainLocal->scroll.y);
-			scrollZ = rainLocal->scroll.z;
-			velocityXY = CTR_PackS16Pair(rainLocal->vel.x, rainLocal->vel.y) & RED_BEAKER_XY_MASK;
-			velocityZ = rainLocal->vel.z;
-			nextScrollXY = (scrollXY + velocityXY) & RED_BEAKER_XY_MASK;
-			nextScrollZ = scrollZ + velocityZ;
-
-			if (gameMode1 == 0)
-			{
-				CTR_WriteU32LE(&rainLocal->scroll.x, nextScrollXY);
-				CTR_WriteU32LE(&rainLocal->scroll.z, (u32)nextScrollZ);
-			}
-
-			instBase = (char *)rainLocal->cloudInst + playerOffset;
 			CTC2((u32)(s32)RedBeaker_ReadS16(instBase, 0x8c), 5);
 			CTC2((u32)(s32)RedBeaker_ReadS16(instBase, 0x90), 6);
 			cloudZ = RedBeaker_ReadS16(instBase, 0x94);
@@ -292,9 +313,9 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 
 			ot = (u32 *)(void *)((char *)otBase + otOffset);
 
-			RedBeaker_RenderPass(&prim, ot, scratch->colorTop, 0xe1000a20, rainLocal->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			RedBeaker_RenderPass(&prim, ot, scratch->colorTop, 0xe1000a20, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
 			                     velocityZ, screenBounds);
-			RedBeaker_RenderPass(&prim, ot, scratch->colorBottom, 0xe1000a40, rainLocal->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			RedBeaker_RenderPass(&prim, ot, scratch->colorBottom, 0xe1000a40, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
 			                     velocityZ, screenBounds);
 		}
 	}
