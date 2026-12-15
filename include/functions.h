@@ -688,7 +688,6 @@ void RaceFlag_SetFullyOnScreen(void);
 void RaceFlag_BeginMenuFade(void);
 void RaceFlag_SetFullyOffScreen(void);
 void RaceFlag_ResetTextAnim(void);
-void RaceFlag_DrawSelf(void);
 
 s16 SubmitName_DrawMenu(u16 string);
 void SubmitName_MenuProc(struct RectMenu *menu);
@@ -1434,8 +1433,6 @@ void VehFrameProc_LastSpin(struct Thread *t, struct Driver *d);
 void VehGroundSkids_Subset1(u32 *currXY, u32 *prevXY, int depth, struct VehGroundSkidsScratch *scratch);
 void VehGroundSkids_Subset2(struct VehGroundSkidsScratch *scratch, const SVECTOR *v1, const SVECTOR *v2, const SVECTOR *v3);
 void GAMEPAD_ShockForce1(struct Driver *d, s32 frame, s32 val);
-u32 *RaceFlag_GetOT(void);
-void RaceFlag_DrawLoadingString(void);
 s32 DecalFont_GetLineWidthStrlen(char *str, s16 len, s16 fontType);
 void RB_Burst_InitVisual(struct Instance *weaponInst);
 void RB_Burst_Init(struct Instance *weaponInst);

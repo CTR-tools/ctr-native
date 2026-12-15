@@ -6,6 +6,7 @@
 #include "../RenderWeather/WeatherFrame.h"
 #include "../RenderWeather/RedBeakerRain.h"
 #include "../WindowFade.h"
+#include "../RaceFlagFrame.h"
 #include <platform/native_pgxp.h>
 #include <platform/native_gpu.h>
 
@@ -251,7 +252,9 @@ void MainFrame_FinishScene(struct GameTracker *gGT, struct Level *lev)
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_UI);
 	if ((gGT->renderFlags & RENDER_FLAG_CHECKERED_FLAG) != 0)
 	{
-		RaceFlag_DrawSelf();
+		const struct RaceFlagFrame flag = RaceFlag_PrepareFrame();
+		const bool complete = RaceFlag_DrawFrame(&flag);
+		RaceFlag_FinishFrame(&flag, complete);
 	}
 
 	RenderDispEnv_UI(gGT);
