@@ -4,6 +4,7 @@
 
 #if defined(CTR_INTERNAL)
 #include <platform/native_bench.h>
+#include <platform/native_tick_trace.h>
 #include <platform/native_perf.h>
 #include <platform/native_replay_scheduler.h>
 #include <platform/native_savestate.h>
@@ -328,6 +329,9 @@ u32 CTR_Main(void)
 			}
 #endif
 			GAMEPAD_ProcessAnyoneVars(gGS);
+#if defined(CTR_INTERNAL)
+			NativeTickTrace_Begin(gGS);
+#endif
 
 			// Start new frame (ClearOTagR)
 			MainFrame_ResetDB(gGT);
@@ -437,6 +441,7 @@ u32 CTR_Main(void)
 			{
 				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(gGT);
 
+				NativeTickTrace_End(&replayFrameInfo, gGT);
 				if (NativeReplayScheduler_EndFrame(&replayFrameInfo) != 0)
 				{
 					return 0;

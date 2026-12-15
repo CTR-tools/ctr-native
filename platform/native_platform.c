@@ -9,6 +9,7 @@
 #include "platform/config/native_config.h"
 #include "platform/native_log.h"
 #include "platform/native_perf.h"
+#include "platform/native_tick_trace.h"
 #include "platform/native_renderer.h"
 #include "platform/graphics/native_render_scale.h"
 #include "platform/native_replay_scheduler.h"
@@ -385,6 +386,7 @@ void Platform_Shutdown(void)
 #if defined(CTR_INTERNAL)
 	NativeRenderer_FinishGpuMeasurements();
 	NativePerf_Shutdown();
+	NativeTickTrace_Close();
 	NativeContentImport_Shutdown();
 	NativeReplayScheduler_Shutdown();
 #endif

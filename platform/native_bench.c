@@ -1,4 +1,5 @@
 #include <platform/native_bench.h>
+#include <platform.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +36,14 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	if (s_benchActive)
 	{
 		s_benchLevelID = atoi(level);
+		for (int i = 1; i < argc; i++)
+		{
+			if (strcmp(argv[i], "--bench-unpaced") == 0)
+			{
+				Platform_RequestUnpacedVBlanks();
+				break;
+			}
+		}
 	}
 	if (frames != NULL && atoi(frames) > 0)
 	{

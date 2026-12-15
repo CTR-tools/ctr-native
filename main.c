@@ -97,6 +97,7 @@ CTR_STATIC_ASSERT((int)SCRAPBOOK < NATIVE_TRACK_CUSTOM_ID_BASE);
 #include "platform/native_memcard_adapter.c"
 #include "platform/native_memtrack.c"
 #include "platform/native_bench.c"
+#include "platform/native_tick_trace.c"
 #include "platform/native_perf.c"
 #include "platform/native_platform.c"
 #include "platform/native_task.c"
@@ -261,7 +262,7 @@ int main(int argc, char *argv[])
 
 #if defined(CTR_INTERNAL)
 	NativeBench_ConfigureFromArgs(argc, argv);
-	if (NativePerf_ConfigureFromArgs(argc, argv) != 0)
+	if (!NativeTickTrace_Open(argc, argv) || NativePerf_ConfigureFromArgs(argc, argv) != 0)
 	{
 		Platform_LogFlush();
 		Platform_Shutdown();
