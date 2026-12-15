@@ -9,7 +9,7 @@ void MainGameStart_Initialize(struct GameTracker *gGT, b32 boolStopAudio)
 {
 	u32 gameModeFlag;
 
-	// DotLights_AudioAndVideo wont execute
+	// DotLights_AdvanceRace won't execute
 	// if (gGT & 0x20102000 == 0), but if it did execute,
 	// traffic lights would instantly hit green in cutscene
 	// and main menu, while starting from top-position (0xf00)

@@ -1527,8 +1527,6 @@ void INSTANCE_LevDelayedLInBs(struct InstDef *instDef, s32 numInstances);
 void CAM_ThTick(struct Thread *t);
 void FLARE_ThTick(struct Thread *th);
 void FLARE_Init(s16 *pos);
-void DotLights_AudioAndVideo(struct GameTracker *gGT);
-void DotLights_Sequence(struct GameTracker *gGT, s32 timer, s32 previous, u32 players);
 bool DotLights_GetBounds(struct GameTracker *gGT, int player, s32 timer, RECT *bounds);
 void LOAD_HubCallback(struct LoadQueueSlot *lqs);
 void LOAD_Callback_MaskHints3D(struct LoadQueueSlot *lqs);

@@ -74,9 +74,13 @@ void SetPsyXTexture(DR_PSYX_TEX *p, u32 texture, int width, int height)
 	setlen(p, 2);
 }
 
+static int lightSounds;
 int OtherFX_Play(u32 soundID, int flags)
 {
-	(void)soundID;
+	if (soundID == DOT_LIGHT_FX_GREEN || soundID == DOT_LIGHT_FX_COUNTDOWN)
+	{
+		lightSounds++;
+	}
 	(void)flags;
 	return 0;
 }
@@ -652,7 +656,8 @@ int main(void)
 			g_config.aspectRatio = aspect;
 			s_buffer.primMem.cursor = lights;
 			s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
-			DotLights_Video(&s_tracker, 960, 1);
+			const struct DotLightSequence sequence = {.timer = 960, .players = 1};
+			DotLights_Draw(&s_tracker, &sequence, 0);
 			RECT bounds;
 			CTR_TEST_CHECK(DotLights_GetBounds(&s_tracker, 0, 960, &bounds), "visible lights provide bounds");
 			for (int i = 0; i < 3; i++)
@@ -665,6 +670,42 @@ int main(void)
 			               "the light group remains centered in its viewport");
 		}
 	}
+	CTR_TEST_SECTION("start lights sample motion without replaying countdown events");
+	s_tracker.numPlyrCurrGame = 1;
+	s_tracker.pushBuffer[0].rect = (RECT){0, 0, 512, 240};
+	s_tracker.elapsedTimeMS = 32;
+	s_tracker.gameMode1 = 0;
+	struct Icon greenIcon = s_icon;
+	greenIcon.texLayout.u0 = 1;
+	s_tracker.trafficLights.all[DOT_LIGHT_GREEN_INDEX] = &greenIcon;
+	s_tracker.trafficLightsTimer = 8;
+	sdata->trafficLightsTimer_prevFrame = 40;
+	lightSounds = 0;
+	const struct DotLightSequence beforeGreen = DotLights_AdvanceRace(&s_tracker);
+	s_buffer.primMem.cursor = lights;
+	s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
+	DotLights_Draw(&s_tracker, &beforeGreen, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, s_icon.texLayout.u0, "prediction past zero cannot turn the lamp green early");
+	CTR_TEST_CHECK_EQ(lightSounds, 0, "prediction past zero cannot sound the green cue early");
+	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_GREEN;
+	const struct DotLightSequence green = DotLights_AdvanceRace(&s_tracker);
+	CTR_TEST_CHECK_EQ(lightSounds, 1, "green sounds once even before any presentation");
+	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_HIDE;
+	for (int i = 0; i < 3; i++)
+	{
+		s_buffer.primMem.cursor = lights;
+		s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
+		s_tracker.gameMode1 = i == 2 ? PAUSE_ALL : 0;
+		DotLights_Draw(&s_tracker, &green, i == 0 ? 0 : FP_ONE / 2);
+		CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, greenIcon.texLayout.u0, "the lamp stays green on every presentation after the cue");
+		RECT expected;
+		DotLights_GetBounds(&s_tracker, 0, i == 1 ? -16 : 0, &expected);
+		CTR_TEST_CHECK_EQ(lights[0].y0, expected.y, "the captured countdown moves between ticks and holds during pause");
+	}
+	CTR_TEST_CHECK_EQ(lightSounds, 1, "drawing never repeats the cue");
+	CTR_TEST_CHECK_EQ(sdata->trafficLightsTimer_prevFrame, DOT_LIGHT_TIMER_GREEN, "drawing never commits a newer timer");
+	s_tracker.trafficLights.all[DOT_LIGHT_GREEN_INDEX] = &s_icon;
+	s_tracker.gameMode1 = 0;
 	TestCustomCharacterIcons();
 	TestRecordCharacterIcons();
 	TestAdventureCharacterIcons();

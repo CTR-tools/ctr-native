@@ -186,9 +186,10 @@ void Chaos_UpdateRestarts(s32 elapsedMS)
 	}
 }
 
-void Chaos_DrawStartLights(struct GameTracker *gGT)
+int Chaos_AdvanceStartLights(const struct GameTracker *game, struct DotLightSequence *sequences)
 {
 	struct ChaosRuntime *runtime = &sdata->chaosRuntime;
+	int count = 0;
 	u32 drawn = 0;
 	for (int i = 0; i < (int)len(runtime->restart); i++)
 	{
@@ -208,8 +209,9 @@ void Chaos_DrawStartLights(struct GameTracker *gGT)
 				other->lightsPrevious = other->timer;
 			}
 		}
-		DotLights_Sequence(gGT, restart->timer, previous, players);
+		sequences[count++] = DotLights_Advance(game, restart->timer, previous, players);
 		drawn |= players;
 	}
+	return count;
 }
 

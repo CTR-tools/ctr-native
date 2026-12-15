@@ -756,9 +756,11 @@ green/reset without renewing inventory power-ups.
 
 Revving reads `Chaos_StartTimerForDriver`; driving re-entry uses only
 `Chaos_IsWaitingForStart`, including after damage. Other drivers retain the global
-timer. `DotLights_Sequence` shares retail timing, audio and starting boosts without
-mutating that timer; requested Chaos duration does not affect the countdown.
-Synchronized players share light audio. Rendering and HUD reservations use the
+timer. The requested Chaos duration does not affect the countdown or starting
+boosts. `Chaos_AdvanceStartLights` groups synchronized players and calls
+`DotLights_Advance` once per group for audio. `DotLights_Draw` samples the
+panel position without advancing the sequence or changing the active lamp
+between ticks. Rendering and HUD reservations use the
 same animated `DotLights_GetBounds`, alongside Final Lap bounds.
 
 `Chaos_ConsumeCameraBlend` requests the normal follow camera's eight-frame

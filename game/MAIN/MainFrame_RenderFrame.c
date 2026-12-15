@@ -2,6 +2,7 @@
 #include <platform/graphics/native_draw_distance.h>
 #include "../RenderLevel/RenderLevelLod.h"
 #include "../UI/UI_FinalLap.h"
+#include "../DotLights.h"
 #include <platform/native_pgxp.h>
 #include <platform/native_gpu.h>
 
@@ -206,7 +207,7 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		RenderAllHUD(gGT);
 		// HUD layout reserves the row before the timer advances.
 		const struct FinalLapFrame finalLap = UI_FinalLap_Advance(gGT);
-		UI_FinalLap_Draw(gGT, &finalLap);
+		UI_FinalLap_Draw(gGT, &finalLap, 0);
 	}
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 
@@ -286,8 +287,14 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		    // if not in main menu
 		    ((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0) && dotLightsLoadReady)
 		{
-			DotLights_AudioAndVideo(gGT);
-			Chaos_DrawStartLights(gGT);
+			const struct DotLightSequence race = DotLights_AdvanceRace(gGT);
+			DotLights_Draw(gGT, &race, 0);
+			struct DotLightSequence restarts[CHAOS_MAX_HUMAN_PLAYERS];
+			const int count = Chaos_AdvanceStartLights(gGT, restarts);
+			for (int i = 0; i < count; i++)
+			{
+				DotLights_Draw(gGT, &restarts[i], 0);
+			}
 		}
 
 		if ((gGT->renderFlags & RENDER_FLAG_SPLIT_SCREEN_LINES) != 0)

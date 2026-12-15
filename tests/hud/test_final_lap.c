@@ -1,6 +1,5 @@
 #include <shared/ctr_test.h>
 #include <common.h>
-#include <game/UI/UI_Lerp2D.c>
 #include <game/UI/UI_FinalLap.c>
 
 struct sData sdata_static;
@@ -11,8 +10,6 @@ static int draws;
 static s16 lastX;
 static s16 lastY;
 static u32 *lastTable;
-
-int MATH_Sin(u32 angle) { (void)angle; return 0; }
 
 void DecalFont_DrawLineOT(char *text, s16 x, s16 y, s16 font, s16 flags, u32 *ot)
 {
@@ -39,7 +36,7 @@ static void TestTimeline(void)
 		for (int repeat = 0; repeat < 3; repeat++)
 		{
 			draws = 0;
-			UI_FinalLap_Draw(&game, &frame);
+			UI_FinalLap_Draw(&game, &frame, 0);
 			CTR_TEST_CHECK_EQ(draws, 1, "only the active viewport draws");
 			CTR_TEST_CHECK(lastX == expectedX && lastY == 60, "the original slide and hold positions survive redraws");
 			CTR_TEST_CHECK_EQ(sdata->finalLapTextTimer[0], 89 - tick, "drawing leaves the timer unchanged");
@@ -47,8 +44,33 @@ static void TestTimeline(void)
 	}
 	const struct FinalLapFrame expired = UI_FinalLap_Advance(&game);
 	draws = 0;
-	UI_FinalLap_Draw(&game, &expired);
+	UI_FinalLap_Draw(&game, &expired, 0);
 	CTR_TEST_CHECK_EQ(draws, 0, "the banner disappears on the update after its last visible frame");
+}
+
+static void TestFractionalMotion(void)
+{
+	game.pushBuffer[0].rect = (RECT){0, 0, 512, 240};
+	sdata->finalLapTextTimer[0] = UI_FINAL_LAP_FRAMES;
+	const struct FinalLapFrame entry = UI_FinalLap_Advance(&game);
+	game.pushBuffer[0].rect.w = 256;
+	UI_FinalLap_Draw(&game, &entry, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(lastX, 595, "a half tick samples the captured width between the first two poses");
+	UI_FinalLap_Draw(&game, &entry, FP_ONE / 4);
+	CTR_TEST_CHECK_EQ(lastX, 604, "sampling out of order has no accumulated drift");
+	UI_FinalLap_Draw(&game, &entry, FP_ONE * 2);
+	CTR_TEST_CHECK_EQ(lastX, 577, "late samples stop at the next tick");
+	game.gameMode1 = PAUSE_ALL;
+	UI_FinalLap_Draw(&game, &entry, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(lastX, 612, "pause freezes fractional movement");
+	game.gameMode1 = 0;
+	CTR_TEST_CHECK_EQ(sdata->finalLapTextTimer[0], 89, "subframes never advance the logical animation");
+
+	game.pushBuffer[0].rect.w = 512;
+	sdata->finalLapTextTimer[0] = 10;
+	const struct FinalLapFrame exitFrame = UI_FinalLap_Advance(&game);
+	UI_FinalLap_Draw(&game, &exitFrame, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(lastX, 239, "the exit starts moving immediately after the hold");
 }
 
 static void TestSplitScreen(void)
@@ -63,7 +85,7 @@ static void TestSplitScreen(void)
 	const struct FinalLapFrame first = UI_FinalLap_Advance(&game);
 	(void)UI_FinalLap_Advance(&game);
 	draws = 0;
-	UI_FinalLap_Draw(&game, &first);
+	UI_FinalLap_Draw(&game, &first, 0);
 	CTR_TEST_CHECK_EQ(draws, 4, "all four banners survive a skipped presentation");
 	CTR_TEST_CHECK(lastTable == &tables[3] && lastX == 356 && lastY == 30, "the saved pose uses the fourth viewport's ordering table");
 	CTR_TEST_CHECK_EQ(sdata->finalLapTextTimer[3], 88, "drawing an older pose does not rewind the timer");
@@ -74,6 +96,7 @@ int main(void)
 	sdata->lngStrings = strings;
 	strings[LNG_FINAL_LAP] = "Final lap";
 	TestTimeline();
+	TestFractionalMotion();
 	TestSplitScreen();
 	return CtrTest_Summary();
 }
