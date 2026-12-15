@@ -373,14 +373,6 @@ void MM_Title_CameraMove(struct Title *title, s16 frameIndex)
 	pushBuffer->rot.z = cameraPath[2] + (s16)((mm_titleCameraRot.z * result) >> 0xc);
 }
 
-static inline void MM_Title_RotMatrixMul(const SVec3 *input, VECTOR *mac)
-{
-	CTR_GteLoadSVec3V0(input);
-	CTR_GteLoadDelay();
-	gte_rtv0();
-	CTR_GteStoreMAC(&mac->vx);
-}
-
 static inline void MM_Title_UpdateTrophySpecLight(struct Instance *titleInst)
 {
 	struct GameTracker *gGT;

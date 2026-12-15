@@ -422,11 +422,70 @@ static int RenderBucket_DrawInstPrim_ClampDepthAtRange(struct RenderBucketDrawCo
 	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, tex, RenderBucket_GetClampedOTEntry(ctx, activeRange, depthMac0));
 }
 
+static int RenderBucket_EmitGhostPacket(struct RenderBucketDrawContext *ctx, u32 *otEntry, int hasTexture, u32 xy0, u32 xy1, u32 xy2, u32 texWord0,
+                                        u32 texWord1, u32 texWord2)
+{
+	struct RenderBucketGhostMaskPacket *mask;
+
+	if ((char *)ctx->primMem->cursor + 0x40 >= (char *)ctx->primMem->guardEnd)
+	{
+		return -1;
+	}
+
+	gte_dpct();
+
+	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
+	mask->drawMode = 0xe1000a40;
+	mask->pad = 0;
+	mask->colorAndCode = RenderBucket_Scratch()->primitiveState.split.fadeColor.word;
+	mask->xy0 = xy0;
+	mask->xy1 = xy1;
+	mask->xy2 = xy2;
+
+	if (!hasTexture)
+	{
+		struct RenderBucketGhostFlatPacket *packet = (struct RenderBucketGhostFlatPacket *)mask;
+
+		packet->drawMode = 0xe1000a20;
+		packet->pad = 0;
+		packet->body.color0AndCode = 0x32000000 | (u32)MFC2(20);
+		packet->body.xy0 = xy0;
+		packet->body.color1 = (u32)MFC2(21);
+		packet->body.xy1 = xy1;
+		packet->body.color2 = (u32)MFC2(22);
+		packet->body.xy2 = xy2;
+
+		RenderBucket_LinkPrimRaw(otEntry, packet, 0x0e000000);
+		ctx->primMem->cursor = packet + 1;
+	}
+	else
+	{
+		struct RenderBucketGhostTexturedPacket *packet = (struct RenderBucketGhostTexturedPacket *)mask;
+
+		packet->body.color0AndCode = 0x36000000 | (u32)MFC2(20);
+		packet->body.xy0 = xy0;
+		packet->body.uv0 = texWord0;
+		packet->body.color1 = (u32)MFC2(21);
+		packet->body.xy1 = xy1;
+		packet->body.uv1 = texWord1;
+		packet->body.color2 = (u32)MFC2(22);
+		packet->body.xy2 = xy2;
+		packet->body.uv2 = texWord2;
+
+		RenderBucket_LinkPrimRaw(otEntry, packet, 0x0f000000);
+		ctx->primMem->cursor = packet + 1;
+	}
+
+	return 0;
+}
+
 static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0)
 {
 	u32 *otEntry;
 	int alpha = ctx->idpp->alphaScale;
-	struct RenderBucketGhostMaskPacket *mask;
+	u32 texWord0 = 0;
+	u32 texWord1 = 0;
+	u32 texWord2 = 0;
 
 	otEntry = RenderBucket_GetNormalOTEntry(activeRange, depthMac0);
 	if (otEntry == 0)
@@ -446,57 +505,14 @@ static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext
 		return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, activeRange, depthMac0);
 	}
 
-	if ((char *)ctx->primMem->cursor + 0x40 >= (char *)ctx->primMem->guardEnd)
+	if (tex != 0)
 	{
-		return -1;
+		texWord0 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET);
+		texWord1 = (RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET) & ~0x00600000U) | 0x00200000U;
+		texWord2 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET);
 	}
 
-	gte_dpct();
-
-	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
-	mask->drawMode = 0xe1000a40;
-	mask->pad = 0;
-	mask->colorAndCode = RenderBucket_Scratch()->primitiveState.split.fadeColor.word;
-	mask->xy0 = (u32)MFC2(12);
-	mask->xy1 = (u32)MFC2(13);
-	mask->xy2 = (u32)MFC2(14);
-
-	if (tex == 0)
-	{
-		struct RenderBucketGhostFlatPacket *packet = (struct RenderBucketGhostFlatPacket *)mask;
-
-		packet->drawMode = 0xe1000a20;
-		packet->pad = 0;
-		packet->body.color0AndCode = 0x32000000 | (u32)MFC2(20);
-		packet->body.xy0 = (u32)MFC2(12);
-		packet->body.color1 = (u32)MFC2(21);
-		packet->body.xy1 = (u32)MFC2(13);
-		packet->body.color2 = (u32)MFC2(22);
-		packet->body.xy2 = (u32)MFC2(14);
-
-		RenderBucket_LinkPrimRaw(otEntry, packet, 0x0e000000);
-		ctx->primMem->cursor = packet + 1;
-	}
-	else
-	{
-		struct RenderBucketGhostTexturedPacket *packet = (struct RenderBucketGhostTexturedPacket *)mask;
-		u32 texWord1 = (RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET) & ~0x00600000U) | 0x00200000U;
-
-		packet->body.color0AndCode = 0x36000000 | (u32)MFC2(20);
-		packet->body.xy0 = (u32)MFC2(12);
-		packet->body.uv0 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET);
-		packet->body.color1 = (u32)MFC2(21);
-		packet->body.xy1 = (u32)MFC2(13);
-		packet->body.uv1 = texWord1;
-		packet->body.color2 = (u32)MFC2(22);
-		packet->body.xy2 = (u32)MFC2(14);
-		packet->body.uv2 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET);
-
-		RenderBucket_LinkPrimRaw(otEntry, packet, 0x0f000000);
-		ctx->primMem->cursor = packet + 1;
-	}
-
-	return 0;
+	return RenderBucket_EmitGhostPacket(ctx, otEntry, tex != 0, (u32)MFC2(12), (u32)MFC2(13), (u32)MFC2(14), texWord0, texWord1, texWord2);
 }
 
 static int RenderBucket_DispatchDrawInstPrimAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0)

@@ -103,20 +103,6 @@ enum
 
 CTR_STATIC_ASSERT((ANG_TWO_PI - 1) == 0xfff);
 
-static inline void VehPhysProc_Driving_DecrementTimer(s16 *timer, int elapsed)
-{
-	if (*timer > 0)
-	{
-		int value = CTR_MipsSubLo(*timer, elapsed);
-		if (value < 0)
-		{
-			value = 0;
-		}
-
-		*timer = (s16)value;
-	}
-}
-
 void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driverArg)
 {
 	struct Driver *driver;
