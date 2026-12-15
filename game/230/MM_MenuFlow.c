@@ -421,6 +421,12 @@ void MM_ToggleRows_PlayerCount(void)
 
 	MM_MENU_PLAYERS_1P2P.rows = playerCountRows;
 
+	// Keep the highlight on a row that still exists when the list shrinks.
+	if (MM_MENU_PLAYERS_1P2P.rowSelected >= selectablePlayerCountRows)
+	{
+		MM_MENU_PLAYERS_1P2P.rowSelected = selectablePlayerCountRows - 1;
+	}
+
 	for (rowIndex = 0; rowIndex < selectablePlayerCountRows; rowIndex++)
 	{
 		row = &playerCountRows[rowIndex];
