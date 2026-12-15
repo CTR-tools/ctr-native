@@ -90,7 +90,6 @@ enum
 	PICKUPBOTS_UPDATE_NEGATIVE_MODE_START_DELAY = 0x12c0,
 };
 
-
 static inline void PickupBots_SetCooldown(struct Driver *bot)
 {
 	bot->botData.weaponCooldown = (MixRNG_Scramble() & PICKUPBOTS_COOLDOWN_RANDOM_MASK) + PICKUPBOTS_COOLDOWN_BASE_FRAMES;
@@ -132,10 +131,10 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 					register int x CTR_PSX_REGISTER("v1") = playerX - botX;
 					int xSquared = x * x;
 					register int playerZ CTR_PSX_REGISTER("v1") = player->instSelf->matrix.t[2];
-					register int botZ CTR_PSX_REGISTER("v0") = bot->instSelf->matrix.t[2];
+					int botZ = bot->instSelf->matrix.t[2];
 					register int z CTR_PSX_REGISTER("v1") = playerZ - botZ;
 					int zSquared = z * z;
-					register u32 range CTR_PSX_REGISTER("v0") = PICKUPBOTS_CLOSE_DIST_SQ_RANGE - 1;
+					u32 range = PICKUPBOTS_CLOSE_DIST_SQ_RANGE - 1;
 					register u32 negativeBias CTR_PSX_REGISTER("v1") = (u32)-PICKUPBOTS_CLOSE_DIST_SQ_BIAS;
 					register u32 distance CTR_PSX_REGISTER("a0") = xSquared + zSquared;
 
@@ -161,11 +160,9 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 
 								if ((player->actionsFlagSet & ACTION_BOT) == 0)
 								{
-									CTR_PSX_KEEP_VALUE(voiceBot);
 									PickupBots_PlayVoice(PICKUPBOTS_VOICELINE_MINE_DROP, bot, player);
 									{
 										register struct Driver *afterVoiceBot CTR_PSX_REGISTER("a0") = bot;
-										CTR_PSX_KEEP_VALUE(afterVoiceBot);
 									}
 								}
 
@@ -178,11 +175,9 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 
 								if ((player->actionsFlagSet & ACTION_BOT) == 0)
 								{
-									CTR_PSX_KEEP_VALUE(voiceBot);
 									PickupBots_PlayVoice(PICKUPBOTS_VOICELINE_MINE_DROP, bot, player);
 									{
 										register struct Driver *afterVoiceBot CTR_PSX_REGISTER("a0") = bot;
-										CTR_PSX_KEEP_VALUE(afterVoiceBot);
 									}
 								}
 								weaponID = PICKUPBOTS_ITEM_POTION;
@@ -244,7 +239,7 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 					register int x CTR_PSX_REGISTER("v1") = playerX - botX;
 					int xSquared = x * x;
 					register int playerZ CTR_PSX_REGISTER("v1") = player->instSelf->matrix.t[2];
-					register int botZ CTR_PSX_REGISTER("v0") = bot->instSelf->matrix.t[2];
+					int botZ = bot->instSelf->matrix.t[2];
 					register int z CTR_PSX_REGISTER("v1") = playerZ - botZ;
 					int zSquared = z * z;
 					register u32 range CTR_PSX_REGISTER("v0") = PICKUPBOTS_CLOSE_DIST_SQ_RANGE - 1;
@@ -254,7 +249,7 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 					if (distance + negativeBias <= range)
 					{
 						int rng = MixRNG_Scramble() % PICKUPBOTS_TRAILING_ATTACK_ROLL_MOD;
-						register int weaponID CTR_PSX_REGISTER("v0");
+						int weaponID;
 
 						if (rng < PICKUPBOTS_TRAILING_ATTACK_MISSILE_THRESHOLD)
 						{
@@ -315,8 +310,8 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 {
 	struct Driver *boss = gGT->drivers[1];
 	struct Driver *player = gGT->drivers[0];
-	register struct MetaDataBOSS *bossMeta CTR_PSX_REGISTER("s1") = bossWeaponMeta;
-	register int weaponID CTR_PSX_REGISTER("s0");
+	struct MetaDataBOSS *bossMeta = bossWeaponMeta;
+	int weaponID;
 	register int encodedWeaponType CTR_PSX_REGISTER("v1");
 	int newWumpa;
 	int throwFlag;
@@ -425,7 +420,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 
 		RequestPathZero:
 		{
-			register s32 path CTR_PSX_REGISTER("v1") = boss->botData.botPath;
+			s32 path = boss->botData.botPath;
 			if (path != 1)
 			{
 				goto PathRequestDone;
@@ -521,7 +516,6 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 #endif
 				register u16 newJuice CTR_PSX_REGISTER("v0") = juiceFlag;
 				register s16 counter CTR_PSX_REGISTER("v1");
-				CTR_PSX_KEEP_VALUE_RELAXED(newJuice);
 				counter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
 				newJuice |= BOSS_WEAPON_JUICED;
 				bossMeta->throwFlag = weaponID;
@@ -613,10 +607,9 @@ BossJuiceDone:
 		else
 		{
 			register u32 bombVoice CTR_PSX_REGISTER("a0") = PICKUPBOTS_VOICELINE_BOMB;
-			register const s16 *characterIDs CTR_PSX_REGISTER("a2") = g_characterIDs;
-			register u32 bossID CTR_PSX_REGISTER("v1") = boss->driverID;
+			const s16 *characterIDs = g_characterIDs;
+			u32 bossID = boss->driverID;
 			register u32 playerID CTR_PSX_REGISTER("v0") = player->driverID;
-			CTR_PSX_KEEP_VALUE(bombVoice);
 			CTR_PSX_KEEP_VALUE(bossID);
 			CTR_PSX_KEEP_VALUE(playerID);
 			weaponFlags |= PICKUPBOTS_SHOOT_FLAG_BACKWARD;
@@ -630,7 +623,7 @@ BossJuiceDone:
 		else if ((boss->heldItemID == PICKUPBOTS_ITEM_POTION) && ((s16)weaponFlags == PICKUPBOTS_SHOOT_FLAG_RANDOM) &&
 		         (GAME_TRACKER_RELOAD()->levelID == OXIDE_STATION))
 		{
-			register s16 repeatWeaponID CTR_PSX_REGISTER("s0") = weaponID;
+			s16 repeatWeaponID = weaponID;
 			VehPickupItem_ShootNow(boss, repeatWeaponID, PICKUPBOTS_SHOOT_FLAG_RANDOM);
 			VehPickupItem_ShootNow(boss, repeatWeaponID, PICKUPBOTS_SHOOT_FLAG_RANDOM);
 		}
@@ -656,7 +649,7 @@ BossCooldown:
 
 void PickupBots_Update(void)
 {
-	register struct GameTracker *initialGT CTR_PSX_REGISTER("v1") = GAME_TRACKER;
+	struct GameTracker *initialGT = GAME_TRACKER;
 	struct GameTracker *gGT;
 
 	if ((initialGT->numBotsNextGame == 0) || (initialGT->elapsedEventTime < PICKUPBOTS_UPDATE_START_DELAY))

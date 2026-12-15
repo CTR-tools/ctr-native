@@ -8,7 +8,6 @@ enum
 	DECAL_HUD_TPAGE_TRANSPARENCY_MASK = 0xff9fffffu,
 };
 
-
 void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale)
 {
 	// NOTE(aalhendi): Keep the packed UV snapshots in their retail registers across blending.
@@ -56,7 +55,6 @@ void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 	*ot = CtrGpu_PrimToOTLink24(p);
 	primMem->cursor = p + 1;
 }
-
 
 void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale, s16 rot)
 {
@@ -148,7 +146,6 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
 	primMem->cursor = p + 1;
 }
 
-
 void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                           u8 transparency, s16 scale)
 {
@@ -213,7 +210,6 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMe
 	*ot = CtrGpu_PrimToOTLink24(p);
 	primMem->cursor = p + 1;
 }
-
 
 void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                       u8 transparency, s16 scale, u16 rot)
@@ -308,7 +304,6 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	rightCos = sideX * cosine;
 	rightSin = sideX * sine;
 	// NOTE(aalhendi): Retail recomputes horizontal products for the bottom pair of vertices.
-	CTR_PSX_KEEP_VALUE_RELAXED(halfWidth);
 	sideX = -halfWidth;
 	lowerLeftCos = sideX * cosine;
 	sideY = halfHeight + 1;
@@ -329,7 +324,7 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	// NOTE(aalhendi): Retain raw products through the XY stores so their shifts use scratch registers.
 	CTR_PSX_OBSERVE_VALUE(rightSin);
 	{
-		register s32 bottomRightSin CTR_PSX_REGISTER("$8") = lowerRightSin;
+		s32 bottomRightSin = lowerRightSin;
 		CTR_PSX_OBSERVE_VALUE(bottomRightSin);
 	}
 	CtrGpu_WriteColorCode(&p->r1, ColorCode_GetPacked(&color1));

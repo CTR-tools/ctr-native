@@ -27,7 +27,7 @@ void MEMPACK_Init(s32 ramSize)
 #else
 	u32 maxOverlayEnd;
 	struct Mempack *ptrMempack;
-	register u32 addressMask CTR_PSX_REGISTER("$3");
+	u32 addressMask;
 	register u32 overlayBase CTR_PSX_REGISTER("$4");
 
 	// NOTE(aalhendi): Keep the two candidate lifetimes through the join so GCC retains retail's max-selection branches.
@@ -55,7 +55,6 @@ void MEMPACK_Init(s32 ramSize)
 	overlayEndB = (u32)CS_EndOfFile;
 	if (overlayEndB >= maxOverlayEnd)
 		maxOverlayEnd = overlayEndB;
-	CTR_PSX_OBSERVE_VALUE(overlayEndB);
 
 	// Round the overlay footprint up to a CD sector, relative to its load address.
 	// Leave the final sector of RAM outside the allocator.
@@ -77,14 +76,11 @@ void MEMPACK_Init(s32 ramSize)
 #endif
 }
 
-
 void MEMPACK_SwapPacks(s32 index)
 {
 	PtrMempack = &mempack[index];
 	// NOTE(aalhendi): Retail publishes the active pack before the return delay slot.
-	CTR_PSX_OBSERVE_MEMORY(PtrMempack);
 }
-
 
 void MEMPACK_NewPack(void *start, s32 size)
 {
@@ -100,14 +96,12 @@ void MEMPACK_NewPack(void *start, s32 size)
 	ptrMempack->firstFreeByte = ptrMempack->start;
 }
 
-
 inline s32 MEMPACK_GetFreeBytes(void)
 {
 	struct Mempack *ptrMempack = PtrMempack;
 
 	return (u32)ptrMempack->lastFreeByte - (u32)ptrMempack->firstFreeByte;
 }
-
 
 void *MEMPACK_AllocMem(s32 allocSize, const char *name)
 {
@@ -141,7 +135,6 @@ void *MEMPACK_AllocMem(s32 allocSize, const char *name)
 	return (void *)firstFreeByte;
 }
 
-
 void *MEMPACK_AllocHighMem(s32 allocSize, const char *name)
 {
 	u8 *newLastFreeByte;
@@ -167,13 +160,11 @@ void *MEMPACK_AllocHighMem(s32 allocSize, const char *name)
 	return (void *)newLastFreeByte;
 }
 
-
 void MEMPACK_ClearHighMem(void)
 {
 	struct Mempack *ptrMempack = PtrMempack;
 	ptrMempack->lastFreeByte = ptrMempack->endOfAllocator;
 }
-
 
 void *MEMPACK_ReallocMem(s32 allocSize)
 {
@@ -186,7 +177,6 @@ void *MEMPACK_ReallocMem(s32 allocSize)
 
 	return ptrMempack->firstFreeByte;
 }
-
 
 s32 MEMPACK_PushState(void)
 {
@@ -202,7 +192,6 @@ s32 MEMPACK_PushState(void)
 	return numBookmarks;
 }
 
-
 void MEMPACK_ClearLowMem(void)
 {
 	struct Mempack *ptrMempack = PtrMempack;
@@ -210,7 +199,6 @@ void MEMPACK_ClearLowMem(void)
 	ptrMempack->numBookmarks = 0;
 	ptrMempack->firstFreeByte = ptrMempack->start;
 }
-
 
 void MEMPACK_PopState(void)
 {
@@ -223,7 +211,6 @@ void MEMPACK_PopState(void)
 		ptrMempack->firstFreeByte = ptrMempack->bookmarks[numBookmarks];
 	}
 }
-
 
 void MEMPACK_PopToState(s32 id)
 {

@@ -74,7 +74,7 @@ static __inline__ char **SubmitName_SaveEntry(char **strings, u32 index)
 	return &strings[index];
 #else
 	s32 byteOffset = (s16)index * (s32)sizeof(strings[0]);
-	register char **entry CTR_PSX_REGISTER("$2");
+	char **entry;
 	CTR_PSX_DEPEND_VALUE(byteOffset, index);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, strings, byteOffset);
 	return entry;
@@ -133,7 +133,7 @@ s16 SubmitName_DrawMenu(u16 string)
 	struct GameTracker *gGT = GAME_TRACKER;
 #endif
 	register u32 soundID CTR_PSX_REGISTER("$22");
-	register u32 sound CTR_PSX_REGISTER("$2");
+	u32 sound;
 	s32 currNameLength;
 	register char *currNameEntered CTR_PSX_REGISTER("$4");
 	register s32 cursorPosition CTR_PSX_REGISTER("$19");
@@ -150,11 +150,10 @@ s16 SubmitName_DrawMenu(u16 string)
 	register s32 rowGuard CTR_PSX_REGISTER("$8");
 	register b32 withinCancel CTR_PSX_REGISTER("$2");
 
-	CTR_PSX_RELOAD(stringCopy);
 	selectionResult = 0;
 	nameLength = 0;
 	{
-		register s32 initialNameLength CTR_PSX_REGISTER("$2");
+		s32 initialNameLength;
 		register struct GameTracker *initialTracker CTR_PSX_REGISTER("$4") = SUBMIT_NAME_FRAME_TRACKER(gGT);
 		CTR_PSX_ZERO_VALUE_AFTER(soundID, initialTracker, initialTracker);
 		initialNameLength = strlen(initialTracker->currNameEntered);
@@ -162,20 +161,17 @@ s16 SubmitName_DrawMenu(u16 string)
 			register struct GameTracker *scanTracker CTR_PSX_REGISTER("$3") = SUBMIT_NAME_FRAME_TRACKER(gGT);
 			CTR_PSX_OBSERVE_VALUE(scanTracker);
 			CTR_PSX_COPY_VALUE(currNameLength, initialNameLength);
-			CTR_PSX_DEPEND_VALUE(scanTracker, currNameLength);
 			currNameEntered = scanTracker->currNameEntered;
 		}
 	}
 
 	if (currNameEntered[0] != 0)
 	{
-		CTR_PSX_OBSERVE_VALUE(currNameEntered);
 		do
 		{
 			if ((u8)currNameEntered[0] > 2)
 			{
 				register u32 visibleCount CTR_PSX_REGISTER("$8") = (u16)nameLength;
-				CTR_PSX_KEEP_VALUE_RELAXED(visibleCount);
 				nameLength = visibleCount + 1;
 			}
 
@@ -184,13 +180,11 @@ s16 SubmitName_DrawMenu(u16 string)
 	}
 
 	{
-		register s32 loadedCursor CTR_PSX_REGISTER("$3") = SUBMIT_NAME_FRAME_TRACKER(gGT)->typeCursorPosition;
+		s32 loadedCursor = SUBMIT_NAME_FRAME_TRACKER(gGT)->typeCursorPosition;
 		cursorPosition = loadedCursor;
 		if (loadedCursor > SUBMIT_NAME_CURSOR_BACKSPACE)
 		{
-			CTR_PSX_KEEP_VALUE_RELAXED(loadedCursor);
 			withinCancel = loadedCursor < SUBMIT_NAME_CURSOR_CANCEL;
-			CTR_PSX_OBSERVE_VALUE(withinCancel);
 			if (withinCancel)
 			{
 				register s32 keyCount = SUBMIT_NAME_KEYBOARD_ROWS * SUBMIT_NAME_KEYBOARD_COLS;
@@ -211,14 +205,13 @@ s16 SubmitName_DrawMenu(u16 string)
 
 	// grid of letters, 13x3
 	{
-		register u32 row CTR_PSX_REGISTER("$18") = 0;
-		register u32 nextRow CTR_PSX_REGISTER("$2");
+		u32 row = 0;
+		u32 nextRow;
 		if (rowGuard != 0)
 		{
-			register s32 columns CTR_PSX_REGISTER("$20") = SUBMIT_NAME_KEYBOARD_COLS;
+			s32 columns = SUBMIT_NAME_KEYBOARD_COLS;
 			b32 hasColumns;
 			register s32 highlightedCursor CTR_PSX_REGISTER("$23");
-			CTR_PSX_KEEP_VALUE_RELAXED(columns);
 			{
 				register s32 zero CTR_PSX_REGISTER("$0");
 				register b32 columnCondition;
@@ -228,8 +221,7 @@ s16 SubmitName_DrawMenu(u16 string)
 				hasColumns = columnCondition;
 			}
 			{
-				register u32 shiftedCursor CTR_PSX_REGISTER("$2") = (u32)cursorPosition << 16;
-				CTR_PSX_KEEP_VALUE_RELAXED(shiftedCursor);
+				u32 shiftedCursor = (u32)cursorPosition << 16;
 				CTR_PSX_SHIFT_RIGHT_ARITHMETIC(highlightedCursor, shiftedCursor, 16);
 			}
 			do
@@ -237,34 +229,29 @@ s16 SubmitName_DrawMenu(u16 string)
 				{
 					register b32 rowHasColumns CTR_PSX_REGISTER("$8") = hasColumns;
 					register u32 column CTR_PSX_REGISTER("$16");
-					CTR_PSX_OBSERVE_VALUE(rowHasColumns);
 					column = 0;
 					if (rowHasColumns)
 					{
 						register s32 signedRow CTR_PSX_REGISTER("$17");
 						register s32 characterRow CTR_PSX_REGISTER("$21");
-						register u32 nextColumn CTR_PSX_REGISTER("$2");
+						u32 nextColumn;
 						{
-							register u32 shiftedRow CTR_PSX_REGISTER("$2") = row << 16;
-							CTR_PSX_KEEP_VALUE_RELAXED(shiftedRow);
+							u32 shiftedRow = row << 16;
 							CTR_PSX_SHIFT_RIGHT_ARITHMETIC(signedRow, shiftedRow, 16);
 						}
 						characterRow = signedRow * columns;
-						CTR_PSX_OBSERVE_VALUE(characterRow);
 						do
 						{
-							register u32 keyboardCharacter CTR_PSX_REGISTER("$4");
+							u32 keyboardCharacter;
 							register s16 keyBlink CTR_PSX_REGISTER("$7");
 							{
 								register s32 keyColumns CTR_PSX_REGISTER("$8") = SUBMIT_NAME_KEYBOARD_COLS;
 								register s32 keyRow;
-								register s32 selectedIndex CTR_PSX_REGISTER("$2");
+								s32 selectedIndex;
 								// NOTE(aalhendi): The retail inner loop re-enters this integer multiply pipeline delay.
 								CTR_PSX_GTE_READ_DELAY();
-								CTR_PSX_KEEP_VALUE_RELAXED(keyColumns);
 								keyRow = (s32)row * keyColumns;
 								selectedIndex = (s16)(column + keyRow);
-								CTR_PSX_OBSERVE_VALUE(selectedIndex);
 								keyBlink = 0;
 								if (highlightedCursor == selectedIndex)
 								{
@@ -273,17 +260,15 @@ s16 SubmitName_DrawMenu(u16 string)
 #else
 									register u32 timerBits CTR_PSX_REGISTER("$2") = typeTimer;
 									timerBits &= 1;
-									CTR_PSX_KEEP_VALUE_RELAXED(timerBits);
 									keyBlink = timerBits << 2;
 #endif
 								}
 							}
-							CTR_PSX_OBSERVE_VALUE(keyBlink);
 							{
 								register u16 *unicodeTable CTR_PSX_REGISTER("$8");
-								register s32 loadedCharacter CTR_PSX_REGISTER("$3");
+								s32 loadedCharacter;
 								register u32 marker CTR_PSX_REGISTER("$2");
-								register s32 characterOffset CTR_PSX_REGISTER("$2") = (characterRow + (s16)column) * (s32)sizeof(unicodeAscii[0]);
+								s32 characterOffset = (characterRow + (s16)column) * (s32)sizeof(unicodeAscii[0]);
 								register u16 *entry CTR_PSX_REGISTER("$2");
 								CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(unicodeTable, "unicodeAscii", characterOffset);
 								CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(unicodeTable, "unicodeAscii", unicodeAscii);
@@ -298,9 +283,7 @@ s16 SubmitName_DrawMenu(u16 string)
 							{
 								register u32 shiftedCharacter CTR_PSX_REGISTER("$3") = keyboardCharacter << 16;
 								register s32 highByte CTR_PSX_REGISTER("$2");
-								CTR_PSX_KEEP_VALUE_RELAXED(shiftedCharacter);
 								highByte = (s32)shiftedCharacter >> 24;
-								CTR_PSX_KEEP_VALUE_RELAXED(highByte);
 								keyboardString[0] = highByte;
 								keyboardString[1] = keyboardCharacter;
 								keyboardString[2] = 0;
@@ -343,7 +326,6 @@ s16 SubmitName_DrawMenu(u16 string)
 								                   FONT_BIG, drawFlags);
 							}
 							nextColumn = column + 1;
-							CTR_PSX_KEEP_VALUE_RELAXED(nextColumn);
 							CTR_PSX_COPY_VALUE(column, nextColumn);
 						} while ((s16)nextColumn < columns);
 					}
@@ -351,7 +333,6 @@ s16 SubmitName_DrawMenu(u16 string)
 				nextRow = row + 1;
 				CTR_PSX_COPY_VALUE(row, nextRow);
 			} while ((s16)nextRow < SUBMIT_NAME_KEYBOARD_ROWS);
-			CTR_PSX_OBSERVE_VALUE(row);
 		}
 	}
 
@@ -369,12 +350,10 @@ s16 SubmitName_DrawMenu(u16 string)
 
 	// SAVE button blink
 	{
-		register u32 shiftedCursor CTR_PSX_REGISTER("$2") = (u32)cursorPosition << 16;
-		CTR_PSX_KEEP_VALUE_RELAXED(shiftedCursor);
+		u32 shiftedCursor = (u32)cursorPosition << 16;
 		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(renderCursor, shiftedCursor, 16);
 	}
 	saveCursor = SUBMIT_NAME_CURSOR_SAVE;
-	CTR_PSX_KEEP_VALUE_RELAXED(saveCursor);
 	strColorBlink = 0;
 	if (renderCursor == saveCursor)
 	{
@@ -389,13 +368,11 @@ s16 SubmitName_DrawMenu(u16 string)
 			register s32 drawX CTR_PSX_REGISTER("$5") = SUBMIT_NAME_ACTION_X;
 			register s32 drawY CTR_PSX_REGISTER("$6") = SUBMIT_NAME_ACTION_Y;
 			register u32 languageIndex = stringCopy;
-			register char **strings CTR_PSX_REGISTER("$3");
+			char **strings;
 			register s32 saveFlags CTR_PSX_REGISTER("$2");
 			// NOTE(aalhendi): X, Y and blink remain live; strings and flags are initialized after this binding.
 			CTR_PSX_BIND_VALUE_CLOBBER(languageIndex, SUBMIT_NAME_SAVE_SCRATCHES);
 			strings = lngStrings;
-			CTR_PSX_OBSERVE_VALUE(drawX);
-			CTR_PSX_OBSERVE_VALUE(drawY);
 			CTR_PSX_OBSERVE_VALUE(strings);
 			saveFlags = JUSTIFY_RIGHT | strColorBlink;
 			CTR_PSX_OBSERVE_VALUE(saveFlags);
@@ -405,7 +382,6 @@ s16 SubmitName_DrawMenu(u16 string)
 
 	// CANCEL button blink
 	cancelCursor = SUBMIT_NAME_CURSOR_CANCEL;
-	CTR_PSX_KEEP_VALUE_RELAXED(cancelCursor);
 	strColorBlink = 0;
 	if (renderCursor == cancelCursor)
 	{
@@ -413,22 +389,16 @@ s16 SubmitName_DrawMenu(u16 string)
 	}
 
 	{
-		register s32 renderBlink CTR_PSX_REGISTER("$7") = strColorBlink;
-		CTR_PSX_OBSERVE_VALUE(renderBlink);
 		{
 			register s32 drawX CTR_PSX_REGISTER("$5") = SUBMIT_NAME_CANCEL_X;
 			register s32 drawY CTR_PSX_REGISTER("$6") = SUBMIT_NAME_ACTION_Y;
-			register u32 shiftedFlags CTR_PSX_REGISTER("$2") = strColorBlink << 16;
-			register char **strings CTR_PSX_REGISTER("$3");
-			register s32 cancelFlags CTR_PSX_REGISTER("$2");
-			CTR_PSX_OBSERVE_VALUE(drawX);
-			CTR_PSX_OBSERVE_VALUE(drawY);
+			u32 shiftedFlags = strColorBlink << 16;
+			char **strings;
+			s32 cancelFlags;
 			// NOTE(aalhendi): Retail keeps the flag carrier across the language pointer reload.
-			CTR_PSX_KEEP_VALUE_RELAXED(shiftedFlags);
 			strings = lngStrings;
 			CTR_PSX_OBSERVE_VALUE(strings);
 			cancelFlags = (s32)shiftedFlags >> 16;
-			CTR_PSX_OBSERVE_VALUE(cancelFlags);
 			DecalFont_DrawLine(strings[LNG_CANCEL], drawX, drawY, FONT_BIG, cancelFlags);
 		}
 	}
@@ -562,7 +532,6 @@ s16 SubmitName_DrawMenu(u16 string)
 			s32 cursorCheck = SUBMIT_NAME_CURSOR_VIEW(cursorPosition);
 			if (cursorCheck > SUBMIT_NAME_CURSOR_BACKSPACE)
 			{
-				CTR_PSX_KEEP_VALUE_RELAXED(cursorCheck);
 				if (cursorCheck < SUBMIT_NAME_CURSOR_MIDDLE_THRESHOLD)
 				{
 					cursorPosition = SUBMIT_NAME_CURSOR_SAVE;
@@ -654,13 +623,12 @@ s16 SubmitName_DrawMenu(u16 string)
 		{
 			register u32 normalizedCharacter CTR_PSX_REGISTER("$4");
 			{
-				register s32 marker CTR_PSX_REGISTER("$3");
-				register u32 rawCharacter CTR_PSX_REGISTER("$2");
+				s32 marker;
+				u32 rawCharacter;
 				register s32 asciiMarker CTR_PSX_REGISTER("$4");
 				register s32 unicodeByteOffset CTR_PSX_REGISTER("$2") = SUBMIT_NAME_ACTION_CURSOR(cursorPosition, renderCursor) * (s32)sizeof(unicodeAscii[0]);
 				register u16 *table;
 				register u16 *entry CTR_PSX_REGISTER("$2");
-				CTR_PSX_KEEP_VALUE_RELAXED(unicodeByteOffset);
 				table = unicodeAscii;
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, table, unicodeByteOffset);
 				CTR_PSX_LOAD_IMMEDIATE(asciiMarker, SUBMIT_NAME_ASCII_BYTE_MARKER);
@@ -677,7 +645,7 @@ s16 SubmitName_DrawMenu(u16 string)
 				}
 			}
 			{
-				register u32 cursorCharacter CTR_PSX_REGISTER("$4") = normalizedCharacter;
+				u32 cursorCharacter = normalizedCharacter;
 				register u32 appendVisible CTR_PSX_REGISTER("$8") = (u16)nameLength;
 				CTR_PSX_KEEP_VALUE_RELAXED(appendVisible);
 				{
@@ -689,7 +657,6 @@ s16 SubmitName_DrawMenu(u16 string)
 						{
 							register s32 highByte CTR_PSX_REGISTER("$5") = (s32)(cursorCharacter << 16);
 							s32 previousNameLength;
-							CTR_PSX_KEEP_VALUE_RELAXED(highByte);
 							previousNameLength = (s16)currNameLength;
 							currNameLength++;
 							cursorCharacter &= 0xff;
@@ -735,7 +702,6 @@ s16 SubmitName_DrawMenu(u16 string)
 					register s32 cancelResult CTR_PSX_REGISTER("$8");
 					soundID = 3;
 					cancelResult = -1;
-					CTR_PSX_KEEP_VALUE_RELAXED(cancelResult);
 					selectionResult = cancelResult;
 				}
 			}
@@ -748,7 +714,6 @@ s16 SubmitName_DrawMenu(u16 string)
 	PlaySound:
 		// NOTE(aalhendi): Keep the cue and its audio-check copy live across empty actions.
 		CTR_PSX_OBSERVE_VALUE(soundID);
-		CTR_PSX_OBSERVE_VALUE(sound);
 		if (sound != 0)
 		{
 			s32 soundIndex;
@@ -756,10 +721,10 @@ s16 SubmitName_DrawMenu(u16 string)
 			// NOTE(aalhendi): Native audio consumes the complete canonical sound table entry.
 			soundIndex = soundIndexArray[soundID];
 #else
-			register s32 *soundTable CTR_PSX_REGISTER("$3") = soundIndexArray;
+			s32 *soundTable = soundIndexArray;
 
 			{
-				register s32 *soundEntry CTR_PSX_REGISTER("$2") = &soundTable[sound];
+				s32 *soundEntry = &soundTable[sound];
 				CTR_PSX_LOAD_UNSIGNED_HALF(soundIndex, soundEntry, 0, *soundEntry);
 			}
 #endif

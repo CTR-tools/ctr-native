@@ -121,7 +121,6 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 	}
 }
 
-
 void GAMEPROG_ResetHighScores(struct GameProgress *gameProg)
 {
 	struct GameProgress *progress = gameProg;
@@ -148,7 +147,7 @@ void GAMEPROG_ResetHighScores(struct GameProgress *gameProg)
 			s32 mode = j;
 			s32 seed;
 			s32 characterID;
-			register s32 nameSeed CTR_PSX_REGISTER("$6") = trackID + mode;
+			s32 nameSeed = trackID + mode;
 
 			// Keep the lap calculation separate from the seed carried across strcpy.
 			characterID = nameSeed;
@@ -182,7 +181,6 @@ void GAMEPROG_ResetHighScores(struct GameProgress *gameProg)
 		}
 	}
 }
-
 
 b32 GAMEPROG_CheckGhostsBeaten(s32 ghostID)
 {
@@ -225,13 +223,11 @@ b32 GAMEPROG_CheckGhostsBeaten(s32 ghostID)
 	return result;
 }
 
-
 void GAMEPROG_NewProfile_OutsideAdv(struct GameSave *save)
 {
 	memset(save, 0, sizeof(*save));
 	GAMEPROG_ResetHighScores(&save->progress);
 }
-
 
 void GAMEPROG_InitFullMemcard(struct MemcardProfile *mcp)
 {
@@ -257,7 +253,6 @@ void GAMEPROG_InitFullMemcard(struct MemcardProfile *mcp)
 	}
 }
 
-
 void GAMEPROG_NewProfile_InsideAdv(struct AdvProgress *adv)
 {
 	// clear
@@ -269,7 +264,6 @@ void GAMEPROG_NewProfile_InsideAdv(struct AdvProgress *adv)
 	// N Sane Beach
 	adv->HubLevYouSavedOn = N_SANITY_BEACH;
 }
-
 
 void GAMEPROG_SaveCupProgress(void)
 {
@@ -290,7 +284,6 @@ void GAMEPROG_SaveCupProgress(void)
 		}
 	}
 }
-
 
 void GAMEPROG_SyncGameAndCard(struct GameProgress *memcardProg, struct GameProgress *currentProg)
 {
@@ -324,14 +317,12 @@ void GAMEPROG_SyncGameAndCard(struct GameProgress *memcardProg, struct GameProgr
 	// N Tropy when the two saves have complementary sets of beaten ghosts.
 }
 
-
 void GAMEPROG_NewGame_OnBoot(void)
 {
 	GAMEPROG_NewProfile_OutsideAdv(&gameSave);
 	GAMEPROG_NewProfile_InsideAdv(&advProgress);
 	GAMEPROG_GetPtrHighScoreTrack();
 }
-
 
 void GAMEPROG_GetPtrHighScoreTrack(void)
 {
@@ -346,5 +337,4 @@ void GAMEPROG_GetPtrHighScoreTrack(void)
 
 	ptrActiveHighScoreEntry = (struct HighScoreEntry *)scoreAddress;
 	// NOTE(aalhendi): Keep the store before the return, outside its delay slot.
-	CTR_PSX_OBSERVE_MEMORY(ptrActiveHighScoreEntry);
 }

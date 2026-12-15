@@ -46,7 +46,6 @@ enum ElimBGConstants
 	ELIM_BG_VRAM_U_WRAP = 0x80,
 };
 
-
 void ElimBG_SaveScreenshot_Chunk(u16 *packedStrip, u16 *rawStrip, int rawPixelCount)
 {
 	register u16 *rawCursor CTR_PSX_REGISTER("$7") = rawStrip;
@@ -73,7 +72,6 @@ void ElimBG_SaveScreenshot_Chunk(u16 *packedStrip, u16 *rawStrip, int rawPixelCo
 		packedStrip++;
 	} while (rawPixelCount != 0);
 }
-
 
 void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 {
@@ -111,7 +109,6 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 		// NOTE(aalhendi): Materialize the capture base after publishing the arenas and reading the first texture argument.
 		CTR_PSX_BIND_VALUE_CLOBBER(backupTexture, "$23");
 		rawBuffers = PausePtrsVRAM_RawStrip;
-		CTR_PSX_OBSERVE_VALUE(rawBuffers);
 		StoreImage(backupPage, backupTexture);
 		StoreImage(&pageRects[1], (u32 *)PausePtrsVRAM_Texture[1]);
 		{
@@ -153,7 +150,6 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 	}
 	DrawSync(0);
 	// NOTE(aalhendi): End the raw-base equivalence here, but retain the packed base through the final image upload.
-	CTR_PSX_KEEP_VALUE(packedBuffers);
 	ElimBG_SaveScreenshot_Chunk((u16 *)packedBuffers[bufferIndex], (u16 *)PausePtrsVRAM_RawStrip[bufferIndex], ELIM_BG_CHUNK_SOURCE_PIXELS);
 	rDst.x = ELIM_BG_CAPTURE_VRAM_X;
 	rDst.y = stripY;
@@ -168,7 +164,6 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 	CTR_PSX_OBSERVE_VALUE(packedBuffers);
 }
 
-
 void ElimBG_Activate(struct GameTracker *gGT)
 {
 	u32 renderFlags = gGT->renderFlags;
@@ -177,16 +172,14 @@ void ElimBG_Activate(struct GameTracker *gGT)
 	pause_backup_renderFlags = renderFlags;
 	pause_backup_hudFlags = gGT->hudFlags;
 	// NOTE(aalhendi): Retail completes the HUD backup store before returning.
-	CTR_PSX_MEMORY_BARRIER();
 }
-
 
 void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused)
 {
 	u32 flags;
 	u32 updatedFlags;
-	register u32 pauseMask CTR_PSX_REGISTER("$3");
-	register u32 clearedFlags CTR_PSX_REGISTER("$2");
+	u32 pauseMask;
+	u32 clearedFlags;
 
 	// if game is being paused
 	if (boolGameIsPaused)
@@ -214,13 +207,10 @@ void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused)
 	{
 		// NOTE(aalhendi): Keep the two clears distinct and in retail's v1/v0 mask order.
 		pauseMask = ~INVISIBLE_DURING_PAUSE;
-		CTR_PSX_KEEP_VALUE(pauseMask);
 		clearedFlags = inst->flags & ~HIDE_MODEL;
-		CTR_PSX_KEEP_VALUE(clearedFlags);
 		inst->flags = clearedFlags & pauseMask;
 	}
 }
-
 
 void ElimBG_ToggleAllInstances(struct GameTracker *gGT, b32 boolGameIsPaused)
 {
@@ -252,7 +242,6 @@ void ElimBG_ToggleAllInstances(struct GameTracker *gGT, b32 boolGameIsPaused)
 		ElimBG_ToggleInstance(inst, boolGameIsPaused);
 	}
 }
-
 
 void ElimBG_HandleState(struct GameTracker *gGT)
 {
@@ -291,7 +280,6 @@ void ElimBG_HandleState(struct GameTracker *gGT)
 		// game is not paused anymore
 		pause_state = ELIM_BG_PAUSE_STATE_NONE;
 		// NOTE(aalhendi): Publish the idle state before the exit jump, rather than in its delay slot.
-		CTR_PSX_MEMORY_BARRIER();
 	}
 
 	// if game is paused, but not on the restore frame
@@ -405,7 +393,6 @@ void ElimBG_HandleState(struct GameTracker *gGT)
 		} while (tileX < ELIM_BG_SCREEN_W);
 	}
 }
-
 
 void ElimBG_Deactivate(struct GameTracker *gGT)
 {

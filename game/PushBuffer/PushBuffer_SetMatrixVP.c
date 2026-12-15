@@ -12,7 +12,7 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	register u32 view0 CTR_PSX_REGISTER("$9");
 	u32 view4, view8;
 	u32 view4Low;
-	register u32 viewC CTR_PSX_REGISTER("$8");
+	u32 viewC;
 	u32 upperMask;
 	s32 negX, negY, negZ;
 	s32 scaledY, scaled10, scaled11, scaled12;

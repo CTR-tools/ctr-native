@@ -76,7 +76,7 @@ u8 *RenderBucket_DrawInstPrim_DepthFade(void)
 	register u32 otBase CTR_PSX_REGISTER("$5");
 	register const struct TextureLayout *texture CTR_PSX_REGISTER("$6");
 #endif
-	register u32 word CTR_PSX_REGISTER("$3");
+	u32 word;
 	register u32 work0 CTR_PSX_REGISTER("$8");
 	register s32 work1 CTR_PSX_REGISTER("$9");
 	register s32 work2 CTR_PSX_REGISTER("$10");
@@ -182,7 +182,7 @@ static void RenderBucket_DepthFadeColors(u32 color0, u32 color1, u32 color2, s32
 	struct RenderBucketExecuteScratch *scratch = RenderBucket_Scratch();
 	s32 depth;
 	u32 limit = 0x800;
-	register s32 branchZero CTR_PSX_REGISTER("$0");
+	s32 branchZero;
 
 	// Generated triangles supply explicit SZ values, not the live GTE depth FIFO.
 	CTR_PSX_CAPTURE_REGISTER(branchZero, 0);

@@ -565,7 +565,6 @@ void SelectProfile_ToggleMode(u32 mode)
 	advMenu = &menuFourAdvProfiles;
 	CTR_PSX_OBSERVE_VALUE(advMenu);
 	styleMask = ~SELECT_PROFILE_DRAW_STYLE_GREEN;
-	CTR_PSX_KEEP_VALUE_RELAXED(styleMask);
 	advMenu->drawStyle &= styleMask;
 	menuOverwriteAdv.drawStyle &= styleMask;
 	if (selectProfileMode == SELECT_PROFILE_SCREEN_GREEN_LOAD_SAVE)
@@ -699,7 +698,7 @@ static __inline__ void SelectProfile_LoadAdvProfile(struct RectMenu *menu)
 
 static __inline__ void SelectProfile_SaveAdvProfile(struct RectMenu *menu)
 {
-	register u16 selectedRow CTR_PSX_REGISTER("$2") = menu->rowSelected;
+	u16 selectedRow = menu->rowSelected;
 	CTR_PSX_KEEP_VALUE(selectedRow);
 	CTR_PSX_STORE_HALF(unk_8008d73C_relatedToRowHighlighted, selectedRow);
 	RaceConfig_SaveGameOptions();
@@ -817,12 +816,12 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 	register s16 subtitleY CTR_PSX_REGISTER("$16");
 	register s16 titleEndY CTR_PSX_REGISTER("$19");
 	register s32 titleFont CTR_PSX_REGISTER("$22");
-	register s32 titleColor CTR_PSX_REGISTER("$17");
+	s32 titleColor;
 	register const s16 *text CTR_PSX_REGISTER("$23");
 	s16 font;
 	u16 rowsWithEmpty = (u16)rowCount;
 	u16 row;
-	register struct GhostProfile *profile CTR_PSX_REGISTER("$16");
+	struct GhostProfile *profile;
 
 	// NOTE(aalhendi): Retail tests the Adventure subtitle, then draws the Ghost subtitle.
 	{
@@ -849,13 +848,9 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 		}
 	}
 
-	CTR_PSX_KEEP_VALUE_RELAXED(yBase);
-	CTR_PSX_KEEP_VALUE_RELAXED(lineGap);
 	{
 		register s32 firstTitleX CTR_PSX_REGISTER("$5") = 0x100;
-		register s32 firstTitleY CTR_PSX_REGISTER("$6") = (s16)yBase;
-		CTR_PSX_OBSERVE_VALUE(firstTitleX);
-		CTR_PSX_OBSERVE_VALUE(firstTitleY);
+		s32 firstTitleY = (s16)yBase;
 		{
 			register s32 retainedFont CTR_PSX_REGISTER("$16") = font;
 			CTR_PSX_OBSERVE_VALUE(retainedFont);
@@ -878,7 +873,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 	{
 		{
 			register s32 secondX CTR_PSX_REGISTER("$5") = 0x100;
-			register s32 secondY CTR_PSX_REGISTER("$6") = (s16)subtitleY;
+			s32 secondY = (s16)subtitleY;
 			CTR_PSX_OBSERVE_VALUE(secondY);
 			{
 				register s16 secondFont CTR_PSX_REGISTER("$7") = titleFont;
@@ -889,7 +884,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 	}
 
 	{
-		register u32 profilePage CTR_PSX_REGISTER("$2");
+		u32 profilePage;
 		CTR_PSX_LOAD_SYMBOL_PAGE(profilePage, "g_memcardState+48");
 		CTR_PSX_ADD_SYMBOL_LOW(profile, profilePage, "g_memcardState+48", &g_memcardState.ghostProfile_memcard[0]);
 	}
@@ -907,14 +902,13 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 		CTR_PSX_OBSERVE_VALUE(shiftedCount);
 		do
 		{
-			register int x CTR_PSX_REGISTER("$5");
+			int x;
 			register int xResult CTR_PSX_REGISTER("$2");
 			int y;
 			register u32 shiftedIndex CTR_PSX_REGISTER("$3") = index << 16;
 			CTR_PSX_OBSERVE_VALUE(shiftedIndex);
 			{
-				register u32 loopCount CTR_PSX_REGISTER("$2") = (u32)savedCount << 16;
-				CTR_PSX_OBSERVE_VALUE(shiftedIndex);
+				u32 loopCount = (u32)savedCount << 16;
 				CTR_PSX_KEEP_VALUE(loopCount);
 				if (shiftedIndex == loopCount)
 				{
@@ -922,7 +916,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 				}
 			}
 			{
-				register s32 signedIndex CTR_PSX_REGISTER("$4") = (s32)shiftedIndex >> 16;
+				s32 signedIndex = (s32)shiftedIndex >> 16;
 				if ((signedIndex < finalPairedRow) || ((index & 1) != 0))
 				{
 					xResult = ((index & 1) * 0xd4) + 0x2e;
@@ -968,7 +962,7 @@ static __inline__ void SelectProfile_DrawAdvRows(struct RectMenu *menu, u16 colo
 {
 	u16 i;
 	register s16 *textTable CTR_PSX_REGISTER("$18");
-	register u32 textPage CTR_PSX_REGISTER("$3");
+	u32 textPage;
 	int textOffset;
 	register int subtitleGap CTR_PSX_REGISTER("$16");
 	register int titleColor CTR_PSX_REGISTER("$17");
@@ -980,7 +974,6 @@ static __inline__ void SelectProfile_DrawAdvRows(struct RectMenu *menu, u16 colo
 	CTR_PSX_ADD_SYMBOL_LOW(textTable, textPage, "lngStringsSaveLoadDelete", lngStringsSaveLoadDelete);
 	titleLength = strlen(lngStrings[textTable[textOffset + 1]]);
 	titleX = 0x100;
-	CTR_PSX_OBSERVE_VALUE(titleX);
 	subtitleGap = (titleLength == 0) << 3;
 	CTR_PSX_OBSERVE_VALUE(titleLength);
 	titleColor = JUSTIFY_CENTER | color;
@@ -1483,7 +1476,6 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 #endif
 			{
 				register u32 expandedCount CTR_PSX_REGISTER("$2") = savedGhostCount + canChooseEmptySlot;
-				CTR_PSX_KEEP_VALUE_RELAXED(expandedCount);
 				rowCount = expandedCount;
 				CTR_PSX_SHIFT_LEFT_IN_PLACE(expandedCount, 16);
 				CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(expandedCount, 16);

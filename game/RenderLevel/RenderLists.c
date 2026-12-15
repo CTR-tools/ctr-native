@@ -27,11 +27,8 @@ void RenderLists_PreInit(void)
 	scratchBase = CTR_SCRATCHPAD_PTR(u32, 0);
 	CTR_PSX_KEEP_VALUE(scratchBase);
 	remaining = 7;
-	CTR_PSX_KEEP_VALUE(remaining);
 	source = RenderListsCornerJumpTable;
-	CTR_PSX_KEEP_VALUE(source);
 	RL_SET_CORNER_DESTINATION(destination, scratchBase);
-	CTR_PSX_KEEP_VALUE(destination);
 
 	goto copyBody;
 copyAgain:
@@ -39,7 +36,6 @@ copyAgain:
 copyBody:
 {
 	register u32 value CTR_PSX_REGISTER("$3") = *source++;
-	CTR_PSX_KEEP_VALUE(value);
 	*destination++ = value;
 }
 	// NOTE(aalhendi): Keep the pointer advance before the loop decision so

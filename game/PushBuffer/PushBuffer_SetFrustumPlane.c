@@ -1,7 +1,6 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
-
 static inline s32 PushBuffer_SetFrustumPlane_Abs(s32 value)
 {
 	if (value < 0)
@@ -22,7 +21,7 @@ s32 PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, stru
 	s32 length;
 	s32 planeD;
 	u32 planeType;
-	register s32 result CTR_PSX_REGISTER("$2");
+	s32 result;
 	s32 cameraPosX = camPos->x;
 	s32 cameraPosY = camPos->y;
 	s32 cameraPosZ = camPos->z;

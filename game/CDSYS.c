@@ -89,10 +89,8 @@ b32 CDSYS_Init(b32 useDisc)
 		if (CdInit() == 0)
 		{
 			result = 0;
-			CTR_PSX_OBSERVE_VALUE(result);
 			// use parallel port (Naughty Dog Devs only)
 			boolUseDisc = 0;
-			CTR_PSX_MEMORY_BARRIER();
 			return result;
 		}
 
@@ -129,7 +127,6 @@ b32 CDSYS_Init(b32 useDisc)
 
 	XA_CurrPos = 0;
 	XA_PauseFrame = 0;
-	CTR_PSX_MEMORY_BARRIER();
 
 	CDSYS_SetMode_StreamData();
 
@@ -254,18 +251,18 @@ void CDSYS_SetMode_StreamAudio()
 int CDSYS_SetXAToLang(int lang)
 {
 	char **xaLang;
-	register char **languageTable CTR_PSX_REGISTER("$2");
+	char **languageTable;
 	char *languageCode;
 	register char *destination CTR_PSX_REGISTER("$4");
 	s32 fileSize;
 	u8 *cursor;
 	s32 value;
-	register s32 numXAs CTR_PSX_REGISTER("$3");
-	register s32 expectedTypes CTR_PSX_REGISTER("$2");
+	s32 numXAs;
+	s32 expectedTypes;
 	s32 expectedMagic;
 	s32 numTypes;
 	s32 categoryID;
-	register s32 categoryOffset CTR_PSX_REGISTER("$18");
+	s32 categoryOffset;
 	struct AudioMeta *am;
 
 	if (boolUseDisc == 0)
@@ -278,14 +275,12 @@ int CDSYS_SetXAToLang(int lang)
 	}
 
 	bool_XnfLoaded = 0;
-	CTR_PSX_MEMORY_BARRIER();
 	CDSYS_SetMode_StreamData();
 
 	languageCode = &s_XA_ENG_XNF[CDSYS_LANGUAGE_CODE_OFFSET];
 	destination = languageCode;
 	CTR_PSX_OBSERVE_VALUE(destination);
 	languageTable = xaLanguagePtrs;
-	CTR_PSX_DEPEND_VALUE(lang, languageTable);
 	xaLang = &languageTable[lang];
 	strncpy(destination, *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
 	strncpy(&s_XA_ENG_EXTRA[CDSYS_LANGUAGE_CODE_OFFSET], *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
@@ -307,7 +302,6 @@ int CDSYS_SetXAToLang(int lang)
 	{
 		goto failed;
 	}
-	CTR_PSX_KEEP_VALUE_RELAXED(cursor);
 
 	value = CTR_ReadU32AlignedLE(cursor);
 	cursor += sizeof(((struct XNF *)0)->version);
@@ -315,23 +309,18 @@ int CDSYS_SetXAToLang(int lang)
 	{
 		goto failed;
 	}
-	CTR_PSX_KEEP_VALUE_RELAXED(cursor);
 
 	value = CTR_ReadU32AlignedLE(cursor);
 	// NOTE(aalhendi): Keep the comparison temporary independent of the loaded header word.
 	CTR_PSX_BIND_VALUE_CLOBBER(value, "$2");
 	expectedTypes = CDSYS_XA_NUM_TYPES;
-	CTR_PSX_OBSERVE_VALUE(expectedTypes);
 	xa_numTypes = value;
-	CTR_PSX_OBSERVE_MEMORY(xa_numTypes);
 	cursor += sizeof(((struct XNF *)0)->numTypes);
 	if (value != expectedTypes)
 	{
 	failed:
-		CTR_PSX_MEMORY_BARRIER();
 		return 0;
 	}
-	CTR_PSX_KEEP_VALUE_RELAXED(cursor);
 
 	numXAs = CTR_ReadU32AlignedLE(cursor);
 	cursor += sizeof(((struct XNF *)0)->numXAs_total) + sizeof(((struct XNF *)0)->numAudioTracks_total);
@@ -350,7 +339,6 @@ int CDSYS_SetXAToLang(int lang)
 	am = audioMeta;
 	CDSYS_VOL_S32_PTR(ptrArray_XaCdPos) = (s32 *)cursor;
 	cursor += numXAs * sizeof(s32);
-	CTR_PSX_KEEP_VALUE_RELAXED(cursor);
 	CDSYS_VOL_XASIZE_PTR(ptrArray_XaSize) = (struct XaSize *)cursor;
 
 	do
@@ -378,7 +366,6 @@ int CDSYS_SetXAToLang(int lang)
 			firstXaIndex = *categoryEntry;
 			CTR_PSX_LOAD_WORD_AFTER(returnPtr_xaCdPos, ptrArray_XaCdPos, firstXaIndex);
 			returnPtr_xaCdPos += firstXaIndex;
-			CTR_PSX_KEEP_VALUE_RELAXED(returnPtr_xaCdPos);
 			returnPtr_xaCdPos += xaID;
 
 			// quit on error to find XA file
@@ -419,7 +406,6 @@ void CDSYS_XaCallbackCdSync(u8 result, u8 *unk)
 		{
 			XA_State = XA_IDLE;
 			// NOTE(aalhendi): Complete the callback store before its return branch.
-			CTR_PSX_MEMORY_BARRIER();
 		}
 
 		return;
@@ -459,7 +445,6 @@ void CDSYS_XaCallbackCdReady(u8 result, u8 *unk)
 		}
 
 		CDSYS_VOL_S32(countPass_CdReadyCallback)++;
-		CTR_PSX_MEMORY_BARRIER();
 		return;
 	}
 
@@ -505,7 +490,6 @@ void CDSYS_SpuCallbackTransfer(void)
 	if (irqAddr == 0)
 	{
 		CDSYS_VOL_S32(irqAddr) = CDSYS_SPU_DECODED_IRQ_ADDR;
-		CTR_PSX_MEMORY_BARRIER();
 	}
 	else
 	{
@@ -516,7 +500,6 @@ void CDSYS_SpuCallbackTransfer(void)
 	SpuSetIRQ(1);
 
 	CDSYS_VOL_S32(countPass_CdTransferCallback)++;
-	CTR_PSX_MEMORY_BARRIER();
 
 	CDSYS_SpuGetMaxSample();
 }
@@ -736,8 +719,8 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 	s32 com;
 	register struct XaSize *xas CTR_PSX_REGISTER("$3");
 	s32 sum;
-	register s32 *cdPositions CTR_PSX_REGISTER("$2");
-	register s32 prefix CTR_PSX_REGISTER("$3");
+	s32 *cdPositions;
+	s32 prefix;
 	s32 *firstXa;
 	s32 firstSong;
 	s32 firstXaIndex;
@@ -772,10 +755,8 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 	// Resolve the category's base before adding the track and XA-file indices.
 	CTR_PSX_LOAD_WORD_AFTER(xas, ptrArray_XaSize, firstSong);
 	xas += firstSong;
-	CTR_PSX_KEEP_VALUE_RELAXED(xas);
 	xas += xaID;
 	firstXa = CDSYS_VOL_S32_PTR(ptrArray_firstXaIndex);
-	CTR_PSX_DEPEND_VALUE(xas, firstXa);
 	prefix = (u8)xas->XaPrefix;
 	CTR_PSX_LOAD_WORD_AFTER(firstXaIndex, firstXa[categoryID], prefix * sizeof(s32));
 	CTR_PSX_LOAD_WORD_AFTER(positionsBase, ptrArray_XaCdPos, firstXaIndex);
@@ -828,7 +809,6 @@ int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 	firstSong = ptrArray_firstSongIndex[categoryID];
 	CTR_PSX_LOAD_WORD_AFTER(xas, ptrArray_XaSize, firstSong);
 	xas += firstSong;
-	CTR_PSX_KEEP_VALUE_RELAXED(xas);
 	xas += xaID;
 	return xas->XaBytes;
 }
@@ -840,11 +820,11 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	s32 vol;
 	struct XaSize *xas;
 	s32 sum;
-	register s32 *cdPositions CTR_PSX_REGISTER("$2");
+	s32 *cdPositions;
 	register CdlLOC *loc CTR_PSX_REGISTER("$18");
-	register s32 prefix CTR_PSX_REGISTER("$3");
+	s32 prefix;
 	s32 *firstXa;
-	register s32 *positionsBase CTR_PSX_REGISTER("$4");
+	s32 *positionsBase;
 	s32 firstXaIndex;
 	s32 endPos;
 	register s32 command CTR_PSX_REGISTER("$4");
@@ -898,7 +878,6 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 		return 0;
 	}
 
-	CTR_PSX_CLOBBER("$2");
 	if (load_inProgress != 0)
 	{
 		OtherFX_Play(5, 1);
@@ -913,18 +892,15 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	XA_State = XA_STARTING;
 	XA_Playing_Category = categoryID;
 	XA_Playing_Index = xaID;
-	CTR_PSX_MEMORY_BARRIER();
 
 	// NOTE(aalhendi): Each volume branch opens its own absolute byte slot;
 	// release the branch temporary before that branch-local address lifetime.
 	if (categoryID == CDSYS_XA_TYPE_MUSIC)
 	{
-		CTR_PSX_CLOBBER("$2");
 		vol = vol_Music << CDSYS_XA_VOLUME_SHIFT;
 	}
 	else
 	{
-		CTR_PSX_CLOBBER("$2");
 		vol = vol_Voice << CDSYS_XA_VOLUME_SHIFT;
 	}
 
@@ -932,7 +908,6 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	SpuSetCommonCDVolume((s16)CDSYS_VOL_S32(XA_VolumeBitshift), (s16)CDSYS_VOL_S32(XA_VolumeBitshift));
 
 	xas = &ptrArray_XaSize[ptrArray_firstSongIndex[categoryID]];
-	CTR_PSX_KEEP_VALUE_RELAXED(xas);
 	xas += xaID;
 
 	buf1[0] = 1;
@@ -950,7 +925,6 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	sum = cdPositions[prefix];
 	endPos = sum + xas->XaBytes;
 	argument = (u8 *)loc;
-	CTR_PSX_OBSERVE_VALUE(argument);
 	XA_StartPos = sum;
 	XA_EndPos = endPos;
 	CTR_PSX_MEMORY_BARRIER();
@@ -961,9 +935,6 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	command = CdlReadS;
 	argument = (u8 *)loc;
 	result = 0;
-	CTR_PSX_OBSERVE_VALUE(command);
-	CTR_PSX_OBSERVE_VALUE(argument);
-	CTR_PSX_OBSERVE_VALUE(result);
 
 	XA_MaxSampleVal = 0;
 	XA_MaxSampleValInArr = 0;
@@ -990,7 +961,6 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	}
 
 	XA_State = XA_IDLE;
-	CTR_PSX_MEMORY_BARRIER();
 failed:
 	return 0;
 }
@@ -1014,7 +984,6 @@ void CDSYS_XAPauseRequest()
 	}
 	if (CDSYS_VOL_XA_STATE != XA_PLAYING)
 	{
-		CTR_PSX_MEMORY_BARRIER();
 		if (CDSYS_VOL_XA_STATE != XA_STARTING)
 		{
 			return;
@@ -1048,7 +1017,6 @@ void CDSYS_XAPauseForce()
 
 	XA_boolFinished = 0;
 	XA_State = XA_IDLE;
-	CTR_PSX_MEMORY_BARRIER();
 
 	SpuSetIRQ(0);
 	CDSYS_SpuDisableIRQ();

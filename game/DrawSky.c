@@ -181,7 +181,7 @@ void CTR_PSX_REGCALL_S012(0x0200f884u) CTR_PSX_PRESERVES_AT24 DrawSky_Piece(void
 	u8 *skyPreviousOt = (u8 *)ctx->lastFaceOt;
 #endif
 	register u32 skyRemaining CTR_PSX_REGISTER("$13");
-	register u32 skyS0 CTR_PSX_REGISTER("$16");
+	u32 skyS0;
 	register u8 *vertices CTR_PSX_REGISTER("$12");
 	register u8 *otBase CTR_PSX_REGISTER("$7");
 	register u32 screenBounds CTR_PSX_REGISTER("$15");
@@ -189,7 +189,7 @@ void CTR_PSX_REGCALL_S012(0x0200f884u) CTR_PSX_PRESERVES_AT24 DrawSky_Piece(void
 	register u32 second CTR_PSX_REGISTER("$8");
 	register u32 third CTR_PSX_REGISTER("$9");
 	register u32 flags CTR_PSX_REGISTER("$10");
-	register u32 overlap CTR_PSX_REGISTER("$24");
+	u32 overlap;
 
 	CTR_PSX_CAPTURE_REGISTER(skyRemaining, (u32)countAddress);
 	CTR_PSX_CAPTURE_REGISTER(vertices, (u8 *)ctx->verts);

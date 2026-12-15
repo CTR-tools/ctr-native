@@ -193,7 +193,7 @@ void RaceFlag_SetFullyOnScreen(void)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
 	// NOTE(aalhendi): Keep the pending flags separate from the transition-state stores.
-	register u32 flags CTR_PSX_REGISTER("$3") = gGT->renderFlags;
+	u32 flags = gGT->renderFlags;
 	RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
 	RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
 	RaceFlag_LoadingTextAnimFrame = -1;

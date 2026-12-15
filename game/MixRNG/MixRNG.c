@@ -7,7 +7,6 @@ s32 MixRNG_Scramble(void)
 	// Advance the 16-bit linear congruential generator.
 	randomNumber = ((u32)randomNumber * 0x6255 + 0x3619) & 0xffff;
 	// NOTE(aalhendi): Keep the state store before the return, not in its delay slot.
-	CTR_PSX_OBSERVE_MEMORY(randomNumber);
 	return randomNumber;
 }
 

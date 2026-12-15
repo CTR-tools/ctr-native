@@ -9,11 +9,8 @@ static inline void RenderBucket_CopyDispatchWindow(const u32 *sourceBegin, u32 *
 	register u32 *destination CTR_PSX_REGISTER("$9");
 
 	remaining = 7;
-	CTR_PSX_KEEP_VALUE(remaining);
 	source = sourceBegin;
-	CTR_PSX_KEEP_VALUE(source);
 	destination = destinationBegin;
-	CTR_PSX_KEEP_VALUE(destination);
 
 	goto copyBody;
 copyAgain:
@@ -21,7 +18,6 @@ copyAgain:
 copyBody:
 {
 	register u32 value CTR_PSX_REGISTER("$10") = *source++;
-	CTR_PSX_KEEP_VALUE(value);
 	*destination++ = value;
 }
 	// NOTE(aalhendi): Leave the branch slot for the backedge countdown rather

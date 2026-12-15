@@ -13,7 +13,6 @@ struct ThTickNativeContext
 static struct ThTickNativeContext *s_thTickContext;
 #endif
 
-
 void PROC_DestroyTracker(struct Thread *t)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -26,12 +25,10 @@ void PROC_DestroyTracker(struct Thread *t)
 	PROC_DestroyInstance(t);
 }
 
-
 void PROC_DestroyInstance(struct Thread *t)
 {
 	INSTANCE_Death(t->inst);
 }
-
 
 void PROC_DestroyObject(void *object, ThreadFlags threadFlags)
 {
@@ -58,7 +55,6 @@ void PROC_DestroyObject(void *object, ThreadFlags threadFlags)
 	}
 }
 
-
 void PROC_DestroySelf(struct Thread *t)
 {
 	// thread must exist
@@ -84,7 +80,6 @@ void PROC_DestroySelf(struct Thread *t)
 	LIST_AddFront(&GAME_TRACKER->JitPools.thread.free, (struct Item *)t);
 }
 
-
 void PROC_DestroyBloodline(struct Thread *t)
 {
 	while (t != 0)
@@ -102,7 +97,6 @@ void PROC_DestroyBloodline(struct Thread *t)
 		t = siblingThread;
 	}
 }
-
 
 void PROC_CheckBloodlineForDead(struct Thread **replaceSelf, struct Thread *th)
 {
@@ -136,7 +130,6 @@ void PROC_CheckBloodlineForDead(struct Thread **replaceSelf, struct Thread *th)
 	}
 }
 
-
 void PROC_CheckAllForDead(void)
 {
 	s32 i;
@@ -146,7 +139,6 @@ void PROC_CheckAllForDead(void)
 		PROC_CheckBloodlineForDead(&GAME_TRACKER->threadBuckets[i].thread, GAME_TRACKER->threadBuckets[i].thread);
 	}
 }
-
 
 struct Thread *PROC_BirthWithObject(ThreadFlags flags, void *funcThTick, const char *name, struct Thread *relativeTh)
 {
@@ -273,7 +265,6 @@ struct Thread *PROC_BirthWithObject(ThreadFlags flags, void *funcThTick, const c
 	return th;
 }
 
-
 void PROC_CollidePointWithSelf(struct Thread *th, struct BucketSearchParams *buf)
 {
 	register struct BucketSearchParams *results CTR_PSX_REGISTER("$9") = buf;
@@ -332,7 +323,6 @@ void PROC_CollidePointWithSelf(struct Thread *th, struct BucketSearchParams *buf
 	CTR_SET_VEC3(CTR_VECTOR_DATA(&(results->dist)), (s16)distX, (s16)distY, (s16)distZ);
 }
 
-
 void PROC_CollidePointWithBucket(struct Thread *th, struct BucketSearchParams *buf)
 {
 	// only used with drivers colliding
@@ -345,7 +335,6 @@ void PROC_CollidePointWithBucket(struct Thread *th, struct BucketSearchParams *b
 		th = th->siblingThread;
 	}
 }
-
 
 // search starts with driver thread's child
 // searches for turbo model
@@ -373,7 +362,6 @@ struct Thread *PROC_SearchForModel(struct Thread *th, s32 modelID)
 
 	return th;
 }
-
 
 void PROC_PerBspLeaf_CheckInstances(struct BSP *bspLeaf, struct ScratchpadStruct *sps)
 {
@@ -455,7 +443,6 @@ void PROC_PerBspLeaf_CheckInstances(struct BSP *bspLeaf, struct ScratchpadStruct
 	}
 }
 
-
 void PROC_StartSearch_Self(struct ScratchpadStruct *sps)
 {
 	register u32 radius CTR_PSX_REGISTER("$4");
@@ -498,7 +485,6 @@ void PROC_StartSearch_Self(struct ScratchpadStruct *sps)
 	COLL_SearchBSP_CallbackPARAM(root, &sps->Union.ThBuckColl.bbox, PROC_PerBspLeaf_CheckInstances, sps);
 }
 
-
 void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadStruct *sps, struct Thread *ignoredThread)
 {
 	s32 distX;
@@ -507,10 +493,10 @@ void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadSt
 	register s32 dist CTR_PSX_REGISTER("$7");
 	// NOTE(aalhendi): Separate Y/Z operands retain retail's position-then-matrix load order.
 	register s32 posY CTR_PSX_REGISTER("$6");
-	register s32 posZ CTR_PSX_REGISTER("$5");
+	s32 posZ;
 	register s32 matrixY CTR_PSX_REGISTER("$3");
-	register s32 matrixZ CTR_PSX_REGISTER("$2");
-	register struct Instance *inst CTR_PSX_REGISTER("$4");
+	s32 matrixZ;
+	struct Instance *inst;
 	CollThBuckCallback callback;
 
 	for (/**/; collThread != NULL; collThread = collThread->siblingThread)
@@ -579,7 +565,6 @@ void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadSt
 		callback(sps, collThread);
 	}
 }
-
 
 #if defined(CTR_NATIVE)
 enum

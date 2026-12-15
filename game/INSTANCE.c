@@ -52,7 +52,6 @@ void INSTANCE_Birth(struct Instance *inst, struct Model *model, const char *name
 	}
 }
 
-
 struct Instance *INSTANCE_Birth3D(struct Model *model, const char *name, struct Thread *th)
 {
 	struct Instance *inst = (struct Instance *)JitPool_Add(&GAME_TRACKER->JitPools.instance);
@@ -64,7 +63,6 @@ struct Instance *INSTANCE_Birth3D(struct Model *model, const char *name, struct 
 
 	return inst;
 }
-
 
 struct Instance *INSTANCE_Birth2D(struct Model *model, const char *name, struct Thread *th)
 {
@@ -105,7 +103,6 @@ struct Instance *INSTANCE_Birth2D(struct Model *model, const char *name, struct 
 
 	return inst;
 }
-
 
 #if defined(CTR_NATIVE)
 static void INSTANCE_RollbackThreadBirth(struct Thread *t, struct Thread *relativeTh)
@@ -169,7 +166,6 @@ struct Instance *INSTANCE_BirthWithThread(s32 modelID, const char *name, s32 poo
 
 	// NOTE(aalhendi): Retail combines the pool bits in v0 before the bucket.
 	sizeFlags = poolType | sizeFlags;
-	CTR_PSX_OBSERVE_VALUE(sizeFlags);
 	t = PROC_BirthWithObject(sizeFlags | bucket, funcThTick, name, parent);
 
 #if defined(CTR_NATIVE)
@@ -197,18 +193,15 @@ struct Instance *INSTANCE_BirthWithThread(s32 modelID, const char *name, s32 poo
 	return inst;
 }
 
-
 struct Instance *INSTANCE_BirthWithThread_Stack(const struct InstanceBirthParams *params)
 {
 	return INSTANCE_BirthWithThread(params->modelID, params->name, params->poolType, params->bucket, params->funcThTick, params->objSize, params->parent);
 }
 
-
 void INSTANCE_Death(struct Instance *inst)
 {
 	JitPool_Remove(&GAME_TRACKER->JitPools.instance, (struct Item *)inst);
 }
-
 
 void INSTANCE_LevInitAll(struct InstDef *definitions, s32 count)
 {
@@ -333,7 +326,6 @@ void INSTANCE_LevInitAll(struct InstDef *definitions, s32 count)
 	}
 }
 
-
 void INSTANCE_LevDelayedLInBs(struct InstDef *instDef, s32 numInstances)
 {
 	s32 i;
@@ -350,7 +342,6 @@ void INSTANCE_LevDelayedLInBs(struct InstDef *instDef, s32 numInstances)
 		instDef++;
 	}
 }
-
 
 s32 INSTANCE_GetNumAnimFrames(struct Instance *pInstance, s32 animIndex)
 {

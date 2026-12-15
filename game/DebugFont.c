@@ -13,7 +13,6 @@ enum DebugFontConstants
 	DEBUG_FONT_PRIM_WORD_COUNT = 9,
 };
 
-
 void DebugFont_Init(struct GameTracker *gGT)
 {
 	struct Icon *debugFontIcon = gGT->ptrIcons[DEBUG_FONT_ICON_INDEX];
@@ -36,7 +35,6 @@ void DebugFont_Init(struct GameTracker *gGT)
 	debugFont_tpage = tpage;
 	debugFont_v = v;
 }
-
 
 void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 {
@@ -62,7 +60,6 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 
 	bottomX = (u32)(screenPosX + DEBUG_FONT_DIGIT_TILE_SIZE);
 	screenPosX = (u16)screenPosX;
-	CTR_PSX_OBSERVE_VALUE(screenPosX);
 	bottomX = (u16)bottomX;
 	bottomY = (u32)(screenPosY + DEBUG_FONT_DIGIT_TILE_SIZE);
 	screenPosY = (u32)screenPosY << 16;
@@ -72,30 +69,24 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 	index += DEBUG_FONT_DIGIT_ZERO_ATLAS_OFFSET;
 
 	primMem = &gGT->backBuffer->primMem;
-	CTR_PSX_KEEP_VALUE_RELAXED(primMem);
 	p = (POLY_FT4 *)primMem->cursor;
 	ot = (u32 *)gGT->pushBuffer_UI.ptrOT;
 	nextPrim = p + 1;
-	CTR_PSX_KEEP_VALUE_RELAXED(nextPrim);
 	primMem->cursor = nextPrim;
 
 	packetWord = 0x2e000000;
-	CTR_PSX_KEEP_VALUE_RELAXED(packetWord);
 	CtrGpu_WriteColorCode(&p->r0, packetWord);
 	topX = screenPosX;
 	topY = screenPosY;
 	packetWord = topX | topY;
-	CTR_PSX_KEEP_VALUE_RELAXED(packetWord);
 	topY = bottomX | topY;
 	topX = topX | bottomY;
 	// topY and topX now hold XY words for the top right and bottom left corners.
 	CTR_PSX_ORDER_VALUES(topY, topX);
 	CtrGpu_WritePackedXY(&p->x0, packetWord);
 	packetWord = bottomX | bottomY;
-	CTR_PSX_KEEP_VALUE_RELAXED(packetWord);
 	CtrGpu_WritePackedXY(&p->x3, packetWord);
 	packetWord = index * DEBUG_FONT_DIGIT_TILE_SIZE;
-	CTR_PSX_KEEP_VALUE_RELAXED(packetWord);
 	CtrGpu_WritePackedXY(&p->x1, topY);
 	CtrGpu_WritePackedXY(&p->x2, topX);
 
@@ -103,7 +94,6 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 	// '0' is 6th character on 2nd row
 	baseV = debugFont_v;
 	topU = debugFont_u;
-	CTR_PSX_ORDER_VALUES(baseV, topU);
 	topV = baseV + DEBUG_FONT_DIGIT_TILE_SIZE;
 	topU += packetWord;
 	bottomU = topU + DEBUG_FONT_DIGIT_TILE_SIZE;
@@ -112,11 +102,9 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 	bottomV <<= 8;
 
 	packetWord = topU | topV;
-	CTR_PSX_KEEP_VALUE_RELAXED(packetWord);
 	topV = bottomU | topV;
 	topU = topU | bottomV;
 	// topV and topU now hold UV words for the top right and bottom left corners.
-	CTR_PSX_ORDER_VALUES(topV, topU);
 	CtrGpu_WritePackedUVWord(&p->u0, packetWord);
 	packetWord = bottomU | bottomV;
 	CtrGpu_WritePackedUVWord(&p->u1, topV);
@@ -125,7 +113,6 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 
 	clut = debugFont_clut;
 	tpage = debugFont_tpage;
-	CTR_PSX_ORDER_VALUES(clut, tpage);
 	p->clut = clut;
 	p->tpage = tpage;
 

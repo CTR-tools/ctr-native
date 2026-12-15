@@ -81,12 +81,10 @@ struct
 
 struct ScratchpadStruct scratchpadStruct;
 
-
 enum
 {
 	CAM_FOLLOW_DRIVER_QUAD_FLAGS_SKIP_TERRAIN_HEIGHT = 0x4100,
 };
-
 
 void CAM_ClearScreen(struct GameTracker *gGT)
 {
@@ -98,7 +96,7 @@ void CAM_ClearScreen(struct GameTracker *gGT)
 		{
 			struct PushBuffer *pb = &gGT->pushBuffer[loop];
 
-			register s32 w CTR_PSX_REGISTER("$11") = pb->rect.w;
+			s32 w = pb->rect.w;
 			s32 x = pb->rect.x;
 			s32 y = pb->rect.y;
 			s32 h = pb->rect.h;
@@ -108,17 +106,16 @@ void CAM_ClearScreen(struct GameTracker *gGT)
 			s32 halfHeight = h / 2;
 			register s32 splitLine CTR_PSX_REGISTER("$6") = pitchShift + halfHeight;
 
-			register s32 clampedSplitLine CTR_PSX_REGISTER("$4") = (splitLine < 0) ? 0 : splitLine;
+			s32 clampedSplitLine = (splitLine < 0) ? 0 : splitLine;
 			// NOTE(aalhendi): Keep retail input/result lifetimes distinct;
 			// native evaluates these as ordinary C values.
 			CTR_PSX_DEPEND_VALUE(splitLine, pitchShift);
 			CTR_PSX_DEPEND_VALUE(splitLine, halfHeight);
 			CTR_PSX_DEPEND_VALUE(clampedSplitLine, splitLine);
-			CTR_PSX_OBSERVE_VALUE(w);
 
 			{
 				s32 minHeight = (clampedSplitLine < h) ? clampedSplitLine : h;
-				register s32 topHeight CTR_PSX_REGISTER("$6") = minHeight;
+				s32 topHeight = minHeight;
 				u32 *endOT;
 				CTR_PSX_DEPEND_VALUE(topHeight, minHeight);
 
@@ -294,7 +291,6 @@ u8 CAM_Path_Move(s32 frameIndex, s16 *position, s16 *rotation, s16 *pathFlagsOut
 			sampleIndex = frame;
 			CTR_PSX_OBSERVE_VALUE(sampleIndex);
 			sample = frameData + sampleIndex * 6;
-			CTR_PSX_OBSERVE_VALUE(sample);
 
 			*pathFlagsOut = pathFlags;
 
@@ -378,7 +374,6 @@ void CAM_EndOfRace(struct CameraDC *cDC, struct Driver *d)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
 
-
 	// If not in Battle Mode and track path points exist and game is on 1P or 2P mode
 	if (((gGT->gameMode1 & BATTLE_MODE) == 0) && (1 < gGT->level1->ptrSpawnType1->count) && (gGT->numPlyrCurrGame < 3))
 	{
@@ -422,13 +417,12 @@ void CAM_ProcessTransition(SVec3 *currPos, SVec3 *currRot, SVec3 *startPos, SVec
 	currRot->z = (startRot->z + (s16)(CTR_MipsMulLo(deltaRot, frame) >> 0xc)) & 0xfff;
 }
 
-
 void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC, struct Driver *d, const Vec3 *pos)
 {
 	struct QuadBlock *quad;
 	register u16 inputX CTR_PSX_REGISTER("$4");
 	register struct CameraDC *incomingCamera CTR_PSX_REGISTER("$5");
-	register struct CameraDC *camera CTR_PSX_REGISTER("$17");
+	struct CameraDC *camera;
 	s16 minXResult;
 
 	(void)d;
@@ -449,8 +443,6 @@ void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC
 		CTR_PSX_DEPEND_VALUE(incomingCamera, inputX);
 		camera = incomingCamera;
 		CTR_PSX_DEPEND_VALUE(pos, incomingCamera);
-		CTR_PSX_DEPEND_VALUE(pos, camera);
-		CTR_PSX_DEPEND_VALUE(pos, d);
 		sps->Input1.pos.z = (s16)pos->z;
 		sps->Input1.pos.y -= 0x800;
 		sps->Union.QuadBlockColl.hitPos.x = inputX;
@@ -793,7 +785,6 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 	scratchWork->camera.delta.z += scratchWork->sideOffset.z;
 	scratchWork->camera.pos.x += scratchWork->camera.delta.x;
 
-
 	// mask-grab
 	if ((cDC->flags & CAMERA_FLAG_MASK_GRAB) != 0)
 	{
@@ -865,7 +856,6 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 	scratchWork->camera.delta.z += (s32)scratchWork->camera.rot.z;
 
 	cDC->desiredRot.x = ((zoom->angle[1] * (s32)cDC->desiredRot.x) + ((0x100 - (s32)zoom->angle[1]) * (s32)d->rotCurr.z)) >> 8;
-
 
 	if (d->kartState == KS_MASK_GRABBED)
 	{
@@ -1118,7 +1108,6 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 		{
 			return;
 		}
-
 
 		// if end-of-race battle
 		if ((backupFlags & CAMERA_FLAG_BATTLE_END_OF_RACE) != 0)
@@ -1645,7 +1634,6 @@ SkipNewCameraEOR:
 			register SVec3 *rA3 CTR_PSX_REGISTER("$7") = &pb->pos;
 			SVec3 *rot = &pb->rot;
 
-			CTR_PSX_DEPEND_VALUE(rot, rA3);
 			CAM_FollowDriver_Spin360(rA0, rA1, rA2, rA3, rot);
 		}
 		else if (cDC->cameraMode == 0xb)

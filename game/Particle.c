@@ -60,7 +60,6 @@ enum
 	PARTICLE_TEXTURE_DRAW_MODE_MASK = 0xff9fffffu,
 };
 
-
 void Particle_FuncPtr_PotionShatter(struct Particle *p)
 {
 	int rng;
@@ -105,7 +104,6 @@ FadeShatterChannel:
 		}
 	}
 }
-
 
 void Particle_FuncPtr_SpitTire(struct Particle *p)
 {
@@ -169,7 +167,6 @@ void Particle_FuncPtr_SpitTire(struct Particle *p)
 	p->axis[PARTICLE_AXIS_POS_Y].startVal = ((u32)targetY + PARTICLE_SPIT_TIRE_MOUTH_Y_OFFSET) << 8;
 }
 
-
 void Particle_FuncPtr_ExhaustUnderwater(struct Particle *p)
 {
 	struct IconGroup *icon;
@@ -195,7 +192,6 @@ void Particle_FuncPtr_ExhaustUnderwater(struct Particle *p)
 	}
 }
 
-
 void Particle_OnDestroy(struct Particle *p)
 {
 	struct ParticleOscillator *osc;
@@ -210,7 +206,6 @@ void Particle_OnDestroy(struct Particle *p)
 		osc = next;
 	}
 }
-
 
 void Particle_UpdateList(struct Particle **listHead, struct Particle *p)
 {
@@ -416,7 +411,6 @@ void Particle_UpdateAllParticles(void)
 	Particle_UpdateList(&gGT->particleList_heatWarp, gGT->particleList_heatWarp);
 }
 
-
 int Particle_BitwiseClampByte(int *value)
 {
 	s32 color = *value;
@@ -433,7 +427,6 @@ int Particle_BitwiseClampByte(int *value)
 
 	return color >> PARTICLE_COLOR_CHANNEL_SHIFT;
 }
-
 
 u32 Particle_SetColors(u32 flagColors, u32 flagAlpha, struct Particle *p)
 {
@@ -478,7 +471,6 @@ u32 Particle_SetColors(u32 flagColors, u32 flagAlpha, struct Particle *p)
 
 	return color;
 }
-
 
 struct ParticleRenderListScratch
 {
@@ -573,7 +565,6 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 		}
 		// NOTE(aalhendi): These liveness hints retain retail's register
 		// allocation; they are inert in the native build.
-		CTR_PSX_OBSERVE_VALUE(cameraID);
 		payload = prim + 8;
 		do
 		{
@@ -1048,7 +1039,7 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			{
 				s32 width, height, halfWidth, halfHeight;
 				u32 *caseTwoAddress;
-				register s32 one CTR_PSX_REGISTER("$13");
+				s32 one;
 				register s32 two CTR_PSX_REGISTER("$12");
 				s32 three;
 
