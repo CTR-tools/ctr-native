@@ -2790,7 +2790,10 @@ bool NativeRenderer_TryPresentMainRenderTarget(void)
 void NativeRenderer_SwapWindow(void)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_SWAP_WINDOW);
-	SDL_GL_SwapWindow(g_window);
+	if (SDL_GL_SwapWindow(g_window))
+	{
+		NativePerf_CountPresent();
+	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_SWAP_WINDOW);
 }
 
