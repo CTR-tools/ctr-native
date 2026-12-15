@@ -26,8 +26,16 @@ struct NativeScreenSpan
 	uintptr_t first, end;
 };
 
+struct NativeScreenGroup
+{
+	struct NativeScreenSpan packets;
+	int dx, dy;
+};
+
 struct NativeScreenLayers
 {
+	const struct NativeScreenGroup *groups;
+	size_t groupCount;
 	struct NativeScreenSpan hud, lights, fades, menu;
 };
 

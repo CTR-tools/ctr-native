@@ -28,6 +28,12 @@ static struct
 static bool SceneRedraw_Present(struct GameTracker *game, int phase);
 static void SceneRedraw_Validate(struct GameTracker *game);
 
+void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_t count)
+{
+	renderCapture.screen.groups = groups;
+	renderCapture.screen.groupCount = count;
+}
+
 static void RenderCapture_Begin(const struct GameTracker *game)
 {
 	renderCapture.valid = false;

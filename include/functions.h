@@ -436,6 +436,8 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT);
 void RenderAllNormalParticles(struct GameTracker *gGT);
 void RenderDispEnv_World(struct GameTracker *gGT);
 void RenderAllFlag0x40(struct GameTracker *gGT);
+struct NativeScreenGroup;
+void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_t count);
 bool RenderAllTitleDPP(struct GameTracker *gGT, struct Instance *(*sample)(struct Instance *));
 void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT);
 void RenderAllTires(struct GameTracker *gGT);

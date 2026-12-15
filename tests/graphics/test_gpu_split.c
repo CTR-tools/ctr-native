@@ -216,6 +216,18 @@ static void TestScreenMotion(void)
 	NativeGpu_ScreenPacket(1, true, sample, 3);
 	CTR_TEST_CHECK(sample[0].x == 12, "glyph changes keep the entire packet discrete");
 	NativeGpu_EndScreenMotion();
+	struct NativeScreenGroup group = {.packets = {30, 48}, .dx = 6, .dy = -12};
+	layers.groups = &group;
+	layers.groupCount = 1;
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, current, sizeof(sample));
+	sample[2].u++;
+	NativeGpu_ScreenPacket(30, true, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 9 && sample[2].x == 23 && sample[1].y == 6, "a row moves as one group across label changes");
+	memcpy(sample, current, sizeof(sample));
+	NativeGpu_ScreenPacket(48, true, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 8, "a row does not consume unrelated UI history");
+	NativeGpu_EndScreenMotion();
 	NativeGpu_ReleaseScreenMotion();
 }
 

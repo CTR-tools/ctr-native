@@ -134,6 +134,25 @@ static bool NativeGpu_InScreenSpan(uintptr_t address, struct NativeScreenSpan sp
 static void NativeGpu_ScreenPacket(uintptr_t address, bool ui, GrVertex *vertices, size_t count)
 {
 	const struct NativeScreenLayers *layers = s_screenMotion.layers;
+	// Keep an explicitly positioned row out of the glyph stream. Its label,
+	// borders and highlight must travel together even when the text changes.
+	for (size_t i = 0; i < layers->groupCount; i++)
+	{
+		const struct NativeScreenGroup *group = &layers->groups[i];
+		if (NativeGpu_InScreenSpan(address, group->packets))
+		{
+			if (s_screenMotion.phase != FP_ONE)
+			{
+				float back = 1.0f - (float)s_screenMotion.phase / FP_ONE;
+				for (size_t j = 0; j < count; j++)
+				{
+					vertices[j].x -= group->dx * back;
+					vertices[j].y -= group->dy * back;
+				}
+			}
+			return;
+		}
+	}
 	enum ScreenStreamIndex index;
 	if (NativeGpu_InScreenSpan(address, layers->fades))
 	{
