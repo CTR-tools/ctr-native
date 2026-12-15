@@ -5,8 +5,7 @@
 #include "../RenderLevel/DrawLevel_NativeClipRecords.c"
 #include "../RenderLevel/DrawLevel_NativeDirectGrid.c"
 #include "../RenderLevel/DrawLevel_NativeGroundBuckets.c"
-#include "../RenderLevel/DrawLevel_NativeDynamicList.c"
-#include "../RenderLevel/DrawLevel_NativeRenderedBuckets.c"
+#include "../RenderLevel/DrawLevel_NativeGridBuckets.c"
 #include "../RenderLevel/DrawLevel_NativeFullDynamic.c"
 #include "../RenderLevel/DrawLevel_NativeWater.c"
 
