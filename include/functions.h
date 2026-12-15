@@ -118,8 +118,8 @@ void EngineSound_NearestAIs(void);
 // ElimBG
 void ElimBG_Activate(struct GameTracker *gGT);
 void ElimBG_Deactivate(struct GameTracker *gGT);
-void ElimBG_HandleState(struct GameTracker *gGT);
-void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT);
+bool ElimBG_Advance(struct GameTracker *gGT);
+void ElimBG_DrawScreenshot(struct PrimMem *memory, u32 *uiOT);
 
 // gamepad
 void GAMEPAD_Init(struct GamepadSystem *gGamepads);
@@ -1511,9 +1511,6 @@ void LOAD_Callback_PatchMem(struct LoadQueueSlot *lqs);
 void LOAD_Callback_DriverModels(struct LoadQueueSlot *lqs);
 void LOAD_VramFileCallback(struct LoadQueueSlot *lqs);
 void VehBirth_NullThread(struct Thread *t);
-void ElimBG_SaveScreenshot_Chunk(u16 *packedStrip, u16 *rawStrip, int rawPixelCount);
-void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused);
-void ElimBG_ToggleAllInstances(struct GameTracker *gGT, b32 boolGameIsPaused);
 void INSTANCE_LevDelayedLInBs(struct InstDef *instDef, s32 numInstances);
 void CAM_ThTick(struct Thread *t);
 void FLARE_ThTick(struct Thread *th);

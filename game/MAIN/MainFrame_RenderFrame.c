@@ -58,7 +58,10 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_SETUP);
 	DrawUnpluggedMsg(gGT, gGamepads);
 
-	ElimBG_HandleState(gGT);
+	if (ElimBG_Advance(gGT))
+	{
+		ElimBG_DrawScreenshot(&gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT);
+	}
 
 	if (lev != 0)
 	{
