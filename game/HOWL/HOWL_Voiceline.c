@@ -300,7 +300,6 @@ void Voiceline_PoolInit(void)
 
 	ptrCseqHeader = 0;
 	// NOTE(aalhendi): Retail resets these fields before preparing the free list.
-	CTR_PSX_MEMORY_BARRIER();
 
 	Bank_ResetAllocator();
 
@@ -384,7 +383,6 @@ void Voiceline_PoolClear(void)
 
 	boolCanPlayVoicelines = false;
 	// NOTE(aalhendi): Keep the state resets before the first list call.
-	CTR_PSX_MEMORY_BARRIER();
 
 	LIST_Clear(freeList);
 
@@ -414,7 +412,6 @@ void Voiceline_ToggleEnable(int toggle)
 	{
 		voicelineCooldown = 0;
 		// NOTE(aalhendi): Retail clears the cooldown before stopping voices.
-		CTR_PSX_MEMORY_BARRIER();
 
 		Voiceline_StopAll();
 	}
@@ -431,10 +428,10 @@ static inline u32 Voiceline_RequestPlay_NextAudioRNG(void)
 void Voiceline_RequestPlay(u32 voiceID, u32 characterID, u32 characterID2)
 {
 	// NOTE(aalhendi): Retail keeps the type and decision flags in the argument registers.
-	register u32 voiceType CTR_PSX_REGISTER("$6");
+	u32 voiceType;
 	u32 elapsedFrames;
-	register u32 canImmediate CTR_PSX_REGISTER("$5");
-	register u32 canQueue CTR_PSX_REGISTER("$4");
+	u32 canImmediate;
+	u32 canQueue;
 	struct Item *item;
 
 	if (voiceID >= 0x18)
@@ -547,7 +544,7 @@ queueVoiceline:
 	for (item = Voiceline2.first; item != NULL;)
 	{
 		// NOTE(aalhendi): Retail shares this traversal value with the parameter-store register.
-		register struct VoicelineItem *voiceLine CTR_PSX_REGISTER("$5") = (struct VoicelineItem *)item;
+		struct VoicelineItem *voiceLine = (struct VoicelineItem *)item;
 		CTR_PSX_KEEP_VALUE_RELAXED(voiceLine);
 
 		if ((voiceID == (u32)voiceLine->voiceID) && (characterID == voiceLine->characterID))
@@ -572,7 +569,6 @@ queueVoiceline:
 		{
 			LIST_RemoveMember(taken, item);
 			// NOTE(aalhendi): Keep the recycled list address live through removal.
-			CTR_PSX_OBSERVE_VALUE(taken);
 			LIST_AddFront(&Voiceline2, item);
 		}
 		else
@@ -585,7 +581,6 @@ setParams:
 {
 	// NOTE(aalhendi): Retail writes all parameters through the argument register.
 	register struct VoicelineItem *voiceLine CTR_PSX_REGISTER("$5") = (struct VoicelineItem *)item;
-	CTR_PSX_KEEP_VALUE_RELAXED(voiceLine);
 
 	voiceLine->characterID = characterID;
 	voiceLine->secondaryCharacterID = characterID2;
@@ -622,12 +617,10 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 		{
 			voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_GAME, ((u16 *)voiceSet->ptr)[voiceIndex]) / 5 + 30;
 			// NOTE(aalhendi): Keep the cooldown store before the exit jump.
-			CTR_PSX_MEMORY_BARRIER();
 		}
 		else
 		{
 			voicelineCooldown = 30;
-			CTR_PSX_MEMORY_BARRIER();
 		}
 	}
 	else
@@ -687,11 +680,9 @@ void Voiceline_Update(void)
 					}
 					voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_EXTRA, 61) / 5 + 30;
 				}
-				CTR_PSX_MEMORY_BARRIER();
 				return;
 			cooldown:
 				voicelineCooldown = 30;
-				CTR_PSX_MEMORY_BARRIER();
 				return;
 			}
 		}
@@ -730,7 +721,6 @@ void Voiceline_SetDefaults(void)
 	nTropyVoiceCount = 0;
 	boolNeedXASeek = 0;
 	// NOTE(aalhendi): Retail stores the seek flag before calling music defaults.
-	CTR_PSX_MEMORY_BARRIER();
 
 	Music_SetDefaults();
 }

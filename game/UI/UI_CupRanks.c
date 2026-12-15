@@ -7,7 +7,7 @@ void UI_CupStandings_FinalizeCupRanks(void)
 	register s32 numDrivers CTR_PSX_REGISTER("$3");
 	s16 tiedTopCount;
 	s32 topScore;
-	register s32 bestRank CTR_PSX_REGISTER("$8");
+	s32 bestRank;
 	register s16 selectedRankSlot CTR_PSX_REGISTER("$12");
 	s16 i;
 	s16 rankSlot;
@@ -16,7 +16,6 @@ void UI_CupStandings_FinalizeCupRanks(void)
 	bestRank = 99;
 	CTR_PSX_OBSERVE_VALUE(bestRank);
 	trackerInput = GAME_TRACKER;
-	CTR_PSX_OBSERVE_VALUE(trackerInput);
 	// NOTE(aalhendi): Keep the loop tracker compiler-managed so GCC can
 	// cache the leading score rather than reload it on every comparison.
 	gGT = trackerInput;
@@ -38,7 +37,7 @@ void UI_CupStandings_FinalizeCupRanks(void)
 	i = 1;
 	if (i < numDrivers)
 	{
-		register const s32 *leadingPositions CTR_PSX_REGISTER("$7");
+		const s32 *leadingPositions;
 		leadingPositions = cupPositionPerPlayer;
 		CTR_PSX_OBSERVE_VALUE(leadingPositions);
 		topScore = gGT->cup.points[leadingPositions[0]];
@@ -53,7 +52,6 @@ void UI_CupStandings_FinalizeCupRanks(void)
 		}
 	}
 
-	CTR_PSX_RELOAD(GAME_TRACKER);
 	for (rankSlot = 0; rankSlot < tiedTopCount + 1; rankSlot++)
 	{
 		struct GameTracker *rankGT;
@@ -86,33 +84,29 @@ void UI_CupStandings_FinalizeCupRanks(void)
 void UI_CupStandings_UpdateCupRanks(void)
 {
 	register struct GameTracker *gGT CTR_PSX_REGISTER("$4");
-	register struct GameTracker *cupGT CTR_PSX_REGISTER("$13");
-	register s32 bestScore CTR_PSX_REGISTER("$9");
+	struct GameTracker *cupGT;
+	s32 bestScore;
 	s32 bestIndex;
 	u8 assignedMask;
-	register s32 players CTR_PSX_REGISTER("$3");
+	s32 players;
 	register s32 totalDrivers CTR_PSX_REGISTER("$2");
 	register s32 numDrivers CTR_PSX_REGISTER("$10");
 	register s32 rankSlot CTR_PSX_REGISTER("$8");
 	register s32 driverIndex CTR_PSX_REGISTER("$4");
-	register s32 *positions CTR_PSX_REGISTER("$2");
-	register u8 *scoreBase CTR_PSX_REGISTER("$5");
+	s32 *positions;
+	u8 *scoreBase;
 
 	bestScore = 0;
-	CTR_PSX_OBSERVE_VALUE(bestScore);
 	bestIndex = -1;
-	CTR_PSX_OBSERVE_VALUE(bestIndex);
 	gGT = GAME_TRACKER;
 	CTR_PSX_OBSERVE_VALUE(gGT);
 	assignedMask = 0;
-	CTR_PSX_OBSERVE_VALUE(assignedMask);
 	CTR_PSX_FORGET_VALUE(bestScore);
 	CTR_PSX_FORGET_VALUE(bestIndex);
 
 	players = gGT->numPlyrCurrGame;
 	CTR_PSX_OBSERVE_VALUE(players);
 	totalDrivers = gGT->numBotsNextGame;
-	CTR_PSX_DEPEND_VALUE(totalDrivers, players);
 	totalDrivers += players;
 	rankSlot = 0;
 	if (totalDrivers == 0)
@@ -130,7 +124,6 @@ void UI_CupStandings_UpdateCupRanks(void)
 		{
 			register u32 byteOffset CTR_PSX_REGISTER("$2");
 			byteOffset = driverIndex * sizeof(s32);
-			CTR_PSX_OBSERVE_VALUE(byteOffset);
 			// NOTE(aalhendi): Keep the cursor within the whole tracker and add
 			// the points offset at each access. MIPS/i686 pointers are 32 bits.
 			scoreBase = (u8 *)(byteOffset + (u32)cupGT);
@@ -162,7 +155,6 @@ void UI_CupStandings_UpdateCupRanks(void)
 		}
 
 		positions = cupPositionPerPlayer;
-		CTR_PSX_FORGET_VALUE(rankSlot);
 		CTR_PSX_FORGET_VALUE(positions);
 		positions[rankSlot] = (s16)bestIndex;
 		bestScore = 0;

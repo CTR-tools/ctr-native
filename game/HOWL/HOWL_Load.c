@@ -68,7 +68,6 @@ int howl_InitGlobals(char *filename)
 	boolStoringVolume = 0;
 	songLoadStage = 3;
 	// Finish all defaults before entering SPU initialization.
-	CTR_PSX_MEMORY_BARRIER();
 
 	SpuInit();
 	SpuSetTransferMode(0);
@@ -112,7 +111,6 @@ void howl_ParseHeader(struct HowlHeader *hh)
 	addr += sizeof(struct EngineFX) * numEngineFX;
 
 	numSequences = hh->numSequences;
-	CTR_PSX_KEEP_VALUE(hh);
 	howl_bankOffsets = (u16 *)addr;
 	addr += sizeof(s16) * numBanks;
 
@@ -286,7 +284,6 @@ stage0:
 	if (ret != 0)
 	{
 		songLoadStage = stageOne;
-		CTR_PSX_OBSERVE_MEMORY(songLoadStage);
 	}
 	goto stageExit;
 
@@ -306,7 +303,6 @@ stage1:
 	if (ret != 0)
 	{
 		songLoadStage = 2;
-		CTR_PSX_OBSERVE_MEMORY(songLoadStage);
 	}
 	goto stageExit;
 

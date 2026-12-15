@@ -30,7 +30,6 @@ void Smart_EnterCriticalSection(void)
 	count = CTR_MipsAddLo(count, 1);
 	criticalSectionCount = count;
 	// Complete the store before testing whether to enter or leave the SDK section.
-	CTR_PSX_MEMORY_BARRIER();
 
 	if (previous == 0)
 	{
@@ -50,7 +49,6 @@ void Smart_ExitCriticalSection(void)
 	count = CTR_MipsSubLo(count, 1);
 	criticalSectionCount = count;
 	// Complete the store before testing whether to enter or leave the SDK section.
-	CTR_PSX_MEMORY_BARRIER();
 
 	if (count == 0)
 	{

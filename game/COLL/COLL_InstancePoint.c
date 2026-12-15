@@ -8,19 +8,19 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	s32 centerDiffX;
 	s32 centerDiffY;
 	s32 centerDiffZ;
-	register s32 dotSegment CTR_PSX_REGISTER("$10");
-	register s32 dotCenter CTR_PSX_REGISTER("$3");
+	s32 dotSegment;
+	s32 dotCenter;
 	register s32 shift CTR_PSX_REGISTER("$7");
 	register s32 divisor CTR_PSX_REGISTER("$8");
 	s32 factor;
 	s32 radius;
-	register s32 lateRadius CTR_PSX_REGISTER("$6");
+	s32 lateRadius;
 	register s32 radiusSquared CTR_PSX_REGISTER("$6");
 	register s32 radiusBase CTR_PSX_REGISTER("$3");
 	register s32 remaining CTR_PSX_REGISTER("$6");
 	register s32 hitX CTR_PSX_REGISTER("$22");
-	register s32 hitY CTR_PSX_REGISTER("$20");
-	register s32 hitZ CTR_PSX_REGISTER("$23");
+	s32 hitY;
+	s32 hitZ;
 	s32 centerY;
 	s32 normalX;
 	s32 normalY;
@@ -34,7 +34,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	register s32 scaledZ CTR_PSX_REGISTER("$5");
 	u32 originX;
 	u32 originY;
-	register u32 retailResult CTR_PSX_REGISTER("$2") = 0;
+	u32 retailResult = 0;
 	u32 nativeResult = 0;
 
 	// NOTE(aalhendi): The hitbox class is flag byte 1 in the retail little-endian layout.
@@ -46,8 +46,8 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 
 	if ((sps->Union.QuadBlockColl.searchFlags & COLL_SEARCH_FORCE_INSTANCE_HIT) != 0)
 	{
-		register u32 forceX CTR_PSX_REGISTER("$4");
-		register u32 forceY CTR_PSX_REGISTER("$5");
+		u32 forceX;
+		u32 forceY;
 		register u32 forceZ CTR_PSX_REGISTER("$6");
 		register u32 forceCount CTR_PSX_REGISTER("$3");
 		register u32 forceValue CTR_PSX_REGISTER("$2");
@@ -58,17 +58,14 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		forceCount = (u16)sps->boolDidTouchHitbox;
 		forceValue = COLL_FRACTION_ONE;
 		CTR_PSX_DEPEND_VALUE(forceX, forceY);
-		CTR_PSX_DEPEND_VALUE(forceZ, forceCount);
 		CTR_PSX_DEPEND_VALUE(forceValue, forceZ);
 		sps->hit.plane.normal.y = (s16)forceValue;
 		sps->hit.plane.normal.x = 0;
 		sps->hit.plane.normal.z = 0;
 		forceValue = COLL_TRIANGLE_CLIP_FACE;
 		sps->hit.reorderResult = (u8)forceValue;
-		CTR_PSX_MEMORY_BARRIER();
 		sps->hitFraction = 0;
 		sps->bspHitbox = node;
-		CTR_PSX_MEMORY_BARRIER();
 		CTR_PSX_KEEP_VALUE(forceCount);
 		sps->Union.QuadBlockColl.hitPos.x = (s16)forceX;
 		sps->Union.QuadBlockColl.hitPos.y = (s16)forceY;
@@ -86,7 +83,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	sps->collision.instanceHitbox.segmentDelta.x = diffX;
 	sps->collision.instanceHitbox.segmentDelta.z = diffZ;
 
-	CTR_PSX_DEPEND_VALUE(diffX, diffZ);
 	centerDiffX = node->data.hitbox.center.x - sps->Union.QuadBlockColl.pos.x;
 	sps->collision.instanceHitbox.centerDelta.y = 0;
 	sps->collision.instanceHitbox.centerDelta.x = centerDiffX;
@@ -104,7 +100,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		sps->collision.instanceHitbox.centerDelta.y = centerDiffY;
 	}
 
-	CTR_PSX_DEPEND_VALUE(diffX, centerDiffY);
 	{
 		register u32 packedSegment CTR_PSX_REGISTER("$7");
 		register u32 packedSegmentCenter CTR_PSX_REGISTER("$8");
@@ -112,18 +107,12 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		register u32 packedLow CTR_PSX_REGISTER("$3");
 
 		packedLow = (u32)diffX & 0xffff;
-		CTR_PSX_KEEP_VALUE(packedLow);
 		retailResult = (u32)CTR_MipsSll(diffY, 16);
-		CTR_PSX_KEEP_VALUE(retailResult);
 		packedSegment = packedLow | retailResult;
 		packedLow = (u32)diffZ & 0xffff;
-		CTR_PSX_KEEP_VALUE(packedLow);
 		retailResult = (u32)CTR_MipsSll(centerDiffX, 16);
-		CTR_PSX_KEEP_VALUE(retailResult);
 		packedSegmentCenter = packedLow | retailResult;
-		CTR_PSX_DEPEND_VALUE(packedSegmentCenter, packedSegment);
 		packedLow = (u32)centerDiffY & 0xffff;
-		CTR_PSX_KEEP_VALUE(packedLow);
 		retailResult = (u32)CTR_MipsSll(centerDiffZ, 16);
 		packedCenter = packedLow | retailResult;
 		CTC2(packedSegment, 0);
@@ -138,7 +127,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	dotSegment = MFC2_S(25);
 	CTR_PSX_KEEP_VALUE(dotSegment);
 	dotCenter = MFC2_S(26);
-	CTR_PSX_KEEP_VALUE(dotCenter);
 	sps->collision.instanceHitbox.segmentDot = dotSegment;
 	sps->collision.instanceHitbox.centerDot = dotCenter;
 
@@ -151,7 +139,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	shift = MFC2_S(31);
 	CTR_PSX_GTE_READ_DELAY();
-	CTR_PSX_DEPEND_VALUE(shift, dotCenter);
 	shift = CTR_MipsSubLo(shift, 2);
 	if (shift < 0)
 	{
@@ -181,7 +168,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	sps->collision.instanceHitbox.lineFactor = factor;
 
 	{
-		register s32 projX CTR_PSX_REGISTER("$8") = CTR_MipsSra(CTR_MipsMulLo(factor, diffX), 12);
+		s32 projX = CTR_MipsSra(CTR_MipsMulLo(factor, diffX), 12);
 		register s32 projY CTR_PSX_REGISTER("$6") = 0;
 		s32 projZ;
 		register u32 relativeLow CTR_PSX_REGISTER("$3");
@@ -193,9 +180,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		CTR_PSX_KEEP_VALUE(projX);
 		projZ = CTR_MipsSra(CTR_MipsMulLo(factor, diffZ), 12);
 		relativeLow = (u32)CTR_MipsSubLo(projX, centerDiffX) & 0xffff;
-		CTR_PSX_KEEP_VALUE_RELAXED(relativeLow);
 		relativeHigh = (u32)CTR_MipsSll(CTR_MipsSubLo(projY, centerDiffY), 16);
-		CTR_PSX_KEEP_VALUE_RELAXED(relativeHigh);
 		sps->collision.instanceHitbox.projectedDelta.x = projX;
 		sps->collision.instanceHitbox.projectedDelta.y = projY;
 		{
@@ -213,9 +198,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	}
 
 	radiusBase = sps->Input1.hitRadius;
-	CTR_PSX_KEEP_VALUE(radiusBase);
 	retailResult = (u32)node->data.hitbox.radius;
-	CTR_PSX_KEEP_VALUE(retailResult);
 	radius = (s32)retailResult;
 	radiusSquared = radiusBase + radius;
 	CTR_PSX_KEEP_VALUE(radiusSquared);
@@ -223,7 +206,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	CTR_PSX_KEEP_VALUE(radiusSquared);
 	{
 		register s32 distanceOwner CTR_PSX_REGISTER("$8") = MFC2_S(25);
-		CTR_PSX_KEEP_VALUE(distanceOwner);
 		sps->collision.instanceHitbox.radiusSquared = radiusSquared;
 		CTR_PSX_MEMORY_BARRIER();
 		sps->collision.instanceHitbox.distanceSquared = distanceOwner;
@@ -260,7 +242,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		register s32 rawHitX CTR_PSX_REGISTER("$6") = CTR_MipsMulLo(diffX, factor);
 		register s32 rawHitY CTR_PSX_REGISTER("$2");
 		register s32 rawHitZ CTR_PSX_REGISTER("$3");
-		CTR_PSX_KEEP_VALUE(rawHitX);
 		hitX = rawHitX >> 12;
 		rawHitY = CTR_MipsMulLo(diffY, factor);
 		hitY = rawHitY >> 12;
@@ -303,9 +284,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		register u32 normalPair CTR_PSX_REGISTER("$7");
 		register u32 low CTR_PSX_REGISTER("$3") = (u32)normalX & 0xffff;
 		register u32 high CTR_PSX_REGISTER("$2");
-		CTR_PSX_KEEP_VALUE(low);
 		high = (u32)CTR_MipsSll(normalY, 16);
-		CTR_PSX_KEEP_VALUE(high);
 		normalPair = low | high;
 		CTC2(normalPair, 0);
 		CTC2(normalZ, 1);
@@ -325,9 +304,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 #endif
 	{
 		register s32 inverseNumerator CTR_PSX_REGISTER("$3") = 0x1000000;
-		CTR_PSX_KEEP_VALUE_RELAXED(inverseNumerator);
 		remaining = inverseNumerator / len;
-		CTR_PSX_KEEP_VALUE_RELAXED(remaining);
 	}
 
 	{

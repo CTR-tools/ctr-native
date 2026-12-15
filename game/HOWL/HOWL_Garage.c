@@ -53,7 +53,6 @@ void Garage_Enter(int charId)
 	garageSounds = garageBase;
 	soundIDs = garageSoundIDs;
 	// NOTE(aalhendi): Retain the independent ID iterator and its absolute address construction.
-	CTR_PSX_KEEP_VALUE_RELAXED(soundIDs);
 	countSlot = garageSounds;
 	for (; i < 8; garageSounds++, soundIDs++, i++, countSlot++)
 	{
@@ -216,7 +215,6 @@ void Garage_LerpFX(void)
 			}
 		}
 
-		CTR_PSX_MEMORY_BARRIER();
 		{
 			u8 *soundIDs = garageSoundIDs;
 			CTR_PSX_KEEP_VALUE(soundIDs);

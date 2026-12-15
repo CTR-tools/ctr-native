@@ -21,11 +21,10 @@ extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 #define MAIN_LOAD_TROPY_LOW(result, page)             ((result) = (u16)bitIndex_timeTrialFlags_saveData.nTropyOpen)
 #define MAIN_READ_OXIDE_METADATA(metadata)            ((void)sizeof(metadata), (u16)bitIndex_timeTrialFlags_saveData.nOxideOpen)
 #define MAIN_LOAD_TROPY_FLASH_PAGE_AFTER(page, flags) ((page) = 0, (void)(flags))
-#define MAIN_TROPY_FLASH_FROM_PAGE(page)              (bitIndex_timeTrialFlags_flashingText.nTropyOpen)
+#define MAIN_TROPY_FLASH_FROM_PAGE(page)              ((void)(page), bitIndex_timeTrialFlags_flashingText.nTropyOpen)
 #define MAIN_LOAD_OXIDE_FLASH_PAGE_AFTER(page, flags) ((page) = 0, (void)(flags))
-#define MAIN_OXIDE_FLASH_FROM_PAGE(page)              (bitIndex_timeTrialFlags_flashingText.nOxideOpen)
+#define MAIN_OXIDE_FLASH_FROM_PAGE(page)              ((void)(page), bitIndex_timeTrialFlags_flashingText.nOxideOpen)
 #endif
-
 
 void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 {
@@ -78,7 +77,6 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 	for (i = 0; i < 5; i++)
 	{
 		register s32 entryIndex = i;
-		CTR_PSX_KEEP_VALUE_RELAXED(entryIndex);
 		if (raceTime < (s32)raceEntries[entryIndex].time)
 		{
 			gGT->newHighScoreIndex = i;
@@ -97,7 +95,6 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 			gGT->gameModeEnd |= 0x8c000000;
 		}
 		i++;
-		CTR_PSX_RELOAD(gGT->numLaps);
 	}
 	{
 		register struct GameTracker *trialTracker CTR_PSX_REGISTER("$6") = GAME_TRACKER;
@@ -133,7 +130,6 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(oxideBase, progress, oxideOffset);
 			oxideFlags = *(u32 *)(oxideBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags)) | (oxideMask << (oxideBit & 0x1f));
 			MAIN_LOAD_TROPY_FLASH_PAGE_AFTER(flashPage, oxideFlags);
-			CTR_PSX_ORDER_VALUES(oxideFlags, flashPage);
 			*(u32 *)(oxideBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags)) = oxideFlags;
 			trialTracker->gameModeEnd |= MAIN_TROPY_FLASH_FROM_PAGE(flashPage);
 		}
@@ -147,7 +143,6 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 					goto CheckOxideAllTracks;
 				newFlags = bitFlags | (1u << trophyBit);
 				MAIN_LOAD_OXIDE_FLASH_PAGE_AFTER(flashPage, newFlags);
-				CTR_PSX_ORDER_VALUES(newFlags, flashPage);
 				*(u32 *)(bitBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags)) = newFlags;
 				trialTracker->gameModeEnd |= MAIN_OXIDE_FLASH_FROM_PAGE(flashPage);
 			}
@@ -166,7 +161,6 @@ CheckOxideAllTracks:
 		UNLOCK_ADV_BIT(gameSave.progress.unlocks, GAME_UNLOCK_BIT_SCRAPBOOK);
 	}
 }
-
 
 void MainGameEnd_SoloRaceSaveHighScore(void)
 {
@@ -192,7 +186,6 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 	savedMode = gameModeEnd | HIGH_SCORE_SAVED;
 	gGT->gameModeEnd = savedMode;
 
-
 	if ((savedMode & NEW_BEST_LAP) != 0)
 	{
 		register struct HighScoreEntry *lapEntry = ptrActiveHighScoreEntry;
@@ -204,7 +197,6 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 	}
 
 	highScoreIndex = (s8)GAME_TRACKER->newHighScoreIndex;
-	CTR_PSX_KEEP_VALUE_RELAXED(highScoreIndex);
 
 	if (highScoreIndex < 0)
 	{
@@ -213,7 +205,6 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 
 	entry = &ptrActiveHighScoreEntry[highScoreIndex + 1];
 
-	CTR_PSX_DEPEND_VALUE(highScoreIndex, entry);
 	CTR_PSX_COPY_VALUE(shiftIndex, highScoreIndex);
 	if (shiftIndex < 4)
 	{
@@ -226,7 +217,6 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 	entry->characterID = characterID;
 	memmove(entry->name, GAME_TRACKER->prevNameEntered, 0x11);
 }
-
 
 void MainGameEnd_Initialize(void)
 {
@@ -256,7 +246,6 @@ void MainGameEnd_Initialize(void)
 			s32 noHighScore = -1;
 
 			// NOTE(aalhendi): Keep the signed sentinel before the retail byte store.
-			CTR_PSX_KEEP_VALUE_RELAXED(noHighScore);
 			GAME_TRACKER->newHighScoreIndex = noHighScore;
 		}
 
@@ -283,12 +272,10 @@ void MainGameEnd_Initialize(void)
 				else
 				{
 					lossBase = (s8 *)&advProgress;
-					CTR_PSX_KEEP_VALUE_RELAXED(lossBase);
 					lossIndex = GAME_TRACKER->levelID;
 				}
 
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(lossCounter, lossBase, lossIndex);
-				CTR_PSX_KEEP_VALUE_RELAXED(lossCounter);
 				if (lossCounter[offsetof(struct AdvProgress, timesLostRacePerLev)] < 10)
 				{
 					lossCounter[offsetof(struct AdvProgress, timesLostRacePerLev)]++;
@@ -341,9 +328,7 @@ void MainGameEnd_Initialize(void)
 			register u8 usedTeams = 0;
 			register u32 teamMaskBit;
 
-			CTR_PSX_KEEP_VALUE_RELAXED(usedTeams);
 			i = 0;
-			CTR_PSX_OBSERVE_VALUE(i);
 			{
 			// NOTE(aalhendi): Keep the retail seed-copy pointer lifetime within initialization.
 				register struct MainGameEndTieSlots *pointTieTarget CTR_PSX_REGISTER("t1") = &battleTies;
@@ -451,7 +436,6 @@ void MainGameEnd_Initialize(void)
 			usedSlots = 0;
 
 			i = 0;
-			CTR_PSX_OBSERVE_VALUE(i);
 			tieBase = battleTies.slots;
 
 			for (; i < 4; i++)
@@ -671,11 +655,9 @@ void MainGameEnd_Initialize(void)
 			bestScore = score;
 			bestTeam = -1;
 			usedTeams = score;
-			CTR_PSX_ORDER_VALUES(bestScore, usedTeams);
 
 			i = 0;
 			CTR_PSX_LOAD_IMMEDIATE(maxWeight, 3);
-			CTR_PSX_DEPEND_MEMORY(&GAME_TRACKER, maxWeight);
 			standingsTracker = GAME_TRACKER;
 			CTR_PSX_OBSERVE_VALUE(standingsTracker);
 			for (rowByteOffset = i; i < 4; i++, rowByteOffset += 3 * sizeof(standingsTracker->standingsPoints[0]))
@@ -683,13 +665,11 @@ void MainGameEnd_Initialize(void)
 				s32 columnByteOffset;
 
 				j = 0;
-				CTR_PSX_OBSERVE_VALUE(j);
 				columnByteOffset = rowByteOffset;
 				for (; j < 3; columnByteOffset += sizeof(standingsTracker->standingsPoints[0]), j++)
 				{
 					nextScore = score + (*(s32 *)((u8 *)standingsTracker + columnByteOffset + offsetof(struct GameTracker, standingsPoints))) * (maxWeight - j);
 
-					CTR_PSX_KEEP_VALUE_RELAXED(nextScore);
 					score = nextScore;
 				}
 
@@ -700,7 +680,6 @@ void MainGameEnd_Initialize(void)
 
 			CTR_PSX_CLOBBER("a1");
 			i = 0;
-			CTR_PSX_OBSERVE_VALUE(i);
 			CTR_PSX_LOAD_IMMEDIATE(teamBit, 1);
 
 			for (; i < 4; i++)
@@ -743,8 +722,6 @@ void MainGameEnd_Initialize(void)
 
 		{
 			register struct Thread *thread CTR_PSX_REGISTER("s0") = GAME_TRACKER->threadBuckets[PLAYER].thread;
-
-			CTR_PSX_OBSERVE_VALUE(thread);
 
 			while (thread != NULL)
 			{

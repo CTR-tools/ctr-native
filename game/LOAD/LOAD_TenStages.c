@@ -72,16 +72,16 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		int newLevelID;
 		int bookmarkID;
 		struct GameTracker *renderTracker;
-		register struct GameTracker *modeTracker CTR_PSX_REGISTER("$7");
-		register struct GameTracker *visTracker CTR_PSX_REGISTER("$8");
+		struct GameTracker *modeTracker;
+		struct GameTracker *visTracker;
 		register struct GameTracker *introTracker CTR_PSX_REGISTER("$3");
-		register struct GameTracker *introMode2Tracker CTR_PSX_REGISTER("$5");
+		struct GameTracker *introMode2Tracker;
 		register struct GameTracker *lodTracker CTR_PSX_REGISTER("$5");
-		register struct GameTracker *primTracker CTR_PSX_REGISTER("$4");
+		struct GameTracker *primTracker;
 		register u32 lodGameMode1 CTR_PSX_REGISTER("$4");
-		register u32 lod CTR_PSX_REGISTER("$3");
-		register u32 lodMaskResult CTR_PSX_REGISTER("$2");
-		register char *prefixPage CTR_PSX_REGISTER("$5");
+		u32 lod;
+		u32 lodMaskResult;
+		char *prefixPage;
 
 		if ((GAME_TRACKER->levelID != ADVENTURE_GARAGE) && (GAME_TRACKER->levelID != NAUGHTY_DOG_CRATE))
 		{
@@ -97,7 +97,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			newLevelID = MainInit_StringToLevID(GAME_TRACKER->levelName);
 			bookmarkID = g_loadBookmarkID;
 			g_loadLevelID = newLevelID;
-			CTR_PSX_MEMORY_BARRIER();
 
 			MEMPACK_PopToState(bookmarkID);
 		}
@@ -131,7 +130,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		renderTracker = GAME_TRACKER;
 		renderTracker->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
-		CTR_PSX_MEMORY_BARRIER();
 		renderTracker->renderFlags &= RENDER_FLAG_CHECKERED_FLAG;
 		GAME_TRACKER_RELOAD()->hudFlags &= HUD_FLAG_CLEAR_INTRO_RACE_TITLE_BARS_MASK;
 
@@ -144,7 +142,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		// pop back here for every load, after first load,
 		// this permanently reserves LNG, bigfile header, etc
 		g_loadBookmarkID = MEMPACK_PushState();
-		CTR_PSX_MEMORY_BARRIER();
 
 		// Required for Scrapbook "Press Start",
 		// may also be required for other edge-cases
@@ -153,7 +150,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		modeTracker->overlayTransition = 0;
 
 		// ========== Start of flags ===============
-
 
 		// disable certain game mode flags
 		modeTracker->gameMode1 &= ~(GAME_CUTSCENE | END_OF_RACE | ADVENTURE_ARENA | MAIN_MENU);
@@ -186,12 +182,11 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		         CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_GARAGE_LOW, s_garage,
 		                                  strncmp(GAME_TRACKER->levelName, prefixPage, LOAD_LEVEL_PREFIX_GARAGE_LENGTH) == 0))
 		{
-			register struct GameTracker *screenTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
-			register char *garagePrefix CTR_PSX_REGISTER("$5");
-			register u8 hudFlags CTR_PSX_REGISTER("$3") = screenTracker->hudFlags;
+			struct GameTracker *screenTracker = GAME_TRACKER;
+			char *garagePrefix;
+			u8 hudFlags = screenTracker->hudFlags;
 			register u32 gameMode1 CTR_PSX_REGISTER("$2");
 			CTR_PSX_LOAD_SYMBOL_PAGE(garagePrefix, "s_garage");
-			CTR_PSX_OBSERVE_VALUE(garagePrefix);
 			CTR_PSX_LOAD_WORD(gameMode1, screenTracker->gameMode1);
 			screenTracker->hudFlags = hudFlags & HUD_FLAG_CLEAR_RACE_HUD_MASK;
 			screenTracker->gameMode1 = gameMode1 | MAIN_MENU;
@@ -232,10 +227,8 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		GAME_TRACKER->hudFlags |= HUD_FLAG_INIT_UI_INSTANCES;
 		GAME_TRACKER->Debug_ToggleNormalSpawn = 1;
 
-
 		// ========== End of setting numPlyr ================
 		// ========== Set LevelLOD variables ================
-
 
 		// main menu or adv garage
 		lodTracker = GAME_TRACKER;
@@ -255,11 +248,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		}
 		primTracker = GAME_TRACKER_RELOAD();
 		g_loadLevelLOD = lod;
-		CTR_PSX_MEMORY_BARRIER();
 
 		// ========== End of LevelLOD ================
 		// ========== Alloc Prim + OT ================
-
 
 		// OG game
 		MainInit_PrimMem(primTracker);
@@ -277,9 +268,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 	}
 	case 1:
 	{
-		register int ovrRegion1 CTR_PSX_REGISTER("$4");
-		register struct GameTracker *tracker CTR_PSX_REGISTER("$4");
-		register u32 mode1 CTR_PSX_REGISTER("$3");
+		int ovrRegion1;
+		struct GameTracker *tracker;
+		u32 mode1;
 		register u32 adventureMode CTR_PSX_REGISTER("$2");
 
 		// if XA has not paused since CDSYS_XAPauseRequest in stage #0,
@@ -329,7 +320,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 	case 2:
 	{
 		LOAD_OvrLOD(GAME_TRACKER->numPlyrCurrGame);
-		CTR_PSX_MEMORY_BARRIER();
 	}
 	advance_stage:
 		loadingStage++;
@@ -359,7 +349,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		}
 		else
 		{
-			register int racingRegion CTR_PSX_REGISTER("$2") = 1;
+			int racingRegion = 1;
 
 			if (GAME_TRACKER->overlayIndex_Threads == racingRegion)
 			{
@@ -375,8 +365,8 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 	case 4:
 	{
 		register struct BigHeader *driverBigfile CTR_PSX_REGISTER("$4");
-		register void (*driverCallback)(struct LoadQueueSlot *) CTR_PSX_REGISTER("$6");
-		register int driverLod CTR_PSX_REGISTER("$5");
+		void (*driverCallback)(struct LoadQueueSlot *);
+		int driverLod;
 		if ((GAME_TRACKER->levelID != ADVENTURE_GARAGE) && (GAME_TRACKER->levelID != NAUGHTY_DOG_CRATE))
 		{
 			Music_Restart();
@@ -421,11 +411,8 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		}
 
 		driverBigfile = bigfile;
-		CTR_PSX_OBSERVE_VALUE(driverBigfile);
 		CTR_PSX_LOAD_SYMBOL_PAGE(driverCallback, "LOAD_Callback_DriverModels");
-		CTR_PSX_OBSERVE_VALUE(driverCallback);
 		driverLod = g_loadLevelLOD;
-		CTR_PSX_OBSERVE_VALUE(driverLod);
 		// Clear driver extras
 		driverModelExtras[0].fileBase = NULL;
 		driverModelExtras[1].fileBase = NULL;
@@ -436,7 +423,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		// NOTE(aalhendi): Retail gates stage advancement until the driver MPK callback sets ptrMPK.
 		load_inProgress = 1;
-		CTR_PSX_MEMORY_BARRIER();
 		CTR_PSX_ADD_PAGE_OFFSET(driverCallback, driverCallback, RETAIL_LOAD_DRIVER_CALLBACK_LOW, LOAD_Callback_DriverModels);
 		LOAD_DriverMPK(driverBigfile, driverLod, driverCallback);
 		goto advance_stage;
@@ -444,7 +430,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 	case 5:
 	{
 		struct LevTexLookup *icons;
-		register void *mpkForIcons CTR_PSX_REGISTER("$5");
+		void *mpkForIcons;
 		// clear and reset
 		LibraryOfModels_Clear(GAME_TRACKER);
 
@@ -485,19 +471,19 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 	case 6:
 	{
 		int i;
-		register int queuedFileIndex CTR_PSX_REGISTER("$6");
-		register int queueType CTR_PSX_REGISTER("$5");
-		register struct BigHeader *queueBigfile CTR_PSX_REGISTER("$4");
+		int queuedFileIndex;
+		int queueType;
+		struct BigHeader *queueBigfile;
 		void *queueDestination;
 		void (*queueCallback)(struct LoadQueueSlot *);
 		struct GameTracker *packTracker;
 		void *allocatedPatchMem;
-		register struct GameTracker *packForSwap CTR_PSX_REGISTER("$3");
-		register int activePackForSwap CTR_PSX_REGISTER("$4");
-		register struct GameTracker *levelTracker CTR_PSX_REGISTER("$2");
-		register int queueLevelID CTR_PSX_REGISTER("$4");
-		register int queueLod CTR_PSX_REGISTER("$5");
-		register int patchMemSize CTR_PSX_REGISTER("$4");
+		struct GameTracker *packForSwap;
+		int activePackForSwap;
+		struct GameTracker *levelTracker;
+		int queueLevelID;
+		int queueLod;
+		int patchMemSize;
 
 		if ((GAME_TRACKER->levelID != ADVENTURE_GARAGE) && (GAME_TRACKER->levelID != NAUGHTY_DOG_CRATE))
 		{
@@ -526,13 +512,13 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		if ((GAME_TRACKER->gameMode2 & LEV_SWAP) != 0)
 		{
 			// Cutscene Packs
-			register int firstSubpackSize CTR_PSX_REGISTER("$18") = LOAD_CUTSCENE_FIRST_PACK_BYTES;
-			register int secondSubpackSize CTR_PSX_REGISTER("$17");
+			int firstSubpackSize = LOAD_CUTSCENE_FIRST_PACK_BYTES;
+			int secondSubpackSize;
 			u8 *hubAlloc;
-			register s16 activeSubpackIndex CTR_PSX_REGISTER("$2");
-			register int mainPackIndex CTR_PSX_REGISTER("$4");
+			s16 activeSubpackIndex;
+			int mainPackIndex;
 			int isAdventureArena = GAME_TRACKER->gameMode1 & ADVENTURE_ARENA;
-			register struct GameTracker *packStoreTracker CTR_PSX_REGISTER("$16");
+			struct GameTracker *packStoreTracker;
 
 			if (isAdventureArena != 0)
 			{
@@ -547,7 +533,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			// Allocate room for LEV swapping
 			hubAlloc = MEMPACK_AllocMem(firstSubpackSize + secondSubpackSize, s_HUB_ALLOC);
 			ptrHubAlloc = hubAlloc;
-			CTR_PSX_MEMORY_BARRIER();
 
 			// Change active allocation system to #2
 			// pack = [hubAlloc, hubAlloc+size1]
@@ -600,7 +585,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			activePackForSwap = packForSwap->activeMempackIndex;
 			CTR_PSX_OBSERVE_VALUE(activePackForSwap);
 			PatchMem_Ptr = allocatedPatchMem;
-			CTR_PSX_MEMORY_BARRIER();
 			MEMPACK_SwapPacks(activePackForSwap);
 		}
 
@@ -611,7 +595,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		CTR_PSX_OBSERVE_VALUE(queueLevelID);
 		// NOTE(aalhendi): Retail sets the load gate before queueing level files.
 		load_inProgress = 1;
-		CTR_PSX_MEMORY_BARRIER();
 		LOAD_AppendQueue(bigfile, LT_VRAM, LOAD_GetBigfileIndex(queueLevelID, queueLod, LVI_VRAM), NULL, NULL);
 
 		if (((u32)(GAME_TRACKER->levelID - GEM_STONE_VALLEY) < LOAD_PTR_MAP_ADV_LEVEL_COUNT) ||
@@ -704,7 +687,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		i = LOAD_PODIUM_LAST_MODEL_SLOT;
 		podiumModels = &g_podiumModels[0];
-		CTR_PSX_KEEP_VALUE_RELAXED(podiumModels);
 		podiumModels += LOAD_PODIUM_LAST_MODEL_SLOT;
 		for (; i >= 0; i--)
 		{
@@ -776,7 +758,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		)
 		{
 			int i = 0;
-			register int invalidModelId CTR_PSX_REGISTER("$7") = -1;
+			int invalidModelId = -1;
 			struct GameTracker *podiumTracker = GAME_TRACKER;
 			struct Model **modelPtrArr = &g_podiumModels[0];
 

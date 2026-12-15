@@ -6,7 +6,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 {
 	register int levelToLoad CTR_PSX_REGISTER("$17") = levID;
 #if !defined(CTR_NATIVE)
-	register int subfileIndex CTR_PSX_REGISTER("$2");
+	int subfileIndex;
 #endif
 
 	// if level is already loaded, quit
@@ -16,7 +16,6 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 	}
 
 	modelMaskHints3D = 0;
-	CTR_PSX_MEMORY_BARRIER();
 
 	// Swap to pack of hub you're NOT on,
 	// wipe the pack to reload the new hub
@@ -29,7 +28,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 	GAME_TRACKER->levID_in_each_mempack[packID] = levelToLoad;
 #else
 	{
-		register struct GameTracker *gGT CTR_PSX_REGISTER("$2") = GAME_TRACKER;
+		struct GameTracker *gGT = GAME_TRACKER;
 		register int levelID CTR_PSX_REGISTER("$4") = levelToLoad;
 		register int loadingFlag CTR_PSX_REGISTER("$5") = 1;
 		register int fileType CTR_PSX_REGISTER("$6") = LVI_VRAM;

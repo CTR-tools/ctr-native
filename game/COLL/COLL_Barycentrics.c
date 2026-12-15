@@ -86,9 +86,9 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 {
 	// NOTE(aalhendi): Local bindings anchor operands; native keeps ordinary C values.
 	register SVec3 *output CTR_PSX_REGISTER("$4") = out;
-	register const SVec3 *origin CTR_PSX_REGISTER("$5") = v1;
-	register const SVec3 *endpoint CTR_PSX_REGISTER("$6") = v2;
-	register const SVec3 *sample CTR_PSX_REGISTER("$7") = point;
+	const SVec3 *origin = v1;
+	const SVec3 *endpoint = v2;
+	const SVec3 *sample = point;
 	s32 v1x;
 	s32 v1y;
 	s32 v1z;
@@ -183,7 +183,6 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 	MTC2_S(edgeZ, 11);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	doCOP2(0x01a8003e);
-	CTR_PSX_OBSERVE_VALUE(output);
 	CTR_PSX_OBSERVE_VALUE(origin);
 	CTR_PSX_OBSERVE_VALUE(endpoint);
 	CTR_PSX_OBSERVE_VALUE(sample);

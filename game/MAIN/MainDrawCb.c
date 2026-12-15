@@ -23,11 +23,11 @@ void MainDrawCb_DrawSync()
 // NOTE(aalhendi): CTR_NATIVE keeps native input/audio/VRAM bridge work.
 void MainDrawCb_Vsync()
 {
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$4");
-	register struct GameTracker *drawSyncTracker CTR_PSX_REGISTER("$5");
+	struct GameTracker *gGT;
+	struct GameTracker *drawSyncTracker;
 	register u32 rootCounter CTR_PSX_REGISTER("$4");
-	register s32 flipTicks CTR_PSX_REGISTER("$2");
-	register s32 betweenSync CTR_PSX_REGISTER("$3");
+	s32 flipTicks;
+	s32 betweenSync;
 
 	gGT = GAME_TRACKER;
 	gGT->frameTimer_VsyncCallback++;
@@ -39,11 +39,9 @@ void MainDrawCb_Vsync()
 	// NOTE(aalhendi): Retail reloads the tracker before updating the draw-sync
 	// counter; these value cues retain its load and store order.
 	rootCounter = 0xf2000001;
-	CTR_PSX_OBSERVE_VALUE(rootCounter);
 	drawSyncTracker = GAME_TRACKER_RELOAD();
 	CTR_PSX_OBSERVE_VALUE(drawSyncTracker);
 	flipTicks = vsyncTillFlip;
-	CTR_PSX_OBSERVE_VALUE(flipTicks);
 	betweenSync = drawSyncTracker->vSync_between_drawSync;
 	CTR_PSX_OBSERVE_VALUE(betweenSync);
 	vsyncTillFlip = flipTicks - 1;

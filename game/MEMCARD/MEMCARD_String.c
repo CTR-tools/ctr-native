@@ -5,7 +5,7 @@ char *MEMCARD_StringInit(int slotIndex, char *dstString)
 	u32 firstDigit;
 	u32 secondDigit;
 	// NOTE(aalhendi): Keep both halves of the retail fallback address in a1.
-	register char *defaultString CTR_PSX_REGISTER("$5");
+	char *defaultString;
 
 	if (!dstString)
 	{
@@ -14,7 +14,6 @@ char *MEMCARD_StringInit(int slotIndex, char *dstString)
 		dstString = defaultString;
 	}
 	// NOTE(aalhendi): Keep digit formation after the fallback branch as in retail.
-	CTR_PSX_MEMORY_BARRIER();
 
 	firstDigit = ('0' + ((slotIndex >> 4) & 1)) << 16;
 	secondDigit = (('0' + (slotIndex & 3)) << 24) | 0x7562;

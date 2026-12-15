@@ -54,7 +54,6 @@ enum
 	UI_CUP_STANDINGS_MAX_CUP_LOSSES = 10,
 };
 
-
 #ifndef GAME_CUP_LOAD_CHARACTER_METADATA
 #define GAME_CUP_LOAD_CHARACTER_METADATA(result) ((result) = MetaDataCharacters)
 #define GAME_CUP_LOAD_CHARACTER_IDS(result)      ((result) = g_characterIDs)
@@ -76,7 +75,6 @@ static inline s8 *UI_CupStandings_CupLossCounter(struct GameTracker *tracker)
 	// NOTE(aalhendi): The Cup bank belongs to the complete progress object, not the level-loss array.
 	CTR_PSX_KEEP_VALUE(progress);
 	lossIndex = tracker->cup.trackIndex + sizeof(advProgress.timesLostRacePerLev);
-	CTR_PSX_KEEP_VALUE_RELAXED(lossIndex);
 	return (s8 *)((size_t)lossIndex + (size_t)progress + offsetof(struct AdvProgress, timesLostRacePerLev));
 }
 
@@ -161,7 +159,6 @@ void UI_CupStandings_InputAndDraw(void)
 	{
 		framesSinceRaceEnded = UI_CUP_STANDINGS_QUICK_SKIP_FRAME;
 		numIconsEOR = GAME_TRACKER->numPlyrCurrGame + GAME_TRACKER->numBotsNextGame;
-		CTR_PSX_OBSERVE_MEMORY(numIconsEOR);
 		RECTMENU_ClearInput();
 	}
 
@@ -176,7 +173,6 @@ void UI_CupStandings_InputAndDraw(void)
 		pageEnterY = UI_CUP_STANDINGS_TITLE_Y;
 		pageExitY = -UI_CUP_STANDINGS_PANEL_MOVE_Y;
 	}
-
 
 	{
 		s32 currentFrame = framesSinceRaceEnded;
@@ -237,7 +233,6 @@ void UI_CupStandings_InputAndDraw(void)
 				numIconsEOR = previousIconCount + 1;
 		}
 	}
-
 
 	CTR_PSX_OBSERVE_VALUE(numDrivers);
 	{
@@ -376,7 +371,6 @@ void UI_CupStandings_InputAndDraw(void)
 							s32 nextPlace;
 							CTR_PSX_OBSERVE_VALUE(playerCount);
 							nextPlace = i + 1;
-							CTR_PSX_KEEP_VALUE_RELAXED(nextPlace);
 							awardedPoints = playerCount - nextPlace;
 						}
 						else
@@ -398,7 +392,6 @@ void UI_CupStandings_InputAndDraw(void)
 						sprintf(pointTextOut, s_longInt, CTR_PRINTF_PSX_LONG(GAME_TRACKER->cup.points[cupRanks[i]]));
 					}
 				}
-
 
 				// draw string for number of points
 				DecalFont_DrawLine(pointsText, drawPos[0] + UI_CUP_STANDINGS_POINTS_TEXT_X_OFFSET, drawPos[1] + UI_CUP_STANDINGS_POINTS_TEXT_Y_OFFSET, FONT_BIG,
@@ -595,7 +588,6 @@ void UI_CupStandings_InputAndDraw(void)
 							UI_CupStandings_CopyUnlockIndexes(completionCurrent, CupCompletion_curr);
 							UI_CupStandings_CopyUnlockIndexes(completionPrevious, CupCompletion_prev);
 							UI_CupStandings_CopyUnlockIndexes(battleMap, UnlockBattleMap);
-							CTR_PSX_MEMORY_BARRIER();
 
 							completionBase = completionCurrent;
 							gameProgress = &gameSave.progress;
@@ -603,7 +595,6 @@ void UI_CupStandings_InputAndDraw(void)
 
 							currentCupBit = *currentCompletion + GAME_TRACKER->cup.cupID;
 							UNLOCK_ADV_BIT(gameProgress->unlocks, currentCupBit);
-
 
 							// if track was not unlocked "previously",
 							// this writes when TakeCupProgress is saved
@@ -717,7 +708,6 @@ void UI_CupStandings_InputAndDraw(void)
 				menuReadyToPass = menuReadyToPass | UI_CUP_STANDINGS_PAGE_OVERALL_POINTS;
 
 				// clear gamepad input (for menus)
-				CTR_PSX_OBSERVE_MEMORY(menuReadyToPass);
 				RECTMENU_ClearInput();
 			}
 		}

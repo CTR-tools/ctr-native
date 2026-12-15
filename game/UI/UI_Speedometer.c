@@ -230,7 +230,7 @@ void UI_DrawSpeedBG(s16 posX, s16 posY, struct Driver *driver)
 	s32 i;
 	// NOTE(aalhendi): Each OT value is assigned only at a final link phase.
 	// Its MIPS A3 live range ends at publication, before any further wire call.
-	register u32 *ot CTR_PSX_REGISTER("$7");
+	u32 *ot;
 
 	// NOTE(aalhendi): Retail callers supply the HUD position and driver,
 	// but this background uses fixed screen coordinates.

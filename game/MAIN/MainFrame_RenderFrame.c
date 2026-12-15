@@ -371,7 +371,6 @@ static __inline__ void RenderDispEnv_World(struct GameTracker *gGT)
 		PushBuffer_SetDrawEnv_Normal(&gGT->pushBuffer[i].ptrOT[0x3ff], pb, gGT->backBuffer, overrideRect, 0);
 		playerCount = gGT->numPlyrCurrGame;
 		// NOTE(aalhendi): Retain the fresh count before advancing the player index.
-		CTR_PSX_DEPEND_VALUE(playerCount, i);
 		i++;
 	} while (i < playerCount);
 }

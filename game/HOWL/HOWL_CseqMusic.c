@@ -123,7 +123,7 @@ void CseqMusic_ChangeVolume(u16 songID, int newVol, int newStep)
 	int i;
 	// NOTE(aalhendi): These copies preserve the retail argument-save order and registers.
 	u16 id = songID;
-	register int volume CTR_PSX_REGISTER("$19") = newVol;
+	int volume = newVol;
 	register int step CTR_PSX_REGISTER("$20") = newStep;
 
 	if (boolAudioEnabled == 0)
@@ -161,7 +161,7 @@ void CseqMusic_Restart(u16 songID, int newStep)
 	struct Song *song;
 	// NOTE(aalhendi): These copies preserve the retail argument-save order and registers.
 	u16 id = songID;
-	register int step CTR_PSX_REGISTER("$19") = newStep;
+	int step = newStep;
 
 	if (boolAudioEnabled == 0)
 	{
@@ -199,7 +199,7 @@ void CseqMusic_ChangeTempo(u16 songID, s32 deltaBPM)
 	struct Song *song;
 	// NOTE(aalhendi): These copies preserve the retail argument-save order and registers.
 	u16 id = songID;
-	register s32 tempoDelta CTR_PSX_REGISTER("$19") = deltaBPM;
+	s32 tempoDelta = deltaBPM;
 
 	if (boolAudioEnabled == 0)
 	{

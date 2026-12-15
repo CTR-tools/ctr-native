@@ -20,7 +20,6 @@ void Bank_ResetAllocator()
 	numAudioBanks = 0;
 	g_audioAllocPtr = 0x202;
 	bankLoadStage = 4; // Stage 4: Finished
-	CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 }
 
 int Bank_Alloc(int bankID, struct Bank *ptrBank)
@@ -41,7 +40,6 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	{
 		bankFlags = 1;
 		// NOTE(aalhendi): Keep this store ahead of the join's jump delay slot.
-		CTR_PSX_OBSERVE_MEMORY(bankFlags);
 	}
 	else
 	{
@@ -52,7 +50,6 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	ptrLastBank = ptrBank;
 	bankSectorOffset = bankOffset;
 	// NOTE(aalhendi): Retail publishes the sector offset before pushing the allocator state.
-	CTR_PSX_OBSERVE_MEMORY(bankSectorOffset);
 
 	// temporary for loading banks to RAM,
 	// sending data to SPU, then erasing RAM
@@ -61,7 +58,6 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	sampleBlock = MEMPACK_AllocMem(0x800, s_LoadSampleBlock);
 	ptrSampleBlock2 = sampleBlock;
 	// NOTE(aalhendi): Retail stores the allocation before testing it for failure.
-	CTR_PSX_MEMORY_BARRIER();
 	if (sampleBlock == 0)
 	{
 		MEMPACK_PopState();
@@ -71,11 +67,9 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	// Stage 0: Start loading the bank into RAM, then transfer it to SPU.
 	result = 1;
 	// NOTE(aalhendi): Keep success in v0 for the allocation-failure branch slot.
-	CTR_PSX_OBSERVE_VALUE(result);
 	ptrSampleBlock1 = sampleBlock;
 	bankLoadStage = 0;
 	// NOTE(aalhendi): Finish the stage write before the return jump.
-	CTR_PSX_MEMORY_BARRIER();
 	return result;
 }
 
@@ -83,16 +77,16 @@ int Bank_AssignSpuAddrs()
 {
 	s32 i;
 	s32 ret;
-	register s32 audioAllocPtr CTR_PSX_REGISTER("$6");
-	register u32 numSectors CTR_PSX_REGISTER("$2");
+	s32 audioAllocPtr;
+	u32 numSectors;
 	register u32 roundedSize CTR_PSX_REGISTER("$4");
 	s32 spuAddrStart;
 	struct SampleBlockHeader *sampleBlock;
 	u32 sampleCount;
 	struct SpuAddrEntry *sae;
 	struct Bank *lastBank;
-	register s32 stageOne CTR_PSX_REGISTER("$16");
-	register s32 stageDone CTR_PSX_REGISTER("$17") = 4;
+	s32 stageOne;
+	s32 stageDone = 4;
 
 	// if Stage 4: Complete
 	if (bankLoadStage == stageDone)
@@ -132,7 +126,6 @@ stage0:
 	{
 		// go to next stage
 		bankLoadStage = stageOne;
-		CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 	}
 
 	goto stageExit;
@@ -148,12 +141,11 @@ stage1:
 	sampleCount = sampleBlock->numSamples;
 	CTR_PSX_OBSERVE_VALUE(sampleCount);
 	audioAllocSize = 0;
-	CTR_PSX_MEMORY_BARRIER();
 
 	i = 0;
 	if (sampleCount != 0)
 	{
-		register s32 count CTR_PSX_REGISTER("$3");
+		s32 count;
 		do
 		{
 			u32 byteOffset = (u32)i << 1;
@@ -175,7 +167,6 @@ stage1:
 			CTR_PSX_DEPEND_VALUE(entry, count);
 			sampleSize = entry->spuSize;
 			audioAllocSize += sampleSize << 3;
-			CTR_PSX_OBSERVE_MEMORY(audioAllocSize);
 			CTR_PSX_RELOAD(sampleBlock->numSamples);
 		} while (count);
 	}
@@ -194,7 +185,6 @@ stage1:
 		{
 			// Stage 4: Complete
 			bankLoadStage = 4;
-			CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 			return 1;
 		}
 	}
@@ -204,7 +194,6 @@ stage1:
 	numSectors = ((u32)audioAllocSize + 0x7ff) >> 0xb;
 	roundedSize = numSectors << 0xb;
 	numAudioSectors = numSectors;
-	CTR_PSX_OBSERVE_MEMORY(numAudioSectors);
 
 	MEMPACK_ReallocMem(roundedSize + 0x800);
 
@@ -262,7 +251,6 @@ stage1:
 	}
 
 	bankLoadStage = 2;
-	CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 
 	goto stageExit;
 
@@ -285,7 +273,6 @@ stage2:
 	}
 
 	bankLoadStage = 3;
-	CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 
 	goto stageExit;
 
@@ -392,7 +379,6 @@ int Bank_Load(int bankID, struct Bank *ptrBank)
 		return 0;
 	}
 	// NOTE(aalhendi): Retail rereads the count after checking capacity.
-	CTR_PSX_RELOAD(numAudioBanks);
 	numBanks = numAudioBanks;
 	bankBase = howlBanks;
 	bankBase[numBanks].bankID = bankID & 0xffff;
@@ -434,7 +420,6 @@ void Bank_DestroyUntilIndex(int index)
 		slot = numAudioBanks;
 		slot--;
 		// NOTE(aalhendi): Keep the decrement before the shift instead of folding it into the array base.
-		CTR_PSX_OBSERVE_VALUE(slot);
 		ptrLastBank = &howlBanks[slot];
 
 		if ((u16)ptrLastBank->bankID == bankID)

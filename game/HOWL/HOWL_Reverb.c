@@ -25,7 +25,6 @@ void SetReverbMode(u16 newReverbMode)
 			SpuSetReverb(0);
 			curReverb = 5;
 			// NOTE(aalhendi): Keep the mode write before the retail return jump.
-			CTR_PSX_MEMORY_BARRIER();
 		}
 		return;
 	}

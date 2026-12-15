@@ -150,7 +150,7 @@ int MEMCARD_IsFile(int slotIdx, char *save_name)
 {
 	char name[64];
 	int fd;
-	register int invalidFd CTR_PSX_REGISTER("$16");
+	int invalidFd;
 
 	MEMCARD_StringSet(name, slotIdx, save_name);
 
@@ -158,7 +158,6 @@ int MEMCARD_IsFile(int slotIdx, char *save_name)
 	// NOTE(aalhendi): Retail loads -1, stores the descriptor, then branches on the result.
 	CTR_PSX_LOAD_IMMEDIATE(invalidFd, -1);
 	memcard_fd = fd;
-	CTR_PSX_MEMORY_BARRIER();
 
 	if (fd == invalidFd)
 		return MC_RETURN_NODATA;

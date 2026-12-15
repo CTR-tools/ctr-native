@@ -24,7 +24,7 @@ void COLL_FIXED_QUADBLK_GetNormVecs_LoLOD(struct ScratchpadStruct *sps, struct Q
 	register struct ScratchpadStruct *context CTR_PSX_REGISTER("$4") = sps;
 #ifndef CTR_NATIVE
 	register struct mesh_info *mesh CTR_PSX_REGISTER("$24");
-	register struct LevVertex *vertexArray CTR_PSX_REGISTER("$24");
+	struct LevVertex *vertexArray;
 #endif
 	// NOTE(aalhendi): These local work registers shape code, not the calling ABI.
 	register s32 normalShift CTR_PSX_REGISTER("$8");
@@ -71,7 +71,7 @@ void COLL_FIXED_QUADBLK_GetNormVecs_HiLOD(struct ScratchpadStruct *sps, struct Q
 	register struct ScratchpadStruct *context CTR_PSX_REGISTER("$4") = sps;
 #ifndef CTR_NATIVE
 	register struct mesh_info *mesh CTR_PSX_REGISTER("$24");
-	register struct LevVertex *vertexArray CTR_PSX_REGISTER("$24");
+	struct LevVertex *vertexArray;
 #endif
 	register s32 normalShift CTR_PSX_REGISTER("$8");
 	register s32 normalDividend CTR_PSX_REGISTER("$3");

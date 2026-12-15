@@ -35,7 +35,6 @@ void UI_VsWaitForPressX(void)
 	if (entryPlayerCount != 0)
 	{
 		playerIndex = 0;
-		CTR_PSX_OBSERVE_VALUE(entryPlayerCount);
 		clearColor = &scratch.clearColor;
 		do
 		{
@@ -62,7 +61,6 @@ void UI_VsWaitForPressX(void)
 				{
 					register char *promptPressState CTR_PSX_REGISTER("$17") = Battle_EndOfRace.boolPressX + playerIndex;
 					s32 promptLng;
-					CTR_PSX_KEEP_VALUE_RELAXED(promptPressState);
 					if ((*promptPressState & 1) != 0)
 						promptLng = LNG_HIT_YOU;
 					else
@@ -77,7 +75,6 @@ void UI_VsWaitForPressX(void)
 							if (rowTracker->numPlyrCurrGame != 0)
 							{
 								statPlayerIndex = 0;
-								CTR_PSX_KEEP_VALUE_RELAXED(promptPressState);
 								statPressState = promptPressState;
 								do
 								{

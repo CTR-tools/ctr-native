@@ -105,13 +105,13 @@
 #define CTR_PSX_LOAD_WORD_FROM_PAGE(value, page, symbolExpression, nativeValue) \
 	do                                                                          \
 	{                                                                           \
-		(void)sizeof(page);                                                     \
+		(void)(page);                                                           \
 		(value) = (nativeValue);                                                \
 	} while (0)
 #define CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
 	do                                                                                            \
 	{                                                                                             \
-		(void)sizeof(page);                                                                       \
+		(void)(page);                                                                             \
 		(void)(dependency);                                                                       \
 		(value) = (nativeValue);                                                                  \
 	} while (0)
@@ -182,7 +182,7 @@
 #define CTR_PSX_ADD_SYMBOL_LOW(result, page, symbolExpression, nativeValue) \
 	do                                                                      \
 	{                                                                       \
-		(void)sizeof(page);                                                 \
+		(void)(page);                                                       \
 		(result) = (nativeValue);                                           \
 	} while (0)
 #define CTR_PSX_ADD_SYMBOL_LOW_DISTINCT(result, page, symbolExpression, nativeValue, identity) \

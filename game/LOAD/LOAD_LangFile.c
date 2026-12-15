@@ -28,10 +28,9 @@ void LOAD_LangFile(s32 bigfilePtr, s32 lang)
 	{
 		register struct BigHeader *header CTR_PSX_REGISTER("$4") = (struct BigHeader *)bigfilePtr;
 		register s32 loadType CTR_PSX_REGISTER("$5") = LT_SETADDR;
-		register u32 *sizeOut CTR_PSX_REGISTER("$2") = &size;
+		u32 *sizeOut = &size;
 
 		// NOTE(aalhendi): Finish call-input lifetimes before a2 becomes the returned file pointer.
-		CTR_PSX_ORDER_VALUES(header, loadType);
 		CTR_PSX_OBSERVE_VALUE(sizeOut);
 		loadedLng = LOAD_ReadFile_ex(header, loadType, BI_LANGUAGEFILE + lang, lngFile, sizeOut, NULL);
 	}
@@ -41,8 +40,8 @@ void LOAD_LangFile(s32 bigfilePtr, s32 lang)
 	}
 
 	{
-		register char **loadedStrings CTR_PSX_REGISTER("$2");
-		register s32 loadedCount CTR_PSX_REGISTER("$3");
+		char **loadedStrings;
+		s32 loadedCount;
 
 		// NOTE(aalhendi): Header temporaries end here so v0/v1 can hold the loop address and increment.
 		CTR_PSX_KEEP_VALUE(loadedLng);

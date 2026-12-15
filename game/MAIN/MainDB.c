@@ -34,7 +34,7 @@ int MainDB_GetClipSize(u32 levelID, int numPlyrCurrGame)
 void MainDB_PrimMem(struct PrimMem *primMem, u32 sizeInput)
 {
 	// NOTE(aalhendi): Retail keeps the requested and aligned size in s0 across allocation.
-	register u32 size CTR_PSX_REGISTER("$16") = sizeInput;
+	u32 size = sizeInput;
 	u8 *allocation;
 	u8 *end;
 
@@ -53,7 +53,7 @@ void MainDB_PrimMem(struct PrimMem *primMem, u32 sizeInput)
 void MainDB_OTMem(struct OTMem *otMem, u32 sizeInput)
 {
 	// NOTE(aalhendi): Retail keeps the requested and aligned size in s0 across allocation.
-	register u32 size CTR_PSX_REGISTER("$16") = sizeInput;
+	u32 size = sizeInput;
 	u8 *allocation;
 	u8 *end;
 

@@ -203,14 +203,12 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	{
 		menuReadyToPass |= 1;
 		// NOTE(aalhendi): Complete readiness publication before leaving the callback.
-		CTR_PSX_MEMORY_BARRIER();
 		break;
 	}
 	case UI_RACE_END_OPTION_SAVE_GHOST:
 	{
 		framesSinceRaceEnded = UI_RACE_END_SAVE_GHOST_FRAME;
 		// NOTE(aalhendi): Publish the save delay before entering profile selection.
-		CTR_PSX_OBSERVE_MEMORY(framesSinceRaceEnded);
 
 		// Set Load/Save to Ghost mode
 		SelectProfile_ToggleMode(SELECT_PROFILE_MODE_GHOST_SAVE);

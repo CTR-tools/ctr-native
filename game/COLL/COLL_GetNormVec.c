@@ -16,8 +16,8 @@
 
 void COLL_FIXED_TRIANGL_GetNormVec(struct ScratchpadStruct *sps, struct BspSearchVertex *v1, struct BspSearchVertex *v2, struct BspSearchVertex *v3)
 {
-	register struct ScratchpadStruct *context CTR_PSX_REGISTER("$4") = sps;
-	register struct BspSearchVertex *origin CTR_PSX_REGISTER("$5") = v1;
+	struct ScratchpadStruct *context = sps;
+	struct BspSearchVertex *origin = v1;
 	register s32 v1x CTR_PSX_REGISTER("$3") = origin->pos.x;
 	register s32 v1y CTR_PSX_REGISTER("$8") = origin->pos.y;
 	register s32 v1z CTR_PSX_REGISTER("$9") = origin->pos.z;
@@ -62,15 +62,12 @@ void COLL_FIXED_TRIANGL_GetNormVec(struct ScratchpadStruct *sps, struct BspSearc
 	scale = context->collision.triNormalVecDividend;
 	CTR_PSX_KEEP_VALUE(scale);
 	nx = MFC2_S(25);
-	CTR_PSX_KEEP_VALUE(nx);
 	ny = MFC2_S(26);
-	CTR_PSX_KEEP_VALUE(ny);
 	nx = CTR_MipsSra(nx, lodShift);
 	nx = CTR_MipsMulLo(nx, scale);
 	ny = CTR_MipsSra(ny, lodShift);
 	CTR_PSX_KEEP_VALUE(nx);
 	nz = MFC2_S(27);
-	CTR_PSX_KEEP_VALUE(nz);
 	CTC2(originXY, 0);
 	ny = CTR_MipsMulLo(ny, scale);
 	nz = CTR_MipsSra(nz, lodShift);
@@ -89,7 +86,6 @@ void COLL_FIXED_TRIANGL_GetNormVec(struct ScratchpadStruct *sps, struct BspSearc
 	origin->plane.normal.y = (s16)ny;
 	doCOP2(0x049e012);
 	plane = MFC2_S(25);
-	CTR_PSX_KEEP_VALUE(plane);
 	// NOTE(aalhendi): Empty observations keep these stores before the
 	// magnitude branches instead of moving them into delay slots.
 	origin->plane.normal.z = (s16)nz;
@@ -107,13 +103,11 @@ void COLL_FIXED_TRIANGL_GetNormVec(struct ScratchpadStruct *sps, struct BspSearc
 		COLL_NEGATE_CHECKED(nz);
 	CTR_PSX_KEEP_VALUE(nz);
 	dominantAxis = COLL_NORMAL_AXIS_Z;
-	CTR_PSX_KEEP_VALUE(dominantAxis);
 	difference = nx - ny;
 	CTR_PSX_KEEP_VALUE(difference);
 	if (difference >= 0)
 	{
 		difference = nx - nz;
-		CTR_PSX_KEEP_VALUE(difference);
 		if (difference < 0)
 			goto axisReady;
 		// NOTE(aalhendi): ABI32 C jumps emit J, not retail's relative B.
@@ -124,7 +118,6 @@ void COLL_FIXED_TRIANGL_GetNormVec(struct ScratchpadStruct *sps, struct BspSearc
 			goto axisReady;
 	}
 	difference = ny - nz;
-	CTR_PSX_KEEP_VALUE(difference);
 	if (difference >= 0)
 		dominantAxis = COLL_NORMAL_AXIS_Y;
 axisReady:

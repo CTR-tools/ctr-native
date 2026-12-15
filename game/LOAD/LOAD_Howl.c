@@ -50,7 +50,6 @@ void LOAD_HowlCallback(u8 result, u8 *unk)
 	{
 		howlChainState = 0;
 		// NOTE(aalhendi): Retail does not move this store into the following jump's delay slot.
-		CTR_PSX_MEMORY_BARRIER();
 	}
 	else
 	{
@@ -75,7 +74,6 @@ int LOAD_HowlSectorChainStart(CdlFILE *cdlFileHWL, void *ptrDestination, int fir
 	howlChain_firstSector = firstSector;
 	howlChain_numSector = numSector;
 	// NOTE(aalhendi): Retail does not move the final parameter store into the mode-setting call's delay slot.
-	CTR_PSX_MEMORY_BARRIER();
 
 	CDSYS_SetMode_StreamData();
 

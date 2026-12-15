@@ -7,12 +7,12 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 	register u32 playerCount CTR_PSX_REGISTER("$6");
 	// change {1-4} -> {0-3}
 	u32 overlayIndex;
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$2");
+	struct GameTracker *gGT;
 	register struct GameTracker *threadsTracker CTR_PSX_REGISTER("$3");
 #ifndef CTR_NATIVE
-	register int loadType CTR_PSX_REGISTER("$5");
+	int loadType;
 	int packIndex;
-	register struct BigHeader *bigfile CTR_PSX_REGISTER("$4");
+	struct BigHeader *bigfile;
 	register void *destination CTR_PSX_REGISTER("$7");
 	void (*callback)(struct LoadQueueSlot *);
 #endif
@@ -54,12 +54,12 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 void LOAD_OvrEndRace(u32 overlayIndex)
 {
 	register u32 endRaceIndex CTR_PSX_REGISTER("$16");
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$2");
+	struct GameTracker *gGT;
 	register struct GameTracker *lodTracker CTR_PSX_REGISTER("$3");
 #ifndef CTR_NATIVE
-	register int loadType CTR_PSX_REGISTER("$5");
+	int loadType;
 	int packIndex;
-	register struct BigHeader *bigfile CTR_PSX_REGISTER("$4");
+	struct BigHeader *bigfile;
 	register void *destination CTR_PSX_REGISTER("$7");
 	void (*callback)(struct LoadQueueSlot *);
 #endif
@@ -123,11 +123,11 @@ void LOAD_OvrThreads(u32 overlayIndex)
 	struct GameTracker *gGT = GAME_TRACKER;
 	register u32 threadIndex CTR_PSX_REGISTER("$6");
 #ifndef CTR_NATIVE
-	register int loadType CTR_PSX_REGISTER("$5");
+	int loadType;
 	int packIndex;
-	register struct BigHeader *bigfile CTR_PSX_REGISTER("$4");
+	struct BigHeader *bigfile;
 	register void *destination CTR_PSX_REGISTER("$7");
-	register void **callbackBase CTR_PSX_REGISTER("$3");
+	void **callbackBase;
 	register u32 callbackOffset CTR_PSX_REGISTER("$2");
 	register void **callbackSlot CTR_PSX_REGISTER("$2");
 	void (*callback)(struct LoadQueueSlot *);

@@ -17,7 +17,6 @@ s32 OptionSlider_Index;
 u32 OptionSlider_soundID;
 u8 boolStereoEnabled;
 
-
 b32 howl_Disable(void)
 {
 	if (boolAudioEnabled == 0)
@@ -58,7 +57,7 @@ void UpdateChannelVol_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *attr,
 
 void UpdateChannelVol_Music(struct SongSeq *seq, struct ChannelAttr *attr, s32 index, u32 vol)
 {
-	register struct ChannelAttr *output CTR_PSX_REGISTER("$9") = attr;
+	struct ChannelAttr *output = attr;
 	struct Song *song = &songPool[seq->songPoolIndex];
 	register u32 product CTR_PSX_REGISTER("$10");
 	register s32 mix CTR_PSX_REGISTER("$5");
@@ -72,7 +71,7 @@ void UpdateChannelVol_Music(struct SongSeq *seq, struct ChannelAttr *attr, s32 i
 	{
 		register s32 master CTR_PSX_REGISTER("$3");
 		register s32 level CTR_PSX_REGISTER("$2");
-		register struct SampleDrums *sample CTR_PSX_REGISTER("$2");
+		struct SampleDrums *sample;
 
 		master = vol_Music;
 		level = song->vol_Curr;

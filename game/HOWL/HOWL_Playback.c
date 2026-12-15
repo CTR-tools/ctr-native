@@ -9,7 +9,6 @@ u8 storedVolume;
 char boolStoringVolume;
 struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS];
 
-
 void Cutscene_VolumeBackup(void)
 {
 	// enter critical section
@@ -22,7 +21,6 @@ void Cutscene_VolumeBackup(void)
 	// copy exists
 	boolStoringVolume = 1;
 	// NOTE(aalhendi): Keep the state store ahead of the next call on PSX.
-	CTR_PSX_MEMORY_BARRIER();
 
 	// exit critical section
 	Smart_ExitCriticalSection();
@@ -41,7 +39,6 @@ void Cutscene_VolumeRestore(void)
 	// copy does not exist
 	boolStoringVolume = 0;
 	// NOTE(aalhendi): Keep the state store ahead of the next call on PSX.
-	CTR_PSX_MEMORY_BARRIER();
 
 	// Set volume of FX
 	howl_VolumeSet(0, savedVolume);
@@ -71,7 +68,6 @@ void howl_PlayAudio_Update(void)
 				int fadeVolume = *(u8 *)&currentVolume;
 				criticalSectionCount = 1;
 				// NOTE(aalhendi): Keep the critical-section store before the call.
-				CTR_PSX_OBSERVE_MEMORY(criticalSectionCount);
 				howl_VolumeSet(0, fadeVolume);
 			}
 			criticalSectionCount = 0;
@@ -216,7 +212,7 @@ void howl_PauseAudio(void)
 		u32 *pendingFlags;
 		int oldCount;
 		// NOTE(aalhendi): Keep the initial channel-ID load in the same scratch.
-		register int channelID CTR_PSX_REGISTER("$3");
+		int channelID;
 		channelID = curr->channelID;
 		member = (struct Item *)curr;
 		updateFlags = &ChannelUpdateFlags[channelID];

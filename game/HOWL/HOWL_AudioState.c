@@ -35,7 +35,6 @@ void Audio_SetState(u32 state)
 	case AUDIO_LOADING:
 		// NOTE(aalhendi): Keep the seek flag store before the pause callback.
 		boolNeedXASeek = 0;
-		CTR_PSX_MEMORY_BARRIER();
 		CDSYS_XAPauseRequest();
 		Music_Restart();
 		howl_StopAudio(1, 0, 1);
@@ -59,7 +58,6 @@ void Audio_SetState(u32 state)
 		CDSYS_XAPlay(CDSYS_XA_TYPE_MUSIC, desiredXA_RaceIntroIndex);
 		desiredXA_RaceIntroIndex = (desiredXA_RaceIntroIndex + 1) % 4;
 		// NOTE(aalhendi): Keep the halfword store before the shared exit jump.
-		CTR_PSX_MEMORY_BARRIER();
 		break;
 	case AUDIO_TRAFFIC:
 		Music_Stop();
@@ -73,7 +71,6 @@ void Audio_SetState(u32 state)
 	case AUDIO_FINAL_LAP:
 		// NOTE(aalhendi): Keep the seek flag store before lowering the volume.
 		boolNeedXASeek = 0;
-		CTR_PSX_MEMORY_BARRIER();
 		Music_LowerVolume();
 		xaType = CDSYS_XA_TYPE_MUSIC;
 		xaIndex = 6;
@@ -89,12 +86,10 @@ void Audio_SetState(u32 state)
 		Voiceline_ToggleEnable(0);
 		boolNeedXASeek = 1;
 		// NOTE(aalhendi): Keep the flag store before the shared exit jump.
-		CTR_PSX_MEMORY_BARRIER();
 		break;
 	case AUDIO_RACE_END:
 		// NOTE(aalhendi): Keep the seek flag store before restarting the music.
 		boolNeedXASeek = 0;
-		CTR_PSX_MEMORY_BARRIER();
 		Music_Restart();
 		xaIndex = desiredXA_RaceEndIndex;
 		xaType = CDSYS_XA_TYPE_MUSIC;
@@ -473,7 +468,6 @@ void Audio_Update1(void)
 					desiredXA_RaceEndIndex = selectedXA;
 					// NOTE(aalhendi): Retail stores the line before branching to
 					// reset the rotating counter; keep that halfword observable.
-					CTR_PSX_OBSERVE_MEMORY(desiredXA_RaceEndIndex);
 					if (!voiceCountInRange)
 					{
 						nTropyVoiceCount = 0;

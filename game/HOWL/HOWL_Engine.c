@@ -701,7 +701,7 @@ void EngineSound_NearestAIs(void)
 	for (slotIndex = 0; slotIndex < 2; slotIndex++)
 	{
 		// NOTE(aalhendi): Pass the selected driver to GTE in a0.
-		register struct Driver *candidate CTR_PSX_REGISTER("$4") = closestDrivers[slotIndex];
+		struct Driver *candidate = closestDrivers[slotIndex];
 		if (candidate != NULL)
 		{
 			struct Driver *ai;

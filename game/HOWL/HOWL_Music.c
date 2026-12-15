@@ -25,7 +25,6 @@ void Music_SetIntro(void)
 	register int bankID CTR_PSX_REGISTER("$4") = 33;
 
 	musicLoadInProgress = 0;
-	CTR_PSX_MEMORY_BARRIER();
 
 	Bank_Load(bankID, &thisBank);
 
@@ -77,13 +76,11 @@ void Music_LoadBanks(void)
 
 	// NOTE(aalhendi): Publish the bank state before preparing the load call.
 	musicLoadInProgress = 0;
-	CTR_PSX_OBSERVE_MEMORY(musicLoadInProgress);
 
 	Bank_Load(bankID, &thisBank);
 
 	// loading state of song (one byte)
 	musicLoadStage = 3;
-	CTR_PSX_OBSERVE_MEMORY(musicLoadStage);
 	return;
 
 normalBanks:
@@ -100,7 +97,6 @@ normalBanks:
 
 	// loading state of song (one byte)
 	// NOTE(aalhendi): Both normal-bank paths join before this stage write.
-	CTR_PSX_OBSERVE_MEMORY(musicLoadStage);
 	musicLoadStage = 0;
 	return;
 }
@@ -262,7 +258,6 @@ u32 Music_AsyncParseBanks(void)
 			bankID = *character;
 			bank = &thisBank;
 			// NOTE(aalhendi): Consume the character address before forming the bank argument.
-			CTR_PSX_DEPEND_VALUE(bankID, character);
 			bankID = (u16)(bankID + 0x37);
 			Bank_Load(bankID, &thisBank);
 			goto CHARACTER_DONE;
@@ -279,7 +274,6 @@ u32 Music_AsyncParseBanks(void)
 				Bank_Load(bankID, bank);
 			CHARACTER_DONE:
 				bankCount++;
-				CTR_PSX_OBSERVE_MEMORY(bankCount);
 				goto PARSE_FINISH;
 			}
 			if (gGT->podiumRewardID == NOFUNC)
@@ -317,7 +311,6 @@ u32 Music_AsyncParseBanks(void)
 			Bank_Load((u16)(podiumModel - 88), bank);
 		PODIUM_DONE:
 			bankPodiumStage++;
-			CTR_PSX_OBSERVE_MEMORY(bankPodiumStage);
 			goto PARSE_FINISH;
 		}
 		nextStage = 3;
@@ -392,7 +385,6 @@ void Music_SetDefaults(void)
 	cseqHighestIndex = -1;
 	cseqTempo = 0;
 	// NOTE(aalhendi): Retail leaves the return delay slot empty after these stores.
-	CTR_PSX_MEMORY_BARRIER();
 }
 
 // param_1 - SongID (playing)
@@ -403,7 +395,7 @@ void Music_Adjust(u32 songID, s32 newTempo, struct SongSet *set, u32 songSetActi
 {
 	u32 selectedSong;
 	// NOTE(aalhendi): Keep the raw input live until the final masked-ID comparison.
-	register u32 rawSong CTR_PSX_REGISTER("$16") = songID;
+	u32 rawSong = songID;
 
 	// NOTE(aalhendi): The entry binding keeps the playing-state load before the stack frame.
 	if (cseqBoolPlay != 0)
@@ -493,7 +485,6 @@ void Music_Start(u32 songID)
 	// set highest song index
 	cseqHighestIndex = songID & 0xffff;
 	// NOTE(aalhendi): Keep the final store before retail's empty return delay slot.
-	CTR_PSX_MEMORY_BARRIER();
 }
 
 void Music_End(void)
@@ -503,7 +494,6 @@ void Music_End(void)
 	// no songs are playing
 	cseqHighestIndex = -1;
 	// NOTE(aalhendi): Keep the final store before retail's empty return delay slot.
-	CTR_PSX_MEMORY_BARRIER();
 }
 
 u32 Music_GetHighestSongPlayIndex(void)

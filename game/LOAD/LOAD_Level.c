@@ -695,12 +695,12 @@ char s_proto8[8] = "proto8";
 // LOAD_GetAdvPackIndex(). The current hub uses 3 - that index.
 void LOAD_TalkingMask(int packID, int maskID)
 {
-	register int maskOffset CTR_PSX_REGISTER("$17");
-	register int packOffset CTR_PSX_REGISTER("$16");
-	register int subfileIndex CTR_PSX_REGISTER("$6");
+	int maskOffset;
+	int packOffset;
+	int subfileIndex;
 	register int requestType CTR_PSX_REGISTER("$5");
 	register void *destination CTR_PSX_REGISTER("$7");
-	register struct BigHeader *bigfile CTR_PSX_REGISTER("$4");
+	struct BigHeader *bigfile;
 
 	modelMaskHints3D = 0;
 
@@ -715,7 +715,6 @@ void LOAD_TalkingMask(int packID, int maskID)
 
 	maskOffset = maskID;
 	CTR_PSX_SHIFT_LEFT_IN_PLACE(maskOffset, 2);
-	CTR_PSX_OBSERVE_VALUE(maskOffset);
 	requestType = LT_VRAM;
 	CTR_PSX_OBSERVE_VALUE(requestType);
 	packOffset = packID - 1;
@@ -727,11 +726,8 @@ void LOAD_TalkingMask(int packID, int maskID)
 	__asm__("addiu %0,%1,%2" : "=r"(subfileIndex) : "r"(packOffset), "I"(BI_UKAHEAD));
 #endif
 	CTR_PSX_ADD_U32(subfileIndex, maskOffset, subfileIndex);
-	CTR_PSX_OBSERVE_VALUE(subfileIndex);
 	destination = NULL;
-	CTR_PSX_OBSERVE_VALUE(destination);
 	bigfile = ptrBigfileCdPos_2;
-	CTR_PSX_OBSERVE_VALUE(bigfile);
 	load_inProgress = 1;
 
 	// NOTE(aalhendi): Retail queues legacy VRAM type 3 with no final callback.
@@ -757,7 +753,6 @@ void LOAD_LevelFile(int levelID)
 	gGT->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
 	// NOTE(aalhendi): Preserve the retail order of the HUD byte store and
 	// following level-ID loads.
-	CTR_PSX_MEMORY_BARRIER();
 
 	gGT->prevLEV = gGT->levelID;
 	gGT->levelID = levelID;

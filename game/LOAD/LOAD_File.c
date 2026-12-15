@@ -134,7 +134,6 @@ void *LOAD_ReadDirectory(char *filename)
 	// keep the store out of the epilogue jump's delay slot.
 	CTR_PSX_COPY_VALUE(result, bh);
 	ptrBigfileCdPos_2 = result;
-	CTR_PSX_MEMORY_BARRIER();
 	return result;
 }
 

@@ -18,7 +18,6 @@ void MainFrame_TogglePauseAudio(b32 bool_pause)
 			howl_PauseAudio();
 			boolSoundPaused = 1;
 			// NOTE(aalhendi): Keep the retail publication before the branch exit.
-			CTR_PSX_OBSERVE_MEMORY(boolSoundPaused);
 		}
 	}
 	else if (boolSoundPaused)
@@ -57,11 +56,9 @@ void MainFrame_InitVideoSTR(u32 boolPlayVideoStr, RECT *r, s16 posX, s16 posY)
 	boolPlayVideoSTR = boolPlayVideoStr;
 	// NOTE(aalhendi): Retail publishes STR state before destination fields
 	// and completes the final RECT halfword before returning.
-	CTR_PSX_OBSERVE_MEMORY(boolPlayVideoSTR);
 	videoSTR_dst_vramX = posX;
 	videoSTR_dst_vramY = posY;
 	videoSTR_src_vramRect.h = height;
-	CTR_PSX_OBSERVE_MEMORY(videoSTR_src_vramRect.h);
 }
 
 b32 MainFrame_HaveAllPads(s16 numPlyrNextGame)

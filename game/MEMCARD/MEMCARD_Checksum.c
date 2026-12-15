@@ -46,7 +46,6 @@ void MEMCARD_ChecksumSave(u8 *saveBytes, int len)
 
 	crc16_checkpoint_status = crc;
 	// NOTE(aalhendi): Commit the checkpoint before the two finishing CRC calls.
-	CTR_PSX_MEMORY_BARRIER();
 
 	// finishing check
 	crc = MEMCARD_CRC16(crc, 0);
