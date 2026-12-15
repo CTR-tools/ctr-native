@@ -3,6 +3,8 @@
 #include "../RenderLevel/RenderLevelLod.h"
 #include "../UI/UI_FinalLap.h"
 #include "../DotLights.h"
+#include "../RenderWeather/WeatherFrame.h"
+#include "../WindowFade.h"
 #include <platform/native_pgxp.h>
 #include <platform/native_gpu.h>
 
@@ -108,8 +110,8 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	NativePgxp_SetWorldPhase(1);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
-	RenderAllWeather(gGT);
-	RenderAllConfetti(gGT);
+	const struct WeatherFrame weather = WeatherFrame_Advance(gGT);
+	WeatherFrame_Draw(gGT, &weather);
 	if (((gGT->renderFlags & RENDER_FLAG_STARS) != 0) && (gGT->stars.numStars != 0))
 	{
 		RenderStars(&gGT->pushBuffer[0], &gGT->backBuffer->primMem, &gGT->stars, gGT->numPlyrCurrGame);
@@ -170,7 +172,8 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	RenderAllHeatParticles(gGT);
 
-	PushBuffer_FadeAllWindows();
+	const struct WindowFadeFrame fades = PushBuffer_AdvanceFades(gGT);
+	PushBuffer_DrawFades(gGT, &fades, 0);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
 	if (((gGT->renderFlags & RENDER_FLAG_DRAW_LEVEL) != 0) && (ptr_mesh_info != 0))
@@ -386,49 +389,6 @@ void MenuHighlight()
 	// sine curve of green, plus base color
 	ColorCode_SetPacked(&sdata->menuRowHighlight_Normal, ((trig + 0x40) * 0x100) | 0x80);
 	ColorCode_SetPacked(&sdata->menuRowHighlight_Green, ((trig + 0xA0) * 0x100) | 0x400040);
-}
-
-void RenderAllWeather(struct GameTracker *gGT)
-{
-	int numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	// only if rain is enabled
-	if ((gGT->renderFlags & RENDER_FLAG_RAIN) == 0)
-	{
-		return;
-	}
-
-	// only for single player,
-	// probably Naughty Dog's last-minute hack
-	if (numPlyrCurrGame > 1)
-	{
-		return;
-	}
-
-	RenderWeather(&gGT->pushBuffer[0], &gGT->backBuffer->primMem, &gGT->rainBuffer[0], numPlyrCurrGame, gGT->gameMode1 & PAUSE_ALL);
-}
-
-void RenderAllConfetti(struct GameTracker *gGT)
-{
-	int i;
-	int numWinners = gGT->numWinners;
-
-	// only if confetti is enabled
-	if ((gGT->renderFlags & RENDER_FLAG_CONFETTI) == 0)
-	{
-		return;
-	}
-
-	// only if someone needs confetti
-	if (numWinners == 0)
-	{
-		return;
-	}
-
-	for (i = 0; i < numWinners; i++)
-	{
-		DrawConfetti(&gGT->pushBuffer[gGT->winnerIndex[i]], &gGT->backBuffer->primMem, &gGT->confetti, gGT->frameTimer_Confetti, gGT->gameMode1 & PAUSE_ALL);
-	}
 }
 
 void RenderAllHUD(struct GameTracker *gGT)

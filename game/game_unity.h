@@ -31,6 +31,7 @@
 #include "Torch.c"
 #include "RenderWeather/RedBeaker_RenderRain.c"
 #include "RenderWeather/RenderWeather.c"
+#include "RenderWeather/WeatherFrame.c"
 
 #include "CAM.c"
 

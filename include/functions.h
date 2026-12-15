@@ -431,8 +431,6 @@ void MainFrame_FinishScene(struct GameTracker *game, struct Level *level);
 void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
 void RainLogic(struct GameTracker *gGT);
 void MenuHighlight(void);
-void RenderAllWeather(struct GameTracker *gGT);
-void RenderAllConfetti(struct GameTracker *gGT);
 void RenderAllHUD(struct GameTracker *gGT);
 void RenderAllBeakerRain(struct GameTracker *gGT);
 void RenderAllBoxSceneSplitLines(struct GameTracker *gGT);
@@ -447,8 +445,6 @@ void RenderAllShadows(struct GameTracker *gGT);
 void RenderAllHeatParticles(struct GameTracker *gGT);
 void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struct mesh_info *ptr_mesh_info);
 void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *stars, u8 numPlyr);
-void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBuffer *rainBuffer, u8 numPlyr, int gameMode1);
-void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTrackerConfetti *confetti, int frameTimer, int gameMode1);
 void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct JitPool *rain, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueLevInstances(struct CameraDC *cDC, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
@@ -681,8 +677,6 @@ s32 PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, stru
 void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewport, s16 offsetX, s16 offsetY, u8 r0, u8 g0, u8 b0, s32 dtd, s32 isbg);
 void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *backBuffer, s16 *copyDrawEnvNULL, int isbg);
 
-void PushBuffer_FadeOneWindow(struct PushBuffer *pb);
-void PushBuffer_FadeAllWindows(void);
 
 void QueueLoadTrack_MenuProc(struct RectMenu *menu);
 struct RectMenu *QueueLoadTrack_GetMenuPtr(void);

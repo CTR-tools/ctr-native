@@ -118,8 +118,58 @@ static void CheckBackground(int x, int y, int width, int height, int offsetX, in
 	CTR_TEST_CHECK_EQ((int)(packet->code[8] >> 16), height, "clear height matches the viewport");
 }
 
+static void CheckFades(void)
+{
+	static struct GameTracker game;
+	static struct DB db;
+	struct WindowFadePacket packets[3] = {0};
+	u32 ot[3] = {0};
+	game.backBuffer = &db;
+	game.numPlyrCurrGame = 2;
+	struct PushBuffer *first = &game.pushBuffer[0];
+	struct PushBuffer *second = &game.pushBuffer[1];
+	struct PushBuffer *ui = &game.pushBuffer_UI;
+	first->ptrOT = ot;
+	second->ptrOT = ot + 1;
+	ui->ptrOT = ot + 2;
+	first->fadeFromBlack_desiredResult = FP_ONE;
+	first->fade_step = FP_ONE / 2;
+	second->fadeFromBlack_currentValue = 2 * FP_ONE - 1;
+	second->fadeFromBlack_desiredResult = FP_ONE;
+	second->fade_step = -2 * FP_ONE;
+	ui->fadeFromBlack_currentValue = FP_ONE;
+	ui->fade_step = -256;
+	db.primMem.cursor = packets;
+	const struct WindowFadeFrame frame = PushBuffer_AdvanceFades(&game);
+	CTR_TEST_CHECK(db.primMem.cursor == packets, "updating fades emits no packets");
+	CTR_TEST_CHECK_EQ(second->fadeFromBlack_currentValue, FP_ONE, "white fade clamps at neutral");
+	for (int i = 0; i < 2; i++)
+	{
+		db.primMem.cursor = packets;
+		memset(ot, 0, sizeof(ot));
+		PushBuffer_DrawFades(&game, &frame, 0);
+		CTR_TEST_CHECK(db.primMem.cursor == packets + 2 && ot[0] && ot[1] && !ot[2], "neutral UI emits no packet");
+		CTR_TEST_CHECK_EQ(packets[0].f4.r0, 255, "black starts opaque");
+		CTR_TEST_CHECK_EQ(packets[1].tpage, 0xe1000e20u, "white uses additive blending");
+	}
+	db.primMem.cursor = packets;
+	PushBuffer_DrawFades(&game, &frame, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(packets[0].f4.r0, 191, "black fades at half phase");
+	CTR_TEST_CHECK_EQ(packets[2].f4.r0, 7, "UI interpolates from neutral");
+	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE / 2, "drawing never advances the fade");
+	game.gameMode1 = PAUSE_ALL;
+	db.primMem.cursor = packets;
+	PushBuffer_DrawFades(&game, &frame, FP_ONE);
+	CTR_TEST_CHECK_EQ(packets[0].f4.r0, 255, "pause suppresses interpolation");
+	first->fade_step = 0;
+	PushBuffer_AdvanceFades(&game);
+	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE, "zero step still clamps upward during pause");
+}
+
 int main(void)
 {
+	CTR_TEST_SECTION("window fades");
+	CheckFades();
 	CTR_TEST_SECTION("multiplayer Wumpa and kart offscreen backgrounds");
 	CheckBackground(0x3e0, 0x180, 32, 24, 0x3e0 + 16 - 256, 0x180 + 12 - 108);
 	CheckBackground(0x320, 0x100, 32, 24, 0x320 + 16 - 256, 0x100 + 12 - 108);
