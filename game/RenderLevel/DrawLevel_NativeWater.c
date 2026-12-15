@@ -61,6 +61,164 @@ static void DrawLevelOvr1P_BuildGridSubdivisionFrame4x4(struct DrawLevelOvr1PScr
 static int Ovr226_800a25d0_WaterListFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
                                              u32 *inheritedOtEntry);
+static int Ovr226_800a30f0_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                 u32 allowedMask, u32 *inheritedOtEntry);
+
+static int DrawLevelOvr1P_WaterFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
+                                        u32 *inheritedOtEntry, int isRendered)
+{
+	return isRendered ? Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry)
+	                  : Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry);
+}
+
+static int DrawLevelOvr1P_DispatchWaterWrapperSlot(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                   const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth, int slot,
+                                                   u32 *inheritedOtEntry, int isRendered)
+{
+	switch (slot)
+	{
+	case 0:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                    inheritedOtEntry, isRendered);
+	case 1:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, depth,
+		                                    DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry, isRendered);
+	case 2:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth,
+		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                    inheritedOtEntry, isRendered);
+	case 3:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, depth,
+		                                    DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry, isRendered);
+	case 4:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth,
+		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                    inheritedOtEntry, isRendered);
+	case 7:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                    inheritedOtEntry, isRendered);
+	case 9:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth,
+		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                    inheritedOtEntry, isRendered);
+	case 11:
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth,
+		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                    inheritedOtEntry, isRendered);
+	default:
+		break;
+	}
+
+	for (int face = 0; face < 4; face++)
+	{
+		DrawLevelOvr1P_SetGridFaceSlot(projected, face);
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[face], face, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+	}
+
+	return 1;
+}
 
 static const int *Ovr226_800a22a4_GetWaterListLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
 {
@@ -149,169 +307,7 @@ static int Ovr226_800a22a4_DispatchWaterListHelperWrappers(struct PushBuffer *pb
 		break;
 	}
 
-	// NOTE(aalhendi): Retail 0x800a22a4..0x800a24a4 wrappers are selected by
-	// copied setup0 scratch addresses and pass their own t2 direct-mask
-	// constants into shared face helper 0x800a25d0.
-	switch (slot)
-	{
-	case 0:
-		// 0x800a2344
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[0], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[1], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	case 1:
-		// 0x800a2384
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                       inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	case 2:
-		// 0x800a2404
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                       inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	case 3:
-		// 0x800a23a4
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                       inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	case 4:
-		// 0x800a242c
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                       inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	case 7:
-		// 0x800a23c4
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[2], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[3], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	case 9:
-		// 0x800a2454
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                       inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	case 11:
-		// 0x800a247c
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth,
-		                                       DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                       inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth,
-		                                         DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
-	default:
-		break;
-	}
-
-	// 0x800a24a4
-	DrawLevelOvr1P_SetGridFaceSlot(projected, 0);
-	if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], 0, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-	                                       inheritedOtEntry))
-	{
-		return 0;
-	}
-	DrawLevelOvr1P_SetGridFaceSlot(projected, 1);
-	if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], 1, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-	                                       inheritedOtEntry))
-	{
-		return 0;
-	}
-	DrawLevelOvr1P_SetGridFaceSlot(projected, 2);
-	if (!Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], 2, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-	                                       inheritedOtEntry))
-	{
-		return 0;
-	}
-	DrawLevelOvr1P_SetGridFaceSlot(projected, 3);
-	return Ovr226_800a25d0_WaterListFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], 3, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-	                                         inheritedOtEntry);
+	return DrawLevelOvr1P_DispatchWaterWrapperSlot(pb, primMem, block, projected, faceIndex, depth, slot, inheritedOtEntry, 0);
 }
 
 static int Ovr226_800a27dc_EmitWaterListGT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -548,10 +544,6 @@ static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, stru
 	return 1;
 }
 
-static int Ovr226_800a30f0_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                 const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
-                                                 u32 allowedMask, u32 *inheritedOtEntry);
-
 static const int *Ovr226_800a2da0_GetWaterRenderedLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
 {
 	DrawLevelOvrRetailLabel baseLabel;
@@ -595,16 +587,10 @@ static int Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(struct PushBuffer
                                                                DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
 {
 	const int *leafIndices = Ovr226_800a2da0_GetWaterRenderedLeafWrapperIndices(handlerLabel);
+	int slot;
 
 	(void)handlerSlot;
 
-	// NOTE(aalhendi): Retail 0x800a2da0..0x800a2fe4 wrapper labels either
-	// select four projected scratch records and tail-call 0x800a30f0, or call
-	// those leaf labels in a fixed sequence before branching to the final leaf.
-	// Native uses the C call stack for the retail t9/ra scratch return stack, but
-	// preserves the label order, frame+0xb4 writes, and t2 direct-mask constants.
-	// 228/229 water-rendered RDATA uses shifted copies of this wrapper table;
-	// those labels alias to the same owned helper sequences after target checks.
 	if (leafIndices != NULL)
 	{
 		return Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, leafIndices, faceIndex, depth, allowedMask, inheritedOtEntry);
@@ -615,194 +601,53 @@ static int Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(struct PushBuffer
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT0:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT0_ALIAS_A:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT0_ALIAS_B:
-		if (!Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[0], faceIndex, depth,
-		                                           DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[1], faceIndex, depth,
-		                                           DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE0, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
+		slot = 0;
+		break;
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT1:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT1_ALIAS_A:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT1_ALIAS_B:
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE1, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA2, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA3, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3_ALIAS_A:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3_ALIAS_B:
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA0, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE2, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA1, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7_ALIAS_A:
-	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7_ALIAS_B:
-		if (!Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[2], faceIndex, depth,
-		                                           DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a30f0_WaterRenderedFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[3], faceIndex, depth,
-		                                           DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE3, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
+		slot = 1;
+		break;
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT2:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT2_ALIAS_A:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT2_ALIAS_B:
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA3, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE2, -1, DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE0, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE1, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
+		slot = 2;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3_ALIAS_B:
+		slot = 3;
+		break;
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT4:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT4_ALIAS_A:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT4_ALIAS_B:
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA1, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE1, -1, DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE0, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE2, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
+		slot = 4;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7_ALIAS_B:
+		slot = 7;
+		break;
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT9:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT9_ALIAS_A:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT9_ALIAS_B:
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA2, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE2, -1,
-		                                                         DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE1, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE3, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
+		slot = 9;
+		break;
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT11:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT11_ALIAS_A:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT11_ALIAS_B:
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA0, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE1, -1,
-		                                                         DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                         DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE2, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                         inheritedOtEntry))
-		{
-			return 0;
-		}
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, faceIndex, depth,
-		                                                           DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE3, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                                           inheritedOtEntry);
+		slot = 11;
+		break;
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5_ALIAS_A:
 	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5_ALIAS_B:
-		DrawLevelOvr1P_SetGridFaceSlot(projected, 0);
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, 0, depth, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE0,
-		                                                         -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		DrawLevelOvr1P_SetGridFaceSlot(projected, 1);
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, 1, depth, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE1,
-		                                                         -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		DrawLevelOvr1P_SetGridFaceSlot(projected, 2);
-		if (!Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, 2, depth, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE2,
-		                                                         -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
-		{
-			return 0;
-		}
-		DrawLevelOvr1P_SetGridFaceSlot(projected, 3);
-		return Ovr226_800a2da0_DispatchWaterRenderedHelperWrappers(
-		    pb, primMem, block, projected, 3, depth, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE3, -1, DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry);
+		slot = 5;
+		break;
 	default:
 		return 1;
 	}
+
+	return DrawLevelOvr1P_DispatchWaterWrapperSlot(pb, primMem, block, projected, faceIndex, depth, slot, inheritedOtEntry, 1);
 }
 
 static u32 *Ovr226_800a31f0_ResolveWaterRenderedInheritedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
