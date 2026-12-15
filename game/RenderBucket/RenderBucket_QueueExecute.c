@@ -3,6 +3,7 @@
 #include <platform/graphics/native_draw_distance.h>
 #include <render_bucket_scratch.h>
 #include "RenderBucket_PgxpTranslation.h"
+#include <widescreen.h>
 
 
 struct RenderBucketEntry
@@ -1452,6 +1453,24 @@ static int RenderBucket_NeedsCustomMatrix(u32 instFlags, const struct ModelHeade
 	return ((instFlags & CUSTOM_MATRIX) != 0) || ((mh->flags & RB_MODEL_ALWAYS_POINT_NORTH) != 0);
 }
 
+static u32 RenderBucket_WidescreenScaleLowHalf(u32 word)
+{
+	return (word & 0xffff0000u) | (u16)Widescreen_ScaleWidth((s16)(word & 0xffff));
+}
+
+static u32 RenderBucket_WidescreenScaleHighHalf(u32 word)
+{
+	return (word & 0xffffu) | ((u32)(u16)Widescreen_ScaleWidth((s16)(word >> 16)) << 16);
+}
+
+// The custom basis replaces the PushBuffer view matrix, so it needs the same
+// horizontal compression that matrix applies to every other model.
+static void RenderBucket_WidescreenCompressCustomX(u32 *m0, u32 *m1)
+{
+	*m0 = RenderBucket_WidescreenScaleHighHalf(RenderBucket_WidescreenScaleLowHalf(*m0));
+	*m1 = RenderBucket_WidescreenScaleLowHalf(*m1);
+}
+
 static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 instFlags, const struct RenderBucketMatrixState *matrixState,
                                            MATRIX *projectionMvp)
 {
@@ -1494,6 +1513,11 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 	RenderBucket_GteScaleMatrixColumns(&m0, &m1, &m2, &m3, &m4);
 	RenderBucket_GteLoadRotMatrixWords(0x1000, 0, 0xfffff600, 0, 0x1000);
 	RenderBucket_GteScaleMatrixColumns(&m0, &m1, &m2, &m3, &m4);
+	if (Widescreen_GetFactor() != 1000)
+	{
+		RenderBucket_WidescreenCompressCustomX(&m0, &m1);
+		RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
+	}
 	RenderBucket_StoreMatrixWords(&idpp->mvp, m0, m1, m2, m3, m4);
 	*projectionMvp = idpp->mvp;
 }
