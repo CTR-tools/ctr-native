@@ -45,3 +45,15 @@ static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clo
 {
 	return remaining == 2 && clock->step && now < clock->next && clock->next - now > budget;
 }
+
+// After the flip, skip its presentation only if the following tick is due.
+// Leave both deadlines pending for the next pair of simulation callbacks.
+static inline bool NativeFrameClock_TickDue(struct NativeFrameClock clock, uint64_t now)
+{
+	if (!clock.step || now < clock.next)
+	{
+		return false;
+	}
+	NativeFrameClock_Advance(&clock);
+	return now >= clock.next;
+}

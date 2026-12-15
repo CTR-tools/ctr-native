@@ -114,7 +114,7 @@ static void NativeScene_Draw(const struct NativeSceneView *view)
 	}
 }
 
-void Platform_EndScene(void)
+static void NativeScene_Finish(bool present)
 {
 	if (!s_platformBeginScene)
 	{
@@ -122,9 +122,21 @@ void Platform_EndScene(void)
 	}
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
+	present = present || s_pinnedVramDisplayFrames > 0;
 	const struct NativeSceneView view = NativeScene_Complete();
-	NativeScene_Draw(&view);
+	if (present)
+	{
+		NativeScene_Draw(&view);
+	}
 	NativeRenderer_EndGpuFrame();
-	NativeRenderer_SwapWindow();
+	if (present)
+	{
+		NativeRenderer_SwapWindow();
+	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
+}
+
+void Platform_EndScene(void)
+{
+	NativeScene_Finish(true);
 }

@@ -417,10 +417,14 @@ void Platform_BeginFrame(void)
 	}
 }
 
+static bool s_skipPresentation;
+static void NativeScene_Finish(bool present);
+
 void Platform_EndFrame(void)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_END_FRAME);
-	Platform_EndScene();
+	NativeScene_Finish(!s_skipPresentation);
+	s_skipPresentation = false;
 	Platform_CalcFPS();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_FRAME);
 }
@@ -549,12 +553,12 @@ int NikoGetEnterKey(void)
 
 static struct NativeFrameClock s_vblankClock;
 static u64 s_sampleBudget;
-static unsigned s_samplePresented, s_sampleDropped;
+static unsigned s_samplePresented, s_sampleDropped, s_skippedFlips;
 static u64 s_peakSampleSwap;
 
 static void Native_ReportPresentation(void)
 {
-	printf("[Presentation] intermediate=%u dropped=%u peakSwapMs=%.3f\n", s_samplePresented, s_sampleDropped,
+	printf("[Presentation] intermediate=%u dropped=%u skippedFlips=%u peakSwapMs=%.3f\n", s_samplePresented, s_sampleDropped, s_skippedFlips,
 	       1000.0 * s_peakSampleSwap / SDL_GetPerformanceFrequency());
 }
 global_variable int s_nativeVBlankCount = 0;
@@ -574,6 +578,7 @@ void Platform_RebaseVBlanks(void)
 {
 	s_vblankClock = (struct NativeFrameClock){0};
 	s_sampleBudget = 0;
+	s_skipPresentation = false;
 }
 
 internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
@@ -652,7 +657,7 @@ internal void Native_EmitVBlank(void)
 	s_nativeVBlankCount++;
 }
 
-internal int Native_CatchUpDueVBlanks(void)
+internal int Native_CatchUpDueVBlanks(bool pacedFlip)
 {
 	int emittedVBlanks = 0;
 
@@ -681,6 +686,13 @@ internal int Native_CatchUpDueVBlanks(void)
 				return 0;
 			}
 		}
+	}
+
+	// A paced flip already waits for one absolute deadline per call. Leave
+	// any backlog on the clock so simulation runs between pairs of VBlanks.
+	if (pacedFlip)
+	{
+		return 0;
 	}
 
 	while (SDL_GetPerformanceCounter() >= s_vblankClock.next)
@@ -796,7 +808,9 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	}
 #endif
 
-	emittedVBlanks += Native_CatchUpDueVBlanks();
+	const bool pacedFlip = draw && remaining > 0 && remaining <= 2 && !s_unpacedVBlanks &&
+	                       !NativeReplayScheduler_IsCapturing() && !NativeReplayScheduler_IsPlayback();
+	emittedVBlanks += Native_CatchUpDueVBlanks(pacedFlip);
 	if (draw && !emittedVBlanks)
 	{
 		Native_TryPresent(game, remaining, draw);
@@ -812,6 +826,11 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	NativeReplayScheduler_RecordVSyncPacket(emittedVBlanks);
 #endif
 
+	if (pacedFlip && remaining == 1 && NativeFrameClock_TickDue(s_vblankClock, SDL_GetPerformanceCounter()))
+	{
+		s_skipPresentation = true;
+		s_skippedFlips++;
+	}
 	return s_nativeVBlankCount;
 }
 
@@ -858,7 +877,7 @@ void Platform_WaitUntilVBlank(int targetVBlank)
 	}
 #endif
 
-	emittedVBlanks += Native_CatchUpDueVBlanks();
+	emittedVBlanks += Native_CatchUpDueVBlanks(false);
 
 	while (s_nativeVBlankCount < targetVBlank)
 	{

@@ -7,7 +7,7 @@ DRAWENV activeDrawEnv;
 
 static bool direct;
 static bool available;
-static int captures, stores, draws, ends, gpuEnds, swaps;
+static int captures, stores, draws, ends, gpuEnds, swaps, skipped;
 static struct NativeSceneView last;
 
 void NativeRenderer_UpdateSwapIntervalState(int interval) { (void)interval; }
@@ -52,7 +52,7 @@ void NativeRenderer_EndGpuFrame(void) { gpuEnds++; }
 void NativeRenderer_SwapWindow(void)
 {
 	swaps++;
-	CTR_TEST_CHECK_EQ(swaps, gpuEnds, "the GPU timer closes before the swap");
+	CTR_TEST_CHECK_EQ(swaps + skipped, gpuEnds, "the GPU timer closes before the swap");
 }
 
 static void Begin(void)
@@ -127,5 +127,15 @@ int main(void)
 	const int before = ends;
 	Platform_EndScene();
 	CTR_TEST_CHECK(ends == before && gpuEnds == 3 && swaps == 3, "a second close cannot repeat capture or swap");
+	const int priorStores = stores, priorDraws = draws;
+	Begin();
+	NativeScene_Finish(false);
+	skipped++;
+	CTR_TEST_CHECK(stores == priorStores + 1 && gpuEnds == 4, "catch-up still completes feedback and GPU bookkeeping");
+	CTR_TEST_CHECK(draws == priorDraws && swaps == 3, "overdue scene skips the display pass and swap");
+	Platform_PinVRAMDisplayFrames(1);
+	Begin();
+	NativeScene_Finish(false);
+	CTR_TEST_CHECK(swaps == 4, "pinned VRAM frames always reach the screen");
 	return CtrTest_Summary();
 }

@@ -70,6 +70,33 @@ static void TestPacedRace(void)
 	CTR_TEST_CHECK(now == origin + 2ULL * TICKS * 10000000 * 897619 / 53693175, "all logical deadlines remain exact");
 }
 
+static void TestSlowDisplay(void)
+{
+	enum { TICKS = 300, DISPLAY_MS = 67 };
+	struct NativeFrameClock clock = NativeFrameClock_Start(0, 1000, 53693175, 897619);
+	NativeFrameClock_Advance(&clock);
+	uint64_t now = 0;
+	int shown = 0;
+	for (int tick = 0; tick < TICKS; tick++)
+	{
+		for (int blank = 0; blank < 2; blank++)
+		{
+			if (now < clock.next)
+			{
+				now = clock.next;
+			}
+			NativeFrameClock_Advance(&clock);
+		}
+		if (!NativeFrameClock_TickDue(clock, now))
+		{
+			shown++;
+			now += DISPLAY_MS;
+		}
+	}
+	CTR_TEST_CHECK(shown >= 149 && shown <= 151, "a 15 Hz display presents about half of the ticks");
+	CTR_TEST_CHECK(now >= 10000 && now < 10150, "300 ticks still take about ten seconds");
+}
+
 int main(void)
 {
 	TestPlayableMode();
@@ -80,6 +107,16 @@ int main(void)
 	TestRate(120, 1);
 	TestRate(144, 1);
 	TestPacedRace();
+	TestSlowDisplay();
+	struct NativeFrameClock late = NativeFrameClock_Start(0, 1000, 60, 1);
+	NativeFrameClock_Advance(&late);
+	CTR_TEST_CHECK(!NativeFrameClock_TickDue(late, 32), "one late VBlank still permits presentation");
+	CTR_TEST_CHECK(NativeFrameClock_TickDue(late, 33), "a full overdue tick skips presentation");
+	CTR_TEST_CHECK(late.next == 16, "checking backlog consumes no callbacks");
+	NativeFrameClock_Advance(&late);
+	NativeFrameClock_Advance(&late);
+	CTR_TEST_CHECK(!NativeFrameClock_TickDue(late, 65) && NativeFrameClock_TickDue(late, 66),
+	               "catch-up retains the fractional carry");
 	CTR_TEST_CHECK(!NativeFrameClock_Start(0, 1, 0, 1).step, "zero rate rejected");
 	CTR_TEST_CHECK(!NativeFrameClock_Start(0, UINT64_MAX, 60, 2).step, "overflow rejected");
 	return CtrTest_Summary();
