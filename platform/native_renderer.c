@@ -370,9 +370,14 @@ internal void NativeRenderer_ResolveGpuMeasurements(b32 waitForResults)
 }
 #endif
 
+static int s_appliedSwapInterval = -1;
+
 void NativeRenderer_UpdateSwapIntervalState(int swapInterval)
 {
-	SDL_GL_SetSwapInterval(swapInterval);
+	if (swapInterval != s_appliedSwapInterval && SDL_GL_SetSwapInterval(swapInterval))
+	{
+		s_appliedSwapInterval = swapInterval;
+	}
 }
 
 static void NativeRenderer_PrepareScene(void)
@@ -790,6 +795,7 @@ internal void NativeRenderer_ClearPresentationBars(void)
 
 void NativeRenderer_ResetDevice(void)
 {
+	s_appliedSwapInterval = -1;
 	NativeRenderer_UpdatePresentationViewport();
 	NativeRenderer_UpdateSwapIntervalState(g_config.vsync ? 1 : 0);
 }
