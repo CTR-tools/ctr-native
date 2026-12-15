@@ -417,27 +417,7 @@ u32 CTR_Main(void)
 				gGT->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
 			}
 
-			// reset vsync calls between drawsync
-			gGT->vSync_between_drawSync = 0;
-
-			Platform_BeginFrame();
-
-#if defined(CTR_INTERNAL)
-			NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
-#endif
-			MM_TrackPreviewCapture_Draw();
-			MainFrame_RenderFrame(gGT, gGS);
-#if defined(CTR_INTERNAL)
-			NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
-#endif
-			Platform_EndFrame();
-
-
-			// if mask is talking in Adventure Hub
-			if (sdata->boolDraw3D_AdvMask != 0)
-			{
-				AH_MaskHint_Update();
-			}
+			MainFrame_EndTick(gGT, gGS);
 #if defined(CTR_INTERNAL)
 			{
 				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(gGT);

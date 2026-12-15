@@ -133,13 +133,6 @@ extern int g_windowWidth;
 #define HOST_ALT_RIGHT (1 << 1)
 global_variable int s_hostAltKeyState = 0;
 global_variable int s_platformInitialized = 0;
-global_variable int s_platformBeginScene = 0;
-global_variable int s_pinnedVramDisplayFrames = 0;
-global_variable int s_pinnedVramDisplayCustomRect = 0;
-global_variable int s_pinnedVramDisplayX = 0;
-global_variable int s_pinnedVramDisplayY = 0;
-global_variable int s_pinnedVramDisplayW = 0;
-global_variable int s_pinnedVramDisplayH = 0;
 #define NATIVE_FPS_REPORT_FRAME_WINDOW 2000
 global_variable int s_fpsFrameCount = 0;
 global_variable u64 s_fpsLastCounter = 0;
@@ -421,95 +414,6 @@ void Platform_BeginFrame(void)
 	}
 }
 
-int Platform_BeginScene(void)
-{
-	if (s_platformBeginScene)
-	{
-		return 0;
-	}
-
-	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_BEGIN_SCENE);
-	// Retail VSync/draw-sync still paces gameplay; this option synchronizes
-	// presentation to the host display independently.
-	NativeRenderer_UpdateSwapIntervalState(g_config.vsync ? 1 : 0);
-
-	NativeRenderer_BeginScene();
-
-	if (activeDrawEnv.isbg)
-	{
-		const RECT16 clipenv = activeDrawEnv.clip;
-		const u8 r = activeDrawEnv.r0;
-		const u8 g = activeDrawEnv.g0;
-		const u8 b = activeDrawEnv.b0;
-
-		NativeRenderer_Clear(clipenv.x, clipenv.y, clipenv.w, clipenv.h, r, g, b);
-	}
-
-	s_platformBeginScene = 1;
-
-	Platform_LogFlush();
-
-	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_BEGIN_SCENE);
-	return 1;
-}
-
-void Platform_EndScene(void)
-{
-	if (!s_platformBeginScene)
-	{
-		return;
-	}
-
-	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
-	s_platformBeginScene = 0;
-
-	NativeRenderer_EndScene();
-	NativeRenderer_CaptureFrameIfRequested();
-
-	if (s_pinnedVramDisplayFrames > 0)
-	{
-		if (s_pinnedVramDisplayCustomRect)
-		{
-			NativeRenderer_PresentVRAMRect4x3(s_pinnedVramDisplayX, s_pinnedVramDisplayY, s_pinnedVramDisplayW, s_pinnedVramDisplayH);
-		}
-		else
-		{
-			NativeRenderer_PresentVRAMDisplay();
-		}
-		NativeRenderer_EndGpuFrame();
-		NativeRenderer_SwapWindow();
-		s_pinnedVramDisplayFrames--;
-		if (s_pinnedVramDisplayFrames <= 0)
-		{
-			s_pinnedVramDisplayCustomRect = 0;
-		}
-		NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
-		return;
-	}
-
-	// NOTE(aalhendi): Keep the displayed VRAM region current for screen-copy
-	// effects without forcing a CPU readback.
-	NativeRenderer_StoreFrameBuffer(activeDispEnv.disp.x, activeDispEnv.disp.y, activeDispEnv.disp.w, activeDispEnv.disp.h);
-	if (NativeRenderer_UsesDirectPresent())
-	{
-		// Render-scale modes other than Original: the PSX-sized VRAM copy above
-		// keeps every feedback effect fed, but the presented image comes
-		// straight from the scaled main target instead of the 15-bit VRAM
-		// roundtrip. The pinned VRAM-display paths earlier in this function
-		// deliberately keep presenting VRAM: their content exists only there.
-		NativeRenderer_PresentMainRenderTarget();
-	}
-	else
-	{
-		NativeRenderer_PresentVRAMRect(activeDispEnv.disp.x, activeDispEnv.disp.y, activeDispEnv.disp.w, activeDispEnv.disp.h);
-	}
-	NativeRenderer_EndGpuFrame();
-	NativeRenderer_SwapWindow();
-	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
-}
-
-// NOTE(aalhendi): Frame timing is handled by VSync() in the platform layer,
-// matching PS1 hardware behavior. Platform_EndFrame only does buffer swap + FPS.
 void Platform_EndFrame(void)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_END_FRAME);
@@ -523,30 +427,6 @@ void Platform_PresentVRAMDisplay(void)
 	Platform_PinVRAMDisplayFrames(1);
 	Platform_BeginScene();
 	Platform_EndFrame();
-}
-
-void Platform_PinVRAMDisplayFrames(int frameCount)
-{
-	if (frameCount > s_pinnedVramDisplayFrames)
-	{
-		s_pinnedVramDisplayFrames = frameCount;
-		s_pinnedVramDisplayCustomRect = 0;
-	}
-}
-
-void Platform_PinVRAMDisplayRect4x3(int x, int y, int w, int h, int frameCount)
-{
-	if ((frameCount <= 0) || (w <= 0) || (h <= 0))
-	{
-		return;
-	}
-
-	s_pinnedVramDisplayX = x;
-	s_pinnedVramDisplayY = y;
-	s_pinnedVramDisplayW = w;
-	s_pinnedVramDisplayH = h;
-	s_pinnedVramDisplayFrames = frameCount;
-	s_pinnedVramDisplayCustomRect = 1;
 }
 
 void Platform_PollHostEvents(void)

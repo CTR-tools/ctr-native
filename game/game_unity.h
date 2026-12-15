@@ -129,6 +129,7 @@
 #include "MAIN/MainFrame.c"
 #include "MAIN/MainFrame_Tow.c"
 #include "MAIN/MainFrame_RenderFrame.c"
+#include "MAIN/MainFrame_EndTick.c"
 
 #include "MAIN/MainFreeze.c"
 

@@ -17,13 +17,14 @@ void NativeRenderer_FinishGpuMeasurements(void);
 void NativeRenderer_UpdateSwapIntervalState(int swapInterval);
 void NativeRenderer_SwapWindow(void);
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h);
-void NativeRenderer_PresentVRAMDisplay(void);
 void NativeRenderer_PresentVRAMRect(int x, int y, int w, int h);
 void NativeRenderer_PresentVRAMRect4x3(int x, int y, int w, int h);
 // Present the main render target directly to the window viewport, skipping the
 // VRAM roundtrip. Used by every render-scale mode except Original; the packed
 // PSX-sized VRAM copy is still produced for feedback effects.
-void NativeRenderer_PresentMainRenderTarget(void);
+// Returns false if the target or viewport is unavailable. The scene retains
+// the corresponding VRAM rectangle for that fallback.
+bool NativeRenderer_TryPresentMainRenderTarget(void);
 // True when the player's render-scale mode presents through the direct blit
 // (any mode except Original). Platform_EndScene picks its present path off it.
 int NativeRenderer_UsesDirectPresent(void);

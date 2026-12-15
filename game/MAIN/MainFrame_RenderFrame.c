@@ -34,86 +34,8 @@ static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 	}
 }
 
-// Developer hacks that cut an event short: L3 ends it as it stands, R3 wins it.
-// They run outside the lap stats so battle and lapless arenas get them too, and
-// pressing one during the intro or countdown skips what is left of it.
-static void MainFrame_UpdateRaceEndHacks(struct GameTracker *gGT, const struct GamepadSystem *gGamepads)
+bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepads, struct Level *lev)
 {
-	// Menus, the adventure hub and cutscenes are not events to end, a pause menu
-	// belongs to the event it interrupted, and an attract demo has to run its
-	// own length.
-	if ((gGT->gameMode1 & (MAIN_MENU | ADVENTURE_ARENA | GAME_CUTSCENE | PAUSE_ALL | END_OF_RACE)) != 0 || gGT->boolDemoMode != 0)
-	{
-		return;
-	}
-
-	const bool isBattle = (gGT->gameMode1 & BATTLE_MODE) != 0;
-	const bool isCrystalChallenge = (gGT->gameMode1 & CRYSTAL_CHALLENGE) != 0;
-
-	if (g_config.endRaceWithL3 && (gGamepads->anyoneTapped & BTN_L3) != 0)
-	{
-		MainGameStart_FinishIntro(gGT);
-
-		if (isCrystalChallenge)
-		{
-			UI_Crystal_FinishChallenge(gGT);
-		}
-		else
-		{
-			// Battle has no VS blast on an early ending
-			PlayLevel_EndRace(gGT, isBattle);
-		}
-		return;
-	}
-
-	// Winning is not defined for battle.
-	if (!g_config.winRaceWithR3 || isBattle)
-	{
-		return;
-	}
-
-	for (int playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
-	{
-		struct Driver *winner = gGT->drivers[playerIndex];
-
-		if ((gGamepads->gamepad[playerIndex].buttonsTapped & BTN_R3) == 0 || (winner->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
-		{
-			continue;
-		}
-
-		MainGameStart_FinishIntro(gGT);
-
-		if (isCrystalChallenge)
-		{
-			UI_Crystal_WinChallenge(gGT);
-			return;
-		}
-
-		MainGameEnd_CollectAllCTRLetters(gGT, winner);
-
-		// The presser takes the better place; co-op and arcade wait for every human.
-		const bool coopRace = MainGameEnd_IsCoopRace(gGT);
-		PlayLevel_FinishRaceNow(winner, coopRace);
-
-		if (coopRace || (gGT->gameMode1 & ARCADE_MODE) != 0)
-		{
-			for (int otherIndex = 0; otherIndex < gGT->numPlyrCurrGame; otherIndex++)
-			{
-				struct Driver *other = gGT->drivers[otherIndex];
-
-				if ((other->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
-				{
-					PlayLevel_FinishRaceNow(other, coopRace);
-				}
-			}
-		}
-		return;
-	}
-}
-
-void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
-{
-	struct Level *lev = gGT->level1;
 	struct mesh_info *ptr_mesh_info = 0;
 	int decalEntries = 0;
 	for (int i = 0; i < (int)len(gGT->drivers); i++)
@@ -304,38 +226,14 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 			WindowDivsionLines(gGT);
 		}
 
-		// if game is not loading
-		if (sdata->Loading.stage == LOAD_IDLE)
-		{
-			// If game is not paused
-			if ((gGT->gameMode1 & PAUSE_ALL) == 0 && !Chaos_IsTimeStopped())
-			{
-				PickupBots_Update();
-			}
-
-			MainFrame_UpdateRaceEndHacks(gGT, gGamepads);
-
-			// Battle still updates ranks and race-end state without a restart table.
-			if (gGT->level1 != NULL && ((gGT->gameMode1 & BATTLE_MODE) != 0 ||
-			    (gGT->level1->ptr_restart_points != NULL && gGT->level1->cnt_restart_points != 0)))
-			{
-				PlayLevel_UpdateLapStats();
-			}
-		}
 		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_POST_LEVEL);
+		return true;
 	}
+	return false;
+}
 
-	NativePgxp_SetWorldPhase(0);
-
-	// If in main menu, or in adventure arena,
-	// or in End-Of-Race menu
-	if ((gGT->gameMode1 & (ADVENTURE_ARENA | END_OF_RACE | MAIN_MENU)) != 0)
-	{
-		MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_REFRESHCARD);
-		RefreshCard_Entry();
-		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_REFRESHCARD);
-	}
-
+void MainFrame_FinishScene(struct GameTracker *gGT, struct Level *lev)
+{
 	// clear swapchain
 	if (((gGT->renderFlags & RENDER_FLAG_CLEAR_BACK_BUFFER) != 0) && ((lev->clearColor[0].enable != 0) || (lev->clearColor[1].enable != 0)))
 	{
@@ -352,12 +250,6 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 
 	RenderDispEnv_UI(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_UI);
-
-	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_RENDER_VSYNC);
-	RenderVSYNC(gGT);
-	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_RENDER_VSYNC);
-
-	RenderSubmit(gGT);
 }
 
 void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
@@ -726,7 +618,7 @@ void RenderAllBeakerRain(struct GameTracker *gGT)
 
 void RenderAllBoxSceneSplitLines(struct GameTracker *gGT)
 {
-	// Check 233 overlay, cause levelID is set and MainFrame_RenderFrame runs before 233 loads.
+	// Check 233 overlay, cause levelID is set and MainFrame_BuildScene runs before 233 loads.
 	if (LOAD_IsOpen_Podiums())
 	{
 		if (gGT->levelID == NAUGHTY_DOG_CRATE)

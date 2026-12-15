@@ -2735,14 +2735,11 @@ void NativeRenderer_PresentVRAMRect4x3(int displayX, int displayY, int displayW,
 	s_presentViewport = savedViewport;
 }
 
-void NativeRenderer_PresentMainRenderTarget(void)
+bool NativeRenderer_TryPresentMainRenderTarget(void)
 {
 	if ((s_mainRenderTarget.width <= 0) || (s_mainRenderTarget.height <= 0) || (s_presentViewport.w <= 0) || (s_presentViewport.h <= 0))
 	{
-		// No usable frame yet; fall back to the shipped VRAM presentation so a
-		// frame is never silently dropped.
-		NativeRenderer_PresentVRAMDisplay();
-		return;
+		return false;
 	}
 
 	// Both the main target and the default framebuffer are bottom-left-origin
@@ -2762,15 +2759,7 @@ void NativeRenderer_PresentMainRenderTarget(void)
 	                  s_presentViewport.x + s_presentViewport.w, s_presentViewport.y + s_presentViewport.h,
 	                  GL_COLOR_BUFFER_BIT, filter);
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void NativeRenderer_PresentVRAMDisplay(void)
-{
-	// NOTE(aalhendi): ctr-native local divergence. Retail presents this boot
-	// splash path by displaying VRAM directly after DR_MOVE packets; the native
-	// OpenGL backend otherwise swaps the current framebuffer and never shows
-	// those VRAM-only copies.
-	NativeRenderer_PresentVRAMRect(activeDispEnv.disp.x, activeDispEnv.disp.y, activeDispEnv.disp.w, activeDispEnv.disp.h);
+	return true;
 }
 
 void NativeRenderer_SwapWindow(void)

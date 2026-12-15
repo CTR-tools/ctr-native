@@ -100,6 +100,7 @@ CTR_STATIC_ASSERT((int)SCRAPBOOK < NATIVE_TRACK_CUSTOM_ID_BASE);
 #include "platform/native_tick_trace.c"
 #include "platform/native_perf.c"
 #include "platform/native_platform.c"
+#include "platform/graphics/native_scene.c"
 #include "platform/native_task.c"
 #include "platform/native_replay_scheduler.c"
 #include "platform/native_renderer.c"

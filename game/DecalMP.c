@@ -20,7 +20,7 @@ void DecalMP_01(struct GameTracker *gGT)
 	{
 		struct PushBuffer *pb = &gGT->pushBuffer[cameraID];
 
-		// MainFrame_RenderFrame calls this only when all required entries fit.
+		// MainFrame_BuildScene calls this only when all required entries fit.
 		for (int driverID = 0; driverID < (int)len(gGT->drivers); driverID++)
 		{
 			struct Driver *driver = gGT->drivers[driverID];
