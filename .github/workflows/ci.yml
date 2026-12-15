@@ -129,7 +129,7 @@ jobs:
           dpkg --add-architecture i386
           apt-get update -q
           apt-get install -y --no-install-recommends \
-            ca-certificates git cmake make pkg-config gcc-multilib \
+            ca-certificates git cmake ninja-build pkg-config gcc-multilib \
             libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 \
             libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 \
             libgl1-mesa-dev:i386 libasound2-dev:i386 libudev-dev:i386 \

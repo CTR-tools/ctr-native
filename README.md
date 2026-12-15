@@ -63,7 +63,7 @@ The game is a 32-bit build, so SDL needs the i386 development packages even on a
 ```
 sudo dpkg --add-architecture i386
 sudo apt update
-sudo apt install cmake gcc-multilib pkg-config
+sudo apt install cmake ninja-build gcc-multilib pkg-config
 sudo apt install libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 \
   libgl1-mesa-dev:i386 libasound2-dev:i386 libudev-dev:i386 libdbus-1-dev:i386 libpulse-dev:i386 libwayland-dev:i386 libxkbcommon-dev:i386
 ```
