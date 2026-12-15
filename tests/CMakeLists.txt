@@ -458,6 +458,13 @@ if(UNIX)
     target_link_libraries(test_draw_tires PRIVATE m)
 endif()
 
+ctr_add_test_suite(test_widescreen_projection
+    SOURCES test_widescreen_projection.c
+)
+if(UNIX)
+    target_link_libraries(test_widescreen_projection PRIVATE m)
+endif()
+
 ctr_add_test_suite(test_veh_ground_shadow_footprint
     SOURCES test_veh_ground_shadow_footprint.c
 )
