@@ -353,7 +353,12 @@ int main(void)
 	/* SDL's enumeration callback supplies a trailing separator; old scans could
 	   consequently have doubled or mixed separators in the stored LEV path. */
 	char oldPath[1200];
+#if defined(_WIN32)
 	snprintf(oldPath, sizeof(oldPath), "%s\\/track/track.lev", root);
+#else
+	// A backslash is an ordinary file name character here, so only the doubled separator applies.
+	snprintf(oldPath, sizeof(oldPath), "%s//track/track.lev", root);
+#endif
 	struct NativeTrackMetadata oldScan = *metadata;
 	oldScan.levPath = oldPath;
 	CTR_TEST_CHECK(NativeTrackLibrary_Delete(&oldScan, root), "a track from an older mixed-separator scan can be deleted");
