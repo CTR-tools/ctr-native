@@ -373,6 +373,9 @@ Unlocked uses spare time between simulation updates. VSync limits presentation t
 Changes take effect in play without restarting. Extra frames cost CPU and GPU time, especially at native resolution.
 The renderer can skip overdue images, but sustained work beyond the simulation budget can still slow the game down.
 Use Geometry or Perspective PGXP for subpixel motion.
+Menu and HUD elements can move between ticks when their graphics stay the same. Counters, icon changes and
+prerecorded frames keep their original cadence. Extra frames pause during loading, full pauses and debug replay
+recording or playback. After a camera cut, interpolation resumes once two compatible views are available.
 
 ### Developer Hacks
 
