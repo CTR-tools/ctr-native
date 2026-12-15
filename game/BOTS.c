@@ -2337,36 +2337,34 @@ void BOTS_ThTick_Drive(struct Thread *botThread)
 	struct GameTracker *entryTracker = GAME_TRACKER;
 	int navFrameFlags = 0;
 	int navFrameSpecialBits = 0;
-	int local_3c = 0;
-	u32 local_38;
+	int rampSpecialBits = 0;
+	u32 canGainTurboBoost;
 	int elapsedMilliseconds = entryTracker->elapsedTimeMS;
 	int speedApprox;
 	s32 tireColorStep;
 	struct NavFrame *navFrameCurr;
-	struct NavFrame *navFrameNext; // psVar21
-	int deltaPosThisFrame;         // iVar4
+	struct NavFrame *navFrameNext;
+	int deltaPosThisFrame;
 	int gravity;
 	u8 useGroundedNavDistance;
-	int iVar15;
-	int iVar3;
+	int navStepDistance;
+	int navFrameDist;
 	int navActionFlags;
 	struct Terrain *terrain;
-	int percentage; // iVar13
-	int iVar4_lifetime_3;
-	s16 iVar3_lifetime_2;
+	int percentage;
+	int driftStepOrRotZ;
+	s16 mulDriftCurr;
 	int badnessRecieveTimer;
-	int iVar4_lifetime_2;
-	int uVar11;
+	int trigValue;
+	int wrappedRoll;
 	s16 camRot;
-	struct Driver *botDriver = (struct Driver *)botThread->object;     // iVar17
-	struct Instance *botInstance = (struct Instance *)botThread->inst; // iVar22
+	struct Driver *botDriver = (struct Driver *)botThread->object;
+	struct Instance *botInstance = (struct Instance *)botThread->inst;
 
 	// NOTE(aalhendi): retail initializes this after the driver/instance
 	// loads, not at its declaration; GCC 2.8.1 emits the initializer in
 	// statement order, which also restores the original temp numbering.
-	local_38 = 1;
-
-	// local_34 = GAME_TRACKER->elapsedTimeMS;
+	canGainTurboBoost = 1;
 
 	botDriver->turbo_MeterRoomLeft = 0;
 	botDriver->forwardDir = 0;
@@ -2479,7 +2477,7 @@ UpdateTireColorTimer:
 		botDriver->tireColor = DRIVER_TIRE_COLOR_DARK;
 	}
 
-	navFrameCurr = &botDriver->botData.estimateNavFrame; // psVar19
+	navFrameCurr = &botDriver->botData.estimateNavFrame;
 
 	if ((botDriver->botData.botFlags & BOT_FLAG_ESTIMATE_NAV) != 0)
 	{
@@ -2621,7 +2619,7 @@ DriveActiveAfterStartGate:
 
 	// between these start and end tags, there's confusing variable lifetime that needs to be looked at closer.
 
-	botFlags = botDriver->botData.botFlags; // uVar8
+	botFlags = botDriver->botData.botFlags;
 
 	// if path change is requested, but not started (BOSS ONLY)
 	if ((botFlags & (BOT_FLAG_BOSS_PATH_REQUESTED | BOT_FLAG_BOSS_PATH_ACTIVE)) == BOT_FLAG_BOSS_PATH_REQUESTED)
@@ -2656,21 +2654,21 @@ DriveActiveAfterStartGate:
 	{
 		if (BOTS_RACE_START_AI_COLLISION_DELAY_FRAMES < aiCollisionDelayFrameCount)
 		{
-			struct Driver *otherDriver = NULL; // iVar4
+			struct Driver *otherDriver = NULL;
 			if ((botFlags & BOT_FLAG_ESTIMATE_NAV) == 0)
 			{
 				// NOTE(aalhendi): retail tracks the closest point distance as
 				// a signed 16-bit value (sign-test and compare use the <<16
 				// halfword forms) and reads numPoints unsigned; valid path and
 				// point-count domains fit both widths.
-				s16 sVar7 = 1000;
+				s16 closestNavPointDist = 1000;
 				struct BotData *botData;
 
 				for (botData = (struct BotData *)LIST_GetFirstItem(&navBotList[botDriver->botData.botPath]); botData != NULL;
 					 botData = (struct BotData *)LIST_GetNextItem((struct Item *)botData))
 				{
-					int iVar13;
-					s16 sVar9;
+					int navPointDeltaRaw;
+					s16 navPointDelta;
 					struct Driver *driverFromBotData = (struct Driver *)((char *)botData - offsetof(struct Driver, botData));
 
 					if (driverFromBotData == botDriver)
@@ -2681,29 +2679,29 @@ DriveActiveAfterStartGate:
 					// Find the signed index difference between nav frames on this path.
 					// NOTE(aalhendi): read navFrame via the other driver so both
 					// frame loads use the driver base, as in retail.
-					iVar13 = (int)(driverFromBotData->botData.botNavFrame - botDriver->botData.botNavFrame);
-					sVar9 = (s16)iVar13;
+					navPointDeltaRaw = (int)(driverFromBotData->botData.botNavFrame - botDriver->botData.botNavFrame);
+					navPointDelta = (s16)navPointDeltaRaw;
 
 					// if "other" botData driver is behind "this" botDriver driver,
-					if (sVar9 < 0)
+					if (navPointDelta < 0)
 					{
 						// assume number of points "away" is large (add track length)
-						sVar9 = (s16)(iVar13 + (u16)NavPath_ptrHeader[botDriver->botData.botPath]->numPoints);
+						navPointDelta = (s16)(navPointDeltaRaw + (u16)NavPath_ptrHeader[botDriver->botData.botPath]->numPoints);
 					}
 
 					// find closest "other" botData driver
 					// that is AHEAD of "this" botDriver driver
-					if (sVar9 < sVar7)
+					if (navPointDelta < closestNavPointDist)
 					{
 						// save number of points ahead,
 						// and save pointer to other driver
-						sVar7 = sVar9;
+						closestNavPointDist = navPointDelta;
 						otherDriver = driverFromBotData;
 					}
 				}
 
 				// If two drivers are within 3 navframe points of each other
-				if ((otherDriver != NULL) && (sVar7 < 3))
+				if ((otherDriver != NULL) && (closestNavPointDist < 3))
 				{
 					int diff = CTR_MipsSubLo(botDriver->distanceToFinish_curr, otherDriver->distanceToFinish_curr);
 
@@ -2746,12 +2744,11 @@ DriveActiveAfterStartGate:
 		}
 	}
 
-	// puVar5 = GAME_TRACKER but different?
 
 	if ((botDriver->actionsFlagSet & ACTION_TOUCH_GROUND) != 0)
 	{
 		struct Driver *bestDriverRank;
-		int botVelocity; // iVar3
+		int botVelocity;
 		struct Terrain *botTerrain;
 		int decelSpeed;
 		int levelID;
@@ -2764,7 +2761,7 @@ DriveActiveAfterStartGate:
 
 		if ((bestDriverRank != NULL) && (bestDriverRank != botDriver))
 		{
-			s16 difficultyStat; // sVar7
+			s16 difficultyStat;
 			int distToFinish;
 			int lapIndex;
 			int botLapIndex;
@@ -2774,14 +2771,14 @@ DriveActiveAfterStartGate:
 			int botTrackProgress;
 			int complexDifficultyStat;
 			int absComplexDifficulty;
-			int otherDifficultyStat; // iVar13
-			int iVar9;
+			int otherDifficultyStat;
+			int absOtherDifficulty;
 			int bestDriverWumpaCount;
 			int turboMult;
 			int netSpeedStat;
 			int additionalVelocity;
-			s16 driverRank = botDriver->driverRank; // uVar8
-			b8 isInAdvArcadeOrVSCup = false;        // bVar1
+			s16 driverRank = botDriver->driverRank;
+			b8 isInAdvArcadeOrVSCup = false;
 
 			if (((GAME_TRACKER->gameMode1 & ADVENTURE_CUP) != 0) || ((GAME_TRACKER->gameMode2 & CUP_ANY_KIND) != 0))
 			{
@@ -2836,7 +2833,7 @@ DriveActiveAfterStartGate:
 				s16 *arcadeParam = arcade_difficultyParams + driverRank;
 				complexDifficultyStat = *arcadeParam + difficultyStat;
 			}
-			distToFinish = BOTS_GetTrackDistanceToFinish(GAME_TRACKER); // iVar3
+			distToFinish = BOTS_GetTrackDistanceToFinish(GAME_TRACKER);
 
 			// NOTE(aalhendi): base temps + single-def sums for both
 			// progress chains: storing the base difference straight into
@@ -2938,28 +2935,28 @@ DriveActiveAfterStartGate:
 			// the join and the dispatch arms lose their lui delay-slot
 			// fills; a single-set temp restores retail's join order.
 			absComplexDifficulty = abs(complexDifficultyStat);
-			iVar9 = abs(otherDifficultyStat);
+			absOtherDifficulty = abs(otherDifficultyStat);
 
-			botVelocity = CTR_MipsSra(CTR_MipsMulLo(iVar9, ((s32)(CTR_MipsSll(CTR_MipsAddLo(absComplexDifficulty, 0x80), 0xc)) / 0xa00)), 0xc);
-			local_38 = 0 < complexDifficultyStat;
+			botVelocity = CTR_MipsSra(CTR_MipsMulLo(absOtherDifficulty, ((s32)(CTR_MipsSll(CTR_MipsAddLo(absComplexDifficulty, 0x80), 0xc)) / 0xa00)), 0xc);
+			canGainTurboBoost = 0 < complexDifficultyStat;
 			botVelocity = CTR_MipsAddLo(botVelocity, CTR_MipsMulLo(((s32)(CTR_MipsSll(botVelocity, 3)) / 100), CTR_MipsSubLo(7, driverRank)));
 
-			if (iVar9 < botVelocity)
+			if (absOtherDifficulty < botVelocity)
 			{
-				botVelocity = iVar9;
+				botVelocity = absOtherDifficulty;
 			}
 			if (otherDifficultyStat < 0)
 			{
-				botVelocity = CTR_MipsNegLo(iVar9);
+				botVelocity = CTR_MipsNegLo(absOtherDifficulty);
 			}
 
-			bestDriverWumpaCount = bestDriverRank->numWumpas; // iVar15, assume max of 9?
+			bestDriverWumpaCount = bestDriverRank->numWumpas; // assume max of 9?
 			if (9 < bestDriverWumpaCount)
 			{
 				bestDriverWumpaCount = 9;
 			}
 
-			turboMult = bestDriverRank->turboConst; // iVar13, max of 5
+			turboMult = bestDriverRank->turboConst; // max of 5
 			if (5 < turboMult)
 			{
 				turboMult = 5;
@@ -3033,7 +3030,7 @@ DriveActiveAfterStartGate:
 
 			if (g_characterIDs[botDriver->driverID] == NITROS_OXIDE)
 			{
-				int damagedVelocityPenalty = CTR_MipsSra(botDriver->const_DamagedSpeed, 2); // iVar4
+				int damagedVelocityPenalty = CTR_MipsSra(botDriver->const_DamagedSpeed, 2);
 
 				botVelocity = CTR_MipsSubLo(botVelocity, damagedVelocityPenalty);
 			}
@@ -3046,7 +3043,7 @@ DriveActiveAfterStartGate:
 		{
 			if (botDriver->instTntRecv != NULL || botDriver->thCloud != NULL)
 			{
-				int damagedVelocityPenalty = CTR_MipsSra(botDriver->const_DamagedSpeed, 1); // iVar4
+				int damagedVelocityPenalty = CTR_MipsSra(botDriver->const_DamagedSpeed, 1);
 
 				botVelocity = CTR_MipsSubLo(botVelocity, damagedVelocityPenalty);
 			}
@@ -3056,11 +3053,10 @@ DriveActiveAfterStartGate:
 			botVelocity = 0;
 		}
 
-		botTerrain = botDriver->terrainMeta1; // iVar15
+		botTerrain = botDriver->terrainMeta1;
 
-		botDriver->botData.aiPhysics.speedLinear =
-		    CTR_MipsSubLo(botDriver->botData.aiPhysics.speedLinear,
-		                  CTR_MipsSra(CTR_MipsMulLo(botDriver->const_PedalFriction_Forward, botTerrain->botFrictionScale), 8)); // iVar4
+		botDriver->botData.aiPhysics.speedLinear = CTR_MipsSubLo(
+			botDriver->botData.aiPhysics.speedLinear, CTR_MipsSra(CTR_MipsMulLo(botDriver->const_PedalFriction_Forward, botTerrain->botFrictionScale), 8));
 
 		if (botDriver->botData.aiPhysics.speedLinear < 0)
 		{
@@ -3077,7 +3073,7 @@ DriveActiveAfterStartGate:
 		// call, which forces GCC 2.8.1's allocator to a callee-saved home
 		// (retail s0). The decel half-speed value is its own temp so its
 		// mid-chain def does not split the web.
-		botVelocity = CTR_MipsSra(CTR_MipsMulLo(botVelocity, botTerrain->bot.fields.targetSpeedScale), 8); // iVar4
+		botVelocity = CTR_MipsSra(CTR_MipsMulLo(botVelocity, botTerrain->bot.fields.targetSpeedScale), 8);
 
 		// NOTE(aalhendi): retail tests the decel flag !=0 with the decel
 		// arms inline; the plain acceleration check is the out-of-line else.
@@ -3103,7 +3099,7 @@ DriveActiveAfterStartGate:
 			{
 				// NOTE(aalhendi): retail sign-extends each class-stat accel load
 				// in place (lh), which needs a plain int lifetime, not s16.
-				int accel; // sVar7
+				int accel;
 			ApplyTerrainAcceleration:;
 
 				// NOTE(aalhendi): retail branches the low-reserves arm away,
@@ -3128,7 +3124,7 @@ DriveActiveAfterStartGate:
 			}
 		}
 
-		levelID = GAME_TRACKER->levelID; // iVar3
+		levelID = GAME_TRACKER->levelID;
 
 		if ((levelID == HOT_AIR_SKYWAY || levelID == PAPU_PYRAMID) || levelID == POLAR_PASS)
 		{
@@ -3242,7 +3238,6 @@ DriveAdvanceNavAfterStartGate:;
 
 	navFrameFlags |= navFrameCurr->flags;
 	navFrameSpecialBits |= navFrameCurr->specialBits;
-	// local_3c == 0
 	if ((navFrameSpecialBits & BOTS_NAV_SPECIAL_MOON_GRAVITY) != 0)
 	{
 		botDriver->botData.botFlags |= BOT_FLAG_MOON_GRAVITY;
@@ -3257,8 +3252,7 @@ DriveAdvanceNavAfterStartGate:;
 		gravity = botDriver->const_Gravity;
 	}
 
-	botDriver->botData.aiPhysics.speedY =
-	    CTR_MipsSubLo(botDriver->botData.aiPhysics.speedY, CTR_MipsSra(CTR_MipsMulLo(gravity, elapsedMilliseconds), 5)); // iVar3
+	botDriver->botData.aiPhysics.speedY = CTR_MipsSubLo(botDriver->botData.aiPhysics.speedY, CTR_MipsSra(CTR_MipsMulLo(gravity, elapsedMilliseconds), 5));
 
 	if (botDriver->botData.aiPhysics.speedY < -0x5000)
 	{
@@ -3270,39 +3264,39 @@ DriveAdvanceNavAfterStartGate:;
 
 	if ((botDriver->actionsFlagSet & ACTION_TOUCH_GROUND) != 0)
 	{
-		iVar3 = navFrameCurr->distToNextNavXYZ;
+		navFrameDist = navFrameCurr->distToNextNavXYZ;
 	}
 	else
 	{
-		iVar3 = navFrameCurr->distToNextNavXZ;
+		navFrameDist = navFrameCurr->distToNextNavXZ;
 	}
 
-	iVar15 = CTR_MipsSra(deltaPosThisFrame, 8);
+	navStepDistance = CTR_MipsSra(deltaPosThisFrame, 8);
 	useGroundedNavDistance = false;
 	if ((navFrameCurr->specialBits & BOTS_NAV_SPECIAL_RAMP_PHYS) != 0)
 	{
-		local_3c = navFrameCurr->specialBits;
+		rampSpecialBits = navFrameCurr->specialBits;
 	}
 
-	for (; iVar3 <= iVar15; /* decrement inside loop */)
+	for (; navFrameDist <= navStepDistance; /* decrement inside loop */)
 	{
 		int index;
 
 		// NOTE(aalhendi): retail reads the path index first, then consumes
-		// the loop-carried Sll(iVar3,8) for the progress subtraction; the
+		// the loop-carried Sll(navFrameDist,8) for the progress subtraction; the
 		// preheader/backedge-delay placement of that shift follows from this
 		// statement order (pinned-compiler probe).
-		index = botDriver->botData.botPath; // index = iVar13
+		index = botDriver->botData.botPath;
 
-		// NOTE(aalhendi): with the iVar15 subtraction hoisted between the
+		// NOTE(aalhendi): with the navStepDistance subtraction hoisted between the
 		// index read and the progress subtraction, sched1 ties resolve so
 		// the loop-head block opens [sll; lh; subu] — reorg then moves the
 		// sll into the backedge delay slot, leaving retail's [lh; subu]
 		// head with every load delay slot filled from the block itself
 		// (no nop before the loop test).
-		iVar15 = CTR_MipsSubLo(iVar15, iVar3);
+		navStepDistance = CTR_MipsSubLo(navStepDistance, navFrameDist);
 
-		deltaPosThisFrame = CTR_MipsSubLo(deltaPosThisFrame, CTR_MipsSll(iVar3, 8));
+		deltaPosThisFrame = CTR_MipsSubLo(deltaPosThisFrame, CTR_MipsSll(navFrameDist, 8));
 
 		navFrameCurr = navFrameNext;
 
@@ -3337,23 +3331,23 @@ DriveAdvanceNavAfterStartGate:;
 		{
 			if ((botDriver->actionsFlagSet & ACTION_TOUCH_GROUND) == 0)
 			{
-				iVar3 = navFrameCurr->distToNextNavXZ;
+				navFrameDist = navFrameCurr->distToNextNavXZ;
 			}
 			else
 			{
-				iVar3 = navFrameCurr->distToNextNavXYZ;
+				navFrameDist = navFrameCurr->distToNextNavXYZ;
 			}
 		}
 		else
 		{
 			useGroundedNavDistance = true;
 
-			iVar3 = navFrameCurr->distToNextNavXZ;
+			navFrameDist = navFrameCurr->distToNextNavXZ;
 		}
 
 		if ((navFrameCurr->specialBits & BOTS_NAV_SPECIAL_RAMP_PHYS) != 0)
 		{
-			local_3c = navFrameCurr->specialBits;
+			rampSpecialBits = navFrameCurr->specialBits;
 		}
 	}
 
@@ -3422,7 +3416,7 @@ DriveAdvanceNavAfterStartGate:;
 		{
 			botDriver->botData.aiPhysics.fireLevel = 6;
 			botDriver->turbo_MeterRoomLeft = 0;
-			VehFire_Increment(botDriver, 0x2d0, 2, (s32)((u32)local_38 * 0x180u));
+			VehFire_Increment(botDriver, 0x2d0, 2, (s32)((u32)canGainTurboBoost * 0x180u));
 		}
 		else if ((botDriver->botData.aiPhysics.turboMeter >= 0x961) && (botDriver->botData.aiPhysics.fireLevel < 5))
 		{
@@ -3433,7 +3427,7 @@ DriveAdvanceNavAfterStartGate:;
 		{
 			botDriver->botData.aiPhysics.fireLevel = 4;
 			botDriver->turbo_MeterRoomLeft = 0;
-			VehFire_Increment(botDriver, 0x1e0, 2, CTR_MipsSll(local_38, 8));
+			VehFire_Increment(botDriver, 0x1e0, 2, CTR_MipsSll(canGainTurboBoost, 8));
 		}
 		else if ((botDriver->botData.aiPhysics.turboMeter >= 0x5a1) && (botDriver->botData.aiPhysics.fireLevel < 3))
 		{
@@ -3444,7 +3438,7 @@ DriveAdvanceNavAfterStartGate:;
 		{
 			botDriver->botData.aiPhysics.fireLevel = 2;
 			botDriver->turbo_MeterRoomLeft = 0;
-			VehFire_Increment(botDriver, 0xf0, 2, CTR_MipsSll(local_38, 7));
+			VehFire_Increment(botDriver, 0xf0, 2, CTR_MipsSll(canGainTurboBoost, 7));
 		}
 		else if ((botDriver->botData.aiPhysics.turboMeter >= 0x1e1) && (botDriver->botData.aiPhysics.fireLevel < 1))
 		{
@@ -3488,9 +3482,9 @@ DriveAdvanceNavAfterStartGate:;
 		}
 	}
 
-	if (iVar3 != 0)
+	if (navFrameDist != 0)
 	{
-		percentage = CTR_MipsDiv(CTR_MipsSll(iVar15, 0xc), iVar3);
+		percentage = CTR_MipsDiv(CTR_MipsSll(navStepDistance, 0xc), navFrameDist);
 	}
 	else
 	{
@@ -3536,10 +3530,10 @@ DriveAdvanceNavAfterStartGate:;
 		botDriver->botData.aiPhysics.accel.y = 0;
 		botDriver->botData.aiPhysics.velocity.x = CTR_MipsAddLo(botDriver->botData.aiPhysics.velocity.x, botDriver->botData.aiPhysics.accel.x);
 		botDriver->botData.aiPhysics.velocity.y = CTR_MipsAddLo(botDriver->botData.aiPhysics.velocity.y, botDriver->botData.aiPhysics.accel.y);
-		accelXRaw = botDriver->botData.aiPhysics.accel.x; // iVar3
+		accelXRaw = botDriver->botData.aiPhysics.accel.x;
 		botDriver->botData.aiPhysics.velocity.z = CTR_MipsAddLo(botDriver->botData.aiPhysics.velocity.z, botDriver->botData.aiPhysics.accel.z);
 		preAccelX = botDriver->botData.aiPhysics.accel.x;
-		accelZRaw = botDriver->botData.aiPhysics.accel.z; // iVar15
+		accelZRaw = botDriver->botData.aiPhysics.accel.z;
 		botDriver->botData.aiPhysics.accel.x = CTR_MipsSra(accelXRaw, 1);
 		preAccelZ = botDriver->botData.aiPhysics.accel.z;
 		botDriver->botData.aiPhysics.accel.z = CTR_MipsSra(accelZRaw, 1);
@@ -3548,7 +3542,7 @@ DriveAdvanceNavAfterStartGate:;
 		botDriver->botData.aiPhysics.velocity.y = CTR_MipsAddLo(botDriver->botData.aiPhysics.velocity.y, botDriver->botData.aiPhysics.accel.y);
 		botDriver->botData.aiPhysics.velocity.z = CTR_MipsAddLo(botDriver->botData.aiPhysics.velocity.z, preAccelZ);
 
-		preX = botDriver->botData.aiPhysics.velocity.x; // iVar3
+		preX = botDriver->botData.aiPhysics.velocity.x;
 		if (preX != 0)
 		{
 			if (0 < preX)
@@ -3582,7 +3576,7 @@ DriveAdvanceNavAfterStartGate:;
 				}
 			}
 		}
-		preZ = botDriver->botData.aiPhysics.velocity.z; // iVar3
+		preZ = botDriver->botData.aiPhysics.velocity.z;
 		if (preZ != 0)
 		{
 			if (0 < preZ)
@@ -3686,7 +3680,7 @@ DriveAdvanceNavAfterStartGate:;
 	}
 	if (botDriver->botData.positionBackup.y < botDriver->quadBlockHeight)
 	{
-		u32 oldBotFlags = botDriver->botData.botFlags; // uVar8
+		u32 oldBotFlags = botDriver->botData.botFlags;
 		botDriver->botData.botFlags &= ~BOT_FLAG_MOON_GRAVITY;
 
 		if ((navFrameCurr->flags & BOTS_NAV_FLAG_KILLPLANE) != 0)
@@ -3701,11 +3695,11 @@ DriveAdvanceNavAfterStartGate:;
 				s32 bounceSpeed;
 				if (((botDriver->actionsFlagSet & ACTION_TOUCH_GROUND) == 0))
 				{
-					int iVar3 = navFrameCurr->distToNextNavXZ;
-					if (iVar3 != 0)
+					int navDistXZ = navFrameCurr->distToNextNavXZ;
+					if (navDistXZ != 0)
 					{
 						botDriver->botData.navProgressRemainder =
-						    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXYZ), iVar3), 8);
+						    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXYZ), navDistXZ), 8);
 					}
 				}
 				bounceSpeed = CTR_MipsSra(CTR_MipsNegLo(botDriver->botData.aiPhysics.speedY), 1);
@@ -3750,15 +3744,15 @@ DriveAdvanceNavAfterStartGate:;
 				s32 groundSpeed;
 				if ((botDriver->actionsFlagSet & ACTION_TOUCH_GROUND) == 0)
 				{
-					int iVar3;
-					s16 sVar7;
+					int landingDistXZ;
+					s16 landingBoost;
 					if (botDriver->instSelf->thread->modelIndex == DYNAMIC_PLAYER)
 					{
 						int flags;
-						int mapped = VehCalc_MapToRange(CTR_MipsSubLo(botDriver->jumpHeightCurr, botDriver->jumpHeightPrev), 0x300, 0x1400, 0x4b, 200); // uVar8
+						int mapped = VehCalc_MapToRange(CTR_MipsSubLo(botDriver->jumpHeightCurr, botDriver->jumpHeightPrev), 0x300, 0x1400, 0x4b, 200);
 
 						int clamped = mapped;
-						int volume; // uVar20
+						int volume;
 						if (clamped < 0)
 						{
 							clamped = 0;
@@ -3782,23 +3776,23 @@ DriveAdvanceNavAfterStartGate:;
 
 						OtherFX_Play_LowLevel(7, 1, flags);
 					}
-					iVar3 = navFrameCurr->distToNextNavXZ;
-					if (iVar3 != 0)
+					landingDistXZ = navFrameCurr->distToNextNavXZ;
+					if (landingDistXZ != 0)
 					{
 						botDriver->botData.navProgressRemainder =
-						    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXYZ), iVar3), 8);
+						    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXYZ), landingDistXZ), 8);
 					}
-					sVar7 = botDriver->jump_LandingBoost;
+					landingBoost = botDriver->jump_LandingBoost;
 
-					if (0x5a0 < sVar7)
+					if (0x5a0 < landingBoost)
 					{
-						VehFire_Increment(botDriver, 0x2d0, 2, (s32)((u32)(local_38) * (u32)(0xc0)));
+						VehFire_Increment(botDriver, 0x2d0, 2, (s32)((u32)(canGainTurboBoost) * (u32)(0xc0)));
 					}
-					else if (0x3c0 < sVar7)
+					else if (0x3c0 < landingBoost)
 					{
-						VehFire_Increment(botDriver, 0x2d0, 2, (s32)((u32)(local_38) * (u32)(0x60)));
+						VehFire_Increment(botDriver, 0x2d0, 2, (s32)((u32)(canGainTurboBoost) * (u32)(0x60)));
 					}
-					else if (0x280 < sVar7)
+					else if (0x280 < landingBoost)
 					{
 						VehFire_Increment(botDriver, 0x2d0, 2, 0);
 					}
@@ -3858,11 +3852,11 @@ DriveAdvanceNavAfterStartGate:;
 	{
 		if (!useGroundedNavDistance && ((botDriver->actionsFlagSet & ACTION_TOUCH_GROUND) != 0))
 		{
-			int iVar3 = navFrameCurr->distToNextNavXYZ;
-			if (iVar3 != 0)
+			int airborneDistXYZ = navFrameCurr->distToNextNavXYZ;
+			if (airborneDistXYZ != 0)
 			{
 				botDriver->botData.navProgressRemainder =
-				    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXZ), iVar3), 8);
+				    CTR_MipsSll(CTR_MipsDiv(CTR_MipsMulLo(CTR_MipsSra(deltaPosThisFrame, 8), navFrameCurr->distToNextNavXZ), airborneDistXYZ), 8);
 			}
 		}
 
@@ -3872,31 +3866,31 @@ DriveAdvanceNavAfterStartGate:;
 		botDriver->jump_LandingBoost = (s16)CTR_MipsAddLo((u16)botDriver->jump_LandingBoost, elapsedMilliseconds);
 	}
 
-	iVar4_lifetime_3 = 0x18;
+	driftStepOrRotZ = 0x18;
 
 	if (botDriver->botData.aiPhysics.driftTarget != 0)
 	{
-		iVar4_lifetime_3 = 0x60;
+		driftStepOrRotZ = 0x60;
 	}
 
-	iVar3_lifetime_2 = botDriver->botData.aiPhysics.mulDrift;
-	if (botDriver->botData.aiPhysics.driftTarget < iVar3_lifetime_2)
+	mulDriftCurr = botDriver->botData.aiPhysics.mulDrift;
+	if (botDriver->botData.aiPhysics.driftTarget < mulDriftCurr)
 	{
-		iVar3_lifetime_2 = (s16)(u16)(iVar3_lifetime_2 - iVar4_lifetime_3);
-		botDriver->botData.aiPhysics.mulDrift = iVar3_lifetime_2;
+		mulDriftCurr = (s16)(u16)(mulDriftCurr - driftStepOrRotZ);
+		botDriver->botData.aiPhysics.mulDrift = mulDriftCurr;
 
-		if (iVar3_lifetime_2 < botDriver->botData.aiPhysics.driftTarget)
+		if (mulDriftCurr < botDriver->botData.aiPhysics.driftTarget)
 		{
 			botDriver->botData.aiPhysics.mulDrift = botDriver->botData.aiPhysics.driftTarget;
 		}
 	}
 	else
 	{
-		iVar3_lifetime_2 = (s16)(u16)(iVar3_lifetime_2 + iVar4_lifetime_3);
+		mulDriftCurr = (s16)(u16)(mulDriftCurr + driftStepOrRotZ);
 
-		botDriver->botData.aiPhysics.mulDrift = iVar3_lifetime_2;
+		botDriver->botData.aiPhysics.mulDrift = mulDriftCurr;
 
-		if (botDriver->botData.aiPhysics.driftTarget < iVar3_lifetime_2)
+		if (botDriver->botData.aiPhysics.driftTarget < mulDriftCurr)
 		{
 			botDriver->botData.aiPhysics.mulDrift = botDriver->botData.aiPhysics.driftTarget;
 		}
@@ -3905,8 +3899,8 @@ DriveAdvanceNavAfterStartGate:;
 
 	if ((botDriver->botData.botFlags & BOT_FLAG_DAMAGE_ACTIVE) != 0)
 	{
-		s16 sVar7 = botDriver->botData.aiDamageState;
-		switch (sVar7)
+		s16 damageState = botDriver->botData.aiDamageState;
+		switch (damageState)
 		{
 		case BOTS_DAMAGE_STATE_SPIN:
 		{
@@ -3949,7 +3943,7 @@ DriveAdvanceNavAfterStartGate:;
 		}
 		case BOTS_DAMAGE_STATE_MASK_GRAB:
 		{
-			s16 iVar4;
+			s16 maskGrabTimer;
 			struct Thread *plant = botDriver->plantEatingMe;
 
 			struct Instance *plantInst = plant->inst;
@@ -4006,9 +4000,9 @@ DriveAdvanceNavAfterStartGate:;
 			}
 
 			botDriver->botData.aiPhysics.speedLinear = 0;
-			iVar4 = (s16)CTR_MipsSubLo((u16)botDriver->botData.aiPhysics.rotXZ, elapsedMilliseconds);
-			botDriver->botData.aiPhysics.rotXZ = iVar4;
-			if (iVar4 < 1)
+			maskGrabTimer = (s16)CTR_MipsSubLo((u16)botDriver->botData.aiPhysics.rotXZ, elapsedMilliseconds);
+			botDriver->botData.aiPhysics.rotXZ = maskGrabTimer;
+			if (maskGrabTimer < 1)
 			{
 				botDriver->botData.botFlags &= ~(BOT_FLAG_DAMAGE_ACTIVE | BOT_FLAG_DAMAGE_SUPPRESS_EMITTER);
 				botInstance->flags &= ~HIDE_MODEL;
@@ -4025,7 +4019,7 @@ DriveAdvanceNavAfterStartGate:;
 
 	if (botDriver->forcedJumpType != FORCED_JUMP_NONE)
 	{
-		int turtleJumpForce = CTR_MipsAddLo(CTR_MipsSll(botDriver->const_JumpForce, 1), botDriver->const_JumpForce); // iVar4
+		int turtleJumpForce = CTR_MipsAddLo(CTR_MipsSll(botDriver->const_JumpForce, 1), botDriver->const_JumpForce);
 
 		if (botDriver->forcedJumpType != FORCED_JUMP_HIGH)
 		{
@@ -4046,8 +4040,8 @@ DriveAdvanceNavAfterStartGate:;
 		// NOTE(aalhendi): retail expands the header subscript before the
 		// masked spill read, so the mask stays inline in both accesses
 		// (pinned-compiler probe).
-		botDriver->botData.aiPhysics.speedY = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys2[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
-		botDriver->botData.aiPhysics.speedLinear = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys1[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
+		botDriver->botData.aiPhysics.speedY = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys2[rampSpecialBits & BOTS_NAV_SPECIAL_INDEX_MASK];
+		botDriver->botData.aiPhysics.speedLinear = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys1[rampSpecialBits & BOTS_NAV_SPECIAL_INDEX_MASK];
 
 		if (g_characterIDs[botDriver->driverID] == NITROS_OXIDE)
 		{
@@ -4060,7 +4054,7 @@ DriveAdvanceNavAfterStartGate:;
 	// MUST be unsigned, same reason as the other -0x31
 	if ((0x9e < (u8)(navFrameCurr->rot[3] - 0x31)) && (0x9e < (u8)(navFrameNext->rot[3] - 0x31)))
 	{
-		int other_uVar8;
+		int angleDelta;
 		int rotCurr4;
 		int rotNext4;
 		if (((botDriver->botData.botFlags & BOT_FLAG_ESTIMATE_NAV) == 0) && ((botDriver->actionsFlagSet & ACTION_TOUCH_GROUND) != 0))
@@ -4068,108 +4062,108 @@ DriveAdvanceNavAfterStartGate:;
 			// Lerp nav-frame rotation through the shortest signed 12-bit delta.
 			rotCurr4 = (s32)((u32)navFrameCurr->rot[0] << 4);
 			rotNext4 = (s32)((u32)navFrameNext->rot[0] << 4);
-			other_uVar8 = (s32)((u32)rotNext4 - (u32)rotCurr4) & 0xfff;
-			if (0x7ff < other_uVar8)
+			angleDelta = (s32)((u32)rotNext4 - (u32)rotCurr4) & 0xfff;
+			if (0x7ff < angleDelta)
 			{
-				other_uVar8 = CTR_MipsSubLo(other_uVar8, 0x1000);
+				angleDelta = CTR_MipsSubLo(angleDelta, 0x1000);
 			}
 
-			botDriver->botData.aiRot.x = CTR_MipsAddLo(rotCurr4, CTR_MipsSra(CTR_MipsMulLo(other_uVar8, percentage), 0xc)) & 0xfff;
+			botDriver->botData.aiRot.x = CTR_MipsAddLo(rotCurr4, CTR_MipsSra(CTR_MipsMulLo(angleDelta, percentage), 0xc)) & 0xfff;
 
 			rotCurr4 = (s32)((u32)navFrameCurr->rot[2] << 4);
 			rotNext4 = (s32)((u32)navFrameNext->rot[2] << 4);
-			other_uVar8 = (s32)((u32)rotNext4 - (u32)rotCurr4) & 0xfff;
-			if (0x7ff < other_uVar8)
+			angleDelta = (s32)((u32)rotNext4 - (u32)rotCurr4) & 0xfff;
+			if (0x7ff < angleDelta)
 			{
-				other_uVar8 = CTR_MipsSubLo(other_uVar8, 0x1000);
+				angleDelta = CTR_MipsSubLo(angleDelta, 0x1000);
 			}
 
-			botDriver->botData.aiRot.z = CTR_MipsAddLo(rotCurr4, CTR_MipsSra(CTR_MipsMulLo(other_uVar8, percentage), 0xc)) & 0xfff;
+			botDriver->botData.aiRot.z = CTR_MipsAddLo(rotCurr4, CTR_MipsSra(CTR_MipsMulLo(angleDelta, percentage), 0xc)) & 0xfff;
 		}
 
 		rotCurr4 = (s32)((u32)navFrameCurr->rot[1] << 4);
 		rotNext4 = (s32)((u32)navFrameNext->rot[1] << 4);
-		other_uVar8 = (s32)((u32)rotNext4 - (u32)rotCurr4) & 0xfff;
-		if (0x7ff < other_uVar8)
+		angleDelta = (s32)((u32)rotNext4 - (u32)rotCurr4) & 0xfff;
+		if (0x7ff < angleDelta)
 		{
-			other_uVar8 = CTR_MipsSubLo(other_uVar8, 0x1000);
+			angleDelta = CTR_MipsSubLo(angleDelta, 0x1000);
 		}
 
-		botDriver->botData.aiRot.y = CTR_MipsAddLo(rotCurr4, CTR_MipsSra(CTR_MipsMulLo(other_uVar8, percentage), 0xc)) & 0xfff;
+		botDriver->botData.aiRot.y = CTR_MipsAddLo(rotCurr4, CTR_MipsSra(CTR_MipsMulLo(angleDelta, percentage), 0xc)) & 0xfff;
 
 		if ((botDriver->botData.botFlags & BOT_FLAG_ESTIMATE_NAV) != 0)
 		{
-			other_uVar8 = 0;
+			angleDelta = 0;
 		}
 
-		other_uVar8 = (s32)((u32)other_uVar8 << 1);
-		other_uVar8 = (s32)((u32)other_uVar8 - (u32)botDriver->turnAngleCurr) & 0xfff;
+		angleDelta = (s32)((u32)angleDelta << 1);
+		angleDelta = (s32)((u32)angleDelta - (u32)botDriver->turnAngleCurr) & 0xfff;
 
-		if (0x7ff < other_uVar8)
+		if (0x7ff < angleDelta)
 		{
-			other_uVar8 = CTR_MipsSubLo(other_uVar8, 0x1000);
+			angleDelta = CTR_MipsSubLo(angleDelta, 0x1000);
 		}
-		if (0x20 < other_uVar8)
+		if (0x20 < angleDelta)
 		{
-			other_uVar8 = 0x20;
+			angleDelta = 0x20;
 		}
-		else if (other_uVar8 < -0x20)
+		else if (angleDelta < -0x20)
 		{
-			other_uVar8 = -0x20;
+			angleDelta = -0x20;
 		}
 		{
-			int turnAngle = CTR_MipsAddLo((u16)botDriver->turnAngleCurr, other_uVar8);
+			int turnAngle = CTR_MipsAddLo((u16)botDriver->turnAngleCurr, angleDelta);
 			botDriver->turnAngleCurr = (s16)turnAngle;
 
 			if (botDriver->botData.aiPhysics.driftTarget != 0)
 			{
-				int uVar11 = CTR_MipsNegLo((u16)botDriver->botData.aiPhysics.mulDrift) & 0xfff;
+				int wrappedTurnAngle = CTR_MipsNegLo((u16)botDriver->botData.aiPhysics.mulDrift) & 0xfff;
 
-				botDriver->botData.aiPhysics.simpTurnState = uVar11;
-				if (0x7ff < uVar11)
+				botDriver->botData.aiPhysics.simpTurnState = wrappedTurnAngle;
+				if (0x7ff < wrappedTurnAngle)
 				{
-					botDriver->botData.aiPhysics.simpTurnState = (s16)CTR_MipsSubLo(uVar11, 0x1000);
+					botDriver->botData.aiPhysics.simpTurnState = (s16)CTR_MipsSubLo(wrappedTurnAngle, 0x1000);
 				}
 
 				botDriver->botData.aiPhysics.simpTurnState = (s16)CTR_MipsSra(botDriver->botData.aiPhysics.simpTurnState, 3);
 			}
 			else
 			{
-				int uVar11 = turnAngle & 0xfff;
-				botDriver->botData.aiPhysics.simpTurnState = uVar11;
-				if (0x7ff < uVar11)
+				int wrappedTurnAngle = turnAngle & 0xfff;
+				botDriver->botData.aiPhysics.simpTurnState = wrappedTurnAngle;
+				if (0x7ff < wrappedTurnAngle)
 				{
-					botDriver->botData.aiPhysics.simpTurnState = (s16)CTR_MipsSubLo(uVar11, 0x1000);
+					botDriver->botData.aiPhysics.simpTurnState = (s16)CTR_MipsSubLo(wrappedTurnAngle, 0x1000);
 				}
 
 				botDriver->botData.aiPhysics.simpTurnState = (s16)CTR_MipsSra(botDriver->botData.aiPhysics.simpTurnState, 2);
 			}
 		}
 
-		other_uVar8 = CTR_MipsSubLo(botDriver->botData.aiPhysics.simpTurnState, botDriver->wheelRotation) & 0xfff;
+		angleDelta = CTR_MipsSubLo(botDriver->botData.aiPhysics.simpTurnState, botDriver->wheelRotation) & 0xfff;
 
-		if (0x7ff < other_uVar8)
+		if (0x7ff < angleDelta)
 		{
-			other_uVar8 = CTR_MipsSubLo(other_uVar8, 0x1000);
+			angleDelta = CTR_MipsSubLo(angleDelta, 0x1000);
 		}
-		if (0x20 < other_uVar8)
+		if (0x20 < angleDelta)
 		{
-			other_uVar8 = 0x20;
+			angleDelta = 0x20;
 		}
-		else if (other_uVar8 < -0x20)
+		else if (angleDelta < -0x20)
 		{
-			other_uVar8 = -0x20;
+			angleDelta = -0x20;
 		}
 
-		botDriver->wheelRotation = (s16)CTR_MipsAddLo((u16)botDriver->wheelRotation, other_uVar8);
+		botDriver->wheelRotation = (s16)CTR_MipsAddLo((u16)botDriver->wheelRotation, angleDelta);
 		botDriver->simpTurnState = (s8)(u8)botDriver->botData.aiPhysics.simpTurnState;
 	}
 
 	botDriver->rotCurr.x = botDriver->botData.aiRot.x;
 	badnessRecieveTimer = (u16)botDriver->botData.aiRot.y;
-	iVar4_lifetime_3 = (u16)botDriver->botData.aiRot.z;
+	driftStepOrRotZ = (u16)botDriver->botData.aiRot.z;
 	botDriver->rotCurr.y = (s16)badnessRecieveTimer;
-	botDriver->rotCurr.z = (s16)iVar4_lifetime_3;
+	botDriver->rotCurr.z = (s16)driftStepOrRotZ;
 
 	{
 		int effectTimer = botDriver->clockReceive;
@@ -4189,25 +4183,25 @@ DriveAdvanceNavAfterStartGate:;
 			}
 
 			wiggleAngle = (s32)((u32)(wiggleTimer) * (u32)(0xc));
-			iVar4_lifetime_2 = CTR_MipsSra((s32)((u32)(MATH_Sin(wiggleAngle)) * (u32)(50)), 10);
+			trigValue = CTR_MipsSra((s32)((u32)(MATH_Sin(wiggleAngle)) * (u32)(50)), 10);
 			navActionFlags = CTR_MipsSra((s32)((u32)(MATH_Cos(wiggleAngle)) * (u32)(50)), 10);
 
 			// NOTE(aalhendi): Retail loads SV0 directly from the computed wiggle
 			// values; the upper halves of the packed pair and of VZ0 are ignored
 			// by MVMVA, so the truncated SVECTOR object is not needed here.
-			MTC2(CTR_PackS16Pair(iVar4_lifetime_2, 0), 0);
+			MTC2(CTR_PackS16Pair(trigValue, 0), 0);
 			MTC2(navActionFlags, 1);
 			CTR_GteLoadDelay();
 
 			gte_mvmva(1, 0, 0, 3, 0);
 
-			iVar4_lifetime_2 = MFC2(25);
+			trigValue = MFC2(25);
 			wiggleTimer = MFC2(26);
 			navActionFlags = MFC2(27);
 
 			botDriver->botData.aiPhysics.turboMeter = 0;
 
-			botDriver->rotCurr.x = (s16)CTR_MipsAddLo((u16)botDriver->rotCurr.x, iVar4_lifetime_2);
+			botDriver->rotCurr.x = (s16)CTR_MipsAddLo((u16)botDriver->rotCurr.x, trigValue);
 			botDriver->rotCurr.y = (s16)CTR_MipsAddLo((u16)botDriver->rotCurr.y, wiggleTimer);
 			botDriver->rotCurr.z = (s16)CTR_MipsAddLo((u16)botDriver->rotCurr.z, navActionFlags);
 		}
@@ -4254,25 +4248,25 @@ DriveAdvanceNavAfterStartGate:;
 	botDriver->jumpHeightPrev = botDriver->jumpHeightCurr;
 	botDriver->axisRotationX = botDriver->botData.aiRot.y & 0xfff;
 
-	iVar4_lifetime_2 = MATH_Cos(navFrameCurr->rot[3]);
+	trigValue = MATH_Cos(navFrameCurr->rot[3]);
 
-	botDriver->jumpHeightCurr = (s16)CTR_MipsSra(CTR_MipsMulLo(botDriver->botData.aiPhysics.speedY, iVar4_lifetime_2), 0xc);
+	botDriver->jumpHeightCurr = (s16)CTR_MipsSra(CTR_MipsMulLo(botDriver->botData.aiPhysics.speedY, trigValue), 0xc);
 
-	iVar4_lifetime_2 = MATH_Cos(botDriver->axisRotationX);
+	trigValue = MATH_Cos(botDriver->axisRotationX);
 
-	botDriver->zSpeed = CTR_MipsSra(CTR_MipsMulLo(botDriver->botData.aiPhysics.speedLinear, iVar4_lifetime_2), 0xc);
+	botDriver->zSpeed = CTR_MipsSra(CTR_MipsMulLo(botDriver->botData.aiPhysics.speedLinear, trigValue), 0xc);
 
-	iVar4_lifetime_2 = MATH_Sin(botDriver->axisRotationX);
+	trigValue = MATH_Sin(botDriver->axisRotationX);
 
-	uVar11 = botDriver->rotCurr.z & 0xfff;
+	wrappedRoll = botDriver->rotCurr.z & 0xfff;
 
 	botDriver->ySpeed = botDriver->botData.aiPhysics.speedY;
-	botDriver->rotCurr.z = uVar11;
+	botDriver->rotCurr.z = wrappedRoll;
 
-	botDriver->xSpeed = CTR_MipsSra(CTR_MipsMulLo(botDriver->botData.aiPhysics.speedLinear, iVar4_lifetime_2), 0xc);
-	if (0x7ff < uVar11)
+	botDriver->xSpeed = CTR_MipsSra(CTR_MipsMulLo(botDriver->botData.aiPhysics.speedLinear, trigValue), 0xc);
+	if (0x7ff < wrappedRoll)
 	{
-		botDriver->rotCurr.z = (s16)CTR_MipsSubLo(uVar11, 0x1000);
+		botDriver->rotCurr.z = (s16)CTR_MipsSubLo(wrappedRoll, 0x1000);
 	}
 	botDriver->rotCurr.y =
 	    (s16)CTR_MipsAddLo((u16)botDriver->rotCurr.y, CTR_MipsAddLo((u16)botDriver->botData.aiPhysics.mulDrift, (u16)botDriver->turnAngleCurr));
