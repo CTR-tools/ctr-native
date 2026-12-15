@@ -193,3 +193,88 @@ static const struct DrawLevelOvr1PNearSubdivisionCase *DrawLevelOvr1P_GetDeepest
 		return &sDrawLevelOvr1PDeepestGridSubdivisionCases[2];
 	}
 }
+
+struct DrawLevelGridWrapperStep
+{
+	const int *indices;
+	int fullDynamicFaceIndex;
+	u32 allowedMask;
+};
+
+struct DrawLevelGridWrapperSeq
+{
+	int count;
+	struct DrawLevelGridWrapperStep steps[4];
+};
+
+static const struct DrawLevelGridWrapperSeq *DrawLevelOvr1P_GetGridWrapperSeq(int slot)
+{
+	static const struct DrawLevelGridWrapperSeq sSeqs[8] = {
+	    // slot 0
+	    {3,
+		 {{sDrawLevelOvr1PGridMixedFaceIndices[0], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridMixedFaceIndices[1], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[0], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	    // slot 1
+	    {3,
+		 {{sDrawLevelOvr1PGridFaceIndices[1], 1, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridExtraFaceIndices[2], 2, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridExtraFaceIndices[3], 3, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	    // slot 2
+	    {4,
+		 {{sDrawLevelOvr1PGridExtraFaceIndices[3], 3, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[2], 2, DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY},
+		  {sDrawLevelOvr1PGridFaceIndices[0], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[1], 1, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	    // slot 3
+	    {3,
+		 {{sDrawLevelOvr1PGridExtraFaceIndices[0], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[2], 2, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridExtraFaceIndices[1], 1, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	    // slot 4
+	    {4,
+		 {{sDrawLevelOvr1PGridExtraFaceIndices[1], 1, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[1], 1, DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY},
+		  {sDrawLevelOvr1PGridFaceIndices[0], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[2], 2, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	    // slot 7
+	    {3,
+		 {{sDrawLevelOvr1PGridMixedFaceIndices[2], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridMixedFaceIndices[3], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[3], 3, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	    // slot 9
+	    {4,
+		 {{sDrawLevelOvr1PGridExtraFaceIndices[2], 2, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[2], 2, DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY},
+		  {sDrawLevelOvr1PGridFaceIndices[1], 1, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[3], 3, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	    // slot 11
+	    {4,
+		 {{sDrawLevelOvr1PGridExtraFaceIndices[0], 0, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[1], 1, DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY},
+		  {sDrawLevelOvr1PGridFaceIndices[2], 2, DRAW_LEVEL_OVR1P_DIRECT_QUAD},
+		  {sDrawLevelOvr1PGridFaceIndices[3], 3, DRAW_LEVEL_OVR1P_DIRECT_QUAD}}},
+	};
+
+	switch (slot)
+	{
+	case 0:
+		return &sSeqs[0];
+	case 1:
+		return &sSeqs[1];
+	case 2:
+		return &sSeqs[2];
+	case 3:
+		return &sSeqs[3];
+	case 4:
+		return &sSeqs[4];
+	case 7:
+		return &sSeqs[5];
+	case 9:
+		return &sSeqs[6];
+	case 11:
+		return &sSeqs[7];
+	default:
+		return NULL;
+	}
+}

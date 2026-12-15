@@ -56,134 +56,18 @@ static int DrawLevelOvr1P_DispatchWaterWrapperSlot(struct PushBuffer *pb, struct
                                                    const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth, int slot,
                                                    u32 *inheritedOtEntry, int isRendered)
 {
-	switch (slot)
+	const struct DrawLevelGridWrapperSeq *seq = DrawLevelOvr1P_GetGridWrapperSeq(slot);
+	if (seq != NULL)
 	{
-	case 0:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
+		for (int step = 0; step < seq->count; step++)
 		{
-			return 0;
+			if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, seq->steps[step].indices, faceIndex, depth, seq->steps[step].allowedMask,
+			                                  inheritedOtEntry, isRendered))
+			{
+				return 0;
+			}
 		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                    inheritedOtEntry, isRendered);
-	case 1:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, depth,
-		                                    DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry, isRendered);
-	case 2:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth,
-		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                    inheritedOtEntry, isRendered);
-	case 3:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, depth,
-		                                    DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry, isRendered);
-	case 4:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth,
-		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY, inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                    inheritedOtEntry, isRendered);
-	case 7:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                    inheritedOtEntry, isRendered);
-	case 9:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth,
-		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                    inheritedOtEntry, isRendered);
-	case 11:
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, depth,
-		                                  DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                  inheritedOtEntry, isRendered))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
-		                                    inheritedOtEntry, isRendered);
-	default:
-		break;
+		return 1;
 	}
 
 	for (int face = 0; face < 4; face++)

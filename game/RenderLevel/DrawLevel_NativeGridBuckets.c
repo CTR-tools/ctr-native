@@ -201,166 +201,36 @@ static int DrawLevelOvr1P_GridBucketHelperWrappers(const struct DrawLevelGridBuc
                                                    const struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected, int faceIndex,
                                                    const struct TextureLayout *texture, int depth, u32 handlerAddress, int handlerSlot, u32 *inheritedOtEntry)
 {
-	const u32 allowedQuad = DRAW_LEVEL_OVR1P_DIRECT_QUAD;
-	const u32 allowedTriPrimary = DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY;
-	const u32 allowedTriSecondary = DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY;
-
 	if (cfg->useDeepestCompact && DrawLevelOvr1P_HandlerUsesDeepestCompactGrid(handlerAddress) && DrawLevelOvr1P_IsDeepestSubdivisionFrame(projected))
 	{
 		return DrawLevelOvr1P_GridBucketDeepestCompact(cfg, pb, primMem, block, projected, faceIndex, texture, depth, handlerSlot, inheritedOtEntry);
 	}
 
-	switch (handlerSlot)
+	const struct DrawLevelGridWrapperSeq *seq = DrawLevelOvr1P_GetGridWrapperSeq(handlerSlot);
+	if (seq != NULL)
 	{
-	case 0:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[0], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
+		for (int step = 0; step < seq->count; step++)
 		{
-			return 0;
+			if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, seq->steps[step].indices, faceIndex, texture, depth,
+			                                        seq->steps[step].allowedMask, inheritedOtEntry))
+			{
+				return 0;
+			}
 		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[1], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, texture, depth, allowedQuad,
-		                                          inheritedOtEntry);
-	case 1:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, texture, depth, allowedQuad,
-		                                        inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, texture, depth,
-		                                          allowedQuad, inheritedOtEntry);
-	case 2:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[3], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, texture, depth,
-		                                        allowedTriPrimary, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, texture, depth, allowedQuad,
-		                                        inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, texture, depth, allowedQuad,
-		                                          inheritedOtEntry);
-	case 3:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, texture, depth, allowedQuad,
-		                                        inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, texture, depth,
-		                                          allowedQuad, inheritedOtEntry);
-	case 4:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[1], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, texture, depth,
-		                                        allowedTriPrimary, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, texture, depth, allowedQuad,
-		                                        inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, texture, depth, allowedQuad,
-		                                          inheritedOtEntry);
-	case 7:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[2], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridMixedFaceIndices[3], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, texture, depth, allowedQuad,
-		                                          inheritedOtEntry);
-	case 9:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[2], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, texture, depth,
-		                                        allowedTriSecondary, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, texture, depth, allowedQuad,
-		                                        inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, texture, depth, allowedQuad,
-		                                          inheritedOtEntry);
-	case 11:
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridExtraFaceIndices[0], faceIndex, texture, depth,
-		                                        allowedQuad, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, texture, depth,
-		                                        allowedTriSecondary, inheritedOtEntry))
-		{
-			return 0;
-		}
-		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, texture, depth, allowedQuad,
-		                                        inheritedOtEntry))
-		{
-			return 0;
-		}
-		return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, texture, depth, allowedQuad,
-		                                          inheritedOtEntry);
-	default:
-		break;
+		return 1;
 	}
 
-	DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0x0);
-	if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[0], faceIndex, texture, depth, allowedQuad,
-	                                        inheritedOtEntry))
+	static const u32 sDefaultSlotWords[4] = {0x0, 0xc, 0x30, 0x3c};
+	for (int face = 0; face < 4; face++)
 	{
-		return 0;
+		DrawLevelOvr1P_SetGridFaceSlotWord(projected, sDefaultSlotWords[face]);
+		if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[face], faceIndex, texture, depth,
+		                                        DRAW_LEVEL_OVR1P_DIRECT_QUAD, inheritedOtEntry))
+		{
+			return 0;
+		}
 	}
-	DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0xc);
-	if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[1], faceIndex, texture, depth, allowedQuad,
-	                                        inheritedOtEntry))
-	{
-		return 0;
-	}
-	DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0x30);
-	if (!DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[2], faceIndex, texture, depth, allowedQuad,
-	                                        inheritedOtEntry))
-	{
-		return 0;
-	}
-	DrawLevelOvr1P_SetGridFaceSlotWord(projected, 0x3c);
-	return DrawLevelOvr1P_GridBucketPreflight(cfg, pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[3], faceIndex, texture, depth, allowedQuad,
-	                                          inheritedOtEntry);
+	return 1;
 }
 
 static int DrawLevelOvr1P_GridBucketNearOrDirect(const struct DrawLevelGridBucketConfig *cfg, struct PushBuffer *pb, struct PrimMem *primMem,
