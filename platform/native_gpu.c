@@ -153,6 +153,15 @@ typedef struct
 
 global_variable NativeGpuState s_gpu;
 
+// Keep parsing the OT for VRAM transfers, state changes and offscreen work.
+// Only the disposable screen raster is omitted on an overdue tick.
+static bool s_skipScreenRaster;
+
+static void NativeGpu_SkipScreenRaster(bool skip)
+{
+	s_skipScreenRaster = skip;
+}
+
 internal void NativeGpu_SetCurrentViewStyle(struct NativeGpuViewStyle style)
 {
 	s_gpu.viewStyle = style;
@@ -891,7 +900,7 @@ internal void NativeGpu_PrepareFramebufferFeedback(int tpage)
 		return;
 	}
 
-	if (s_gpu.framebufferFeedbackRunActive)
+	if (s_skipScreenRaster || s_gpu.framebufferFeedbackRunActive)
 	{
 		return;
 	}
@@ -1171,6 +1180,21 @@ void DrawAllSplits()
 	}
 #endif
 
+	if (s_skipScreenRaster)
+	{
+		int i = 1;
+		while (i <= s_gpu.splitIndex && s_gpu.splits[i].drawenv.dfe)
+		{
+			i++;
+		}
+		if (i > s_gpu.splitIndex)
+		{
+			ClearSplits();
+			NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_ALL_SPLITS);
+			return;
+		}
+	}
+
 	NativeGpu_StampVertexFormats();
 
 	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex);
@@ -1191,7 +1215,10 @@ void DrawAllSplits()
 
 	for (int i = 1; i <= s_gpu.splitIndex; i++)
 	{
-		DrawSplit(&s_gpu.splits[i]);
+		if (!s_skipScreenRaster || !s_gpu.splits[i].drawenv.dfe)
+		{
+			DrawSplit(&s_gpu.splits[i]);
+		}
 	}
 
 	// Sampled before the counters are rewound: this frame has now submitted
@@ -1318,7 +1345,7 @@ internal void NativeGpu_BeginUi(void)
 
 	// All viewports precede the UI table. A feedback barrier may already
 	// have flushed the geometry, but the scene still needs its effects.
-	if (s_timeStopPalette || g_config.fxaa)
+	if (!s_skipScreenRaster && (s_timeStopPalette || g_config.fxaa))
 	{
 		if (NativeGpu_HasPendingSplits())
 		{

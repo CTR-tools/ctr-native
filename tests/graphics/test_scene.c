@@ -21,7 +21,7 @@ void NativeRenderer_EndScene(void) { ends++; }
 void NativeRenderer_CaptureFrameIfRequested(void)
 {
 	captures++;
-	CTR_TEST_CHECK_EQ(captures, ends, "capture runs once after scene completion");
+	CTR_TEST_CHECK_EQ(captures + skipped, ends, "capture runs once after scene completion");
 }
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 {
@@ -131,7 +131,7 @@ int main(void)
 	Begin();
 	NativeScene_Finish(false);
 	skipped++;
-	CTR_TEST_CHECK(stores == priorStores + 1 && gpuEnds == 4, "catch-up still completes feedback and GPU bookkeeping");
+	CTR_TEST_CHECK(stores == priorStores && gpuEnds == 4, "catch-up keeps the last feedback and closes GPU bookkeeping");
 	CTR_TEST_CHECK(draws == priorDraws && swaps == 3, "overdue scene skips the display pass and swap");
 	Platform_PinVRAMDisplayFrames(1);
 	Begin();

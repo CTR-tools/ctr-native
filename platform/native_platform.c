@@ -423,6 +423,7 @@ static void NativeScene_Finish(bool present);
 void Platform_EndFrame(void)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_END_FRAME);
+	NativeGpu_SkipScreenRaster(false);
 	NativeScene_Finish(!s_skipPresentation);
 	s_skipPresentation = false;
 	Platform_CalcFPS();
@@ -579,6 +580,7 @@ void Platform_RebaseVBlanks(void)
 	s_vblankClock = (struct NativeFrameClock){0};
 	s_sampleBudget = 0;
 	s_skipPresentation = false;
+	NativeGpu_SkipScreenRaster(false);
 }
 
 internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
@@ -826,9 +828,11 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	NativeReplayScheduler_RecordVSyncPacket(emittedVBlanks);
 #endif
 
-	if (pacedFlip && remaining == 1 && NativeFrameClock_TickDue(s_vblankClock, SDL_GetPerformanceCounter()))
+	if (pacedFlip && remaining == 1 && NativeFrameClock_TickDue(s_vblankClock, SDL_GetPerformanceCounter()) &&
+	    Platform_CanDrawSample() && !NativeGpu_HasPendingSplits() && !g_dbg_emulatorPaused)
 	{
 		s_skipPresentation = true;
+		NativeGpu_SkipScreenRaster(true);
 		s_skippedFlips++;
 	}
 	return s_nativeVBlankCount;

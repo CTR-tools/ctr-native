@@ -123,10 +123,16 @@ static void NativeScene_Finish(bool present)
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
 	present = present || s_pinnedVramDisplayFrames > 0;
-	const struct NativeSceneView view = NativeScene_Complete();
 	if (present)
 	{
+		const struct NativeSceneView view = NativeScene_Complete();
 		NativeScene_Draw(&view);
+	}
+	else
+	{
+		// Keep the last complete screen available for feedback and captures.
+		s_platformBeginScene = false;
+		NativeRenderer_EndScene();
 	}
 	NativeRenderer_EndGpuFrame();
 	if (present)
