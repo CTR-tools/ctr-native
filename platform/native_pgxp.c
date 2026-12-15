@@ -41,6 +41,7 @@ typedef struct
 	const void *start;
 	size_t size;
 	NativePgxpPrimSlot *slots;
+	u32 generation;
 } NativePgxpPrimRegion;
 
 global_variable NativePgxpRegister s_pgxpFifo[3];
@@ -71,11 +72,12 @@ void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
 
 	free(region->slots);
 	region->start = start;
+	region->generation = 1;
 	region->slots = (regionSize != 0) ? (NativePgxpPrimSlot *)calloc(regionSize / sizeof(u32), sizeof(NativePgxpPrimSlot)) : NULL;
 	region->size = (region->slots != NULL) ? regionSize : 0;
 }
 
-internal NativePgxpPrimSlot *NativePgxp_PrimSlot(const void *addr)
+internal NativePgxpPrimSlot *NativePgxp_PrimSlot(const void *addr, u32 *generation)
 {
 	const uintptr_t value = (uintptr_t)addr;
 
@@ -85,6 +87,10 @@ internal NativePgxpPrimSlot *NativePgxp_PrimSlot(const void *addr)
 
 		if ((region->slots != NULL) && (value >= (uintptr_t)region->start) && ((value - (uintptr_t)region->start) < region->size))
 		{
+			if (generation)
+			{
+				*generation = i == NATIVE_PGXP_SAMPLE_REGION ? region->generation : s_pgxpGeneration;
+			}
 			return &region->slots[(value - (uintptr_t)region->start) / sizeof(u32)];
 		}
 	}
@@ -102,7 +108,7 @@ enum
 
 void NativePgxp_PrefetchShadow(const void *packet)
 {
-	const NativePgxpPrimSlot *slot = NativePgxp_PrimSlot(packet);
+	const NativePgxpPrimSlot *slot = NativePgxp_PrimSlot(packet, NULL);
 
 	if (slot == NULL)
 	{
@@ -125,12 +131,13 @@ internal NativePgxpCacheSlot *NativePgxp_CacheSlot(const void *addr)
 
 internal void NativePgxp_SetShadow(const void *dst, NativePgxpVertex vertex)
 {
-	NativePgxpPrimSlot *primSlot = NativePgxp_PrimSlot(dst);
+	u32 generation;
+	NativePgxpPrimSlot *primSlot = NativePgxp_PrimSlot(dst, &generation);
 
 	if (primSlot != NULL)
 	{
 		primSlot->vertex = vertex;
-		primSlot->generation = s_pgxpGeneration;
+		primSlot->generation = generation;
 		return;
 	}
 
@@ -142,7 +149,7 @@ internal void NativePgxp_SetShadow(const void *dst, NativePgxpVertex vertex)
 
 internal void NativePgxp_ClearShadow(const void *dst)
 {
-	NativePgxpPrimSlot *primSlot = NativePgxp_PrimSlot(dst);
+	NativePgxpPrimSlot *primSlot = NativePgxp_PrimSlot(dst, NULL);
 
 	if (primSlot != NULL)
 	{
@@ -159,11 +166,12 @@ internal void NativePgxp_ClearShadow(const void *dst)
 
 internal const NativePgxpVertex *NativePgxp_FindShadow(const void *addr, u32 value)
 {
-	const NativePgxpPrimSlot *primSlot = NativePgxp_PrimSlot(addr);
+	u32 generation;
+	const NativePgxpPrimSlot *primSlot = NativePgxp_PrimSlot(addr, &generation);
 
 	if (primSlot != NULL)
 	{
-		return ((primSlot->generation == s_pgxpGeneration) && (primSlot->vertex.value == value)) ? &primSlot->vertex : NULL;
+		return ((primSlot->generation == generation) && (primSlot->vertex.value == value)) ? &primSlot->vertex : NULL;
 	}
 
 	const NativePgxpCacheSlot *cacheSlot = NativePgxp_CacheSlot(addr);
@@ -317,7 +325,12 @@ bool NativePgxp_BeginSample(const void *start, size_t size)
 		return false;
 	}
 	NativePgxp_TransferScratch(true);
-	memset(region->slots, 0, region->size / sizeof(u32) * sizeof(*region->slots));
+	// A custom track can reserve millions of slots while using only a small fraction.
+	if (++region->generation == 0)
+	{
+		memset(region->slots, 0, region->size / sizeof(u32) * sizeof(*region->slots));
+		region->generation = 1;
+	}
 	NativePgxp_SetWorldPhase(1);
 	return true;
 }

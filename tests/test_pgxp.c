@@ -165,6 +165,11 @@ static void TestSampleIsolation(void)
 	NativePgxp_StoreGteSXY(live, 14, sxy);
 	for (int i = 0; i < 3; i++)
 	{
+		if (i == 2)
+		{
+			s_pgxpRegions[NATIVE_PGXP_SAMPLE_REGION].generation = UINT32_MAX;
+			s_pgxpRegions[NATIVE_PGXP_SAMPLE_REGION].slots[0].generation = 1;
+		}
 		CTR_TEST_CHECK(NativePgxp_BeginSample(sample, sizeof(sample)), "sample region available");
 		CTR_TEST_CHECK(!NativePgxp_Lookup(sample, sxy, &found), "reused sample arena has no stale binding");
 		NativePgxp_GteProject(11.25f, 22.25f, 500.0f, sxy);
