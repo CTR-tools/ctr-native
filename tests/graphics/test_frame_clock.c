@@ -141,6 +141,10 @@ static void TestSlowDisplay(void)
 int main(void)
 {
 	TestPlayableMode();
+	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(2, 1, false), "unused midpoint has a second window");
+	CTR_TEST_CHECK(!NativeFrameClock_RetryMidpoint(2, 1, true) && !NativeFrameClock_RetryMidpoint(2, 2, false) &&
+	               !NativeFrameClock_RetryMidpoint(1, 1, false) && !NativeFrameClock_RetryMidpoint(4, 1, false),
+	               "never duplicate a frame or displace another scheduled slot");
 	TestRate(53693175, 897619);
 	TestRate(50, 1);
 	TestRate(60000, 1001);

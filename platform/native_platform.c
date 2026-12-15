@@ -576,6 +576,7 @@ static struct NativeFrameClock s_vblankClock;
 static struct NativeTickFrames s_tickFrames;
 static bool s_unlocked;
 static u64 s_sampleBudget;
+static bool s_attemptedThisTick;
 static unsigned s_samplePresented, s_sampleDropped, s_skippedFlips;
 static u64 s_peakSampleSwap;
 
@@ -782,6 +783,7 @@ static void Native_RefreshPresentation(void)
 static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample draw, int phase,
                                  u64 now, u64 target, u64 margin)
 {
+	s_attemptedThisTick = true;
 	if (!draw(game, phase))
 	{
 		s_sampleDropped++;
@@ -829,7 +831,8 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 	const u64 step = s_vblankClock.step;
 	const u64 start = s_vblankClock.next - (3 - remaining) * step;
 	const unsigned count = s_tickFrames.count;
-	unsigned slot = remaining == 2 ? 1 : count / 2 + 1;
+	const bool retry = !s_unlocked && NativeFrameClock_RetryMidpoint(count, remaining, s_attemptedThisTick);
+	unsigned slot = remaining == 2 || retry ? 1 : count / 2 + 1;
 	const unsigned end = remaining == 2 && count > 1 ? count / 2 + 1 : count;
 	int previousPhase = 0;
 	while (s_unlocked || slot < end)
@@ -842,7 +845,7 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 		const u64 offset = s_unlocked ? now + s_sampleBudget - start : 2 * step * slot / count;
 		const u64 target = start + offset;
 		slot++;
-		if (!s_unlocked && now > target + margin)
+		if (!s_unlocked && !retry && now > target + margin)
 		{
 			continue;
 		}
@@ -885,6 +888,7 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	// A camera cut removes the sample, but the display budget still advances.
 	if (pacedFlip && remaining == 2)
 	{
+		s_attemptedThisTick = false;
 		NativeFrameClock_NextTick(&s_tickFrames);
 	}
 	if (pacedFlip && draw && !emittedVBlanks)

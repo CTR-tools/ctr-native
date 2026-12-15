@@ -90,6 +90,13 @@ static inline struct NativeTickFrames NativeFrameClock_Rate(struct NativeRefresh
 	};
 }
 
+// A busy first half may leave the midpoint undrawn. Retry once after
+// polling input, using the remaining budget before the confirmed flip.
+static inline bool NativeFrameClock_RetryMidpoint(unsigned count, unsigned remaining, bool attempted)
+{
+	return count == 2 && remaining == 1 && !attempted;
+}
+
 static inline void NativeFrameClock_NextTick(struct NativeTickFrames *frames)
 {
 	frames->carry += frames->increment;
