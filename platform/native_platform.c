@@ -28,6 +28,9 @@
 #include <stdlib.h>
 
 SDL_Window *g_window = NULL;
+static bool s_refreshDirty = true;
+static bool s_visualVsync;
+static void Native_RefreshPresentation(void);
 
 uint32_t Platform_RandomSeed(void)
 {
@@ -414,6 +417,11 @@ void Platform_BeginFrame(void)
 		SDL_GetWindowSize(g_window, &g_windowWidth, &g_windowHeight);
 		Platform_UpdateCursorVisibility();
 		NativeRenderer_ResetDevice();
+		s_refreshDirty = true;
+	}
+	if (NativePresentation_Enabled() && (s_refreshDirty || s_visualVsync != g_config.vsync))
+	{
+		Native_RefreshPresentation();
 	}
 }
 
@@ -462,8 +470,13 @@ void Platform_PollHostEvents(void)
 		case SDL_EVENT_WINDOW_RESIZED:
 			Platform_HandleWindowResize(event.window.data1, event.window.data2);
 			break;
+		case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+		case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
+			s_refreshDirty = true;
+			break;
 		case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
 		case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+			s_refreshDirty = true;
 			Platform_UpdateCursorVisibility();
 			break;
 		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -553,6 +566,8 @@ int NikoGetEnterKey(void)
 #define NATIVE_VSYNC_SPIN_US     200
 
 static struct NativeFrameClock s_vblankClock;
+static struct NativeTickFrames s_tickFrames;
+static bool s_unlocked;
 static u64 s_sampleBudget;
 static unsigned s_samplePresented, s_sampleDropped, s_skippedFlips;
 static u64 s_peakSampleSwap;
@@ -579,6 +594,7 @@ void Platform_RebaseVBlanks(void)
 {
 	s_vblankClock = (struct NativeFrameClock){0};
 	s_sampleBudget = 0;
+	s_tickFrames.carry = 0;
 	s_skipPresentation = false;
 	NativeGpu_SkipScreenRaster(false);
 }
@@ -732,34 +748,39 @@ internal void Native_WaitAndEmitVBlank(void)
 	NativeFrameClock_Advance(&s_vblankClock);
 }
 
-// This experiment runs only in the wait already requested by ReadyToFlip.
-// Catch-up and replay have priority and never request an extra swap.
-static void Native_TryPresent(struct GameTracker *game, unsigned remaining, PlatformDrawSample draw)
+static void Native_RefreshPresentation(void)
 {
-	if (s_unpacedVBlanks || g_config.vsync || NativeReplayScheduler_IsCapturing() || NativeReplayScheduler_IsPlayback() ||
-	    !s_vblankClock.next)
+	const enum NativePresentationMode mode = NativePresentation_Mode();
+	s_refreshDirty = false;
+	s_visualVsync = g_config.vsync;
+	s_unlocked = mode == NATIVE_PRESENT_UNLOCKED && !s_visualVsync;
+	s_tickFrames = (struct NativeTickFrames){.increment = 2, .divisor = 1};
+	if (s_unlocked || (mode == NATIVE_PRESENT_60 && !s_visualVsync))
 	{
 		return;
 	}
-	const u64 freq = SDL_GetPerformanceFrequency();
-	const u64 now = SDL_GetPerformanceCounter();
-	enum { FIRST_SAMPLE_US = 4000, SWAP_MARGIN_US = 500 };
-	const u64 margin = Native_CounterFromMicroseconds(freq, SWAP_MARGIN_US);
-	if (!s_sampleBudget)
+	const SDL_DisplayID display = SDL_GetDisplayForWindow(g_window);
+	const SDL_DisplayMode *info = display ? SDL_GetCurrentDisplayMode(display) : NULL;
+	struct NativeRefreshRate rate = NativeFrameClock_Refresh(info ? info->refresh_rate_numerator : 0,
+	                                                       info ? info->refresh_rate_denominator : 0,
+	                                                       info ? info->refresh_rate : 0);
+	printf("[Presentation] display=%u rate=%u/%u vsync=%d\n", display, rate.numerator, rate.denominator, s_visualVsync);
+	struct NativeTickFrames frames = NativeFrameClock_Rate(rate, NATIVE_GPU_CLOCK_HZ, NATIVE_VBLANK_GPU_CYCLES);
+	if (mode != NATIVE_PRESENT_60 || frames.increment < 2 * frames.divisor)
 	{
-		s_sampleBudget = Native_CounterFromMicroseconds(freq, FIRST_SAMPLE_US);
+		s_tickFrames = frames;
 	}
-	if (!NativeFrameClock_CanSample(&s_vblankClock, remaining, now, s_sampleBudget + margin))
-	{
-		return;
-	}
-	if (!draw(game, FP_ONE / 2))
+}
+
+static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample draw, int phase,
+                                 u64 now, u64 target, u64 margin)
+{
+	if (!draw(game, phase))
 	{
 		s_sampleDropped++;
-		return;
+		return false;
 	}
 	const u64 ready = SDL_GetPerformanceCounter();
-	// Decay a slow draw estimate so a single stall cannot disable sampling.
 	const u64 cost = ready - now;
 	const u64 ceiling = s_vblankClock.step / 2;
 	s_sampleBudget -= s_sampleBudget / 8;
@@ -767,15 +788,16 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 	{
 		s_sampleBudget = cost < ceiling ? cost : ceiling;
 	}
-	if (ready < s_vblankClock.next)
+	// The driver supplies the wait when swap interval is enabled.
+	if (!s_visualVsync && !s_unlocked && ready < target)
 	{
-		Native_WaitUntilCounter(s_vblankClock.next);
+		Native_WaitUntilCounter(target);
 	}
 	const u64 before = SDL_GetPerformanceCounter();
 	if (before > s_vblankClock.next + margin)
 	{
 		s_sampleDropped++;
-		return;
+		return false;
 	}
 	NativeRenderer_SwapWindow();
 	const u64 swap = SDL_GetPerformanceCounter() - before;
@@ -784,6 +806,50 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 		s_peakSampleSwap = swap;
 	}
 	s_samplePresented++;
+	return true;
+}
+
+static void Native_TryPresent(struct GameTracker *game, unsigned remaining, PlatformDrawSample draw)
+{
+	if (remaining == 2)
+	{
+		NativeFrameClock_NextTick(&s_tickFrames);
+	}
+	const u64 freq = SDL_GetPerformanceFrequency();
+	enum { FIRST_SAMPLE_US = 4000, SWAP_MARGIN_US = 500 };
+	const u64 margin = Native_CounterFromMicroseconds(freq, SWAP_MARGIN_US);
+	if (!s_sampleBudget)
+	{
+		s_sampleBudget = Native_CounterFromMicroseconds(freq, FIRST_SAMPLE_US);
+	}
+
+	const u64 step = s_vblankClock.step;
+	const u64 start = s_vblankClock.next - (3 - remaining) * step;
+	const unsigned count = s_tickFrames.count;
+	unsigned slot = remaining == 2 ? 1 : count / 2 + 1;
+	const unsigned end = remaining == 2 && count > 1 ? count / 2 + 1 : count;
+	int previousPhase = 0;
+	while (s_unlocked || slot < end)
+	{
+		const u64 now = SDL_GetPerformanceCounter();
+		if (!NativeFrameClock_CanSample(&s_vblankClock, now, s_sampleBudget + margin))
+		{
+			break;
+		}
+		const u64 offset = s_unlocked ? now + s_sampleBudget - start : 2 * step * slot / count;
+		const u64 target = start + offset;
+		slot++;
+		if (!s_unlocked && now > target + margin)
+		{
+			continue;
+		}
+		const int phase = (int)(offset * FP_ONE / (2 * step));
+		if (phase <= previousPhase || phase >= FP_ONE || !Native_PresentSample(game, draw, phase, now, target, margin))
+		{
+			break;
+		}
+		previousPhase = phase;
+	}
 }
 
 static int Native_VSync(int mode, struct GameTracker *game, int remaining, PlatformDrawSample draw)
@@ -810,10 +876,10 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	}
 #endif
 
-	const bool pacedFlip = draw && remaining > 0 && remaining <= 2 && !s_unpacedVBlanks &&
+	const bool pacedFlip = draw && s_tickFrames.divisor && remaining > 0 && remaining <= 2 && !s_unpacedVBlanks &&
 	                       !NativeReplayScheduler_IsCapturing() && !NativeReplayScheduler_IsPlayback();
 	emittedVBlanks += Native_CatchUpDueVBlanks(pacedFlip);
-	if (draw && !emittedVBlanks)
+	if (pacedFlip && !emittedVBlanks)
 	{
 		Native_TryPresent(game, remaining, draw);
 	}
@@ -828,7 +894,7 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	NativeReplayScheduler_RecordVSyncPacket(emittedVBlanks);
 #endif
 
-	if (pacedFlip && remaining == 1 && NativeFrameClock_TickDue(s_vblankClock, SDL_GetPerformanceCounter()) &&
+	if (pacedFlip && remaining == 1 && (!s_tickFrames.count || NativeFrameClock_TickDue(s_vblankClock, SDL_GetPerformanceCounter())) &&
 	    Platform_CanDrawSample() && !NativeGpu_HasPendingSplits() && !g_dbg_emulatorPaused)
 	{
 		s_skipPresentation = true;

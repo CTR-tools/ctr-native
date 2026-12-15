@@ -12,8 +12,15 @@ bool NativeBench_Active(void);
 // --bench-unpaced removes wall-clock waits and keeps loading steps repeatable.
 bool NativeBench_Unpaced(void);
 int NativeBench_Redraws(void);
-// --play-60 keeps the normal menu and controls. --bench-present-60 is
-// the equivalent switch for an automated, paced demo race.
+// --play-{60,auto,unlocked} and --bench-present-{60,auto,unlocked}.
+enum NativePresentationMode
+{
+	NATIVE_PRESENT_ORIGINAL,
+	NATIVE_PRESENT_60,
+	NATIVE_PRESENT_AUTO,
+	NATIVE_PRESENT_UNLOCKED,
+};
+enum NativePresentationMode NativePresentation_Mode(void);
 bool NativePresentation_Enabled(void);
 int NativeBench_LevelID(void);
 int NativeBench_RaceFrames(void);

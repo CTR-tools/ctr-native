@@ -38,12 +38,9 @@ static inline void NativeFrameClock_Advance(struct NativeFrameClock *clock)
 	}
 }
 
-// The first of two VBlanks is the midpoint. A separate 60 Hz clock
-// would drift relative to NTSC and periodically bunch frames together.
-static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clock, unsigned remaining,
-                                              uint64_t now, uint64_t budget)
+static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clock, uint64_t now, uint64_t budget)
 {
-	return remaining == 2 && clock->step && now < clock->next && clock->next - now > budget;
+	return clock->step && now < clock->next && clock->next - now > budget;
 }
 
 // After the flip, skip its presentation only if the following tick is due.
@@ -56,4 +53,46 @@ static inline bool NativeFrameClock_TickDue(struct NativeFrameClock clock, uint6
 	}
 	NativeFrameClock_Advance(&clock);
 	return now >= clock.next;
+}
+
+struct NativeRefreshRate
+{
+	uint32_t numerator, denominator;
+};
+
+static inline struct NativeRefreshRate NativeFrameClock_Refresh(int numerator, int denominator, float hz)
+{
+	if (numerator > 0 && denominator > 0)
+	{
+		return (struct NativeRefreshRate){numerator, denominator};
+	}
+	if (hz >= 1 && hz <= UINT32_MAX / 1000)
+	{
+		return (struct NativeRefreshRate){(uint32_t)(hz * 1000.0 + 0.5), 1000};
+	}
+	return (struct NativeRefreshRate){60, 1};
+}
+
+// Allocate exactly the display periods earned by two NTSC VBlanks. Spread
+// them within the tick, reserving the last slot for the confirmed image.
+struct NativeTickFrames
+{
+	uint64_t carry, increment, divisor;
+	unsigned count;
+};
+
+static inline struct NativeTickFrames NativeFrameClock_Rate(struct NativeRefreshRate rate,
+                                                            uint32_t gpuHz, uint32_t cycles)
+{
+	return (struct NativeTickFrames){
+		.increment = (uint64_t)rate.numerator * cycles * 2,
+		.divisor = (uint64_t)rate.denominator * gpuHz,
+	};
+}
+
+static inline void NativeFrameClock_NextTick(struct NativeTickFrames *frames)
+{
+	frames->carry += frames->increment;
+	frames->count = (unsigned)(frames->carry / frames->divisor);
+	frames->carry %= frames->divisor;
 }

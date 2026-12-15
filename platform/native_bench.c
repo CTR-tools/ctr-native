@@ -12,11 +12,36 @@ enum
 };
 
 static int s_benchRedraws;
-static bool s_present60;
+static enum NativePresentationMode s_presentation;
+
+enum NativePresentationMode NativePresentation_Mode(void)
+{
+	return s_presentation;
+}
+
+static enum NativePresentationMode NativePresentation_Parse(const char *arg, bool bench)
+{
+	const char *prefix = bench ? "--bench-present-" : "--play-";
+	size_t length = strlen(prefix);
+	if (strncmp(arg, prefix, length) != 0)
+	{
+		return NATIVE_PRESENT_ORIGINAL;
+	}
+	const char *value = arg + length;
+	if (strcmp(value, "auto") == 0)
+	{
+		return NATIVE_PRESENT_AUTO;
+	}
+	if (strcmp(value, "unlocked") == 0)
+	{
+		return NATIVE_PRESENT_UNLOCKED;
+	}
+	return strcmp(value, "60") == 0 ? NATIVE_PRESENT_60 : NATIVE_PRESENT_ORIGINAL;
+}
 
 bool NativePresentation_Enabled(void)
 {
-	return s_present60;
+	return s_presentation != NATIVE_PRESENT_ORIGINAL;
 }
 
 int NativeBench_Redraws(void)
@@ -50,17 +75,18 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	const char *redraws = NativeBench_ArgValue(argc, argv, "--bench-redraws");
 	s_benchActive = level != NULL;
 	s_benchRedraws = 0;
-	s_present60 = false;
+	s_presentation = NATIVE_PRESENT_ORIGINAL;
+	s_benchUnpaced = false;
+	for (int i = 1; i < argc; i++)
+	{
+		s_presentation = NativePresentation_Parse(argv[i], s_benchActive);
+		if (NativePresentation_Enabled())
+		{
+			break;
+		}
+	}
 	if (!s_benchActive)
 	{
-		for (int i = 1; i < argc; i++)
-		{
-			if (strcmp(argv[i], "--play-60") == 0)
-			{
-				s_present60 = true;
-				break;
-			}
-		}
 		return;
 	}
 	if (redraws)
@@ -70,18 +96,15 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 		if (count > 0 && count <= MAX_BENCH_REDRAWS)
 		{
 			s_benchRedraws = (int)count;
+			s_presentation = NATIVE_PRESENT_ORIGINAL;
 		}
 	}
 	s_benchLevelID = atoi(level);
 	for (int i = 1; i < argc; i++)
 	{
-		if (strcmp(argv[i], "--bench-present-60") == 0 && !s_benchRedraws)
-		{
-			s_present60 = true;
-		}
 		if (strcmp(argv[i], "--bench-unpaced") == 0)
 		{
-			s_present60 = false;
+			s_presentation = NATIVE_PRESENT_ORIGINAL;
 			s_benchUnpaced = true;
 			Platform_RequestUnpacedVBlanks();
 			// Voice availability affects audio RNG even when the host cannot drain PCM in time.
