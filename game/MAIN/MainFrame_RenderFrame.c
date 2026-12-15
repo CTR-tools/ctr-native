@@ -1,6 +1,7 @@
 #include <common.h>
 #include <platform/graphics/native_draw_distance.h>
 #include "../RenderLevel/RenderLevelLod.h"
+#include "../UI/UI_FinalLap.h"
 #include <platform/native_pgxp.h>
 #include <platform/native_gpu.h>
 
@@ -203,8 +204,9 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	if ((gGT->gameMode1 & PAUSE_ALL) == 0 || !g_config.livePauseBackground)
 	{
 		RenderAllHUD(gGT);
-		// HUD layout reserves Final Lap's row before drawing decrements its timer.
-		DrawFinalLap(gGT);
+		// HUD layout reserves the row before the timer advances.
+		const struct FinalLapFrame finalLap = UI_FinalLap_Advance(gGT);
+		UI_FinalLap_Draw(gGT, &finalLap);
 	}
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 
@@ -441,78 +443,6 @@ void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	window.h += 6;
 
 	RECTMENU_DrawInnerRect(&window, 1, gGT->backBuffer->otMem.uiOT);
-}
-
-void DrawFinalLap(struct GameTracker *gGT)
-{
-	int i;
-	int textTimer;
-	struct PushBuffer *pb;
-
-	int startX;
-	int endX;
-	int posY;
-
-	SVec2 resultPos;
-
-	// number of players
-	for (i = 0; i < 4; i++)
-	{
-		// time remaining in animation
-		textTimer = sdata->finalLapTextTimer[i];
-
-		// skip if not drawing "FINAL LAP"
-		if (textTimer == 0)
-		{
-			continue;
-		}
-
-		// turn "time remaining" into "time elapsed",
-		// 90 frames total in animation, 1.5 seconds
-		textTimer = 90 - textTimer;
-
-		// camera
-		pb = &gGT->pushBuffer[i];
-
-		// << 0x10, >> 0x12
-		posY = pb->rect.h / 4;
-
-		// fly from right to center
-		if (textTimer <= 10)
-		{
-			startX = pb->rect.w + 100;
-			endX = pb->rect.w / 2;
-
-			goto DrawFinalLapString;
-		}
-
-		// sit in center
-		if (textTimer <= 0x50)
-		{
-			startX = pb->rect.w / 2;
-			endX = startX;
-
-			// for duration
-			textTimer -= 10;
-
-			goto DrawFinalLapString;
-		}
-
-		// fly from center to left
-		startX = pb->rect.w / 2;
-		endX = -100;
-		textTimer -= 0x50;
-
-	DrawFinalLapString:
-
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(resultPos)), (s16)startX, (s16)posY, (s16)endX, (s16)posY, textTimer, 10);
-
-		// need to specify OT, or else "FINAL LAP" will draw on top of character icons,
-		// and by doing this, "FINAL LAP" draws under the character icons instead
-		DecalFont_DrawLineOT(sdata->lngStrings[LNG_FINAL_LAP], resultPos.x, resultPos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE), pb->ptrOT);
-
-		sdata->finalLapTextTimer[i]--;
-	}
 }
 
 void RainLogic(struct GameTracker *gGT)

@@ -85,6 +85,7 @@ ctr_add_test_suite(test_character_select_grid SOURCES character-select/test_char
 ctr_add_test_suite(test_character_select_list SOURCES character-select/test_character_select_list.c)
 ctr_add_test_suite(test_character_policy SOURCES custom-characters/test_character_policy.c)
 ctr_add_test_suite(test_lap_clock SOURCES test_lap_clock.c)
+ctr_add_test_suite(test_final_lap SOURCES hud/test_final_lap.c)
 ctr_add_test_suite(test_native_libpad SOURCES config/test_native_libpad.c ${CMAKE_SOURCE_DIR}/platform/native_libpad.c)
 ctr_add_test_suite(test_gamepad SOURCES config/test_gamepad.c ${CMAKE_SOURCE_DIR}/platform/native_libpad.c)
 ctr_add_test_suite(test_character_model
@@ -316,6 +317,7 @@ ctr_add_test_suite(test_race_field
 ctr_add_test_suite(test_load_roster SOURCES test_load_roster.c)
 ctr_add_test_suite(test_load_queue SOURCES test_load_queue.c)
 ctr_add_test_suite(test_load_pacing SOURCES test_load_pacing.c)
+ctr_add_test_suite(test_tick_trace SOURCES test_tick_trace.c LIBRARIES SDL3::SDL3)
 
 # The Chaos catalogue and race gate, both header-only, for the same reason.
 ctr_add_test_suite(test_chaos_effect

@@ -5,6 +5,7 @@
 #if defined(CTR_INTERNAL)
 #include <game/adventure-rules/AdventureSlots.h>
 #include "platform/native_audio.h"
+#include "platform/native_bench.h"
 #include "platform/native_build_info.h"
 #include "platform/native_checkpoint.h"
 #include "platform/native_checkpoint_file.h"
@@ -931,7 +932,7 @@ internal void NativeReplayScheduler_CloseFiles(void)
 	if (s_file == NULL)
 	{
 		NativeReplayScheduler_CloseCheckpointFile();
-		NativeAudio_SetDeterministicRenderMode(0);
+		NativeAudio_SetDeterministicRenderMode(NativeBench_Unpaced());
 		s_mode = NATIVE_REPLAY_MODE_NONE;
 		s_stopRequested = 0;
 		return;
@@ -950,7 +951,7 @@ internal void NativeReplayScheduler_CloseFiles(void)
 	fclose(s_file);
 	s_file = NULL;
 	NativeReplayScheduler_CloseCheckpointFile();
-	NativeAudio_SetDeterministicRenderMode(0);
+	NativeAudio_SetDeterministicRenderMode(NativeBench_Unpaced());
 	if (s_reportEnabled != 0)
 	{
 		s_reportCompleted = 1;

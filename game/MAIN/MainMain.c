@@ -398,7 +398,8 @@ u32 CTR_Main(void)
 				DecalFont_DrawMultiLine(sdata->lngStrings[LNG_DEMO_MODE_PRESS_ANY_BUTTON_TO_EXIT], 0x100, uVar12, 0x200, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 			}
 
-			if ((gGT->gameMode1 & LOADING) == 0)
+			const bool runGameLogic = (gGT->gameMode1 & LOADING) == 0;
+			if (runGameLogic)
 			{
 #if defined(CTR_INTERNAL)
 				NativePerf_BeginScope(NATIVE_PERF_BUCKET_GAME_LOGIC);
@@ -441,7 +442,7 @@ u32 CTR_Main(void)
 			{
 				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(gGT);
 
-				NativeTickTrace_End(&replayFrameInfo, gGT);
+				NativeTickTrace_End(&replayFrameInfo, gGT, runGameLogic);
 				if (NativeReplayScheduler_EndFrame(&replayFrameInfo) != 0)
 				{
 					return 0;

@@ -1,4 +1,5 @@
 #include <platform/native_bench.h>
+#include <platform/native_audio.h>
 #include <platform.h>
 
 #include <stdlib.h>
@@ -11,6 +12,7 @@ enum
 };
 
 static bool s_benchActive;
+static bool s_benchUnpaced;
 static int s_benchLevelID;
 static int s_benchRaceFrames = NATIVE_BENCH_FPS * NATIVE_BENCH_DEFAULT_SECONDS;
 
@@ -40,7 +42,10 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 		{
 			if (strcmp(argv[i], "--bench-unpaced") == 0)
 			{
+				s_benchUnpaced = true;
 				Platform_RequestUnpacedVBlanks();
+				// Voice availability affects audio RNG even when the host cannot drain PCM in time.
+				NativeAudio_SetDeterministicRenderMode(1);
 				break;
 			}
 		}
@@ -54,6 +59,11 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 bool NativeBench_Active(void)
 {
 	return s_benchActive;
+}
+
+bool NativeBench_Unpaced(void)
+{
+	return s_benchUnpaced;
 }
 
 int NativeBench_LevelID(void)

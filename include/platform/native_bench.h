@@ -9,6 +9,8 @@
 // Combine it with --perf to record a repeatable lap without anyone at the pad.
 void NativeBench_ConfigureFromArgs(int argc, char **argv);
 bool NativeBench_Active(void);
+// --bench-unpaced removes wall-clock waits and keeps loading steps repeatable.
+bool NativeBench_Unpaced(void);
 int NativeBench_LevelID(void);
 int NativeBench_RaceFrames(void);
 void NativeBench_Finish(void);

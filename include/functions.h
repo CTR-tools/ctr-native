@@ -413,6 +413,7 @@ void LOAD_NextQueuedFile(void);
 void LOAD_FinishVramUploadNow(void);
 void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile, uint32_t startMS);
 void LOAD_UpdateSoundFade(const struct GameTracker *gGT);
+bool LOAD_RequiresFixedPacing(void);
 bool LOAD_KeepsSoundBanks(int levelID);
 
 void MainDB_OTMem(struct OTMem *otMem, u32 size);
@@ -426,7 +427,6 @@ void MainDrawCb_DrawSync(void);
 void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
 void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
 void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
-void DrawFinalLap(struct GameTracker *gGT);
 void RainLogic(struct GameTracker *gGT);
 void MenuHighlight(void);
 void RenderAllWeather(struct GameTracker *gGT);

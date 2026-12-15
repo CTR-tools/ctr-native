@@ -1,6 +1,8 @@
 #include <common.h>
+#include <ovr_231.h>
 #include <platform.h>
 #include <platform/native_external_file.h>
+#include <platform/native_log.h>
 #include <platform/native_replay_scheduler.h>
 #include <platform/native_tick_trace.h>
 #include <stdio.h>
@@ -54,6 +56,11 @@ void NativeTickTrace_Begin(const struct GamepadSystem *pads)
 
 // Emit only named scalar values. Never compare raw resident memory.
 #define TRACE_FIELD(owner, field) fprintf(s_tickTrace, " " #field "=%u", (unsigned)(owner)->field)
+#define TRACE_ARRAY(owner, field) \
+	for (size_t i = 0; i < sizeof((owner)->field) / sizeof((owner)->field[0]); i++) \
+	{ \
+		fprintf(s_tickTrace, " " #field "[%u]=%u", (unsigned)i, (unsigned)(owner)->field[i]); \
+	}
 
 static void NativeTickTrace_Drivers(const struct GameTracker *game, enum THREAD_BUCKET bucket)
 {
@@ -81,6 +88,14 @@ static void NativeTickTrace_Drivers(const struct GameTracker *game, enum THREAD_
 		TRACE_FIELD(d, heldItemID);
 		TRACE_FIELD(d, numHeldItems);
 		TRACE_FIELD(d, numWumpas);
+		TRACE_FIELD(d, numCrystals);
+		TRACE_FIELD(d, numTimeCrates);
+		TRACE_FIELD(d, itemRollTimer);
+		TRACE_FIELD(d, invincibleTimer);
+		TRACE_FIELD(d, driverRank);
+		TRACE_FIELD(d, checkpoint.currentIndex);
+		TRACE_FIELD(d, checkpoint.branchChoiceIndex);
+		TRACE_FIELD(d, distanceToFinish_checkpoint);
 		TRACE_FIELD(d, lapIndex);
 		TRACE_FIELD(d, lapTime);
 		TRACE_FIELD(d, timeElapsedInRace);
@@ -94,12 +109,70 @@ static void NativeTickTrace_Drivers(const struct GameTracker *game, enum THREAD_
 		if (bucket == GHOST)
 		{
 			TRACE_FIELD(d, ghostID);
+			TRACE_FIELD(d, ghostBoolInit);
 			TRACE_FIELD(d, ghostBoolStarted);
+			if (d->ghostTape)
+			{
+				TRACE_FIELD(d, ghostTape->packetID);
+				TRACE_FIELD(d, ghostTape->timeElapsedInRace);
+				TRACE_FIELD(d, ghostTape->packetTimelineTimeMS);
+				TRACE_FIELD(d, ghostTape->timeInPacket01);
+				TRACE_FIELD(d, ghostTape->timeInPacket32);
+			}
 		}
 	}
 }
 
-void NativeTickTrace_End(const struct NativeReplaySchedulerFrameInfo *frame, const struct GameTracker *game)
+static void NativeTickTrace_Object(const struct Thread *t, int bucket)
+{
+	TRACE_FIELD(t, timesDestroyed);
+	TRACE_FIELD(t, flags);
+	if (!t->object || (t->flags & THREAD_FLAG_DEAD))
+	{
+		return;
+	}
+	if (bucket == MINE)
+	{
+		const struct MineWeapon *mine = t->object;
+		TRACE_FIELD(mine, velocity.x);
+		TRACE_FIELD(mine, velocity.y);
+		TRACE_FIELD(mine, velocity.z);
+		TRACE_FIELD(mine, parentSafetyFrames);
+		TRACE_FIELD(mine, boolDestroyed);
+		TRACE_FIELD(mine, jumpsRemaining);
+		TRACE_FIELD(mine, cooldown);
+		TRACE_FIELD(mine, flags);
+	}
+	else if (bucket == TRACKING)
+	{
+		const struct TrackerWeapon *tracker = t->object;
+		TRACE_FIELD(tracker, vel.x);
+		TRACE_FIELD(tracker, vel.y);
+		TRACE_FIELD(tracker, vel.z);
+		TRACE_FIELD(tracker, parentSafetyFrames);
+		TRACE_FIELD(tracker, blindFrames);
+		TRACE_FIELD(tracker, distanceToTarget);
+		TRACE_FIELD(tracker, flags);
+		if (t->funcThTick == RB_Warpball_ThTick)
+		{
+			TRACE_FIELD(tracker, driversHit);
+			TRACE_FIELD(tracker, pathProgress);
+			TRACE_FIELD(tracker, timeAlive);
+		}
+	}
+	else
+	{
+		return;
+	}
+	if (t->inst)
+	{
+		TRACE_FIELD(t, inst->matrix.t[0]);
+		TRACE_FIELD(t, inst->matrix.t[1]);
+		TRACE_FIELD(t, inst->matrix.t[2]);
+	}
+}
+
+void NativeTickTrace_End(const struct NativeReplaySchedulerFrameInfo *frame, const struct GameTracker *game, bool ranGameLogic)
 {
 	if (!s_tickTrace)
 	{
@@ -107,13 +180,22 @@ void NativeTickTrace_End(const struct NativeReplaySchedulerFrameInfo *frame, con
 	}
 	fprintf(s_tickTrace, "startVBlank=%d endVBlank=%d", s_tickStartVBlank, Platform_GetVBlankCount());
 	fprintf(s_tickTrace, " startRandom=%u", (unsigned)s_tickStartRandom);
+	fprintf(s_tickTrace, " ranGameLogic=%d", ranGameLogic);
 	TRACE_FIELD(frame, frameCounter);
+	TRACE_FIELD(frame, frameTimer);
+	TRACE_FIELD(frame, framesInThisLEV);
 	TRACE_FIELD(frame, mainGameState);
 	TRACE_FIELD(frame, loadingStage);
 	TRACE_FIELD(frame, levelID);
 	TRACE_FIELD(game, gameMode1);
 	TRACE_FIELD(game, gameMode2);
 	TRACE_FIELD(game, numPlyrCurrGame);
+	TRACE_FIELD(game, trafficLightsTimer);
+	TRACE_FIELD(game, numLaps);
+	TRACE_FIELD(game, timerEndOfRaceVS);
+	TRACE_FIELD(game, podiumRewardID);
+	TRACE_ARRAY(game, lapTime);
+	TRACE_ARRAY(game, winnerIndex);
 	TRACE_FIELD(frame, timer);
 	TRACE_FIELD(frame, elapsedTimeMS);
 	TRACE_FIELD(frame, elapsedEventTime);
@@ -136,10 +218,13 @@ void NativeTickTrace_End(const struct NativeReplaySchedulerFrameInfo *frame, con
 		TRACE_FIELD(pad, stickRX);
 		TRACE_FIELD(pad, stickRY);
 	}
-	for (int i = 0; i < ADV_PROGRESS_WORD_COUNT; i++)
-	{
-		fprintf(s_tickTrace, " reward%d=%u", i, (unsigned)sdata->advProgress.rewards[i]);
-	}
+	const struct AdvProgress *progress = &sdata->advProgress;
+	TRACE_FIELD(progress, characterID);
+	TRACE_FIELD(progress, HubLevYouSavedOn);
+	TRACE_ARRAY(progress, rewards);
+	TRACE_ARRAY(progress, timesLostRacePerLev);
+	TRACE_ARRAY(progress, timesLostCupRace);
+	TRACE_ARRAY(progress, timesLostBossRace);
 	// Loading can replace the thread pools between frames.
 	if (frame->loadingStage == LOAD_IDLE)
 	{
@@ -148,11 +233,11 @@ void NativeTickTrace_End(const struct NativeReplaySchedulerFrameInfo *frame, con
 		NativeTickTrace_Drivers(game, GHOST);
 		for (int bucket = STATIC; bucket < NUM_BUCKETS; bucket++)
 		{
+			unsigned index = 0;
 			for (const struct Thread *t = game->threadBuckets[bucket].thread; t; t = t->siblingThread)
 			{
-				fprintf(s_tickTrace, " objectBucket=%d", bucket);
-				TRACE_FIELD(t, timesDestroyed);
-				TRACE_FIELD(t, flags);
+				fprintf(s_tickTrace, " objectBucket=%d objectIndex=%u", bucket, index++);
+				NativeTickTrace_Object(t, bucket);
 			}
 		}
 	}
@@ -164,3 +249,4 @@ void NativeTickTrace_End(const struct NativeReplaySchedulerFrameInfo *frame, con
 }
 
 #undef TRACE_FIELD
+#undef TRACE_ARRAY

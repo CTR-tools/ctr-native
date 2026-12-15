@@ -1,5 +1,6 @@
 #include <common.h>
 #include <extended_lap_times.h>
+#include "UI/UI_FinalLap.h"
 #include "Vehicle/VehicleRetailMemory.h"
 
 enum PlayLevelConstants
@@ -13,7 +14,6 @@ enum PlayLevelConstants
 	PLAYLEVEL_LOWEST_LAP_SENTINEL = -10,
 	PLAYLEVEL_DISTANCE_SENTINEL = 0x3fffffff,
 	PLAYLEVEL_FINAL_LAP_SOUND = 0x66,
-	PLAYLEVEL_FINAL_LAP_TEXT_FRAMES = CTR_SECONDS_TO_FRAMES(3),
 	PLAYLEVEL_CONFETTI_PARTICLES = 250,
 	PLAYLEVEL_SINGLE_WINNER_COUNT = 1,
 	PLAYLEVEL_FIRST_WINNER_INDEX = 0,
@@ -143,7 +143,7 @@ void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool co
 		}
 		if (driver->lapIndex == tracker->numLaps - 1 && (driver->actionsFlagSet & ACTION_BOT) == 0)
 		{
-			sdata->finalLapTextTimer[driver->driverID] = PLAYLEVEL_FINAL_LAP_TEXT_FRAMES;
+			sdata->finalLapTextTimer[driver->driverID] = UI_FINAL_LAP_FRAMES;
 		}
 	}
 	if (driver->lapIndex != tracker->numLaps || (driver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)

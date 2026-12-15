@@ -19,9 +19,11 @@ def compare(reference, candidate):
         for a, b in zip_longest(left.split(), right.split(), fillvalue="<end>"):
             if a != b:
                 raise ValueError(f"Tick {count}, {context}: expected {a}, got {b}")
-            if a.startswith(("pad=", "bucket=", "objectBucket=")):
+            if a.startswith("characterID="):
+                context = "adventure"
+            elif a.startswith(("pad=", "bucket=", "objectBucket=")):
                 context = a
-            elif a.startswith("driverID="):
+            elif a.startswith(("driverID=", "objectIndex=")):
                 context += " " + a
     if not count:
         raise ValueError("Empty trace")
