@@ -227,7 +227,6 @@ static u8 RenderBucket_SaturateU8(int value)
 #include "RenderBucket_DrawInstPrim_Normal.c"
 #include "RenderBucket_DrawInstPrim_DepthFade.c"
 
-#include "RenderBucket_Writers.c"
 
 static int RenderBucket_DrawInstPrim_NormalAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0)
 {
@@ -236,172 +235,8 @@ static int RenderBucket_DrawInstPrim_NormalAtRange(struct RenderBucketDrawContex
 	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, tex, RenderBucket_GetNormalOTEntry(activeRange, depthMac0));
 }
 
-static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
-                                                          int depthMac0)
+static u32 RenderBucket_LightFlatTextureColor(u32 sourceColor, int signedTest)
 {
-	u32 *otEntry;
-	int signedTest;
-	u32 litColor;
-	int add;
-	u32 r;
-	u32 g;
-	u32 b;
-	u32 texWord1;
-	u32 codeWord;
-	u32 tpageMask;
-
-	if ((char *)ctx->primMem->cursor + sizeof(POLY_FT3) >= (char *)ctx->primMem->guardEnd)
-	{
-		return -1;
-	}
-
-	// NOTE(aalhendi): Retail only routes textured key/relic/token models here.
-	// Native keeps the dispatch host-safe if malformed instance data reaches it.
-	if (tex == 0)
-	{
-		return 0;
-	}
-
-	otEntry = RenderBucket_GetNormalOTEntry(activeRange, depthMac0);
-	if (otEntry == 0)
-	{
-		return 0;
-	}
-
-	// Retail inputs live in scratch/GTE registers; native passes the same state
-	// through RenderBucketDrawContext and the current projected GTE FIFO.
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
-	if (signedTest < 0)
-	{
-		otEntry++;
-	}
-
-	{
-		POLY_FT3 *p = ctx->primMem->cursor;
-		CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
-
-		{
-			u32 sourceColor = (u32)ctx->tempColor[1];
-			MTC2((s32)(sourceColor << 24) >> 19, 9);
-			MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-			MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-			gte_lcir();
-
-			{
-				int brightness = MFC2_S(9) + 0x1000;
-				int distance = MFC2_S(11) >> 3;
-				brightness = (((brightness * 7) + 0x2000) >> 4);
-				if (signedTest < 0)
-				{
-					brightness >>= 1;
-				}
-
-				MTC2(brightness, 8);
-				gte_dpcs();
-
-				if (distance < 0)
-				{
-					distance = -distance;
-				}
-
-				add = 0;
-				distance -= 0x180;
-				if (distance >= 0)
-				{
-					if (distance >= 0x80)
-					{
-						distance = 0x7f;
-					}
-
-					add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-				}
-
-				litColor = (u32)MFC2(22);
-				if (signedTest < 0)
-				{
-					add >>= 3;
-				}
-
-				r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-				g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-				b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
-
-				texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
-				codeWord = 0x24000000;
-				tpageMask = 0x00600000;
-				if (((texWord1 & 0x00600000) == 0) && (signedTest >= 0))
-				{
-					codeWord = 0x26000000;
-					tpageMask = 0x00200000;
-				}
-
-				CtrGpu_WriteColorCode(&p->r0, codeWord | (b << 16) | (g << 8) | r);
-				CtrGpu_WritePackedUVWord(&p->u0, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET));
-				CtrGpu_WritePackedUVWord(&p->u1, texWord1 | tpageMask);
-				CtrGpu_WritePackedUVWord(&p->u2, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET));
-
-				RenderBucket_LinkPrimRaw(otEntry, p, 0x07000000);
-				ctx->primMem->cursor = (char *)p + 0x20;
-				return 0;
-			}
-		}
-	}
-}
-
-static int RenderBucket_DrawInstPrim_KeyRelicToken(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
-{
-	return RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
-}
-
-int RenderBucket_DrawInstPrim_Normal(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
-{
-	return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
-}
-
-static int RenderBucket_DrawInstPrim_SelectRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
-{
-	int activeRange = ((s32)(command << 6) > 0) ? ctx->idpp->otRangeNormal : ctx->idpp->otRangeSecondary;
-
-	return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, activeRange, depthMac0);
-}
-
-static int RenderBucket_DrawInstPrim_DepthFadeAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
-                                                      int depthMac0)
-{
-	u32 *otEntry;
-
-	RenderBucket_StoreWriterInputs(ctx, tex, activeRange, depthMac0);
-	(void)command;
-	// NOTE(aalhendi): Keep native host-safe for missing texture/OT resources,
-	// after publishing the same scratch inputs as retail.
-	if (tex == 0)
-		return 0;
-	otEntry = RenderBucket_GetNormalOTEntry(activeRange, depthMac0);
-	if (otEntry == 0)
-		return 0;
-	return RenderBucket_DrawInstPrim_DepthFadeAtOTEntry(ctx, tex, otEntry);
-}
-
-static int RenderBucket_DrawInstPrim_ClampDepthAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
-                                                       int depthMac0)
-{
-	RenderBucket_StoreWriterInputs(ctx, tex, activeRange, depthMac0);
-	(void)command;
-	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, tex, RenderBucket_GetClampedOTEntry(ctx, activeRange, depthMac0));
-}
-
-static int RenderBucket_DrawInstPrim_ClampDepth(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
-{
-	return RenderBucket_DrawInstPrim_ClampDepthAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
-}
-
-static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
-                                                       int depthMac0)
-{
-	u32 *otEntry;
-	int signedTest;
-	u32 sourceColor;
 	u32 litColor;
 	int add;
 	int brightness;
@@ -409,38 +244,7 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 	u32 r;
 	u32 g;
 	u32 b;
-	u32 texWord1;
-	u32 codeWord;
-	u32 tpageMask;
-	POLY_FT3 *p;
 
-	if ((char *)ctx->primMem->cursor + sizeof(POLY_FT3) >= (char *)ctx->primMem->guardEnd)
-	{
-		return -1;
-	}
-
-	if (tex == 0)
-	{
-		return 0;
-	}
-
-	otEntry = RenderBucket_GetNormalOTEntry(activeRange, depthMac0);
-	if (otEntry == 0)
-	{
-		return 0;
-	}
-
-	// NOTE(aalhendi): Source-backs retail primitive writer 0x8006c778-0x8006c920.
-	// It derives side from NCLIP, lights the first rolling RGB word, then emits
-	// a textured FT3 with side-dependent code/tpage bits.
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
-	if (signedTest < 0)
-	{
-		otEntry++;
-	}
-
-	sourceColor = (u32)ctx->tempColor[1];
 	MTC2((s32)(sourceColor << 24) >> 19, 9);
 	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
 	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
@@ -483,36 +287,94 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
 	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
 	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
+	return (b << 16) | (g << 8) | r;
+}
 
-	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
-	if ((texWord1 & 0x00600000U) != 0)
+static int RenderBucket_SelectFlatLitCodeAndMask(u32 texWord1, const u32 *otEntry, int signedTest, int isLitTexture, u32 *codeWord, u32 *tpageMask)
+{
+	if (isLitTexture)
 	{
-		u32 otSide = CtrGpu_PrimToOTLink24(otEntry) << 3;
-
-		// NOTE(aalhendi): Retail tests raw OT pointer bits here. Native uses the
-		// 24-bit OT/tag address domain so host pointer high bits cannot affect
-		// primitive visibility.
-		if ((s32)(otSide & (u32)signedTest) < 0)
+		if ((texWord1 & 0x00600000U) != 0)
 		{
-			return 0;
-		}
+			u32 otSide = CtrGpu_PrimToOTLink24(otEntry) << 3;
 
-		codeWord = 0x24000000;
-		tpageMask = 0x00600000;
+			// NOTE(aalhendi): Retail tests raw OT pointer bits here. Native uses the
+			// 24-bit OT/tag address domain so host pointer high bits cannot affect
+			// primitive visibility.
+			if ((s32)(otSide & (u32)signedTest) < 0)
+			{
+				return 0;
+			}
+
+			*codeWord = 0x24000000;
+			*tpageMask = 0x00600000;
+		}
+		else if (signedTest < 0)
+		{
+			*codeWord = 0x26000000;
+			*tpageMask = 0x00400000;
+		}
+		else
+		{
+			*codeWord = 0x26000000;
+			*tpageMask = 0x00200000;
+		}
+		return 1;
 	}
-	else if (signedTest < 0)
+
+	*codeWord = 0x24000000;
+	*tpageMask = 0x00600000;
+	if (((texWord1 & 0x00600000U) == 0) && (signedTest >= 0))
 	{
-		codeWord = 0x26000000;
-		tpageMask = 0x00400000;
+		*codeWord = 0x26000000;
+		*tpageMask = 0x00200000;
 	}
-	else
+	return 1;
+}
+
+static int RenderBucket_DrawInstPrim_FlatLitAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0,
+                                                    int isLitTexture)
+{
+	u32 *otEntry;
+	int signedTest;
+	u32 litColor;
+	u32 texWord1;
+	u32 codeWord;
+	u32 tpageMask;
+	POLY_FT3 *p;
+
+	if ((char *)ctx->primMem->cursor + sizeof(POLY_FT3) >= (char *)ctx->primMem->guardEnd)
 	{
-		codeWord = 0x26000000;
-		tpageMask = 0x00200000;
+		return -1;
+	}
+
+	if (tex == 0)
+	{
+		return 0;
+	}
+
+	otEntry = RenderBucket_GetNormalOTEntry(activeRange, depthMac0);
+	if (otEntry == 0)
+	{
+		return 0;
+	}
+
+	gte_nclip();
+	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	if (signedTest < 0)
+	{
+		otEntry++;
+	}
+
+	litColor = RenderBucket_LightFlatTextureColor((u32)ctx->tempColor[1], signedTest);
+	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
+	if (!RenderBucket_SelectFlatLitCodeAndMask(texWord1, otEntry, signedTest, isLitTexture, &codeWord, &tpageMask))
+	{
+		return 0;
 	}
 
 	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | (b << 16) | (g << 8) | r);
+	CtrGpu_WriteColorCode(&p->r0, codeWord | litColor);
 	CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
 	CtrGpu_WritePackedUVWord(&p->u0, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET));
 	CtrGpu_WritePackedUVWord(&p->u1, texWord1 | tpageMask);
@@ -523,9 +385,41 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 	return 0;
 }
 
-static int RenderBucket_DrawInstPrim_LitTexture(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
+int RenderBucket_DrawInstPrim_Normal(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
 {
-	return RenderBucket_DrawInstPrim_LitTextureAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
+	return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
+}
+
+static int RenderBucket_DrawInstPrim_SelectRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
+{
+	int activeRange = ((s32)(command << 6) > 0) ? ctx->idpp->otRangeNormal : ctx->idpp->otRangeSecondary;
+
+	return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, activeRange, depthMac0);
+}
+
+static int RenderBucket_DrawInstPrim_DepthFadeAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
+                                                      int depthMac0)
+{
+	u32 *otEntry;
+
+	RenderBucket_StoreWriterInputs(ctx, tex, activeRange, depthMac0);
+	(void)command;
+	// NOTE(aalhendi): Keep native host-safe for missing texture/OT resources,
+	// after publishing the same scratch inputs as retail.
+	if (tex == 0)
+		return 0;
+	otEntry = RenderBucket_GetNormalOTEntry(activeRange, depthMac0);
+	if (otEntry == 0)
+		return 0;
+	return RenderBucket_DrawInstPrim_DepthFadeAtOTEntry(ctx, tex, otEntry);
+}
+
+static int RenderBucket_DrawInstPrim_ClampDepthAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
+                                                       int depthMac0)
+{
+	RenderBucket_StoreWriterInputs(ctx, tex, activeRange, depthMac0);
+	(void)command;
+	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, tex, RenderBucket_GetClampedOTEntry(ctx, activeRange, depthMac0));
 }
 
 static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0)
@@ -605,11 +499,6 @@ static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext
 	return 0;
 }
 
-static int RenderBucket_DrawInstPrim_Ghost(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
-{
-	return RenderBucket_DrawInstPrim_GhostAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
-}
-
 static int RenderBucket_DispatchDrawInstPrimAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0)
 {
 	switch ((u32)ctx->inst->funcPtr[1])
@@ -624,13 +513,13 @@ static int RenderBucket_DispatchDrawInstPrimAtRange(struct RenderBucketDrawConte
 		return RenderBucket_DrawInstPrim_DepthFadeAtRange(ctx, command, tex, activeRange, depthMac0);
 
 	case RB_RETAIL_INST_PRIM_KEY_TOKEN:
-		return RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(ctx, command, tex, activeRange, depthMac0);
+		return RenderBucket_DrawInstPrim_FlatLitAtRange(ctx, command, tex, activeRange, depthMac0, 0);
 
 	case RB_RETAIL_INST_PRIM_CLAMP_DEPTH:
 		return RenderBucket_DrawInstPrim_ClampDepthAtRange(ctx, command, tex, activeRange, depthMac0);
 
 	case RB_RETAIL_INST_PRIM_LIT_TEXTURE:
-		return RenderBucket_DrawInstPrim_LitTextureAtRange(ctx, command, tex, activeRange, depthMac0);
+		return RenderBucket_DrawInstPrim_FlatLitAtRange(ctx, command, tex, activeRange, depthMac0, 1);
 
 	case RB_RETAIL_INST_PRIM_GHOST:
 		return RenderBucket_DrawInstPrim_GhostAtRange(ctx, command, tex, activeRange, depthMac0);
@@ -644,32 +533,5 @@ static int RenderBucket_DispatchDrawInstPrimAtRange(struct RenderBucketDrawConte
 
 static int RenderBucket_DispatchDrawInstPrim(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
 {
-	switch ((u32)ctx->inst->funcPtr[1])
-	{
-	case RB_RETAIL_INST_PRIM_SELECT_RANGE:
-		return RenderBucket_DrawInstPrim_SelectRange(ctx, command, tex, depthMac0);
-
-	case RB_RETAIL_INST_PRIM_NORMAL:
-		return RenderBucket_DrawInstPrim_Normal(ctx, command, tex, depthMac0);
-
-	case RB_RETAIL_INST_PRIM_DEPTH_FADE:
-		return RenderBucket_DrawInstPrim_DepthFadeAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
-
-	case RB_RETAIL_INST_PRIM_KEY_TOKEN:
-		return RenderBucket_DrawInstPrim_KeyRelicToken(ctx, command, tex, depthMac0);
-
-	case RB_RETAIL_INST_PRIM_CLAMP_DEPTH:
-		return RenderBucket_DrawInstPrim_ClampDepth(ctx, command, tex, depthMac0);
-
-	case RB_RETAIL_INST_PRIM_LIT_TEXTURE:
-		return RenderBucket_DrawInstPrim_LitTexture(ctx, command, tex, depthMac0);
-
-	case RB_RETAIL_INST_PRIM_GHOST:
-		return RenderBucket_DrawInstPrim_Ghost(ctx, command, tex, depthMac0);
-
-	default:
-		// TODO(aalhendi): Port any newly observed Instance+0x60 primitive writers.
-		// Do not draw through the normal writer here; that masks live retail rows.
-		return 0;
-	}
+	return RenderBucket_DispatchDrawInstPrimAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0);
 }

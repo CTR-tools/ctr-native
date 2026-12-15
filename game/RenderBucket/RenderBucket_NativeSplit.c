@@ -124,61 +124,6 @@ static void RenderBucket_LoadSplitProjectedRegs(const struct RenderBucketSplitVe
 	MTC2(v2->sz, 19);
 }
 
-static u32 RenderBucket_LightFlatTextureColor(u32 sourceColor, int signedTest)
-{
-	u32 litColor;
-	int add;
-	int brightness;
-	int distance;
-	u32 r;
-	u32 g;
-	u32 b;
-
-	MTC2((s32)(sourceColor << 24) >> 19, 9);
-	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-	gte_lcir();
-
-	brightness = MFC2_S(9) + 0x1000;
-	distance = MFC2_S(11) >> 3;
-	brightness = (((brightness * 7) + 0x2000) >> 4);
-	if (signedTest < 0)
-	{
-		brightness >>= 1;
-	}
-
-	MTC2(brightness, 8);
-	gte_dpcs();
-
-	if (distance < 0)
-	{
-		distance = -distance;
-	}
-
-	add = 0;
-	distance -= 0x180;
-	if (distance >= 0)
-	{
-		if (distance >= 0x80)
-		{
-			distance = 0x7f;
-		}
-
-		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-	}
-
-	litColor = (u32)MFC2(22);
-	if (signedTest < 0)
-	{
-		add >>= 3;
-	}
-
-	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
-	return (b << 16) | (g << 8) | r;
-}
-
 static void RenderBucket_WriteSplitFT3(POLY_FT3 *p, const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
                                        const struct RenderBucketSplitVertex *v2, u32 texWord0, u32 texWord1, u32 texWord2)
 {
@@ -337,9 +282,9 @@ static int RenderBucket_DrawSplitPrimitiveGhostAtRange(struct RenderBucketDrawCo
 	return 0;
 }
 
-static int RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
-                                                               int depthMac0, const struct RenderBucketSplitVertex *v0,
-                                                               const struct RenderBucketSplitVertex *v1, const struct RenderBucketSplitVertex *v2)
+static int RenderBucket_DrawSplitPrimitiveFlatLitAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
+                                                         int depthMac0, const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
+                                                         const struct RenderBucketSplitVertex *v2, int isLitTexture)
 {
 	u32 *otEntry;
 	int signedTest;
@@ -378,91 +323,11 @@ static int RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(struct RenderBuck
 	texWord1 = RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET), v1->uv);
 	texWord2 = RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET), v2->uv);
 
-	codeWord = 0x24000000;
-	tpageMask = 0x00600000;
-	if (((texWord1 & 0x00600000U) == 0) && (signedTest >= 0))
-	{
-		codeWord = 0x26000000;
-		tpageMask = 0x00200000;
-	}
-
-	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006ae90:
-	// same flat textured writer, with generated SXY/UV and generated color.
-	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | RenderBucket_LightFlatTextureColor(v0->color, signedTest));
-	RenderBucket_WriteSplitFT3(p, v0, v1, v2, texWord0, texWord1 | tpageMask, texWord2);
-
-	RenderBucket_LinkPrimRaw(otEntry, p, 0x07000000);
-	ctx->primMem->cursor = (char *)p + 0x20;
-	return 0;
-}
-
-static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
-                                                            int depthMac0, const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
-                                                            const struct RenderBucketSplitVertex *v2)
-{
-	u32 *otEntry;
-	int signedTest;
-	u32 texWord0;
-	u32 texWord1;
-	u32 texWord2;
-	u32 codeWord;
-	u32 tpageMask;
-	POLY_FT3 *p;
-
-	if ((char *)ctx->primMem->cursor + sizeof(POLY_FT3) >= (char *)ctx->primMem->guardEnd)
-	{
-		return -1;
-	}
-
-	if (tex == 0)
+	if (!RenderBucket_SelectFlatLitCodeAndMask(texWord1, otEntry, signedTest, isLitTexture, &codeWord, &tpageMask))
 	{
 		return 0;
 	}
 
-	otEntry = RenderBucket_GetNormalOTEntry(activeRange, depthMac0);
-	if (otEntry == 0)
-	{
-		return 0;
-	}
-
-	RenderBucket_LoadSplitProjectedRegs(v0, v1, v2);
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
-	if (signedTest < 0)
-	{
-		otEntry++;
-	}
-
-	texWord0 = RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET), v0->uv);
-	texWord1 = RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET), v1->uv);
-	texWord2 = RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET), v2->uv);
-
-	if ((texWord1 & 0x00600000U) != 0)
-	{
-		u32 otSide = CtrGpu_PrimToOTLink24(otEntry) << 3;
-
-		if ((s32)(otSide & (u32)signedTest) < 0)
-		{
-			return 0;
-		}
-
-		codeWord = 0x24000000;
-		tpageMask = 0x00600000;
-	}
-	else if (signedTest < 0)
-	{
-		codeWord = 0x26000000;
-		tpageMask = 0x00400000;
-	}
-	else
-	{
-		codeWord = 0x26000000;
-		tpageMask = 0x00200000;
-	}
-
-	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006c778:
-	// same side-dependent flat textured writer with generated SXY/UV/color.
 	p = ctx->primMem->cursor;
 	CtrGpu_WriteColorCode(&p->r0, codeWord | RenderBucket_LightFlatTextureColor(v0->color, signedTest));
 	RenderBucket_WriteSplitFT3(p, v0, v1, v2, texWord0, texWord1 | tpageMask, texWord2);
@@ -498,7 +363,7 @@ static int RenderBucket_DrawSplitPrimitiveAtRange(struct RenderBucketDrawContext
 
 	if (prim == RB_RETAIL_INST_PRIM_KEY_TOKEN)
 	{
-		return RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(ctx, command, tex, activeRange, depthMac0, v0, v1, v2);
+		return RenderBucket_DrawSplitPrimitiveFlatLitAtRange(ctx, command, tex, activeRange, depthMac0, v0, v1, v2, 0);
 	}
 
 	if (prim == RB_RETAIL_INST_PRIM_CLAMP_DEPTH)
@@ -508,7 +373,7 @@ static int RenderBucket_DrawSplitPrimitiveAtRange(struct RenderBucketDrawContext
 
 	if (prim == RB_RETAIL_INST_PRIM_LIT_TEXTURE)
 	{
-		return RenderBucket_DrawSplitPrimitiveLitTextureAtRange(ctx, command, tex, activeRange, depthMac0, v0, v1, v2);
+		return RenderBucket_DrawSplitPrimitiveFlatLitAtRange(ctx, command, tex, activeRange, depthMac0, v0, v1, v2, 1);
 	}
 
 	if (prim == RB_RETAIL_INST_PRIM_GHOST)
