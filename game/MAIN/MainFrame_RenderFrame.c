@@ -1117,10 +1117,10 @@ int ReadyToFlip(struct GameTracker *gGT)
 
 static void RenderVSYNC_Wait(struct GameTracker *gGT)
 {
-	if (NativePresentation_Enabled() && renderCapture.valid && renderHistory.consecutive &&
-	    !(gGT->gameMode1 & (PAUSE_ALL | LOADING)))
+	if (NativePresentation_Enabled() && !(gGT->gameMode1 & (PAUSE_ALL | LOADING)))
 	{
-		Platform_WaitForFlip(gGT, sdata->vsyncTillFlip, SceneRedraw_Present);
+		const bool canSample = renderCapture.valid && renderHistory.consecutive;
+		Platform_WaitForFlip(gGT, sdata->vsyncTillFlip, canSample ? SceneRedraw_Present : NULL);
 	}
 	else
 	{

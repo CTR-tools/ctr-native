@@ -53,7 +53,8 @@ static struct
 	struct RenderHistorySlot *slots;
 	uintptr_t base;
 	size_t stride, count;
-	u32 tick;
+	u32 tick, sceneMode;
+	int level;
 	struct CameraView previous[len(((struct GameTracker *)0)->pushBuffer)];
 	struct CameraView current[len(((struct GameTracker *)0)->pushBuffer)];
 	struct RenderGroundPose ground[2][len(((struct GameTracker *)0)->drivers)];
@@ -119,10 +120,14 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 		RenderHistory_Reset();
 		return;
 	}
-	if ((uintptr_t)pool->ptrPoolData != renderHistory.base || pool->itemSize != renderHistory.stride ||
+	const u32 sceneMode = game->gameMode1 & (MAIN_MENU | GAME_CUTSCENE | ADVENTURE_ARENA | BATTLE_MODE);
+	if (sceneMode != renderHistory.sceneMode || game->levelID != renderHistory.level ||
+	    (uintptr_t)pool->ptrPoolData != renderHistory.base || pool->itemSize != renderHistory.stride ||
 	    (size_t)pool->maxItems != renderHistory.count || views != renderHistory.views)
 	{
 		RenderHistory_Reset();
+		renderHistory.sceneMode = sceneMode;
+		renderHistory.level = game->levelID;
 		renderHistory.count = pool->maxItems;
 		renderHistory.slots = calloc(renderHistory.count, sizeof(*renderHistory.slots));
 		renderHistory.base = (uintptr_t)pool->ptrPoolData;

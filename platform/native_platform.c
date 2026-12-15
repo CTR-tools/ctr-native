@@ -818,10 +818,6 @@ static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample dr
 
 static void Native_TryPresent(struct GameTracker *game, unsigned remaining, PlatformDrawSample draw)
 {
-	if (remaining == 2)
-	{
-		NativeFrameClock_NextTick(&s_tickFrames);
-	}
 	const u64 freq = SDL_GetPerformanceFrequency();
 	enum { FIRST_SAMPLE_US = 4000, SWAP_MARGIN_US = 500 };
 	const u64 margin = Native_CounterFromMicroseconds(freq, SWAP_MARGIN_US);
@@ -883,10 +879,15 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	}
 #endif
 
-	const bool pacedFlip = draw && s_tickFrames.divisor && remaining > 0 && remaining <= 2 && !s_unpacedVBlanks &&
+	const bool pacedFlip = game && s_tickFrames.divisor && remaining > 0 && remaining <= 2 && !s_unpacedVBlanks &&
 	                       !NativeReplayScheduler_IsCapturing() && !NativeReplayScheduler_IsPlayback();
 	emittedVBlanks += Native_CatchUpDueVBlanks(pacedFlip);
-	if (pacedFlip && !emittedVBlanks)
+	// A camera cut removes the sample, but the display budget still advances.
+	if (pacedFlip && remaining == 2)
+	{
+		NativeFrameClock_NextTick(&s_tickFrames);
+	}
+	if (pacedFlip && draw && !emittedVBlanks)
 	{
 		Native_TryPresent(game, remaining, draw);
 	}
@@ -901,7 +902,7 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	NativeReplayScheduler_RecordVSyncPacket(emittedVBlanks);
 #endif
 
-	if (pacedFlip && remaining == 1 && (!s_tickFrames.count || NativeFrameClock_TickDue(s_vblankClock, SDL_GetPerformanceCounter())) &&
+	if (pacedFlip && draw && remaining == 1 && (!s_tickFrames.count || NativeFrameClock_TickDue(s_vblankClock, SDL_GetPerformanceCounter())) &&
 	    Platform_CanDrawSample() && !NativeGpu_HasPendingSplits() && !g_dbg_emulatorPaused)
 	{
 		s_skipPresentation = true;

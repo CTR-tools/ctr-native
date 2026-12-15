@@ -93,6 +93,17 @@ static void TestHistory(void)
 	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!renderHistory.consecutive, "camera cut without reversing also breaks continuity");
+	game.gameMode1 = GAME_CUTSCENE;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "cutscene never inherits a gameplay pose");
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(renderHistory.consecutive, "stable cutscene resumes interpolation");
+	game.levelID++;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "a new level may reuse the same pool");
 	game.gameMode1 = PAUSE_ALL;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!RenderHistory_Find(inst), "pause drops the active pool");
