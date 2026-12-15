@@ -56,6 +56,10 @@ static void TestHistory(void)
 	for (int i = 0; i < 2; i++)
 	{
 		game.cameraDC[1].flags ^= CAMERA_FLAG_REVERSE;
+		game.cameraDC[1].flags |= CAMERA_FLAG_DIRECTION_CHANGED;
+		RenderHistory_ObserveCamera(&game.cameraDC[1]);
+		game.cameraDC[1].flags &= ~CAMERA_FLAG_DIRECTION_CHANGED;
+		RenderHistory_ObserveCamera(&game.cameraDC[0]);
 		game.frameTimer_MainFrame_ResetDB++;
 		RenderHistory_Begin(&game);
 		CTR_TEST_CHECK(!renderHistory.consecutive, "rear view switch cuts the camera");
@@ -63,6 +67,11 @@ static void TestHistory(void)
 		RenderHistory_Begin(&game);
 		CTR_TEST_CHECK(renderHistory.consecutive, "stable camera resumes interpolation");
 	}
+	game.cameraDC[0].flags = CAMERA_FLAG_DIRECTION_CHANGED;
+	RenderHistory_ObserveCamera(&game.cameraDC[0]);
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "camera cut without reversing also breaks continuity");
 	game.gameMode1 = PAUSE_ALL;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!RenderHistory_Find(inst), "pause drops the active pool");

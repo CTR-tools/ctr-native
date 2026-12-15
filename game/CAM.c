@@ -2297,5 +2297,6 @@ LAB_8001c150:
 		gGT->rainBuffer[cDC->cameraID].cameraPos = pb->pos;
 		cDC->flags &= ~CAMERA_FLAG_RESET_RAIN_POS;
 	}
+	RenderHistory_ObserveCamera(cDC);
 	cDC->flags &= ~(CAMERA_FLAG_DIRECTION_CHANGED | CAMERA_FLAG_FIRE_SPEED_ZOOM);
 }

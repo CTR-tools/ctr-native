@@ -22,7 +22,7 @@ static struct
 	u32 tick;
 	struct CameraView previous[len(((struct GameTracker *)0)->pushBuffer)];
 	struct CameraView current[len(((struct GameTracker *)0)->pushBuffer)];
-	bool reverse[len(((struct GameTracker *)0)->cameraDC)];
+	bool cameraCut;
 	int views;
 	bool consecutive;
 } renderHistory;
@@ -61,6 +61,16 @@ static void RenderHistory_Forget(const struct Instance *inst)
 	}
 }
 
+// The camera consumes its direction flag before the scene is queued.
+// A cut in any view invalidates the shared intermediate image for one tick.
+static void RenderHistory_ObserveCamera(const struct CameraDC *camera)
+{
+	if (camera->flags & CAMERA_FLAG_DIRECTION_CHANGED)
+	{
+		renderHistory.cameraCut = true;
+	}
+}
+
 static void RenderHistory_Begin(const struct GameTracker *game)
 {
 	const struct JitPool *pool = &game->JitPools.instance;
@@ -81,17 +91,12 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 		renderHistory.stride = pool->itemSize;
 	}
 	u32 tick = game->frameTimer_MainFrame_ResetDB;
-	renderHistory.consecutive = renderHistory.views == views && tick == renderHistory.tick + 1;
+	renderHistory.consecutive = !renderHistory.cameraCut && renderHistory.views == views && tick == renderHistory.tick + 1;
+	renderHistory.cameraCut = false;
 	renderHistory.tick = tick;
 	renderHistory.views = views;
 	for (int i = 0; i < views; i++)
 	{
-		bool reverse = (game->cameraDC[i].flags & CAMERA_FLAG_REVERSE) != 0;
-		if (reverse != renderHistory.reverse[i])
-		{
-			renderHistory.consecutive = false;
-		}
-		renderHistory.reverse[i] = reverse;
 		renderHistory.previous[i] = renderHistory.current[i];
 		renderHistory.current[i] = CameraView_Capture(&game->pushBuffer[i]);
 	}
