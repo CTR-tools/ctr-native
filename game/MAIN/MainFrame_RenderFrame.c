@@ -2,6 +2,7 @@
 #include <platform/graphics/native_draw_distance.h>
 #include "../RenderLevel/RenderLevelLod.h"
 #include "../UI/UI_FinalLap.h"
+#include "../UI/UI_CupStandings.h"
 #include "../DotLights.h"
 #include "../RenderWeather/WeatherFrame.h"
 #include "../RenderWeather/RedBeakerRain.h"
@@ -412,7 +413,12 @@ void RenderAllHUD(struct GameTracker *gGT)
 			// if standings
 			if ((hudFlags & HUD_FLAG_CUP_STANDINGS) != 0)
 			{
-				UI_CupStandings_InputAndDraw();
+				struct CupStandingsFrame standings;
+				if (UI_CupStandings_Prepare(&standings))
+				{
+					UI_CupStandings_Draw(&standings, 0);
+					UI_CupStandings_Finish(&standings);
+				}
 			}
 		}
 

@@ -760,7 +760,6 @@ void UI_DrawWrongWay(const struct Driver *driver);
 void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT);
 void UI_CupStandings_FinalizeCupRanks(void);
 void UI_CupStandings_UpdateCupRanks(void);
-void UI_CupStandings_InputAndDraw(void);
 
 void UI_SaveLapTime(int numLaps, int lapTime, s16 driverID);
 

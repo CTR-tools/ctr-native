@@ -118,6 +118,7 @@ ctr_add_test_suite(test_weather_frame SOURCES graphics/test_weather_frame.c)
 ctr_add_test_suite(test_draw_env SOURCES graphics/test_draw_env.c)
 ctr_add_test_suite(test_gpu_split SOURCES graphics/test_gpu_split.c LIBRARIES SDL3::SDL3)
 ctr_add_test_suite(test_anisotropy SOURCES graphics/test_anisotropy.c LIBRARIES SDL3::SDL3)
+ctr_add_test_suite(test_cup_standings SOURCES hud/test_cup_standings.c)
 ctr_add_test_suite(test_cup_points SOURCES hud/test_cup_points.c)
 
 ctr_add_test_suite(test_disc_images
