@@ -148,7 +148,7 @@ static const struct DrawLevelOvr1PNearSubdivisionCase sDrawLevelOvr1PDeepestGrid
 
 // NOTE(aalhendi): Retail overlay 226 dispatches the render-list offsets from
 // FULL_DYNAMIC_LIST down to 4X4_RENDERED through tables at 0x800ab40c/0x800ab438.
-static const struct DrawLevelOvr1PBucket sDrawLevelOvr1PBuckets[] = {
+const struct DrawLevelOvr1PBucket sDrawLevelOvr1PBuckets[] = {
     {DRAW_LEVEL_OVR1P_RENDER_LIST_OFFSET_4X4_RENDERED, DRAW_LEVEL_OVR1P_BUCKET_QUADBLOCKS_RENDERED, DRAW_LEVEL_OVR1P_BUCKET_4X4_RENDERED,
 	 DRAW_LEVEL_OVR1P_LOD_HIGH},
     {DRAW_LEVEL_OVR1P_RENDER_LIST_OFFSET_4X4_LIST, DRAW_LEVEL_OVR1P_BUCKET_BSP_LIST, DRAW_LEVEL_OVR1P_BUCKET_4X4_LIST, DRAW_LEVEL_OVR1P_LOD_HIGH},
@@ -175,12 +175,12 @@ static void DrawLevelOvr1P_SetGridFaceSlot(const struct DrawLevelOvr1PScratchVer
 static int DrawLevelOvr1P_IsDeepestSubdivisionFrame(const struct DrawLevelOvr1PScratchVertex *projected);
 static void DrawLevelOvr1P_SetEntryGteAndCameraScratch(struct PushBuffer *pb);
 
-static struct DrawLevelOvr1PStableScratch *DrawLevelOvr1P_Scratch(void)
+struct DrawLevelOvr1PStableScratch *DrawLevelOvr1P_Scratch(void)
 {
 	return CTR_SCRATCHPAD_PTR(struct DrawLevelOvr1PStableScratch, 0);
 }
 
-static struct MainRenderLevelGeometryScratch *DrawLevelOvr1P_RenderScratch(void)
+struct MainRenderLevelGeometryScratch *DrawLevelOvr1P_RenderScratch(void)
 {
 	return &DrawLevelOvr1P_Scratch()->entry.render;
 }
@@ -762,7 +762,7 @@ static int DrawLevelOvr1P_GetDeepestMosaicReloadGate(u32 directHandlerAddress, u
 	return 1;
 }
 
-static void DrawLevelOvr1P_SetMosaicReloadSpanOverride(u32 reloadSpan)
+void DrawLevelOvr1P_SetMosaicReloadSpanOverride(u32 reloadSpan)
 {
 	sDrawLevelOvr1P_MosaicReloadSpanOverride = reloadSpan;
 }
@@ -844,12 +844,12 @@ static s32 DrawLevelOvr1P_GetDepthClipThreshold(void)
 	return DrawLevelOvr1P_Scratch()->depthClipThreshold;
 }
 
-static u8 *DrawLevelOvr1P_GetClipRecordCursor(void)
+u8 *DrawLevelOvr1P_GetClipRecordCursor(void)
 {
 	return (u8 *)(u32)DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32;
 }
 
-static void DrawLevelOvr1P_SetClipRecordCursor(u8 *cursor)
+void DrawLevelOvr1P_SetClipRecordCursor(u8 *cursor)
 {
 	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)cursor;
 }
@@ -864,7 +864,7 @@ static u8 *DrawLevelOvr1P_GetClipRecordStart(void)
 	return PtrClipBuffer[0];
 }
 
-static void DrawLevelOvr1P_SetClipRecordStart(u8 *start)
+void DrawLevelOvr1P_SetClipRecordStart(u8 *start)
 {
 	sDrawLevelOvr1P_ClipRecordStart = start;
 }

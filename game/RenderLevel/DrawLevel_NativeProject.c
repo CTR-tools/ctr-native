@@ -27,7 +27,7 @@ static void DrawLevelOvr1P_SeedEntryScratchPointers(struct DrawLevelOvr1PRenderL
 	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)renderList;
 }
 
-static void DrawLevelOvr1P_ClearProjectedScratch(void)
+void DrawLevelOvr1P_ClearProjectedScratch(void)
 {
 	u32 *projectedScratch = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_PROJECTED_FRAME0_OFFSET);
 

@@ -17,8 +17,8 @@ static void DrawLevelOvr1P_SetRenderedOverflowBase(struct QuadBlock **renderedLi
 	sDrawLevelOvr1P_RenderedOverflowBase = renderedList;
 }
 
-static void DrawLevelOvr1P_SetViewportScratchContext(struct PushBuffer *pb, const int *visFaceList, u8 *clipStart, u8 *clipCursor,
-                                                     struct QuadBlock **renderedOverflowBase)
+void DrawLevelOvr1P_SetViewportScratchContext(struct PushBuffer *pb, const int *visFaceList, u8 *clipStart, u8 *clipCursor,
+                                              struct QuadBlock **renderedOverflowBase)
 {
 	DrawLevelOvr1P_SetRenderedListCursor(renderedOverflowBase);
 	DrawLevelOvr1P_SetClipRecordCursor(clipCursor);
@@ -28,7 +28,7 @@ static void DrawLevelOvr1P_SetViewportScratchContext(struct PushBuffer *pb, cons
 	DrawLevelOvr1P_SetEntryGteAndCameraScratch(pb);
 }
 
-static void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
+void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
 {
 	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
 
@@ -38,8 +38,8 @@ static void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
 	}
 }
 
-static int DrawLevelOvr_ConsumeClipRecordsForViewport(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex,
-                                                      int (*consume)(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex))
+int DrawLevelOvr_ConsumeClipRecordsForViewport(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex,
+                                               int (*consume)(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex))
 {
 	u8 *start = PtrClipBuffer[playerIndex];
 
@@ -535,8 +535,8 @@ static int DrawLevelOvr1P_ConsumeFullDynamicVisibilityBit(void)
 	return (s32)shifted < 0;
 }
 
-static int DrawLevelOvr1P_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                 const int *visFaceList)
+int DrawLevelOvr1P_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                          const int *visFaceList)
 {
 	struct LevVertex *vertices = mesh->ptrVertexArray;
 
@@ -578,7 +578,7 @@ static int DrawLevelOvr1P_DrawFullDynamicBspList(struct VisMemBspListNode *slot,
 	return 1;
 }
 
-static void DrawLevelOvr1P_SetSplitGroundThresholdScratch(void)
+void DrawLevelOvr1P_SetSplitGroundThresholdScratch(void)
 {
 	DrawLevelOvr1P_RenderScratch()->depthScale = 0x780;
 	DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold0 = 0x640;
@@ -642,8 +642,8 @@ static int DrawLevelOvr1P_EmitSplitGroundListAQuadBlock(struct PushBuffer *pb, s
 	    pb, primMem, block, projected, DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_LIST), texture, 0);
 }
 
-static int DrawLevelOvr1P_DrawSplitGroundListABspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                      const int *visFaceList)
+int DrawLevelOvr1P_DrawSplitGroundListABspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                               const int *visFaceList)
 {
 	DrawLevelOvr1P_SetSplitGroundThresholdScratch();
 
@@ -829,8 +829,8 @@ static int DrawLevelOvr1P_EmitBspListQuadBlock(struct PushBuffer *pb, struct Pri
 	return 1;
 }
 
-static int DrawLevelOvr1P_DrawBspListQuadBlocks(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                const int *visFaceList, int role)
+int DrawLevelOvr1P_DrawBspListQuadBlocks(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                         const int *visFaceList, int role)
 {
 	if (sDrawLevelOvr1P_ListHandlersSeedRenderedCursor)
 	{

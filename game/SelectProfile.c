@@ -1204,7 +1204,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 			{
 				screenOverride = MC_SCREEN_SAVING;
 			}
-			else if ((selectProfileMode == SELECT_PROFILE_SCREEN_GHOST))
+			else if (selectProfileMode == SELECT_PROFILE_SCREEN_GHOST)
 			{
 				canDrawProfiles = true;
 				if ((memoryCard_SizeRemaining < SELECT_PROFILE_GHOST_SAVE_BYTES) && (savedGhostCount == 0))
@@ -1465,7 +1465,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 		goto draw_and_finish;
 	}
 
-	if ((selectProfileMode == SELECT_PROFILE_SCREEN_GHOST))
+	if (selectProfileMode == SELECT_PROFILE_SCREEN_GHOST)
 	{
 		if (memcardAction == SELECT_PROFILE_ACTION_SAVE)
 		{
@@ -1714,7 +1714,7 @@ draw_and_finish:
 	if (doSave != 0)
 	{
 		selectProfileTimeoutPrompt = 0;
-		if ((selectProfileMode == SELECT_PROFILE_SCREEN_GHOST))
+		if (selectProfileMode == SELECT_PROFILE_SCREEN_GHOST)
 		{
 			SelectProfile_StartGhostSave(menu);
 		}

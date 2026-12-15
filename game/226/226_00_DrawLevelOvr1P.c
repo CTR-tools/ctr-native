@@ -9,8 +9,7 @@
 #include "../RenderLevel/DrawLevel_NativeFullDynamic.c"
 #include "../RenderLevel/DrawLevel_NativeWater.c"
 
-static int DrawLevelOvr1P_DrawRenderedQuadBlocks(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                 int role)
+int DrawLevelOvr1P_DrawRenderedQuadBlocks(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem, int role)
 {
 	if (renderedList == NULL)
 	{
@@ -33,7 +32,7 @@ static int DrawLevelOvr1P_DrawRenderedQuadBlocks(struct QuadBlock **renderedList
 	}
 }
 
-static void *DrawLevelOvr1P_GetRenderListBucketValue(struct DrawLevelOvr1PRenderList *renderList, const struct DrawLevelOvr1PBucket *bucket)
+void *DrawLevelOvr1P_GetRenderListBucketValue(struct DrawLevelOvr1PRenderList *renderList, const struct DrawLevelOvr1PBucket *bucket)
 {
 	int renderListOffset = bucket->renderListOffset;
 

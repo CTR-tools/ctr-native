@@ -777,7 +777,11 @@ void UI_RenderFrame_Racing()
 						// "999" <-- ascii string, not 2-u8 value
 
 						// Cap the on-screen counter at 999
+#ifdef CTR_NATIVE
+						strcpy((char *)&string[0], &s_999[0]);
+#else
 						sprintf((char *)&string[0], &s_999[0]);
+#endif
 					}
 
 					// If you have less than 1000 boosts

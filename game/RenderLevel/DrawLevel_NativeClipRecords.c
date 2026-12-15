@@ -788,17 +788,17 @@ static int DrawLevelOvr1P_HasBucketPrimReserve(const struct PrimMem *primMem, u3
 	return curr <= end && (u32)(reserve + sDrawLevelOvr1P_PrimReserveBias) <= (u32)(end - curr);
 }
 
-static void DrawLevelOvr1P_SetPrimReserveBias(u32 bias)
+void DrawLevelOvr1P_SetPrimReserveBias(u32 bias)
 {
 	sDrawLevelOvr1P_PrimReserveBias = bias;
 }
 
-static void DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(int enabled)
+void DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(int enabled)
 {
 	sDrawLevelOvr1P_ListHandlersSeedRenderedCursor = enabled;
 }
 
-static int DrawLevelOvr1P_ConsumeClipRecords(struct PushBuffer *pb, struct PrimMem *primMem)
+int DrawLevelOvr1P_ConsumeClipRecords(struct PushBuffer *pb, struct PrimMem *primMem)
 {
 	u8 *start = DrawLevelOvr1P_GetClipRecordStart();
 	u8 *cursor = start;

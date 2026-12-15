@@ -365,8 +365,8 @@ static int DrawLevelOvr1P_EmitWaterListQuadBlock(struct PushBuffer *pb, struct P
 	                                                      DRAW_LEVEL_OVR1P_DIRECT_QUAD, NULL);
 }
 
-static int DrawLevelOvr1P_DrawWaterBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                           const int *visFaceList)
+int DrawLevelOvr1P_DrawWaterBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                    const int *visFaceList)
 {
 	DrawLevelOvr1P_SeedWaterListState();
 
@@ -697,8 +697,8 @@ static int DrawLevelOvr1P_DrawRenderedWaterQuadBlockWithDefaultHandler(struct Pu
 	                                                          NULL);
 }
 
-static int DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
-                                                                  struct PrimMem *primMem, DrawLevelOvrRetailLabel defaultHandlerAddress)
+int DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
+                                                           struct PrimMem *primMem, DrawLevelOvrRetailLabel defaultHandlerAddress)
 {
 	if (renderedList == NULL)
 	{

@@ -63,8 +63,10 @@ void CTR_unknownMaybeThunk2(void *dst, void *src);
 void CTR_unknownMaybeThunk3(void *dst, void *src, int byteCount);
 u32 PSX_BIOS_GetRandSeed(void);
 void PSX_BIOS_SetRandSeed(u32 seed);
+#ifndef CTR_NATIVE
 int rand(void);
 void srand(unsigned int seed);
+#endif
 
 void CTR_Box_DrawWirePrims(s16 x1, s16 y1, s16 x2, s16 y2, s32 r, s32 g, s32 b, u32 *ot, struct PrimMem *primMem);
 void CTR_Box_DrawWireBox(RECT *r, const Color *color, void *ot, struct PrimMem *primMem);
@@ -72,7 +74,6 @@ void CTR_Box_DrawClearBox(const RECT *r, const Color *color, s32 transparency, u
 void CTR_Box_DrawSolidBox(RECT *r, const Color *color, u32 *ot, struct PrimMem *primMem);
 
 // decal
-u32 DecalFont_boolRacingWheel(void);
 void DecalFont_DrawLine(char *str, s16 posX, s16 posY, s16 fontType, s16 flags);
 void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontType, s16 flags);
 s32 DecalFont_DrawMultiLine(char *str, s16 posX, s16 posY, s16 maxPixLen, s16 fontType, s16 flags);
@@ -406,7 +407,6 @@ void MainFrame_RequestMaskHint(s16 hintId, s16 interruptWarpPad);
 void MainFrame_TogglePauseAudio(b32 bool_pause);
 
 void StateZero(void);
-void startSP(void);
 
 void MainFreeze_ConfigDrawNPC105(s16 startX, s16 startY, s16 radius, int angleStep, s16 angle, char *color, u32 *otMem, struct PrimMem *primMem);
 void MainFreeze_ConfigSetupEntry(void);
@@ -793,7 +793,6 @@ void VehStuckProc_Warp_PhysAngular(struct Thread *t, struct Driver *d);
 void VehStuckProc_Warp_Init(struct Thread *t, struct Driver *d);
 
 void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity);
-void VehPhysForce_AccelTerrainSlope(struct Driver *driver);
 void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle);
 void VehPhysForce_OnApplyForces(struct Thread *t, struct Driver *d);
 int VehPhysGeneral_GetBaseSpeed(struct Driver *driver);
@@ -1258,7 +1257,6 @@ void RB_Spider_DrawWebs(struct Thread *t, struct PushBuffer *pb);
 b32 LOAD_IsOpen_MainMenu(void);
 int Particle_BitwiseClampByte(int *value);
 void PROC_DestroyBloodline(struct Thread *t);
-void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *inner);
 void UI_Map_DrawAdvPlayer(struct UIMap *map, const s32 worldPos[3], s32 unused1, s32 unused2, s16 rot, s16 scale);
 void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale, s16 rot);
 void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY);
