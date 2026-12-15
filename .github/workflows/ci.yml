@@ -1,10 +1,11 @@
-# Build and test gate for Windows, and the publishing half of a release.
+# Build and test gate for Windows and Linux, and the publishing half of a
+# release.
 #
-# Covers the unconditional work: compile the game with build.bat, confirm the
-# binary reports the version CMake resolved for it, and run every suite
-# registered with CTest.
+# Covers the unconditional work: compile the game (build.bat on Windows,
+# build.sh on Linux), confirm the binary reports the version CMake resolved for
+# it, and run every suite registered with CTest.
 #
-# On a tag, one job more: the archive is packaged and attached to a draft
+# On a tag, one job more: the archives are packaged and attached to a draft
 # release.
 
 name: CI
@@ -110,9 +111,76 @@ jobs:
           path: assets/tools/
           if-no-files-found: error
 
+  linux-build-and-test:
+    name: Linux build and tests
+    runs-on: ubuntu-latest
+    # Pinned by digest so the glibc the binary links against only changes when
+    # this line does. Bookworm ships glibc 2.36; the binary will not start on
+    # a distribution older than what it was built on.
+    container: debian:bookworm-slim@sha256:88200866dfff7ea7f5cbcb6ec7c8a701889efe6fe859fe64d6990e4b07ea4171
+    timeout-minutes: 60
+
+    steps:
+      # build.sh builds with -m32, so SDL needs the i386 development packages
+      # (the X11 extension libraries are required by SDL's configure step).
+      # git comes first so checkout can fetch the tags.
+      - name: Install the 32-bit build dependencies
+        run: |
+          dpkg --add-architecture i386
+          apt-get update -q
+          apt-get install -y --no-install-recommends \
+            ca-certificates git cmake make pkg-config gcc-multilib \
+            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 \
+            libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 \
+            libgl1-mesa-dev:i386 libasound2-dev:i386 libudev-dev:i386 \
+            libdbus-1-dev:i386 libpulse-dev:i386 libwayland-dev:i386 \
+            libxkbcommon-dev:i386
+
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          # Same reason as the Windows job: the version comes from
+          # `git describe --tags`.
+          fetch-depth: 0
+
+      - name: Build
+        env:
+          PKG_CONFIG_LIBDIR: /usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./build.sh
+
+      - name: Verify the binary reports the resolved version
+        run: ./scripts/verify_version.sh
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      # The binary is built on the container's glibc, so this only trips if the
+      # build ever starts pulling in a newer one. The version it prints is what
+      # tells users how old a distribution can be.
+      - name: Check the glibc the binary requires
+        run: |
+          required="$(readelf -V build/crash_team_racing_expanded | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n 1)"
+          provided="$(getconf GNU_LIBC_VERSION | awk '{print $2}')"
+          echo "Binary requires glibc $required, container provides $provided."
+          if [ "$(printf '%s\n%s\n' "$required" "$provided" | sort -V | tail -n 1)" != "$provided" ]; then
+            echo "The binary needs a newer glibc than the container provides." >&2
+            exit 1
+          fi
+
+      # Tag builds only
+      - name: Upload the verified build
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-i686-build
+          path: build/crash_team_racing_expanded
+          if-no-files-found: error
+
   release:
     name: Package and publish the draft release
-    needs: windows-build-and-test
+    needs: [windows-build-and-test, linux-build-and-test]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -143,9 +211,23 @@ jobs:
           name: windows-track-tools
           path: assets/tools
 
+      - name: Download the verified Linux build
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-i686-build
+          path: build
+
       - name: Package the release
         shell: pwsh
         run: ./scripts/package-windows.ps1 -Version '${{ steps.resolve.outputs.tag }}'
+
+      - name: Package the Linux release
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          # Artifacts do not keep the executable bit.
+          chmod +x build/crash_team_racing_expanded
+          ./package-linux.sh "$TAG"
 
       - name: Create the draft release
         env:
