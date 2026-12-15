@@ -3,6 +3,18 @@
 
 #include <common.h>
 #include <platform/graphics/native_draw_distance.h>
+#include <platform/custom-tracks/native_track_registry.h>
+
+// Perspective correction removes the need to subdivide distant custom
+// geometry for affine mapping. Keep the texture and visibility ranges intact.
+static inline u32 RenderLevelLod_SubdivisionDepth(u32 depth, int level, bool extended, bool perspective)
+{
+	if (extended && perspective && level >= NATIVE_TRACK_CUSTOM_ID_BASE)
+	{
+		return depth / NATIVE_DRAW_DISTANCE_SCALE;
+	}
+	return depth;
+}
 
 enum RenderLevelLod2PConstants
 {

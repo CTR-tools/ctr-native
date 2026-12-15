@@ -144,6 +144,13 @@ static void TestSplitScreenScratch(void)
 
 int main(void)
 {
+	const int custom = NATIVE_TRACK_CUSTOM_ID_BASE;
+	const u32 depth = 1024;
+	const u32 farDepth = depth * NATIVE_DRAW_DISTANCE_SCALE;
+	CTR_TEST_CHECK(RenderLevelLod_SubdivisionDepth(farDepth, custom, true, true) == depth, "perspective limits distant custom subdivision");
+	CTR_TEST_CHECK(RenderLevelLod_SubdivisionDepth(farDepth, custom, true, false) == farDepth, "affine subdivision retained");
+	CTR_TEST_CHECK(RenderLevelLod_SubdivisionDepth(farDepth, CRASH_COVE, true, true) == farDepth, "retail tracks unchanged");
+	CTR_TEST_CHECK(RenderLevelLod_SubdivisionDepth(depth, custom, false, true) == depth, "standard distance unchanged");
 	CTR_TEST_SECTION("clip cursors and render thresholds have disjoint scratch ownership");
 	struct DrawLevelOvr1PStableScratch shared = {0};
 	for (u32 i = 0; i < len(shared.entry.clip.playerClipCursorPtr32); i++)
