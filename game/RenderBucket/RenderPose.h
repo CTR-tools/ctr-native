@@ -14,6 +14,7 @@ struct RenderPose
 	s16 animPhase;
 	s16 vertSplit;
 	u8 animIndex;
+	bool loopToStart;
 	u32 flags;
 };
 
@@ -64,6 +65,12 @@ static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game
 		{
 			result.animPhase = step * phase;
 		}
+		else if (from->animIndex == to->animIndex && to->animFrame == 0 && from->animFrame > 1 &&
+		         (from->flags & (ANIM_LOOP | ANIM_STOP_AT_END)) == ANIM_LOOP)
+		{
+			result.loopToStart = true;
+			result.animPhase = phase;
+		}
 		RenderRotation_Sample(&result.matrix, &from->matrix, &to->matrix, phase);
 		for (int axis = 0; axis < 3; axis++)
 		{
@@ -112,7 +119,7 @@ static inline struct RenderPoseFrames RenderPose_Resolve(const struct RenderPose
 	{
 		time = frames.lastTick * FP_ONE;
 	}
-	else if (time + pose->animPhase >= 0 && time + pose->animPhase <= frames.lastTick * FP_ONE)
+	else if (!pose->loopToStart && time + pose->animPhase >= 0 && time + pose->animPhase <= frames.lastTick * FP_ONE)
 	{
 		time += pose->animPhase;
 	}
@@ -128,6 +135,12 @@ static inline struct RenderPoseFrames RenderPose_Resolve(const struct RenderPose
 	if (frames.vertexBlend)
 	{
 		frames.next = (struct ModelFrame *)(current + stride);
+	}
+	else if (pose->loopToStart && tick == frames.lastTick)
+	{
+		// Check the selected LOD before interpreting a jump to zero as a wrap.
+		frames.next = (struct ModelFrame *)first;
+		frames.vertexBlend = pose->animPhase;
 	}
 	return frames;
 }

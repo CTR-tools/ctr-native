@@ -166,6 +166,15 @@ static void TestVertexSampling(void)
 	frames = RenderPose_Resolve(&sample, &header);
 	CTR_TEST_CHECK(frames.current == clip.frames && frames.vertexBlend == FP_ONE * 3 / 4, "reverse chooses the preceding pair");
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &c, &a, FP_ONE / 2).animPhase, 0, "discontinuous frame jump");
+	c.flags = ANIM_LOOP;
+	sample = RenderPose_Sample(&game, &c, &a, FP_ONE / 4);
+	frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK(frames.current == clip.frames + 2 && frames.next == clip.frames && frames.vertexBlend == FP_ONE / 4,
+	               "a looping clip blends the final pose into the first");
+	clip.anim.numFrames = 4;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&sample, &header).next, "a reset before the last LOD frame is discrete");
+	clip.anim.numFrames = 3;
+	c.flags = 0;
 	game.gameMode1 = PAUSE_ALL;
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &a, &b, FP_ONE / 2).animPhase, 0, "pause holds vertex positions");
 	game.gameMode1 = 0;
