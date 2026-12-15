@@ -33,40 +33,6 @@ static void Ovr226_800a6970_WriteGround4x2RenderedUv(struct DrawLevelOvr1PScratc
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static int Ovr226_800a6d6c_WriteGround4x2RenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                        u32 *otEntry)
-{
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
 static int Ovr226_800a6bb4_EmitGround4x2RenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                                              const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
@@ -98,7 +64,7 @@ static int Ovr226_800a6bb4_EmitGround4x2RenderedGT3RawOrClip(struct PushBuffer *
 
 	if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
 	{
-		return Ovr226_800a6d6c_WriteGround4x2RenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, texture, inheritedOtEntry,
@@ -121,7 +87,7 @@ static int Ovr226_800a6c68_EmitGround4x2RenderedGT4RawOrClip(struct PushBuffer *
 
 	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
 	{
-		return Ovr226_800a6d6c_WriteGround4x2RenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, inheritedOtEntry,
@@ -489,41 +455,6 @@ static void Ovr226_800a85b0_WriteDynamicRenderedUv(struct DrawLevelOvr1PScratchV
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static int Ovr226_800a898c_WriteDynamicRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                      const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                      u32 *otEntry)
-{
-	struct DrawLevelOvr1PClipRecord *record;
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
 static int Ovr226_800a87d4_EmitDynamicRenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                                            const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
@@ -555,7 +486,7 @@ static int Ovr226_800a87d4_EmitDynamicRenderedGT3RawOrClip(struct PushBuffer *pb
 
 	if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
 	{
-		return Ovr226_800a898c_WriteDynamicRenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, texture, inheritedOtEntry,
@@ -578,7 +509,7 @@ static int Ovr226_800a8888_EmitDynamicRenderedGT4RawOrClip(struct PushBuffer *pb
 
 	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
 	{
-		return Ovr226_800a898c_WriteDynamicRenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, inheritedOtEntry,
@@ -641,7 +572,7 @@ static int Ovr226_800a861c_DynamicRenderedNearOrDirect(struct PushBuffer *pb, st
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 1);
 
 	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
 	int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);
@@ -913,40 +844,6 @@ static void Ovr226_800aa1d0_WriteQuad4x4RenderedUv(struct DrawLevelOvr1PScratchV
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static int Ovr226_800aa5ac_WriteQuad4x4RenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                      const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                      u32 *otEntry)
-{
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
 static int Ovr226_800aa3f4_EmitQuad4x4RenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                                            const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
@@ -978,7 +875,7 @@ static int Ovr226_800aa3f4_EmitQuad4x4RenderedGT3RawOrClip(struct PushBuffer *pb
 
 	if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
 	{
-		return Ovr226_800aa5ac_WriteQuad4x4RenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, texture, inheritedOtEntry,
@@ -1001,7 +898,7 @@ static int Ovr226_800aa4a8_EmitQuad4x4RenderedGT4RawOrClip(struct PushBuffer *pb
 
 	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
 	{
-		return Ovr226_800aa5ac_WriteQuad4x4RenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, inheritedOtEntry,
@@ -1064,7 +961,7 @@ static int Ovr226_800aa23c_Quad4x4RenderedNearOrDirect(struct PushBuffer *pb, st
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	Ovr226_800a9d70_BuildQuad4x4RenderedSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 1, 1);
 
 	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
 	int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);

@@ -47,98 +47,6 @@ static void DrawLevelOvr1P_BuildGridSubdivisionFrame(struct DrawLevelOvr1PScratc
 	DrawLevelOvr1P_BuildMidpointFromFirstEndpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]], writeClipBytes);
 }
 
-static void Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                            const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	const u8 *srcAUv = (const u8 *)&srcA->flags;
-	const u8 *srcBUv = (const u8 *)&srcB->flags;
-	u8 *dstAUv = (u8 *)&dstA->flags;
-	u8 *dstMidUv = (u8 *)&dstMid->flags;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
-	{
-		dstA->color_hi[colorChannel] = srcA->color_hi[colorChannel];
-		dstMid->color_hi[colorChannel] = (u8)(((u32)srcA->color_hi[colorChannel] + (u32)srcB->color_hi[colorChannel]) >> 1);
-	}
-
-	for (s32 uvByte = 0; uvByte < 2; uvByte++)
-	{
-		dstAUv[uvByte] = srcAUv[uvByte];
-		dstMidUv[uvByte] = (u8)(((u32)srcAUv[uvByte] + (u32)srcBUv[uvByte]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
-}
-
-static void Ovr226_800a24e8_BuildWaterListSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                           const int *indices)
-{
-	Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(&sub[1], &sub[7], &projected[indices[1]], &projected[indices[3]]);
-	Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(&sub[3], &sub[8], &projected[indices[3]], &projected[indices[2]]);
-	Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]]);
-}
-
-static void Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                                const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	const u8 *srcAUv = (const u8 *)&srcA->flags;
-	const u8 *srcBUv = (const u8 *)&srcB->flags;
-	u8 *dstAUv = (u8 *)&dstA->flags;
-	u8 *dstMidUv = (u8 *)&dstMid->flags;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
-	{
-		dstA->color_hi[colorChannel] = srcA->color_hi[colorChannel];
-		dstMid->color_hi[colorChannel] = (u8)(((u32)srcA->color_hi[colorChannel] + (u32)srcB->color_hi[colorChannel]) >> 1);
-	}
-
-	for (s32 uvByte = 0; uvByte < 2; uvByte++)
-	{
-		dstAUv[uvByte] = srcAUv[uvByte];
-		dstMidUv[uvByte] = (u8)(((u32)srcAUv[uvByte] + (u32)srcBUv[uvByte]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
-}
-
-static void Ovr226_800a2fe4_BuildWaterRenderedSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                               const int *indices)
-{
-	Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(&sub[1], &sub[7], &projected[indices[1]], &projected[indices[3]]);
-	Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(&sub[3], &sub[8], &projected[indices[3]], &projected[indices[2]]);
-	Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]]);
-}
-
 static void DrawLevelOvr1P_BuildGridSubdivisionFrame4x4(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
                                                         const int *indices, int writeClipBytes)
 {
@@ -527,7 +435,7 @@ static int Ovr226_800a2660_WaterListNearDispatch(struct PushBuffer *pb, struct P
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
 	// NOTE(aalhendi): Retail 0x800a272c..0x800a27a4 advances by 0xb8,
 	// builds five 0x800a24e8 midpoint pairs, then jumps through scratch 0x148.
-	Ovr226_800a24e8_BuildWaterListSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 0);
 
 	return Ovr226_800a22a4_DispatchWaterListHelperWrappers(pb, primMem, block, sub, faceIndex, depth + 1, handlerLabel, handlerSlot, allowedMask,
 	                                                       inheritedOtEntry);
@@ -1031,7 +939,7 @@ static int Ovr226_800a31bc_WaterRenderedNearDispatch(struct PushBuffer *pb, stru
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
 	// NOTE(aalhendi): Retail 0x800a31c0 builds the water 3x3 subdivision
 	// frame before jumping through the copied recursive-handler table.
-	Ovr226_800a2fe4_BuildWaterRenderedSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 1);
 
 	DrawLevelOvrRetailLabel handlerAddress = DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
 	int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);

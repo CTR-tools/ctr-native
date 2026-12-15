@@ -245,7 +245,7 @@ static int Ovr226_800a1be8_DispatchFullDynamicNearSubdivision(struct PushBuffer 
 	DrawLevelOvr1P_SetPreviousRecursiveHandler(handlerAddress);
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	Ovr226_800a17d8_BuildFullDynamicSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 0);
 
 	return DrawLevelOvr1P_DispatchFullDynamicHelperSequence(pb, primMem, block, sub, handlerAddress, texture, depth + 1);
 }

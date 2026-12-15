@@ -211,7 +211,7 @@ static int Ovr226_800a3eb0_Ground4x1NearOrDirect(struct PushBuffer *pb, struct P
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	Ovr226_800a3a78_BuildGround4x1ListSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(sub, projected, indices, 0);
 
 	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
 	DrawLevelOvr1P_SetPreviousRecursiveHandler(handlerAddress);
@@ -425,9 +425,8 @@ static void Ovr226_800a4a28_WriteGround4x1RenderedUv(struct DrawLevelOvr1PScratc
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static int Ovr226_800a4dcc_WriteGround4x1RenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                        u32 *otEntry)
+static int DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
+                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count, u32 *otEntry)
 {
 	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
 	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
@@ -490,7 +489,7 @@ static int Ovr226_800a4c14_EmitGround4x1RenderedGT3RawOrClip(struct PushBuffer *
 
 	if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
 	{
-		return Ovr226_800a4dcc_WriteGround4x1RenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, triIndices, 3, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, texture, inheritedOtEntry,
@@ -513,7 +512,7 @@ static int Ovr226_800a4cc8_EmitGround4x1RenderedGT4RawOrClip(struct PushBuffer *
 
 	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
 	{
-		return Ovr226_800a4dcc_WriteGround4x1RenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
+		return DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(pb, block, projected, indices, 4, inheritedOtEntry);
 	}
 
 	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, inheritedOtEntry,
@@ -612,7 +611,7 @@ static int Ovr226_800a4ad0_Ground4x1RenderedNearOrDirect(struct PushBuffer *pb, 
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	Ovr226_800a4594_BuildGround4x1RenderedSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(sub, projected, indices, 1);
 
 	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
 	DrawLevelOvr1P_SetPreviousRecursiveHandler(handlerAddress);

@@ -205,7 +205,7 @@ static int Ovr226_800a78a8_DynamicListNearOrDirect(struct PushBuffer *pb, struct
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	Ovr226_800a74a0_BuildDynamicListSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 0);
 
 	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
 	int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);
@@ -503,7 +503,7 @@ static int Ovr226_800a94c8_WideDynamicNearOrDirect(struct PushBuffer *pb, struct
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
-	Ovr226_800a90c0_BuildWideDynamicSubdivisionFrame(sub, projected, indices);
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 1, 0);
 
 	u32 handlerAddress = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + nearMask);
 	int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);

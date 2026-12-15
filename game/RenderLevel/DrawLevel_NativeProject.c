@@ -457,355 +457,114 @@ static void DrawLevelOvr1P_BuildMidpointValue(struct DrawLevelOvr1PScratchVertex
 	}
 }
 
-static void Ovr226_800a3a78_BuildGround4x1ListMidpointPair(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstB,
-                                                           struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
-                                                           const struct DrawLevelOvr1PScratchVertex *srcB)
+static void DrawLevelOvr1P_BuildSubdivideMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstB,
+                                                  struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
+                                                  const struct DrawLevelOvr1PScratchVertex *srcB, int writeClipBytes)
 {
-	u8 *dstABytes = (u8 *)dstA;
-	u8 *dstBBytes = (u8 *)dstB;
-	u8 *dstMidBytes = (u8 *)dstMid;
-	const u8 *srcABytes = (const u8 *)srcA;
-	const u8 *srcBBytes = (const u8 *)srcB;
+	const u8 *srcAUv = (const u8 *)&srcA->flags;
+	const u8 *srcBUv = (const u8 *)&srcB->flags;
+	u8 *dstAUv = (u8 *)&dstA->flags;
+	u8 *dstBUv = dstB != NULL ? (u8 *)&dstB->flags : NULL;
+	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstB->pos[axisIndex] = srcB->pos[axisIndex];
+		if (dstB != NULL)
+		{
+			dstB->pos[axisIndex] = srcB->pos[axisIndex];
+		}
 		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
 	gte_rtps();
 
-	for (int offset = 8; offset <= 10; offset++)
+	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
 	{
-		dstABytes[offset] = srcABytes[offset];
-		dstBBytes[offset] = srcBBytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
+		dstA->color_hi[colorChannel] = srcA->color_hi[colorChannel];
+		if (dstB != NULL)
+		{
+			dstB->color_hi[colorChannel] = srcB->color_hi[colorChannel];
+		}
+		dstMid->color_hi[colorChannel] = (u8)(((u32)srcA->color_hi[colorChannel] + (u32)srcB->color_hi[colorChannel]) >> 1);
 	}
 
-	for (int offset = 6; offset <= 7; offset++)
+	for (s32 uvByte = 0; uvByte < 2; uvByte++)
 	{
-		dstABytes[offset] = srcABytes[offset];
-		dstBBytes[offset] = srcBBytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstB, srcB);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
-}
-
-static void Ovr226_800a3a78_BuildGround4x1ListSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                               const int *indices)
-{
-	Ovr226_800a3a78_BuildGround4x1ListMidpointPair(&sub[0], &sub[1], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a3a78_BuildGround4x1ListMidpointPair(&sub[2], &sub[3], &sub[8], &projected[indices[2]], &projected[indices[3]]);
-}
-
-static void Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                           const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	u8 *dstABytes = (u8 *)dstA;
-	u8 *dstMidBytes = (u8 *)dstMid;
-	const u8 *srcABytes = (const u8 *)srcA;
-	const u8 *srcBBytes = (const u8 *)srcB;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (int offset = 8; offset <= 10; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	for (int offset = 6; offset <= 7; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
+		dstAUv[uvByte] = srcAUv[uvByte];
+		if (dstBUv != NULL)
+		{
+			dstBUv[uvByte] = srcBUv[uvByte];
+		}
+		dstMidUv[uvByte] = (u8)(((u32)srcAUv[uvByte] + (u32)srcBUv[uvByte]) >> 1);
 	}
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
+	if (dstB != NULL)
+	{
+		DrawLevelOvr1P_CopyProjectedScreenDepth(dstB, srcB);
+	}
 	CTR_GteStoreSXY(&dstMid->posScreen[0]);
 	gte_stsz(&depth);
-	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
+	if (writeClipBytes)
+	{
+		DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
+	}
+	else
+	{
+		DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
+	}
 }
 
-static void Ovr226_800a56f4_BuildGround4x2ListPairMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstB,
-                                                           struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
-                                                           const struct DrawLevelOvr1PScratchVertex *srcB)
+static void DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                          const int *indices, int writeClipBytes)
 {
-	u8 *dstABytes = (u8 *)dstA;
-	u8 *dstBBytes = (u8 *)dstB;
-	u8 *dstMidBytes = (u8 *)dstMid;
-	const u8 *srcABytes = (const u8 *)srcA;
-	const u8 *srcBBytes = (const u8 *)srcB;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstB->pos[axisIndex] = srcB->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (int offset = 8; offset <= 10; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstBBytes[offset] = srcBBytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	for (int offset = 6; offset <= 7; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstBBytes[offset] = srcBBytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstB, srcB);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[0], &sub[1], &sub[4], &projected[indices[0]], &projected[indices[1]], writeClipBytes);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[2], &sub[3], &sub[8], &projected[indices[2]], &projected[indices[3]], writeClipBytes);
 }
 
 static void Ovr226_800a56f4_BuildGround4x2ListSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
                                                                const int *indices)
 {
-	Ovr226_800a56f4_BuildGround4x2ListPairMidpoint(&sub[0], &sub[1], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a56f4_BuildGround4x2ListPairMidpoint(&sub[2], &sub[3], &sub[8], &projected[indices[2]], &projected[indices[3]]);
+	DrawLevelOvr1P_BuildGround4x1SubdivisionFrame(sub, projected, indices, 0);
 
 	if (DrawLevelOvr1P_IsDeepestSubdivisionFrame(sub))
 	{
 		return;
 	}
 
-	Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]]);
-	Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(&sub[3], &sub[7], &projected[indices[3]], &projected[indices[1]]);
-}
-
-static void Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                               const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	u8 *dstABytes = (u8 *)dstA;
-	u8 *dstMidBytes = (u8 *)dstMid;
-	const u8 *srcABytes = (const u8 *)srcA;
-	const u8 *srcBBytes = (const u8 *)srcB;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (int offset = 8; offset <= 10; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	for (int offset = 6; offset <= 7; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[2], NULL, &sub[5], &projected[indices[2]], &projected[indices[0]], 0);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[1], NULL, &sub[6], &projected[indices[1]], &projected[indices[2]], 0);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[3], NULL, &sub[7], &projected[indices[3]], &projected[indices[1]], 0);
 }
 
 static void Ovr226_800a6510_BuildGround4x2RenderedSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
                                                                    const int *indices)
 {
-	Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(&sub[2], &sub[8], &projected[indices[2]], &projected[indices[3]]);
-	Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]]);
-	Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(&sub[3], &sub[7], &projected[indices[3]], &projected[indices[1]]);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[0], NULL, &sub[4], &projected[indices[0]], &projected[indices[1]], 1);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[2], NULL, &sub[8], &projected[indices[2]], &projected[indices[3]], 1);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[2], NULL, &sub[5], &projected[indices[2]], &projected[indices[0]], 1);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[1], NULL, &sub[6], &projected[indices[1]], &projected[indices[2]], 1);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[3], NULL, &sub[7], &projected[indices[3]], &projected[indices[1]], 1);
 }
 
-static void Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                              const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB)
+static void DrawLevelOvr1P_BuildDynamicSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                        const int *indices, int wideCenter, int writeClipBytes)
 {
-	const u8 *srcAUv = (const u8 *)&srcA->flags;
-	const u8 *srcBUv = (const u8 *)&srcB->flags;
-	u8 *dstAUv = (u8 *)&dstA->flags;
-	u8 *dstMidUv = (u8 *)&dstMid->flags;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[0], NULL, &sub[4], &projected[indices[0]], &projected[indices[1]], writeClipBytes);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[1], NULL, &sub[7], &projected[indices[1]], &projected[indices[3]], writeClipBytes);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[2], NULL, &sub[5], &projected[indices[2]], &projected[indices[0]], writeClipBytes);
+	DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[3], NULL, &sub[8], &projected[indices[3]], &projected[indices[2]], writeClipBytes);
+	if (wideCenter)
 	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
+		DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[4], NULL, &sub[6], &sub[4], &sub[8], writeClipBytes);
 	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
+	else
 	{
-		dstA->color_hi[colorChannel] = srcA->color_hi[colorChannel];
-		dstMid->color_hi[colorChannel] = (u8)(((u32)srcA->color_hi[colorChannel] + (u32)srcB->color_hi[colorChannel]) >> 1);
+		DrawLevelOvr1P_BuildSubdivideMidpoint(&sub[1], NULL, &sub[6], &projected[indices[1]], &projected[indices[2]], writeClipBytes);
 	}
-
-	for (s32 uvByte = 0; uvByte < 2; uvByte++)
-	{
-		dstAUv[uvByte] = srcAUv[uvByte];
-		dstMidUv[uvByte] = (u8)(((u32)srcAUv[uvByte] + (u32)srcBUv[uvByte]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
-}
-
-static void Ovr226_800a74a0_BuildDynamicListSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                             const int *indices)
-{
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[1], &sub[7], &projected[indices[1]], &projected[indices[3]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[3], &sub[8], &projected[indices[3]], &projected[indices[2]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]]);
-}
-
-static void Ovr226_800a90c0_BuildWideDynamicSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                             const int *indices)
-{
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[1], &sub[7], &projected[indices[1]], &projected[indices[3]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[3], &sub[8], &projected[indices[3]], &projected[indices[2]]);
-	Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(&sub[4], &sub[6], &sub[4], &sub[8]);
-}
-
-static void Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                                  const struct DrawLevelOvr1PScratchVertex *srcA,
-                                                                  const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	const u8 *srcAUv = (const u8 *)&srcA->flags;
-	const u8 *srcBUv = (const u8 *)&srcB->flags;
-	u8 *dstAUv = (u8 *)&dstA->flags;
-	u8 *dstMidUv = (u8 *)&dstMid->flags;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
-	{
-		dstA->color_hi[colorChannel] = srcA->color_hi[colorChannel];
-		dstMid->color_hi[colorChannel] = (u8)(((u32)srcA->color_hi[colorChannel] + (u32)srcB->color_hi[colorChannel]) >> 1);
-	}
-
-	for (s32 uvByte = 0; uvByte < 2; uvByte++)
-	{
-		dstAUv[uvByte] = srcAUv[uvByte];
-		dstMidUv[uvByte] = (u8)(((u32)srcAUv[uvByte] + (u32)srcBUv[uvByte]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
-}
-
-static void Ovr226_800a8150_BuildDynamicRenderedSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                 const int *indices)
-{
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[1], &sub[7], &projected[indices[1]], &projected[indices[3]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[3], &sub[8], &projected[indices[3]], &projected[indices[2]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]]);
-}
-
-static void Ovr226_800a9d70_BuildQuad4x4RenderedSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                 const int *indices)
-{
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[1], &sub[7], &projected[indices[1]], &projected[indices[3]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[3], &sub[8], &projected[indices[3]], &projected[indices[2]]);
-	Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(&sub[4], &sub[6], &sub[4], &sub[8]);
-}
-
-static void Ovr226_800a4594_BuildGround4x1RenderedMidpointPair(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstB,
-                                                               struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
-                                                               const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	u8 *dstABytes = (u8 *)dstA;
-	u8 *dstBBytes = (u8 *)dstB;
-	u8 *dstMidBytes = (u8 *)dstMid;
-	const u8 *srcABytes = (const u8 *)srcA;
-	const u8 *srcBBytes = (const u8 *)srcB;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstB->pos[axisIndex] = srcB->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (int offset = 8; offset <= 10; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstBBytes[offset] = srcBBytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	for (int offset = 6; offset <= 7; offset++)
-	{
-		dstABytes[offset] = srcABytes[offset];
-		dstBBytes[offset] = srcBBytes[offset];
-		dstMidBytes[offset] = (u8)(((u32)srcABytes[offset] + (u32)srcBBytes[offset]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstB, srcB);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
-}
-
-static void Ovr226_800a4594_BuildGround4x1RenderedSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                   const int *indices)
-{
-	Ovr226_800a4594_BuildGround4x1RenderedMidpointPair(&sub[0], &sub[1], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a4594_BuildGround4x1RenderedMidpointPair(&sub[2], &sub[3], &sub[8], &projected[indices[2]], &projected[indices[3]]);
 }
 
 static void DrawLevelOvr1P_BuildMidpointFromFirstEndpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
@@ -815,52 +574,6 @@ static void DrawLevelOvr1P_BuildMidpointFromFirstEndpoint(struct DrawLevelOvr1PS
 	*dstA = *srcA;
 	dstA->color_hi[3] = 0;
 	DrawLevelOvr1P_BuildMidpointValue(dstMid, srcA, srcB, writeClipBytes);
-}
-
-static void Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstMid,
-                                                              const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	const u8 *srcABytes = (const u8 *)&srcA->flags;
-	const u8 *srcBBytes = (const u8 *)&srcB->flags;
-	u8 *dstABytes = (u8 *)&dstA->flags;
-	u8 *dstMidBytes = (u8 *)&dstMid->flags;
-	u32 depth;
-
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	gte_rtps();
-
-	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
-	{
-		dstA->color_hi[colorChannel] = srcA->color_hi[colorChannel];
-		dstMid->color_hi[colorChannel] = (u8)(((u32)srcA->color_hi[colorChannel] + (u32)srcB->color_hi[colorChannel]) >> 1);
-	}
-
-	for (s32 uvByte = 0; uvByte < 2; uvByte++)
-	{
-		dstABytes[uvByte] = srcABytes[uvByte];
-		dstMidBytes[uvByte] = (u8)(((u32)srcABytes[uvByte] + (u32)srcBBytes[uvByte]) >> 1);
-	}
-
-	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
-	CTR_GteStoreSXY(&dstMid->posScreen[0]);
-	gte_stsz(&depth);
-	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
-}
-
-static void Ovr226_800a17d8_BuildFullDynamicSubdivisionFrame(struct DrawLevelOvr1PScratchVertex *sub, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                             const int *indices)
-{
-	Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(&sub[0], &sub[4], &projected[indices[0]], &projected[indices[1]]);
-	Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(&sub[1], &sub[7], &projected[indices[1]], &projected[indices[3]]);
-	Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(&sub[2], &sub[5], &projected[indices[2]], &projected[indices[0]]);
-	Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(&sub[3], &sub[8], &projected[indices[3]], &projected[indices[2]]);
-	Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(&sub[1], &sub[6], &projected[indices[1]], &projected[indices[2]]);
 }
 
 static u32 DrawLevelOvr1P_GetProjectedMaxDepth(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices)
