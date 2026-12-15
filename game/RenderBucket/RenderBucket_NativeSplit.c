@@ -527,7 +527,7 @@ static void RenderBucket_BuildDepthSplitIntersection(struct RenderBucketDrawCont
 	// NOTE(aalhendi): Depth intersections use the shared depth-only RTPT tail.
 }
 
-static int RenderBucket_SelectDepthSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
+static int RenderBucket_SelectSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
 {
 	if ((u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
 	{
@@ -562,10 +562,10 @@ static void RenderBucket_DepthStoreIntersection(int offset, const struct RenderB
 	}
 }
 
-static void RenderBucket_DepthProjectIntersections(struct RenderBucketSplitVertex *first, struct RenderBucketSplitVertex *second)
+static void RenderBucket_ProjectSplitIntersections(struct RenderBucketSplitVertex *first, struct RenderBucketSplitVertex *second)
 {
-	// Retail retains V0 from the original RTPT and loads F0 into V1, D8
-	// into V2. Separate RTPS calls leave a different V/IR/MAC state.
+	// NOTE(aalhendi): Retail retains V0 from the original RTPT and loads F0 into
+	// V1 and D8 into V2. Separate RTPS calls leave a different V/IR/MAC/SZ0 state.
 	MTC2(second->xy, 2);
 	MTC2(second->z, 3);
 	MTC2(first->xy, 4);
@@ -602,157 +602,8 @@ static int RenderBucket_DrawDepthSplitCandidate(struct RenderBucketDrawContext *
 		return 0;
 	}
 
-	activeRange = RenderBucket_SelectDepthSplitHelperRange(ctx, command, activeRange);
+	activeRange = RenderBucket_SelectSplitHelperRange(ctx, command, activeRange);
 	return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, activeRange, depthMac0, v0, v1, v2);
-}
-
-static int RenderBucket_DrawSplitClipped(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
-{
-	const struct RenderBucketSplitVertex *a;
-	const struct RenderBucketSplitVertex *b;
-	const struct RenderBucketSplitVertex *c;
-	const struct RenderBucketSplitVertex *fromFirst;
-	const struct RenderBucketSplitVertex *toFirst;
-	const struct RenderBucketSplitVertex *fromSecond;
-	const struct RenderBucketSplitVertex *toSecond;
-	const struct RenderBucketSplitVertex *v0[3];
-	const struct RenderBucketSplitVertex *v1[3];
-	int guards[3];
-	struct RenderBucketProjectedRegs savedRegs;
-	struct RenderBucketSplitVertex originals[3];
-	struct RenderBucketSplitVertex first;
-	struct RenderBucketSplitVertex second;
-	struct TextureLayout *generatedTex = 0;
-	int primaryRange;
-	int secondaryRange;
-	int signMask = 0;
-	int result = 0;
-	int i;
-
-	RenderBucket_AssignSplitUvs(ctx, tex);
-	RenderBucket_StoreProjectedRegs(&savedRegs);
-	// NormalAlt's fixed continuation is the native saved-return ABI input.
-	RenderBucket_ScratchStoreWord(0x84, 0x8006a7f4U);
-	// Color-only commands change live rolling colors without rewriting the
-	// packed split vertices. The clipping family consumes t6/t7/s0.
-	originals[0] = ctx->tempSplit[1];
-	originals[1] = ctx->tempSplit[2];
-	originals[2] = ctx->tempSplit[3];
-	originals[0].color = (u32)ctx->tempColor[1];
-	originals[1].color = (u32)ctx->tempColor[2];
-	originals[2].color = (u32)ctx->tempColor[3];
-	a = &originals[0];
-	b = &originals[1];
-	c = &originals[2];
-	if (a->splitDist < 0)
-		signMask |= 1;
-	if (b->splitDist < 0)
-		signMask |= 2;
-	if (c->splitDist < 0)
-		signMask |= 4;
-	if (signMask == 0)
-	{
-		return 0;
-	}
-	RenderBucket_ScratchStoreWord(0x98, a->color);
-	RenderBucket_ScratchStoreWord(0xb0, b->color);
-	RenderBucket_ScratchStoreWord(0xc8, c->color);
-	if (signMask == 7)
-	{
-		RenderBucket_ScratchStoreWord(0x38, (u32)ctx->idpp->otRangeNormal);
-		return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0, a, b, c);
-	}
-
-	RenderBucket_ScratchStoreWord(0xa0, a->sxy);
-	RenderBucket_ScratchStoreWord(0xa4, a->sz);
-	RenderBucket_ScratchStoreWord(0xb8, b->sxy);
-	RenderBucket_ScratchStoreWord(0xbc, b->sz);
-	RenderBucket_ScratchStoreWord(0xd0, c->sxy);
-	RenderBucket_ScratchStoreWord(0xd4, c->sz);
-	RenderBucket_ScratchStoreWord(0x54, (u32)tex);
-	if (tex != 0)
-	{
-		RenderBucket_ScratchStoreWord(0x60, RenderBucket_ReadTextureWord(tex, 0));
-		RenderBucket_ScratchStoreWord(0x64, RenderBucket_ReadTextureWord(tex, 4));
-		RenderBucket_ScratchStoreWord(0x68, RenderBucket_ReadTextureWord(tex, 8));
-		RenderBucket_ScratchStoreHalf(0x9c, a->uv);
-		RenderBucket_ScratchStoreHalf(0xb4, b->uv);
-		RenderBucket_ScratchStoreHalf(0xcc, c->uv);
-		generatedTex = (struct TextureLayout *)((u8 *)RenderBucket_Scratch() + 0x60);
-	}
-	RenderBucket_ScratchStoreWord(0x50, (u32)generatedTex);
-	memcpy(&first, (u8 *)RenderBucket_Scratch() + 0xd8, sizeof(first));
-	memcpy(&second, (u8 *)RenderBucket_Scratch() + 0xf0, sizeof(second));
-	if (signMask == 1 || signMask == 6)
-	{
-		fromFirst = a;
-		toFirst = b;
-		fromSecond = a;
-		toSecond = c;
-		v0[0] = c;
-		v1[0] = &second;
-		guards[0] = c->splitDist;
-		v0[1] = b;
-		v1[1] = c;
-		guards[1] = b->splitDist;
-		v0[2] = &second;
-		v1[2] = a;
-		guards[2] = a->splitDist;
-		primaryRange = signMask == 6 ? ctx->idpp->otRangeNormal : ctx->idpp->otRangeSecondary;
-	}
-	else if (signMask == 2 || signMask == 5)
-	{
-		fromFirst = a;
-		toFirst = b;
-		fromSecond = c;
-		toSecond = b;
-		v0[0] = c;
-		v1[0] = a;
-		guards[0] = a->splitDist;
-		v0[1] = &second;
-		v1[1] = c;
-		guards[1] = c->splitDist;
-		v0[2] = b;
-		v1[2] = &second;
-		guards[2] = b->splitDist;
-		primaryRange = signMask == 5 ? ctx->idpp->otRangeNormal : ctx->idpp->otRangeSecondary;
-	}
-	else
-	{
-		fromFirst = a;
-		toFirst = c;
-		fromSecond = b;
-		toSecond = c;
-		v0[0] = b;
-		v1[0] = &second;
-		guards[0] = b->splitDist;
-		v0[1] = a;
-		v1[1] = b;
-		guards[1] = a->splitDist;
-		v0[2] = &second;
-		v1[2] = c;
-		guards[2] = c->splitDist;
-		primaryRange = signMask == 3 ? ctx->idpp->otRangeNormal : ctx->idpp->otRangeSecondary;
-	}
-	secondaryRange = primaryRange == ctx->idpp->otRangeNormal ? ctx->idpp->otRangeSecondary : ctx->idpp->otRangeNormal;
-	RenderBucket_BuildDepthSplitIntersection(ctx, &first, fromFirst, toFirst, tex != 0);
-	RenderBucket_BuildDepthSplitIntersection(ctx, &second, fromSecond, toSecond, tex != 0);
-	RenderBucket_DepthStoreIntersection(0xd8, &first, tex != 0);
-	RenderBucket_DepthStoreIntersection(0xf0, &second, tex != 0);
-	RenderBucket_DepthProjectIntersections(&first, &second);
-	if (generatedTex != 0)
-	{
-		RenderBucket_ScratchStoreHalf(0x68, first.uv);
-	}
-	for (i = 0; i < 3; i++)
-	{
-		result = RenderBucket_DrawDepthSplitCandidate(ctx, command, generatedTex, i == 2 ? secondaryRange : primaryRange, depthMac0, v0[i], v1[i], &first,
-		                                              guards[i]);
-		if (result < 0)
-			break;
-	}
-	RenderBucket_ScratchStoreWord(0x50, (u32)tex);
-	return RenderBucket_RestoreProjectedRegsAndReturn(&savedRegs, result);
 }
 
 static void RenderBucket_BuildWaterSplitIntersection(struct RenderBucketDrawContext *ctx, struct RenderBucketSplitVertex *dst,
@@ -760,16 +611,6 @@ static void RenderBucket_BuildWaterSplitIntersection(struct RenderBucketDrawCont
 {
 	// NOTE(aalhendi): Water projects both generated records in one RTPT tail.
 	RenderBucket_WaterSplitInterpolateVertex(ctx, dst, from, to, hasTexture, ctx->idpp->splitLine);
-}
-
-static int RenderBucket_SelectWaterSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
-{
-	if ((u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
-	{
-		return RenderBucket_SelectPrimitiveActiveRange(ctx, command);
-	}
-
-	return helperRange;
 }
 
 static u32 RenderBucket_WaterSplitShiftMaskColor(struct RenderBucketDrawContext *ctx, u32 color)
@@ -857,25 +698,6 @@ static void RenderBucket_WaterStoreIntersection(int offset, struct RenderBucketS
 	v->color = CTR_ReadU32LE(raw + 8);
 }
 
-static void RenderBucket_WaterProjectIntersections(struct RenderBucketSplitVertex *first, struct RenderBucketSplitVertex *second)
-{
-	// NOTE(aalhendi): Retail retains original V0, loads F0 into V1 and
-	// D8 into V2, then executes RTPT. Separate RTPS changes V/IR/MAC/SZ0.
-	MTC2(second->xy, 2);
-	MTC2(second->z, 3);
-	MTC2(first->xy, 4);
-	MTC2(first->z, 5);
-	gte_rtpt();
-	second->sxy = MFC2(13);
-	second->sz = MFC2(18);
-	first->sxy = MFC2(14);
-	first->sz = MFC2(19);
-	RenderBucket_ScratchStoreWord(0xe8, first->sxy);
-	RenderBucket_ScratchStoreWord(0xec, first->sz);
-	RenderBucket_ScratchStoreWord(0x100, second->sxy);
-	RenderBucket_ScratchStoreWord(0x104, second->sz);
-}
-
 static int RenderBucket_DrawWaterSplitCandidate(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0,
                                                 const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
                                                 const struct RenderBucketSplitVertex *v2, int guardDist)
@@ -910,11 +732,11 @@ static int RenderBucket_DrawWaterSplitCandidate(struct RenderBucketDrawContext *
 		MTC2(out2.sxy, 14);
 	}
 
-	activeRange = RenderBucket_SelectWaterSplitHelperRange(ctx, command, activeRange);
+	activeRange = RenderBucket_SelectSplitHelperRange(ctx, command, activeRange);
 	return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, activeRange, depthMac0, &out0, &out1, &out2);
 }
 
-static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
+static int RenderBucket_DrawSplitTriangleClipped(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0, int isWater)
 {
 	const struct RenderBucketSplitVertex *a;
 	const struct RenderBucketSplitVertex *b;
@@ -939,8 +761,8 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 
 	RenderBucket_AssignSplitUvs(ctx, tex);
 	RenderBucket_StoreProjectedRegs(&savedRegs);
-	// NOTE(aalhendi): Split's application return is the native saved-return ABI input.
-	RenderBucket_ScratchStoreWord(0x84, 0x8006b15cU);
+	// NOTE(aalhendi): Saved continuation is the native saved-return ABI input.
+	RenderBucket_ScratchStoreWord(0x84, isWater ? 0x8006b15cU : 0x8006a7f4U);
 	// Color-only commands change live rolling colors without rewriting the
 	// packed split vertices. The clipping family consumes t6/t7/s0.
 	originals[0] = ctx->tempSplit[1];
@@ -958,14 +780,22 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 		signMask |= 2;
 	if (c->splitDist < 0)
 		signMask |= 4;
-
+	if (!isWater && signMask == 0)
+	{
+		return 0;
+	}
 	RenderBucket_ScratchStoreWord(0x98, a->color);
 	RenderBucket_ScratchStoreWord(0xb0, b->color);
 	RenderBucket_ScratchStoreWord(0xc8, c->color);
-	if (signMask == 0 || signMask == 7)
+	if (isWater && (signMask == 0 || signMask == 7))
 	{
 		return RenderBucket_DrawWaterSplitCandidate(ctx, command, tex, signMask == 7 ? ctx->idpp->otRangeNormal : ctx->idpp->otRangeSecondary, depthMac0, a, b,
 		                                            c, a->splitDist);
+	}
+	if (!isWater && signMask == 7)
+	{
+		RenderBucket_ScratchStoreWord(0x38, (u32)ctx->idpp->otRangeNormal);
+		return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depthMac0, a, b, c);
 	}
 
 	RenderBucket_ScratchStoreWord(0xa0, a->sxy);
@@ -1040,23 +870,44 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 		primaryRange = signMask == 3 ? ctx->idpp->otRangeNormal : ctx->idpp->otRangeSecondary;
 	}
 	secondaryRange = primaryRange == ctx->idpp->otRangeNormal ? ctx->idpp->otRangeSecondary : ctx->idpp->otRangeNormal;
-	RenderBucket_BuildWaterSplitIntersection(ctx, &first, fromFirst, toFirst, tex != 0);
-	RenderBucket_BuildWaterSplitIntersection(ctx, &second, fromSecond, toSecond, tex != 0);
-	RenderBucket_WaterStoreIntersection(0xd8, &first, tex != 0);
-	RenderBucket_WaterStoreIntersection(0xf0, &second, tex != 0);
-	RenderBucket_ScratchStoreWord(0x88, signMask == 1 || signMask == 6 ? 0x8006d12cU : signMask == 2 || signMask == 5 ? 0x8006d17cU : 0x8006d1ccU);
-	RenderBucket_WaterProjectIntersections(&first, &second);
+	if (isWater)
+	{
+		RenderBucket_BuildWaterSplitIntersection(ctx, &first, fromFirst, toFirst, tex != 0);
+		RenderBucket_BuildWaterSplitIntersection(ctx, &second, fromSecond, toSecond, tex != 0);
+		RenderBucket_WaterStoreIntersection(0xd8, &first, tex != 0);
+		RenderBucket_WaterStoreIntersection(0xf0, &second, tex != 0);
+		RenderBucket_ScratchStoreWord(0x88, signMask == 1 || signMask == 6 ? 0x8006d12cU : signMask == 2 || signMask == 5 ? 0x8006d17cU : 0x8006d1ccU);
+	}
+	else
+	{
+		RenderBucket_BuildDepthSplitIntersection(ctx, &first, fromFirst, toFirst, tex != 0);
+		RenderBucket_BuildDepthSplitIntersection(ctx, &second, fromSecond, toSecond, tex != 0);
+		RenderBucket_DepthStoreIntersection(0xd8, &first, tex != 0);
+		RenderBucket_DepthStoreIntersection(0xf0, &second, tex != 0);
+	}
+	RenderBucket_ProjectSplitIntersections(&first, &second);
 	if (generatedTex != 0)
 	{
 		RenderBucket_ScratchStoreHalf(0x68, first.uv);
 	}
 	for (i = 0; i < 3; i++)
 	{
-		result = RenderBucket_DrawWaterSplitCandidate(ctx, command, generatedTex, i == 2 ? secondaryRange : primaryRange, depthMac0, v0[i], v1[i], &first,
-		                                              guards[i]);
+		int range = i == 2 ? secondaryRange : primaryRange;
+		result = isWater ? RenderBucket_DrawWaterSplitCandidate(ctx, command, generatedTex, range, depthMac0, v0[i], v1[i], &first, guards[i])
+		                 : RenderBucket_DrawDepthSplitCandidate(ctx, command, generatedTex, range, depthMac0, v0[i], v1[i], &first, guards[i]);
 		if (result < 0)
 			break;
 	}
 	RenderBucket_ScratchStoreWord(0x50, (u32)tex);
 	return RenderBucket_RestoreProjectedRegsAndReturn(&savedRegs, result);
+}
+
+static int RenderBucket_DrawSplitClipped(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
+{
+	return RenderBucket_DrawSplitTriangleClipped(ctx, command, tex, depthMac0, 0);
+}
+
+static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
+{
+	return RenderBucket_DrawSplitTriangleClipped(ctx, command, tex, depthMac0, 1);
 }
