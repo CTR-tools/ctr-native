@@ -12,6 +12,12 @@ enum
 };
 
 static int s_benchRedraws;
+static bool s_present60;
+
+bool NativePresentation_Enabled(void)
+{
+	return s_present60;
+}
 
 int NativeBench_Redraws(void)
 {
@@ -44,7 +50,20 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	const char *redraws = NativeBench_ArgValue(argc, argv, "--bench-redraws");
 	s_benchActive = level != NULL;
 	s_benchRedraws = 0;
-	if (s_benchActive && redraws)
+	s_present60 = false;
+	if (!s_benchActive)
+	{
+		for (int i = 1; i < argc; i++)
+		{
+			if (strcmp(argv[i], "--play-60") == 0)
+			{
+				s_present60 = true;
+				break;
+			}
+		}
+		return;
+	}
+	if (redraws)
 	{
 		enum { MAX_BENCH_REDRAWS = 16 };
 		long count = strtol(redraws, NULL, 10);
@@ -53,19 +72,21 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 			s_benchRedraws = (int)count;
 		}
 	}
-	if (s_benchActive)
+	s_benchLevelID = atoi(level);
+	for (int i = 1; i < argc; i++)
 	{
-		s_benchLevelID = atoi(level);
-		for (int i = 1; i < argc; i++)
+		if (strcmp(argv[i], "--bench-present-60") == 0 && !s_benchRedraws)
 		{
-			if (strcmp(argv[i], "--bench-unpaced") == 0)
-			{
-				s_benchUnpaced = true;
-				Platform_RequestUnpacedVBlanks();
-				// Voice availability affects audio RNG even when the host cannot drain PCM in time.
-				NativeAudio_SetDeterministicRenderMode(1);
-				break;
-			}
+			s_present60 = true;
+		}
+		if (strcmp(argv[i], "--bench-unpaced") == 0)
+		{
+			s_present60 = false;
+			s_benchUnpaced = true;
+			Platform_RequestUnpacedVBlanks();
+			// Voice availability affects audio RNG even when the host cannot drain PCM in time.
+			NativeAudio_SetDeterministicRenderMode(1);
+			break;
 		}
 	}
 	if (frames != NULL && atoi(frames) > 0)

@@ -1,4 +1,6 @@
 #include <platform.h>
+#include <ctr_math.h>
+#include <platform/native_bench.h>
 
 #include <macros.h>
 
@@ -12,6 +14,7 @@
 #include "platform/native_tick_trace.h"
 #include "platform/native_renderer.h"
 #include "platform/graphics/native_render_scale.h"
+#include "platform/graphics/native_frame_clock.h"
 #include "platform/native_replay_scheduler.h"
 #include "platform/native_savestate.h"
 
@@ -544,8 +547,16 @@ int NikoGetEnterKey(void)
 // spins against SDL's performance counter so pacing follows the VBlank target.
 #define NATIVE_VSYNC_SPIN_US     200
 
-global_variable u64 s_nextVBlankCounter = 0;
-global_variable u64 s_vblankRemainder = 0;
+static struct NativeFrameClock s_vblankClock;
+static u64 s_sampleBudget;
+static unsigned s_samplePresented, s_sampleDropped;
+static u64 s_peakSampleSwap;
+
+static void Native_ReportPresentation(void)
+{
+	printf("[Presentation] intermediate=%u dropped=%u peakSwapMs=%.3f\n", s_samplePresented, s_sampleDropped,
+	       1000.0 * s_peakSampleSwap / SDL_GetPerformanceFrequency());
+}
 global_variable int s_nativeVBlankCount = 0;
 global_variable bool s_unpacedVBlanks = false;
 
@@ -561,7 +572,8 @@ uint32_t Platform_GetTicksMS(void)
 
 void Platform_RebaseVBlanks(void)
 {
-	s_nextVBlankCounter = 0;
+	s_vblankClock = (struct NativeFrameClock){0};
+	s_sampleBudget = 0;
 }
 
 internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
@@ -569,35 +581,21 @@ internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
 	return (freq * microseconds) / 1000000;
 }
 
-internal void Native_AdvanceVBlankTarget(void)
+static void Native_StartVBlankClock(u64 now)
 {
-	const u64 freq = SDL_GetPerformanceFrequency();
-	// counter ticks per vblank = freq * (897619 / 53693175) sec, kept exact with a
-	// running remainder. freq*897619 fits u64 for any realistic QPC frequency.
-	const u64 numer = freq * NATIVE_VBLANK_GPU_CYCLES;
-
-	s_nextVBlankCounter += numer / NATIVE_GPU_CLOCK_HZ;
-	s_vblankRemainder += numer % NATIVE_GPU_CLOCK_HZ;
-	if (s_vblankRemainder >= NATIVE_GPU_CLOCK_HZ)
-	{
-		s_nextVBlankCounter++;
-		s_vblankRemainder -= NATIVE_GPU_CLOCK_HZ;
-	}
+	s_vblankClock = NativeFrameClock_Start(now, SDL_GetPerformanceFrequency(), NATIVE_GPU_CLOCK_HZ, NATIVE_VBLANK_GPU_CYCLES);
+	NativeFrameClock_Advance(&s_vblankClock);
 }
 
 internal void Native_EnsureVBlankTarget(void)
 {
-	const u64 now = SDL_GetPerformanceCounter();
-
-	if (s_nextVBlankCounter == 0)
+	if (!s_vblankClock.next)
 	{
-		s_nextVBlankCounter = now;
-		s_vblankRemainder = 0;
-		Native_AdvanceVBlankTarget();
+		Native_StartVBlankClock(SDL_GetPerformanceCounter());
 	}
 }
 
-internal void Native_WaitUntilVBlankTarget(void)
+static void Native_WaitUntilCounter(u64 target)
 {
 	const u64 freq = SDL_GetPerformanceFrequency();
 	const u64 spinWindow = Native_CounterFromMicroseconds(freq, NATIVE_VSYNC_SPIN_US);
@@ -607,20 +605,20 @@ internal void Native_WaitUntilVBlankTarget(void)
 	{
 		const u64 now = SDL_GetPerformanceCounter();
 
-		if (now >= s_nextVBlankCounter)
+		if (now >= target)
 		{
 			NativePerf_EndScope(NATIVE_PERF_BUCKET_VSYNC_WAIT);
 			return;
 		}
 
-		u64 remaining = s_nextVBlankCounter - now;
+		u64 remaining = target - now;
 		if (remaining <= spinWindow)
 		{
 			// NOTE(penta3): OS sleeps can wake late. Sleep while safely far from
-			// the VBlank target (high-res waitable timer), then spin only this
-			// final small window so the native VBlank emitter is paced by our
+			// the target (high-res waitable timer), then spin only this
+			// final small window so the wait is paced by our
 			// clock, not the OS scheduler.
-			while (SDL_GetPerformanceCounter() < s_nextVBlankCounter)
+			while (SDL_GetPerformanceCounter() < target)
 			{
 			}
 
@@ -672,23 +670,20 @@ internal int Native_CatchUpDueVBlanks(void)
 	{
 		const u64 now = SDL_GetPerformanceCounter();
 
-		if (now >= s_nextVBlankCounter)
+		if (now >= s_vblankClock.next)
 		{
-			const u64 freq = SDL_GetPerformanceFrequency();
-			const u64 step = (freq * NATIVE_VBLANK_GPU_CYCLES) / NATIVE_GPU_CLOCK_HZ;
-			const u64 dueApprox = ((now - s_nextVBlankCounter) / step) + 1;
+			const u64 step = s_vblankClock.step;
+			const u64 dueApprox = ((now - s_vblankClock.next) / step) + 1;
 
 			if (dueApprox > NATIVE_VSYNC_CATCHUP_MAX)
 			{
-				s_nextVBlankCounter = now;
-				s_vblankRemainder = 0;
-				Native_AdvanceVBlankTarget();
+				Native_StartVBlankClock(now);
 				return 0;
 			}
 		}
 	}
 
-	while (SDL_GetPerformanceCounter() >= s_nextVBlankCounter)
+	while (SDL_GetPerformanceCounter() >= s_vblankClock.next)
 	{
 		const u64 now = SDL_GetPerformanceCounter();
 
@@ -699,13 +694,11 @@ internal int Native_CatchUpDueVBlanks(void)
 		{
 			// NOTE(aalhendi): Keep normal late frames faithful, but rebase if the
 			// due count grew past the cap while we were replaying.
-			s_nextVBlankCounter = now;
-			s_vblankRemainder = 0;
-			Native_AdvanceVBlankTarget();
+			Native_StartVBlankClock(now);
 			break;
 		}
 
-		Native_AdvanceVBlankTarget();
+		NativeFrameClock_Advance(&s_vblankClock);
 	}
 
 	return emittedVBlanks;
@@ -720,12 +713,66 @@ internal void Native_WaitAndEmitVBlank(void)
 	}
 
 	Native_EnsureVBlankTarget();
-	Native_WaitUntilVBlankTarget();
+	Native_WaitUntilCounter(s_vblankClock.next);
 	Native_EmitVBlank();
-	Native_AdvanceVBlankTarget();
+	NativeFrameClock_Advance(&s_vblankClock);
 }
 
-int VSync(int mode)
+// This experiment runs only in the wait already requested by ReadyToFlip.
+// Catch-up and replay have priority and never request an extra swap.
+static void Native_TryPresent(struct GameTracker *game, unsigned remaining, PlatformDrawSample draw)
+{
+	if (s_unpacedVBlanks || g_config.vsync || NativeReplayScheduler_IsCapturing() || NativeReplayScheduler_IsPlayback() ||
+	    !s_vblankClock.next)
+	{
+		return;
+	}
+	const u64 freq = SDL_GetPerformanceFrequency();
+	const u64 now = SDL_GetPerformanceCounter();
+	enum { FIRST_SAMPLE_US = 4000, SWAP_MARGIN_US = 500 };
+	const u64 margin = Native_CounterFromMicroseconds(freq, SWAP_MARGIN_US);
+	if (!s_sampleBudget)
+	{
+		s_sampleBudget = Native_CounterFromMicroseconds(freq, FIRST_SAMPLE_US);
+	}
+	if (!NativeFrameClock_CanSample(&s_vblankClock, remaining, now, s_sampleBudget + margin))
+	{
+		return;
+	}
+	if (!draw(game, FP_ONE / 2))
+	{
+		s_sampleDropped++;
+		return;
+	}
+	const u64 ready = SDL_GetPerformanceCounter();
+	// Decay a slow draw estimate so a single stall cannot disable sampling.
+	const u64 cost = ready - now;
+	const u64 ceiling = s_vblankClock.step / 2;
+	s_sampleBudget -= s_sampleBudget / 8;
+	if (cost > s_sampleBudget)
+	{
+		s_sampleBudget = cost < ceiling ? cost : ceiling;
+	}
+	if (ready < s_vblankClock.next)
+	{
+		Native_WaitUntilCounter(s_vblankClock.next);
+	}
+	const u64 before = SDL_GetPerformanceCounter();
+	if (before > s_vblankClock.next + margin)
+	{
+		s_sampleDropped++;
+		return;
+	}
+	NativeRenderer_SwapWindow();
+	const u64 swap = SDL_GetPerformanceCounter() - before;
+	if (swap > s_peakSampleSwap)
+	{
+		s_peakSampleSwap = swap;
+	}
+	s_samplePresented++;
+}
+
+static int Native_VSync(int mode, struct GameTracker *game, int remaining, PlatformDrawSample draw)
 {
 	int emittedVBlanks;
 
@@ -750,6 +797,10 @@ int VSync(int mode)
 #endif
 
 	emittedVBlanks += Native_CatchUpDueVBlanks();
+	if (draw && !emittedVBlanks)
+	{
+		Native_TryPresent(game, remaining, draw);
+	}
 
 	for (s32 i = 0; i < requestedVBlanks; i++)
 	{
@@ -762,6 +813,22 @@ int VSync(int mode)
 #endif
 
 	return s_nativeVBlankCount;
+}
+
+int VSync(int mode)
+{
+	return Native_VSync(mode, NULL, 0, NULL);
+}
+
+void Platform_WaitForFlip(struct GameTracker *game, int remaining, PlatformDrawSample draw)
+{
+	static bool reporting;
+	if (!reporting)
+	{
+		atexit(Native_ReportPresentation);
+		reporting = true;
+	}
+	Native_VSync(0, game, remaining, draw);
 }
 
 int Platform_GetVBlankCount(void)

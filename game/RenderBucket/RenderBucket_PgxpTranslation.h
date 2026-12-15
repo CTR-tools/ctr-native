@@ -28,7 +28,7 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 	}
 	else
 	{
-		NativePgxp_ModelViewTranslation(view, pose->matrix.t, &pb->pos.x, cameraPos, result);
+		NativePgxp_ModelViewTranslation(view, pose->matrix.t, pose->translationFraction, &pb->pos.x, cameraPos, result);
 	}
 
 	// Mirror RenderBucket_AdjustViewPositionForMvp: near instances are shifted up

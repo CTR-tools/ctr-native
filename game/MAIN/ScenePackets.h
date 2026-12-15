@@ -9,7 +9,7 @@ struct RenderSpan
 
 struct SceneLayers
 {
-	struct RenderSpan level;
+	struct RenderSpan level, tires, particles;
 	struct RenderSpan *models;
 	size_t spans;
 };
@@ -25,7 +25,9 @@ struct ScenePacketList
 // allocation order, without touching links or copying address-bound text.
 static bool ScenePackets_Replaced(const struct SceneLayers *layers, uintptr_t address)
 {
-	if (address >= layers->level.first && address < layers->level.end)
+	if ((address >= layers->particles.first && address < layers->particles.end) ||
+	    (address >= layers->level.first && address < layers->level.end) ||
+	    (address >= layers->tires.first && address < layers->tires.end))
 	{
 		return true;
 	}

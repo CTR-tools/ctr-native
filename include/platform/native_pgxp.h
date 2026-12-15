@@ -105,7 +105,8 @@ void NativePgxp_InvalidateTransform(int reg);
 // rounds it.
 void NativePgxp_CameraRotation(const float *angles, double *rotation);
 // Matrix->view translation, following the GTE's signed input and IR saturation.
-void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, const s16 *camera, const float *preciseCamera, double *translation);
+void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, const s16 *fraction,
+                                     const s16 *camera, const float *preciseCamera, double *translation);
 // Same as NativePgxp_Transform when both banks hold precise values. Returns 0, leaving
 // the result untouched, when the retail registers have to be passed instead.
 int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result);

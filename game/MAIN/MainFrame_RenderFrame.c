@@ -148,7 +148,13 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_QUEUE_INSTANCES);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
+	uintptr_t particleStart = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	RenderAllNormalParticles(gGT);
+	if (renderCapture.valid && gGT->numPlyrCurrGame == 1 && gGT->pushBuffer[0].cameraID == 0 &&
+	    (uintptr_t)gGT->backBuffer->primMem.cursor != particleStart)
+	{
+		renderCapture.layers.particles = (struct RenderSpan){particleStart, (uintptr_t)gGT->backBuffer->primMem.cursor};
+	}
 
 	RenderDispEnv_World(gGT); // == RenderDispEnv_World ==
 
@@ -561,7 +567,7 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 		return;
 	}
 
-	if (NativeBench_Redraws())
+	if (NativeBench_Redraws() || NativePresentation_Enabled())
 	{
 		RenderHistory_Begin(gGT);
 		RenderCapture_Queue();
@@ -677,40 +683,31 @@ void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT)
 
 void RenderAllTires(struct GameTracker *gGT)
 {
-	int numPlyrCurrGame;
-	struct PrimMem *gGT_primMem;
-
-	if ((gGT->renderFlags & RENDER_FLAG_TIRES) == 0)
+	if (!(gGT->renderFlags & RENDER_FLAG_TIRES))
 	{
 		return;
 	}
-
-	gGT_primMem = &gGT->backBuffer->primMem;
-	numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	if (gGT->threadBuckets[PLAYER].thread != 0)
+	struct PrimMem *prim = &gGT->backBuffer->primMem;
+	struct Thread *groups[] = {
+		gGT->threadBuckets[PLAYER].thread,
+		gGT->numBotsNextGame ? gGT->threadBuckets[ROBOT].thread : NULL,
+		gGT->threadBuckets[GHOST].thread,
+		DrawTires_GetStandIns(),
+	};
+	bool sample = renderCapture.valid && renderCapture.epoch == renderHistoryEpoch && gGT->numPlyrCurrGame == 1;
+	uintptr_t first = (uintptr_t)prim->cursor;
+	for (size_t i = 0; i < len(groups); i++)
 	{
-		DrawTires_Solid(gGT->threadBuckets[PLAYER].thread, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(gGT->threadBuckets[PLAYER].thread, gGT_primMem, numPlyrCurrGame);
+		if (groups[i])
+		{
+			sample = sample && RenderCapture_BindTires(groups[i]);
+			DrawTires_Solid(groups[i], prim, gGT->numPlyrCurrGame);
+			DrawTires_Reflection(groups[i], prim, gGT->numPlyrCurrGame);
+		}
 	}
-
-	if (gGT->numBotsNextGame != 0)
+	if (sample)
 	{
-		DrawTires_Solid(gGT->threadBuckets[ROBOT].thread, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(gGT->threadBuckets[ROBOT].thread, gGT_primMem, numPlyrCurrGame);
-	}
-
-	if (gGT->threadBuckets[GHOST].thread != 0)
-	{
-		DrawTires_Solid(gGT->threadBuckets[GHOST].thread, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(gGT->threadBuckets[GHOST].thread, gGT_primMem, numPlyrCurrGame);
-	}
-
-	struct Thread *standIns = DrawTires_GetStandIns();
-	if (standIns != NULL)
-	{
-		DrawTires_Solid(standIns, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(standIns, gGT_primMem, numPlyrCurrGame);
+		renderCapture.layers.tires = (struct RenderSpan){first, (uintptr_t)prim->cursor};
 	}
 }
 
@@ -1082,6 +1079,19 @@ int ReadyToFlip(struct GameTracker *gGT)
 	    (gGT->bool_DrawOTag_InProgress == 0);
 }
 
+static void RenderVSYNC_Wait(struct GameTracker *gGT)
+{
+	if (NativePresentation_Enabled() && renderCapture.valid && renderHistory.consecutive &&
+	    !(gGT->gameMode1 & (MAIN_MENU | PAUSE_ALL | LOADING | GAME_CUTSCENE)))
+	{
+		Platform_WaitForFlip(gGT, sdata->vsyncTillFlip, SceneRedraw_Present);
+	}
+	else
+	{
+		VSync(0);
+	}
+}
+
 void RenderVSYNC(struct GameTracker *gGT)
 {
 	gGT->clockDurationStall = Timer_GetTime_Total();
@@ -1092,7 +1102,7 @@ void RenderVSYNC(struct GameTracker *gGT)
 		// Wait until "next" vsync,
 		// Main Menu at 45fps will cap to 30fps
 		// Levels+RaceFlag at 25fps will cap to 20fps
-		VSync(0);
+		RenderVSYNC_Wait(gGT);
 	}
 
 
@@ -1111,15 +1121,20 @@ void RenderVSYNC(struct GameTracker *gGT)
 
 		// NOTE(aalhendi): Retail waits on GPU/vblank hardware here. Native
 		// owns that wait in VSync(), which also emits the VBlank callback.
-		VSync(0);
+		RenderVSYNC_Wait(gGT);
 
 	}
 }
 
-void RenderSubmit(struct GameTracker *gGT)
+static void RenderSubmit_SetBoundaries(struct GameTracker *gGT)
 {
 	NativeGpu_SetUiBoundary(&gGT->pushBuffer_UI.ptrOT[UI_HUD_ORDERING_SLOT_LOWEST], Chaos_UsesTimePalette());
 	Chaos_ApplyViewStyles(gGT);
+}
+
+void RenderSubmit(struct GameTracker *gGT)
+{
+	RenderSubmit_SetBoundaries(gGT);
 	// 1 VSYNC = 60fps
 	// 2 VSYNCs = 30fps
 

@@ -8,6 +8,7 @@ struct RenderHistorySlot
 	struct RenderPose previous, current;
 	uintptr_t model;
 	u32 tick;
+	size_t candidate;
 	bool consecutive;
 };
 
@@ -21,6 +22,7 @@ static struct
 	u32 tick;
 	struct CameraView previous[len(((struct GameTracker *)0)->pushBuffer)];
 	struct CameraView current[len(((struct GameTracker *)0)->pushBuffer)];
+	bool reverse[len(((struct GameTracker *)0)->cameraDC)];
 	int views;
 	bool consecutive;
 } renderHistory;
@@ -84,6 +86,12 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 	renderHistory.views = views;
 	for (int i = 0; i < views; i++)
 	{
+		bool reverse = (game->cameraDC[i].flags & CAMERA_FLAG_REVERSE) != 0;
+		if (reverse != renderHistory.reverse[i])
+		{
+			renderHistory.consecutive = false;
+		}
+		renderHistory.reverse[i] = reverse;
 		renderHistory.previous[i] = renderHistory.current[i];
 		renderHistory.current[i] = CameraView_Capture(&game->pushBuffer[i]);
 	}
@@ -101,6 +109,7 @@ static void RenderHistory_Record(const struct Instance *inst, const struct Rende
 	{
 		slot->previous = slot->current;
 	}
+	slot->candidate = SIZE_MAX;
 	slot->current = *pose;
 	slot->model = (uintptr_t)inst->model;
 	slot->tick = renderHistory.tick;

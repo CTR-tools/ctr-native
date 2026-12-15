@@ -88,6 +88,17 @@ int doCOP2(int op)
 
 #define CHECK(condition) CTR_TEST_CHECK(condition, #condition)
 
+static struct
+{
+	struct Instance inst;
+	struct InstDrawPerPlayer view;
+} sampledKart;
+
+static struct Instance *ResolveKart(struct Instance *inst)
+{
+	return inst ? &sampledKart.inst : NULL;
+}
+
 int main(void)
 {
 	static struct GameTracker game;
@@ -175,6 +186,22 @@ int main(void)
 	CHECK(prim[0] == 0);
 	CHECK(ot[4] == 0x00ffffff);
 	CHECK(lightTransforms == 2 && quadCorners == 4 && lineTransforms == 1);
+
+	CTR_TEST_SECTION("sampled exhaust belongs to the sampled kart");
+	struct Instance original = {0};
+	struct Particle exhaust = particle;
+	exhaust.flagsSetColor = PARTICLE_SET_COLOR_FLAG_DRIVER_LOCAL;
+	exhaust.owner.driverInst = &original;
+	struct Particle saved = exhaust;
+	u32 privateOT[2] = {0x00ffffff, 0x00ffffff};
+	sampledKart.view.instFlags = DRAW_SUCCESSFUL;
+	sampledKart.view.depthOffset[1] = 1;
+	sampledKart.view.otRangeNormal = (int)(uintptr_t)privateOT;
+	backBuffer.primMem.guardEnd = prim + 128;
+	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+	CHECK(privateOT[1] == NativeGpuLinks_FromHostPointer(prim));
+	CHECK(ot[4] == 0x00ffffff);
+	CHECK(memcmp(&saved, &exhaust, sizeof(saved)) == 0);
 
 	CTR_TEST_SECTION("oscillator configuration and fork particle update guards");
 	struct ParticleEmitter emitter = {0};

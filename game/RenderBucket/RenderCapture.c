@@ -5,6 +5,7 @@
 struct RenderCandidate
 {
 	struct Instance *source;
+	struct Driver *driver;
 	struct InstDrawPerPlayer view;
 	int player;
 	u32 mask;
@@ -20,6 +21,7 @@ static struct
 	bool recording, valid;
 } renderCapture;
 
+static bool SceneRedraw_Present(struct GameTracker *game, int phase);
 static void SceneRedraw_Validate(struct GameTracker *game);
 
 static void RenderCapture_Begin(const struct GameTracker *game)
@@ -28,6 +30,8 @@ static void RenderCapture_Begin(const struct GameTracker *game)
 	renderCapture.recording = false;
 	renderCapture.count = renderCapture.layers.spans = 0;
 	renderCapture.layers.level = (struct RenderSpan){0};
+	renderCapture.layers.particles = (struct RenderSpan){0};
+	renderCapture.layers.tires = (struct RenderSpan){0};
 	renderCapture.game = game;
 }
 
@@ -69,7 +73,49 @@ static void RenderCapture_Add(struct Instance *inst, const struct InstDrawPerPla
 		renderCapture.valid = false;
 		return;
 	}
-	renderCapture.items[renderCapture.count++] = (struct RenderCandidate){inst, *idpp, player, mask};
+	struct RenderHistorySlot *slot = RenderHistory_Find(inst);
+	if (!slot)
+	{
+		renderCapture.valid = false;
+		return;
+	}
+	slot->candidate = renderCapture.count;
+	renderCapture.items[renderCapture.count++] = (struct RenderCandidate){.source = inst, .view = *idpp, .player = player, .mask = mask};
+}
+
+static struct RenderHistorySlot *RenderCapture_FindOwner(struct Instance *inst)
+{
+	struct RenderHistorySlot *slot = RenderHistory_Find(inst);
+	if (!slot || slot->tick != renderHistory.tick || slot->candidate >= renderCapture.count ||
+	    renderCapture.items[slot->candidate].source != inst)
+	{
+		return NULL;
+	}
+	return slot;
+}
+
+// In single player each kart has one sampled view. Keep the whole original
+// tire pass if a visible stand-in does not belong to the sampled queue.
+static bool RenderCapture_BindTires(struct Thread *group)
+{
+	for (struct Thread *thread = group; thread; thread = thread->siblingThread)
+	{
+		struct Instance *inst = thread->inst;
+		if (!inst || !thread->object)
+		{
+			continue;
+		}
+		struct RenderHistorySlot *slot = RenderCapture_FindOwner(inst);
+		if (slot)
+		{
+			renderCapture.items[slot->candidate].driver = thread->object;
+		}
+		else if (inst->idpp[0].instFlags & DRAW_SUCCESSFUL)
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 // Only replace world packets. Menus and custom push buffers retain their

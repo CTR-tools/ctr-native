@@ -680,8 +680,23 @@ static void TestInstanceTranslationScaling(void)
 	Reset();
 }
 
+static void TestRelativeMotion(void)
+{
+	const double view[9] = {FP_ONE, 0, 0, 0, FP_ONE, 0, 0, 0, FP_ONE};
+	const s32 position[3] = {17, -25, 1000};
+	const s16 camera[3] = {7, -16, 500};
+	const float precise[3] = {7.25f, -15.75f, 500.5f};
+	const s16 fraction[3] = {FP_ONE / 4, -3 * FP_ONE / 4, FP_ONE / 2};
+	double relative[3];
+	NativePgxp_ModelViewTranslation(view, position, fraction, camera, precise, relative);
+	CTR_TEST_CHECK_NEAR(relative[0], 10.0, "positive camera and kart motion cancel");
+	CTR_TEST_CHECK_NEAR(relative[1], -10.0, "opposite rounding directions preserve relative position");
+	CTR_TEST_CHECK_NEAR(relative[2], 500.0, "constant camera distance at the midpoint");
+}
+
 int main(void)
 {
+	TestRelativeMotion();
 	CTR_TEST_SECTION("sub-pixel vertex precision");
 	printf("  GrVertex=%zu bytes, mode default=%d\n", sizeof(GrVertex), PGXP_MODE_OFF);
 

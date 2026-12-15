@@ -53,6 +53,16 @@ static void TestHistory(void)
 	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && result.matrix.t[0] == 300, "missed tick breaks continuity");
 	inst->model++;
 	CTR_TEST_CHECK(!RenderHistory_Sample(&game, inst, 0, &result), "changed model rejects old pose");
+	for (int i = 0; i < 2; i++)
+	{
+		game.cameraDC[1].flags ^= CAMERA_FLAG_REVERSE;
+		game.frameTimer_MainFrame_ResetDB++;
+		RenderHistory_Begin(&game);
+		CTR_TEST_CHECK(!renderHistory.consecutive, "rear view switch cuts the camera");
+		game.frameTimer_MainFrame_ResetDB++;
+		RenderHistory_Begin(&game);
+		CTR_TEST_CHECK(renderHistory.consecutive, "stable camera resumes interpolation");
+	}
 	game.gameMode1 = PAUSE_ALL;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!RenderHistory_Find(inst), "pause drops the active pool");
@@ -194,6 +204,12 @@ static void TestPoseSampling(void)
 	CTR_TEST_CHECK(mid.matrix.t[0] == 50 && mid.matrix.t[2] == 2000, "world translation interpolates before projection");
 	CTR_TEST_CHECK(mid.scale.y == 300 && mid.animFrame == 1, "interpolated scale keeps the selected animation");
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE).animFrame, 2, "endpoint selects the new clip sample");
+	from.matrix.t[1] = 4;
+	to.matrix.t[1] = 1;
+	mid = RenderPose_Sample(&game, &from, &to, FP_ONE / 4);
+	CTR_TEST_CHECK_EQ(mid.matrix.t[1] * FP_ONE + mid.translationFraction[1], 13 * FP_ONE / 4, "preserve negative sub-unit motion");
+	mid = RenderPose_Sample(&game, &to, &from, 3 * FP_ONE / 4);
+	CTR_TEST_CHECK_EQ(mid.matrix.t[1] * FP_ONE + mid.translationFraction[1], 13 * FP_ONE / 4, "same precise position in reverse");
 	game.gameMode1 = PAUSE_ALL;
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE).matrix.t[0], -100, "pause freezes the pose");
 	game.gameMode1 = 0;

@@ -38,6 +38,10 @@ int main(void)
 		CTR_TEST_CHECK(list.count == len(expected) && !memcmp(expected, items, sizeof(items)), "retain commands on either side of both passes");
 		CTR_TEST_CHECK(!memcmp(before, packets, sizeof(packets)), "resident links unchanged");
 	}
+	layers.tires = (struct RenderSpan){(uintptr_t)(packets + 4), (uintptr_t)(packets + 6)};
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, live, sample, 2, 2, (uintptr_t)(rebuilt + 2)) &&
+	               list.count == len(expected) - 1 && items[3] == rebuilt, "sampled tires replace the original wheel pass exactly once");
+	layers.tires = (struct RenderSpan){0};
 	list.capacity--;
 	CTR_TEST_CHECK(!ScenePackets_Collect(&list, &layers, live, sample, 2, 2, (uintptr_t)(rebuilt + 2)), "insufficient output capacity");
 	list.capacity++;

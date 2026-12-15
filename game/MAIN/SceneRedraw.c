@@ -1,4 +1,5 @@
 #include <common.h>
+#include "../ParticleRender.h"
 #include <psx/gtereg.h>
 #include <platform/native_gpu.h>
 #include <platform/native_pgxp.h>
@@ -91,6 +92,12 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	return NativePgxp_BeginSample(buf->arena, primBytes);
 }
 
+static struct Instance *SceneRedraw_ParticleOwner(struct Instance *inst)
+{
+	struct RenderHistorySlot *slot = RenderCapture_FindOwner(inst);
+	return slot ? &sceneBuffers.models[slot->candidate].instance : NULL;
+}
+
 static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 {
 	struct GameTracker *game = &buf->game;
@@ -117,10 +124,32 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 		model->view = candidate->view;
 		model->view.pushBuffer = &game->pushBuffer[candidate->player];
 		queue.sample = &pose;
-		entry = RenderBucket_QueueDraw(&model->instance, entry, candidate->player, candidate->mask, 0, &queue);
+		struct RenderBucketEntry *next = RenderBucket_QueueDraw(&model->instance, entry, candidate->player, candidate->mask, 0, &queue);
+		if (next == entry)
+		{
+			model->view.instFlags &= ~DRAW_SUCCESSFUL;
+		}
+		entry = next;
 	}
 	entry->inst = NULL;
+	if (renderCapture.layers.particles.first)
+	{
+		Particle_RenderView(game, &game->pushBuffer[0], game->particleList_ordinary, SceneRedraw_ParticleOwner);
+	}
 	RenderBucket_Execute(buf->entries, &db->primMem);
+	if (renderCapture.layers.tires.first)
+	{
+		for (size_t i = 0; i < renderCapture.count; i++)
+		{
+			struct Driver *driver = renderCapture.items[i].driver;
+			if (driver && (buf->models[i].view.instFlags & DRAW_SUCCESSFUL))
+			{
+				struct Thread tire = {.inst = &buf->models[i].instance, .object = driver};
+				DrawTires_Solid(&tire, &db->primMem, 1);
+				DrawTires_Reflection(&tire, &db->primMem, 1);
+			}
+		}
+	}
 	return true;
 }
 
@@ -222,6 +251,23 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	return ok;
 }
 
+static bool SceneRedraw_Present(struct GameTracker *game, int phase)
+{
+	if (renderCapture.epoch != renderHistoryEpoch || !Platform_CanDrawSample())
+	{
+		return false;
+	}
+	const DRAWENV draw = activeDrawEnv;
+	const DISPENV display = activeDispEnv;
+	RenderSubmit_SetBoundaries(game);
+	PutDrawEnv(&game->backBuffer->drawEnv);
+	PutDispEnv(&game->db[1 - game->swapchainIndex].dispEnv);
+	bool drawn = SceneRedraw_Draw(game, phase);
+	activeDrawEnv = draw;
+	activeDispEnv = display;
+	return drawn;
+}
+
 static void SceneRedraw_Validate(struct GameTracker *game)
 {
 	const int count = NativeBench_Redraws();
@@ -237,7 +283,7 @@ static void SceneRedraw_Validate(struct GameTracker *game)
 
 static void SceneRedraw_Shutdown(void)
 {
-	if (NativeBench_Redraws())
+	if (NativeBench_Redraws() || NativePresentation_Enabled())
 	{
 		printf("[Redraw] passes=%zu movedViews=%zu arenaBytes=%zu historyBytes=%zu\n", sceneBuffers.draws, sceneBuffers.changed,
 		       sceneBuffers.capacity, renderHistory.count * sizeof(struct RenderHistorySlot));

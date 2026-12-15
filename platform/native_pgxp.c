@@ -485,7 +485,8 @@ void NativePgxp_CameraRotation(const float *angles, double *rotation)
 	memcpy(rotation, camera, sizeof(camera));
 }
 
-void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, const s16 *camera, const float *preciseCamera, double *translation)
+void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, const s16 *fraction,
+                                     const s16 *camera, const float *preciseCamera, double *translation)
 {
 	double relative[3];
 
@@ -495,6 +496,7 @@ void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, co
 		// which sign-extend only the low 16 bits, so the integer input has to be
 		// wrapped before the camera's residual is added back.
 		relative[col] = (s16)((u32)position[col] - (u32)(s32)camera[col]);
+		relative[col] += (double)fraction[col] / 4096.0;
 		relative[col] -= (double)preciseCamera[col] - camera[col];
 	}
 

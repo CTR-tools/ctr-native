@@ -9,6 +9,7 @@ struct RenderPose
 {
 	MATRIX matrix;
 	SVec3 scale;
+	s16 translationFraction[3];
 	u16 animFrame;
 	s16 animPhase;
 	s16 vertSplit;
@@ -66,7 +67,9 @@ static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game
 		RenderRotation_Sample(&result.matrix, &from->matrix, &to->matrix, phase);
 		for (int axis = 0; axis < 3; axis++)
 		{
-			result.matrix.t[axis] = RenderPose_Lerp(from->matrix.t[axis], to->matrix.t[axis], phase);
+			s64 offset = ((s64)to->matrix.t[axis] - from->matrix.t[axis]) * phase;
+			result.matrix.t[axis] = from->matrix.t[axis] + offset / FP_ONE;
+			result.translationFraction[axis] = offset % FP_ONE;
 		}
 		result.scale.x = RenderPose_Lerp(from->scale.x, to->scale.x, phase);
 		result.scale.y = RenderPose_Lerp(from->scale.y, to->scale.y, phase);
