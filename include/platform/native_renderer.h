@@ -35,8 +35,13 @@ void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b);
 void NativeRenderer_ClearVRAM(int x, int y, int w, int h, u8 r, u8 g, u8 b);
 void NativeRenderer_CopyVRAM(u16 *src, int x, int y, int w, int h, int dstX, int dstY);
 void NativeRenderer_ReadVRAM(u16 *dst, int x, int y, int dstW, int dstH);
-// True when any entry of the CLUT has the STP (semi-transparency) bit.
-bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit);
+enum NativeClutBlend
+{
+	NATIVE_CLUT_OPAQUE,
+	NATIVE_CLUT_MIXED,
+	NATIVE_CLUT_BLENDED,
+};
+enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit);
 void NativeRenderer_UpdateVRAM(void);
 u32 NativeRenderer_UploadTrackMap(const u16 *pixels);
 // The one full colour track preview texture, replaced by each upload. 0 on failure.

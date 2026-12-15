@@ -2142,34 +2142,40 @@ global_variable u32 s_clutStpEpoch = 1;
 global_variable u32 s_clutStpStamp[CLUT_STP_KEY_COUNT];
 global_variable u8 s_clutStpValue[CLUT_STP_KEY_COUNT];
 
-bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit)
+enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit)
 {
 	const u32 key = ((u32)clut << 1) | (eightBit ? 1u : 0u);
 	if (s_clutStpStamp[key] == s_clutStpEpoch)
 	{
-		return s_clutStpValue[key] != 0;
+		return s_clutStpValue[key];
 	}
 
 	const int x = (clut & CLUT_STP_X_MASK) * CLUT_STP_X_UNIT;
 	const int y = (clut >> CLUT_STP_Y_SHIFT) & (VRAM_HEIGHT - 1);
 	const int count = eightBit ? CLUT_STP_ENTRIES_8BIT : CLUT_STP_ENTRIES_4BIT;
 	// A CLUT outside VRAM cannot be read, so it stays on the safe, two-pass path.
-	bool hasStp = true;
+	enum NativeClutBlend blend = NATIVE_CLUT_MIXED;
 
 	if (x + count <= VRAM_WIDTH)
 	{
 		NativeRenderer_ResolveVRAMRead(x, y, count, 1);
 		const u16 *row = s_vram.cpuPixels + (size_t)y * VRAM_WIDTH + x;
-		hasStp = false;
-		for (int i = 0; i < count && !hasStp; i++)
+		bool opaque = false, blended = false;
+		for (int i = 0; i < count && !(opaque && blended); i++)
 		{
-			hasStp = (row[i] & CLUT_STP_BIT) != 0;
+			// Zero is discarded, while black with STP set is visible.
+			blended |= (row[i] & CLUT_STP_BIT) != 0;
+			opaque |= row[i] != 0 && !(row[i] & CLUT_STP_BIT);
+		}
+		if (!blended || !opaque)
+		{
+			blend = blended ? NATIVE_CLUT_BLENDED : NATIVE_CLUT_OPAQUE;
 		}
 	}
 
 	s_clutStpStamp[key] = s_clutStpEpoch;
-	s_clutStpValue[key] = hasStp;
-	return hasStp;
+	s_clutStpValue[key] = blend;
+	return blend;
 }
 
 internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)

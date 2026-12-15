@@ -1036,16 +1036,14 @@ internal bool NativeGpu_SameShader(TexFormat a, TexFormat b)
 	return (a == TF_32_BIT_RGBA) == (b == TF_32_BIT_RGBA);
 }
 
-// A textured polygon is only half transparent where its CLUT entries have the STP
-// bit. Without any, the two-pass draw would paint every texel opaque, so the
-// polygon can take the plain path and share a split with its neighbours.
-internal bool NativeGpu_TextureCanBlend(TexFormat format, int clut)
+// Only mixed palettes need separate opaque and blended passes.
+internal enum NativeClutBlend NativeGpu_TextureBlend(TexFormat format, int clut)
 {
 	if (clut < 0 || s_gpu.overrideTexture != 0 || (format != TF_4_BIT && format != TF_8_BIT))
 	{
-		return true;
+		return NATIVE_CLUT_MIXED;
 	}
-	return NativeRenderer_ClutHasStp((u16)clut, format == TF_8_BIT);
+	return NativeRenderer_ClutBlend((u16)clut, format == TF_8_BIT);
 }
 
 internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, int clut)
@@ -1072,14 +1070,16 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, 
 	GPUDrawSplit *curSplit = &s_gpu.splits[s_gpu.splitIndex];
 
 	TexFormat texFormat = GetTPageFormat(tpage);
-	if (semiTrans && textured && !NativeGpu_TextureCanBlend(texFormat, clut))
+	bool psxTexturedSemiTrans = false;
+	if (semiTrans && textured)
 	{
-		semiTrans = false;
+		enum NativeClutBlend blend = NativeGpu_TextureBlend(texFormat, clut);
+		semiTrans = blend != NATIVE_CLUT_OPAQUE;
+		psxTexturedSemiTrans = blend == NATIVE_CLUT_MIXED;
 	}
 	BlendMode blendMode = semiTrans ? GET_TPAGE_BLEND(tpage) : BM_NONE;
 	s_gpu.pendingFormat = (textured && s_gpu.overrideTexture != 0) ? TF_32_BIT_RGBA : texFormat;
 	TextureID textureId = textured ? NativeRenderer_GetVRAMTexture() : NativeRenderer_GetWhiteTexture();
-	bool psxTexturedSemiTrans = semiTrans && textured;
 	// NOTE(aalhendi): PS1 framebuffer bit 15 follows sampled texture STP for
 	// textured draws unless E6 forces it. Recursive screen-copy effects depend
 	// on this bit surviving after the blended textured pass.

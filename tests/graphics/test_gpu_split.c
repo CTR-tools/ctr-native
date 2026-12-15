@@ -57,7 +57,7 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
 	CTR_TEST_CHECK(s_testingUi && vertices == s_gpu.vertexBuffer && count == 12, "all world vertices upload before UI");
 }
 static bool s_allowPrimitiveParsing;
-static bool s_clutHasStp;
+static enum NativeClutBlend s_clutBlend;
 TextureID NativeRenderer_GetVRAMTexture(void)
 {
 	if (!s_allowPrimitiveParsing)
@@ -66,10 +66,10 @@ TextureID NativeRenderer_GetVRAMTexture(void)
 	}
 	return 2;
 }
-bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit)
+enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit)
 {
 	(void)clut; (void)eightBit;
-	return s_clutHasStp;
+	return s_clutBlend;
 }
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 {
@@ -290,21 +290,22 @@ int main(void)
 	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
 	s_allowPrimitiveParsing = true;
 	activeDrawEnv.tpage = 0; // 4-bit
-	for (int hasStp = 0; hasStp <= 1; hasStp++)
+	for (int blend = NATIVE_CLUT_OPAQUE; blend <= NATIVE_CLUT_BLENDED; blend++)
 	{
-		s_clutHasStp = hasStp != 0;
+		s_clutBlend = blend;
 		ClearSplits();
 		for (int polygon = 0; polygon < 3; polygon++)
 		{
 			AddSplit(true, true, false, 0x4000);
 			s_gpu.vertexIndex += 6;
 		}
-		CTR_TEST_CHECK_EQ(s_gpu.splitIndex, hasStp ? 3 : 1, hasStp ? "a CLUT with STP keeps one split per polygon" : "no STP means one plain split");
-		CTR_TEST_CHECK_EQ(s_gpu.splits[1].psxTexturedSemiTrans, hasStp != 0, "only STP polygons take the two-pass path");
+		CTR_TEST_CHECK_EQ(s_gpu.splitIndex, blend == NATIVE_CLUT_MIXED ? 3 : 1, "uniform palettes batch together");
+		CTR_TEST_CHECK_EQ(s_gpu.splits[1].psxTexturedSemiTrans, blend == NATIVE_CLUT_MIXED, "only mixed palettes require two passes");
+		CTR_TEST_CHECK_EQ(s_gpu.splits[1].blendMode, blend == NATIVE_CLUT_OPAQUE ? BM_NONE : BM_AVERAGE, "uniform STP retains blending");
 	}
 
 	CTR_TEST_SECTION("the indexed formats share a split and carry their format per vertex");
-	s_clutHasStp = false;
+	s_clutBlend = NATIVE_CLUT_OPAQUE;
 	ClearSplits();
 	for (int format = TF_4_BIT; format <= TF_8_BIT; format++)
 	{
