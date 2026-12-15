@@ -1,0 +1,150 @@
+#pragma once
+
+#include <common.h>
+#include "../MAIN/PresentationPhase.h"
+
+// Value data only. Resolve the frame against the LOD chosen for each view.
+struct RenderPose
+{
+	MATRIX matrix;
+	SVec3 scale;
+	u16 animFrame;
+	s16 vertSplit;
+	u8 animIndex;
+	u32 flags;
+};
+
+struct RenderPoseFrames
+{
+	struct ModelFrame *current;
+	struct ModelFrame *next;
+	int deltaArray;
+	int lastTick;
+};
+
+static inline struct RenderPose RenderPose_Capture(const struct Instance *inst)
+{
+	return (struct RenderPose){
+		.matrix = inst->matrix,
+		.scale = inst->scale,
+		.animFrame = (u16)inst->animFrame,
+		.vertSplit = inst->vertSplit,
+		.animIndex = inst->animIndex,
+		.flags = inst->flags,
+	};
+}
+
+static inline int RenderPose_Lerp(int from, int to, int phase)
+{
+	return from + ((s64)to - from) * phase / FP_ONE;
+}
+
+// Only pair consecutive samples of the same instance. Rotation and animation
+// remain discrete until their respective vertex paths can sample them.
+static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game, const struct RenderPose *from,
+                                                  const struct RenderPose *to, int phase)
+{
+	if (!from || ((from->flags ^ to->flags) & SCREENSPACE_INSTANCE))
+	{
+		return *to;
+	}
+	phase = PresentationPhase_Bounded(game, phase);
+	if (phase == FP_ONE)
+	{
+		return *to;
+	}
+	struct RenderPose result = *from;
+	if (phase > 0)
+	{
+		for (int axis = 0; axis < 3; axis++)
+		{
+			result.matrix.t[axis] = RenderPose_Lerp(from->matrix.t[axis], to->matrix.t[axis], phase);
+		}
+		result.scale.x = RenderPose_Lerp(from->scale.x, to->scale.x, phase);
+		result.scale.y = RenderPose_Lerp(from->scale.y, to->scale.y, phase);
+		result.scale.z = RenderPose_Lerp(from->scale.z, to->scale.z, phase);
+	}
+	return result;
+}
+
+enum
+{
+	RENDER_POSE_HALF_STEPS = 0x8000,
+	RENDER_POSE_COUNT_MASK = RENDER_POSE_HALF_STEPS - 1,
+};
+
+static inline struct RenderPoseFrames RenderPose_Resolve(const struct RenderPose *pose, const struct ModelHeader *header)
+{
+	struct RenderPoseFrames frames = {.lastTick = -1};
+	if (!header->ptrAnimations)
+	{
+		frames.current = header->ptrFrameData;
+		frames.deltaArray = header->unk3;
+		return frames;
+	}
+	if (pose->animIndex >= header->numAnimations)
+	{
+		return frames;
+	}
+	struct ModelAnim *anim = header->ptrAnimations[pose->animIndex];
+	if (!anim || !(anim->numFrames & RENDER_POSE_COUNT_MASK))
+	{
+		return frames;
+	}
+
+	frames.deltaArray = (int)anim->ptrDeltaArray;
+	frames.lastTick = (anim->numFrames & RENDER_POSE_COUNT_MASK) - 1;
+	const bool halfSteps = (anim->numFrames & RENDER_POSE_HALF_STEPS) != 0;
+	const int last = halfSteps ? frames.lastTick / 2 : frames.lastTick;
+	const int index = halfSteps ? pose->animFrame / 2 : pose->animFrame;
+	const u16 stride = (u16)anim->frameSize;
+	u8 *first = (u8 *)anim + sizeof(*anim);
+	u8 *current = first + (u32)(index > last ? last : index) * stride;
+	frames.current = (struct ModelFrame *)current;
+	if (halfSteps && (pose->animFrame & 1))
+	{
+		frames.next = (struct ModelFrame *)(current + stride);
+	}
+	return frames;
+}
+
+// Only the first player's eligible queue entry advances the animation. Retail
+// writes a full word at 0x54, so splitting uses the new upper half this tick.
+static inline void RenderPose_Advance(struct Instance *inst, struct RenderPose *pose, int lastTick,
+                                      int gameMode1, int playerIndex, u32 *queuedFlags)
+{
+	if (gameMode1 || playerIndex != 0 || lastTick < 0 || !(*queuedFlags & (ANIM_LOOP | ANIM_STOP_AT_END)))
+	{
+		return;
+	}
+
+	int next = pose->animFrame;
+	if (!(*queuedFlags & ANIM_STOP_AT_END))
+	{
+		next = next < lastTick ? next + 1 : 0;
+	}
+	else if (*queuedFlags & ANIM_LOOP)
+	{
+		if (next < lastTick)
+		{
+			next++;
+		}
+		else
+		{
+			*queuedFlags &= ~ANIM_LOOP;
+			next = lastTick - 1;
+		}
+	}
+	else if (next > 0)
+	{
+		next--;
+	}
+	else
+	{
+		*queuedFlags |= ANIM_LOOP;
+		next = 1;
+	}
+
+	CTR_WriteU32LE((u8 *)inst + offsetof(struct Instance, animFrame), (u32)next);
+	pose->vertSplit = inst->vertSplit;
+}

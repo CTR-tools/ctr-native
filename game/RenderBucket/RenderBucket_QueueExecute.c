@@ -355,7 +355,6 @@ struct RenderBucketDrawContext
 	struct PrimMem *primMem;
 	struct ModelHeader *mh;
 	struct ModelFrame *mf;
-	struct ModelAnim *anim;
 	char *vertData;
 	char *nextVertData;
 	RenderBucketVertex tempCoords[4];
@@ -424,16 +423,6 @@ static u32 *RenderBucket_OTSlotAtByteOffset(u32 *otBase, int byteOffset)
 	return otBase + ((u32)byteOffset >> 2);
 }
 
-static u8 *RenderBucket_ModelAnimFirstFrameBytes(struct ModelAnim *anim)
-{
-	return (u8 *)anim + sizeof(struct ModelAnim);
-}
-
-static struct ModelFrame *RenderBucket_ModelFrameAtByteOffset(u8 *base, u32 byteOffset)
-{
-	return (struct ModelFrame *)(void *)(base + byteOffset);
-}
-
 static struct Instance *RenderBucket_InstancePlayerBase(struct Instance *inst, int playerIndex)
 {
 	return (struct Instance *)(void *)((u8 *)inst + (playerIndex * sizeof(struct InstDrawPerPlayer)));
@@ -485,11 +474,6 @@ static inline int RenderBucket_MipsMulLoSra16(int lhs, int rhs)
 static inline int RenderBucket_MipsMulLoSra12(int lhs, int rhs)
 {
 	return (s32)(u32)((s64)lhs * (s64)rhs) >> 12;
-}
-
-static inline u32 RenderBucket_MipsMultuLo(u32 lhs, u32 rhs)
-{
-	return (u32)((u64)lhs * (u64)rhs);
 }
 
 static inline u8 RenderBucket_InterpU8(u8 from, u8 to, int factor)
@@ -557,23 +541,6 @@ static inline void RenderBucket_WaterSplitInterpolateVertex(struct RenderBucketD
 		             ((u32)RenderBucket_InterpU8((u8)(from->color >> 16), (u8)(to->color >> 16), factor) << 16);
 	}
 	dst->splitDist = 0;
-}
-
-static struct ModelAnim *RenderBucket_GetAnim(struct Instance *inst, struct ModelHeader *mh)
-{
-	// NOTE(aalhendi): Retail indexes this table directly when ptrAnimations is
-	// non-null; native keeps malformed/incomplete model data from trapping.
-	if (mh->numAnimations == 0)
-	{
-		return 0;
-	}
-
-	if (inst->animIndex >= mh->numAnimations)
-	{
-		return 0;
-	}
-
-	return mh->ptrAnimations[inst->animIndex];
 }
 
 static u32 RenderBucket_PackXY(int x, int y)
@@ -1137,21 +1104,21 @@ static int RenderBucket_AcceptProjectedBounds(const struct RenderBucketBounds *b
 	return 1;
 }
 
-static void RenderBucket_GetViewPosition(struct Instance *inst, struct PushBuffer *pb, VECTOR *viewPos)
+static void RenderBucket_GetViewPosition(const struct RenderPose *pose, struct PushBuffer *pb, VECTOR *viewPos)
 {
 	VECTOR pos;
 
-	if ((inst->flags & SCREENSPACE_INSTANCE) != 0)
+	if ((pose->flags & SCREENSPACE_INSTANCE) != 0)
 	{
-		viewPos->vx = inst->matrix.t[0];
-		viewPos->vy = inst->matrix.t[1];
-		viewPos->vz = inst->matrix.t[2];
+		viewPos->vx = pose->matrix.t[0];
+		viewPos->vy = pose->matrix.t[1];
+		viewPos->vz = pose->matrix.t[2];
 		return;
 	}
 
-	pos.vx = RenderBucket_MipsSub(inst->matrix.t[0], pb->pos.x);
-	pos.vy = RenderBucket_MipsSub(inst->matrix.t[1], pb->pos.y);
-	pos.vz = RenderBucket_MipsSub(inst->matrix.t[2], pb->pos.z);
+	pos.vx = RenderBucket_MipsSub(pose->matrix.t[0], pb->pos.x);
+	pos.vy = RenderBucket_MipsSub(pose->matrix.t[1], pb->pos.y);
+	pos.vz = RenderBucket_MipsSub(pose->matrix.t[2], pb->pos.z);
 	RenderBucket_StoreRawViewScratch(&pos);
 
 	// NOTE(aalhendi): Source-backs QueueDraw's view-space position transform at
@@ -1167,7 +1134,7 @@ static void RenderBucket_GetViewPosition(struct Instance *inst, struct PushBuffe
 	viewPos->vz = MFC2(11);
 }
 
-static void RenderBucket_AdjustViewPositionForMvp(struct Instance *inst, VECTOR *viewPos)
+static void RenderBucket_AdjustViewPositionForMvp(const struct RenderPose *pose, VECTOR *viewPos)
 {
 	// NOTE(aalhendi): Retail stores raw depth for LOD, then adjusts the MVP
 	// translation at 0x80070a8c-0x80070ac8. Near instances are shifted left by 2
@@ -1180,7 +1147,7 @@ static void RenderBucket_AdjustViewPositionForMvp(struct Instance *inst, VECTOR 
 		viewPos->vz = RenderBucket_MipsSll(viewPos->vz, 2);
 	}
 
-	if ((inst->flags & DRAW_HUGE) != 0)
+	if ((pose->flags & DRAW_HUGE) != 0)
 	{
 		viewPos->vx >>= 2;
 		viewPos->vy >>= 2;
@@ -1302,7 +1269,7 @@ static void RenderBucket_GteMulLightMatrixColumns(u32 *m0, u32 *m1, u32 *m2, u32
 	Unknown_8006c558(m0, m1, m2, m3, m4);
 }
 
-static void RenderBucket_BuildM3x3(struct Instance *inst, struct ModelHeader *mh, int viewDepth, struct RenderBucketMatrixState *matrixState)
+static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHeader *mh, int viewDepth, struct RenderBucketMatrixState *matrixState)
 {
 	u32 m0;
 	u32 m1;
@@ -1324,11 +1291,11 @@ static void RenderBucket_BuildM3x3(struct Instance *inst, struct ModelHeader *mh
 	// through t3/t4/t5/t6/t7, ModelHeader scale, and helper 0x8006c49c. The
 	// later IDPP store happens after frame selection at 0x80070dfc.
 	// NOTE(aalhendi): Retail treats MATRIX halfwords as packed GTE register words here.
-	m0 = RenderBucket_ReadMatrixWord(&inst->matrix, offsetof(MATRIX, m[0][0]));
-	m1 = RenderBucket_ReadMatrixWord(&inst->matrix, offsetof(MATRIX, m[0][2]));
-	m2 = RenderBucket_ReadMatrixWord(&inst->matrix, offsetof(MATRIX, m[1][1]));
-	m3 = RenderBucket_ReadMatrixWord(&inst->matrix, offsetof(MATRIX, m[2][0]));
-	m4 = RenderBucket_ReadMatrixWord(&inst->matrix, offsetof(MATRIX, m[2][2]));
+	m0 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[0][0]));
+	m1 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[0][2]));
+	m2 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[1][1]));
+	m3 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[2][0]));
+	m4 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[2][2]));
 	RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
 
 	depthShift = (RenderBucket_MipsSub(viewDepth, 0x1000) < 0) ? 2 : 0;
@@ -1342,10 +1309,10 @@ static void RenderBucket_BuildM3x3(struct Instance *inst, struct ModelHeader *mh
 	CTC2(0, 19);
 	CTC2((u16)mh->scale.z >> scaleZShift, 20);
 
-	scaleX = inst->scale.x;
-	scaleY = inst->scale.y;
-	scaleZ = inst->scale.z;
-	if ((inst->flags & PIXEL_LOD) != 0)
+	scaleX = pose->scale.x;
+	scaleY = pose->scale.y;
+	scaleZ = pose->scale.z;
+	if ((pose->flags & PIXEL_LOD) != 0)
 	{
 		int pixelScale = RenderBucket_MipsAdd(viewDepth >> 1, 0x1000);
 
@@ -1522,7 +1489,7 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 	*projectionMvp = idpp->mvp;
 }
 
-static struct RenderBucketSplitState RenderBucket_BuildSplitState(struct Instance *inst, struct ModelHeader *mh, struct ModelFrame *frame,
+static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct RenderPose *pose, struct ModelHeader *mh, struct ModelFrame *frame,
                                                                   struct ModelFrame *nextFrame, struct PushBuffer *pb, struct InstDrawPerPlayer *idpp,
                                                                   int viewDepth, u32 *instFlags, const struct RenderBucketMatrixState *matrixState,
                                                                   MATRIX *projectionMvp)
@@ -1612,8 +1579,8 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(struct Instanc
 	}
 
 	frameY = (s16)(RenderBucket_PackedFrameXY(frame, nextFrame) >> 16);
-	baseY = RenderBucket_MipsAdd(inst->matrix.t[1], (frameY / matrixState->scratch76) >> 12);
-	rawSplit = RenderBucket_MipsSub(inst->vertSplit, baseY);
+	baseY = RenderBucket_MipsAdd(pose->matrix.t[1], (frameY / matrixState->scratch76) >> 12);
+	rawSplit = RenderBucket_MipsSub(pose->vertSplit, baseY);
 	matrixOr = matrixState->m0 | matrixState->m1 | matrixState->m2 | matrixState->m3 | matrixState->m4;
 
 	if (matrixOr == 0x1000)
@@ -1863,148 +1830,6 @@ static int RenderBucket_BuildDepthRange(struct Instance *inst, struct ModelFrame
 	return 1;
 }
 
-static void RenderBucket_StoreInstanceAnimWord(struct Instance *inst, int frame)
-{
-	// NOTE(aalhendi): Retail QueueDraw uses `sw` at Instance+0x54, so this
-	// intentionally writes the full animFrame/vertSplit word.
-	RenderBucket_WritePackedWord((u8 *)inst + offsetof(struct Instance, animFrame), (u32)frame);
-}
-
-static void RenderBucket_AdvanceInstanceAnimWord(struct Instance *inst, int gameMode1, int playerIndex, int lastFrame, u32 *queuedFlags)
-{
-	int frame;
-
-	if (gameMode1 != 0)
-	{
-		return;
-	}
-
-	// NOTE(aalhendi): Retail tests `sp == s8`; caller `s8 = inst + player*0x88`.
-	if (playerIndex != 0)
-	{
-		return;
-	}
-
-	if (lastFrame < 0)
-	{
-		return;
-	}
-
-	if ((*queuedFlags & 0x30) == 0)
-	{
-		return;
-	}
-
-	frame = (u16)inst->animFrame;
-
-	if ((*queuedFlags & 0x20) == 0)
-	{
-		if (RenderBucket_MipsSub(lastFrame, frame) > 0)
-		{
-			frame = RenderBucket_MipsAdd(frame, 1);
-		}
-		else
-		{
-			frame = 0;
-		}
-	}
-
-	else if ((*queuedFlags & 0x10) != 0)
-	{
-		if (RenderBucket_MipsSub(lastFrame, frame) > 0)
-		{
-			frame = RenderBucket_MipsAdd(frame, 1);
-		}
-		else
-		{
-			*queuedFlags &= ~0x10;
-			frame = RenderBucket_MipsAdd(lastFrame, -1);
-		}
-	}
-
-	else
-	{
-		if (frame > 0)
-		{
-			frame = RenderBucket_MipsAdd(frame, -1);
-		}
-		else
-		{
-			*queuedFlags |= 0x10;
-			frame = 1;
-		}
-	}
-
-	RenderBucket_StoreInstanceAnimWord(inst, frame);
-}
-
-static struct ModelFrame *RenderBucket_GetFrame(struct Instance *inst, struct ModelHeader *mh, struct ModelFrame **nextFrameOut, int *deltaArrayOut,
-                                                int *lastFrameAdvanceOut)
-{
-	struct ModelAnim *anim;
-	int frameIndex;
-	int lastFrame;
-	int hasNextFrame;
-	u16 frameSize;
-	u8 *firstFrame;
-	struct ModelFrame *currentFrame;
-
-	*nextFrameOut = 0;
-	*deltaArrayOut = 0;
-	*lastFrameAdvanceOut = -1;
-
-	if (mh->ptrAnimations == 0)
-	{
-		*deltaArrayOut = mh->unk3;
-		return mh->ptrFrameData;
-	}
-
-	anim = RenderBucket_GetAnim(inst, mh);
-	// NOTE(aalhendi): Retail uses the selected animation pointer directly;
-	// native tolerates sparse host-side model data while keeping PSX behavior
-	// as the default path.
-	if (anim == 0)
-	{
-		return 0;
-	}
-	if (anim->numFrames == 0)
-	{
-		return 0;
-	}
-
-	// NOTE(aalhendi): Retail 0x80070ca0-0x80070dfc checks ptrAnimations first,
-	// then carries current/next frame through s6/s1 plus ptrDeltaArray through
-	// IDPP 0xd4. Native keeps those values as explicit return values.
-	*deltaArrayOut = (int)anim->ptrDeltaArray;
-	frameIndex = (u16)inst->animFrame;
-	lastFrame = (anim->numFrames & 0x7fff) - 1;
-	*lastFrameAdvanceOut = lastFrame;
-	hasNextFrame = 0;
-
-	if ((s16)anim->numFrames < 0)
-	{
-		lastFrame >>= 1;
-		hasNextFrame = frameIndex & 1;
-		frameIndex >>= 1;
-	}
-
-	if (RenderBucket_MipsSub(lastFrame, frameIndex) < 0)
-	{
-		frameIndex = lastFrame;
-	}
-
-	firstFrame = RenderBucket_ModelAnimFirstFrameBytes(anim);
-	frameSize = (u16)anim->frameSize;
-	currentFrame = RenderBucket_ModelFrameAtByteOffset(firstFrame, RenderBucket_MipsMultuLo((u32)frameIndex, frameSize));
-
-	if (hasNextFrame != 0)
-	{
-		*nextFrameOut = RenderBucket_ModelFrameAtByteOffset((u8 *)currentFrame, frameSize);
-	}
-
-	return currentFrame;
-}
-
 static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, struct RenderBucketEntry *rbi, int playerIndex, u32 lodMask, int gameMode1,
                                                         struct RenderBucketQueueState *queueState)
 {
@@ -2018,8 +1843,6 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	struct RenderBucketSplitState split;
 	MATRIX projectionMvp;
 	u32 queuedFlags;
-	int deltaArray;
-	int lastFrameAdvance;
 	int lodIndex;
 	int lodExhausted;
 	int normalDepthBias;
@@ -2083,8 +1906,9 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 		queueState->otBase = pb->ptrOT;
 	}
 
+	struct RenderPose pose = RenderPose_Capture(inst);
 	RenderBucket_ApplyOwnerPushBufferGate(inst, playerIndex, &queuedFlags);
-	RenderBucket_GetViewPosition(inst, pb, &viewPos);
+	RenderBucket_GetViewPosition(&pose, pb, &viewPos);
 	viewDepth = viewPos.vz;
 	if (RenderBucket_WriteAlphaScale(inst, idpp, viewDepth, queuedFlags) == 0)
 	{
@@ -2092,9 +1916,9 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 		return rbi;
 	}
 
-	RenderBucket_AdjustViewPositionForMvp(inst, &viewPos);
+	RenderBucket_AdjustViewPositionForMvp(&pose, &viewPos);
 	RenderBucket_StoreMvpTranslation(idpp, &viewPos);
-	RenderBucket_StoreMvpTranslationPrecise(pb, inst, idpp, viewDepth);
+	RenderBucket_StoreMvpTranslationPrecise(pb, &pose, idpp, viewDepth);
 	mh = RenderBucket_SelectModelHeader(inst, pb, &lodIndex, &lodExhausted, viewDepth);
 	if (mh == 0)
 	{
@@ -2111,11 +1935,13 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	idpp->lodIndex = lodIndex;
 	normalDepthBias = RenderBucket_SignExtendByte(inst->depthBiasNormal);
 	secondaryDepthBias = RenderBucket_SignExtendByte(inst->depthBiasSecondary);
-	RenderBucket_BuildM3x3(inst, mh, viewDepth, &matrixState);
+	RenderBucket_BuildM3x3(&pose, mh, viewDepth, &matrixState);
 	RenderBucket_AdjustDepthBiasForNormal(inst, playerIndex, &normalDepthBias, &secondaryDepthBias);
 
-	frame = RenderBucket_GetFrame(inst, mh, &nextFrame, &deltaArray, &lastFrameAdvance);
-	idpp->ptrDeltaArray = deltaArray;
+	const struct RenderPoseFrames frames = RenderPose_Resolve(&pose, mh);
+	frame = frames.current;
+	nextFrame = frames.next;
+	idpp->ptrDeltaArray = frames.deltaArray;
 	// NOTE(aalhendi): Retail uses the selected frame pointer directly; native
 	// tolerates incomplete host-side model data.
 	if (frame == 0)
@@ -2124,11 +1950,11 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 		return rbi;
 	}
 
-	RenderBucket_AdvanceInstanceAnimWord(inst, gameMode1, playerIndex, lastFrameAdvance, &queuedFlags);
+	RenderPose_Advance(inst, &pose, frames.lastTick, gameMode1, playerIndex, &queuedFlags);
 	idpp->ptrCurrFrame = frame;
 	idpp->ptrNextFrame = nextFrame;
 	RenderBucket_StoreMatrixWords(&idpp->m3x3, matrixState.m0, matrixState.m1, matrixState.m2, matrixState.m3, matrixState.m4);
-	split = RenderBucket_BuildSplitState(inst, mh, frame, nextFrame, pb, idpp, viewDepth, &queuedFlags, &matrixState, &projectionMvp);
+	split = RenderBucket_BuildSplitState(&pose, mh, frame, nextFrame, pb, idpp, viewDepth, &queuedFlags, &matrixState, &projectionMvp);
 
 	if (RenderBucket_BuildDepthRange(inst, frame, nextFrame, pb, idpp, queueState, viewDepth, normalDepthBias, secondaryDepthBias, &queuedFlags, &split,
 	                                 &projectionMvp) == 0)
@@ -5181,7 +5007,6 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	struct ModelHeader *mh;
 	struct ModelFrame *mf;
 	struct ModelFrame *nextFrame;
-	struct ModelAnim *anim;
 
 	if (inst == 0)
 	{
@@ -5227,8 +5052,6 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		return 0;
 	}
 	nextFrame = idpp->ptrNextFrame;
-
-	anim = RenderBucket_GetAnim(inst, mh);
 
 	scratch->instPtr32 = (u32)(u32)inst;
 	if (scratch->pushBufferPtr32 != (u32)(u32)pb)
@@ -5281,7 +5104,6 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	ctx->primMem = primMem;
 	ctx->mh = mh;
 	ctx->mf = mf;
-	ctx->anim = anim;
 	ctx->vertData = MODELFRAME_GETVERT(mf);
 	ctx->waterSplitSide = -1;
 	if (nextFrame != 0)

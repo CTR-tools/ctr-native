@@ -633,7 +633,8 @@ static void TestInstanceTranslationScaling(void)
 
 				// Before the fix this tested the already-scaled retailDepth, losing
 				// the near factor in [1024, 4095] and applying it twice for far DRAW_HUGE.
-				RenderBucket_StoreMvpTranslationPrecise(&pb, &inst, &idpp, cases[c].depth);
+				const struct RenderPose pose = RenderPose_Capture(&inst);
+				RenderBucket_StoreMvpTranslationPrecise(&pb, &pose, &idpp, cases[c].depth);
 				double rotation[9], translation[3];
 				NativePgxp_GetTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, rotation, translation);
 				const double identity[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};

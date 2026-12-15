@@ -1,0 +1,101 @@
+#include <shared/ctr_test.h>
+#include <game/RenderBucket/RenderPose.h>
+
+static void TestFrameSelection(void)
+{
+	struct
+	{
+		struct ModelAnim anim;
+		struct ModelFrame frames[4];
+	} clip = {0};
+	u32 delta = 0;
+	clip.anim.ptrDeltaArray = &delta;
+	clip.anim.frameSize = sizeof(struct ModelFrame);
+	clip.anim.numFrames = 4;
+	struct ModelAnim *clips[] = {NULL, &clip.anim};
+	struct ModelHeader header = {.ptrAnimations = clips, .numAnimations = len(clips)};
+	struct Instance inst = {.animIndex = 1, .animFrame = 2, .vertSplit = 73, .flags = ANIM_LOOP};
+	struct RenderPose pose = RenderPose_Capture(&inst);
+	struct RenderPoseFrames frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == &clip.frames[2] && !frames.next, "ordinary clip selects a single frame");
+	CTR_TEST_CHECK(frames.deltaArray == (int)&delta && frames.lastTick == 3, "compression data and logical duration follow the selected clip");
+	u32 flags = pose.flags;
+	RenderPose_Advance(&inst, &pose, frames.lastTick, 0, 0, &flags);
+	CTR_TEST_CHECK(inst.animFrame == 3 && !inst.vertSplit && !pose.vertSplit, "word update also clears the water split");
+	CTR_TEST_CHECK(RenderPose_Resolve(&pose, &header).current == frames.current, "repeated selection retains the pre-step frame");
+	CTR_TEST_CHECK_EQ(inst.animFrame, 3, "sampling does not advance the instance");
+	clip.anim.numFrames = RENDER_POSE_HALF_STEPS | 7;
+	pose = RenderPose_Capture(&inst);
+	frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == &clip.frames[1] && frames.next == &clip.frames[2], "odd tick selects adjacent frames");
+	CTR_TEST_CHECK_EQ(frames.lastTick, 6, "half steps use the logical last tick");
+	pose.animFrame = 6;
+	frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == &clip.frames[3] && !frames.next, "last even tick has no following blend");
+	pose.animFrame = 10;
+	CTR_TEST_CHECK(RenderPose_Resolve(&pose, &header).current == &clip.frames[3], "frame selection clamps at the last stored frame");
+	clip.anim.numFrames = RENDER_POSE_HALF_STEPS;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&pose, &header).current, "empty half-step animation has no frame");
+	pose.animIndex = 0;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&pose, &header).current, "sparse animation table");
+	pose.animIndex = 2;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&pose, &header).current, "missing animation index");
+	header.ptrAnimations = NULL;
+	header.ptrFrameData = &clip.frames[0];
+	header.unk3 = 42;
+	frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == header.ptrFrameData && frames.deltaArray == 42 && frames.lastTick < 0, "static LOD ignores clip index");
+}
+
+static void TestAdvance(void)
+{
+	struct Instance inst = {.animFrame = 3, .vertSplit = 17};
+	struct RenderPose pose = RenderPose_Capture(&inst);
+	u32 flags = ANIM_LOOP;
+	RenderPose_Advance(&inst, &pose, 3, PAUSE_ALL, 0, &flags);
+	RenderPose_Advance(&inst, &pose, 3, 0, 1, &flags);
+	RenderPose_Advance(&inst, &pose, -1, 0, 0, &flags);
+	CTR_TEST_CHECK(inst.animFrame == 3 && inst.vertSplit == 17, "pause, secondary views and static models preserve both halfwords");
+	RenderPose_Advance(&inst, &pose, 3, 0, 0, &flags);
+	CTR_TEST_CHECK_EQ(inst.animFrame, 0, "loop wraps");
+	flags = ANIM_STOP_AT_END;
+	const int expected[] = {1, 2, 3, 2, 1, 0, 1};
+	for (int i = 0; i < (int)len(expected); i++)
+	{
+		pose = RenderPose_Capture(&inst);
+		RenderPose_Advance(&inst, &pose, 3, 0, 0, &flags);
+		CTR_TEST_CHECK_EQ(inst.animFrame, expected[i], "direction reverses at clip endpoints");
+	}
+}
+
+static void TestPoseSampling(void)
+{
+	static struct GameTracker game;
+	struct Instance inst = {.scale = {100, 200, 300}, .animFrame = 1};
+	inst.matrix.t[0] = -100;
+	inst.matrix.t[2] = 1000;
+	struct RenderPose from = RenderPose_Capture(&inst);
+	inst.matrix.t[0] = 200;
+	inst.matrix.t[2] = 3000;
+	inst.scale.y = 400;
+	inst.animFrame = 2;
+	struct RenderPose to = RenderPose_Capture(&inst);
+	struct RenderPose mid = RenderPose_Sample(&game, &from, &to, FP_ONE / 2);
+	CTR_TEST_CHECK(mid.matrix.t[0] == 50 && mid.matrix.t[2] == 2000, "world translation interpolates before projection");
+	CTR_TEST_CHECK(mid.scale.y == 300 && mid.animFrame == 1, "interpolated scale keeps the selected animation");
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE).animFrame, 2, "endpoint selects the new clip sample");
+	game.gameMode1 = PAUSE_ALL;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE).matrix.t[0], -100, "pause freezes the pose");
+	game.gameMode1 = 0;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, NULL, &to, 0).matrix.t[0], 200, "new instance has no earlier pose");
+	to.flags |= SCREENSPACE_INSTANCE;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 200, "world and screen coordinates never mix");
+}
+
+int main(void)
+{
+	TestFrameSelection();
+	TestAdvance();
+	TestPoseSampling();
+	return CtrTest_Summary();
+}
