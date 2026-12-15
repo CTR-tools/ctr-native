@@ -1,13 +1,13 @@
 #!/bin/bash
 # Crash Team Racing Expanded Build Script (Linux)
-# Requires gcc-multilib and X11/GL/ALSA dev packages
+# Requires gcc-multilib and the 32-bit (:i386) X11/GL/ALSA dev packages
 
 set -e
 
 if ! command -v gcc &>/dev/null; then
     echo "ERROR: gcc not found"
     echo "Install: sudo apt install gcc-multilib"
-    echo "         sudo apt install libx11-dev libxext-dev libgl1-mesa-dev libasound2-dev libudev-dev libdbus-1-dev"
+    echo "         plus the :i386 development packages listed in the README (SDL builds 32-bit)"
     exit 1
 fi
 
