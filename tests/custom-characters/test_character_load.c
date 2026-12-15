@@ -346,7 +346,11 @@ struct TestAnimDetail
 	struct Model model;
 	struct ModelHeader header;
 	u32 commands[8];
-	u32 frames[TEST_ANIM_WORDS];
+	union
+	{
+		u32 words[TEST_ANIM_WORDS];
+		struct ModelFrame frame;
+	} frames;
 	struct ModelAnim *table[NATIVE_CHARACTER_ANIMATIONS];
 };
 
@@ -385,7 +389,7 @@ static void TestAnim_BuildRetail(struct TestAnimDetail *retail)
 	int animBytes = (int)sizeof(struct ModelAnim) + TEST_ANIM_RETAIL_FRAMES * frameBytes;
 	for (int a = 0; a < NATIVE_CHARACTER_ANIMATIONS; a++)
 	{
-		struct ModelAnim *anim = (struct ModelAnim *)((u8 *)retail->frames + a * animBytes);
+		struct ModelAnim *anim = (struct ModelAnim *)((u8 *)&retail->frames + a * animBytes);
 		memset(anim, 0, sizeof(*anim));
 		anim->numFrames = TEST_ANIM_RETAIL_FRAMES;
 		anim->frameSize = (s16)frameBytes;
@@ -404,7 +408,7 @@ static void TestAnim_BuildCustom(struct TestAnimDetail *custom)
 {
 	static const u8 vertices[3][3] = {{0, 0, 0}, {50, 0, 0}, {0, 50, 0}};
 	TestAnim_Init(custom, 3, 32);
-	struct ModelFrame *rest = (struct ModelFrame *)custom->frames;
+	struct ModelFrame *rest = &custom->frames.frame;
 	TestAnim_WriteFrame(rest, vertices, 3, 0);
 	custom->header.ptrFrameData = rest;
 }
@@ -418,8 +422,8 @@ static void TestModelFootprint(void)
 	struct ModelFootprint footprint;
 	// A scale of 1024 keeps model units, so the outline can be read off the vertices.
 	TestAnim_Init(&detail, 4, 1 << MODEL_FOOTPRINT_SCALE_SHIFT);
-	TestAnim_WriteFrame((struct ModelFrame *)detail.frames, vertices, 4, 0);
-	detail.header.ptrFrameData = (struct ModelFrame *)detail.frames;
+	TestAnim_WriteFrame(&detail.frames.frame, vertices, 4, 0);
+	detail.header.ptrFrameData = &detail.frames.frame;
 	CTR_TEST_CHECK(LOAD_GetModelFootprint(&detail.model, &footprint) && footprint.count == MODEL_FOOTPRINT_MAX_ROWS,
 	               "a model gives rows from rear to front");
 	int last = footprint.count - 1;
@@ -434,14 +438,14 @@ static void TestModelFootprint(void)
 	static struct TestAnimDetail other;
 	struct ModelFootprint otherFootprint;
 	TestAnim_Init(&other, 4, 1 << MODEL_FOOTPRINT_SCALE_SHIFT);
-	TestAnim_WriteFrame((struct ModelFrame *)other.frames, narrow, 4, 0);
-	other.header.ptrFrameData = (struct ModelFrame *)other.frames;
+	TestAnim_WriteFrame(&other.frames.frame, narrow, 4, 0);
+	other.header.ptrFrameData = &other.frames.frame;
 	CTR_TEST_CHECK(LOAD_GetModelFootprint(&other.model, &otherFootprint) &&
 	               otherFootprint.right[footprint.count - 1] - otherFootprint.left[footprint.count - 1] <
 	                   footprint.right[footprint.count - 1] - footprint.left[footprint.count - 1],
 	               "details of different shapes get their own outlines");
 	struct ModelFootprint again;
-	TestAnim_WriteFrame((struct ModelFrame *)detail.frames, narrow, 4, 0);
+	TestAnim_WriteFrame(&detail.frames.frame, narrow, 4, 0);
 	CTR_TEST_CHECK(LOAD_GetModelFootprint(&detail.model, &again) && again.right[0] == footprint.right[0] && again.right[last] == footprint.right[last],
 	               "a measured model keeps its outline instead of being measured again");
 	LOAD_ResetModelFootprints();
@@ -519,9 +523,13 @@ static void TestAnimationTransfer(void)
 	               "only fallback choices need the base's model");
 
 	// One delta-compressed vertex: three full-width fields, stored most significant bit first.
-	static u32 compressed[16];
-	struct ModelFrame *frame = (struct ModelFrame *)compressed;
-	memset(compressed, 0, sizeof(compressed));
+	static union
+	{
+		u32 words[16];
+		struct ModelFrame frame;
+	} compressed;
+	struct ModelFrame *frame = &compressed.frame;
+	memset(&compressed, 0, sizeof(compressed));
 	frame->vertexOffset = sizeof(*frame);
 	u8 *stream = (u8 *)frame + sizeof(*frame);
 	stream[3] = 5;
