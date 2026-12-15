@@ -72,7 +72,7 @@ static void TestRaceAndHighDetailScratch(void)
 		for (int pass = 0; pass < 3; pass++)
 		{
 			bool extended = pass == 1;
-			RenderLevelLod_Init1P(&scratch, CRASH_COVE, 0, cases[i].projection, extended);
+			RenderLevelLod_Init1P(&scratch, CRASH_COVE, 0, cases[i].projection, extended, false);
 			Check1P(&scratch, &cases[i].retail, extended);
 		}
 	}
@@ -103,7 +103,7 @@ static void TestSpecialScenes(void)
 		for (int pass = 0; pass < 3; pass++)
 		{
 			bool extended = pass == 1;
-			RenderLevelLod_Init1P(&scratch, scenes[i].level, scenes[i].mode, 257, extended);
+			RenderLevelLod_Init1P(&scratch, scenes[i].level, scenes[i].mode, 257, extended, false);
 			Check1P(&scratch, scenes[i].special ? &s_special : &race, extended);
 		}
 	}
@@ -145,6 +145,14 @@ static void TestSplitScreenScratch(void)
 int main(void)
 {
 	const int custom = NATIVE_TRACK_CUSTOM_ID_BASE;
+	struct MainRenderLevelGeometryScratch standard, extended, perspective;
+	RenderLevelLod_Init1P(&standard, custom, ARCADE_MODE, 256, false, true);
+	RenderLevelLod_Init1P(&extended, custom, ARCADE_MODE, 256, true, false);
+	RenderLevelLod_Init1P(&perspective, custom, ARCADE_MODE, 256, true, true);
+	CTR_TEST_CHECK(perspective.bspLodDistanceThreshold == standard.bspLodDistanceThreshold &&
+	               perspective.fullDynamicFadeDepthStart == extended.fullDynamicFadeDepthStart &&
+	               perspective.textureLodDepthThreshold0 == extended.textureLodDepthThreshold0,
+	               "custom geometry changes detail without pulling the far fade or texture threshold closer");
 	const u32 depth = 1024;
 	const u32 farDepth = depth * NATIVE_DRAW_DISTANCE_SCALE;
 	CTR_TEST_CHECK(RenderLevelLod_SubdivisionDepth(farDepth, custom, true, true) == depth, "perspective limits distant custom subdivision");
@@ -158,7 +166,7 @@ int main(void)
 		shared.entry.clip.playerClipCursorPtr32[i] = 0x12340000u + i;
 	}
 	shared.entry.clip.clipCursorPtr32 = 0x56780000u;
-	RenderLevelLod_Init1P(&shared.entry.render, 0, ARCADE_MODE, 257, false);
+	RenderLevelLod_Init1P(&shared.entry.render, 0, ARCADE_MODE, 257, false, false);
 	for (u32 i = 0; i < len(shared.entry.clip.playerClipCursorPtr32); i++)
 	{
 		CTR_TEST_CHECK_EQ(shared.entry.clip.playerClipCursorPtr32[i], 0x12340000u + i, "LOD initialization preserves every player clip cursor");
