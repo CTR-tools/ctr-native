@@ -167,7 +167,7 @@ static void DrawLevelOvr1P_ProjectRenderedGrid(struct LevVertex *vertices, const
 
 static u32 DrawLevelOvr1P_GetProjectedColorWord(const struct DrawLevelOvr1PScratchVertex *projected);
 
-static u32 DrawLevelOvr1P_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
+static u32 DrawLevelOvr1P_ApplyWaterColorFade(u32 color, s16 x, s16 z)
 {
 	const s16 *center = CTR_VECTOR_DATA(&(DrawLevelOvr1P_Scratch()->projectedCenter));
 	s32 deltaX = (s32)x - center[0];
@@ -198,7 +198,8 @@ static u32 DrawLevelOvr1P_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
 	}
 
 	s32 factor = (s32)((u32)falloff << 2) + 0x1000;
-	// NOTE(aalhendi): Retail 0x800a2234 fades water-list vertex color with DPCS.
+	// NOTE(aalhendi): Retail water-list and water-rendered paths both fade
+	// vertex colors with DPCS using the same distance falloff.
 	MTC2(color, 6);
 	if (factor < 0)
 	{
@@ -210,66 +211,13 @@ static u32 DrawLevelOvr1P_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
 	return MFC2(22);
 }
 
-static u32 DrawLevelOvr1P_ApplyWaterRenderedColorFade(u32 color, s16 x, s16 z)
-{
-	const s16 *center = CTR_VECTOR_DATA(&(DrawLevelOvr1P_Scratch()->projectedCenter));
-	s32 deltaX = (s32)x - center[0];
-	s32 deltaZ = (s32)z - center[2];
-
-	if (deltaX < 0)
-	{
-		deltaX = -deltaX;
-	}
-
-	if (deltaZ < 0)
-	{
-		deltaZ = -deltaZ;
-	}
-
-	s32 major = deltaX;
-	s32 minor = deltaZ;
-	if (deltaX < deltaZ)
-	{
-		major = deltaZ;
-		minor = deltaX;
-	}
-
-	s32 falloff = major + (minor >> 2) - 0x1000;
-	if (falloff >= 0)
-	{
-		return 0;
-	}
-
-	s32 factor = (s32)((u32)falloff << 2) + 0x1000;
-	// NOTE(aalhendi): Retail 0x800a2d30 fades water-rendered vertex color with DPCS.
-	MTC2(color, 6);
-	if (factor < 0)
-	{
-		return color;
-	}
-
-	MTC2(factor, 8);
-	gte_dpcs();
-	return MFC2(22);
-}
-
-static void DrawLevelOvr1P_ApplyWaterListColorFades(struct DrawLevelOvr1PScratchVertex *projected)
+static void DrawLevelOvr1P_ApplyWaterColorFades(struct DrawLevelOvr1PScratchVertex *projected)
 {
 	for (s32 waterVertexIndex = 0; waterVertexIndex < 9; waterVertexIndex++)
 	{
 		CTR_WriteU32LE(projected[waterVertexIndex].color_hi,
-		               DrawLevelOvr1P_ApplyWaterListColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
-		                                                      projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
-	}
-}
-
-static void DrawLevelOvr1P_ApplyWaterRenderedColorFades(struct DrawLevelOvr1PScratchVertex *projected)
-{
-	for (s32 waterVertexIndex = 0; waterVertexIndex < 9; waterVertexIndex++)
-	{
-		CTR_WriteU32LE(projected[waterVertexIndex].color_hi,
-		               DrawLevelOvr1P_ApplyWaterRenderedColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
-		                                                          projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
+		               DrawLevelOvr1P_ApplyWaterColorFade(DrawLevelOvr1P_GetProjectedColorWord(&projected[waterVertexIndex]),
+		                                                  projected[waterVertexIndex].pos[0], projected[waterVertexIndex].pos[2]));
 	}
 }
 
@@ -595,31 +543,27 @@ static u32 DrawLevelOvr1P_GetWaterTopFrameOtDepth(const struct DrawLevelOvr1PScr
 	return selectedDepth;
 }
 
-static u32 *DrawLevelOvr1P_ResolveWaterListInheritedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
-                                                            u32 *inheritedOtEntry)
+static u32 *DrawLevelOvr1P_ResolveWaterInheritedOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
+                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
+                                                        u32 *inheritedOtEntry)
 {
-	u32 slotWord;
-	s8 drawOrder;
-	u32 selectedDepth;
-	s32 otIndex;
-
 	if (inheritedOtEntry != NULL)
 	{
 		return inheritedOtEntry;
 	}
 
-	// NOTE(aalhendi): Retail 0x800a2690..0x800a26d8 computes GP only on the
-	// top water-list scratch frame and does not clamp the signed OT index.
+	// NOTE(aalhendi): Retail water-list and water-rendered paths compute GP only
+	// on the top scratch frame without clamping the signed OT index; recursive
+	// children inherit the resolved pointer.
 	if (projected != DrawLevelOvr1P_GetScratchVertices())
 	{
 		return NULL;
 	}
 
-	selectedDepth = DrawLevelOvr1P_GetWaterTopFrameOtDepth(projected, indices);
-	slotWord = DrawLevelOvr1P_GetProjectedOtSlotWord(projected, faceIndex);
-	drawOrder = DrawLevelOvr1P_ReadRetailQuadBlockByte(block, 0x18 + (slotWord >> 2));
-	otIndex = (s32)(selectedDepth >> 6) + drawOrder;
+	u32 selectedDepth = DrawLevelOvr1P_GetWaterTopFrameOtDepth(projected, indices);
+	u32 slotWord = DrawLevelOvr1P_GetProjectedOtSlotWord(projected, faceIndex);
+	s8 drawOrder = DrawLevelOvr1P_ReadRetailQuadBlockByte(block, 0x18 + (slotWord >> 2));
+	s32 otIndex = (s32)(selectedDepth >> 6) + drawOrder;
 
 	return &pb->ptrOT[otIndex];
 }

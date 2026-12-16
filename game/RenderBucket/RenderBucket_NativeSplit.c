@@ -49,6 +49,34 @@ static u32 RenderBucket_TextureWordWithSplitUv(u32 texWord, u16 uv)
 	return (texWord & 0xffff0000U) | uv;
 }
 
+static void RenderBucket_WriteSplitGT3(struct RenderBucketDrawContext *ctx, u32 *otEntry, struct TextureLayout *tex, u32 color0Word, u32 color1, u32 color2,
+                                       const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
+                                       const struct RenderBucketSplitVertex *v2)
+{
+	POLY_GT3 *p = ctx->primMem->cursor;
+
+	CtrGpu_WriteColorCode(&p->r0, color0Word);
+	CtrGpu_WriteColorCode(&p->r1, color1);
+	CtrGpu_WriteColorCode(&p->r2, color2);
+	p->x0 = (s16)v0->sxy;
+	p->y0 = (s16)(v0->sxy >> 16);
+	p->u0 = (u8)v0->uv;
+	p->v0 = (u8)(v0->uv >> 8);
+	p->clut = tex->clut;
+	p->x1 = (s16)v1->sxy;
+	p->y1 = (s16)(v1->sxy >> 16);
+	p->u1 = (u8)v1->uv;
+	p->v1 = (u8)(v1->uv >> 8);
+	p->tpage = tex->tpage;
+	p->x2 = (s16)v2->sxy;
+	p->y2 = (s16)(v2->sxy >> 16);
+	// NOTE(aalhendi): Generated retail textures retain both high lanes of
+	// the third word; u3/v3 are real texture bytes, not disposable padding.
+	CtrGpu_WritePackedUVWord(&p->u2, RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET), v2->uv));
+	RenderBucket_LinkPrimRaw(otEntry, p, 0x09000000);
+	ctx->primMem->cursor = (char *)p + 0x28;
+}
+
 static int RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, u32 *otEntry,
                                                           const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
                                                           const struct RenderBucketSplitVertex *v2)
@@ -84,30 +112,10 @@ static int RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(struct RenderBucketDra
 	}
 	else
 	{
-		POLY_GT3 *p = ctx->primMem->cursor;
 		u32 texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
 		u32 codeWord = ((texWord1 & 0x00600000) == 0x00600000) ? 0x34000000 : 0x36000000;
 
-		CtrGpu_WriteColorCode(&p->r0, codeWord | (u32)MFC2(20));
-		CtrGpu_WriteColorCode(&p->r1, (u32)MFC2(21));
-		CtrGpu_WriteColorCode(&p->r2, (u32)MFC2(22));
-		p->x0 = (s16)v0->sxy;
-		p->y0 = (s16)(v0->sxy >> 16);
-		p->u0 = (u8)v0->uv;
-		p->v0 = (u8)(v0->uv >> 8);
-		p->clut = tex->clut;
-		p->x1 = (s16)v1->sxy;
-		p->y1 = (s16)(v1->sxy >> 16);
-		p->u1 = (u8)v1->uv;
-		p->v1 = (u8)(v1->uv >> 8);
-		p->tpage = tex->tpage;
-		p->x2 = (s16)v2->sxy;
-		p->y2 = (s16)(v2->sxy >> 16);
-		// NOTE(aalhendi): Generated retail textures retain both high lanes of
-		// the third word; u3/v3 are real texture bytes, not disposable padding.
-		CtrGpu_WritePackedUVWord(&p->u2, RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET), v2->uv));
-		RenderBucket_LinkPrimRaw(otEntry, p, 0x09000000);
-		ctx->primMem->cursor = (char *)p + 0x28;
+		RenderBucket_WriteSplitGT3(ctx, otEntry, tex, codeWord | (u32)MFC2(20), (u32)MFC2(21), (u32)MFC2(22), v0, v1, v2);
 	}
 
 	return 0;
@@ -146,7 +154,6 @@ static int RenderBucket_DrawSplitPrimitiveDepthFadeAtRange(struct RenderBucketDr
 	u32 color0;
 	u32 color1;
 	u32 color2;
-	POLY_GT3 *p;
 	struct RenderBucketExecuteScratch *scratch = RenderBucket_Scratch();
 	(void)command;
 	RenderBucket_StoreWriterInputs(ctx, tex, activeRange, depthMac0);
@@ -178,25 +185,7 @@ static int RenderBucket_DrawSplitPrimitiveDepthFadeAtRange(struct RenderBucketDr
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006b968:
 	// depth-fade still writes GT3, but generated vertices supply SXY/SZ and UV.
-	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, 0x36000000 | (color0 & 0x00ffffff));
-	CtrGpu_WriteColorCode(&p->r1, color1);
-	CtrGpu_WriteColorCode(&p->r2, color2);
-	p->x0 = (s16)v0->sxy;
-	p->y0 = (s16)(v0->sxy >> 16);
-	p->u0 = (u8)v0->uv;
-	p->v0 = (u8)(v0->uv >> 8);
-	p->clut = tex->clut;
-	p->x1 = (s16)v1->sxy;
-	p->y1 = (s16)(v1->sxy >> 16);
-	p->u1 = (u8)v1->uv;
-	p->v1 = (u8)(v1->uv >> 8);
-	p->tpage = tex->tpage;
-	p->x2 = (s16)v2->sxy;
-	p->y2 = (s16)(v2->sxy >> 16);
-	CtrGpu_WritePackedUVWord(&p->u2, RenderBucket_TextureWordWithSplitUv(RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET), v2->uv));
-	RenderBucket_LinkPrimRaw(otEntry, p, 0x09000000);
-	ctx->primMem->cursor = (char *)p + 0x28;
+	RenderBucket_WriteSplitGT3(ctx, otEntry, tex, 0x36000000 | (color0 & 0x00ffffff), color1, color2, v0, v1, v2);
 	return 0;
 }
 
