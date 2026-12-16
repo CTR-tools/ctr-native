@@ -5,13 +5,15 @@ runs:
   using: composite
   steps:
     - name: Configure ccache
-      shell: pwsh
+      shell: bash
       run: |
-        $env:CCACHE_DIR = "$env:GITHUB_WORKSPACE/.cache/ccache"
-        "CCACHE_DIR=$env:CCACHE_DIR" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        "CCACHE_COMPILERCHECK=content" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        ccache --max-size=500M
-        if ($LASTEXITCODE -ne 0) { throw 'ccache configuration failed.' }
+        {
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.cache/ccache"
+          echo "CCACHE_COMPILERCHECK=content"
+          echo "CCACHE_MAXSIZE=500M"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+        } >> "$GITHUB_ENV"
 
     - name: Restore compiler results
       uses: actions/cache@v4
@@ -22,7 +24,5 @@ runs:
           ccache-${{ runner.os }}-i686-v1-
 
     - name: Reset statistics for this run
-      shell: pwsh
-      run: |
-        ccache --zero-stats
-        if ($LASTEXITCODE -ne 0) { throw 'ccache statistics reset failed.' }
+      shell: bash
+      run: ccache --zero-stats

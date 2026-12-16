@@ -64,9 +64,6 @@ jobs:
 
       - name: Build
         shell: cmd
-        env:
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
         # SDL's PCH prevents ccache reuse with its default correctness checks.
         # Prefer cacheable objects on fresh CI runners; local builds keep PCH.
         run: .\build.bat -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
@@ -87,22 +84,38 @@ jobs:
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/debian:bookworm-slim
     timeout-minutes: 60
+    env:
+      PKG_CONFIG_LIBDIR: /usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig
+      BUILD_PACKAGES: >-
+        ca-certificates git cmake ninja-build pkg-config gcc-multilib ccache
+        libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386
+        libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386
+        libgl1-mesa-dev:i386 libasound2-dev:i386 libudev-dev:i386
+        libdbus-1-dev:i386 libpulse-dev:i386 libwayland-dev:i386
+        libxkbcommon-dev:i386
 
     steps:
-      # build.sh builds with -m32, so SDL needs the i386 development packages
-      # (the X11 extension libraries are required by SDL's configure step).
-      # git comes first so checkout can fetch the tags.
-      - name: Install the 32-bit build dependencies
+      - name: Resolve the 32-bit build dependencies
+        id: packages
+        shell: bash
         run: |
           dpkg --add-architecture i386
           apt-get update -q
-          apt-get install -y --no-install-recommends \
-            ca-certificates git cmake ninja-build pkg-config gcc-multilib \
-            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 \
-            libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 \
-            libgl1-mesa-dev:i386 libasound2-dev:i386 libudev-dev:i386 \
-            libdbus-1-dev:i386 libpulse-dev:i386 libwayland-dev:i386 \
-            libxkbcommon-dev:i386
+          # Resolve against fresh indexes before restoring any package archives.
+          digest=$(apt-get --print-uris -qq --no-install-recommends install $BUILD_PACKAGES | sha256sum)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+
+      # The Debian container clears /var/cache/apt/archives after installation.
+      - name: Restore Debian package downloads
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/ctr-apt/*.deb
+          key: apt-bookworm-${{ runner.arch }}-i386-v1-${{ steps.packages.outputs.digest }}
+
+      - name: Install the 32-bit build dependencies
+        run: |
+          mkdir -p /var/cache/ctr-apt/partial
+          apt-get -o Dir::Cache::archives=/var/cache/ctr-apt install -y --no-install-recommends $BUILD_PACKAGES
 
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -111,12 +124,21 @@ jobs:
           # `git describe --tags`.
           fetch-depth: 0
 
+      - name: Trust the checkout inside the container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Restore the compiler cache
+        uses: ./.github/actions/cache-compiler
+
+      - name: Restore the CMake configuration cache
+        uses: ./.github/actions/cache-cmake
+
       - name: Build
-        env:
-          PKG_CONFIG_LIBDIR: /usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          ./build.sh
+        run: ./build.sh -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+
+      - name: Show compiler cache statistics
+        if: always()
+        run: ccache --show-stats --verbose
 
       - name: Check compatibility with glibc 2.34
         shell: bash
