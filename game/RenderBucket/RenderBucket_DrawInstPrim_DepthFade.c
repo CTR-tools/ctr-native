@@ -13,7 +13,6 @@ register const u32 depthColor2 CTR_PSX_REGISTER("$16");
 #endif
 
 #include <common.h>
-#include <gpu.h>
 
 #include "RenderBucket_ExecuteScratch.h"
 

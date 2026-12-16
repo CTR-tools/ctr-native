@@ -1,7 +1,6 @@
 #include "RenderBucket_WriterRegisters.h"
 
 #include <common.h>
-#include <gpu.h>
 #include "RenderBucket_ExecuteScratch.h"
 
 extern u8 normalLinkCode[] __asm__(".Lrb_normal_link");

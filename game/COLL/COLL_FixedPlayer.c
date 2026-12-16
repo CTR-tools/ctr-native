@@ -1,5 +1,4 @@
 #include <common.h>
-#include <ctr_scratchpad.h>
 
 static inline u32 CollFixed_PlayerSearch_Length(u32 sum)
 {

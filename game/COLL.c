@@ -1,5 +1,4 @@
 #include <common.h>
-#include <ctr_scratchpad.h>
 
 #include "COLL/COLL_LevModelMeta.c"
 

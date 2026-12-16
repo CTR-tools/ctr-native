@@ -1,5 +1,4 @@
 #include <common.h>
-#include <ctr_scratchpad.h>
 
 static inline u8 Coll_BspHitboxClass(const struct BSP *bsp)
 {

@@ -74,8 +74,6 @@ register u32 gteVxy0 CTR_PSX_REGISTER("gte_vxy0");
 #endif
 
 #ifdef CTR_NATIVE
-#include <gpu.h>
-
 struct DrawSkyContext
 {
 	const struct ShortVertex *verts;

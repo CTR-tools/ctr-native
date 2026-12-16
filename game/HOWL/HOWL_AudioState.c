@@ -19,12 +19,6 @@ s16 desiredXA_RaceEndIndex;
 s16 nTropyVoiceCount;
 u8 boolNeedXASeek;
 s32 lastFeedbackFrame;
-// NOTE(aalhendi): HOWL_AudioState shared the retail HOWL TU, so sibling audio defaults use $gp.
-extern s32 engineAudioDefaults[2];
-extern s32 engineDistanceDefaults[2];
-extern s32 enginePanDefaults[2];
-extern s32 levelAudioInvalidSpawn;
-extern u8 musicLoadInProgress;
 
 void Audio_SetState(u32 state)
 {

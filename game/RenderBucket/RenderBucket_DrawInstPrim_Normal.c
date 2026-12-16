@@ -1,7 +1,6 @@
 #include "RenderBucket_WriterRegisters.h"
 
 #include <common.h>
-#include <gpu.h>
 
 #include "RenderBucket_ExecuteScratch.h"
 

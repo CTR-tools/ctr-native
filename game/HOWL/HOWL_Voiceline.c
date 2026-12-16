@@ -277,10 +277,6 @@ struct LinkedList Voiceline2;
 struct VoicelineItem voicelinePool[8];
 s32 timeSet1[0x10];
 s32 timeSet2[0x10];
-// NOTE(aalhendi): HOWL_Voiceline shared the retail HOWL TU, so sibling scalars use $gp.
-extern s16 desiredXA_RaceIntroIndex;
-extern s32 desiredXA_FinalLapIndex;
-extern u8 boolNeedXASeek;
 
 // NOTE(aalhendi): This word view preserves the retail 16-byte backup copy.
 struct VoicelineBackup

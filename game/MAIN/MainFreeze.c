@@ -1,7 +1,6 @@
 #include <common.h>
 extern s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".bss");
 extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".bss");
-extern s32 load_inProgress;
 
 struct RectMenu menuRacingWheelConfig = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
