@@ -440,5 +440,5 @@ until I'm satisfied: the output is never accepted blindly.
 - PootisDaMan and Comicsanswich for the extensive QA and bug reporting
 - Crash Team Racing is a trademark of Sony Computer Entertainment / Naughty Dog
 
-Third-party license notices and details about the separate import tools are in
+Third-party license notices and details about the xdelta3 decoder are in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -3,11 +3,8 @@
     Packages the built Windows binary as the release archive.
 
 .DESCRIPTION
-    Collects the binary, the third-party notices and a README into
-    a directory with local track import tools, zips it, and writes a sha256
-    beside the archive.
-
-    The game uses built-in defaults until config.ini and controls.ini are saved.
+    Packages the game, resources, xdelta3 decoder, notices and README in a
+    ZIP archive and writes its SHA-256 checksum beside it.
 
 .PARAMETER Version
     The release version, with or without the leading v.

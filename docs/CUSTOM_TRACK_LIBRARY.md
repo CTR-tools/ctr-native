@@ -2,7 +2,7 @@
 
 For installation, supported modes and troubleshooting, see the
 [player guide](features/CUSTOM_TRACKS.md). The Custom Content menu, the Xdelta job and
-transaction shared with characters, the patch tools and the live diagnostics are in
+transaction shared with characters, the decoder and the live diagnostics are in
 the [custom content reference](CUSTOM_CONTENT.md).
 
 ## Library and identity

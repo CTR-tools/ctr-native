@@ -4,7 +4,7 @@ This project vendors third-party software and contains modified third-party
 derivatives. Keep this file with source and binary distributions of Crash Team
 Racing Expanded.
 
-## Optional local track import tools
+## Local Xdelta patch import
 
 The game launches **xdelta3 3.2.2** by Joshua MacDonald and contributors
 as a separate program. Windows and Linux packages include the decoder and
