@@ -493,7 +493,7 @@ s32 MEMCARD_WaitForHwEvent(void);
 s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 loadFlags);
 s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int fileSize, u32 saveFlags);
 #if !defined(CTR_NATIVE)
-// NOTE(aalhendi): RefreshCard_Unknown4 stores the final zero stack argument
+// NOTE(aalhendi): RefreshCard_ProcessMemcardIO stores the final zero stack argument
 // before evaluating the others. These PSX call shapes preserve that order.
 s32 RefreshCard_SaveWithPreloadedFlags(int slotIdx, char *name, char *icon, u8 *data, int size) asm("MEMCARD_Save");
 #endif
@@ -512,11 +512,11 @@ u32 RefreshCard_GhostEncodeByte(int currByte);
 void RefreshCard_StartMemcardAction(int action);
 void RefreshCard_StopMemcardAction(void);
 void RefreshCard_SetScreenText(int screenText);
-void RefreshCard_Unknown2(void);
+void RefreshCard_InitMemcardBuffer(void);
 void RefreshCard_GetNumGhostsTotal(void);
 void RefreshCard_GameProgressAndOptions(void);
-void RefreshCard_Unknown3(void);
-void RefreshCard_Unknown4(void);
+void RefreshCard_UpdateScreenState(void);
+void RefreshCard_ProcessMemcardIO(void);
 
 void SelectProfile_MuteCursors(void);
 void SelectProfile_UnMuteCursors(void);

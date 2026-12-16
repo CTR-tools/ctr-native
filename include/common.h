@@ -445,7 +445,7 @@ extern u16 raceConfig_unk80084290[14];
 extern u8 raceConfig_colors_arrows[0xc];
 extern u8 raceConfig_colors_blueRect[0x18];
 extern u8 jogConTriangleColors[0xc];
-extern s16 unkNamcoGamepad_800842DC[0x30 / 2];
+extern s16 namcoGamepadMenuLayout[0x30 / 2];
 extern int gGT_gameMode1_VibPerPlayer[4];
 extern s16 Options_StringIDs_Gamepads[6];
 extern s16 Options_StringIDs_Audio[];

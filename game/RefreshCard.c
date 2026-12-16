@@ -41,16 +41,16 @@ s32 greenColor CTR_PSX_MATCH_SECTION(".data.greenColor") = 0x20c020;
 s32 s_percent_sign CTR_PSX_MATCH_SECTION(".data.s_percent_sign") = 0x25;
 s32 redColor CTR_PSX_MATCH_SECTION(".data.redColor") = 0xA0A000;
 s32 ghostIconColor CTR_PSX_MATCH_SECTION(".data.ghostIconColor") = 0x808080;
-char unk_BeforeTokenMenu[8] CTR_PSX_MATCH_SECTION(".data.unk_BeforeTokenMenu") = {
+char selectProfileInnerRect[8] CTR_PSX_MATCH_SECTION(".data.selectProfileInnerRect") = {
     (char)0xEC, (char)0xFF, 0x14, 0x0, 0x28, 0x2, (char)0xAA, 0x0,
 };
 char str_underscore[4] = "_";
 
 b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".sbss.boolReplayHumanGhost");
-b16 unk_memcardRelated_8008d928;
+b16 boolMemcardFileExists;
 b16 boolMemcardDataOutdated;
-b16 unk8008d95c;
-b16 unk8008d964;
+b16 boolMemcardProfilesReady;
+b16 boolMemcardActionStopped;
 b16 boolAdvProfilesChecked;
 s16 memcardAction;
 b16 boolError;
@@ -87,7 +87,7 @@ s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
 	return (s16)count;
 }
 
-void RefreshCard_Unknown1(void)
+void RefreshCard_ResetStatusFlags(void)
 {
 	s32 *status = &g_memcardState.memcardUnk1;
 	*status = (*status | 6) & ~8;
@@ -416,12 +416,12 @@ void RefreshCard_StartMemcardAction(int action)
 {
 	mcStart = action;
 	boolError = 0;
-	unk8008d964 = 0;
+	boolMemcardActionStopped = 0;
 }
 
 void RefreshCard_StopMemcardAction(void)
 {
-	unk8008d964 = 1;
+	boolMemcardActionStopped = 1;
 	mcStart = 2;
 }
 
@@ -429,11 +429,11 @@ void RefreshCard_SetScreenText(int screenText)
 {
 	// NOTE(aalhendi): The explicit store keeps the retail nop after jal.
 	mcScreenText = (s16)(screenText);
-	RefreshCard_Unknown1();
+	RefreshCard_ResetStatusFlags();
 }
 
 #ifdef CTR_NATIVE
-void RefreshCard_Unknown2(void)
+void RefreshCard_InitMemcardBuffer(void)
 {
 	if (boolAdvProfilesChecked == 0)
 	{
@@ -441,35 +441,35 @@ void RefreshCard_Unknown2(void)
 		boolAdvProfilesChecked = 1;
 	}
 
-	unk8008d95c = 1;
-	unk_memcardRelated_8008d928 = 0;
+	boolMemcardProfilesReady = 1;
+	boolMemcardFileExists = 0;
 }
 #else
 // NOTE(aalhendi): Retail checks the halfword before the stack prologue and
 // saves ra in the branch delay slot. GCC 2.8.1 does not emit that order here;
 // ASPSX supplies the nop after jal, so there is no source nop at that point.
-__asm__(".section .RefreshCard_Unknown2,\"ax\",@progbits\n"
+__asm__(".section .RefreshCard_InitMemcardBuffer,\"ax\",@progbits\n"
         ".align 2\n"
-        ".ent RefreshCard_Unknown2\n"
+        ".ent RefreshCard_InitMemcardBuffer\n"
         ".set noreorder\n"
-        ".globl RefreshCard_Unknown2\n"
-        "RefreshCard_Unknown2:\n"
+        ".globl RefreshCard_InitMemcardBuffer\n"
+        "RefreshCard_InitMemcardBuffer:\n"
         "lh $2,boolAdvProfilesChecked\n"
         "addiu $29,$29,-24\n"
-        "bnez $2,.LRefreshCard_Unknown2_resetFlags\n"
+        "bnez $2,.LRefreshCard_InitMemcardBuffer_resetFlags\n"
         "sw $31,16($29)\n"
         "lw $4,ptrToMemcardBuffer2\n"
         "jal GAMEPROG_InitFullMemcard\n"
         "li $2,1\n"
         "sh $2,boolAdvProfilesChecked\n"
-        ".LRefreshCard_Unknown2_resetFlags:\n"
+        ".LRefreshCard_InitMemcardBuffer_resetFlags:\n"
         "lw $31,16($29)\n"
         "li $2,1\n"
-        "sh $2,unk8008d95c\n"
-        "sh $0,unk_memcardRelated_8008d928\n"
+        "sh $2,boolMemcardProfilesReady\n"
+        "sh $0,boolMemcardFileExists\n"
         "jr $31\n"
         "addiu $29,$29,24\n"
-        ".end RefreshCard_Unknown2\n"
+        ".end RefreshCard_InitMemcardBuffer\n"
         ".set reorder\n"
         ".text\n");
 #endif
@@ -484,8 +484,8 @@ void RefreshCard_GameProgressAndOptions(void)
 {
 	struct MemcardProfile *memcard;
 
-	unk8008d95c = 1;
-	unk_memcardRelated_8008d928 = 1;
+	boolMemcardProfilesReady = 1;
+	boolMemcardFileExists = 1;
 	advProfileIndex = -1;
 
 	GAMEPROG_SyncGameAndCard(&((struct MemcardProfile *)ptrToMemcardBuffer2)->gameSave.progress, &gameSave.progress);
@@ -505,8 +505,8 @@ __asm__(".section .RefreshCard_GameProgressAndOptions,\"ax\",@progbits\n"
         "RefreshCard_GameProgressAndOptions:\n"
         "addiu $sp,$sp,-24\n"
         "li $v0,1\n"
-        "sh $v0,unk8008d95c\n"
-        "sh $v0,unk_memcardRelated_8008d928\n"
+        "sh $v0,boolMemcardProfilesReady\n"
+        "sh $v0,boolMemcardFileExists\n"
         "li $v0,-1\n"
         "sw $s0,16($sp)\n"
         "lui $s0,%hi(gameSave)\n"
@@ -585,7 +585,7 @@ static __inline__ void RefreshCard_SetScreenAndPoll(s32 screenText)
 	boolError = 1;
 }
 
-void RefreshCard_Unknown3(void)
+void RefreshCard_UpdateScreenState(void)
 {
 	b32 keepPolling = false;
 
@@ -691,14 +691,14 @@ void RefreshCard_Unknown3(void)
 
 	if (RefreshCard_GetResult(MC_RESULT_NEWCARD))
 	{
-		RefreshCard_Unknown2();
+		RefreshCard_InitMemcardBuffer();
 		RefreshCard_GetNumGhostsTotal();
 		goto done;
 	}
 
 	if (RefreshCard_GetResult(MC_RESULT_ERROR_NOCARD))
 	{
-		RefreshCard_Unknown2();
+		RefreshCard_InitMemcardBuffer();
 		RefreshCard_GetNumGhostsTotal();
 		RefreshCard_SetScreenAndPoll(MC_SCREEN_WARNING_NOCARD);
 		keepPolling = false;
@@ -714,7 +714,7 @@ void RefreshCard_Unknown3(void)
 
 	if (RefreshCard_GetResult(MC_RESULT_ERROR_TIMEOUT))
 	{
-		RefreshCard_Unknown2();
+		RefreshCard_InitMemcardBuffer();
 		RefreshCard_SetScreenAndPoll(MC_SCREEN_ERROR_TIMEOUT);
 		keepPolling = false;
 		goto done;
@@ -723,7 +723,7 @@ void RefreshCard_Unknown3(void)
 	if (RefreshCard_GetResult(MC_RESULT_ERROR_NODATA))
 	{
 		boolMemcardDataOutdated = 0;
-		RefreshCard_Unknown2();
+		RefreshCard_InitMemcardBuffer();
 		boolError = 1;
 
 		switch (memcardAction)
@@ -745,8 +745,8 @@ void RefreshCard_Unknown3(void)
 
 	if (RefreshCard_GetResult(MC_RESULT_READY_LOAD))
 	{
-		RefreshCard_Unknown2();
-		unk8008d95c = 0;
+		RefreshCard_InitMemcardBuffer();
+		boolMemcardProfilesReady = 0;
 		boolAdvProfilesChecked = 0;
 		RefreshCard_SetScreenText(MC_SCREEN_LOADING);
 		RefreshCard_QueueMainLoad();
@@ -758,7 +758,7 @@ void RefreshCard_Unknown3(void)
 	if (RefreshCard_GetResult(MC_RESULT_ERROR_UNFORMATTED))
 	{
 		RefreshCard_GetNumGhostsTotal();
-		RefreshCard_Unknown2();
+		RefreshCard_InitMemcardBuffer();
 		RefreshCard_SetScreenAndPoll(MC_SCREEN_WARNING_UNFORMATTED);
 		keepPolling = false;
 		goto done;
@@ -776,8 +776,8 @@ void RefreshCard_Unknown3(void)
 	case MC_SCREEN_FORMATTING:
 	{
 		RefreshCard_GetNumGhostsTotal();
-		RefreshCard_Unknown2();
-		unk_memcardRelated_8008d928 = 1;
+		RefreshCard_InitMemcardBuffer();
+		boolMemcardFileExists = 1;
 
 		switch (memcardAction)
 		{
@@ -801,13 +801,13 @@ void RefreshCard_Unknown3(void)
 		if (mcStart == 5)
 		{
 			boolReplayHumanGhost = 1;
-			unk8008d964 = 1;
+			boolMemcardActionStopped = 1;
 			RefreshCard_SetScreenText(MC_SCREEN_NULL);
 		}
 		else if (CTR_ReadU32LE(ptrToMemcardBuffer2) != 0x1600ffee)
 		{
 			boolMemcardDataOutdated = 1;
-			RefreshCard_Unknown2();
+			RefreshCard_InitMemcardBuffer();
 			RefreshCard_SetScreenText(MC_SCREEN_ERROR_NODATA);
 		}
 		else
@@ -865,14 +865,14 @@ void RefreshCard_Unknown3(void)
 					screenText = MC_SCREEN_NULL;
 				}
 			}
-			unk8008d964 = 1;
+			boolMemcardActionStopped = 1;
 			boolError = 1;
 			mcStart = 2;
 		}
 		else
 		{
 			screenText = MC_SCREEN_NULL;
-			unk8008d964 = 1;
+			boolMemcardActionStopped = 1;
 			boolError = 1;
 			mcStart = 2;
 		}
@@ -884,8 +884,8 @@ void RefreshCard_Unknown3(void)
 	case MC_SCREEN_CHECKING:
 	{
 		RefreshCard_GetNumGhostsTotal();
-		RefreshCard_Unknown2();
-		unk8008d95c = 0;
+		RefreshCard_InitMemcardBuffer();
+		boolMemcardProfilesReady = 0;
 		boolAdvProfilesChecked = 0;
 		RefreshCard_SetScreenText(MC_SCREEN_LOADING);
 		RefreshCard_QueueMainLoad();
@@ -908,7 +908,7 @@ done:
 }
 }
 
-void RefreshCard_Unknown4(void)
+void RefreshCard_ProcessMemcardIO(void)
 {
 	int result = -1;
 	register int desiredResult CTR_PSX_REGISTER("$2");
@@ -1084,7 +1084,7 @@ void RefreshCard_Entry(void)
 	// NOTE(aalhendi): Direct storage makes retail load the tracker before opening its stack frame.
 	if ((GAME_TRACKER->gameMode1 & DEBUG_MENU) == 0)
 	{
-		RefreshCard_Unknown4();
-		RefreshCard_Unknown3();
+		RefreshCard_ProcessMemcardIO();
+		RefreshCard_UpdateScreenState();
 	}
 }

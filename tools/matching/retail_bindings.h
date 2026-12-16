@@ -201,9 +201,9 @@ extern void ctr_mainFrameBotsUpdate(struct GameTracker *) asm("BOTS_UpdateGlobal
 extern void ctr_mainFrameParticleUpdate(struct GameTracker *) asm("Particle_UpdateAllParticles");
 
 // --- main-freeze/retail_symbols.h ---
-extern s16 ctr_mainFreezeNamcoIconOffsets[6] asm("unkNamcoGamepad_800842DC+36");
-extern s16 ctr_mainFreezeNamcoRows[6] asm("unkNamcoGamepad_800842DC+12");
-extern s16 ctr_mainFreezeNamcoIconColors[6] asm("unkNamcoGamepad_800842DC+24");
+extern s16 ctr_mainFreezeNamcoIconOffsets[6] asm("namcoGamepadMenuLayout+36");
+extern s16 ctr_mainFreezeNamcoRows[6] asm("namcoGamepadMenuLayout+12");
+extern s16 ctr_mainFreezeNamcoIconColors[6] asm("namcoGamepadMenuLayout+24");
 
 // --- main-game-end/retail_symbols.h ---
 extern u16 ctr_mainGameEndTropyBit asm("bitIndex_timeTrialFlags_saveData");

@@ -53,7 +53,7 @@ struct SelectProfileLoadSaveObj
 CTR_STATIC_ASSERT(sizeof(struct SelectProfileLoadSaveIcon) == 0xc);
 CTR_STATIC_ASSERT(sizeof(struct SelectProfileLoadSaveObj) == 0x8);
 
-extern s32 unk_8008d73C_relatedToRowHighlighted;
+extern s32 selectProfileLastAdvRow;
 extern u16 typeTimer;
 extern s32 ptrLoadSaveObj;
 extern s16 selectProfileMode;

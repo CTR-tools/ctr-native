@@ -83,7 +83,7 @@ s16 lngStringsSaveLoadDelete[6] = {0xD6, 0xD7, 0xD4, 0xD5, 0xD8, 0xD9};
 
 char s_LoadSave[0xC] = "LoadSave";
 char s_loadsave[0x10] = "loadsave";
-s32 unk_8008d73C_relatedToRowHighlighted CTR_PSX_MATCH_SECTION(".bss.unk_8008d73C_relatedToRowHighlighted");
+s32 selectProfileLastAdvRow CTR_PSX_MATCH_SECTION(".bss.selectProfileLastAdvRow");
 s32 ptrLoadSaveObj;
 s16 selectProfileMode;
 s16 selectProfileActionActive;
@@ -574,7 +574,7 @@ void SelectProfile_ToggleMode(u32 mode)
 
 	SelectProfile_Init((s16)advMenu->drawStyle);
 
-	advMenu->rowSelected = unk_8008d73C_relatedToRowHighlighted;
+	advMenu->rowSelected = selectProfileLastAdvRow;
 	selectProfileActionActive = 0;
 }
 
@@ -699,7 +699,7 @@ static __inline__ void SelectProfile_SaveAdvProfile(struct RectMenu *menu)
 {
 	u16 selectedRow = menu->rowSelected;
 	CTR_PSX_KEEP_VALUE(selectedRow);
-	CTR_PSX_STORE_HALF(unk_8008d73C_relatedToRowHighlighted, selectedRow);
+	CTR_PSX_STORE_HALF(selectProfileLastAdvRow, selectedRow);
 	RaceConfig_SaveGameOptions();
 	GAMEPROG_SaveCupProgress();
 	GAMEPROG_SyncGameAndCard(&SelectProfile_MemcardProfile()->gameSave.progress, &gameSave.progress);
@@ -707,7 +707,7 @@ static __inline__ void SelectProfile_SaveAdvProfile(struct RectMenu *menu)
 	memcpy(&SelectProfile_MemcardProfile()->gameSave, &gameSave, sizeof(gameSave));
 	MEMCARD_SetIcon(0);
 	RefreshCard_StartMemcardAction(3);
-	unk_memcardRelated_8008d928 = 1;
+	boolMemcardFileExists = 1;
 	selectProfileActionActive = 1;
 }
 
@@ -792,8 +792,8 @@ static __inline__ s16 SelectProfile_DisableAdvInputFlags(void)
 {
 	u16 flags = 0;
 
-	if (((u16)mcScreenText < MC_SCREEN_FORMATTING) || (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0) &&
-	                                                   (memcardAction == SELECT_PROFILE_ACTION_SAVE)))
+	if (((u16)mcScreenText < MC_SCREEN_FORMATTING) ||
+	    (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (boolMemcardFileExists == 0) && (memcardAction == SELECT_PROFILE_ACTION_SAVE)))
 	{
 		flags = 1;
 	}
@@ -1070,7 +1070,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	{
 		CTR_PSX_LOAD_IMMEDIATE(firstString, -1);
 	}
-	if ((selectProfileActionActive != 0) && (unk8008d964 != 0))
+	if ((selectProfileActionActive != 0) && (boolMemcardActionStopped != 0))
 	{
 		CTR_PSX_LOAD_IMMEDIATE(firstString, -1);
 	}
@@ -1165,7 +1165,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	{
 		// NOTE(aalhendi): Native loads the canonical byte rectangle through a real RECT.
 		RECT rect;
-		memcpy(&rect, unk_BeforeTokenMenu, sizeof(rect));
+		memcpy(&rect, selectProfileInnerRect, sizeof(rect));
 		RECTMENU_DrawInnerRect(&rect, (s16)menu->drawStyle, GAME_TRACKER->backBuffer->otMem.uiOT);
 	}
 #else
@@ -1174,7 +1174,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 		s32 drawStyle = (s16)menu->drawStyle;
 		RECT *rect;
 		CTR_PSX_OBSERVE_VALUE(uiOT);
-		rect = (RECT *)unk_BeforeTokenMenu;
+		rect = (RECT *)selectProfileInnerRect;
 		CTR_PSX_OBSERVE_VALUE(rect);
 		RECTMENU_DrawInnerRect(rect, drawStyle, uiOT);
 	}
@@ -1184,7 +1184,8 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount, u16 savedGhostCount, b16 canChooseEmptySlot, u16 color, b16 doSave)
 {
 	s16 screenOverride = (u16)mcScreenText;
-	int canDrawProfiles = (selectProfileActionActive == 0) && (unk8008d95c != 0) && ((unk_memcardRelated_8008d928 != 0) || (screenOverride == MC_SCREEN_NULL));
+	int canDrawProfiles =
+	    (selectProfileActionActive == 0) && (boolMemcardProfilesReady != 0) && ((boolMemcardFileExists != 0) || (screenOverride == MC_SCREEN_NULL));
 	register int profileEligibility CTR_PSX_REGISTER("$2");
 
 	if ((memcardAction == SELECT_PROFILE_ACTION_LOAD) && (selectProfileMode == SELECT_PROFILE_SCREEN_GHOST) &&
@@ -1215,7 +1216,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 			else
 			{
 				canDrawProfiles = true;
-				if (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0))
+				if (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (boolMemcardFileExists == 0))
 				{
 					screenOverride = MC_SCREEN_ERROR_FULL;
 					canDrawProfiles = false;
@@ -1266,7 +1267,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 	{
 		selectProfileOverwritePrompt = 0;
 
-		if ((selectProfileActionActive != 0) && (unk8008d964 != 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0) &&
+		if ((selectProfileActionActive != 0) && (boolMemcardActionStopped != 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0) &&
 		    (selectProfileTimerSaveComplete != 0))
 		{
 			DecalFont_DrawLine(lngStrings[LNG_SAVE_COMPLETED], 0x108, 0x64, FONT_BIG,
@@ -1533,9 +1534,9 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					RefreshCard_StartMemcardAction(7);
 				}
 			}
-			else if ((((u32)memoryCard_SizeRemaining >= SELECT_PROFILE_ADV_SAVE_BYTES) || (unk_memcardRelated_8008d928 != 0) ||
+			else if ((((u32)memoryCard_SizeRemaining >= SELECT_PROFILE_ADV_SAVE_BYTES) || (boolMemcardFileExists != 0) ||
 			          (memcardAction != SELECT_PROFILE_ACTION_SAVE)) &&
-			         ((unk8008d95c != 0) || (unk_memcardRelated_8008d928 != 0)))
+			         ((boolMemcardProfilesReady != 0) || (boolMemcardFileExists != 0)))
 			{
 				if (boolSaveCupProgress == 0)
 				{
@@ -1545,7 +1546,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 				SelectProfile_CopyGameProgressToCard();
 				MEMCARD_SetIcon(0);
 				RefreshCard_StartMemcardAction(3);
-				unk_memcardRelated_8008d928 = 1;
+				boolMemcardFileExists = 1;
 				selectProfileActionActive = 1;
 			}
 		}
@@ -1592,7 +1593,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 				}
 
 				if ((selectProfileMode != SELECT_PROFILE_SCREEN_GHOST) && (mcScreenText != MC_SCREEN_WARNING_UNFORMATTED) &&
-				    ((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0) &&
+				    ((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (boolMemcardFileExists == 0) &&
 				    (memcardAction == SELECT_PROFILE_ACTION_SAVE))
 				{
 					proceed = false;
@@ -1609,7 +1610,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					goto draw_and_finish;
 				}
 
-				if ((unk8008d95c == 0) && (unk_memcardRelated_8008d928 == 0))
+				if ((boolMemcardProfilesReady == 0) && (boolMemcardFileExists == 0))
 				{
 					goto draw_and_finish;
 				}
@@ -1635,7 +1636,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 						CTR_PSX_KEEP_VALUE(selectedRow);
 						selectProfileActionActive = 1;
 						selectProfileActionDone = 1;
-						CTR_PSX_STORE_HALF(unk_8008d73C_relatedToRowHighlighted, selectedRow);
+						CTR_PSX_STORE_HALF(selectProfileLastAdvRow, selectedRow);
 
 #if defined(CTR_NATIVE)
 						// NOTE(aalhendi): Complete native menu-only operations without a card callback.
@@ -1692,7 +1693,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 						GAMEPROG_NewProfile_InsideAdv(&SelectProfile_MemcardProfile()->advProgress[menu->rowSelected]);
 						MEMCARD_SetIcon(0);
 						RefreshCard_StartMemcardAction(3);
-						unk_memcardRelated_8008d928 = 1;
+						boolMemcardFileExists = 1;
 						selectProfileActionActive = 1;
 					}
 					break;
@@ -1738,11 +1739,11 @@ draw_and_finish:
 	{
 		return;
 	}
-	if ((unk8008d964 == 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0))
+	if ((boolMemcardActionStopped == 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0))
 	{
 		return;
 	}
-	if ((selectProfileActionActive != 0) && (unk8008d964 != 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0) &&
+	if ((selectProfileActionActive != 0) && (boolMemcardActionStopped != 0) && (selectProfileExitToPrevious == 0) && (selectProfileActionDone == 0) &&
 	    (selectProfileTimerSaveComplete != 0))
 	{
 		(selectProfileTimerSaveComplete)--;

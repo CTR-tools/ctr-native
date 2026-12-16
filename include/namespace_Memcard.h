@@ -653,10 +653,10 @@ extern s32 SwCARD_EvSpIOE;
 extern s32 memcardIconSize;
 extern s32 HwCARD_EvSpTIMOUT;
 extern s32 SwCARD_EvSpTIMOUT;
-extern b16 unk_memcardRelated_8008d928;
+extern b16 boolMemcardFileExists;
 extern b16 boolMemcardDataOutdated;
-extern b16 unk8008d95c;
-extern b16 unk8008d964;
+extern b16 boolMemcardProfilesReady;
+extern b16 boolMemcardActionStopped;
 extern b16 boolAdvProfilesChecked;
 extern s16 advProfileIndex;
 extern s16 memcardAction;
@@ -682,7 +682,7 @@ extern s32 greenColor CTR_PSX_MATCH_SECTION(".data");
 extern s32 s_percent_sign CTR_PSX_MATCH_SECTION(".data");
 extern s32 redColor CTR_PSX_MATCH_SECTION(".data");
 extern s32 ghostIconColor CTR_PSX_MATCH_SECTION(".data");
-extern char unk_BeforeTokenMenu[];
+extern char selectProfileInnerRect[];
 extern char str_underscore[];
 
 #endif

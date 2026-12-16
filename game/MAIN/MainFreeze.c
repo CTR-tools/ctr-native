@@ -52,7 +52,7 @@ u8 raceConfig_colors_blueRect[0x18] = {
     0x04, 0x3a, 0x94, 0x00, 0xb1, 0xcf, 0xff, 0x17, 0xff, 0xff, 0xff, 0x22, 0xff, 0xff, 0xff, 0x27, 0xb1, 0xcf, 0xff, 0x37, 0x04, 0x3a, 0x94, 0x64,
 };
 u8 jogConTriangleColors[0xc] = {0x5a, 0x5a, 0x6e, 0x00, 0x82, 0x82, 0x96, 0x00, 0x32, 0x32, 0x46, 0x00};
-s16 unkNamcoGamepad_800842DC[0x30 / 2] = {
+s16 namcoGamepadMenuLayout[0x30 / 2] = {
 
     0x00, 0x00, 0x02, 0x01, -2, -1, 0x03, 0x01, 0x1b, -1, 0x28, 0x01, 0x5a5a, 0x6e, 0x8282, 0x96, 0x3232, 0x46, 0x00, 0x00, -2, -1, 0x02, 0x01,
 };
@@ -375,13 +375,13 @@ void MainFreeze_ConfigDrawArrows(s16 offsetX, s16 offsetY, char *str)
 }
 
 #ifndef MAIN_FREEZE_NAMCO_ICON_OFFSETS
-#define MAIN_FREEZE_NAMCO_ICON_OFFSETS (&unkNamcoGamepad_800842DC[18])
+#define MAIN_FREEZE_NAMCO_ICON_OFFSETS (&namcoGamepadMenuLayout[18])
 #endif
 #ifndef MAIN_FREEZE_NAMCO_ROWS
-#define MAIN_FREEZE_NAMCO_ROWS (&unkNamcoGamepad_800842DC[6])
+#define MAIN_FREEZE_NAMCO_ROWS (&namcoGamepadMenuLayout[6])
 #endif
 #ifndef MAIN_FREEZE_NAMCO_ICON_COLORS
-#define MAIN_FREEZE_NAMCO_ICON_COLORS (&unkNamcoGamepad_800842DC[12])
+#define MAIN_FREEZE_NAMCO_ICON_COLORS (&namcoGamepadMenuLayout[12])
 #endif
 
 #define MAIN_FREEZE_CONFIG_SIN_FROM_TABLE(angleValue, tableBase, result)      \
@@ -805,7 +805,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		}
 
 		{
-			const s16 *geometry = unkNamcoGamepad_800842DC;
+			const s16 *geometry = namcoGamepadMenuLayout;
 			register int cosDouble CTR_PSX_REGISTER("$2");
 			register int cosTriple CTR_PSX_REGISTER("$23");
 			int nextPoint;
