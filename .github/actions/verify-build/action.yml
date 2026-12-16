@@ -20,6 +20,20 @@ runs:
       shell: bash
       run: ctest --test-dir build --output-on-failure --no-tests=error
 
+    - name: Smoke test the Windows package
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        ./scripts/package-windows.ps1 -Version 0.0.0
+        cmake -DPLATFORM=windows -DRUN_BINARY=ON -P cmake/VerifyPackage.cmake
+
+    - name: Smoke test the Linux package
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        ./package-linux.sh 0.0.0
+        cmake -DPLATFORM=linux -DRUN_BINARY=ON -P cmake/VerifyPackage.cmake
+
     - name: Upload the verified build
       if: startsWith(github.ref, 'refs/tags/v')
       uses: actions/upload-artifact@v4

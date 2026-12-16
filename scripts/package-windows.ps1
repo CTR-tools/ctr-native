@@ -65,12 +65,7 @@ try {
     }
 
     # Explicit files only: never package the user's ROM, tracks or tool caches.
-    $toolFiles = @(
-        'xdelta3.exe', 'bigtool.exe', 'CTRFramework.dll', 'NAudio.dll', 'Newtonsoft.Json.dll',
-        'xdelta-LICENSE.txt', 'CTR-tools-LICENSE.txt', 'NAudio-LICENSE.txt',
-        'Newtonsoft.Json-LICENSE.txt', 'Kaitai-LICENSE.txt', 'PlyImporter-LICENSE.txt',
-        'README.txt', 'sources/CTR-tools-r14.zip'
-    )
+    $toolFiles = Get-Content -LiteralPath (Join-Path $RepoRoot 'packaging/windows-tools.txt')
     foreach ($file in $toolFiles) {
         $source = Join-Path (Join-Path $assets 'tools') $file
         $destination = Join-Path (Join-Path $staging 'assets/tools') $file

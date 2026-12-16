@@ -193,6 +193,14 @@ jobs:
           chmod +x build/crash_team_racing_expanded
           ./package-linux.sh "$TAG"
 
+      - name: Verify release archives against the tested builds
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          for platform in windows linux; do
+            cmake "-DPLATFORM=$platform" "-DVERSION=${TAG#v}" -P cmake/VerifyPackage.cmake
+          done
+
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
