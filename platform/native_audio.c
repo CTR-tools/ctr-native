@@ -2352,15 +2352,6 @@ internal void SDLCALL NativeAudio_StreamCallback(void *userdata, SDL_AudioStream
 	}
 }
 
-void NativeAudio_ClearOutputQueue(void)
-{
-	NativeAudio_LockOutput();
-
-	NativeAudio_ClearOutputQueueNoLock();
-
-	NativeAudio_UnlockOutput();
-}
-
 void NativeAudio_SetDeterministicRenderMode(int enabled)
 {
 	NativeAudio_LockOutput();
@@ -2372,42 +2363,6 @@ void NativeAudio_SetDeterministicRenderMode(int enabled)
 	}
 
 	NativeAudio_UnlockOutput();
-}
-
-int NativeAudio_IsDeterministicRenderMode(void)
-{
-	NativeAudio_LockOutput();
-
-	int enabled = s_audio.output.deterministicRenderMode;
-
-	NativeAudio_UnlockOutput();
-
-	return enabled;
-}
-
-int NativeAudio_QueueRenderedFrames(const s16 *frames, int frameCount)
-{
-	int framesQueued;
-
-	if (frameCount <= 0)
-	{
-		return 0;
-	}
-
-	NativeAudio_LockOutput();
-
-	if (s_audio.output.deterministicRenderMode)
-	{
-		framesQueued = NativeAudio_QueueRenderedFramesNoLock(frames, frameCount);
-	}
-	else
-	{
-		framesQueued = 0;
-	}
-
-	NativeAudio_UnlockOutput();
-
-	return framesQueued;
 }
 
 #ifdef CTR_INTERNAL
@@ -2756,22 +2711,6 @@ internal int NativeAudio_RenderFramesNoLock(s16 *out, int frameCount)
 	}
 
 	return frameCount;
-}
-
-int NativeAudio_RenderFrames(s16 *out, int frameCount)
-{
-	if ((out == NULL) || (frameCount <= 0))
-	{
-		return 0;
-	}
-
-	NativeAudio_LockOutput();
-
-	int framesRendered = NativeAudio_RenderFramesNoLock(out, frameCount);
-
-	NativeAudio_UnlockOutput();
-
-	return framesRendered;
 }
 
 void NativeAudio_StepVBlank(void)

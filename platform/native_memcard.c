@@ -4,13 +4,10 @@
 
 #include "platform/native_path.h"
 
-#include <errno.h>
 #if defined(_WIN32)
 #include "platform/native_win32.h"
 #else
 #include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #endif
 #include <stdio.h>
 #include <string.h>
@@ -121,32 +118,6 @@ internal int NativeMemcard_BuildSlotRoot(char *dst, int dst_size, const char *ro
 	return NativeMemcard_JoinPath(dst, dst_size, root, slotDir);
 }
 
-internal int NativeMemcard_PathIsDirectory(const char *path)
-{
-#if defined(_WIN32)
-	DWORD attributes;
-
-	if ((path == NULL) || (path[0] == '\0'))
-		return 0;
-
-	attributes = GetFileAttributesA(path);
-	return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
-#else
-	struct stat st;
-
-	if ((path == NULL) || (path[0] == '\0'))
-	{
-		return 0;
-	}
-	if (stat(path, &st) != 0)
-	{
-		return 0;
-	}
-
-	return S_ISDIR(st.st_mode);
-#endif
-}
-
 internal int NativeMemcard_EnsureSlotRoot(const char *root, int slot)
 {
 	char slotRoot[NATIVE_MEMCARD_MAX_PATH];
@@ -244,7 +215,7 @@ internal enum NativeMemcardResult NativeMemcard_CopyOneSave(const char *src_root
 	{
 		return NATIVE_MEMCARD_IO_ERROR;
 	}
-	if (NativeMemcard_PathIsDirectory(src_path))
+	if (NativePlatform_DirectoryExists(src_path))
 	{
 		return NATIVE_MEMCARD_OK;
 	}
@@ -604,7 +575,7 @@ enum NativeMemcardResult NativeMemcard_RemoveRoot(const char *root_path)
 					closedir(dir_handle);
 					return NATIVE_MEMCARD_IO_ERROR;
 				}
-				if (NativeMemcard_PathIsDirectory(file_path))
+				if (NativePlatform_DirectoryExists(file_path))
 				{
 					if (NativeMemcard_RemoveRoot(file_path) != NATIVE_MEMCARD_OK)
 					{

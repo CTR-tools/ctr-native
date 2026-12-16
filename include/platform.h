@@ -117,6 +117,8 @@ const struct NativeOverlayVar *OVR233_GetMutableVars(uint32_t *outCount);
 int NikoGetEnterKey(void);
 
 s32 NativePlatform_PathExists(const char *path);
+s32 NativePlatform_FileExists(const char *path);
+s32 NativePlatform_DirectoryExists(const char *path);
 s32 NativePlatform_MakeDir(const char *path);
 s32 NativePlatform_CreateDirs(const char *path);
 #endif

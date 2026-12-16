@@ -389,23 +389,6 @@ internal char *NativeReplayScheduler_MakeSiblingPath(const char *path, const cha
 	return siblingPath;
 }
 
-internal s32 NativeReplayScheduler_FileExists(const char *path)
-{
-	if (path == NULL)
-	{
-		return 0;
-	}
-
-	FILE *file = fopen(path, "rb");
-	if (file == NULL)
-	{
-		return 0;
-	}
-
-	fclose(file);
-	return 1;
-}
-
 internal char *NativeReplayScheduler_DupString(const char *text)
 {
 	NativeStr8 textView = NativeStr8_FromCString(text);
@@ -954,7 +937,7 @@ internal s32 NativeReplayScheduler_PrepareBootstrapCheckpoint(const char *replay
 		return 0;
 	}
 
-	if (!NativeReplayScheduler_FileExists(checkpointPath))
+	if (!NativePlatform_FileExists(checkpointPath))
 	{
 		Platform_Log("[CTR State] missing rolling checkpoints for replay: %s\n", checkpointPath);
 		free(checkpointPath);

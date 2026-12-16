@@ -46,46 +46,6 @@ global_variable int s_nativeAssetIndexCount;
 global_variable int s_nativeAssetIndexCapacity;
 global_variable int s_nativeAssetIndexBuilt;
 
-internal int NativeAssets_FileExistsHost(const char *path)
-{
-	if (path == NULL)
-	{
-		return 0;
-	}
-
-	FILE *file = fopen(path, "rb");
-	if (file == NULL)
-	{
-		return 0;
-	}
-
-	fclose(file);
-	return 1;
-}
-
-internal int NativeAssets_DirectoryExistsHost(const char *path)
-{
-#if defined(_WIN32)
-	DWORD attributes;
-
-	if (path == NULL)
-		return 0;
-
-	attributes = GetFileAttributesA(path);
-	return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
-#else
-	DIR *dir = opendir(path);
-
-	if (dir == NULL)
-	{
-		return 0;
-	}
-
-	closedir(dir);
-	return 1;
-#endif
-}
-
 internal int NativeAssets_FindHostChildCaseInsensitive(NativeStr8 parent, NativeStr8 child, char *dst, size_t dstSize)
 {
 	char parentPath[NATIVE_ASSETS_PATH_MAX];
@@ -190,7 +150,7 @@ internal int NativeAssets_FindAssetsDir(NativeStr8 baseDir, char *dst, size_t ds
 		return 0;
 	}
 
-	if (NativeAssets_DirectoryExistsHost(dst))
+	if (NativePlatform_DirectoryExists(dst))
 	{
 		return 1;
 	}
@@ -371,7 +331,7 @@ internal void NativeAssets_IndexScanDir(const char *dirPath, NativeStr8 relative
 				continue;
 			}
 
-			if (NativeAssets_FileExistsHost(childPath))
+			if (NativePlatform_FileExists(childPath))
 				NativeAssets_IndexAdd(NativeStr8_FromCString(relativePath), childPath);
 		} while (FindNextFileA(findHandle, &findData) != 0);
 
@@ -425,7 +385,7 @@ internal void NativeAssets_IndexScanDir(const char *dirPath, NativeStr8 relative
 			continue;
 		}
 
-		if (NativeAssets_FileExistsHost(childPath))
+		if (NativePlatform_FileExists(childPath))
 		{
 			NativeAssets_IndexAdd(NativeStr8_FromCString(relativePath), childPath);
 		}
@@ -459,7 +419,7 @@ internal int NativeAssets_BaseHasRequiredFile(NativeStr8 baseDir)
 
 	if (NativeAssets_FindHostChildCaseInsensitive(NativeStr8_FromCString(assetsDir), NATIVE_STR8_LIT(NATIVE_ASSETS_BIGFILE_PATH), path, sizeof(path)))
 	{
-		return NativeAssets_FileExistsHost(path);
+		return NativePlatform_FileExists(path);
 	}
 
 	if (!NativePath_Join(path, sizeof(path), NativeStr8_FromCString(assetsDir), NATIVE_STR8_LIT(NATIVE_ASSETS_BIGFILE_PATH)))
@@ -467,14 +427,14 @@ internal int NativeAssets_BaseHasRequiredFile(NativeStr8 baseDir)
 		return 0;
 	}
 
-	if (NativeAssets_FileExistsHost(path))
+	if (NativePlatform_FileExists(path))
 	{
 		return 1;
 	}
 
 	if (NativeAssets_FindHostChildCaseInsensitive(NativeStr8_FromCString(assetsDir), NATIVE_STR8_LIT(NATIVE_ASSETS_DISC_PATH), path, sizeof(path)))
 	{
-		return NativeAssets_FileExistsHost(path);
+		return NativePlatform_FileExists(path);
 	}
 
 	if (!NativePath_Join(path, sizeof(path), NativeStr8_FromCString(assetsDir), NATIVE_STR8_LIT(NATIVE_ASSETS_DISC_PATH)))
@@ -482,7 +442,7 @@ internal int NativeAssets_BaseHasRequiredFile(NativeStr8 baseDir)
 		return 0;
 	}
 
-	return NativeAssets_FileExistsHost(path);
+	return NativePlatform_FileExists(path);
 }
 
 internal int NativeAssets_SetBaseDir(NativeStr8 baseDir)
@@ -564,7 +524,7 @@ const char *NativeAssets_GetAssetDir(void)
 	return s_nativeAssetsDir;
 }
 
-int NativeAssets_BuildPathStr8(NativeStr8 relativePath, char *dst, size_t dstSize)
+internal int NativeAssets_BuildPathStr8(NativeStr8 relativePath, char *dst, size_t dstSize)
 {
 	if (!s_nativeAssetsInitialized && !NativeAssets_Init("."))
 	{
@@ -574,12 +534,12 @@ int NativeAssets_BuildPathStr8(NativeStr8 relativePath, char *dst, size_t dstSiz
 	return NativePath_Join(dst, dstSize, NativeStr8_FromCString(s_nativeAssetsDir), relativePath);
 }
 
-int NativeAssets_BuildPath(const char *relativePath, char *dst, size_t dstSize)
+internal int NativeAssets_BuildPath(const char *relativePath, char *dst, size_t dstSize)
 {
 	return NativeAssets_BuildPathStr8(NativeStr8_FromCString(relativePath), dst, dstSize);
 }
 
-int NativeAssets_ResolvePathStr8(NativeStr8 relativePath, char *dst, size_t dstSize)
+internal int NativeAssets_ResolvePathStr8(NativeStr8 relativePath, char *dst, size_t dstSize)
 {
 	char path[NATIVE_ASSETS_PATH_MAX];
 
@@ -588,7 +548,7 @@ int NativeAssets_ResolvePathStr8(NativeStr8 relativePath, char *dst, size_t dstS
 		return 0;
 	}
 
-	if (NativeAssets_FileExistsHost(path))
+	if (NativePlatform_FileExists(path))
 	{
 		return NativePath_NormalizeSlashes(dst, dstSize, NativeStr8_FromCString(path));
 	}

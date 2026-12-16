@@ -808,6 +808,54 @@ s32 NativePlatform_PathExists(const char *path)
 #endif
 }
 
+s32 NativePlatform_FileExists(const char *path)
+{
+#if defined(_WIN32)
+	DWORD attributes;
+
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+	attributes = GetFileAttributesA(path);
+	return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0);
+#else
+	struct stat st;
+
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+	return (stat(path, &st) == 0) && S_ISREG(st.st_mode);
+#endif
+}
+
+s32 NativePlatform_DirectoryExists(const char *path)
+{
+#if defined(_WIN32)
+	DWORD attributes;
+
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+	attributes = GetFileAttributesA(path);
+	return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
+#else
+	struct stat st;
+
+	if ((path == NULL) || (path[0] == '\0'))
+	{
+		return 0;
+	}
+
+	return (stat(path, &st) == 0) && S_ISDIR(st.st_mode);
+#endif
+}
+
 s32 NativePlatform_MakeDir(const char *path)
 {
 	if ((path == NULL) || (path[0] == '\0'))
