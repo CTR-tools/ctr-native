@@ -114,9 +114,7 @@ jobs:
   linux-build-and-test:
     name: Linux build and tests
     runs-on: ubuntu-latest
-    # Pinned by digest so the glibc the binary links against only changes when
-    # this line does. Bookworm ships glibc 2.36; the binary will not start on
-    # a distribution older than what it was built on.
+    # Pin the build environment. Check the binary's minimum glibc separately.
     container: debian:bookworm-slim@sha256:88200866dfff7ea7f5cbcb6ec7c8a701889efe6fe859fe64d6990e4b07ea4171
     timeout-minutes: 60
 
@@ -156,16 +154,18 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-      # The binary is built on the container's glibc, so this only trips if the
-      # build ever starts pulling in a newer one. The version it prints is what
-      # tells users how old a distribution can be.
-      - name: Check the glibc the binary requires
+      - name: Check compatibility with glibc 2.34
+        shell: bash
         run: |
-          required="$(readelf -V build/crash_team_racing_expanded | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n 1)"
-          provided="$(getconf GNU_LIBC_VERSION | awk '{print $2}')"
-          echo "Binary requires glibc $required, container provides $provided."
-          if [ "$(printf '%s\n%s\n' "$required" "$provided" | sort -V | tail -n 1)" != "$provided" ]; then
-            echo "The binary needs a newer glibc than the container provides." >&2
+          baseline=2.34
+          required="$(readelf -V build/crash_team_racing_expanded | awk '/Name: GLIBC_[0-9]/ {print $3}' | sed 's/^GLIBC_//' | sort -V | tail -n 1)"
+          if [[ -z "$required" ]]; then
+            echo "Could not determine the required glibc version." >&2
+            exit 1
+          fi
+          echo "Binary requires glibc $required, supported baseline is $baseline."
+          if ! printf '%s\n%s\n' "$required" "$baseline" | sort -VC; then
+            echo "The binary requires a newer glibc than supported." >&2
             exit 1
           fi
 

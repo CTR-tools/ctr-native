@@ -60,6 +60,7 @@ try {
     & (Join-Path $RepoRoot 'scripts/setup-track-tools.ps1') -Assets $assets -VerifyOnly
     $copies = @(
         @{ From = $Executable; To = $executableName }
+        @{ From = 'LICENSE'; To = 'LICENSE' }
         @{ From = 'THIRD_PARTY_NOTICES.md'; To = 'THIRD_PARTY_NOTICES.md' }
     )
     foreach ($copy in $copies) {
@@ -76,19 +77,9 @@ try {
         Copy-Item -LiteralPath (Join-Path $RepoRoot "resources/presets/$name") -Destination $presetDestination
     }
 
-     # Shipped translations live beside the executable, not under assets.
-    $catalogRoot = Join-Path $RepoRoot 'resources/text'
-    $catalogs = @(Get-ChildItem -LiteralPath $catalogRoot -File -Recurse | Where-Object { $_.Name -in @('expanded.toml', 'retail.toml', 'language.toml') })
-    if (-not ($catalogs | Where-Object { $_.Name -eq 'expanded.toml' -and $_.Directory.Name -eq 'en' -and $_.Directory.Parent.FullName -eq $catalogRoot })) {
-        throw "Missing English text catalog in $catalogRoot."
-    }
-    foreach ($catalog in $catalogs) {
-        if ($catalog.Directory.Parent.FullName -ne $catalogRoot) {
-            continue
-        }
-        $destination = Join-Path (Join-Path $staging 'resources/text') $catalog.Directory.Name
-        New-Item -ItemType Directory -Path $destination -Force | Out-Null
-        Copy-Item -LiteralPath $catalog.FullName -Destination (Join-Path $destination $catalog.Name)
+    & cmake "-DSOURCE=$RepoRoot" "-DDESTINATION=$staging" -P (Join-Path $RepoRoot 'cmake/CopyTextCatalogs.cmake')
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to package text catalogs."
     }
 
     # Explicit files only: never package the user's ROM, tracks or tool caches.
@@ -132,7 +123,7 @@ try {
         $false)
 
     $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath "$archivePath.sha256" -Value "$hash  $packageName.zip" -Encoding ascii
+    Set-Content -LiteralPath "$archivePath.sha256" -Value "$hash  $packageName.zip`n" -Encoding ascii -NoNewline
 
     Write-Host "Wrote $archivePath"
     Write-Host "Wrote $archivePath.sha256"
