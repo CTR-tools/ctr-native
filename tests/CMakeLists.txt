@@ -188,6 +188,10 @@ ctr_add_test_suite(test_adventure_retail_parity
     SOURCES adventure-rules/test_adventure_retail_parity.c
 )
 
+ctr_add_test_suite(test_adventure_door
+    SOURCES adventure-rules/test_adventure_door.c
+)
+
 ctr_add_test_suite(test_adventure_session
     SOURCES adventure-rules/test_adventure_session.c
 )
