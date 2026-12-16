@@ -68,6 +68,7 @@ static void ContentImportProgress_Stage(struct ContentImportProgress *progress, 
 #include "../custom-characters/import/xdelta/character_extract_appended_entries.c"
 #include "../custom-tracks/import/track_review_choices.c"
 #include "../custom-tracks/import/xdelta/track_slots.c"
+#include "xdelta/patch_retail_files.c"
 #include "../custom-tracks/import/xdelta/track_prepare_pair.c"
 #include "../custom-tracks/import/xdelta/track_attempt_named_levels.c"
 #include "../custom-tracks/import/xdelta/track_attempt_loader_tables.c"

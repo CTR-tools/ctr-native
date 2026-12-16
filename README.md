@@ -58,10 +58,18 @@ That's it. SDL3 is compiled from vendored source -- no separate install needed.
 
 ### Linux (Debian/Ubuntu)
 
+The game is a 32-bit build, so SDL needs the i386 development packages even on a 64-bit system:
+
 ```
-sudo apt install gcc-multilib
-sudo apt install libx11-dev libxext-dev libgl1-mesa-dev libasound2-dev libudev-dev libdbus-1-dev
+sudo dpkg --add-architecture i386
+sudo apt update
+sudo apt install cmake ninja-build gcc-multilib pkg-config
+sudo apt install libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 \
+  libgl1-mesa-dev:i386 libasound2-dev:i386 libudev-dev:i386 libdbus-1-dev:i386 libpulse-dev:i386 libwayland-dev:i386 libxkbcommon-dev:i386
 ```
+
+If CMake picks up the 64-bit `.pc` files, point it at the 32-bit ones with
+`export PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig` before `./build.sh`.
 
 ## Building
 
@@ -94,6 +102,14 @@ Output:
 - MSVC: `build-msvc-x86/Release/crash_team_racing_expanded.exe`
 - MinGW: `build/crash_team_racing_expanded.exe`
 - Linux: `build/crash_team_racing_expanded`
+
+### Continuous integration and releases
+
+Every pull request builds and tests on Windows (MinGW i686) and on Linux x86. The Linux job runs `build.sh`
+and CTest in a Debian 12 (bookworm-slim) container and checks compatibility with glibc 2.34.
+Both jobs check the archive contents and checksum, then run the extracted game with `--version`.
+On a `v*` tag, CI verifies both release archives against the tested builds before creating the draft release.
+For example, tag `v1.2.3` produces `crash-team-racing-expanded-v-1-2-3-linux-x86.tar.gz` and its `.sha256` file.
 
 ## Testing
 
@@ -146,7 +162,11 @@ crash_team_racing_expanded/
     ctr-u.bin
 ```
 
-Then run `crash_team_racing_expanded.exe`.
+Then run `crash_team_racing_expanded.exe` (`./crash_team_racing_expanded` on Linux).
+
+The Linux package is a 32-bit executable built on Debian 12, so it needs glibc 2.34 or newer, 32-bit
+OpenGL and X11 or Wayland libraries, and a 32-bit audio library. Both packages include xdelta3 for offline
+[patch import](docs/CUSTOM_CONTENT.md). The Linux decoder runs as a separate x86-64 process.
 
 The disc image must be the common single-track raw PSX BIN layout: MODE2/2352 sectors, with the data track starting at byte 0. A cooked 2048-byte `.iso` does not preserve the XA/STR sector data needed for audio and video playback.
 
@@ -413,12 +433,12 @@ until I'm satisfied: the output is never accepted blindly.
 - [PsyCross](https://github.com/OpenDriver2/PsyCross) — original PS1 compatibility code from which parts of CTR Native's owned platform layer and PsyQ facade headers are derived
 - [SDL3](https://github.com/libsdl-org/SDL) — cross-platform multimedia
 - [ctr-native-ap](https://github.com/dowlle/ctr-native-ap) by dowlle — render-scale, scaling-filter, and texture-filtering options; inspiration for Ultra Hard difficulty; reference for custom-track support and source of the adapted SCA custom-music loader
-- [CTR-tools](https://github.com/CTR-tools/CTR-tools/tree/r14) by DCxDemo and contributors — `bigtool` and the NTSC-U resource filename map used by local xdelta track import (r14, GPL v2)
-- [xdelta3](https://github.com/jmacd/xdelta/tree/v3.2.2) by Jonathan MacDonald and contributors — applying local track patches to temporary ROM copies (3.2.2, Apache 2.0)
+- [CTR-tools](https://github.com/CTR-tools/CTR-tools/tree/r14) by DCxDemo and contributors — reference for NTSC-U resource names used by local patch import (r14, GPL v2)
+- [xdelta3](https://github.com/jmacd/xdelta/tree/v3.2.2) by Joshua MacDonald and contributors — applying local track patches to temporary ROM copies (3.2.2, Apache 2.0)
 - [Crash Team Racing: Turbocharged](https://github.com/CameronRedmore/Crash-Team-Racing-Turbocharged) by CameronRedmore — the `pgxp` sub-pixel vertex precision option, ported from their implementation and adapted to this fork's renderer and primitive-memory layout
 - [OxideFix](https://github.com/CTR-tools/CTR-ModSDK/tree/main/mods/Modules/OxideFix) from CTR-ModSDK — Nitros Oxide character-select implementation and menu model
 - PootisDaMan and Comicsanswich for the extensive QA and bug reporting
 - Crash Team Racing is a trademark of Sony Computer Entertainment / Naughty Dog
 
-Third-party license notices and details about the separate import tools are in
+Third-party license notices and details about the xdelta3 decoder are in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

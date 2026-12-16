@@ -1,8 +1,8 @@
 #ifndef CTR_NATIVE_TRACK_ATTEMPT_NAMED_LEVELS_C
 #define CTR_NATIVE_TRACK_ATTEMPT_NAMED_LEVELS_C
-/* Attempt: tracks that bigtool names, compared with retail. Included by native_content_import.c. */
+/* Attempt: retail track slots, compared with retail. Included by native_content_import.c. */
 
-/* Generic strategy: compare bigtool's named 1P circuit and arena LOD pairs against
+/* Generic strategy: compare the extracted 1P circuit and arena LOD pairs against
  * retail. This also handles single-track patches without knowing their custom loader. */
 static enum ExpandedLngString TrackAttempt_NamedLevels(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
     const struct PatchMusic *music, struct TrackOrigins *origins)
@@ -34,7 +34,7 @@ static enum ExpandedLngString TrackAttempt_NamedLevels(const char *patchName, SD
 		int changedVrm = PatchExtract_Different(a, b);
 		if (changedLev < 0 || changedVrm < 0)
 		{
-			/* A recognized custom loader may not have a bigtool-compatible layout;
+			/* A recognized custom loader may not have the retail layout;
 			 * its explicitly referenced pairs are checked separately below. */
 			if (loaderTables) { continue; }
 			return LNG_EXPANDED_PATCH_MISSING_CIRCUITS;

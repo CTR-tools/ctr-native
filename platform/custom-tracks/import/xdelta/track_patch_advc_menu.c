@@ -194,7 +194,7 @@ static int PatchAdvc_HandlerLevel(const struct PatchMusicBytes *advc, uint32_t a
 static int PatchAdvc_Level(const struct PatchMusicBytes *advc, int selection)
 {
 	uint32_t table;
-	unsigned reg;
+	unsigned reg = 0;
 	if (selection < 0 || selection >= ADVC_SELECTIONS || !PatchAdvc_FindJumpTable(advc, &table, &reg)) { return -1; }
 	uint32_t handler = NativeBytes_ReadLE32(advc->data + table - s_patchAdvcBase + (size_t)selection * 4);
 	return PatchAdvc_HandlerLevel(advc, handler, reg);

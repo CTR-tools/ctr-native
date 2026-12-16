@@ -1,10 +1,11 @@
-# Build and test gate for Windows, and the publishing half of a release.
+# Build and test gate for Windows and Linux, and the publishing half of a
+# release.
 #
-# Covers the unconditional work: compile the game with build.bat, confirm the
-# binary reports the version CMake resolved for it, and run every suite
-# registered with CTest.
+# Covers the unconditional work: compile the game (build.bat on Windows,
+# build.sh on Linux), confirm the binary reports the version CMake resolved for
+# it, and run every suite registered with CTest.
 #
-# On a tag, one job more: the archive is packaged and attached to a draft
+# On a tag, one job more: the archives are packaged and attached to a draft
 # release.
 
 name: CI
@@ -63,9 +64,6 @@ jobs:
 
       - name: Build
         shell: cmd
-        env:
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
         # SDL's PCH prevents ccache reuse with its default correctness checks.
         # Prefer cacheable objects on fresh CI runners; local builds keep PCH.
         run: .\build.bat -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
@@ -75,44 +73,97 @@ jobs:
         shell: pwsh
         run: ccache --show-stats --verbose
 
-      - name: Verify the binary reports the resolved version
-        # Worth running on a tag build above all: there `git describe` sits on
-        # the tag itself, so the expected version carries no +N.g<hash> distance
-        # metadata and the binary has to report the bare release number. That is
-        # the check standing between a bad resolve and a shipped release.
-        shell: pwsh
-        run: ./scripts/verify_version.ps1
+      - name: Verify Windows build
+        uses: ./.github/actions/verify-build
+        with:
+          artifact: windows-i686-build
+          binary: build/crash_team_racing_expanded.exe
 
-      - name: Test
-        shell: pwsh
+  linux-build-and-test:
+    name: Linux build and tests
+    runs-on: ubuntu-latest
+    container: mirror.gcr.io/library/debian:bookworm-slim
+    timeout-minutes: 60
+    env:
+      PKG_CONFIG_LIBDIR: /usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig
+      BUILD_PACKAGES: >-
+        ca-certificates git cmake ninja-build pkg-config gcc-multilib ccache
+        libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386
+        libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386
+        libgl1-mesa-dev:i386 libasound2-dev:i386 libudev-dev:i386
+        libdbus-1-dev:i386 libpulse-dev:i386 libwayland-dev:i386
+        libxkbcommon-dev:i386
+
+    steps:
+      - name: Resolve the 32-bit build dependencies
+        id: packages
+        shell: bash
         run: |
-          # ctest reports on stdout and signals failure through its exit code,
-          # so the exit code is what this step turns on.
-          $ErrorActionPreference = 'Continue'
-          ctest --test-dir build --output-on-failure
-          if ($LASTEXITCODE -ne 0) {
-            throw "ctest reported failures."
-          }
+          dpkg --add-architecture i386
+          apt-get update -q
+          # Resolve against fresh indexes before restoring any package archives.
+          digest=$(apt-get --print-uris -qq --no-install-recommends install $BUILD_PACKAGES | sha256sum)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
 
-      # Tag builds only
-      - name: Upload the verified build
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
+      # The Debian container clears /var/cache/apt/archives after installation.
+      - name: Restore Debian package downloads
+        uses: actions/cache@v4
         with:
-          name: windows-i686-build
-          path: build/crash_team_racing_expanded.exe
+          path: /var/cache/ctr-apt/*.deb
+          key: apt-bookworm-${{ runner.arch }}-i386-v1-${{ steps.packages.outputs.digest }}
 
-      - name: Upload the verified track import tools
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
+      - name: Install the 32-bit build dependencies
+        run: |
+          mkdir -p /var/cache/ctr-apt/partial
+          apt-get -o Dir::Cache::archives=/var/cache/ctr-apt install -y --no-install-recommends $BUILD_PACKAGES
+
+      - name: Check out the repository
+        uses: actions/checkout@v4
         with:
-          name: windows-track-tools
-          path: assets/tools/
-          if-no-files-found: error
+          # Same reason as the Windows job: the version comes from
+          # `git describe --tags`.
+          fetch-depth: 0
+
+      - name: Trust the checkout inside the container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Restore the compiler cache
+        uses: ./.github/actions/cache-compiler
+
+      - name: Restore the CMake configuration cache
+        uses: ./.github/actions/cache-cmake
+
+      - name: Build
+        run: ./build.sh -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+
+      - name: Show compiler cache statistics
+        if: always()
+        run: ccache --show-stats --verbose
+
+      - name: Check compatibility with glibc 2.34
+        shell: bash
+        run: |
+          baseline=2.34
+          required="$(readelf -V build/crash_team_racing_expanded | awk '/Name: GLIBC_[0-9]/ {print $3}' | sed 's/^GLIBC_//' | sort -V | tail -n 1)"
+          if [[ -z "$required" ]]; then
+            echo "Could not determine the required glibc version." >&2
+            exit 1
+          fi
+          echo "Binary requires glibc $required, supported baseline is $baseline."
+          if ! printf '%s\n%s\n' "$required" "$baseline" | sort -VC; then
+            echo "The binary requires a newer glibc than supported." >&2
+            exit 1
+          fi
+
+      - name: Verify Linux build
+        uses: ./.github/actions/verify-build
+        with:
+          artifact: linux-i686-build
+          binary: build/crash_team_racing_expanded
 
   release:
     name: Package and publish the draft release
-    needs: windows-build-and-test
+    needs: [windows-build-and-test, linux-build-and-test]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -131,21 +182,38 @@ jobs:
           INPUT_TAG: ${{ github.ref_name }}
         run: ./scripts/release/resolve-tag.sh
 
-      - name: Download the verified build
+      - name: Download both verified executables
         uses: actions/download-artifact@v4
         with:
-          name: windows-i686-build
+          pattern: '*-i686-build'
+          merge-multiple: true
           path: build
 
-      - name: Download the verified track import tools
-        uses: actions/download-artifact@v4
-        with:
-          name: windows-track-tools
-          path: assets/tools
+      - name: Download and verify both xdelta3 decoders
+        run: |
+          for platform in windows linux; do
+            cmake "-DPLATFORM=$platform" "-DCACHE_DIR=$RUNNER_TEMP/xdelta" -P cmake/Xdelta.cmake
+          done
 
-      - name: Package the release
+      - name: Package the Windows release
         shell: pwsh
         run: ./scripts/package-windows.ps1 -Version '${{ steps.resolve.outputs.tag }}'
+
+      - name: Package the Linux release
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          # Artifacts do not keep the executable bit.
+          chmod +x build/crash_team_racing_expanded
+          ./package-linux.sh "$TAG"
+
+      - name: Verify release archives against the tested builds
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          for platform in windows linux; do
+            cmake "-DPLATFORM=$platform" "-DVERSION=${TAG#v}" -P cmake/VerifyPackage.cmake
+          done
 
       - name: Create the draft release
         env:

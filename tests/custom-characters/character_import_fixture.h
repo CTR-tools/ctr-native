@@ -1,7 +1,7 @@
 #ifndef CTR_TEST_CHARACTER_IMPORT_FIXTURE_H
 #define CTR_TEST_CHARACTER_IMPORT_FIXTURE_H
 
-// CTR-tools racer extraction fixtures shared by the character import and
+// Retail racer extraction fixtures shared by the character import and
 // content patch suites. Include after native_character_import.c.
 #include "character_model_fixture.h"
 

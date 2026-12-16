@@ -15,8 +15,7 @@ VERSION="${VERSION#v}"
 
 BUILD_DIR="${BUILD_DIR:-build}"
 DIST_DIR="${DIST_DIR:-dist}"
-PACKAGE_NAME="crash_team_racing_expanded-${VERSION}-linux-x86"
-PACKAGE_DIR="${DIST_DIR}/${PACKAGE_NAME}"
+PACKAGE_NAME="crash-team-racing-expanded-v-${VERSION//./-}-linux-x86"
 BINARY_PATH="${BUILD_DIR}/crash_team_racing_expanded"
 
 if [[ ! -x "${BINARY_PATH}" ]]; then
@@ -25,14 +24,13 @@ if [[ ! -x "${BINARY_PATH}" ]]; then
     exit 1
 fi
 
-rm -rf "${PACKAGE_DIR}"
-mkdir -p "${PACKAGE_DIR}"
+STAGING="$(mktemp -d)"
+trap 'rm -rf -- "$STAGING"' EXIT
+PACKAGE_DIR="${STAGING}/${PACKAGE_NAME}"
+mkdir -p "${DIST_DIR}"
 
+cmake -DPLATFORM=linux "-DDESTINATION=$PACKAGE_DIR" -P cmake/PackageResources.cmake
 cp "${BINARY_PATH}" "${PACKAGE_DIR}/"
-cp LICENSE "${PACKAGE_DIR}/"
-cp THIRD_PARTY_NOTICES.md "${PACKAGE_DIR}/"
-mkdir -p "${PACKAGE_DIR}/resources/presets"
-cp resources/presets/vanilla.ini resources/presets/expanded.ini "${PACKAGE_DIR}/resources/presets/"
 
 cat >"${PACKAGE_DIR}/README.txt" <<EOF
 Crash Team Racing Expanded Linux x86 ${VERSION} build
@@ -72,9 +70,12 @@ assets/
 XA files must preserve CD-XA sector data. Use 2336-byte Mode2/Form2 sector data
 or 2352-byte raw sectors. 2048-byte cooked XA extractions are not suitable.
 
+Local Xdelta patch import works offline with the included x86-64 xdelta3.
+See assets/tools/README.txt for details.
+
 Linux requirements:
 - x86_64 Linux capable of running 32-bit/i386 binaries
-- 32-bit glibc runtime
+- 32-bit glibc 2.34 or newer
 - 32-bit OpenGL/Mesa or vendor OpenGL driver
 - OpenGL 3.3 capable GPU/driver
 - 32-bit X11 or Wayland runtime libraries
@@ -89,9 +90,9 @@ EOF
 
 chmod +x "${PACKAGE_DIR}/crash_team_racing_expanded"
 
+tar -czf "${DIST_DIR}/${PACKAGE_NAME}.tar.gz" -C "$STAGING" "$PACKAGE_NAME"
 (
     cd "${DIST_DIR}"
-    tar -czf "${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
     sha256sum "${PACKAGE_NAME}.tar.gz" >"${PACKAGE_NAME}.tar.gz.sha256"
 )
 

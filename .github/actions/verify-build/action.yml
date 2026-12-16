@@ -1,0 +1,43 @@
+name: Verify build
+description: Check the native binary and run every test before uploading tag builds.
+inputs:
+  binary:
+    description: Path to the executable built by this job
+    required: true
+  artifact:
+    description: Name of the release build artifact
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify binary version
+      shell: bash
+      env:
+        BINARY: ${{ inputs.binary }}
+      run: cmake "-DBINARY=$BINARY" -P cmake/VerifyVersion.cmake
+
+    - name: Test
+      shell: bash
+      run: ctest --test-dir build --output-on-failure --no-tests=error
+
+    - name: Smoke test the Windows package
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        ./scripts/package-windows.ps1 -Version 0.0.0
+        cmake -DPLATFORM=windows -DRUN_BINARY=ON -P cmake/VerifyPackage.cmake
+
+    - name: Smoke test the Linux package
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        ./package-linux.sh 0.0.0
+        cmake -DPLATFORM=linux -DRUN_BINARY=ON -P cmake/VerifyPackage.cmake
+
+    - name: Upload the verified build
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ inputs.binary }}
+        if-no-files-found: error

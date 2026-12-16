@@ -72,6 +72,12 @@ void AnimateQuadVertex(int timer, struct SCVert *scVert, u32 *visBits)
 
 void AnimateQuad(int timer, int numSCVert, struct SCVert *scVert, int *visSCVertList)
 {
+	// A level can select SCVert animation without supplying vertices or a visibility mask.
+	if (numSCVert == 0)
+	{
+		return;
+	}
+
 	u32 *visList = (u32 *)visSCVertList;
 	u32 visBits = *visList++;
 	int bitCount = 32;

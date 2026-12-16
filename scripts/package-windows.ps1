@@ -3,11 +3,8 @@
     Packages the built Windows binary as the release archive.
 
 .DESCRIPTION
-    Collects the binary, the third-party notices and a README into
-    a directory with local track import tools, zips it, and writes a sha256
-    beside the archive.
-
-    The game uses built-in defaults until config.ini and controls.ini are saved.
+    Packages the game, resources, xdelta3 decoder, notices and README in a
+    ZIP archive and writes its SHA-256 checksum beside it.
 
 .PARAMETER Version
     The release version, with or without the leading v.
@@ -56,53 +53,10 @@ $staging = Join-Path ([System.IO.Path]::GetTempPath()) ('ctr-package-' + [guid]:
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
 try {
-    $assets = Join-Path $RepoRoot 'assets'
-    & (Join-Path $RepoRoot 'scripts/setup-track-tools.ps1') -Assets $assets -VerifyOnly
-    $copies = @(
-        @{ From = $Executable; To = $executableName }
-        @{ From = 'THIRD_PARTY_NOTICES.md'; To = 'THIRD_PARTY_NOTICES.md' }
-    )
-    foreach ($copy in $copies) {
-        $source = Join-Path $RepoRoot $copy.From
-        if (-not (Test-Path -LiteralPath $source)) {
-            throw "Missing $source."
-        }
-        Copy-Item -LiteralPath $source -Destination (Join-Path $staging $copy.To) -Force
-    }
-
-    $presetDestination = Join-Path $staging 'resources/presets'
-    New-Item -ItemType Directory -Path $presetDestination -Force | Out-Null
-    foreach ($name in @('vanilla.ini', 'expanded.ini')) {
-        Copy-Item -LiteralPath (Join-Path $RepoRoot "resources/presets/$name") -Destination $presetDestination
-    }
-
-     # Shipped translations live beside the executable, not under assets.
-    $catalogRoot = Join-Path $RepoRoot 'resources/text'
-    $catalogs = @(Get-ChildItem -LiteralPath $catalogRoot -File -Recurse | Where-Object { $_.Name -in @('expanded.toml', 'retail.toml', 'language.toml') })
-    if (-not ($catalogs | Where-Object { $_.Name -eq 'expanded.toml' -and $_.Directory.Name -eq 'en' -and $_.Directory.Parent.FullName -eq $catalogRoot })) {
-        throw "Missing English text catalog in $catalogRoot."
-    }
-    foreach ($catalog in $catalogs) {
-        if ($catalog.Directory.Parent.FullName -ne $catalogRoot) {
-            continue
-        }
-        $destination = Join-Path (Join-Path $staging 'resources/text') $catalog.Directory.Name
-        New-Item -ItemType Directory -Path $destination -Force | Out-Null
-        Copy-Item -LiteralPath $catalog.FullName -Destination (Join-Path $destination $catalog.Name)
-    }
-
-    # Explicit files only: never package the user's ROM, tracks or tool caches.
-    $toolFiles = @(
-        'xdelta3.exe', 'bigtool.exe', 'CTRFramework.dll', 'NAudio.dll', 'Newtonsoft.Json.dll',
-        'xdelta-LICENSE.txt', 'CTR-tools-LICENSE.txt', 'NAudio-LICENSE.txt',
-        'Newtonsoft.Json-LICENSE.txt', 'Kaitai-LICENSE.txt', 'PlyImporter-LICENSE.txt',
-        'README.txt', 'sources/CTR-tools-r14.zip'
-    )
-    foreach ($file in $toolFiles) {
-        $source = Join-Path (Join-Path $assets 'tools') $file
-        $destination = Join-Path (Join-Path $staging 'assets/tools') $file
-        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
-        Copy-Item -LiteralPath $source -Destination $destination
+    Copy-Item -LiteralPath (Join-Path $RepoRoot $Executable) -Destination (Join-Path $staging $executableName)
+    & cmake -DPLATFORM=windows "-DDESTINATION=$staging" -P (Join-Path $RepoRoot 'cmake/PackageResources.cmake')
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to package shared resources."
     }
 
     # The version is the one thing in the README that is not known until release
@@ -132,7 +86,7 @@ try {
         $false)
 
     $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath "$archivePath.sha256" -Value "$hash  $packageName.zip" -Encoding ascii
+    Set-Content -LiteralPath "$archivePath.sha256" -Value "$hash  $packageName.zip`n" -Encoding ascii -NoNewline
 
     Write-Host "Wrote $archivePath"
     Write-Host "Wrote $archivePath.sha256"
