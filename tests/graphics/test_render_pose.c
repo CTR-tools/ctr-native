@@ -42,6 +42,23 @@ static void TestHistory(void)
 	inst->model = models;
 	game.JitPools.instance = (struct JitPool){.maxItems = 2, .itemSize = sizeof(pool[0]), .ptrPoolData = pool};
 	game.numPlyrCurrGame = 2;
+	struct Instance *effect = &pool[0].inst;
+	effect->idpp[0].instFlags = DRAW_SUCCESSFUL | DRAW_BILLBOARD;
+	effect->idpp[1].instFlags = DRAW_SUCCESSFUL;
+	inst->idpp[0].instFlags = DRAW_SUCCESSFUL;
+	inst->idpp[0].otRangeNormal = 123;
+	inst->idpp[0].depthOffset[0] = 4;
+	inst->idpp[0].depthOffset[1] = 12;
+	inst->idpp[1].otRangeNormal = 456;
+	RenderHistory_CopyRange(effect, inst, game.numPlyrCurrGame);
+	CTR_TEST_CHECK(effect->idpp[0].instFlags == (DRAW_SUCCESSFUL | DRAW_BILLBOARD) &&
+	               effect->idpp[0].otRangeNormal == 123 && effect->idpp[0].depthOffset[0] == 4 &&
+	               effect->idpp[0].depthOffset[1] == 12, "an explosion inherits its shockwave depth without losing its draw mode");
+	CTR_TEST_CHECK(!(effect->idpp[1].instFlags & DRAW_SUCCESSFUL) && effect->idpp[1].otRangeNormal == 456,
+	               "a culled shockwave suppresses only its own view");
+	inst->idpp[1].instFlags = DRAW_SUCCESSFUL;
+	RenderHistory_CopyRange(effect, inst, game.numPlyrCurrGame);
+	CTR_TEST_CHECK(!(effect->idpp[1].instFlags & DRAW_SUCCESSFUL), "a visible owner cannot revive a culled explosion");
 	game.pushBuffer[1].pos.x = 40;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!RenderHistory_Find((struct Instance *)pool[0].view), "reject interior addresses");
@@ -294,6 +311,10 @@ static void TestPoseSampling(void)
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE).matrix.t[0], -100, "pause freezes the pose");
 	game.gameMode1 = 0;
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, NULL, &to, 0).matrix.t[0], 200, "new instance has no earlier pose");
+	to.uiProjection = true;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 200, "a podium prize snaps to the UI projection");
+	from.uiProjection = true;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 50, "the prize then moves smoothly toward the counter");
 	to.flags |= SCREENSPACE_INSTANCE;
 	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 200, "world and screen coordinates never mix");
 }

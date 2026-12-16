@@ -1868,6 +1868,8 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	struct RenderPose pose = queueState->sample ? *queueState->sample : RenderPose_Capture(inst);
 	if (renderCapture.recording)
 	{
+		// Podium rewards switch projection without changing their 3D model flags.
+		pose.uiProjection = pb == &renderCapture.game->pushBuffer_UI;
 		RenderHistory_Record(inst, &pose);
 		candidate = RenderCapture_Add(inst, idpp, playerIndex, lodMask);
 	}

@@ -172,6 +172,21 @@ static void RenderHistory_Record(const struct Instance *inst, const struct Rende
 	slot->tick = renderHistory.tick;
 }
 
+// Shared effects inherit depth and visibility from the same view. The
+// owner's OT addresses must always come from the destination frame.
+static inline void RenderHistory_CopyRange(struct Instance *child, const struct Instance *owner, int views)
+{
+	for (int i = 0; i < views; i++)
+	{
+		struct InstDrawPerPlayer *dst = &child->idpp[i];
+		const struct InstDrawPerPlayer *src = &owner->idpp[i];
+		dst->instFlags &= src->instFlags | ~DRAW_SUCCESSFUL;
+		dst->otRangeNormal = src->otRangeNormal;
+		dst->depthOffset[0] = src->depthOffset[0];
+		dst->depthOffset[1] = src->depthOffset[1];
+	}
+}
+
 // Only a model admitted by the original queue can have been explicitly
 // suppressed later (invisibility, flicker or a mine's per-player substitute).
 static inline bool RenderHistory_Suppressed(bool queued, const struct InstDrawPerPlayer *confirmed)

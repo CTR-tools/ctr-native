@@ -14,33 +14,8 @@ void RB_Burst_ProcessBucket(struct Thread *thread)
 	for (; thread != NULL; thread = thread->siblingThread)
 	{
 		struct Burst *burst = thread->object;
-
-		{
-			s32 i;
-			for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
-			{
-				if (burst->explosion == NULL)
-				{
-					continue;
-				}
-
-				if (burst->shockwave != NULL)
-				{
-					burst->shockwave->idpp[i].instFlags &= burst->explosion->idpp[i].instFlags | ~DRAW_SUCCESSFUL;
-					burst->shockwave->idpp[i].otRangeNormal = burst->explosion->idpp[i].otRangeNormal;
-					burst->shockwave->idpp[i].depthOffset[0] = burst->explosion->idpp[i].depthOffset[0];
-					burst->shockwave->idpp[i].depthOffset[1] = burst->explosion->idpp[i].depthOffset[1];
-				}
-
-				if (burst->rotatedExplosion != NULL)
-				{
-					burst->rotatedExplosion->idpp[i].instFlags &= burst->explosion->idpp[i].instFlags | ~DRAW_SUCCESSFUL;
-					burst->rotatedExplosion->idpp[i].otRangeNormal = burst->explosion->idpp[i].otRangeNormal;
-					burst->rotatedExplosion->idpp[i].depthOffset[0] = burst->explosion->idpp[i].depthOffset[0];
-					burst->rotatedExplosion->idpp[i].depthOffset[1] = burst->explosion->idpp[i].depthOffset[1];
-				}
-			}
-		}
+		RenderBucket_ShareRange(burst->shockwave, burst->explosion);
+		RenderBucket_ShareRange(burst->rotatedExplosion, burst->explosion);
 	}
 }
 

@@ -15,6 +15,7 @@ struct RenderPose
 	s16 vertSplit;
 	u8 animIndex;
 	bool loopToStart;
+	bool uiProjection;
 	u32 flags;
 };
 
@@ -48,11 +49,11 @@ static inline int RenderPose_Lerp(int from, int to, int phase)
 static inline struct RenderPose RenderPose_Sample(const struct GameTracker *game, const struct RenderPose *from,
                                                   const struct RenderPose *to, int phase)
 {
-	if (!from || ((from->flags ^ to->flags) & SCREENSPACE_INSTANCE))
+	if (!from || from->uiProjection != to->uiProjection || ((from->flags ^ to->flags) & SCREENSPACE_INSTANCE))
 	{
 		return *to;
 	}
-	const bool screen = (to->flags & SCREENSPACE_INSTANCE) != 0;
+	const bool screen = to->uiProjection || (to->flags & SCREENSPACE_INSTANCE) != 0;
 	if (screen && ((from->flags ^ to->flags) & (HIDE_MODEL | PUSHBUFFER_EXISTS)))
 	{
 		return *to;

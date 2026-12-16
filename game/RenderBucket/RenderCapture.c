@@ -10,6 +10,7 @@ struct RenderCandidate
 {
 	struct Instance *source;
 	struct Driver *driver;
+	struct RenderCandidate *rangeOwner, *nextShared;
 	struct InstDrawPerPlayer view;
 	size_t modelIndex;
 	int player;
@@ -19,7 +20,7 @@ struct RenderCandidate
 
 static struct
 {
-	struct RenderCandidate *items;
+	struct RenderCandidate *items, *shared;
 	struct SceneLayers layers;
 	struct NativeScreenLayers screen;
 	// Final lap, race lights and up to one restart sequence per player.
@@ -48,6 +49,7 @@ static void RenderCapture_Begin(const struct GameTracker *game)
 	renderCapture.recording = false;
 	renderCapture.screen = (struct NativeScreenLayers){.panels = renderCapture.panels};
 	renderCapture.count = 0;
+	renderCapture.shared = NULL;
 	renderCapture.layers = (struct SceneLayers){.models = renderCapture.layers.models};
 	renderCapture.game = game;
 }
@@ -72,17 +74,18 @@ static void RenderCapture_Queue(void)
 	renderCapture.recording = renderCapture.valid = renderCapture.capacity != 0;
 }
 
-// Some effects inherit another object's OT range after queuing. Their
-// resolved packets are authoritative, as are the custom push-buffer passes.
 static bool RenderCapture_RebuildModel(const struct Instance *inst, const struct InstDrawPerPlayer *view, int player)
 {
-	if (inst->flags & SCREENSPACE_INSTANCE)
+	const bool screen = (inst->flags & SCREENSPACE_INSTANCE) != 0;
+	if (view->pushBuffer == &renderCapture.game->pushBuffer_UI)
 	{
-		return player == 0 && (view->pushBuffer == &renderCapture.game->pushBuffer_UI ||
-		                       (view->pushBuffer == &sdata->pushBuffer_DecalMP && (inst->flags & PUSHBUFFER_EXISTS)));
+		return player == 0 && (screen || !(inst->flags & (VISIBLE_DURING_GAMEPLAY | PUSHBUFFER_EXISTS)));
 	}
-	return !renderCapture.hudOnly && (!(inst->flags & VISIBLE_DURING_GAMEPLAY) || inst == renderCapture.trophy) &&
-	       !(inst->flags & PUSHBUFFER_EXISTS) &&
+	if (screen)
+	{
+		return player == 0 && view->pushBuffer == &sdata->pushBuffer_DecalMP && (inst->flags & PUSHBUFFER_EXISTS);
+	}
+	return !renderCapture.hudOnly && !(inst->flags & PUSHBUFFER_EXISTS) &&
 	       view->pushBuffer == &renderCapture.game->pushBuffer[player];
 }
 
@@ -114,7 +117,7 @@ static struct RenderCandidate *RenderCapture_Add(struct Instance *inst, const st
 	return candidate;
 }
 
-static struct RenderHistorySlot *RenderCapture_FindOwner(struct Instance *inst)
+static struct RenderHistorySlot *RenderCapture_FindOwner(const struct Instance *inst)
 {
 	struct RenderHistorySlot *slot = RenderHistory_Find(inst);
 	if (!slot || slot->tick != renderHistory.tick || slot->candidate >= renderCapture.count ||
@@ -123,6 +126,40 @@ static struct RenderHistorySlot *RenderCapture_FindOwner(struct Instance *inst)
 		return NULL;
 	}
 	return slot;
+}
+
+// A model without its own OT range can only be redrawn after its owner
+// has been identified. Other custom passes retain their original packets.
+static bool RenderCapture_HasRange(const struct Instance *inst)
+{
+	if (!(inst->flags & VISIBLE_DURING_GAMEPLAY) || inst == renderCapture.trophy)
+	{
+		return true;
+	}
+	const struct RenderHistorySlot *slot = RenderCapture_FindOwner(inst);
+	return slot && renderCapture.items[slot->candidate].rangeOwner;
+}
+
+void RenderBucket_ShareRange(struct Instance *child, struct Instance *owner)
+{
+	if (!child || !owner)
+	{
+		return;
+	}
+	RenderHistory_CopyRange(child, owner, GAME_TRACKER->numPlyrCurrGame);
+	if (!renderCapture.recording)
+	{
+		return;
+	}
+	const struct RenderHistorySlot *dst = RenderCapture_FindOwner(child);
+	const struct RenderHistorySlot *src = RenderCapture_FindOwner(owner);
+	if (dst && src && !renderCapture.items[dst->candidate].rangeOwner)
+	{
+		struct RenderCandidate *item = &renderCapture.items[dst->candidate];
+		item->rangeOwner = &renderCapture.items[src->candidate];
+		item->nextShared = renderCapture.shared;
+		renderCapture.shared = item;
+	}
 }
 
 // Bind once per kart. Preserve the original tire pass if a visible
@@ -159,7 +196,7 @@ static bool RenderCapture_BindTires(struct Thread *group)
 // at its draw environment rather than merged into a world depth bucket.
 static void RenderCapture_MarkModel(const struct Instance *inst, const struct InstDrawPerPlayer *view, void *start, void *end)
 {
-	if (start == end || view->pushBuffer == &sdata->pushBuffer_DecalMP)
+	if (start == end || view->pushBuffer == &sdata->pushBuffer_DecalMP || !RenderCapture_HasRange(inst))
 	{
 		return;
 	}

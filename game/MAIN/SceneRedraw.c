@@ -98,7 +98,7 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 static struct Instance *SceneRedraw_ModelOwner(struct Instance *inst)
 {
 	struct RenderHistorySlot *slot = RenderCapture_FindOwner(inst);
-	return slot ? &sceneBuffers.models[slot - renderHistory.slots].instance : NULL;
+	return slot && RenderCapture_HasRange(inst) ? &sceneBuffers.models[slot - renderHistory.slots].instance : NULL;
 }
 
 static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
@@ -115,6 +115,10 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	for (size_t i = 0; i < renderCapture.count; i++)
 	{
 		const struct RenderCandidate *candidate = &renderCapture.items[i];
+		if (!RenderCapture_HasRange(candidate->source))
+		{
+			continue;
+		}
 		struct SceneModel *model = &buf->models[candidate->modelIndex];
 		if (renderHistory.slots[candidate->modelIndex].candidate == i)
 		{
@@ -182,6 +186,12 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 		entry = next;
 	}
 	entry->inst = NULL;
+	// Both sides must have completed culling and allocated their private ranges.
+	for (const struct RenderCandidate *child = renderCapture.shared; child; child = child->nextShared)
+	{
+		RenderHistory_CopyRange(&buf->models[child->modelIndex].instance,
+		                        &buf->models[child->rangeOwner->modelIndex].instance, renderHistory.views);
+	}
 	if (renderCapture.layers.particles.first)
 	{
 		struct Particle *particles = ParticleMotion_Sample(game->particleList_ordinary, phase);

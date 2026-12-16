@@ -3013,6 +3013,9 @@ bool NativeRenderer_BeginSample(void)
 	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_glVramFramebuffer);
 	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_sampleFramebuffer);
 	glBlitFramebuffer(0, 0, VRAM_WIDTH, VRAM_HEIGHT, 0, 0, VRAM_WIDTH, VRAM_HEIGHT, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	// PrepareScene clears the letterbox bars before binding the main target.
+	// Leaving the copy bound here would erase those strips of texture VRAM.
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	s_activeVram = s_sampleVram;
 	NativeRenderer_SwapSampleTargets();
 	NativeRenderer_PrepareScene();

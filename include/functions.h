@@ -435,6 +435,7 @@ void RenderAllBoxSceneSplitLines(struct GameTracker *gGT);
 void RenderBucket_QueueAllInstances(struct GameTracker *gGT);
 void RenderAllNormalParticles(struct GameTracker *gGT);
 void RenderDispEnv_World(struct GameTracker *gGT);
+void RenderBucket_ShareRange(struct Instance *child, struct Instance *owner);
 void RenderAllFlag0x40(struct GameTracker *gGT);
 struct NativeScreenGroup;
 void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_t count);
