@@ -255,7 +255,10 @@ int main(int argc, char *argv[])
 	else
 	{
 		NativeAudio_BeginOpenDevice();
+		// The preload worker has exclusive use of the disc cursors during platform setup.
+		NativeAudio_BeginVoicePreload();
 		Platform_Init("Crash Team Racing Expanded", 800, 600);
+		NativeAudio_FinishVoicePreload();
 	}
 
 #if defined(CTR_INTERNAL)

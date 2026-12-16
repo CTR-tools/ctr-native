@@ -8,6 +8,22 @@
 
 #define RB_SHIELD_PULSE_SCALE R231.shieldPulseScale
 
+static void RB_MaskWeapon_UpdateReflection(const struct Instance *kart, struct Instance *head, struct Instance *beam)
+{
+	if (kart->flags & REFLECTIVE)
+	{
+		head->flags |= REFLECTIVE;
+		beam->flags |= REFLECTIVE;
+		head->vertSplit = kart->vertSplit;
+		beam->vertSplit = kart->vertSplit;
+	}
+	else
+	{
+		head->flags &= ~REFLECTIVE;
+		beam->flags &= ~REFLECTIVE;
+	}
+}
+
 void RB_MaskWeapon_FadeAway(struct Thread *t)
 {
 	const struct Driver *driver = t->parentThread->object;
@@ -20,6 +36,8 @@ void RB_MaskWeapon_FadeAway(struct Thread *t)
 
 	inst = t->inst;
 	mask = inst->thread->object;
+	RB_MaskWeapon_UpdateReflection(t->parentThread->inst, inst, mask->maskBeamInst);
+
 	// Contract the orbit while keeping the head above its owner.
 	height = 0x40;
 	trig = MATH_Sin(mask->rot.y);
@@ -117,18 +135,7 @@ void RB_MaskWeapon_ThTick(struct Thread *maskTh)
 		}
 	}
 
-	if (driverInst->flags & REFLECTIVE)
-	{
-		maskInst->flags |= REFLECTIVE;
-		maskInst->vertSplit = driverInst->vertSplit;
-		mask->maskBeamInst->flags |= REFLECTIVE;
-		mask->maskBeamInst->vertSplit = driverInst->vertSplit;
-	}
-	else
-	{
-		// NOTE(aalhendi): Retail clears reflection on the head only; the beam retains its state.
-		maskInst->flags &= ~REFLECTIVE;
-	}
+	RB_MaskWeapon_UpdateReflection(driverInst, maskInst, mask->maskBeamInst);
 	maskInst->depthBiasNormal = driverInst->depthBiasNormal;
 	maskInst->depthBiasSecondary = driverInst->depthBiasSecondary;
 

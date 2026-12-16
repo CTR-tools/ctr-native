@@ -1,5 +1,6 @@
 #include <platform/text/native_language_disc.h>
 #include <platform/native_disc_image.h>
+#include <platform/native_xa_table.h>
 #include <text/namespace_Lng.h>
 
 #include <stdlib.h>
@@ -226,30 +227,53 @@ const char *NativeLanguageDisc_SelfName(int slot)
 	return NativeLanguageDisc_TextString(tables[slot], sizes[slot], index);
 }
 
+static int *NativeLanguageDisc_VoiceAvailability(int slot)
+{
+	static u32 generation;
+	static int availability[NATIVE_LANGUAGE_DISC_LAST_SLOT + 1];
+	if (slot < NATIVE_LANGUAGE_DISC_FIRST_SLOT || slot > NATIVE_LANGUAGE_DISC_LAST_SLOT) { return NULL; }
+	if (generation != NativeDiscImage_Generation())
+	{
+		memset(availability, 0, sizeof(availability));
+		generation = NativeDiscImage_Generation();
+	}
+	return &availability[slot];
+}
+
+int NativeLanguageDisc_ReadVoiceIndex(int slot, u8 **bytes, int *size)
+{
+	int *available = NativeLanguageDisc_VoiceAvailability(slot);
+	if (available == NULL) { return 0; }
+	char path[32];
+	snprintf(path, sizeof(path), "XA/%s.XNF", NativeLanguageDisc_VoiceCode(slot));
+	if (!NativeDiscImage_ReadFileBytesOn(NATIVE_DISC_IMAGE_EUROPE, path, 0, bytes, size))
+	{
+		*available = -1;
+		return 0;
+	}
+	if (*available == 0)
+	{
+		struct NativeDiscImageFile file;
+		snprintf(path, sizeof(path), "XA/%s/GAME/S00.XA", NativeLanguageDisc_VoiceCode(slot));
+		struct NativeXATable table;
+		bool valid = NativeXA_Parse(*bytes, *size, &table) == NATIVE_XA_OK &&
+		             NativeDiscImage_FindFileOn(NATIVE_DISC_IMAGE_EUROPE, path, &file) && file.size != 0;
+		*available = valid ? 1 : -1;
+	}
+	return 1;
+}
+
 int NativeLanguageDisc_HasVoice(int slot)
 {
-	char path[32];
-	u8 *bytes;
-	int size;
-	if (slot < NATIVE_LANGUAGE_DISC_FIRST_SLOT || slot > NATIVE_LANGUAGE_DISC_LAST_SLOT)
+	int *available = NativeLanguageDisc_VoiceAvailability(slot);
+	if (available == NULL) { return 0; }
+	if (*available == 0)
 	{
-		return 0;
+		u8 *bytes;
+		int size;
+		if (NativeLanguageDisc_ReadVoiceIndex(slot, &bytes, &size)) { free(bytes); }
 	}
-	snprintf(path, sizeof(path), "XA/%s.XNF", NativeLanguageDisc_VoiceCode(slot));
-	if (!NativeDiscImage_ReadFileBytesOn(NATIVE_DISC_IMAGE_EUROPE, path, 0, &bytes, &size))
-	{
-		return 0;
-	}
-	int valid = size >= 68 && NativeLanguageDisc_ReadLE32(bytes) == 0x464e4958 && NativeLanguageDisc_ReadLE32(bytes + 4) == 102 &&
-	            NativeLanguageDisc_ReadLE32(bytes + 8) == 3;
-	free(bytes);
-	if (!valid)
-	{
-		return 0;
-	}
-	struct NativeDiscImageFile file;
-	snprintf(path, sizeof(path), "XA/%s/GAME/S00.XA", NativeLanguageDisc_VoiceCode(slot));
-	return NativeDiscImage_FindFileOn(NATIVE_DISC_IMAGE_EUROPE, path, &file) && file.size != 0;
+	return *available > 0;
 }
 
 static u16 NativeLanguageDisc_ReadLE16(const u8 *bytes)

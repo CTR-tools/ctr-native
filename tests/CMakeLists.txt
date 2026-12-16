@@ -118,6 +118,11 @@ ctr_add_test_suite(test_disc_images
     LIBRARIES SDL3::SDL3
 )
 
+ctr_add_test_suite(test_xa_cache
+    SOURCES test_xa_cache.c
+    LIBRARIES SDL3::SDL3
+)
+
 ctr_add_test_suite(test_language_disc
     SOURCES text/test_language_disc.c
 )
@@ -186,6 +191,10 @@ ctr_add_test_suite(test_adventure_rules
 
 ctr_add_test_suite(test_adventure_retail_parity
     SOURCES adventure-rules/test_adventure_retail_parity.c
+)
+
+ctr_add_test_suite(test_adventure_door
+    SOURCES adventure-rules/test_adventure_door.c
 )
 
 ctr_add_test_suite(test_adventure_session

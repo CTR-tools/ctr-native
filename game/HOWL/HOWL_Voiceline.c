@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/HOWL/VoiceIds.h>
 #include <game/custom-characters/character_policy.h>
 
 // does not really touch voiceline
@@ -388,7 +389,7 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 
 void Voiceline_PlayWrongWay(struct Driver *driver)
 {
-	const u32 voiceID = VehPickupItem_MaskBoolGoodGuy(driver) ? 0x1e : 0x3d;
+	const u32 voiceID = VehPickupItem_MaskBoolGoodGuy(driver) ? XA_WRONG_WAY_GOOD : XA_WRONG_WAY_EVIL;
 	sdata->voicelineCooldown = 0x1e;
 	if (CDSYS_XAPlay(CDSYS_XA_TYPE_EXTRA, voiceID) != 0)
 	{

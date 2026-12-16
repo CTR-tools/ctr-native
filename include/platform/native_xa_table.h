@@ -6,7 +6,7 @@
 #include <platform/native_bytes.h>
 
 enum NativeXAResult { NATIVE_XA_OK, NATIVE_XA_HEADER, NATIVE_XA_POSITIONS, NATIVE_XA_ENTRIES, NATIVE_XA_RANGE };
-enum { NATIVE_XA_CATEGORIES = 3 };
+enum { NATIVE_XA_EXTRA = 1, NATIVE_XA_GAME = 2, NATIVE_XA_CATEGORIES = 3 };
 struct NativeXATable { const unsigned char *bytes; size_t entries; uint32_t tracks; };
 
 static inline enum NativeXAResult NativeXA_Parse(const unsigned char *bytes, size_t size, struct NativeXATable *table)
@@ -32,6 +32,12 @@ static inline enum NativeXAResult NativeXA_Category(const struct NativeXATable *
 	return *first <= table->tracks && *count <= table->tracks - *first ? NATIVE_XA_OK : NATIVE_XA_RANGE;
 }
 
+// The category range has already been checked by NativeXA_Category.
+static inline const unsigned char *NativeXA_EntryAt(const struct NativeXATable *table, uint32_t index)
+{
+	return table->bytes + table->entries + (size_t)index * 4;
+}
+
 /* Borrowed four-byte entry: channel, file number, LE sector limit. */
 static inline const unsigned char *NativeXA_TrackEntry(const unsigned char *bytes, size_t size, int category, int track)
 {
@@ -39,7 +45,7 @@ static inline const unsigned char *NativeXA_TrackEntry(const unsigned char *byte
 	uint32_t first, count;
 	if (track < 0 || NativeXA_Parse(bytes, size, &table) != NATIVE_XA_OK ||
 	    NativeXA_Category(&table, category, &first, &count) != NATIVE_XA_OK || (uint32_t)track >= count) { return NULL; }
-	return bytes + table.entries + ((size_t)first + (uint32_t)track) * 4;
+	return NativeXA_EntryAt(&table, first + (uint32_t)track);
 }
 
 #endif

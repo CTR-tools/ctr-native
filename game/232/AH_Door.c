@@ -162,7 +162,7 @@ void AH_Door_ThTick(struct Thread *t)
 	}
 
 	// A boss-key cutscene elsewhere owns the player until it finishes.
-	if ((gGT->gameMode2 & 4) != 0)
+	if ((gGT->gameMode2 & VEH_FREEZE_PODIUM) != 0)
 	{
 		return;
 	}
@@ -422,10 +422,18 @@ checkOpening:
 	GAME_TRACKER->hudFlags = (u8)door->hudFlags;
 	return;
 doorOpened:
-	if (cDC->flags & CAMERA_FLAG_TRANSITION_AWAY)
+	if ((cDC->flags & CAMERA_FLAG_TRANSITION_AWAY) || AH_HINT_STATE != 0)
+	{
 		return;
-	if (AH_STORY_REWARDS & ADV_REWARD_HINT_NEW_WORLD_GREETING_MASK)
+	}
+	if (g_config.skipHints || (AH_STORY_REWARDS & ADV_REWARD_HINT_NEW_WORLD_GREETING_MASK))
+	{
+		if (dist < AH_DOOR_NEAR_DIST_SQ)
+		{
+			gGT->gameMode2 &= ~VEH_FREEZE_DOOR;
+		}
 		return;
+	}
 	hintId = ADV_MASK_HINT_ID_NEW_WORLD_GREETING;
 requestHint:
 	MainFrame_RequestMaskHint(hintId, 0);
