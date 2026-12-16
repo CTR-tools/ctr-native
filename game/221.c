@@ -162,16 +162,11 @@ void CC_EndEvent_DrawMenu()
 	s16 pos[2];
 	s32 resultStringIndex;
 	b32 didWin;
-#if defined(CTR_NATIVE)
-	register b32 canAward;
-	register s32 currentFrames;
-#else
-	// NOTE(aalhendi): Retail-path register bindings preserve two GCC allocation
-	// and scheduling decisions without embedding instructions.
-	register b32 canAward asm("$2");
+	register b32 canAward CTR_PSX_REGISTER("$2");
+#if !defined(CTR_NATIVE)
 	u32 *rewardWords;
-	register s32 currentFrames asm("$3");
 #endif
+	register s32 currentFrames CTR_PSX_REGISTER("$3");
 	s32 tokenRewardBit;
 
 	driver = GAME_TRACKER_RELOAD()->drivers[0];

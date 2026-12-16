@@ -182,11 +182,9 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		// set racer's timer to the time on the clock
 		driver->timeElapsedInRace = GAME_TRACKER->elapsedEventTime;
 	}
-#if !defined(CTR_NATIVE)
 	// NOTE(aalhendi): Keep the thread live at retail's first scheduling
 	// boundary so GCC saves s5 before assigning the driver to s1.
-	__asm__("" : "+r"(driverThread));
-#endif
+	CTR_PSX_KEEP_VALUE_RELAXED(driverThread);
 #if !defined(CTR_NATIVE)
 	// NOTE(aalhendi): The matching call below writes its fifth argument
 	// explicitly. Preserve the two-word frame alignment GCC would remove.
@@ -527,11 +525,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	goto hazardDone;
 
 applyNormalHazard:
-#if defined(CTR_NATIVE)
-	approximateSpeedRaw = approximateSpeed;
-#else
-	__asm__ volatile("lw %0,32($sp)" : "=r"(approximateSpeedRaw) : : "memory");
-#endif
+	CTR_PSX_LOAD_STACK_WORD(approximateSpeedRaw, 32, approximateSpeed);
 	timerHazard = driver->hazardTimer;
 	trigForce = approximateSpeedRaw < (VEH_PHYS_PROC_HAZARD_MOVING_SPEED_MIN + 1);
 	// Hazard timer will not go down unless you keep moving.
@@ -944,9 +938,7 @@ CheckJumpDone:
 			int gasCenterArg;
 			struct RacingWheelData *gasWheelArg;
 
-#if !defined(CTR_NATIVE)
-			__asm__("" : "=r"(approximateSpeedRaw) : "0"(approximateSpeedRaw));
-#endif
+			CTR_PSX_KEEP_VALUE_RELAXED(approximateSpeedRaw);
 			gasStickArg = stickRY;
 			gasCenterArg = VEH_PHYS_PROC_STICK_CENTER;
 			gasWheelArg = NULL;

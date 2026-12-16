@@ -1082,9 +1082,8 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 #endif
 
 			interpSpeed = accelSpeed;
-#ifdef CTR_NATIVE
-#else
-			__asm__("" : "+r"(interpSpeed) : "r"(divideMagicHigh));
+#ifndef CTR_NATIVE
+			CTR_PSX_DEPEND_VALUE(interpSpeed, divideMagicHigh);
 #endif
 			interpTarget = interpSpeed + d->const_SacredFireSpeed;
 			interpSpeed = interpTarget - interpSpeed;

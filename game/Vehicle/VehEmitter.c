@@ -1957,7 +1957,7 @@ struct ParticleEmitter emSet_Warppad[0x8] =                 {
 #define VEH_EMITTER_MUL_RAW(lhs, rhs)                                           __asm__ volatile("mult %0,%1" : : "r"(lhs), "r"(rhs))
 #define VEH_EMITTER_READ_LO(result)                                             __asm__ volatile("mflo %0" : "=r"(result))
 #define VEH_EMITTER_HILO_DELAY()                                                __asm__ volatile("nop\n\tnop")
-#define VEH_EMITTER_STORE_MAC_DIRECT(out) __asm__ volatile("swc2 $25,0(%0)\n\tswc2 $26,4(%0)\n\tswc2 $27,8(%0)" : : "r"(out) : "memory")
+#define VEH_EMITTER_STORE_MAC_DIRECT(out)                                       CTR_PSX_STORE_COP2_VEC3(out, 25, 26, 27)
 #define VEH_EMITTER_STORE_EXHAUST_VELOCITY(out) \
 	__asm__ volatile("mfc2 $2,$25\n\tmfc2 $3,$26\n\tmfc2 $4,$27\n\tsw $2,40($sp)\n\tsw $3,44($sp)\n\tsw $4,48($sp)" : : : "$2", "$3", "$4", "memory")
 #define VEH_EMITTER_ZERO_AFTER_LOAD(value, dependency) \

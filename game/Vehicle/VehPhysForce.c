@@ -1383,7 +1383,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		        "mfhi %0"
 		        : "=r"(lowGravityProductHigh), "=r"(lowGravitySign)
 		        : "r"(lowGravityNumerator), "r"(lowGravityMagicAndQuotient));
-		__asm__("sra %0,%1,5" : "=r"(lowGravityMagicAndQuotient) : "r"(lowGravityProductHigh));
+		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(lowGravityMagicAndQuotient, lowGravityProductHigh, 5);
 		CTR_PSX_OBSERVE_VALUE(lowGravityMagicAndQuotient);
 		gravityY = CTR_MipsSubLo(lowGravityMagicAndQuotient, lowGravitySign);
 #endif
@@ -2204,7 +2204,7 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		hitX = driver->spsHitPos.x;
 		normalX = driver->spsNormalVec.x;
 		posX = CTR_MipsSra(posX, FRACTIONAL_BITS_8);
-		__asm__("subu %0,%1,%2" : "=r"(diffX) : "r"(posX), "r"(hitX));
+		CTR_PSX_SUBTRACT(diffX, posX, hitX);
 		__asm__ volatile("mult %0,%1" : : "r"(normalX), "r"(diffX));
 		hitY = driver->spsHitPos.y;
 		CTR_PSX_MEMORY_BARRIER();
@@ -2589,9 +2589,7 @@ NegateMatrixSin:
 	trigOrSin = CTR_MipsNegLo(trigOrSin);
 
 RotationReady:
-#if !defined(CTR_NATIVE)
-	__asm__("" : : "r"(angle));
-#endif
+	CTR_PSX_OBSERVE_VALUE(angle);
 
 	*(CtrPackedU32 *)&wake->matrix.m[0][0] = (u32)matrixCos;
 	*(CtrPackedU32 *)&wake->matrix.m[0][2] = (u32)trigOrSin;

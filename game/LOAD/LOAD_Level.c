@@ -719,12 +719,8 @@ void LOAD_TalkingMask(int packID, int maskID)
 	CTR_PSX_OBSERVE_VALUE(requestType);
 	packOffset = packID - 1;
 	CTR_PSX_SHIFT_LEFT_IN_PLACE(packOffset, 1);
-#ifdef CTR_NATIVE
-	subfileIndex = packOffset + BI_UKAHEAD;
-#else
 	// NOTE(aalhendi): GCC 2.8.1 otherwise reassociates the two offsets.
-	__asm__("addiu %0,%1,%2" : "=r"(subfileIndex) : "r"(packOffset), "I"(BI_UKAHEAD));
-#endif
+	CTR_PSX_ADD_POINTER_IMMEDIATE(subfileIndex, packOffset, BI_UKAHEAD, packOffset + BI_UKAHEAD);
 	CTR_PSX_ADD_U32(subfileIndex, maskOffset, subfileIndex);
 	destination = NULL;
 	bigfile = ptrBigfileCdPos_2;
