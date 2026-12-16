@@ -91,10 +91,8 @@ struct TrigPair
 #define ANG_QUADRANT_MASK                  (ANG_HALF_PI - 1)
 #define ANG_QUADRANT_BIT                   ANG_HALF_PI
 #define ANG_SIGN_BIT                       ANG_PI
-#define ANG_QUADRANT_BITS                  (ANG_QUADRANT_BIT | ANG_SIGN_BIT)
 
 #define ANG_MODULO_TWO_PI(x)               ((x) & (ANG_TWO_PI - 1))  // ang % 360
-#define ANG_MODULO_PI(x)                   ((x) & (ANG_PI - 1))      // ang % 180
 #define ANG_MODULO_HALF_PI(x)              ((x) & ANG_QUADRANT_MASK) // ang % 90
 
 #define ANG(x)                             ANG_MODULO_TWO_PI(((s16)((((float)x) * ANG_TWO_PI) / 360))) // works for any float, pos or neg
@@ -106,14 +104,10 @@ struct TrigPair
 
 #define FRACTIONAL_BITS_8                  8
 #define FP8_ONE                            (1 << FRACTIONAL_BITS_8)
-#define FP8_INT(x)                         ((x) >> FRACTIONAL_BITS_8)
-#define FP8_MULT(x, y)                     (((x) * (y)) >> FRACTIONAL_BITS_8)
 #define FP8(x)                             ((int)(((float)x) * FP8_ONE))
 
 #define FRACTIONAL_BITS                    12
 #define FP_ONE                             (1 << FRACTIONAL_BITS)
-#define FP_INT(x)                          ((x) >> FRACTIONAL_BITS)
-#define FP_MULT(x, y)                      (((x) * (y)) >> FRACTIONAL_BITS)
 #define FP(x)                              ((int)(((float)x) * FP_ONE))
 
 // at least one of the operands needs to be a fixed point value converted to integer form

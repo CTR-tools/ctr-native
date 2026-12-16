@@ -57,8 +57,8 @@ types, constants, and inline helpers used by the shared source. CTR Native does
 not vendor or link `libpsn00b` into the native PC executable.
 
 `CTR_GteMoveMACToTranslation()` in `include/ctr_gte_transfer.h` is adapted from
-PSn00bSDK's `gte_mvlvtr` macro in `include/psn00bsdk/include/inline_c.h`,
-with a native implementation using CTR Native's existing GTE interface.
+PSn00bSDK's `gte_mvlvtr` macro in the upstream `include/inline_c.h`, with a
+native implementation using CTR Native's existing GTE interface.
 The adapted header is distributed under MPL 2.0 and retains the upstream
 copyright notices:
 

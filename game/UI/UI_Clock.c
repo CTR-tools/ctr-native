@@ -430,7 +430,6 @@ clockDigitsReady:
 						lapFontType = FONT_SMALL;
 					}
 
-					// DAT_8008d510
 					// %d
 
 					sprintf(lapNumberText, s_int, lapNumber);

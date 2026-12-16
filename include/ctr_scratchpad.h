@@ -13,10 +13,8 @@
 #if defined(CTR_NATIVE)
 extern u8 *gCTRNativeScratchpadBase;
 #define CTR_SCRATCHPAD_BASE                 (gCTRNativeScratchpadBase)
-#define CTR_SCRATCHPAD_ADDR_PTR(type, addr) ((type *)(void *)(CTR_SCRATCHPAD_BASE + ((u32)(addr) - CTR_SCRATCHPAD_ADDR)))
 #else
 #define CTR_SCRATCHPAD_BASE                 ((u8 *)CTR_SCRATCHPAD_ADDR)
-#define CTR_SCRATCHPAD_ADDR_PTR(type, addr) ((type *)(void *)(addr))
 #endif
 
 #define CTR_SCRATCHPAD_PTR(type, offset) ((type *)(void *)(CTR_SCRATCHPAD_BASE + (offset)))

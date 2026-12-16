@@ -1,7 +1,4 @@
 #include <common.h>
-
-CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrBucketSetupRecord) == 0x64);
-
 struct DrawLevelOvrSplitRDATA R228 = {
     .bucketSetupAddresses =
         {

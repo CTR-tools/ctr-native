@@ -344,7 +344,6 @@ struct ModelAnim
 	// then verts, then next ModelFrame, then verts, etc...
 };
 
-#define MODELANIM_GETFRAME(x) ((u32)x + sizeof(struct ModelAnim))
 
 struct ModelHeader
 {

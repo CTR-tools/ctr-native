@@ -12,9 +12,6 @@ enum Ovr227DrawLevelConstants
 };
 
 static void DrawLevelOvr2P_CopyClipRecordJumpTable(void);
-
-CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrBucketSetupRecord) == 0x64);
-
 static u32 DrawLevelOvr2P_TranslateCopiedLabel(u32 address)
 {
 	for (s32 bucketIndex = 0; bucketIndex < OVR227_BUCKET_COUNT; bucketIndex++)

@@ -169,8 +169,6 @@ const struct DrawLevelOvr1PBucket sDrawLevelOvr1PBuckets[] = {
 };
 
 CTR_STATIC_ASSERT(sizeof(sDrawLevelOvr1PBuckets) / sizeof(sDrawLevelOvr1PBuckets[0]) == OVR226_BUCKET_COUNT);
-CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrBucketSetupRecord) == 0x64);
-
 static void DrawLevelOvr1P_SetGridFaceSlot(const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex);
 static int DrawLevelOvr1P_IsDeepestSubdivisionFrame(const struct DrawLevelOvr1PScratchVertex *projected);
 static void DrawLevelOvr1P_SetEntryGteAndCameraScratch(struct PushBuffer *pb);

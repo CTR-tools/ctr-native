@@ -149,16 +149,6 @@ static inline Color ColorCode_Load(const void *packed)
 	}
 #define MakeColorPacked(red, green, blue) ((u32)(u8)(red) | ((u32)(u8)(green) << 8) | ((u32)(u8)(blue) << 16))
 
-#define MakeColorCode(red, green, blue, renderCode)         \
-	(ColorCode)                                             \
-	{                                                       \
-		.r = red, .g = green, .b = blue, .code = renderCode \
-	}
-#define MakeColor(red, green, blue)     \
-	(Color)                             \
-	{                                   \
-		.r = red, .g = green, .b = blue \
-	}
 
 typedef struct Point
 {
@@ -166,11 +156,6 @@ typedef struct Point
 	s16 y;
 } Point;
 
-#define MakePoint(px, py) \
-	(Point)               \
-	{                     \
-		.x = px, .y = py  \
-	}
 
 typedef struct UV
 {
@@ -316,19 +301,10 @@ typedef struct PolyFT4
 	FTVertex v[VertexCount_Quad];
 } PolyFT4;
 
-#define fPolyCode colorCode.code
 #define gPolyCode v[0].color.code
-#define polyClut  v[0].page.clut
-#define polyTpage v[1].page.tpage
 
 void GetPrimitiveMem(void **ppPrim, u32 primSize);
 void AddPrimitive(void *pPrim, void *pOt);
 
-#define GetPrimMem(p)                            \
-	{                                            \
-		void *primMem;                           \
-		GetPrimitiveMem(&primMem, sizeof(*(p))); \
-		(p) = primMem;                           \
-	}
 
 #endif

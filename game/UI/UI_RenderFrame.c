@@ -483,7 +483,6 @@ void UI_RenderFrame_Racing(void)
 				{
 					char string[24];
 
-					// DAT_8008d530
 					// -%ld
 
 					// Make string with number of time crate
@@ -787,7 +786,6 @@ void UI_RenderFrame_Racing(void)
 					// If you have less than 1000 boosts
 					else
 					{
-						// DAT_8008d54c
 						// %d
 
 						// build string for on-screen boost counter

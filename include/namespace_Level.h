@@ -671,7 +671,6 @@ struct Skybox
 
 	// struct SkyboxFace allFaces[0];
 };
-#define SKY_GETFACES(x) ((u32)x + sizeof(struct Skybox))
 
 struct LevTexLookup
 {

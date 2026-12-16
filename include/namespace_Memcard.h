@@ -129,7 +129,6 @@ struct HighScoreTrack
 
 #define TT_NTROPY_OPEN   0x1
 #define TT_NTROPY_BEATEN 0x2
-#define TT_NOXIDE_BEATEN 0x4
 
 	u32 timeTrialFlags;
 };

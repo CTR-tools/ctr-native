@@ -154,8 +154,6 @@ enum
 	MM_TRACK_SELECT_INPUT_BACK = BTN_TRIANGLE | BTN_SQUARE_one,
 };
 
-#define MM_TRACK_GAME_TRACKER(page) CTR_PSX_PAGE_LVALUE(struct GameTracker *, page, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)
-
 void MM_TrackSelect_Video_SetDefaults(void)
 {
 	u32 videoRectPage;

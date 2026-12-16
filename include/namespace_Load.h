@@ -216,11 +216,8 @@ enum DramPointerMapConstants
 
 CTR_STATIC_ASSERT(sizeof(struct DramPointerMap) == 4);
 
-#define DRAM_SET_UNPATCHED(x) *(int *)x = 0
 
-#define DRAM_SET_PATCHED(x)   *(int *)x = *(int *)x | 0x10000000;
 
-#define DRAM_IS_PATCHED(x)    ((*(int *)((u32)x - 4) & 0x10000000) != 0)
 
 struct VramHeader
 {

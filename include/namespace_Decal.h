@@ -179,8 +179,5 @@ CTR_STATIC_ASSERT(OFFSETOF(struct IconGroup, name) == 0x0);
 CTR_STATIC_ASSERT(OFFSETOF(struct IconGroup, groupID) == 0x10);
 CTR_STATIC_ASSERT(OFFSETOF(struct IconGroup, numIcons) == 0x12);
 
-#define setIconUV(p, icon)                                                                                                                              \
-	CtrGpu_WritePackedUVWord(&(p)->u0, CTR_ReadU32LE(&(icon)->texLayout.u0)), CtrGpu_WritePackedUVWord(&(p)->u1, CTR_ReadU32LE(&(icon)->texLayout.u1)), \
-	    CtrGpu_WritePackedUV(&(p)->u2, CTR_ReadU16LE(&(icon)->texLayout.u2)), CtrGpu_WritePackedUV(&(p)->u3, CTR_ReadU16LE(&(icon)->texLayout.u3))
 
 #endif

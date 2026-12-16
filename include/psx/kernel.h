@@ -7,10 +7,6 @@
 #ifndef KERNEL_H
 #define KERNEL_H
 
-#ifndef R3000_H
-#include "r3000.h"
-#endif
-
 #ifndef ASM_H
 #include "asm.h"
 #endif

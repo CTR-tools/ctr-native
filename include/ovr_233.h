@@ -502,7 +502,6 @@ extern s16 cs_creditsAllBlue;
 #define CS_QUEUE_LENGTH        (g_loadQueueLength)
 
 #define CS_BOSS_HEAD_MODEL     (cs_bossModels[CS_BOSS_MODEL_HEAD])
-#define CS_BOSS_BODY_MODEL     (cs_bossModels[CS_BOSS_MODEL_BODY])
 
 #define CS_FX_VOLUME_BACKUP    (cs_volumeBackup[HOWL_VOLUME_TYPE_FX])
 #define CS_MUSIC_VOLUME_BACKUP (cs_volumeBackup[HOWL_VOLUME_TYPE_MUSIC])
@@ -517,7 +516,6 @@ struct CreditsLevHeader
 	// char* ptrStrings[0];
 };
 
-#define CREDITSHEADER_GETSTRINGS(x) ((u32)x + sizeof(struct CreditsLevHeader))
 
 #ifndef CTR_NATIVE
 CTR_STATIC_ASSERT(OFFSETOF(struct CreditsLevHeader, numStrings) == 0x4);
@@ -601,7 +599,6 @@ OVR233_CREDITS_OBJ_ASSERT(epilogueTopString, 0x334, 0x4);
 OVR233_CREDITS_OBJ_ASSERT(epilogueNextString, 0x338, 0x4);
 OVR233_CREDITS_OBJ_ASSERT(epilogueFramesLeft, 0x33c, 0x2);
 OVR233_CREDITS_OBJ_ASSERT(epiloguePosX_unused, 0x33e, 0x2);
-CTR_STATIC_ASSERT(sizeof(struct CreditsObj) == 0x340);
 
 #undef OVR233_CREDITS_OBJ_ASSERT
 

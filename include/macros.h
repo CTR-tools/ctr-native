@@ -41,14 +41,11 @@ CTR_STATIC_ASSERT(sizeof(void *) == 4);
 #define SCREEN_WIDTH                             512
 #define SECOND                                   (FPS * ELAPSED_MS)
 #define MINUTE                                   (SECOND * 60)
-#define HOUR                                     (MINUTE * 60)
 
 #define CTR_FRAMES_PER_SECOND                    30
 #define CTR_SECONDS_TO_FRAMES(sec)               ((s32)((sec) * CTR_FRAMES_PER_SECOND))
 
-#define SECONDS(x)                               ((s32)(((f32)(x)) * SECOND))
 #define MINUTES(x)                               ((s32)(((f32)(x)) * MINUTE))
-#define HOURS(x)                                 ((s32)(((f32)(x)) * HOUR))
 
 #define nullptr                                  ((void *)0)
 
@@ -163,17 +160,5 @@ static inline void CTR_WriteU32AlignedLE(void *dst, u32 value)
 // Retail format strings use PsyQ `%ld` for 32-bit values. Keep call sites on
 // project-width types while satisfying host printf varargs for the literal.
 #define CTR_PRINTF_PSX_LONG(value) ((long)(s32)(value))
-
-#define RGBtoBGR(color)            ((color & 0xFF0000) >> 16) | (color & 0xFF00) | ((color & 0xFF) << 16)
-
-#define GetRed(color)              (color & 0xFF)
-
-#define GetGreen(color)            (color & 0xFF00) >> 8
-
-#define GetBlue(color)             (color & 0xFF0000) >> 16
-
-#define aspectratioupsample(int)   (int   *7) / 4
-
-#define aspectratiodownsample(int) (int * 4) / 7
 
 #endif
