@@ -64,7 +64,7 @@
     {"address": "0x8001151c", "size": 92, "kind": "rodata", "sections": [["game/MAIN/MainFreeze.c", ".rodata"]]},
     {"address": "0x8001157c", "size": 20, "kind": "rodata", "sections": [["game/MAIN/MainInit_Memory.c", ".rodata"]]},
     {"address": "0x80011594", "size": 20, "kind": "rodata", "sections": [["game/MAIN/MainMain.c", ".rodata"]]},
-    {"address": "0x800115ac", "size": 56, "kind": "rodata", "sections": [["game/MEMCARD/MEMCARD_RetailHandleEvent.c", ".rdata"]]},
+    {"address": "0x800115ac", "size": 56, "kind": "rodata", "sections": [["game/MEMCARD/MEMCARD_RetailHandleEvent.c", ".rodata"]]},
     {"address": "0x800115e4", "size": 28, "kind": "rodata", "sections": [["game/Particle.c", ".rodata"]]},
     {"address": "0x80011600", "size": 32, "kind": "rodata", "sections": [["game/Podium.c", ".rodata"]]},
     {"address": "0x80011620", "size": 20, "kind": "data", "sections": [["game/RECTMENU.c", ".data.s_timeString"]]},
