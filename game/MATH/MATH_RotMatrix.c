@@ -1,9 +1,3 @@
-#ifndef CTR_NATIVE
-// NOTE(aalhendi): This TU owns both FUNC extents instead of GCC's size
-// directives; keep the GTE schedule intact before the first section too.
-__asm__(".set noreorder\n");
-#endif
-
 #include <ctr_types.h>
 
 // NOTE(aalhendi): Retail consumes and returns t3-t7, with v1/t0/t1 scratch.

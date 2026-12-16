@@ -1057,9 +1057,6 @@ LAB_Battle_ValidSetup:
 		menuPanelRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_TEAM_PANEL_X_OFFSET;
 		menuPanelRect.y = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY;
 		teamIndex = afterLengthY + BATTLE_WEAPON_PANEL_Y_OFFSET;
-#ifndef CTR_NATIVE
-		asm("" : "+r"(afterLengthY) : "m"(menuPanelRect.y));
-#endif
 		weaponPanelY = teamIndex;
 		afterLengthY = weaponPanelY;
 		afterLengthY += 0x4a;

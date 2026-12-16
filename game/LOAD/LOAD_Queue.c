@@ -293,9 +293,6 @@ void LOAD_QueueNextBody(void)
 
 				flags = curr->flags;
 				frameFinishedVRAM = 0;
-#ifndef CTR_NATIVE
-				__asm__ volatile("" : "+r"(flags) : : "memory");
-#endif
 
 #if defined(CTR_NATIVE)
 				// NOTE(aalhendi): CTR_NATIVE marks Mempack allocations with a host-only

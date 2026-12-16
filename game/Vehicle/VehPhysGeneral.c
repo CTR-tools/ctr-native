@@ -85,6 +85,12 @@ char s_tnt1[8] = "tnt1";
 char s_beaker1[8] = "beaker1";
 char s_head[8] = "head";
 
+#if defined(CTR_NATIVE)
+#define VEH_PHYS_MUL_SHIFT_T0(dst, lhs, rhs, shift) ((dst) = CTR_MipsSra(CTR_MipsMulLo((lhs), (rhs)), (shift)))
+#else
+#define VEH_PHYS_MUL_SHIFT_T0(dst, lhs, rhs, shift) __asm__ volatile("mult %1,%2\n\tmflo $8\n\tsra %0,$8," #shift : "=r"(dst) : "r"(lhs), "r"(rhs) : "$8")
+#endif
+
 enum
 {
 	VEH_PHYS_ANGULAR_STICK_MIN_SPEED = 0x10,
@@ -381,18 +387,9 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 
 					CTR_PSX_RELOAD(terrain);
 					rateTerrain = terrain;
-#if defined(CTR_NATIVE)
-					(void)rateInput;
-					(void)rateScale;
-					rate = CTR_MipsSra(
-					    CTR_MipsMulLo(CTR_MipsAddLo(driver->const_TurnInputDelay, (s8)driver->turnConst * VEH_PHYS_ANGULAR_TURN_RESPONSE_ACCEL_SCALE),
-					                  rateTerrain->turnResponseScale),
-					    8);
-#else
 					rateInput = CTR_MipsAddLo(driver->const_TurnInputDelay, (s8)driver->turnConst * VEH_PHYS_ANGULAR_TURN_RESPONSE_ACCEL_SCALE);
 					rateScale = rateTerrain->turnResponseScale;
-					__asm__ volatile("mult %1,%2\n\tmflo $8\n\tsra %0,$8,8" : "=r"(rate) : "r"(rateInput), "r"(rateScale) : "$8");
-#endif
+					VEH_PHYS_MUL_SHIFT_T0(rate, rateInput, rateScale, 8);
 					currentRate = CTR_MipsAddLo(currentRate, rate);
 					crossedTarget = rotCurrW_original < currentRate;
 					goto clampTurnRate;
@@ -406,18 +403,9 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 
 					CTR_PSX_RELOAD(terrain);
 					rateTerrain = terrain;
-#if defined(CTR_NATIVE)
-					(void)rateInput;
-					(void)rateScale;
-					rate = CTR_MipsSra(
-					    CTR_MipsMulLo(CTR_MipsAddLo(driver->const_TurnInputDelay, (s8)driver->turnConst * VEH_PHYS_ANGULAR_TURN_RESPONSE_DECEL_SCALE),
-					                  rateTerrain->turnResponseScale),
-					    8);
-#else
 					rateInput = CTR_MipsAddLo(driver->const_TurnInputDelay, (s8)driver->turnConst * VEH_PHYS_ANGULAR_TURN_RESPONSE_DECEL_SCALE);
 					rateScale = rateTerrain->turnResponseScale;
-					__asm__ volatile("mult %1,%2\n\tmflo $8\n\tsra %0,$8,8" : "=r"(rate) : "r"(rateInput), "r"(rateScale) : "$8");
-#endif
+					VEH_PHYS_MUL_SHIFT_T0(rate, rateInput, rateScale, 8);
 					currentRate = CTR_MipsSubLo(currentRate, rate);
 					crossedTarget = currentRate < rotCurrW_original;
 				clampTurnRate:

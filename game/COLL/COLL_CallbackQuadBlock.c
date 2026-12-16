@@ -93,10 +93,6 @@ void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struc
 	}
 	context->bbox.max.z = hi;
 	context->bbox.min.z = lo;
-	// NOTE(aalhendi): Finish bounds writes before staging the outgoing arguments.
-#ifndef CTR_NATIVE
-	__asm__ volatile("" : : "r"(context));
-#endif
 
 	boundsOut = &context->bbox;
 	queryOut = context;
