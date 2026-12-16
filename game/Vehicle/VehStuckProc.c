@@ -154,7 +154,6 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 		hitZ = (u16)sps->Input1.pos.z;
 		mesh = sps->ptr_mesh_info;
 		CTR_PSX_ADD_POINTER_IMMEDIATE(bbox, sps, offsetof(struct ScratchpadStruct, bbox), &sps->bbox);
-		CTR_PSX_OBSERVE_VALUE(hitX);
 		callSps = sps;
 		sps->Union.QuadBlockColl.hitPos.x = (s16)hitX;
 		sps->Union.QuadBlockColl.hitPos.y = (s16)hitY;
@@ -215,7 +214,6 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 			restartPoints = level->ptr_restart_points;
 			restartOffset = CTR_MipsSll(CTR_MipsAddLo(CTR_MipsSll(restartIndex, 1), restartIndex), 2);
 			driver->distanceDrivenBackwards = 0;
-			CTR_PSX_MEMORY_BARRIER();
 			respawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
 		}
 		nextRespawn = respawn;
@@ -225,8 +223,8 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 		if (searchDirection != 0)
 		{
 			register struct GameTracker *loopTracker CTR_PSX_REGISTER("$3") = GAME_TRACKER;
-			register struct Level *loopLevel CTR_PSX_REGISTER("$3");
-			register struct CheckpointNode *restartPoints CTR_PSX_REGISTER("$3");
+			register struct Level *loopLevel;
+			register struct CheckpointNode *restartPoints;
 			u32 restartIndex = respawn->nextIndex_backward;
 			register size_t restartOffset;
 
@@ -234,7 +232,6 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 			loopLevel = loopTracker->level1;
 			restartOffset = CTR_MipsAddLo(restartOffset, restartIndex);
 			restartPoints = loopLevel->ptr_restart_points;
-			CTR_PSX_OBSERVE_VALUE(restartPoints);
 			restartOffset = CTR_MipsSll(restartOffset, 2);
 			respawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
 		}
@@ -252,7 +249,6 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 			restartPoints = loopLevel->ptr_restart_points;
 			CTR_PSX_OBSERVE_VALUE(restartPoints);
 			restartOffset = CTR_MipsSll(restartOffset, 2);
-			CTR_PSX_KEEP_VALUE(loopLevel);
 			nextRespawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
 		}
 
@@ -283,7 +279,7 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 				int diffZ;
 
 				CTR_PSX_OBSERVE_VALUE(otherX);
-				CTR_PSX_SUBTRACT(diffX, diffX, otherX);
+				diffX = CTR_MipsSubLo(diffX, otherX);
 				if (diffX < 0)
 				{
 					diffX = CTR_MipsNegLo(diffX);
@@ -299,7 +295,7 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 					int otherZ = other->posCurr.z;
 
 					CTR_PSX_OBSERVE_VALUE(otherZ);
-					CTR_PSX_SUBTRACT(diffZ, driverZ, otherZ);
+					diffZ = CTR_MipsSubLo(driverZ, otherZ);
 				}
 				if (diffZ < 0)
 				{
@@ -1980,7 +1976,6 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 		pushBufferOffset = CTR_MipsAddLo(pushBufferOffset, driverID);
 		pushBufferOffset = CTR_MipsSll(pushBufferOffset, 4);
 		pushBufferOffset = CTR_MipsAddLo(pushBufferOffset, offsetof(struct GameTracker, pushBuffer));
-		CTR_PSX_OBSERVE_VALUE(driverID);
 		pb = (struct PushBuffer *)((u8 *)gGT + pushBufferOffset);
 	}
 	VehWarpDust_LoadMatrices(&pb->matrix_ViewProj);

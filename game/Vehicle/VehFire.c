@@ -380,6 +380,5 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 		GAMEPAD_ShockForce1(driver, VEH_FIRE_RUMBLE_CHANNEL, VEH_FIRE_RUMBLE_FORCE);
 	}
 
-	CTR_PSX_OBSERVE_VALUE(type);
 	// #endif
 }

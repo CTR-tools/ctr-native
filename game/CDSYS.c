@@ -149,7 +149,7 @@ u32 CDSYS_GetFilePosInt(char *fileString, int *filePos)
 	}
 	else
 	{
-		CTR_PSX_ZERO_VALUE(result);
+		result = 0;
 	}
 	return result;
 }
@@ -277,7 +277,6 @@ int CDSYS_SetXAToLang(int lang)
 
 	languageCode = &s_XA_ENG_XNF[CDSYS_LANGUAGE_CODE_OFFSET];
 	destination = languageCode;
-	CTR_PSX_OBSERVE_VALUE(destination);
 	languageTable = xaLanguagePtrs;
 	xaLang = &languageTable[lang];
 	strncpy(destination, *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
@@ -310,7 +309,6 @@ int CDSYS_SetXAToLang(int lang)
 
 	value = CTR_ReadU32AlignedLE(cursor);
 	// NOTE(aalhendi): Keep the comparison temporary independent of the loaded header word.
-	CTR_PSX_BIND_VALUE_CLOBBER(value, "$2");
 	expectedTypes = CDSYS_XA_NUM_TYPES;
 	xa_numTypes = value;
 	cursor += sizeof(((struct XNF *)0)->numTypes);
@@ -333,7 +331,7 @@ int CDSYS_SetXAToLang(int lang)
 	categoryID = 0;
 	// The logical category and its byte offset advance independently through
 	// the per-category word tables and the AudioMeta array.
-	CTR_PSX_COPY_VALUE(categoryOffset, categoryID);
+	categoryOffset = categoryID;
 	am = audioMeta;
 	CDSYS_VOL_S32_PTR(ptrArray_XaCdPos) = (s32 *)cursor;
 	cursor += numXAs * sizeof(s32);
@@ -362,7 +360,7 @@ int CDSYS_SetXAToLang(int lang)
 			CTR_PSX_DEPEND_VALUE(categoryEntry, destination);
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(categoryEntry, categoryEntry, categoryOffset);
 			firstXaIndex = *categoryEntry;
-			CTR_PSX_LOAD_WORD_AFTER(returnPtr_xaCdPos, ptrArray_XaCdPos, firstXaIndex);
+			returnPtr_xaCdPos = ptrArray_XaCdPos;
 			returnPtr_xaCdPos += firstXaIndex;
 			returnPtr_xaCdPos += xaID;
 
@@ -379,7 +377,7 @@ int CDSYS_SetXAToLang(int lang)
 			count = *categoryEntry;
 		}
 		categoryOffset += sizeof(s32);
-		CTR_PSX_LOAD_WORD_AFTER(numTypes, xa_numTypes, categoryOffset);
+		numTypes = xa_numTypes;
 		CTR_PSX_OBSERVE_VALUE(numTypes);
 		categoryID++;
 		am++;
@@ -751,7 +749,7 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 
 	firstSong = ptrArray_firstSongIndex[categoryID];
 	// Resolve the category's base before adding the track and XA-file indices.
-	CTR_PSX_LOAD_WORD_AFTER(xas, ptrArray_XaSize, firstSong);
+	xas = ptrArray_XaSize;
 	xas += firstSong;
 	xas += xaID;
 	firstXa = CDSYS_VOL_S32_PTR(ptrArray_firstXaIndex);
@@ -805,7 +803,7 @@ int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 	}
 
 	firstSong = ptrArray_firstSongIndex[categoryID];
-	CTR_PSX_LOAD_WORD_AFTER(xas, ptrArray_XaSize, firstSong);
+	xas = ptrArray_XaSize;
 	xas += firstSong;
 	xas += xaID;
 	return xas->XaBytes;
@@ -913,9 +911,7 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	CdControl(CdlSetfilter, &buf1[0], 0);
 
 	loc = (CdlLOC *)&buf2[0];
-	CTR_PSX_KEEP_VALUE_RELAXED(loc);
 	firstXa = ptrArray_firstXaIndex;
-	CTR_PSX_DEPEND_VALUE(xas, firstXa);
 	prefix = (u8)xas->XaPrefix;
 	CTR_PSX_LOAD_WORD_AFTER(positionsBase, ptrArray_XaCdPos, prefix);
 	firstXaIndex = firstXa[categoryID];

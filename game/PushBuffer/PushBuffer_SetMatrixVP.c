@@ -92,7 +92,7 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	upperRow12 = (s16)(view8 >> 16);
 	// NOTE(aalhendi): Keep this copy behind high's multiply for retail scheduling.
 	// Native performs the same assignment without the artificial dependency.
-	CTR_PSX_DEPEND_COPY(row3input, upperRow12, high);
+	row3input = upperRow12;
 	pb->matrix_CameraTranspose.t[0] = negX;
 	pb->matrix_ViewProj.t[0] = negX;
 	numerator = row3input * 864;

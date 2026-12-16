@@ -217,8 +217,7 @@ void Garage_LerpFX(void)
 
 		{
 			u8 *soundIDs = garageSoundIDs;
-			CTR_PSX_KEEP_VALUE(soundIDs);
-			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(soundID, soundIDs, i);
+			soundID = (void *)((char *)(soundIDs) + (i));
 		}
 		if (*soundID != 0)
 		{

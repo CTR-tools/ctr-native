@@ -52,7 +52,6 @@ void MainFrame_InitVideoSTR(u32 boolPlayVideoStr, RECT *r, s16 posX, s16 posY)
 		height = r->h;
 	}
 
-	CTR_PSX_OBSERVE_VALUE(height);
 	boolPlayVideoSTR = boolPlayVideoStr;
 	// NOTE(aalhendi): Retail publishes STR state before destination fields
 	// and completes the final RECT halfword before returning.

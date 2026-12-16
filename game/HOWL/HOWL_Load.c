@@ -104,9 +104,7 @@ void howl_ParseHeader(struct HowlHeader *hh)
 	numEngineFX = hh->numEngineFX;
 	numBanks = hh->numBanks;
 	// NOTE(aalhendi): Keep the header/count lifetimes in retail's load/store order.
-	CTR_PSX_DEPEND_VALUE(hh, addr);
 	ptrHowlHeader = hh;
-	CTR_PSX_OBSERVE_MEMORY(ptrHowlHeader);
 	howl_metaEngineFX = (struct EngineFX *)addr;
 	addr += sizeof(struct EngineFX) * numEngineFX;
 
@@ -242,7 +240,6 @@ int howl_SetSong(int songID)
 	}
 	songSectorOffset = offset;
 	// Publish the selected sector before the return jump.
-	CTR_PSX_MEMORY_BARRIER();
 	return 1;
 }
 
@@ -250,7 +247,7 @@ int howl_LoadSong(void)
 {
 	int ret;
 	s32 numSectors;
-	register char *remaining CTR_PSX_REGISTER("$5");
+	register char *remaining;
 	register CdlFILE *file CTR_PSX_REGISTER("$4");
 	int stageOne;
 	int stageDone = 3;
@@ -296,7 +293,7 @@ stage1:
 	file = &KartHWL_CdFile;
 	remaining = howlSongBuffer;
 	CTR_PSX_ORDER_VALUES(file, remaining);
-	CTR_PSX_ADD_POINTER_IMMEDIATE(remaining, remaining, 0x800, &howlSongBuffer[0x800]);
+	remaining = &howlSongBuffer[0x800];
 	// Round with 32-bit wrap, then retain zero or negative remaining-sector counts.
 	numSectors = (CTR_ReadU32AlignedLE(howlSongBuffer) + 0x7ffu) >> 11;
 	ret = LOAD_HowlSectorChainStart(file, remaining, CTR_MipsAddLo(songSectorOffset, 1), numSectors - 1);

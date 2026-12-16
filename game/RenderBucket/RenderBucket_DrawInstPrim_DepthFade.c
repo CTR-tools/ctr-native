@@ -42,7 +42,7 @@ register const u32 depthColor2 CTR_PSX_REGISTER("$16");
 			}                                                                                                                                    \
 			else                                                                                                                                 \
 			{                                                                                                                                    \
-				CTR_PSX_OBSERVE_VALUE(depth);                                                                                                    \
+				(void)0;                                                                                                                         \
 			}                                                                                                                                    \
 			(depth) = (s32)(limit) - (depth);                                                                                                    \
 			if ((depth) >= 0)                                                                                                                    \

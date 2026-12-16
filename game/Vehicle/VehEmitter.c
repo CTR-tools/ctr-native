@@ -2222,13 +2222,11 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 				VEH_EMITTER_MUL_BEGIN(productZ, (s32)rng, outX2);
 				velocityDelta = CTR_MipsSra(productX, FRACTIONAL_BITS);
 				currentVelocity = (u16)p->axis[0].velocity;
-				CTR_PSX_KEEP_VALUE(currentVelocity);
 				velocityDelta = outZ20 + velocityDelta;
 				currentVelocity += velocityDelta;
 				p->axis[0].velocity = (s16)currentVelocity;
 				velocityDelta = CTR_MipsSra(productY, FRACTIONAL_BITS);
 				currentVelocity = (u16)p->axis[1].velocity;
-				CTR_PSX_KEEP_VALUE(currentVelocity);
 				velocityDelta = outZ21 + velocityDelta;
 				currentVelocity += velocityDelta;
 				p->axis[1].velocity = (s16)currentVelocity;
@@ -2430,7 +2428,7 @@ void VehEmitter_Sparks_Wall(struct Driver *d, struct ParticleEmitter *emSet)
 		}
 	}
 
-	CTR_PSX_LOAD_SIGNED_HALF(frameAgainstWall, driver, 0x50, driver->frameAgainstWall);
+	frameAgainstWall = (s16)(driver->frameAgainstWall);
 	if (frameAgainstWall < VEH_EMITTER_WALL_RUMBLE_FRAME_LIMIT)
 	{
 		GAMEPAD_ShockFreq(driver, VEH_EMITTER_WALL_RUMBLE_FRAMES, 0);
@@ -2532,7 +2530,6 @@ rumbleDone:
 
 		particlePosition = p->axis[0].startVal;
 		particlePositionZ = p->axis[2].startVal;
-		CTR_PSX_KEEP_VALUE(particlePositionZ);
 		particlePosition += tireX;
 		p->axis[0].startVal = particlePosition;
 		particlePosition = p->axis[1].startVal;
@@ -3453,9 +3450,7 @@ skidAudioDone:
 
 	VEH_EMITTER_TIE_THREAD_ARGUMENT(exhaustThread, thread);
 	exhaustModelIndex = exhaustThread->modelIndex;
-	CTR_PSX_KEEP_VALUE(exhaustModelIndex);
 	robotModelIndex = DYNAMIC_ROBOT_CAR;
-	CTR_PSX_KEEP_VALUE(robotModelIndex);
 	if (exhaustModelIndex == robotModelIndex)
 	{
 		if ((GAME_TRACKER->timer & 3) != (d->driverID & 3))

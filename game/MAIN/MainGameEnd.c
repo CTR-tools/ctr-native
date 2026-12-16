@@ -28,7 +28,7 @@ extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 
 void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 {
-	register s32 subtractBonus CTR_PSX_REGISTER("$6") = subtractTimeCrateBonus;
+	register s32 subtractBonus = subtractTimeCrateBonus;
 	struct GameTracker *initialTracker;
 	register struct Driver *player;
 	u32 gameModeEnd;
@@ -59,7 +59,6 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 	u32 flashPage;
 	u32 oxideMask;
 
-	CTR_PSX_BIND_VALUE_CLOBBER(subtractBonus, "$4");
 	initialTracker = GAME_TRACKER;
 	player = initialTracker->threadBuckets[PLAYER].thread->object;
 	*(s8 *)&initialTracker->newHighScoreIndex = -1;
@@ -125,7 +124,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 			if (!(player->timeElapsedInRace < trialTracker->timeToBeatInTimeTrial_ForCurrentEvent))
 				goto CheckOxideAllTracks;
 			oxideBit = MAIN_READ_OXIDE_METADATA(oxideMetadata);
-			CTR_PSX_LOAD_IMMEDIATE(oxideMask, 1);
+			oxideMask = 1;
 			oxideOffset = ((s16)oxideBit >> 5) * sizeof(u32) + levelByteOffset;
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(oxideBase, progress, oxideOffset);
 			oxideFlags = *(u32 *)(oxideBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags)) | (oxideMask << (oxideBit & 0x1f));
@@ -305,7 +304,7 @@ void MainGameEnd_Initialize(void)
 			if (tracker->numPlyrCurrGame != 0)
 			{
 				i = 0;
-				CTR_PSX_COPY_VALUE(rowByteOffset, i);
+				rowByteOffset = i;
 				do
 				{
 					struct Driver *driver = tracker->drivers[i];
@@ -470,7 +469,7 @@ void MainGameEnd_Initialize(void)
 						{
 							s16 *nextTie;
 
-							CTR_PSX_ADD_POINTER_OFFSET(nextTie, tieBase, (s32)numTies * 2);
+							nextTie = (void *)((char *)(tieBase) + ((s32)numTies * 2));
 							*nextTie = j;
 						}
 						usedSlots |= 1 << j;
@@ -563,10 +562,10 @@ void MainGameEnd_Initialize(void)
 #endif
 							{
 								u32 standingsOffset;
-								register void *standingsRow CTR_PSX_REGISTER("v0");
+								register void *standingsRow;
 
-								CTR_PSX_ADD_U32(standingsOffset, rankByteOffset, team * 3 * sizeof(outputTracker->standingsPoints[0]));
-								CTR_PSX_ADD_POINTER_OFFSET(standingsRow, outputTracker, standingsOffset);
+								standingsOffset = (u32)(rankByteOffset) + (u32)(team * 3 * sizeof(outputTracker->standingsPoints[0]));
+								standingsRow = (void *)((char *)(outputTracker) + (standingsOffset));
 								(*(s32 *)((u8 *)standingsRow + offsetof(struct GameTracker, standingsPoints)))++;
 							}
 
@@ -657,9 +656,8 @@ void MainGameEnd_Initialize(void)
 			usedTeams = score;
 
 			i = 0;
-			CTR_PSX_LOAD_IMMEDIATE(maxWeight, 3);
+			maxWeight = 3;
 			standingsTracker = GAME_TRACKER;
-			CTR_PSX_OBSERVE_VALUE(standingsTracker);
 			for (rowByteOffset = i; i < 4; i++, rowByteOffset += 3 * sizeof(standingsTracker->standingsPoints[0]))
 			{
 				s32 columnByteOffset;
@@ -680,7 +678,7 @@ void MainGameEnd_Initialize(void)
 
 			CTR_PSX_CLOBBER("a1");
 			i = 0;
-			CTR_PSX_LOAD_IMMEDIATE(teamBit, 1);
+			teamBit = 1;
 
 			for (; i < 4; i++)
 			{

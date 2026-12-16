@@ -341,7 +341,6 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							CTR_PSX_DEPEND_VALUE(starX, starWork);
 							starX += MM_CUP_SELECT_STAR_X_OFFSET;
 							gameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, starWork, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
-							CTR_PSX_DEPEND_VALUE(starX, gameTracker);
 							starX = signedStartX + starX;
 							orderingTable = gameTracker->pushBuffer_UI.ptrOT;
 							iconGroup = gameTracker->iconGroup[MM_CUP_SELECT_STAR_ICON_GROUP];

@@ -98,17 +98,17 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 	register s32 pointDot CTR_PSX_REGISTER("$3");
 	register s32 edgeDot CTR_PSX_REGISTER("$8");
 	// NOTE(aalhendi): Scale holds the bit shift, then the clamped 4.12 fraction.
-	register s32 scale CTR_PSX_REGISTER("$9");
+	register s32 scale;
 	register s32 shiftPastTwelve CTR_PSX_REGISTER("$10");
 	register s32 negativeShift CTR_PSX_REGISTER("$10");
 
 	CTR_PSX_KEEP_VALUE(output);
 	{
 		register s32 pointX CTR_PSX_REGISTER("$1");
-		register s32 pointY CTR_PSX_REGISTER("$2");
+		register s32 pointY;
 		register s32 pointZ CTR_PSX_REGISTER("$25");
 		register u32 edgeXY CTR_PSX_REGISTER("$3");
-		register u32 edgePoint CTR_PSX_REGISTER("$8");
+		register u32 edgePoint;
 		register u32 pointYZ CTR_PSX_REGISTER("$9");
 		register u32 pointZHigh CTR_PSX_REGISTER("$10");
 
@@ -120,12 +120,9 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 		edgeX = endpoint->x;
 		edgeY = endpoint->y;
 		edgeZ = endpoint->z;
-		CTR_PSX_MEMORY_BARRIER();
 		pointX = (s32)sample->x;
 		pointY = sample->y;
 		pointZ = sample->z;
-		CTR_PSX_ORDER_VALUES(pointX, pointY);
-		CTR_PSX_ORDER_VALUES(pointX, pointZ);
 		edgeX -= v1x;
 		edgeY -= v1y;
 		edgeZ -= v1z;
@@ -134,19 +131,15 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 		pointX -= v1x;
 		pointY -= v1y;
 		pointZ -= v1z;
-		CTR_PSX_ORDER_VALUES(pointY, pointZ);
 		// NOTE(aalhendi): Keep each packed half in its retail register through the merge.
 		edgeXY = (u32)(u16)edgeX;
 		edgePoint = (u32)edgeY << 16;
-		CTR_PSX_ORDER_VALUES(edgeXY, edgePoint);
 		edgeXY |= edgePoint;
 		edgePoint = (u32)(u16)edgeZ;
 		pointYZ = (u32)pointX << 16;
-		CTR_PSX_ORDER_VALUES(edgePoint, pointYZ);
 		edgePoint |= pointYZ;
 		pointYZ = (u32)(u16)pointY;
 		pointZHigh = (u32)pointZ << 16;
-		CTR_PSX_ORDER_VALUES(pointYZ, pointZHigh);
 		pointYZ |= pointZHigh;
 
 		CTC2(edgeXY, 0);

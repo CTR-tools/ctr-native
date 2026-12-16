@@ -156,7 +156,7 @@ int MEMCARD_IsFile(int slotIdx, char *save_name)
 
 	fd = open(name, FASYNC | FWRITE);
 	// NOTE(aalhendi): Retail loads -1, stores the descriptor, then branches on the result.
-	CTR_PSX_LOAD_IMMEDIATE(invalidFd, -1);
+	invalidFd = -1;
 	memcard_fd = fd;
 
 	if (fd == invalidFd)

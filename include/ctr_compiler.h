@@ -65,7 +65,6 @@
 #define CTR_PSX_GLOBAL_REGISTER_HINT(registerName)
 #define CTR_PSX_SPILL_HOME(localByteOffset)
 #define CTR_PSX_DEPEND_VALUE(value, dependency)         ((void)(value), (void)(dependency))
-#define CTR_PSX_DEPEND_COPY(result, value, dependency) ((result) = (value), (void)(dependency))
 #define CTR_PSX_ORDER_VALUES(value, dependency)         ((void)(value), (void)(dependency))
 #define CTR_PSX_DEPEND_MEMORY(pointer, dependency)      ((void)(pointer), (void)(dependency))
 #define CTR_PSX_CLOBBER(registerName)                   ((void)0)
@@ -146,7 +145,6 @@
 #define CTR_PSX_LOAD_WORD_VOLATILE(result, nativeValue)                          ((result) = (nativeValue))
 #define CTR_PSX_LOAD_SIGNED_BYTE(result, base, byteOffset, nativeValue)          ((result) = (s8)(nativeValue))
 #define CTR_PSX_LOAD_SIGNED_HALF(result, base, byteOffset, nativeValue)          ((result) = (s16)(nativeValue))
-#define CTR_PSX_LOAD_SIGNED_HALF_VOLATILE(result, base, byteOffset, nativeValue) ((result) = (s16)(nativeValue))
 #define CTR_PSX_LOAD_SIGNED_HALF_AFTER(result, base, byteOffset, nativeValue, dependency) \
 	do                                                                                    \
 	{                                                                                     \
@@ -169,8 +167,6 @@
 	} while (0)
 #define CTR_PSX_SHIFT_LEFT_IN_PLACE(value, shift)                         ((value) = CTR_MipsSll((value), (shift)))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              ((result) = CTR_MipsSra((value), (shift)))
-#define CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(value, shift)             ((value) = CTR_MipsSra((value), (shift)))
-#define CTR_PSX_STORE_WORD(lvalue, value)                                 ((lvalue) = (value))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 ((lvalue) = (s16)(value))
 #define CTR_PSX_SUBTRACT(result, lhs, rhs)                                ((result) = CTR_MipsSubLo((lhs), (rhs)))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register)                    CTR_WriteU32LE((address), (u32)MFC2_S(cop2Register))
@@ -227,7 +223,6 @@
 #define CTR_PSX_SPILL_HOME(localByteOffset)                                      __attribute__((spill_home(localByteOffset)))
 #define CTR_PSX_BIND_VALUE_CLOBBER(value, registerName)                         __asm__("" : "+r"(value) : : registerName)
 #define CTR_PSX_DEPEND_VALUE(value, dependency)                                 __asm__("" : "+r"(value) : "r"(dependency))
-#define CTR_PSX_DEPEND_COPY(result, value, dependency)                          __asm__("" : "=r"(result) : "0"(value), "r"(dependency))
 #define CTR_PSX_ORDER_VALUES(value, dependency)                                 __asm__ volatile("" : : "r"(value), "r"(dependency))
 #define CTR_PSX_DEPEND_MEMORY(pointer, dependency)                              __asm__ volatile("" : "+m"(*(pointer)) : "r"(dependency))
 #define CTR_PSX_CLOBBER(registerName)                                           __asm__ volatile("" : : : registerName)
@@ -278,8 +273,6 @@
 #define CTR_PSX_LOAD_WORD_VOLATILE(result, nativeValue)                      __asm__ volatile("lw %0,%1" : "=r"(result) : "m"(nativeValue))
 #define CTR_PSX_LOAD_SIGNED_BYTE(result, base, byteOffset, nativeValue) __asm__("lb %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "m"(nativeValue))
 #define CTR_PSX_LOAD_SIGNED_HALF(result, base, byteOffset, nativeValue) __asm__("lh %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "m"(nativeValue))
-#define CTR_PSX_LOAD_SIGNED_HALF_VOLATILE(result, base, byteOffset, nativeValue) \
-	__asm__ volatile("lh %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset) : "memory")
 #define CTR_PSX_LOAD_SIGNED_HALF_AFTER(result, base, byteOffset, nativeValue, dependency) \
 	__asm__("lh %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "r"(dependency), "m"(nativeValue))
 #define CTR_PSX_LOAD_UNSIGNED_BYTE(result, base, byteOffset, nativeValue) __asm__("lbu %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "m"(nativeValue))
@@ -290,8 +283,6 @@
 	__asm__("lhu %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "r"(dependency), "m"(nativeValue))
 #define CTR_PSX_SHIFT_LEFT_IN_PLACE(value, shift)                         __asm__("sll %0,%0,%1" : "+r"(value) : "I"(shift))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              __asm__("sra %0,%1,%2" : "=r"(result) : "r"(value), "I"(shift))
-#define CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(value, shift)             __asm__("sra %0,%0,%1" : "+r"(value) : "I"(shift))
-#define CTR_PSX_STORE_WORD(lvalue, value)                                 __asm__ volatile("sw %1,%0" : "=m"(lvalue) : "r"(value))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 __asm__ volatile("sh %1,%0" : "=m"(lvalue) : "r"(value))
 #define CTR_PSX_SUBTRACT(result, lhs, rhs)             __asm__("subu %0,%1,%2" : "=r"(result) : "r"(lhs), "r"(rhs))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register) __asm__ volatile("swc2 $" #cop2Register ",0(%0)" : : "r"(address) : "memory")

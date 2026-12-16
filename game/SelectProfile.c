@@ -370,7 +370,7 @@ void SelectProfile_Init(s16 flags)
 						do
 						{
 							struct Instance *playerInst;
-							CTR_PSX_ADD_POINTER_OFFSET(playerInst, inst, (s16)player * sizeof(struct InstDrawPerPlayer));
+							playerInst = (void *)((char *)(inst) + ((s16)player * sizeof(struct InstDrawPerPlayer)));
 							INST_GETIDPP(playerInst)->pushBuffer = NULL;
 							player++;
 						} while ((s16)player < GAME_TRACKER->numPlyrCurrGame);
@@ -563,7 +563,6 @@ void SelectProfile_ToggleMode(u32 mode)
 
 	// NOTE(aalhendi): Keep the menu base before the shared full-width mask.
 	advMenu = &menuFourAdvProfiles;
-	CTR_PSX_OBSERVE_VALUE(advMenu);
 	styleMask = ~SELECT_PROFILE_DRAW_STYLE_GREEN;
 	advMenu->drawStyle &= styleMask;
 	menuOverwriteAdv.drawStyle &= styleMask;
@@ -1066,7 +1065,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	}
 #endif
 	descriptor = &messageScreens[(s16)screen];
-	CTR_PSX_LOAD_UNSIGNED_HALF(firstString, descriptor, 0, (u16)*descriptor);
+	firstString = (u16)((u16)*descriptor);
 	if (((s16)screen == MC_SCREEN_ERROR_NODATA) && (selectProfileMode == SELECT_PROFILE_SCREEN_SLOT_SELECTED))
 	{
 		CTR_PSX_LOAD_IMMEDIATE(firstString, -1);
@@ -1091,7 +1090,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	{
 		firstString = 0xfc;
 	}
-	CTR_PSX_LOAD_SIGNED_HALF(multiLine, descriptor, 2, CTR_PSX_PAGE_LVALUE(s16, descriptor, 2, (s16)((u32)*descriptor >> 16)));
+	multiLine = (s16)(CTR_PSX_PAGE_LVALUE(s16, descriptor, 2, (s16)((u32)*descriptor >> 16)));
 	if (multiLine == 0)
 	{
 		DecalFont_DrawLine(lngStrings[(s16)firstString], 0x108, 0x12, FONT_BIG, ((s16)JUSTIFY_CENTER) | color);
@@ -1478,7 +1477,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 				register u32 expandedCount CTR_PSX_REGISTER("$2") = savedGhostCount + canChooseEmptySlot;
 				rowCount = expandedCount;
 				CTR_PSX_SHIFT_LEFT_IN_PLACE(expandedCount, 16);
-				CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(expandedCount, 16);
+				expandedCount = CTR_MipsSra(expandedCount, 16);
 				if ((s32)expandedCount > SELECT_PROFILE_GHOST_SLOT_COUNT)
 				{
 					rowCount = SELECT_PROFILE_GHOST_SLOT_COUNT;

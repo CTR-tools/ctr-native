@@ -923,7 +923,7 @@ static __inline__ void RenderSubmit(struct GameTracker *gGT)
 	// Publish each completed front buffer once, then clear its pending slot.
 	if (gGT->frontBuffer != 0)
 	{
-		s32 debugFlags CTR_PSX_LOCAL_REGISTER_HINT("$3");
+		s32 debugFlags;
 		s32 displayClock CTR_PSX_LOCAL_REGISTER_HINT("$5");
 
 		debugFlags = boolDebugDispEnv;

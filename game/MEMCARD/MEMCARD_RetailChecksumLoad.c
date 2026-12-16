@@ -34,7 +34,7 @@ RunChecksum:
 		return MC_RETURN_PENDING;
 	crc = MEMCARD_CRC16(crc, bytes[byteIndex++]);
 	// NOTE(aalhendi): Retail rebuilds the second byte address after the first CRC call.
-	CTR_PSX_ADD_POINTER_OFFSET(checksumByte, bytes, byteIndex);
+	checksumByte = (void *)((char *)(bytes) + (byteIndex));
 	crc = MEMCARD_CRC16(crc, checksumByte[0]);
 	return (u32)(crc != 0);
 }

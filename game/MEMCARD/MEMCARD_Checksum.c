@@ -31,12 +31,12 @@ void MEMCARD_ChecksumSave(u8 *saveBytes, int len)
 
 	crc = 0;
 	// NOTE(aalhendi): Seed the index from the zero CRC register as retail does.
-	CTR_PSX_COPY_VALUE(i, crc);
+	i = crc;
 	len -= 2;
 
 	if (len > 0)
 	{
-		CTR_PSX_COPY_VALUE(end, len);
+		end = len;
 		do
 		{
 			crc = MEMCARD_CRC16(crc, saveBytes[i]);

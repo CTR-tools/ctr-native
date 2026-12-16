@@ -139,7 +139,6 @@ stage1:
 
 	sampleBlock = ptrSampleBlock1;
 	sampleCount = sampleBlock->numSamples;
-	CTR_PSX_OBSERVE_VALUE(sampleCount);
 	audioAllocSize = 0;
 
 	i = 0;
@@ -151,10 +150,10 @@ stage1:
 			u32 byteOffset = (u32)i << 1;
 			u16 *sampleEntry;
 			u16 sampleIndex;
-			register u32 sampleSize CTR_PSX_REGISTER("$4");
+			register u32 sampleSize;
 			struct SpuAddrEntry *entry;
 			// NOTE(aalhendi): Keep the retail indexed lookup; GCC otherwise advances a pointer.
-			CTR_PSX_ADD_POINTER_OFFSET(sampleEntry, sampleBlock, byteOffset);
+			sampleEntry = (void *)((char *)(sampleBlock) + (byteOffset));
 			// NOTE(aalhendi): The index advances after its address has been formed.
 			i++;
 			sampleIndex = sampleEntry[1];
@@ -163,10 +162,8 @@ stage1:
 			entry = (struct SpuAddrEntry *)(((u32)sampleIndex << 2) + (u32)howl_spuAddrs);
 			count = i < count;
 			// NOTE(aalhendi): Retail compares the next index before reading the sample size.
-			CTR_PSX_DEPEND_VALUE(entry, count);
 			sampleSize = entry->spuSize;
 			audioAllocSize += sampleSize << 3;
-			CTR_PSX_RELOAD(sampleBlock->numSamples);
 		} while (count);
 	}
 
@@ -371,7 +368,7 @@ int Bank_Load(int bankID, struct Bank *ptrBank)
 	// NOTE(aalhendi): The pointer dependency leaves the first count load's
 	// delay slot available for the a0-to-a2 copy.
 	GAME_AUDIO_BANK_COUNT_LOAD_AFTER(countCheck, ptrBank);
-	CTR_PSX_COPY_VALUE(bankForAlloc, bankID);
+	bankForAlloc = bankID;
 
 	if (countCheck >= 8)
 	{

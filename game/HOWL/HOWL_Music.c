@@ -172,11 +172,9 @@ u32 Music_AsyncParseBanks(void)
 			goto PARSE_FINISH;
 		gGT = GAME_TRACKER;
 		level = gGT->levelID;
-		CTR_PSX_OBSERVE_VALUE(level);
 		bankCount = 0;
 		bankPodiumStage = 0;
 		bankLoad54 = 0;
-		CTR_PSX_OBSERVE_MEMORY(bankLoad54);
 		if (level >= GEM_STONE_VALLEY)
 			goto DEFAULT_DRIVERS_DONE;
 		mode = gGT->gameMode1;
@@ -336,10 +334,10 @@ u32 Music_AsyncParseBanks(void)
 			level = gGT->levelID;
 			if (level < INTRO_RACE_TODAY)
 			{
-				register u8 *entry CTR_PSX_REGISTER("$2");
+				register u8 *entry;
 				entry = (u8 *)levBank_Song;
 				// NOTE(aalhendi): The table contains unsigned IDs and retail adds the index before its base.
-				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, entry, level);
+				entry = (void *)((char *)(entry) + (level));
 				songID = *entry;
 			}
 			else if (level == MAIN_MENU_LEVEL)

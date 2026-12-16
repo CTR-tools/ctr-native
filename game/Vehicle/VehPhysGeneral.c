@@ -238,7 +238,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		register int rawSpeed CTR_PSX_REGISTER("$2");
 		int baseSpeed;
 
-		CTR_PSX_LOAD_SIGNED_HALF(initialDirection, driver, offsetof(struct Driver, forwardDir), driver->forwardDir);
+		initialDirection = (s16)(driver->forwardDir);
 		CTR_PSX_BIND_VALUE_CLOBBER(initialDirection, "$4");
 		{
 			register int simpleTurn CTR_PSX_REGISTER("$3");
@@ -249,7 +249,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			CTR_PSX_LOAD_SIGNED_HALF(rawSpeed, driver, offsetof(struct Driver, speedApprox), driver->speedApprox);
 			rotCurrW_original = CTR_MipsSll(simpleTurn, 8);
 		}
-		CTR_PSX_LOAD_SIGNED_HALF(baseSpeed, driver, offsetof(struct Driver, baseSpeed), driver->baseSpeed);
+		baseSpeed = (s16)(driver->baseSpeed);
 		if (rawSpeed < 1)
 		{
 			if (baseSpeed < 0)
@@ -275,15 +275,15 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		{
 			register u32 flippedActions CTR_PSX_REGISTER("$8");
 
-			CTR_PSX_LOAD_WORD(flippedActions, actionsFlagSet);
+			flippedActions = actionsFlagSet;
 			rotCurrW_original = CTR_MipsNegLo(rotCurrW_original);
 			flippedActions ^= ACTION_STEER_LEFT;
-			CTR_PSX_STORE_WORD(actionsFlagSet, flippedActions);
+			actionsFlagSet = flippedActions;
 		}
 		{
 			register u32 testedActions CTR_PSX_REGISTER("$8");
 
-			CTR_PSX_LOAD_WORD(testedActions, actionsFlagSet);
+			testedActions = actionsFlagSet;
 			{
 				u32 touchesGround;
 
@@ -322,7 +322,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			int currentRate;
 			int mirrored;
 
-			CTR_PSX_LOAD_SIGNED_HALF(currentRate, driver, offsetof(struct Driver, rotationSpinRate), driver->rotationSpinRate);
+			currentRate = (s16)(driver->rotationSpinRate);
 			if (rotCurrW_original == 0)
 			{
 #if defined(CTR_NATIVE)
@@ -485,7 +485,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 	turnResistMaxProduct = CTR_MipsMulLo((u8)driver->const_turnResistMax, classSpeed_original);
 	turnResistMinProduct = CTR_MipsMulLo((u8)driver->const_turnResistMin, classSpeed_original);
 	turnAngleValue = driver->turnAngleLerpVel;
-	CTR_PSX_LOAD_SIGNED_HALF_AFTER(modelRotVelocity, driver, offsetof(struct Driver, const_modelRotVelMax), driver->const_modelRotVelMax, turnAngleValue);
+	modelRotVelocity = (s16)(driver->const_modelRotVelMax);
 	turnResistMaxBitshift = CTR_MipsSra(turnResistMaxProduct, 8);
 	turnResistMinBitshift = CTR_MipsSra(turnResistMinProduct, 8);
 
@@ -494,7 +494,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		register u32 brakeActions CTR_PSX_REGISTER("$8");
 		b32 brakeWithAccel;
 
-		CTR_PSX_LOAD_WORD_AFTER(brakeActions, actionsFlagSet, modelRotVelocity);
+		brakeActions = actionsFlagSet;
 #if defined(CTR_NATIVE)
 		brakeWithAccel = (b32)(brakeActions & ACTION_BRAKE_WITH_ACCEL);
 #else
@@ -521,7 +521,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 				int classHalfSpeed;
 				int minModelVelocity;
 
-				CTR_PSX_LOAD_SIGNED_HALF(modelSpeed, driver, offsetof(struct Driver, speed), driver->speed);
+				modelSpeed = (s16)(driver->speed);
 				CTR_PSX_LOAD_SIGNED_HALF(minModelVelocity, driver, offsetof(struct Driver, const_modelRotVelMin), driver->const_modelRotVelMin);
 				classHalfSpeed = CTR_MipsSra(classSpeedPacked, VEH_PHYS_ANGULAR_CLASS_SPEED_HALF_SHIFT);
 #if !defined(CTR_NATIVE)
@@ -614,7 +614,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 
 			if (rotCurrW_original < 0)
 			{
-				CTR_PSX_NEGATE_IN_PLACE(rotationRateAbs);
+				rotationRateAbs = CTR_MipsNegLo(rotationRateAbs);
 			}
 			if (turnResistance < rotationRateAbs)
 			{
@@ -622,7 +622,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 				register int minResistance CTR_PSX_REGISTER("$5") = turnResistMinBitshift;
 				register int maxResistance CTR_PSX_REGISTER("$6");
 
-				CTR_PSX_LOAD_SIGNED_HALF(fireSpeed, driver, offsetof(struct Driver, fireSpeed), driver->fireSpeed);
+				fireSpeed = (s16)(driver->fireSpeed);
 				maxResistance = turnResistMaxBitshift;
 				CTR_PSX_OBSERVE_VALUE(maxResistance);
 				if (fireSpeed < 0)
@@ -646,9 +646,9 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			int lerpResult;
 			int narrowedTurnAngle;
 
-			CTR_PSX_COPY_VALUE(lerpDriver, driver);
+			lerpDriver = driver;
 			CTR_PSX_LOAD_SIGNED_HALF(driftAngleValue, driver, offsetof(struct Driver, turnAngleCurr), driver->turnAngleCurr);
-			CTR_PSX_COPY_VALUE(lerpTurn, turnAngleValue);
+			lerpTurn = turnAngleValue;
 			lerpResult = VehPhysGeneral_LerpToForwards(lerpDriver, driftAngleValue, lerpTurn, lerpTarget);
 
 			narrowedTurnAngle = CTR_MipsSll(lerpResult, 16);
@@ -674,7 +674,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 	{
 		register int turnFrameTime CTR_PSX_REGISTER("$8");
 
-		CTR_PSX_LOAD_WORD(turnFrameTime, elapsedTimeMS);
+		turnFrameTime = elapsedTimeMS;
 		CTR_PSX_KEEP_VALUE(turnFrameTime);
 #if defined(CTR_NATIVE)
 		driftAngleValue = CTR_MipsAddLo(driftAngleValue, CTR_MipsSra(CTR_MipsMulLo(turnAngleValue, turnFrameTime), VEH_PHYS_ANGULAR_TURN_INTEGRATION_SHIFT));
@@ -754,8 +754,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 					}
 				}
 
-				CTR_PSX_LOAD_SIGNED_HALF(steerVelocityLimit, driver, offsetof(struct Driver, const_SteerAccelTurnVelLimit),
-				                         driver->const_SteerAccelTurnVelLimit);
+				steerVelocityLimit = (s16)(driver->const_SteerAccelTurnVelLimit);
 				if (0 < rotCurrW_original)
 				{
 					int updatedRotation = CTR_MipsAddLo(rotCurrW_original, steerAcceleration);
@@ -863,17 +862,16 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			{
 				wobbleVelocity = CTR_MipsNegLo(VEH_PHYS_ANGULAR_TURN_WOBBLE_MIN_DELTA);
 			}
-			CTR_PSX_COPY_VALUE(wobbleAngleArg, turnResistMaxBitshift);
+			wobbleAngleArg = turnResistMaxBitshift;
 			wobbleStepAbs = wobbleVelocity;
 			if (wobbleVelocity < 0)
 			{
 				CTR_PSX_NEGATE_IN_PLACE(wobbleStepAbs);
 			}
-			CTR_PSX_FORGET_VALUE(wobbleTimer);
 			turnResistMaxBitshift = VehCalc_InterpBySpeed(wobbleAngleArg, wobbleStepAbs, 0);
 		}
 		{
-			register int mapSpeed CTR_PSX_REGISTER("$4");
+			register int mapSpeed;
 			register int mapMinimum CTR_PSX_REGISTER("$5");
 			register int mapMaximum CTR_PSX_REGISTER("$6");
 			int mappedTurn;
@@ -885,13 +883,13 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			CTR_PSX_ZERO_VALUE(mapMinimum);
 			CTR_PSX_LOAD_IMMEDIATE(mapMaximum, VEH_PHYS_ANGULAR_AIR_TURN_SPEED_MAX);
 			CTR_PSX_LOAD_WORD(mapSpeed, speedApprox);
-			CTR_PSX_LOAD_SIGNED_HALF(turnResistMinBitshift, driver, offsetof(struct Driver, angle), driver->angle);
+			turnResistMinBitshift = (s16)(driver->angle);
 			driver->turnWobbleTimer = (s16)wobbleTimer;
 			driver->turnWobbleAngle = (s16)turnResistMaxBitshift;
 			driver->turnWobbleVelocity = (s16)wobbleVelocity;
 			mappedTurn = VehCalc_MapToRange(mapSpeed, mapMinimum, mapMaximum, turnAngleValue, 0);
 
-			CTR_PSX_LOAD_WORD(frameTime, elapsedTimeMS);
+			frameTime = elapsedTimeMS;
 			frameTime = CTR_MipsMulLo(mappedTurn, frameTime);
 			CTR_PSX_SHIFT_RIGHT_ARITHMETIC(rotationDelta, frameTime, VEH_PHYS_ANGULAR_TURN_INTEGRATION_SHIFT);
 			absRotationDelta = rotationDelta;
@@ -949,11 +947,10 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 
 		LAB_VehPhysGeneral_TerrainLean:
 		{
-			register int neutralScale CTR_PSX_REGISTER("$2") = VEH_PHYS_ANGULAR_TERRAIN_SCALE_NEUTRAL;
+			register int neutralScale = VEH_PHYS_ANGULAR_TERRAIN_SCALE_NEUTRAL;
 			register struct Terrain *leanTerrain CTR_PSX_REGISTER("$8");
 
-			CTR_PSX_LOAD_WORD(leanTerrain, terrain);
-			CTR_PSX_KEEP_VALUE(leanTerrain);
+			leanTerrain = terrain;
 			if (leanTerrain->turnLeanScale != neutralScale)
 			{
 				register int leanProduct CTR_PSX_REGISTER("$8") = CTR_MipsMulLo(rotCurrW_original, leanTerrain->turnLeanScale);
@@ -969,7 +966,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		register int axisFrameTime CTR_PSX_REGISTER("$8");
 		int axisDelta;
 
-		CTR_PSX_LOAD_WORD(axisFrameTime, elapsedTimeMS);
+		axisFrameTime = elapsedTimeMS;
 		axisFrameTime = CTR_MipsMulLo(rotCurrW_original, axisFrameTime);
 		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(axisDelta, axisFrameTime, VEH_PHYS_ANGULAR_AXIS_INTEGRATION_SHIFT);
 		driver->axisRotationX = (s16)(CTR_MipsAddLo((u16)driver->axisRotationX, axisDelta) & VEH_PHYS_ANGULAR_ANGLE_MASK);
@@ -1034,9 +1031,7 @@ int VehPhysGeneral_LerpToForwards(struct Driver *d, int currentAngle, int curren
 			{
 				baseStrength = (u8)driver->const_ModelTurnReturnStrength;
 				angleDelta = CTR_MipsSubLo(currentAngle, target);
-				CTR_PSX_BIND_VALUE_CLOBBER(baseStrength, "$3");
 				lerpStrength = CTR_MipsSll(baseStrength, 4);
-				CTR_PSX_BIND_VALUE_CLOBBER(lerpStrength, "$3");
 				lerpStrength = CTR_MipsSubLo(lerpStrength, baseStrength);
 			}
 			else
@@ -1069,7 +1064,6 @@ int VehPhysGeneral_LerpToForwards(struct Driver *d, int currentAngle, int curren
 	velocity = VehCalc_InterpBySpeed(velocity, driver->const_ModelTurnVelocityLerp, desiredVelocity);
 	if (mirrored)
 	{
-		CTR_PSX_CLOBBER("$2");
 		return CTR_MipsNegLo(velocity);
 	}
 	return velocity;
@@ -1155,33 +1149,33 @@ void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *driverArg)
 		register int rangeStart CTR_PSX_REGISTER("$5") = 0;
 		int mappedStart = rangeStart;
 		register int rangeEnd CTR_PSX_REGISTER("$6");
-		register int mappedEnd CTR_PSX_REGISTER("$2");
+		register int mappedEnd;
 		int mappedDecrease;
 		register int baseSpeed CTR_PSX_REGISTER("$6");
-		register int baseSpeedBits CTR_PSX_REGISTER("$5");
+		register int baseSpeedBits;
 		int absBaseSpeed;
 		int turnDecrease;
 		int nextBaseSpeed;
 
 		CTR_PSX_KEEP_VALUE(mappedStart);
-		CTR_PSX_LOAD_UNSIGNED_HALF(ampTurn, d, offsetof(struct Driver, ampTurnState), d->ampTurnState);
+		ampTurn = (u16)(d->ampTurnState);
 		CTR_PSX_LOAD_UNSIGNED_BYTE(rangeEnd, d, offsetof(struct Driver, const_BackwardTurnRate), d->const_BackwardTurnRate);
 		CTR_PSX_LOAD_SIGNED_HALF(mappedEnd, d, offsetof(struct Driver, const_TurnDecreaseRate), d->const_TurnDecreaseRate);
-		CTR_PSX_SHIFT_LEFT_IN_PLACE(ampTurn, 16);
-		CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(ampTurn, 24);
+		ampTurn = CTR_MipsSll(ampTurn, 16);
+		ampTurn = CTR_MipsSra(ampTurn, 24);
 		if (ampTurn < 0)
 		{
 			ampTurn = CTR_MipsNegLo(ampTurn);
 		}
 		mappedDecrease = VehCalc_MapToRange(ampTurn, rangeStart, rangeEnd, mappedStart, mappedEnd);
 		turnDecrease = mappedDecrease;
-		CTR_PSX_LOAD_SIGNED_HALF(baseSpeed, d, offsetof(struct Driver, baseSpeed), d->baseSpeed);
-		CTR_PSX_LOAD_UNSIGNED_HALF(baseSpeedBits, d, offsetof(struct Driver, baseSpeed), d->baseSpeed);
+		baseSpeed = (s16)(d->baseSpeed);
+		baseSpeedBits = (u16)(d->baseSpeed);
 		absBaseSpeed = baseSpeed;
 
 		if (baseSpeed < 0)
 		{
-			CTR_PSX_NEGATE_IN_PLACE(absBaseSpeed);
+			absBaseSpeed = CTR_MipsNegLo(absBaseSpeed);
 		}
 		if (absBaseSpeed < turnDecrease)
 		{
@@ -1330,14 +1324,13 @@ PROCESS_ACCEL:
 				movement.x = CTR_MipsSubLo(movementX, rotatedX);
 				movement.z = CTR_MipsSubLo(movementZ, rotatedZ);
 				movement.y = CTR_MipsSubLo(movement.y, rotatedY);
-				CTR_PSX_MEMORY_BARRIER();
 			}
 
-			CTR_PSX_NEGATE(directionOrImpulse, rotatedX);
+			directionOrImpulse = CTR_MipsNegLo(rotatedX);
 			d->forwardAccelVector.x = (s16)directionOrImpulse;
-			CTR_PSX_NEGATE(directionOrImpulse, rotatedY);
+			directionOrImpulse = CTR_MipsNegLo(rotatedY);
 			d->forwardAccelVector.y = (s16)directionOrImpulse;
-			CTR_PSX_NEGATE(directionOrImpulse, rotatedZ);
+			directionOrImpulse = CTR_MipsNegLo(rotatedZ);
 			d->forwardAccelVector.z = (s16)directionOrImpulse;
 		}
 		goto FINISH_FORWARD_IMPULSE;
@@ -1636,7 +1629,7 @@ NOT_JUMPING:
 				int timerValue;
 				int timerLowPart;
 
-				CTR_PSX_LOAD_SIGNED_HALF(needleValue, d, offsetof(struct Driver, speedometerNeedleValue), d->speedometerNeedleValue);
+				needleValue = (s16)(d->speedometerNeedleValue);
 				VEH_LOAD_GAME_TRACKER(gGT);
 #if defined(CTR_NATIVE)
 				blendedValue = needleValue * VEH_PHYS_JUMP_SPEEDOMETER_BLEND_OLD;
@@ -1666,7 +1659,7 @@ NOT_JUMPING:
 			register int blendedValue CTR_PSX_REGISTER("$3") =
 			    CTR_MipsAddLo(d->speedometerNeedleValue * VEH_PHYS_JUMP_SPEEDOMETER_BLEND_OLD, speedApprox * VEH_PHYS_JUMP_SPEEDOMETER_BLEND_NEW);
 
-			CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(blendedValue, VEH_PHYS_JUMP_SPEEDOMETER_BLEND_SHIFT);
+			blendedValue = CTR_MipsSra(blendedValue, VEH_PHYS_JUMP_SPEEDOMETER_BLEND_SHIFT);
 			nextNeedleValue = (s16)blendedValue;
 		}
 		d->speedometerNeedleValue = nextNeedleValue;
@@ -2018,13 +2011,13 @@ int VehPhysGeneral_GetBaseSpeed(struct Driver *driver)
 	int productSign;
 #endif
 
-	CTR_PSX_LOAD_SIGNED_BYTE(speedAdditional, d, offsetof(struct Driver, numWumpas), d->numWumpas);
+	speedAdditional = (s8)(d->numWumpas);
 	if (speedAdditional > VEH_BASE_SPEED_MAX_WUMPA)
 	{
 		speedAdditional = VEH_BASE_SPEED_MAX_WUMPA;
 	}
 	CTR_PSX_BIND_VALUE_CLOBBER(speedAdditional, "$5");
-	CTR_PSX_LOAD_SIGNED_BYTE(turboMultiplier, d, offsetof(struct Driver, turboConst), d->turboConst);
+	turboMultiplier = (s8)(d->turboConst);
 #if !defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail keeps one signed-division magic value live
 	// across the clamp, then reuses it for both divisions below.
@@ -2072,12 +2065,10 @@ int VehPhysGeneral_GetBaseSpeed(struct Driver *driver)
 		productSign = CTR_MipsSra(wumpaProduct, 31);
 		speedAdditional = CTR_MipsSubLo(CTR_MipsSra(speedAdditional, 2), productSign);
 #endif
-		CTR_PSX_BIND_VALUE_CLOBBER(speedAdditional, "$13");
 		speedSum = CTR_MipsAddLo(speedAdditional, turboMultiplier);
 		CTR_PSX_BIND_VALUE_CLOBBER(speedSum, "$11");
 		speedAdditional = CTR_MipsSra(speedSum, VEH_BASE_SPEED_STAT_BLEND_SHIFT);
 	}
-	CTR_PSX_BIND_VALUE_CLOBBER(speedAdditional, "$2");
 
 	if ((d->actionsFlagSet & ACTION_MASK_WEAPON) != 0)
 	{

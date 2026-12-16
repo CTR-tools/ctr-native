@@ -34,7 +34,7 @@
 void COLL_MOVED_QUADBLK_TestTriangles(struct QuadBlock *quad, struct ScratchpadStruct *sps)
 {
 	register struct QuadBlock *quadCursor CTR_PSX_REGISTER("$25") = quad;
-	register struct ScratchpadStruct *context CTR_PSX_REGISTER("$4") = sps;
+	register struct ScratchpadStruct *context = sps;
 	// NOTE(aalhendi): These eight internal work roles use measured register colors.
 	// Reused colors constrain allocation; only the A0/T9 owners above are ABI state.
 	register u32 flags CTR_PSX_REGISTER("$3");

@@ -70,7 +70,7 @@ s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
 	i = 0;
 	if (numGhosts > 0)
 	{
-		CTR_PSX_COPY_VALUE(loopCard, card);
+		loopCard = card;
 		do
 		{
 			// NOTE(aalhendi): Offset-first addition preserves retail's MIPS
@@ -255,7 +255,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 		question[19] = '\0';
 		if (numGhosts > 0)
 		{
-			CTR_PSX_COPY_VALUE(card, cardStart);
+			card = cardStart;
 			do
 			{
 				questionArg = &CTR_PSX_PAGE_LVALUE(char, questionPage, (s16)RETAIL_GHOST_TEMPLATE_LOW, *question);
@@ -281,7 +281,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	descriptionLen = strlen(description);
 	strcat(description + descriptionLen, lngStrings[metaDataLEV[(s16)level].name_LNG]);
 	descriptionPtr = description;
-	CTR_PSX_COPY_VALUE(descriptionArg, descriptionPtr);
+	descriptionArg = descriptionPtr;
 	colon = strcatData1_colon;
 	strcat(descriptionArg, colon);
 	strcat(descriptionPtr + strlen(descriptionPtr), lngStrings[MetaDataCharacters[(s16)characterCopy].name_LNG_short]);
@@ -428,7 +428,7 @@ void RefreshCard_StopMemcardAction(void)
 void RefreshCard_SetScreenText(int screenText)
 {
 	// NOTE(aalhendi): The explicit store keeps the retail nop after jal.
-	CTR_PSX_STORE_HALF(mcScreenText, screenText);
+	mcScreenText = (s16)(screenText);
 	RefreshCard_Unknown1();
 }
 
@@ -656,14 +656,12 @@ void RefreshCard_Unknown3(void)
 				count = card->numGhostProfilesSaved;
 				row = card->ghostProfile_rowSelect;
 				// NOTE(aalhendi): Retail decrements the count before subtracting the row.
-				CTR_PSX_SUBTRACT(remaining, count - 1, row);
+				remaining = CTR_MipsSubLo(count - 1, row);
 				if (remaining != 0)
 				{
-					register char *nextProfiles CTR_PSX_REGISTER("$5");
+					register char *nextProfiles;
 					char *destination = (char *)(row * sizeof(struct GhostProfile) + (u32)profiles);
-					CTR_PSX_OBSERVE_VALUE(destination);
-					CTR_PSX_ADD_POINTER_IMMEDIATE(nextProfiles, card, offsetof(struct MemcardState, ghostProfile_memcard) + sizeof(struct GhostProfile),
-					                              (char *)&card->ghostProfile_memcard[1]);
+					nextProfiles = (char *)&card->ghostProfile_memcard[1];
 					memmove(destination, (char *)(row * sizeof(struct GhostProfile) + (u32)nextProfiles), remaining * sizeof(struct GhostProfile));
 				}
 				card->numGhostProfilesSaved--;
@@ -685,7 +683,7 @@ void RefreshCard_Unknown3(void)
 		default:
 		pollError:
 			keepPolling = true;
-			CTR_PSX_STORE_HALF(boolError, keepPolling);
+			boolError = (s16)(keepPolling);
 			break;
 		}
 		break;
@@ -845,14 +843,14 @@ void RefreshCard_Unknown3(void)
 				s32 remaining;
 				s32 count = card->numGhostProfilesSaved;
 				s32 row = card->ghostProfile_indexSave;
-				CTR_PSX_SUBTRACT(remaining, count - 1, row);
+				remaining = CTR_MipsSubLo(count - 1, row);
 
 				if (remaining != 0)
 				{
 					register char *destination = (char *)&card->ghostProfile_memcard[1];
 					register char *source;
 					destination = (char *)(row * sizeof(struct GhostProfile) + (u32)destination);
-					CTR_PSX_ADD_POINTER_IMMEDIATE(source, card, offsetof(struct MemcardState, ghostProfile_memcard), (char *)card->ghostProfile_memcard);
+					source = (char *)card->ghostProfile_memcard;
 					memmove(destination, (char *)(row * sizeof(struct GhostProfile) + (u32)source), remaining * sizeof(struct GhostProfile));
 				}
 
@@ -1019,7 +1017,7 @@ void RefreshCard_Unknown4(void)
 		{
 			register s32 ioFlags CTR_PSX_REGISTER("$2");
 			desiredResult = MC_RESULT_READY_LOAD;
-			CTR_PSX_LOAD_WORD(ioFlags, card->memcardUnk1);
+			ioFlags = card->memcardUnk1;
 #if defined(CTR_NATIVE)
 			ioFlags &= 8;
 #else
@@ -1052,7 +1050,7 @@ void RefreshCard_Unknown4(void)
 	{
 		register s32 actionValue CTR_PSX_REGISTER("$3") = card->frame1_memcardAction;
 		s32 formatAction;
-		CTR_PSX_LOAD_IMMEDIATE(formatAction, MC_ACTION_Format);
+		formatAction = MC_ACTION_Format;
 		if (actionValue == formatAction)
 		{
 			// NOTE(aalhendi): Keep this arm separate from the IO-error

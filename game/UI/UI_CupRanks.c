@@ -14,7 +14,6 @@ void UI_CupStandings_FinalizeCupRanks(void)
 	s32 *positions;
 
 	bestRank = 99;
-	CTR_PSX_OBSERVE_VALUE(bestRank);
 	trackerInput = GAME_TRACKER;
 	// NOTE(aalhendi): Keep the loop tracker compiler-managed so GCC can
 	// cache the leading score rather than reload it on every comparison.

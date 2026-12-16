@@ -583,7 +583,6 @@ LAB_Characters_DrawWindows_Loop:
 		// startX + sizeX out of bounds
 		rectEnd = (s16)pb->rect.x;
 		rectSize = (s16)pb->rect.w;
-		CTR_PSX_RELOAD(pb->rect.x);
 		rectPosition = (u16)pb->rect.x;
 		rectEnd += rectSize;
 		rectEnd = rectEnd < MM_CHARACTER_SELECT_SCREEN_W + 1;
@@ -610,7 +609,6 @@ LAB_Characters_DrawWindows_Loop:
 		// startY + sizeY out of bounds
 		rectEnd = (s16)pb->rect.y;
 		rectSize = (s16)pb->rect.h;
-		CTR_PSX_RELOAD(pb->rect.y);
 		rectPosition = (u16)pb->rect.y;
 		rectEnd += rectSize;
 		rectEnd = rectEnd < MM_CHARACTER_SELECT_SCREEN_H + 1;

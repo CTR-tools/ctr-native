@@ -86,7 +86,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	centerDiffX = node->data.hitbox.center.x - sps->Union.QuadBlockColl.pos.x;
 	sps->collision.instanceHitbox.centerDelta.y = 0;
 	sps->collision.instanceHitbox.centerDelta.x = centerDiffX;
-	CTR_PSX_MEMORY_BARRIER();
 	centerDiffZ = node->data.hitbox.center.z - sps->Union.QuadBlockColl.pos.z;
 	sps->collision.instanceHitbox.centerDelta.z = centerDiffZ;
 	diffY = 0;
@@ -176,7 +175,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		{
 			projY = CTR_MipsSra(CTR_MipsMulLo(factor, diffY), 12);
 		}
-		CTR_PSX_KEEP_VALUE(projX);
 		projZ = CTR_MipsSra(CTR_MipsMulLo(factor, diffZ), 12);
 		relativeLow = (u32)CTR_MipsSubLo(projX, centerDiffX) & 0xffff;
 		relativeHigh = (u32)CTR_MipsSll(CTR_MipsSubLo(projY, centerDiffY), 16);
@@ -353,7 +351,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	sps->hit.pushOut.y = (s16)(s32)((u32)(u16)node->data.hitbox.center.y + (u32)scaledY);
 	sps->hit.hitPos.y = sps->hit.pushOut.y;
 	hitValue = (u32)(s32)((u32)(u16)node->data.hitbox.center.z + (u32)scaledZ);
-	CTR_PSX_KEEP_VALUE(hitValue);
 	sps->hit.pushOut.z = (s16)hitValue;
 	sps->hit.hitPos.z = sps->hit.pushOut.z;
 

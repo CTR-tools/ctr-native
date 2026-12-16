@@ -686,7 +686,6 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 						u32 downPressed = buttonTap & BTN_DOWN;
 						if ((buttonTap & inputMask) != 0)
 						{
-							CTR_PSX_KEEP_VALUE(transitionState);
 							do
 							{
 								if (downPressed != 0)
@@ -810,14 +809,13 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		if (CTR_PSX_PAGE_LVALUE(s16, lapReloadPage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, mm_trackLapBoxOpen) != 0)
 		{
 			s16 lapSelTransitionState;
+#ifndef CTR_NATIVE
 			{
-				register u32 lapMenuPage CTR_PSX_REGISTER("$3");
+				register u32 lapMenuPage;
 				lapMenuPage = MM_OVERLAY_PAGE_VALUE;
-#ifdef CTR_NATIVE
-#else
 				asm volatile(".endif" : "+r"(lapMenuPage));
-#endif
 			}
+#endif
 		trackLapMenu:
 			lapSelTransitionState = 0;
 			mm_menuLapSelect.rowSelected = uselessLapRowCopy;
@@ -879,7 +877,6 @@ trackSelectionMenuDone:
 				             : "+r"(currentTrack));
 #endif
 				menuUpdate = menuLocal;
-				CTR_PSX_DEPEND_VALUE(menuUpdate, currentTrack);
 				menuUpdate->rowSelected = currentTrack;
 			}
 		}
@@ -909,7 +906,6 @@ trackSelectionMenuDone:
 		    : "=r"(scanTracker));
 #endif
 		trackCount = numTracks;
-		CTR_PSX_DEPEND_VALUE(trackCount, scanTracker);
 		scanMenu = menuLocal;
 #ifndef CTR_NATIVE
 		asm volatile("lw %0,%%lo("
@@ -1504,8 +1500,8 @@ trackSelectionMenuDone:
 #endif
 							do
 							{
-								register struct TrackSelectMapOffset *mapOffset CTR_PSX_REGISTER("$4");
-								register struct RectMenu *mapDrawMenu CTR_PSX_REGISTER("$15");
+								register struct TrackSelectMapOffset *mapOffset;
+								register struct RectMenu *mapDrawMenu;
 								register struct GameTracker *mapDrawTracker CTR_PSX_REGISTER("$8");
 								s32 mapLayerIndex;
 								mapDrawTracker = GAME_TRACKER;

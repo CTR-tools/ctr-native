@@ -517,9 +517,7 @@ void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s3
 		bytesPerPixel = 2;
 	}
 
-	CTR_PSX_FORGET_VALUE(bytesPerPixel);
 	pixelBytes = (u16)bytesPerPixel;
-	CTR_PSX_KEEP_VALUE(pixelBytes);
 	pixelWidth = (u16)videoWidth;
 	vlcRowSize = pixelWidth * pixelBytes;
 	paddedHeight = ((((s32)(((u16)videoHeight) - 1) >> 4) + 1) * 0x10) & 0xffff;

@@ -1383,7 +1383,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		        "mfhi %0"
 		        : "=r"(lowGravityProductHigh), "=r"(lowGravitySign)
 		        : "r"(lowGravityNumerator), "r"(lowGravityMagicAndQuotient));
-		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(lowGravityMagicAndQuotient, lowGravityProductHigh, 5);
+		lowGravityMagicAndQuotient = CTR_MipsSra(lowGravityProductHigh, 5);
 		CTR_PSX_OBSERVE_VALUE(lowGravityMagicAndQuotient);
 		gravityY = CTR_MipsSubLo(lowGravityMagicAndQuotient, lowGravitySign);
 #endif
@@ -1425,7 +1425,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 
 	fireSpeed = driver->fireSpeed;
 	slopeForwardSpeedBonus = driver->const_SlopeForwardSpeedBonus;
-	CTR_PSX_KEEP_VALUE(slopeForwardSpeedBonus);
 	localZ = CTR_MipsAddLo(localZ, gravityZ);
 	speedLimit = CTR_MipsAddLo(fireSpeed, slopeForwardSpeedBonus);
 	if (localZ > speedLimit)
@@ -2259,7 +2258,6 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 			__asm__ volatile("sll %0,%1,6" : "=r"(shiftedDiffY) : "r"(diffY));
 #endif
 			driver->velocity.x = CTR_MipsAddLo(velocityX, diffX);
-			CTR_PSX_MEMORY_BARRIER();
 			velocityY = driver->velocity.y;
 			velocityZ = driver->velocity.z;
 			driver->velocity.y = CTR_MipsAddLo(velocityY, shiftedDiffY);
@@ -2299,7 +2297,7 @@ static inline u8 VehPhysForce_TranslateMatrix_RemapIndex(u8 matrixIndex, int fro
 	quotient = CTR_MipsDiv(scaledIndex, fromLast);
 	CTR_PSX_OBSERVE_VALUE(quotient);
 
-	CTR_PSX_LOAD_IMMEDIATE(fullBlend, VEH_PHYS_FORCE_MATRIX_BLEND_FULL);
+	fullBlend = VEH_PHYS_FORCE_MATRIX_BLEND_FULL;
 	blend = CTR_MipsSubLo(fullBlend, quotient);
 	CTR_PSX_OBSERVE_VALUE(fullBlend);
 
@@ -2897,7 +2895,6 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	normalX = (s16)normalXBits;
 	normalYBits = (u16)normalVector[1];
 	matrix->m[1][1] = (s16)normalYBits;
-	CTR_PSX_OBSERVE_MEMORY(matrix->m[1][1]);
 	normalY = (s16)normalYBits;
 	// NOTE(aalhendi): Retail overlaps the trig-table page setup with the normal-Z
 	// load and sign extension. Keep that scheduling detail out of native builds.
@@ -2927,7 +2924,6 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	if (IS_ANG_FIRST_OR_THIRD_QUADRANT(angle))
 	{
 		trigCos = CTR_MipsSra((s32)packedTrig, 16);
-		CTR_PSX_KEEP_VALUE(trigCos);
 		packedTrig = (u32)CTR_MipsSra(CTR_MipsSll((s32)packedTrig, 16), 16);
 		if (!IS_ANG_THIRD_OR_FOURTH_QUADRANT(angle))
 		{
@@ -2938,7 +2934,7 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	else
 	{
 		trigLowTemp = CTR_MipsSll((s32)packedTrig, 16);
-		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(trigCos, trigLowTemp, 16);
+		trigCos = CTR_MipsSra(trigLowTemp, 16);
 		packedTrig = (u32)CTR_MipsSra((s32)packedTrig, 16);
 		if (!IS_ANG_THIRD_OR_FOURTH_QUADRANT(angle))
 		{

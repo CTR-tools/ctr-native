@@ -414,7 +414,7 @@ static inline int MainFreeze_ConfigSin(u32 angle)
 		if ((trigAngle & ANG_QUADRANT_BIT) != 0)                                  \
 		{                                                                         \
 			register u32 trigLow = (u32)(sine) << 16;                             \
-			CTR_PSX_KEEP_VALUE_RELAXED(trigLow);                                  \
+			(void)0;                                                              \
 			(cosine) = (s32)trigLow >> 16;                                        \
 			(sine) = (s32)(sine) >> 16;                                           \
 			if ((trigAngle & ANG_SIGN_BIT) != 0)                                  \
@@ -490,7 +490,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		int textY;
 		register char **strings CTR_PSX_REGISTER("$3");
 		CTR_PSX_DEPEND_VALUE(isNamcoArg, textX);
-		CTR_PSX_COPY_VALUE(namcoIndex, isNamcoArg);
+		namcoIndex = isNamcoArg;
 		textY = posY_MultiLine[namcoIndex * 2];
 		CTR_PSX_LOAD_WORD_AFTER(strings, lngStrings, textY);
 
@@ -566,10 +566,10 @@ void MainFreeze_ConfigSetupEntry(void)
 		register const u16 *optionCountPtr CTR_PSX_REGISTER("$3");
 		register const s16 *upperCountBase CTR_PSX_REGISTER("$3");
 		int upperCountOffset;
-		register const s16 *upperCountPtr CTR_PSX_REGISTER("$4");
-		register int rangeOffset CTR_PSX_REGISTER("$3");
-		register struct RacingWheelData *rangeBase CTR_PSX_REGISTER("$6");
-		register struct RacingWheelData *rangeDest CTR_PSX_REGISTER("$3");
+		register const s16 *upperCountPtr;
+		register int rangeOffset;
+		register struct RacingWheelData *rangeBase;
+		register struct RacingWheelData *rangeDest;
 
 		if ((tap & (BTN_UP | BTN_LEFT)) != 0)
 		{
@@ -587,25 +587,21 @@ void MainFreeze_ConfigSetupEntry(void)
 		{
 			upperCountOffset = isNamco * sizeof(*upperCountPtr);
 			upperCountBase = (const s16 *)raceConfig_unk80084290;
-			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(upperCountPtr, upperCountBase, upperCountOffset);
+			upperCountPtr = (void *)((char *)(upperCountBase) + (upperCountOffset));
 			optionRaw = (u16)raceWheelConfigOptionIndex;
-			CTR_PSX_LOAD_SIGNED_HALF_AFTER(maxOption, upperCountPtr, 0, *upperCountPtr, optionRaw);
+			maxOption = (s16)(*upperCountPtr);
 			option = (s16)(optionRaw + 1);
 			raceWheelConfigOptionIndex = option;
 			if (maxOption < option)
 			{
-				// NOTE(aalhendi): Keep the wrap path's X argument separate from the common
-				// literal so GCC fills its branch delay without moving the branch target.
-				register int wrapTextX CTR_PSX_REGISTER("$5") = 0x100;
 				raceWheelConfigOptionIndex = 0;
-				CTR_PSX_DEPEND_MEMORY(&raceWheelConfigOptionIndex, wrapTextX);
 			}
 		}
 		else if ((tap & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
 		{
 			rangeBase = g_rwd;
 			rangeOffset = gamepadID * sizeof(*rangeBase);
-			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(rangeDest, rangeBase, rangeOffset);
+			rangeDest = (void *)((char *)(rangeBase) + (rangeOffset));
 			rangeValue = raceConfig_Range[(s16)raceWheelConfigOptionIndex].inputValue;
 			*(volatile b16 *)&boolOpenWheelConfig = false;
 			rangeDest->range = rangeValue;
@@ -649,7 +645,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		register int triangleOffset CTR_PSX_REGISTER("$7");
 		register int triangleIndex CTR_PSX_REGISTER("$6");
 
-		CTR_PSX_ZERO_VALUE(i);
+		i = 0;
 		do
 		{
 			int wheelProduct;
@@ -658,7 +654,7 @@ void MainFreeze_ConfigSetupEntry(void)
 
 			wheelSin = MainFreeze_ConfigSin(value);
 			iSpacing = (u32)((s16)i - 1);
-			CTR_PSX_SHIFT_LEFT_IN_PLACE(iSpacing, 5);
+			iSpacing = CTR_MipsSll(iSpacing, 5);
 			// NOTE(aalhendi): Retail reads the full word before narrowing the drawn Y coordinate.
 			wheelProduct = wheelSin * (s32)iSpacing;
 			baseY = analogConfigWheelCenterY;
@@ -695,7 +691,6 @@ void MainFreeze_ConfigSetupEntry(void)
 				register u32 yBase CTR_PSX_REGISTER("$3");
 				triangleIndex = indexWord >> 16;
 				indexWord = triangleIndex * 3;
-				CTR_PSX_OBSERVE_VALUE(indexWord);
 				triangleOffset = indexWord * 4;
 				yDelta = (s32)((u32)angleSin << 5) >> 0xc;
 				yBase = (u16)analogConfigWheelCenterY;
@@ -709,7 +704,7 @@ void MainFreeze_ConfigSetupEntry(void)
 				triangle.points[point].x = ((const s16 *)((u32)(point * 4 + triangleOffset) + (u32)triangleOptions))[0] + ((triangleIndex != 0) ? 0xec : 0x114);
 				pointWord = (u32)point << 16;
 				nextPoint = point + 1;
-				CTR_PSX_COPY_VALUE(point, nextPoint);
+				point = nextPoint;
 				((SVec2 *)((u8 *)triangle.points + (pointWord >> 14)))->y =
 				    triangleY + ((const s16 *)((u32)((pointWord >> 14) + triangleOffset) + (u32)triangleOptions))[1];
 				if (nextPoint >= 3)
@@ -719,7 +714,7 @@ void MainFreeze_ConfigSetupEntry(void)
 			RECTMENU_DrawRwdTriangle(triangle.coords, (char *)raceConfig_colors_arrows, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 			{
 				s16 nextTriangle = tri + 1;
-				CTR_PSX_COPY_VALUE(tri, nextTriangle);
+				tri = nextTriangle;
 				if (nextTriangle >= 2)
 					break;
 			}
@@ -781,7 +776,7 @@ void MainFreeze_ConfigSetupEntry(void)
 				}
 				{
 					s16 nextIndex = i + 1;
-					CTR_PSX_COPY_VALUE(i, nextIndex);
+					i = nextIndex;
 					if ((s16)nextIndex >= 2)
 						break;
 				}
@@ -834,7 +829,7 @@ void MainFreeze_ConfigSetupEntry(void)
 					u8 *colorBase;
 					register u32 x;
 					register u32 y;
-					register int radius CTR_PSX_REGISTER("$6");
+					register int radius;
 					int centerX;
 					struct GameTracker *tracker;
 					u32 centerY;
@@ -849,7 +844,6 @@ void MainFreeze_ConfigSetupEntry(void)
 					colorOffset = (s16)point * 4;
 					position = (const s16 *)((u32)colorOffset + (u32)geometry);
 					radius = 10;
-					CTR_PSX_DEPEND_VALUE(position, radius);
 					x = (u16)position[0];
 					y = (u16)position[1];
 					colorBase = jogConTriangleColors;
@@ -897,8 +891,8 @@ void MainFreeze_ConfigSetupEntry(void)
 					{
 						register int x CTR_PSX_REGISTER("$4");
 						int colorValue;
-						register u32 centerY CTR_PSX_REGISTER("$7");
-						register int yDelta CTR_PSX_REGISTER("$5");
+						register u32 centerY;
+						register int yDelta;
 						int quotient;
 						if (cos < 0)
 							x = cos + 0x3f;
@@ -906,7 +900,7 @@ void MainFreeze_ConfigSetupEntry(void)
 							x = cos;
 						quotient = (cos * 0x120) / 0x5000;
 						x = (s16)(0x100 + (x >> 6));
-						CTR_PSX_COPY_VALUE(colorValue, color);
+						colorValue = color;
 						CTR_PSX_DEPEND_VALUE(colorValue, x);
 						yDelta = (sin * 0x28) >> 0xc;
 						centerY = (u16)analogConfigNamcoCenterY;
@@ -1440,7 +1434,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	// NOTE(aalhendi): Keep retail's six-byte row stride and two halfword reads;
 	// the signed read drives the early menu cases, the unsigned read the dispatch.
 	rowOffset = menu->rowSelected * 3;
-	CTR_PSX_LOAD_WORD(rows, menu->rows);
+	rows = menu->rows;
 	rowOffset <<= 1;
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(row, rows, rowOffset);
 	optionsID = 14;
@@ -1486,7 +1480,6 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 
 	// The retail dispatch indexes the menu rows from zero.
 	selectedOption = stringID - 1;
-	CTR_PSX_KEEP_VALUE(stringID);
 	switch (selectedOption)
 	{
 	// stringID 1: "RESTART"
@@ -1505,10 +1498,8 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		}
 
 		replayHuman = boolReplayHumanGhost;
-		CTR_PSX_KEEP_VALUE_RELAXED(replayHuman);
 		// restart race
 		g_loadingStage = LOAD_RESTART;
-		CTR_PSX_MEMORY_BARRIER();
 
 		// if you are not showing a ghost during a race
 		if (replayHuman == 0)
@@ -1613,7 +1604,6 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		// when loading is done
 		// add this bit for In Adventure Arena
 		addBits0 = g_loadingAddBitsConfig0;
-		CTR_PSX_KEEP_VALUE_RELAXED(addBits0);
 		addBits0 |= ADVENTURE_ARENA;
 
 		// when loading is done
@@ -1635,15 +1625,13 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		tokenBits |= TOKEN_RACE;
 		g_loadingRemBitsConfig8 = tokenBits;
 		gameMode = mapTracker->gameMode1;
-		CTR_PSX_KEEP_VALUE_RELAXED(gameMode);
 		pauseMask = ~PAUSE_1;
 		g_loadingRemBitsConfig0 = remBits0;
-		CTR_PSX_MEMORY_BARRIER();
 		// get rid of pause flag
 		gameMode &= pauseMask;
 		mapTracker->gameMode1 = gameMode;
 		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_COPY_VALUE(modeForBranch, gameMode);
+		modeForBranch = gameMode;
 
 		// Adventure Cup returns to Gem Stone Valley.
 		if ((modeForBranch & ADVENTURE_CUP) != 0)
@@ -1668,10 +1656,9 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 			// and its OR; the clear-mask store precedes the spawn-bit OR.
 			// when loading is done remove bit for Boss Race, relic, and crystal challenge
 			bossMask = ADVENTURE_BOSS;
-			CTR_PSX_LOAD_WORD_AFTER(bossAddBits8, g_loadingAddBitsConfig8, bossMask);
+			bossAddBits8 = g_loadingAddBitsConfig8;
 			bossRemBits = remBits0 | bossMask;
 			g_loadingRemBitsConfig0 = bossRemBits;
-			CTR_PSX_MEMORY_BARRIER();
 
 			// When loading is done add bit to spawn driver near boss door
 			bossAddBits8 |= SPAWN_AT_BOSS;

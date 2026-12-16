@@ -187,7 +187,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			u8 hudFlags = screenTracker->hudFlags;
 			register u32 gameMode1 CTR_PSX_REGISTER("$2");
 			CTR_PSX_LOAD_SYMBOL_PAGE(garagePrefix, "s_garage");
-			CTR_PSX_LOAD_WORD(gameMode1, screenTracker->gameMode1);
+			gameMode1 = screenTracker->gameMode1;
 			screenTracker->hudFlags = hudFlags & HUD_FLAG_CLEAR_RACE_HUD_MASK;
 			screenTracker->gameMode1 = gameMode1 | MAIN_MENU;
 			GAME_TRACKER->numPlyrNextGame = GAME_TRACKER->numPlyrCurrGame;
@@ -565,9 +565,8 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 			// keep track of subpack levels
 			packTracker = GAME_TRACKER_RELOAD();
-			CTR_PSX_ZERO_VALUE_AFTER(mainPackIndex, packTracker, activeSubpackIndex);
+			mainPackIndex = 0;
 			packStoreTracker->activeMempackIndex = activeSubpackIndex;
-			CTR_PSX_MEMORY_BARRIER();
 			packTracker->levID_in_each_mempack[packTracker->activeMempackIndex] = packTracker->levelID;
 			packTracker->levID_in_each_mempack[LOAD_HUB_MEMPACK_PAIR_INDEX_SUM - packTracker->activeMempackIndex] = LOAD_NO_LEVEL_IN_MEMPACK;
 
@@ -583,7 +582,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			// For Oxide-Intro and Credits, set active pack
 			packForSwap = GAME_TRACKER_RELOAD();
 			activePackForSwap = packForSwap->activeMempackIndex;
-			CTR_PSX_OBSERVE_VALUE(activePackForSwap);
 			PatchMem_Ptr = allocatedPatchMem;
 			MEMPACK_SwapPacks(activePackForSwap);
 		}

@@ -670,7 +670,6 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		victim = VehPickupItem_MissileGetTargetDriver(d);
 		if (victim == 0)
 		{
-			CTR_PSX_FORGET_VALUE(victim);
 			if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 			{
 				int i;
@@ -1242,7 +1241,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 			RB_Hazard_CollLevInst(sps, weaponInst->thread);
 
 			instDef = sps->bspHitbox->data.hitbox.instDef;
-			CTR_PSX_LOAD_SIGNED_HALF_VOLATILE(modelTouched, instDef, offsetof(struct InstDef, modelID), *(VehPickupItemSignedHalfword *)&instDef->modelID);
+			modelTouched = (s16)(*(VehPickupItemSignedHalfword *)&instDef->modelID);
 			if (modelTouched == MINE_HITBOX_FRUIT_MODEL)
 			{
 				goto MineHitCrate;
@@ -1357,9 +1356,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		soundID = SOUND_MINE_DROP;
 		CTR_PSX_KEEP_VALUE(soundID);
 		modelHeaderFlags = modelHeader->flags;
-		CTR_PSX_KEEP_VALUE(modelHeaderFlags);
 		soundInstance = weaponInst;
-		CTR_PSX_KEEP_VALUE(soundInstance);
 		modelHeader->flags = modelHeaderFlags | BEAKER_MODEL_HEADER_CAMERA_FLAG;
 
 		weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
@@ -1433,7 +1430,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 			RB_Hazard_CollLevInst(sps, weaponInst->thread);
 
 			instDef = sps->bspHitbox->data.hitbox.instDef;
-			CTR_PSX_LOAD_SIGNED_HALF_VOLATILE(modelTouched, instDef, offsetof(struct InstDef, modelID), *(VehPickupItemSignedHalfword *)&instDef->modelID);
+			modelTouched = (s16)(*(VehPickupItemSignedHalfword *)&instDef->modelID);
 			if (modelTouched == MINE_HITBOX_FRUIT_MODEL)
 			{
 				goto BeakerHitCrate;

@@ -324,9 +324,8 @@ updateSound:
 void Level_RandomFX(int *cooldown, u32 incomingSoundID, int baseCooldown, u32 randomRange, int volumeScale)
 {
 	// NOTE(aalhendi): The sound argument stays in t0 through the cooldown read.
-	register u32 soundID CTR_PSX_REGISTER("$8") = incomingSoundID;
+	register u32 soundID = incomingSoundID;
 	int cooldownValue;
-	CTR_PSX_KEEP_VALUE_RELAXED(soundID);
 	cooldownValue = *cooldown;
 	if (cooldownValue > 0)
 	{

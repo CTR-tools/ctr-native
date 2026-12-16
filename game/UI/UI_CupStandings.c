@@ -73,7 +73,6 @@ static inline s8 *UI_CupStandings_CupLossCounter(struct GameTracker *tracker)
 	struct AdvProgress *progress = &advProgress;
 	s32 lossIndex;
 	// NOTE(aalhendi): The Cup bank belongs to the complete progress object, not the level-loss array.
-	CTR_PSX_KEEP_VALUE(progress);
 	lossIndex = tracker->cup.trackIndex + sizeof(advProgress.timesLostRacePerLev);
 	return (s8 *)((size_t)lossIndex + (size_t)progress + offsetof(struct AdvProgress, timesLostRacePerLev));
 }
@@ -369,7 +368,6 @@ void UI_CupStandings_InputAndDraw(void)
 						{
 							s32 playerCount = GAME_TRACKER->numPlyrCurrGame;
 							s32 nextPlace;
-							CTR_PSX_OBSERVE_VALUE(playerCount);
 							nextPlace = i + 1;
 							awardedPoints = playerCount - nextPlace;
 						}

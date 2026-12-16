@@ -27,11 +27,9 @@ void MainLoadVLC(void)
 	bigfile = ptrBigfileCdPos_2;
 	entry = BIG_GETENTRY(bigfile);
 	size = entry[BI_VLCTABLE].size;
-	CTR_PSX_OBSERVE_VALUE(size);
 	// VLC is not loaded
 	bool_IsLoaded_VlcTable = 0;
 	// NOTE(aalhendi): Retail commits the reset before the signed-rounding branch.
-	CTR_PSX_MEMORY_BARRIER();
 	size = ((size + 0x7ff) / 0x800) * 0x800;
 	// NOTE(aalhendi): Keep the allocation result live through publication and queue setup.
 	destination = MEMPACK_AllocMem(size, s_VlcTable);

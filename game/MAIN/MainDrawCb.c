@@ -40,7 +40,6 @@ void MainDrawCb_Vsync(void)
 	// counter; these value cues retain its load and store order.
 	rootCounter = 0xf2000001;
 	drawSyncTracker = GAME_TRACKER_RELOAD();
-	CTR_PSX_OBSERVE_VALUE(drawSyncTracker);
 	flipTicks = vsyncTillFlip;
 	betweenSync = drawSyncTracker->vSync_between_drawSync;
 	CTR_PSX_OBSERVE_VALUE(betweenSync);

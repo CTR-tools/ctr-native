@@ -69,7 +69,7 @@ void VehTalkMask_ThTick(struct Thread *t)
 			{
 				modelOffset = STATIC_AKUAKU * sizeof(gGT->modelPtr[0]);
 			}
-			CTR_PSX_ADD_POINTER_OFFSET(modelAddress, gGT, modelOffset);
+			modelAddress = (void *)((char *)(gGT) + (modelOffset));
 			mhInst->model = *(struct Model **)(modelAddress + offsetof(struct GameTracker, modelPtr));
 			CTR_PSX_OBSERVE_MEMORY(mhInst->model);
 			modelScale = TALK_MASK_STATIC_MODEL_SCALE;

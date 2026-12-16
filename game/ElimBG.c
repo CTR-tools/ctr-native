@@ -136,7 +136,6 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 			StoreImage(&rSrc, (u32 *)rawBuffers[bufferIndex]);
 			// NOTE(aalhendi): Retain the byte offset before creating the packed base; all supported targets use 32-bit addresses.
 			previousByteOffset = (1 - bufferIndex) * sizeof(*packedBuffers);
-			CTR_PSX_BIND_VALUE_CLOBBER(previousByteOffset, "$20");
 			packedBuffers = PausePtrsVRAM_PackedStrip;
 			previousPacked = (char **)((u8 *)packedBuffers + previousByteOffset);
 			ElimBG_SaveScreenshot_Chunk((u16 *)*previousPacked, (u16 *)*(char **)(previousByteOffset + (u32)rawBuffers), ELIM_BG_CHUNK_SOURCE_PIXELS);

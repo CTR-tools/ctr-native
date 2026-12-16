@@ -1040,7 +1040,7 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 				s32 width, height, halfWidth, halfHeight;
 				u32 *caseTwoAddress;
 				s32 one;
-				register s32 two CTR_PSX_REGISTER("$12");
+				register s32 two;
 				s32 three;
 
 				s32 zero;
@@ -1065,9 +1065,9 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 				// NOTE(aalhendi): Trigonometry is finished here. Reusing sinX for
 				// the corner loop and later OT index preserves retail's register life.
 				sinX = 0;
-				CTR_PSX_LOAD_IMMEDIATE(one, 1);
+				one = 1;
 				two = 2;
-				CTR_PSX_LOAD_IMMEDIATE(three, 3);
+				three = 3;
 				for (; sinX < 4; ++sinX)
 				{
 					MTC2(r22r23, 0);

@@ -212,7 +212,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	}
 
 	reservesTimer = driver->reserves;
-	CTR_PSX_KEEP_VALUE(reservesTimer);
 	turboTimer = driver->turbo_outsideTimer;
 	audioTimer = driver->VehFire_AudioCooldown;
 	wallTimer = driver->wallRubTimer;
@@ -368,7 +367,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	if (jumpTenBuffer > 0)
 	{
 		driver->jump_TenBuffer = (s16)CTR_MipsSubLo(jumpTenBuffer, 1);
-		CTR_PSX_KEEP_VALUE(jumpTenBuffer);
 	}
 	if (driver->numWumpas >= VEH_PHYS_PROC_TEN_WUMPA_COUNT)
 	{
@@ -400,7 +398,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	}
 
 	// get approximate speed
-	CTR_PSX_LOAD_SIGNED_HALF(approximateSpeedRaw, driver, offsetof(struct Driver, speedApprox), driver->speedApprox);
+	approximateSpeedRaw = (s16)(driver->speedApprox);
 	CTR_PSX_KEEP_VALUE(approximateSpeedRaw);
 
 	// Action flags (isRaceOver, isTimeFrozen, etc)
@@ -483,7 +481,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 			normalVecIndex = VEH_PHYS_PROC_CLOCK_WADDLE_SPEED_MAX;
 		}
 		clockWaddleTimer = CTR_MipsAddLo(clockWaddleTimer, normalVecIndex);
-		CTR_PSX_KEEP_VALUE(clockWaddleTimer);
 
 		GAMEPAD_ShockForce1(driver, VEH_PHYS_PROC_CLOCK_WADDLE_RUMBLE_CHANNEL, CTR_MipsAddLo(clockWaddleTimer, VEH_PHYS_PROC_CLOCK_WADDLE_FORCE_BASE));
 
@@ -742,7 +739,6 @@ itemRollDone:
 	cross = (u32)approximateSpeedRaw;
 	approximateSpeedRaw = buttonsHeld & BTN_SQUARE_one;
 	square = (u32)approximateSpeedRaw;
-	CTR_PSX_OBSERVE_MEMORY(cross);
 	approximateSpeedRaw = driver->kartState;
 	CTR_PSX_KEEP_VALUE(approximateSpeedRaw);
 	kartState = approximateSpeedRaw;
@@ -813,7 +809,7 @@ itemRollDone:
 
 		// NOTE(aalhendi): Retail keeps the item count in s0 through the cooldown
 		// branches before reusing s0 for the jump-button mask.
-		CTR_PSX_LOAD_UNSIGNED_BYTE(normalVecIndex, driver, offsetof(struct Driver, numHeldItems), driver->numHeldItems);
+		normalVecIndex = (u8)(driver->numHeldItems);
 		// This driver wants to fire a weapon.
 		actionsFlagSetCopy |= ACTION_WEAPON_FIRE_REQUEST;
 		if (normalVecIndex != 0)
@@ -897,7 +893,7 @@ ClearJumpButtonHeld:
 	}
 
 CheckJumpDone:
-	CTR_PSX_LOAD_WORD(approximateSpeedRaw, square);
+	approximateSpeedRaw = square;
 	if (
 	    // If you are holding Square
 	    (approximateSpeedRaw != 0) &&
@@ -949,7 +945,7 @@ CheckJumpDone:
 		// If holding Square while moving fast
 		if (approximateSpeedRaw != 0)
 		{
-			CTR_PSX_LOAD_WORD(approximateSpeedRaw, approximateSpeed);
+			approximateSpeedRaw = approximateSpeed;
 			trigForce = approximateSpeedRaw < (VEH_PHYS_PROC_BRAKE_HIGH_SPEED_THRESHOLD + 1);
 			if (trigForce == 0)
 			{
@@ -1011,7 +1007,7 @@ CheckJumpDone:
 
 		trigForce = VehPhysGeneral_GetBaseSpeed(driver);
 
-		CTR_PSX_LOAD_WORD(approximateSpeedRaw, square);
+		approximateSpeedRaw = square;
 		targetBaseSpeed = trigForce;
 		if (approximateSpeedRaw == 0)
 		{
@@ -1050,7 +1046,7 @@ CheckJumpDone:
 		goto gasReverseWithBrake;
 
 	gasSquareCross:
-		CTR_PSX_LOAD_WORD(approximateSpeedRaw, cross);
+		approximateSpeedRaw = cross;
 		if (approximateSpeedRaw == 0)
 		{
 			goto gasSquareNoCross;
@@ -1104,7 +1100,7 @@ CheckJumpDone:
 		goto gasClearReversing;
 
 	gasNoBrake:
-		CTR_PSX_LOAD_WORD(approximateSpeedRaw, cross);
+		approximateSpeedRaw = cross;
 		buttonsTapped = (u32)stickRY;
 		if (approximateSpeedRaw == 0)
 		{
@@ -1248,7 +1244,7 @@ CheckJumpDone:
 		trigForce = (int)(actionsFlagSetNext & ACTION_ACCEL_PREVENTION);
 		if (trigForce != 0)
 		{
-			CTR_PSX_LOAD_SIGNED_HALF(trigForce, driver, offsetof(struct Driver, speedApprox), driver->speedApprox);
+			trigForce = (s16)(driver->speedApprox);
 			if (trigForce < 0)
 			{
 				CTR_PSX_NEGATE_IN_PLACE(trigForce);
@@ -1384,7 +1380,7 @@ CheckJumpDone:
 		}
 
 		// if only holding Square
-		CTR_PSX_LOAD_WORD(approximateSpeedRaw, cross);
+		approximateSpeedRaw = cross;
 		if (approximateSpeedRaw == 0)
 		{
 			goto useBrakeTurnRate;
@@ -1468,7 +1464,7 @@ CheckJumpDone:
 		driver->wheelRotation =
 		    (s16)VehCalc_InterpBySpeed((int)driver->wheelRotation, VEH_PHYS_PROC_WHEEL_ROTATION_INTERP_STEP, CTR_MipsNegLo(gasScratchValue));
 
-		CTR_PSX_LOAD_SIGNED_HALF(tireSpeedRaw, driver, offsetof(struct Driver, fireSpeed), driver->fireSpeed);
+		tireSpeedRaw = (s16)(driver->fireSpeed);
 		trigForce = (int)driver->actionsFlagSetPrevFrame;
 		gasScratchValue = tireSpeedRaw;
 		if (tireSpeedRaw < 0)
@@ -1833,7 +1829,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 	wrappedAxisAngle = ((driver->axisRotationX - driver->angle) + ANG_PI) & (ANG_TWO_PI - 1);
 	axisAngleDelta = wrappedAxisAngle - ANG_PI;
 	CTR_PSX_KEEP_VALUE(axisAngleDelta);
-	CTR_PSX_MEMORY_BARRIER();
 	angle = (u16)driver->angle;
 	if (axisAngleDelta != 0)
 	{
@@ -1850,7 +1845,6 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 
 		scaledElapsedTime = GAME_TRACKER->elapsedTimeMS << VEH_PHYS_PROC_DRIFT_AXIS_STEP_MS_SHIFT;
 		axisAngleStepLimit = scaledElapsedTime >> VEH_PHYS_PROC_DRIFT_MS_SCALE_SHIFT;
-		CTR_PSX_KEEP_VALUE(axisAngleStepLimit);
 
 		if (axisAngleDelta > axisAngleStepLimit)
 		{
@@ -2280,7 +2274,6 @@ driftFrameDone:
 	CTR_PSX_MEMORY_BARRIER();
 
 	angleTracker = GAME_TRACKER;
-	CTR_PSX_KEEP_VALUE(angleTracker);
 	ampTurnState = CTR_MipsAddLo(signedSpinRate, driftTurnInput);
 	driver->ampTurnState = (s16)ampTurnState;
 

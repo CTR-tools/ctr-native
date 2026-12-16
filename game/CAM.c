@@ -117,7 +117,6 @@ void CAM_ClearScreen(struct GameTracker *gGT)
 				s32 minHeight = (clampedSplitLine < h) ? clampedSplitLine : h;
 				s32 topHeight = minHeight;
 				u32 *endOT;
-				CTR_PSX_DEPEND_VALUE(topHeight, minHeight);
 
 				endOT = &pb->ptrOT[0x3FF];
 
@@ -421,7 +420,7 @@ void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC
 {
 	struct QuadBlock *quad;
 	register u16 inputX CTR_PSX_REGISTER("$4");
-	register struct CameraDC *incomingCamera CTR_PSX_REGISTER("$5");
+	register struct CameraDC *incomingCamera;
 	struct CameraDC *camera;
 	s16 minXResult;
 
@@ -440,9 +439,7 @@ void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC
 		// lifetimes distinct; retail copies the camera after reading input X.
 		CTR_PSX_RELOAD(sps->Input1.pos.x);
 		inputX = (u16)sps->Input1.pos.x;
-		CTR_PSX_DEPEND_VALUE(incomingCamera, inputX);
 		camera = incomingCamera;
-		CTR_PSX_DEPEND_VALUE(pos, incomingCamera);
 		sps->Input1.pos.z = (s16)pos->z;
 		sps->Input1.pos.y -= 0x800;
 		sps->Union.QuadBlockColl.hitPos.x = inputX;

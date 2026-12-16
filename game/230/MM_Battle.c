@@ -322,7 +322,6 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 			packet[2] = bottomRight;
 		}
 	}
-	CTR_PSX_KEEP_VALUE(iconRotation);
 	packet[0] = *orderingTable | BATTLE_GPU_TAG_LENGTH_POLY_FT4;
 	*orderingTable = CtrGpu_PrimToOTLink24(packet);
 	packetMem->cursor = packet + 10;
@@ -1147,7 +1146,6 @@ LAB_Battle_ValidSetup:
 					weaponFlag = weaponItem->enabledWeaponFlag;
 					enabledWeapons =
 					    CTR_PSX_PAGE_LVALUE(struct GameTracker *, weaponTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->battleSetup.enabledWeapons;
-					CTR_PSX_KEEP_VALUE(enabledWeapons);
 					weaponGridY = weaponRow * BATTLE_WEAPON_GRID_Y_STEP;
 					if ((enabledWeapons & weaponFlag) == 0)
 					{
@@ -1156,7 +1154,6 @@ LAB_Battle_ValidSetup:
 					}
 					weaponPosX = ((u32)menuPanelRect.x) + (weaponGridX + BATTLE_WEAPON_GRID_X_OFFSET);
 					weaponPosY = ((u32)menuPanelRect.y) + (weaponGridY + BATTLE_WEAPON_GRID_Y_OFFSET);
-					CTR_PSX_OBSERVE_VALUE(weaponGridY);
 					if (((weaponIndex - 7U) & 0xffffU) < 2U)
 					{
 						DecalFont_DrawLine(mm_playerNum3, weaponPosX, weaponPosY, 2, weaponTextColor);

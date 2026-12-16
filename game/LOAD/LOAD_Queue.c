@@ -23,7 +23,7 @@ struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT] = {{0}};
 void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *destinationPtr, void (*callback)(struct LoadQueueSlot *))
 {
 	struct LoadQueueSlot *lqs;
-	register struct LoadQueueSlot *queueBase CTR_PSX_REGISTER("$3");
+	register struct LoadQueueSlot *queueBase;
 	s16 queueLength = g_loadQueueLength;
 	u16 nextQueueLength = (u16)g_loadQueueLength;
 	s32 slotOffset;
@@ -36,7 +36,7 @@ void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *
 
 	queueBase = &queueSlots[0];
 	slotOffset = queueLength * sizeof(*lqs);
-	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(lqs, queueBase, slotOffset);
+	lqs = (void *)((char *)(queueBase) + (slotOffset));
 	lqs->flags = 0;
 	lqs->ptrBigfileCdPos_UNUSED = bigfile;
 	lqs->type_UNUSED = type;

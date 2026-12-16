@@ -132,7 +132,7 @@ void *LOAD_ReadDirectory(char *filename)
 
 	// NOTE(aalhendi): Retail copies the result before publishing the pointer;
 	// keep the store out of the epilogue jump's delay slot.
-	CTR_PSX_COPY_VALUE(result, bh);
+	result = bh;
 	ptrBigfileCdPos_2 = result;
 	return result;
 }

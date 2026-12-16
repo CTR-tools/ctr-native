@@ -155,11 +155,11 @@ s16 SubmitName_DrawMenu(u16 string)
 	{
 		s32 initialNameLength;
 		register struct GameTracker *initialTracker CTR_PSX_REGISTER("$4") = SUBMIT_NAME_FRAME_TRACKER(gGT);
-		CTR_PSX_ZERO_VALUE_AFTER(soundID, initialTracker, initialTracker);
+		soundID = 0;
 		initialNameLength = strlen(initialTracker->currNameEntered);
 		{
 			register struct GameTracker *scanTracker CTR_PSX_REGISTER("$3") = SUBMIT_NAME_FRAME_TRACKER(gGT);
-			CTR_PSX_COPY_VALUE(currNameLength, initialNameLength);
+			currNameLength = initialNameLength;
 			currNameEntered = scanTracker->currNameEntered;
 		}
 	}
@@ -272,8 +272,8 @@ s16 SubmitName_DrawMenu(u16 string)
 								CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(unicodeTable, "unicodeAscii", characterOffset);
 								CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(unicodeTable, "unicodeAscii", unicodeAscii);
 								CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, unicodeTable, characterOffset);
-								CTR_PSX_LOAD_SIGNED_HALF(loadedCharacter, entry, 0, *entry);
-								CTR_PSX_LOAD_IMMEDIATE(marker, SUBMIT_NAME_ASCII_BYTE_MARKER);
+								loadedCharacter = (s16)(*entry);
+								marker = SUBMIT_NAME_ASCII_BYTE_MARKER;
 								CTR_PSX_COPY_VALUE(keyboardCharacter, loadedCharacter);
 								if ((loadedCharacter & 0xff00) == marker)
 									keyboardCharacter &= 0xff;
@@ -396,7 +396,6 @@ s16 SubmitName_DrawMenu(u16 string)
 			s32 cancelFlags;
 			// NOTE(aalhendi): Retail keeps the flag carrier across the language pointer reload.
 			strings = lngStrings;
-			CTR_PSX_OBSERVE_VALUE(strings);
 			cancelFlags = (s32)shiftedFlags >> 16;
 			DecalFont_DrawLine(strings[LNG_CANCEL], drawX, drawY, FONT_BIG, cancelFlags);
 		}
@@ -630,10 +629,10 @@ s16 SubmitName_DrawMenu(u16 string)
 				register u16 *entry;
 				table = unicodeAscii;
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, table, unicodeByteOffset);
-				CTR_PSX_LOAD_IMMEDIATE(asciiMarker, SUBMIT_NAME_ASCII_BYTE_MARKER);
+				asciiMarker = SUBMIT_NAME_ASCII_BYTE_MARKER;
 				// NOTE(aalhendi): The marker and character consume signed and unsigned views of the canonical entry.
-				CTR_PSX_LOAD_SIGNED_HALF(marker, entry, 0, *entry);
-				CTR_PSX_LOAD_UNSIGNED_HALF(rawCharacter, entry, 0, *entry);
+				marker = (s16)(*entry);
+				rawCharacter = (u16)(*entry);
 				if ((marker & 0xff00) != asciiMarker)
 				{
 					normalizedCharacter = rawCharacter;
@@ -678,11 +677,11 @@ s16 SubmitName_DrawMenu(u16 string)
 			if (SUBMIT_NAME_ACTION_CURSOR(cursorPosition, renderCursor) == saveCursor)
 			{
 				register u32 copyLength CTR_PSX_REGISTER("$6") = SUBMIT_NAME_BUFFER_SIZE;
-				register struct GameTracker *nameTracker CTR_PSX_REGISTER("$5");
+				register struct GameTracker *nameTracker;
 				CTR_PSX_KEEP_VALUE_RELAXED(copyLength);
 				soundID = 2;
 				// NOTE(aalhendi): Keep the tracker reload before committing the SAVE result.
-				CTR_PSX_LOAD_WORD(nameTracker, SUBMIT_NAME_FRAME_TRACKER(gGT));
+				nameTracker = SUBMIT_NAME_FRAME_TRACKER(gGT);
 				selectionResult = 1;
 				memmove(nameTracker->prevNameEntered, nameTracker->currNameEntered, copyLength);
 			}
@@ -709,7 +708,7 @@ s16 SubmitName_DrawMenu(u16 string)
 	}
 
 	{
-		CTR_PSX_COPY_VALUE(sound, soundID);
+		sound = soundID;
 	PlaySound:
 		// NOTE(aalhendi): Keep the cue and its audio-check copy live across empty actions.
 		CTR_PSX_OBSERVE_VALUE(soundID);
@@ -724,7 +723,7 @@ s16 SubmitName_DrawMenu(u16 string)
 
 			{
 				s32 *soundEntry = &soundTable[sound];
-				CTR_PSX_LOAD_UNSIGNED_HALF(soundIndex, soundEntry, 0, *soundEntry);
+				soundIndex = (u16)(*soundEntry);
 			}
 #endif
 			OtherFX_Play(soundIndex, 1);
