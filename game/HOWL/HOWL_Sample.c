@@ -1,6 +1,7 @@
 #include <common.h>
 #include <custom-characters/character_resources.h>
 #include <platform/native_cd.h>
+#include <platform/native_audio.h>
 #include <platform/native_spu_memory.h>
 #include <platform/text/native_language_disc.h>
 #include <platform/custom-characters/native_character_library.h>
@@ -132,17 +133,8 @@ bool Bank_LocalizedVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
 	return true;
 }
 
-bool Bank_CustomCharacterVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
+static struct BankCachedVoice *Bank_LoadCustomVoice(struct CustomCharacterVoiceOwner owner, int index, const char *path)
 {
-	struct CustomCharacterVoiceOwner owner;
-	const char *path;
-	if (meta == NULL || spuAddr == NULL || !sdata->boolAudioEnabled ||
-	    CustomCharacter_ShortVoice(soundID, &owner, &path) != CUSTOM_CHARACTER_VOICE_CUSTOM)
-	{
-		return false;
-	}
-	int baseID;
-	int index = CustomCharacter_ShortVoiceIndex(soundID, &baseID);
 	if (strcmp(s_bankCustomVoiceDirectory[owner.slot], owner.directory) != 0)
 	{
 		memset(s_bankCustomVoices[owner.slot], 0, sizeof(s_bankCustomVoices[owner.slot]));
@@ -154,16 +146,76 @@ bool Bank_CustomCharacterVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
 		struct NativeCharacterVoiceSample sample;
 		if (!Bank_CacheCanAllocate() || !NativeCharacterLibrary_ReadVoiceFile(path, &sample))
 		{
-			return false;
+			return NULL;
 		}
 		if (!Bank_CacheVoiceSample(cached, sample.data, sample.size,
 		                          (struct OtherFX){.flags = sample.flags, .volume = sample.volume, .pitch = sample.pitch, .duration = sample.duration}))
 		{
-			return false;
+			return NULL;
 		}
 	}
+	return cached;
+}
+
+bool Bank_CustomCharacterVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
+{
+	struct CustomCharacterVoiceOwner owner;
+	const char *path;
+	if (meta == NULL || spuAddr == NULL || !sdata->boolAudioEnabled ||
+	    CustomCharacter_ShortVoice(soundID, &owner, &path) != CUSTOM_CHARACTER_VOICE_CUSTOM)
+	{
+		return false;
+	}
+	int baseID;
+	int index = CustomCharacter_ShortVoiceIndex(soundID, &baseID);
+	struct BankCachedVoice *cached = Bank_LoadCustomVoice(owner, index, path);
+	if (cached == NULL) { return false; }
 	*meta = cached->meta;
 	*spuAddr = cached->addr;
+	return true;
+}
+
+static int s_pendingVoiceDrivers;
+
+static void Bank_StartDriverVoices(int drivers)
+{
+	s_pendingVoiceDrivers = drivers;
+	const char *paths[len(sdata->customCharacters) * NATIVE_CHARACTER_XA_VOICES];
+	size_t count = 0;
+	for (int driver = 0; driver < drivers; driver++)
+	{
+		struct CustomCharacterVoiceOwner owner;
+		if (!CustomCharacter_DriverVoiceOwner(driver, &owner)) { continue; }
+		for (int i = 0; i < NATIVE_CHARACTER_XA_VOICES; i++)
+		{
+			const char *path;
+			if (CustomCharacter_OwnerVoice(&owner, i, true, &path) == CUSTOM_CHARACTER_VOICE_CUSTOM)
+			{
+				paths[count++] = path;
+			}
+		}
+	}
+	NativeAudio_LoadCharacterVoices(paths, count);
+}
+
+// SPU space is available only after the level banks and song have loaded.
+static bool Bank_FinishDriverVoices(void)
+{
+	if (!NativeAudio_CharacterVoicesReady()) { return false; }
+	for (int driver = 0; driver < s_pendingVoiceDrivers; driver++)
+	{
+		struct CustomCharacterVoiceOwner owner;
+		if (!CustomCharacter_DriverVoiceOwner(driver, &owner)) { continue; }
+		for (int i = 0; i < NATIVE_CHARACTER_SHORT_VOICES; i++)
+		{
+			const char *path;
+			if (CustomCharacter_OwnerVoice(&owner, i, false, &path) == CUSTOM_CHARACTER_VOICE_CUSTOM)
+			{
+				Bank_LoadCustomVoice(owner, i, path);
+			}
+		}
+	}
+	s_pendingVoiceDrivers = 0;
 	return true;
 }
 

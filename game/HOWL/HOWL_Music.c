@@ -50,6 +50,11 @@ void Music_LoadBanks(void)
 	}
 	u8 *arr = (u8 *)&sdata->audioDefaults[7];
 
+	if (!s_musicPreviewActive)
+	{
+		Bank_StartDriverVoices(level < GEM_STONE_VALLEY ? MainInit_ConfiguredDriverCount(gGT) : 0);
+	}
+
 	Audio_SetReverbMode(
 	    // Level ID
 	    level);
@@ -454,7 +459,7 @@ u32 Music_AsyncParseBanks(void)
 	// Finish Level Song Bank
 	case 4:
 
-		if (howl_LoadSong() == 0)
+		if (howl_LoadSong() == 0 || !Bank_FinishDriverVoices())
 		{
 			goto PARSE_FINISH;
 		}
