@@ -548,7 +548,7 @@ struct GameTracker
 	// 1d34
 	// Variable is never given a value
 	// unused???
-	s16 unk_timerCooldown_similarTo_1d36;
+	s16 endOfRaceMenuCooldown;
 
 	// 1d36
 	// used to make comments appear

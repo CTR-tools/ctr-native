@@ -356,7 +356,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 			{
 				if ((timerOrEndMode & CRYSTAL_CHALLENGE) != 0)
 				{
-					if (GAME_TRACKER->unk_timerCooldown_similarTo_1d36 == 0)
+					if (GAME_TRACKER->endOfRaceMenuCooldown == 0)
 					{
 						u32 endPause = timerOrEndMode & PAUSE_2;
 						if (endPause == 0)
@@ -398,12 +398,12 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 				}
 				else
 				{
-					if (GAME_TRACKER->unk_timerCooldown_similarTo_1d36 == 0)
+					if (GAME_TRACKER->endOfRaceMenuCooldown == 0)
 					{
 						return;
 					}
 				}
-				GAME_TRACKER->unk_timerCooldown_similarTo_1d36--;
+				GAME_TRACKER->endOfRaceMenuCooldown--;
 			}
 		}
 	}

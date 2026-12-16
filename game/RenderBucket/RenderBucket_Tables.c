@@ -20,11 +20,11 @@ extern const u8 RenderBucket_InstSetupFadeColor[];
 extern const u8 RenderBucket_DrawInstPrim_Normal[];
 extern const u8 RenderBucket_DrawInstPrim_DepthFade[];
 extern const u8 RenderBucket_DrawInstPrim_KeyRelicToken[];
-extern const u8 Unknown_8006c778[];
+extern const u8 RenderBucket_DrawInstPrim_ReflectiveMetallic[];
 extern const u8 RenderBucket_DrawInstPrim_ClampDepth[];
 extern const u8 RenderBucket_DrawInstPrim_Ghost[];
-extern const u8 Unknown_8006d55c[];
-extern const u8 Unknown_8006d5b8[];
+extern const u8 RenderBucket_InstSetup_ReflectionTint[];
+extern const u8 RenderBucket_InstSetup_DimShiftSxy[];
 extern const u8 RenderBucket_WaterSplitInterpWhite[];
 extern const u8 RenderBucket_WaterSplitInterpColor[];
 
@@ -39,14 +39,14 @@ const u8 *const RenderBucket_DispatchTables[22] CTR_PSX_MATCH_SECTION(".data.ren
     RenderBucket_DrawInstPrim_Normal + 0x1c,
     RenderBucket_DrawInstPrim_DepthFade,
     RenderBucket_DrawInstPrim_KeyRelicToken,
-    Unknown_8006c778,
+    RenderBucket_DrawInstPrim_ReflectiveMetallic,
     RenderBucket_DrawInstPrim_ClampDepth,
     RenderBucket_DrawInstPrim_Normal,
     RenderBucket_DrawInstPrim_Ghost,
-    Unknown_8006d55c,
-    Unknown_8006d55c + 0x2c,
-    Unknown_8006d5b8,
-    Unknown_8006d55c + 0x40,
+    RenderBucket_InstSetup_ReflectionTint,
+    RenderBucket_InstSetup_ReflectionTint + 0x2c,
+    RenderBucket_InstSetup_DimShiftSxy,
+    RenderBucket_InstSetup_ReflectionTint + 0x40,
     RenderBucket_WaterSplitInterpColor,
     RenderBucket_WaterSplitInterpColor,
     RenderBucket_WaterSplitInterpWhite,

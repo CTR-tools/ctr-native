@@ -383,7 +383,7 @@ struct ModelHeader
 
 	// 0x30
 	// same as anim->0x14
-	u32 unk3;
+	u32 ptrDeltaArray;
 
 	// 0x34
 	u32 numAnimations;
@@ -517,8 +517,8 @@ struct InstDrawPerPlayer
 	// 0xe4
 	int otRangeNormal;    // ptrOT + depthOffset
 	int otRangeSecondary; // ptrOT + depthOffset
-	int unkEC;            // drawFunc1
-	int unkF0;            // drawFunc2
+	int drawFunc;
+	int uncompressFunc;
 
 	// 0xec - render function
 	// 0xf0 - func (for what?)
@@ -553,8 +553,8 @@ CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, depthOffset) == 0x68);
 CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, mh) == 0x6c);
 CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, otRangeNormal) == 0x70);
 CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, otRangeSecondary) == 0x74);
-CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, unkEC) == 0x78);
-CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, unkF0) == 0x7c);
+CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, drawFunc) == 0x78);
+CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, uncompressFunc) == 0x7c);
 CTR_STATIC_ASSERT(sizeof(struct InstDrawPerPlayer) == 0x88);
 
 // draws anything with a model

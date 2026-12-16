@@ -42,7 +42,7 @@ struct RaceWheelConfigOption raceConfig_Range[5] = {
     // "30", "45", "90", "135", "180"
     {0x229, 0x155, 0x15}, {0x22a, 0x200, 0x1f}, {0x22b, 0x400, 0x3f}, {0x22c, 0x600, 0x5f}, {0x22d, 0x800, 0x7f},
 };
-u16 raceConfig_unk80084290[14] = {
+u16 raceWheelConfigLayout[14] = {
     0x03, 0x04, 0x10, -3, 0x00, 0x00, 0x10, 0x03, -16, -3, 0x00, 0x00, -16, 0x03,
 };
 u8 raceConfig_colors_arrows[0xc] = {
@@ -210,7 +210,7 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 	{                                                             \
 		(void)sizeof(page);                                       \
 		(void)sizeof(dependency);                                 \
-		(base) = (const s16 *)&raceConfig_unk80084290[2];         \
+		(base) = (const s16 *)&raceWheelConfigLayout[2];          \
 	} while (0)
 #endif
 
@@ -577,7 +577,7 @@ void MainFreeze_ConfigSetupEntry(void)
 			raceWheelConfigOptionIndex = option;
 			if (option < 0)
 			{
-				optionCountBase = raceConfig_unk80084290;
+				optionCountBase = raceWheelConfigLayout;
 				optionCountOffset = isNamco * sizeof(*optionCountBase);
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(optionCountPtr, optionCountBase, optionCountOffset);
 				raceWheelConfigOptionIndex = *optionCountPtr;
@@ -586,7 +586,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		else if ((tap & (BTN_DOWN | BTN_RIGHT)) != 0)
 		{
 			upperCountOffset = isNamco * sizeof(*upperCountPtr);
-			upperCountBase = (const s16 *)raceConfig_unk80084290;
+			upperCountBase = (const s16 *)raceWheelConfigLayout;
 			upperCountPtr = (void *)((char *)(upperCountBase) + (upperCountOffset));
 			optionRaw = (u16)raceWheelConfigOptionIndex;
 			maxOption = (s16)(*upperCountPtr);

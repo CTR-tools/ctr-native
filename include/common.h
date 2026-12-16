@@ -441,7 +441,7 @@ extern s16 lngIndex_gamepadUnplugged[6];
 extern s16 errorPosY[];
 extern struct RaceWheelConfigOption raceConfig_DeadZone[4];
 extern struct RaceWheelConfigOption raceConfig_Range[5];
-extern u16 raceConfig_unk80084290[14];
+extern u16 raceWheelConfigLayout[14];
 extern u8 raceConfig_colors_arrows[0xc];
 extern u8 raceConfig_colors_blueRect[0x18];
 extern u8 jogConTriangleColors[0xc];

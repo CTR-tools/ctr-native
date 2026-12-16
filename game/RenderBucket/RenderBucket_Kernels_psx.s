@@ -36,7 +36,7 @@
 .equ RB_SPAD_GHOST_ALPHA,       0x120
 .equ RB_SPAD_GHOST_COLOR,       0x124
 
-# Shared specular-lit metallic shading prefix for KeyRelicToken and Unknown_8006c778.
+# Shared specular-lit metallic shading prefix for KeyRelicToken and RenderBucket_DrawInstPrim_ReflectiveMetallic.
 .macro RB_KEY_RELIC_SHADE_PREFIX tag
 	c2	0x1400006
 	sll	$t1, $t3, 2
@@ -490,14 +490,14 @@ Unknown_8006b4c8:
 .size	Unknown_8006b4c8, . - Unknown_8006b4c8
 
 # ---------------------------------------------------------------------------
-# Block 2: Unknown_8006c778 (0x8006c778..0x8006c928) — reflective metallic variant
+# Block 2: RenderBucket_DrawInstPrim_ReflectiveMetallic (0x8006c778..0x8006c928) — reflective metallic variant
 # ---------------------------------------------------------------------------
-.section .Unknown_8006c778, "ax", @progbits
+.section .RenderBucket_DrawInstPrim_ReflectiveMetallic, "ax", @progbits
 .align 2
-.globl	Unknown_8006c778
-.ent	Unknown_8006c778
-.type	Unknown_8006c778, @function
-Unknown_8006c778:
+.globl	RenderBucket_DrawInstPrim_ReflectiveMetallic
+.ent	RenderBucket_DrawInstPrim_ReflectiveMetallic
+.type	RenderBucket_DrawInstPrim_ReflectiveMetallic, @function
+RenderBucket_DrawInstPrim_ReflectiveMetallic:
 	RB_KEY_RELIC_SHADE_PREFIX c778
 	beq	$v1, $zero, .Lc778_semi_trans
 	sll	$v1, $t3, 3
@@ -512,8 +512,8 @@ Unknown_8006c778:
 	lui	$t0, 0x0040
 .Lc778_emit:
 	RB_KEY_RELIC_EMIT_FT3
-.end	Unknown_8006c778
-.size	Unknown_8006c778, . - Unknown_8006c778
+.end	RenderBucket_DrawInstPrim_ReflectiveMetallic
+.size	RenderBucket_DrawInstPrim_ReflectiveMetallic, . - RenderBucket_DrawInstPrim_ReflectiveMetallic
 
 # ---------------------------------------------------------------------------
 # Block 3: Reflection water-split clipper, interpolators, tint/shift helpers, Ghost writer
@@ -648,12 +648,12 @@ RenderBucket_WaterSplitInterpBase:
 .end	RenderBucket_WaterSplitInterpBase
 .size	RenderBucket_WaterSplitInterpBase, . - RenderBucket_WaterSplitInterpBase
 
-.section .Unknown_8006d55c, "ax", @progbits
+.section .RenderBucket_InstSetup_ReflectionTint, "ax", @progbits
 .align 2
-.globl	Unknown_8006d55c
-.ent	Unknown_8006d55c
-.type	Unknown_8006d55c, @function
-Unknown_8006d55c:
+.globl	RenderBucket_InstSetup_ReflectionTint
+.ent	RenderBucket_InstSetup_ReflectionTint
+.type	RenderBucket_InstSetup_ReflectionTint, @function
+RenderBucket_InstSetup_ReflectionTint:
 	lb	$t1, RB_SPAD_SPEC_LIGHT_X($at)
 .Ld55c_tint_check:
 	bltz	$t0, .Ld55c_dispatch
@@ -680,15 +680,15 @@ Unknown_8006d55c:
 .Ld55c_ret:
 	jr	$ra
 	nop
-.end	Unknown_8006d55c
-.size	Unknown_8006d55c, . - Unknown_8006d55c
+.end	RenderBucket_InstSetup_ReflectionTint
+.size	RenderBucket_InstSetup_ReflectionTint, . - RenderBucket_InstSetup_ReflectionTint
 
-.section .Unknown_8006d5b8, "ax", @progbits
+.section .RenderBucket_InstSetup_DimShiftSxy, "ax", @progbits
 .align 2
-.globl	Unknown_8006d5b8
-.ent	Unknown_8006d5b8
-.type	Unknown_8006d5b8, @function
-Unknown_8006d5b8:
+.globl	RenderBucket_InstSetup_DimShiftSxy
+.ent	RenderBucket_InstSetup_DimShiftSxy
+.type	RenderBucket_InstSetup_DimShiftSxy, @function
+RenderBucket_InstSetup_DimShiftSxy:
 	lb	$t1, RB_SPAD_SPEC_LIGHT_X($at)
 	lui	$v1, 0x007f
 	ori	$v1, $v1, 0x7f7f
@@ -707,8 +707,8 @@ Unknown_8006d5b8:
 .Ld5b8_dispatch:
 	jr	$s5
 	nop
-.end	Unknown_8006d5b8
-.size	Unknown_8006d5b8, . - Unknown_8006d5b8
+.end	RenderBucket_InstSetup_DimShiftSxy
+.size	RenderBucket_InstSetup_DimShiftSxy, . - RenderBucket_InstSetup_DimShiftSxy
 
 .section .RenderBucket_DrawInstPrim_Ghost, "ax", @progbits
 .align 2

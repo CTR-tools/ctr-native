@@ -3,7 +3,7 @@
 // NOTE(aalhendi): These decoders use signed run lengths: negative repeats the
 // next byte, positive copies bytes. The unsigned reload followed by a signed
 // cast preserves retail's separate byte test and sign extension.
-void CTR_unknownMaybeThunk1(void *dst, void *src)
+void CTR_Visibility_DecompressRLE(void *dst, void *src)
 {
 	u8 *out = (u8 *)dst;
 	s8 *rle = (s8 *)src;
@@ -42,7 +42,7 @@ void CTR_unknownMaybeThunk1(void *dst, void *src)
 	}
 }
 
-void CTR_unknownMaybeThunk2(void *dst, void *src)
+void CTR_Visibility_DecompressRLEOr(void *dst, void *src)
 {
 	u8 *out = (u8 *)dst;
 	s8 *rle = (s8 *)src;
@@ -81,7 +81,7 @@ void CTR_unknownMaybeThunk2(void *dst, void *src)
 	}
 }
 
-void CTR_unknownMaybeThunk3(void *dst, void *src, int byteCount)
+void CTR_Visibility_OrBitsetWords(void *dst, void *src, int byteCount)
 {
 	u32 *out = (u32 *)dst;
 	u32 *in = (u32 *)src;

@@ -1092,7 +1092,7 @@ static struct ModelFrame *RenderBucket_GetFrame(struct Instance *inst, struct Mo
 
 	if (mh->ptrAnimations == 0)
 	{
-		*deltaArrayOut = mh->unk3;
+		*deltaArrayOut = mh->ptrDeltaArray;
 		return mh->ptrFrameData;
 	}
 
@@ -1272,8 +1272,8 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	rbi->inst = inst;
 	rbi->instPlayerBase = instPlayerBase;
 	queuedFlags |= DRAW_SUCCESSFUL;
-	idpp->unkEC = drawFunc;
-	idpp->unkF0 = uncompressFunc;
+	idpp->drawFunc = drawFunc;
+	idpp->uncompressFunc = uncompressFunc;
 	RenderBucket_WriteInstanceCallbackLabels(inst, queuedFlags);
 	idpp->ptrCommandList = mh->ptrCommandList;
 	idpp->ptrTexLayout = mh->ptrTexLayout;

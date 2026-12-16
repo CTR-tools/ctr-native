@@ -242,7 +242,7 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 
 static struct RenderBucketUncompressResult RenderBucket_DispatchUncompressAnimationFrame(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
 {
-	switch (ctx->idpp->unkF0)
+	switch (ctx->idpp->uncompressFunc)
 	{
 	case RB_RETAIL_UNCOMPRESS_NEXTFRAME:
 		return RenderBucket_UncompressAnimationFrame_NextFrame(ctx, command, stackIndex);

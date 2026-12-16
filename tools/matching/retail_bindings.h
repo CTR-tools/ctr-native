@@ -102,11 +102,11 @@
 	} while (0)
 #define MAIN_FREEZE_LOAD_TRIG_PAGE(page)     CTR_PSX_LOAD_SYMBOL_PAGE((page), "g_trigApprox")
 #define MAIN_FREEZE_ADD_TRIG_LOW(base, page) CTR_PSX_ADD_SYMBOL_LOW((base), (page), "g_trigApprox", g_trigApprox)
-#define MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS(page, base, dependency)                                       \
-	do                                                                                                  \
-	{                                                                                                   \
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), "raceConfig_unk80084290+4", (dependency));               \
-		CTR_PSX_ADD_SYMBOL_LOW((base), (page), "raceConfig_unk80084290+4", &raceConfig_unk80084290[2]); \
+#define MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS(page, base, dependency)                                     \
+	do                                                                                                \
+	{                                                                                                 \
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), "raceWheelConfigLayout+4", (dependency));              \
+		CTR_PSX_ADD_SYMBOL_LOW((base), (page), "raceWheelConfigLayout+4", &raceWheelConfigLayout[2]); \
 	} while (0)
 
 // --- main-game-end/retail_symbols.h ---

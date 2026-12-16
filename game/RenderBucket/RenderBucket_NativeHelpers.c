@@ -40,7 +40,7 @@ CTR_STATIC_ASSERT(offsetof(struct ModelHeader, ptrCommandList) == 0x20);
 CTR_STATIC_ASSERT(offsetof(struct ModelHeader, ptrFrameData) == 0x24);
 CTR_STATIC_ASSERT(offsetof(struct ModelHeader, ptrTexLayout) == 0x28);
 CTR_STATIC_ASSERT(offsetof(struct ModelHeader, ptrColors) == 0x2c);
-CTR_STATIC_ASSERT(offsetof(struct ModelHeader, unk3) == 0x30);
+CTR_STATIC_ASSERT(offsetof(struct ModelHeader, ptrDeltaArray) == 0x30);
 CTR_STATIC_ASSERT(offsetof(struct ModelHeader, numAnimations) == 0x34);
 CTR_STATIC_ASSERT(offsetof(struct ModelHeader, ptrAnimations) == 0x38);
 CTR_STATIC_ASSERT(sizeof(struct ModelHeader) == 0x40);

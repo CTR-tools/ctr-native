@@ -339,7 +339,7 @@ struct CameraDC
 		s16 boolLerpPending;
 
 		// 0xc8
-		s16 unkOffset[2];
+		s16 heightOffset[2];
 
 		// 0xcc
 		SVec3 desiredRot;

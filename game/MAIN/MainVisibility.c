@@ -69,21 +69,21 @@ static inline void MainFrame_ReplacePackedVisList(struct GameTracker *tracker, i
 
 	if ((srcWord & 1) != 0)
 	{
-		CTR_unknownMaybeThunk1(*(int **)((u8 *)tracker->visMem1 + (playerIndex << 2) + listOffset), (void *)(srcWord & ~(u32)3));
+		CTR_Visibility_DecompressRLE(*(int **)((u8 *)tracker->visMem1 + (playerIndex << 2) + listOffset), (void *)(srcWord & ~(u32)3));
 		return;
 	}
 
 	MainFrame_CopyRawVisList(*(int **)((u8 *)tracker->visMem1 + (playerIndex << 2) + listOffset), src, ((*bitCount + 0x1f) >> 5) << 2);
 }
 
-#define MainFrame_OrPackedVisList(dst, src, byteCount)                   \
-	do                                                                   \
-	{                                                                    \
-		u32 srcWord = (u32)(src);                                        \
-		if ((srcWord & 1) != 0)                                          \
-			CTR_unknownMaybeThunk2((dst), (void *)(srcWord & ~(u32)3));  \
-		else                                                             \
-			CTR_unknownMaybeThunk3((dst), (void *)srcWord, (byteCount)); \
+#define MainFrame_OrPackedVisList(dst, src, byteCount)                          \
+	do                                                                          \
+	{                                                                           \
+		u32 srcWord = (u32)(src);                                               \
+		if ((srcWord & 1) != 0)                                                 \
+			CTR_Visibility_DecompressRLEOr((dst), (void *)(srcWord & ~(u32)3)); \
+		else                                                                    \
+			CTR_Visibility_OrBitsetWords((dst), (void *)srcWord, (byteCount));  \
 	} while (0)
 #define MAIN_FRAME_REPLACE_FIELD(tracker, index, field, src, count) \
 	MainFrame_ReplacePackedVisList((tracker), (index), offsetof(struct VisMem, field), (src), &(count))
@@ -215,7 +215,7 @@ void MainFrame_VisMemFullFrame(struct GameTracker *gGT, struct Level *suppliedLe
 			if (((u32)leafSource & 1) == 0)
 				goto leafRaw;
 		leafPacked:
-			CTR_unknownMaybeThunk1(gGT->visMem1->visLeafList[playerIndex], (void *)((u32)leafSource & ~(u32)3));
+			CTR_Visibility_DecompressRLE(gGT->visMem1->visLeafList[playerIndex], (void *)((u32)leafSource & ~(u32)3));
 			goto leafDone;
 		leafRaw:
 			MainFrame_CopyRawVisList(gGT->visMem1->visLeafList[playerIndex], leafSource, ((mesh->numBspNodes + 0x1f) >> 5) << 2);
@@ -231,7 +231,7 @@ void MainFrame_VisMemFullFrame(struct GameTracker *gGT, struct Level *suppliedLe
 				faceSource = driver->underDriver->pvs->visFaceSrc;
 				if (((u32)faceSource & 1) == 0)
 					goto faceFallbackRaw;
-				CTR_unknownMaybeThunk1(gGT->visMem1->visFaceList[playerIndex], (void *)((u32)faceSource & ~(u32)3));
+				CTR_Visibility_DecompressRLE(gGT->visMem1->visFaceList[playerIndex], (void *)((u32)faceSource & ~(u32)3));
 				goto faceDone;
 			faceFallbackRaw:
 				MainFrame_CopyRawVisList(gGT->visMem1->visFaceList[playerIndex], faceSource, ((mesh->numQuadBlock + 0x1f) >> 5) << 2);
@@ -244,7 +244,7 @@ void MainFrame_VisMemFullFrame(struct GameTracker *gGT, struct Level *suppliedLe
 			faceSource = camDC->visFaceSrc;
 			if (((u32)faceSource & 1) == 0)
 				goto faceChangedRaw;
-			CTR_unknownMaybeThunk1(gGT->visMem1->visFaceList[playerIndex], (void *)((u32)faceSource & ~(u32)3));
+			CTR_Visibility_DecompressRLE(gGT->visMem1->visFaceList[playerIndex], (void *)((u32)faceSource & ~(u32)3));
 			goto faceChangedDone;
 		faceChangedRaw:
 			MainFrame_CopyRawVisList(gGT->visMem1->visFaceList[playerIndex], faceSource, ((mesh->numQuadBlock + 0x1f) >> 5) << 2);

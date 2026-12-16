@@ -221,7 +221,7 @@ static void RenderBucket_DispatchDrawFunc(struct RenderBucketDrawContext *ctx)
 	scratch->primaryOTPtr32 = (u32)ctx->idpp->otRangeNormal;
 	scratch->secondaryOTPtr32 = (u32)ctx->idpp->otRangeSecondary;
 
-	switch ((u32)ctx->idpp->unkEC)
+	switch ((u32)ctx->idpp->drawFunc)
 	{
 	case RB_RETAIL_DRAWFUNC_NORMAL:
 		RenderBucket_DrawFunc_Normal(ctx);

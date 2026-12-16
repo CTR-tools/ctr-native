@@ -116,9 +116,9 @@
 // CTR_Frustum_UpdateVisMem
 // These are all related to VisMem bits,
 // all use bitwise OR to add bits, can not AND bits
-80021da0 CTR_unknownMaybeThunk1
-80021e1c CTR_unknownMaybeThunk2
-80021ea8 CTR_unknownMaybeThunk3
+80021da0 CTR_Visibility_DecompressRLE
+80021e1c CTR_Visibility_DecompressRLEOr
+80021ea8 CTR_Visibility_OrBitsetWords
 
 80021edc CTR_MatrixToRot
 80022234 CTR_ScrambleGhostString
@@ -1066,7 +1066,7 @@
 
 8006c6c8 MATH_ApplyMatrixLV_LoadRot
 8006c6f0 ApplyMatrixLV_stub
-8006c778 Unknown_8006c778
+8006c778 RenderBucket_DrawInstPrim_ReflectiveMetallic
 8006c928 RenderBucket_InstSetupLightColor
 8006c948 RenderBucket_InstSetupColor
 8006c974 RenderBucket_InstSetupZeroColor
@@ -1086,10 +1086,10 @@
 8006d404 RenderBucket_WaterSplitInterpWhite
 8006d428 RenderBucket_WaterSplitInterpColor
 8006d4a4 RenderBucket_WaterSplitInterpBase
-8006d55c Unknown_8006d55c
+8006d55c RenderBucket_InstSetup_ReflectionTint
 
 // hole: several unstubbed functions after this
-8006d5b8 Unknown_8006d5b8
+8006d5b8 RenderBucket_InstSetup_DimShiftSxy
 
 8006d670 RenderBucket_DrawInstPrim_Ghost
 

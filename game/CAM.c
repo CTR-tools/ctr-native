@@ -910,15 +910,15 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 		{
 			if (cDC->BlastedLerp.boolLerpPending == 0)
 			{
-				cDC->BlastedLerp.unkOffset[0] = cDC->lookAtPos.y - cDC->cameraPos.y;
-				cDC->BlastedLerp.unkOffset[1] = cDC->cameraPos.y - CTR_MipsSra(d->quadBlockHeight, 8);
+				cDC->BlastedLerp.heightOffset[0] = cDC->lookAtPos.y - cDC->cameraPos.y;
+				cDC->BlastedLerp.heightOffset[1] = cDC->cameraPos.y - CTR_MipsSra(d->quadBlockHeight, 8);
 			}
 
 			cDC->BlastedLerp.boolLerpPending = 1;
 
 			if (scratchWork->camera.pos.y > cDC->cameraPos.y)
 			{
-				s32 maxY = (s32)cDC->BlastedLerp.unkOffset[1] + CTR_MipsSra(d->quadBlockHeight, 8);
+				s32 maxY = (s32)cDC->BlastedLerp.heightOffset[1] + CTR_MipsSra(d->quadBlockHeight, 8);
 				if (maxY < scratchWork->camera.pos.y)
 				{
 					scratchWork->camera.pos.y = maxY;
@@ -998,7 +998,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 
 		if (cDC->BlastedLerp.boolLerpPending != 0)
 		{
-			scratchWork->camera.delta.y = scratchWork->camera.pos.y + (s32)cDC->BlastedLerp.unkOffset[0];
+			scratchWork->camera.delta.y = scratchWork->camera.pos.y + (s32)cDC->BlastedLerp.heightOffset[0];
 		}
 
 		if (d->kartState == KS_MASK_GRABBED)
