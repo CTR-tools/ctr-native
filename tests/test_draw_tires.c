@@ -232,6 +232,7 @@ static void TestIssue57Scene(void)
 		{
 			pb.rect.w = viewportSizes[viewport][0];
 			pb.rect.h = viewportSizes[viewport][1];
+			Vec3 solidCenters[4];
 			for (int reflected = 0; reflected <= 1; reflected++)
 			{
 				NativePgxp_EndFrame();
@@ -246,17 +247,26 @@ static void TestIssue57Scene(void)
 				int primCount = 0;
 				if (reflected)
 				{
-					DrawTiresReflection_BuildWheelLocalPairs(&scratch, &driver, &inst, &idpp);
+					DrawTires_BuildWheelLocalPairs(&scratch, &driver, &inst, &idpp);
 					DrawTiresReflection_SetupGteState(&scratch, &inst, &idpp, &pb);
 					DrawTiresReflection_BuildWheelAxes(&scratch);
+					for (int wheel = 0; wheel < 4; wheel++)
+					{
+						Vec3 center = scratch.wheelCenters[wheel];
+						CTR_TEST_CHECK_EQ(center.x, solidCenters[wheel].x, "reflection preserves wheel X");
+						CTR_TEST_CHECK_EQ(center.z, solidCenters[wheel].z, "reflection preserves wheel Z");
+						CTR_TEST_CHECK_EQ(center.y, 2 * scratch.splitCameraY - solidCenters[wheel].y,
+						                  "reflection mirrors wheel height across the surface");
+					}
 					DrawTiresReflection_SetupProjectionState(&pb);
 					DrawTiresReflection_ProjectWheelQuads(&scratch, &primMem, &primCount);
 				}
 				else
 				{
-					DrawTiresSolid_BuildWheelLocalPairs(&scratch, &driver, &inst, &idpp);
+					DrawTires_BuildWheelLocalPairs(&scratch, &driver, &inst, &idpp);
 					DrawTiresSolid_SetupGteState(&scratch, &inst, &idpp, &pb);
 					DrawTiresSolid_BuildWheelAxes(&scratch);
+					memcpy(solidCenters, scratch.wheelCenters, sizeof(solidCenters));
 					DrawTiresSolid_SetupProjectionState(&pb);
 					DrawTiresSolid_ProjectWheelQuads(&scratch, &primMem, &primCount);
 					CTR_TEST_CHECK_EQ(scratch.wheelCenters[0].x, -35896, "wheel center keeps the unsaturated transform result");
