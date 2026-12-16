@@ -76,32 +76,11 @@ jobs:
         shell: pwsh
         run: ccache --show-stats --verbose
 
-      - name: Verify the binary reports the resolved version
-        # Worth running on a tag build above all: there `git describe` sits on
-        # the tag itself, so the expected version carries no +N.g<hash> distance
-        # metadata and the binary has to report the bare release number. That is
-        # the check standing between a bad resolve and a shipped release.
-        shell: pwsh
-        run: ./scripts/verify_version.ps1
-
-      - name: Test
-        shell: pwsh
-        run: |
-          # ctest reports on stdout and signals failure through its exit code,
-          # so the exit code is what this step turns on.
-          $ErrorActionPreference = 'Continue'
-          ctest --test-dir build --output-on-failure
-          if ($LASTEXITCODE -ne 0) {
-            throw "ctest reported failures."
-          }
-
-      # Tag builds only
-      - name: Upload the verified build
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
+      - name: Verify Windows build
+        uses: ./.github/actions/verify-build
         with:
-          name: windows-i686-build
-          path: build/crash_team_racing_expanded.exe
+          artifact: windows-i686-build
+          binary: build/crash_team_racing_expanded.exe
 
       - name: Upload the verified track import tools
         if: startsWith(github.ref, 'refs/tags/v')
@@ -148,12 +127,6 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ./build.sh
 
-      - name: Verify the binary reports the resolved version
-        run: ./scripts/verify_version.sh
-
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
-
       - name: Check compatibility with glibc 2.34
         shell: bash
         run: |
@@ -169,14 +142,11 @@ jobs:
             exit 1
           fi
 
-      # Tag builds only
-      - name: Upload the verified build
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
+      - name: Verify Linux build
+        uses: ./.github/actions/verify-build
         with:
-          name: linux-i686-build
-          path: build/crash_team_racing_expanded
-          if-no-files-found: error
+          artifact: linux-i686-build
+          binary: build/crash_team_racing_expanded
 
   release:
     name: Package and publish the draft release
@@ -199,10 +169,11 @@ jobs:
           INPUT_TAG: ${{ github.ref_name }}
         run: ./scripts/release/resolve-tag.sh
 
-      - name: Download the verified build
+      - name: Download both verified executables
         uses: actions/download-artifact@v4
         with:
-          name: windows-i686-build
+          pattern: '*-i686-build'
+          merge-multiple: true
           path: build
 
       - name: Download the verified track import tools
@@ -211,13 +182,7 @@ jobs:
           name: windows-track-tools
           path: assets/tools
 
-      - name: Download the verified Linux build
-        uses: actions/download-artifact@v4
-        with:
-          name: linux-i686-build
-          path: build
-
-      - name: Package the release
+      - name: Package the Windows release
         shell: pwsh
         run: ./scripts/package-windows.ps1 -Version '${{ steps.resolve.outputs.tag }}'
 

@@ -27,13 +27,10 @@ fi
 STAGING="$(mktemp -d)"
 trap 'rm -rf -- "$STAGING"' EXIT
 PACKAGE_DIR="${STAGING}/${PACKAGE_NAME}"
-mkdir -p "${DIST_DIR}" "${PACKAGE_DIR}/resources/presets"
+mkdir -p "${DIST_DIR}"
 
+cmake "-DDESTINATION=$PACKAGE_DIR" -P cmake/PackageResources.cmake
 cp "${BINARY_PATH}" "${PACKAGE_DIR}/"
-cp LICENSE "${PACKAGE_DIR}/"
-cp THIRD_PARTY_NOTICES.md "${PACKAGE_DIR}/"
-cp resources/presets/vanilla.ini resources/presets/expanded.ini "${PACKAGE_DIR}/resources/presets/"
-cmake "-DSOURCE=$PWD" "-DDESTINATION=$PACKAGE_DIR" -P cmake/CopyTextCatalogs.cmake
 
 cat >"${PACKAGE_DIR}/README.txt" <<EOF
 Crash Team Racing Expanded Linux x86 ${VERSION} build

@@ -58,28 +58,10 @@ New-Item -ItemType Directory -Path $staging -Force | Out-Null
 try {
     $assets = Join-Path $RepoRoot 'assets'
     & (Join-Path $RepoRoot 'scripts/setup-track-tools.ps1') -Assets $assets -VerifyOnly
-    $copies = @(
-        @{ From = $Executable; To = $executableName }
-        @{ From = 'LICENSE'; To = 'LICENSE' }
-        @{ From = 'THIRD_PARTY_NOTICES.md'; To = 'THIRD_PARTY_NOTICES.md' }
-    )
-    foreach ($copy in $copies) {
-        $source = Join-Path $RepoRoot $copy.From
-        if (-not (Test-Path -LiteralPath $source)) {
-            throw "Missing $source."
-        }
-        Copy-Item -LiteralPath $source -Destination (Join-Path $staging $copy.To) -Force
-    }
-
-    $presetDestination = Join-Path $staging 'resources/presets'
-    New-Item -ItemType Directory -Path $presetDestination -Force | Out-Null
-    foreach ($name in @('vanilla.ini', 'expanded.ini')) {
-        Copy-Item -LiteralPath (Join-Path $RepoRoot "resources/presets/$name") -Destination $presetDestination
-    }
-
-    & cmake "-DSOURCE=$RepoRoot" "-DDESTINATION=$staging" -P (Join-Path $RepoRoot 'cmake/CopyTextCatalogs.cmake')
+    Copy-Item -LiteralPath (Join-Path $RepoRoot $Executable) -Destination (Join-Path $staging $executableName)
+    & cmake "-DDESTINATION=$staging" -P (Join-Path $RepoRoot 'cmake/PackageResources.cmake')
     if ($LASTEXITCODE -ne 0) {
-        throw "Failed to package text catalogs."
+        throw "Failed to package shared resources."
     }
 
     # Explicit files only: never package the user's ROM, tracks or tool caches.
