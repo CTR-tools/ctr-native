@@ -355,7 +355,7 @@
       "game/MEMCARD/MEMCARD_RetailCard.c",
       "game/MEMCARD/MEMCARD_RetailChecksumLoad.c",
       {"source": "game/MEMCARD/MEMCARD_RetailHandleEvent.c", "assembler": "gnu-as"},
-      {"source": "game/MEMCARD/MEMCARD_RetailInitCard.c", "assembler": "gnu-as"},
+      "game/MEMCARD/MEMCARD_RetailInitCard.c",
       "game/MEMCARD/MEMCARD_RetailTransfer.c",
       {"source": "game/MEMCARD/MEMCARD_String.c", "profile": "g0"},
       "game/MEMPACK.c",

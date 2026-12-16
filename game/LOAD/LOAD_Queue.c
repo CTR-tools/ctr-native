@@ -58,31 +58,11 @@ void LOAD_CDRequestCallback(struct LoadQueueSlot *lqs)
 	queueReady = 1;
 }
 
-#ifdef CTR_NATIVE
 void LOAD_NextQueuedFile(void)
-#else
-// NOTE(aalhendi): Retail tests queueReady before the stack frame is opened.
-// The entry load falls through to the C body in the same function section.
-__asm__(".section .LOAD_NextQueuedFile,\"ax\",@progbits\n"
-        ".align 2\n"
-        ".globl LOAD_NextQueuedFile\n"
-        ".type LOAD_NextQueuedFile,@function\n"
-        "LOAD_NextQueuedFile:\n"
-        "lbu $2,queueReady\n"
-        ".text\n");
-void LOAD_QueueNextBody() CTR_PSX_MATCH_SECTION(".LOAD_NextQueuedFile");
-void LOAD_QueueNextBody(void)
-#endif
 {
 	struct LoadQueueSlot *curr;
 	int i;
-	int ready;
-
-#ifdef CTR_NATIVE
-	ready = queueReady;
-#else
-	CTR_PSX_CAPTURE_REGISTER(ready, queueReady);
-#endif
+	int ready = queueReady;
 
 	if ((ready != 0) && (XA_State == 0) && (g_loadQueueLength != 0))
 	{
@@ -281,9 +261,3 @@ void LOAD_QueueNextBody(void)
 		}
 	}
 }
-
-#ifndef CTR_NATIVE
-__asm__(".section .LOAD_NextQueuedFile,\"ax\",@progbits\n"
-        ".size LOAD_NextQueuedFile,.-LOAD_NextQueuedFile\n"
-        ".text\n");
-#endif
