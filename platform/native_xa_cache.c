@@ -1,6 +1,8 @@
 // Included by native_audio.c. Only the startup worker populates retail banks.
 // Later roster jobs work only on private character files.
 #include <game/HOWL/VoiceIds.h>
+#include <platform/custom-characters/native_character_library.h>
+
 struct XaCachedClip
 {
 	struct NativeAudioXaTrackInfo info;
@@ -41,7 +43,7 @@ internal int NativeAudio_FindCachedVoice(int language, int category, int track, 
 
 internal int NativeAudio_FindCachedCharacter(const char *path, struct NativeAudioXaTrackInfo *info, struct NativeAudioXaSource *source)
 {
-	if (!NativeAudio_CharacterVoicesReady()) { return 0; }
+	if (!NativeAudio_FinishCharacterVoices(false)) { return 0; }
 	for (const struct XaCharacterClip *item = s_characterClips; item != NULL; item = item->next)
 	{
 		if (strcmp(item->path, path) == 0) { return NativeAudio_UseClip(&item->clip, info, source); }
@@ -57,6 +59,7 @@ internal void NativeAudio_ReadCharacterClips(void *context)
 {
 	for (struct XaCharacterClip *item = context; item != NULL; item = item->next)
 	{
+		if (item->clip.stream.sectors != NULL) { continue; }
 		struct NativeAudioXaSource source;
 		struct NativeAudioXaTrackInfo *info = &item->clip.info;
 		if (NativeAudio_OpenCharacterFile(item->path, info, &source))
@@ -67,9 +70,10 @@ internal void NativeAudio_ReadCharacterClips(void *context)
 	}
 }
 
-bool NativeAudio_CharacterVoicesReady(void)
+bool NativeAudio_FinishCharacterVoices(bool wait)
 {
-	if (!NativeTask_IsDone(s_characterTask)) { return false; }
+	// Replay frame counts must not depend on host I/O latency.
+	if (!wait && !NativeTask_IsDone(s_characterTask) && !NativeAudio_IsDeterministicRenderMode()) { return false; }
 	NativeTask_Finish(s_characterTask);
 	s_characterTask = NULL;
 	return true;
@@ -77,15 +81,15 @@ bool NativeAudio_CharacterVoicesReady(void)
 
 void NativeAudio_LoadCharacterVoices(const char *const *paths, size_t count)
 {
-	NativeTask_Finish(s_characterTask);
-	s_characterTask = NULL;
-	while (s_characterClips != NULL)
-	{
-		struct XaCharacterClip *item = s_characterClips;
-		s_characterClips = item->next;
-		NativeAudio_XaPreparedStreamClose(&item->clip.stream);
-		free(item);
-	}
+	NativeAudio_FinishCharacterVoices(true);
+
+	// Reuse only the intersection of consecutive rosters. A library refresh
+	// can replace a file in place, so paths alone are not sufficient then.
+	static unsigned generation;
+	unsigned current = NativeCharacterLibrary_Generation();
+	struct XaCharacterClip *old = s_characterClips;
+	s_characterClips = NULL;
+	bool needsRead = false;
 	for (size_t i = 0; i < count; i++)
 	{
 		const char *path = paths[i];
@@ -93,13 +97,33 @@ void NativeAudio_LoadCharacterVoices(const char *const *paths, size_t count)
 		struct XaCharacterClip *item = s_characterClips;
 		while (item != NULL && strcmp(item->path, path) != 0) { item = item->next; }
 		if (item != NULL) { continue; }
-		item = calloc(1, sizeof(*item));
-		if (item == NULL) { break; }
-		memcpy(item->path, path, strlen(path) + 1);
+
+		struct XaCharacterClip **match = &old;
+		while (*match != NULL && strcmp((*match)->path, path) != 0) { match = &(*match)->next; }
+		if (generation == current && *match != NULL)
+		{
+			item = *match;
+			*match = item->next;
+		}
+		else
+		{
+			item = calloc(1, sizeof(*item));
+			if (item == NULL) { break; }
+			memcpy(item->path, path, strlen(path) + 1);
+		}
+		if (item->clip.stream.sectors == NULL) { needsRead = true; }
 		item->next = s_characterClips;
 		s_characterClips = item;
 	}
-	if (s_characterClips != NULL)
+	generation = current;
+	while (old != NULL)
+	{
+		struct XaCharacterClip *item = old;
+		old = item->next;
+		NativeAudio_XaPreparedStreamClose(&item->clip.stream);
+		free(item);
+	}
+	if (needsRead)
 	{
 		s_characterTask = NativeTask_Start(NativeAudio_ReadCharacterClips, s_characterClips);
 	}

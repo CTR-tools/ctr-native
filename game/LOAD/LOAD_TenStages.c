@@ -5,6 +5,7 @@
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_preview.h>
 #include <platform/native_cd.h>
+#include <platform/native_audio.h>
 #include <custom-tracks/track_map_view.h>
 
 void (*mainMenuInit[])() = {MM_JumpTo_Title_FirstTime, MM_JumpTo_Characters, MM_JumpTo_TrackSelect, MM_JumpTo_BattleSetup, CS_Garage_Init, MM_JumpTo_Scrapbook};
@@ -857,7 +858,8 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 	}
 	case 9:
 	{
-		if (sdata->XA_State == XA_STARTING)
+		// Let voice reads overlap level files and model builds until the final audio gate.
+		if (sdata->XA_State == XA_STARTING || !NativeAudio_FinishCharacterVoices(g_config.loadingScreen == LOADING_SCREEN_FADE))
 		{
 			return loadingStage;
 		}

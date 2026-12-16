@@ -199,9 +199,8 @@ static void Bank_StartDriverVoices(int drivers)
 }
 
 // SPU space is available only after the level banks and song have loaded.
-static bool Bank_FinishDriverVoices(void)
+static void Bank_UploadDriverVoices(void)
 {
-	if (!NativeAudio_CharacterVoicesReady()) { return false; }
 	for (int driver = 0; driver < s_pendingVoiceDrivers; driver++)
 	{
 		struct CustomCharacterVoiceOwner owner;
@@ -216,7 +215,6 @@ static bool Bank_FinishDriverVoices(void)
 		}
 	}
 	s_pendingVoiceDrivers = 0;
-	return true;
 }
 
 static bool Bank_FindSample(u16 sampleIndex, u32 *sampleOffset)

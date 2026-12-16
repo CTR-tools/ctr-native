@@ -6,6 +6,9 @@ NativeConfig g_config;
 static int s_reads, s_rawReads;
 static char s_path[1024];
 
+static unsigned s_libraryGeneration;
+unsigned NativeCharacterLibrary_Generation(void) { return s_libraryGeneration; }
+
 u32 NativeDiscImage_Generation(void) { return 1; }
 
 int NativeDiscImage_ReadDataSectorsOn(enum NativeDiscImageId id, const struct NativeDiscImageFile *file, u32 start, u32 count, void *dst)
@@ -125,12 +128,19 @@ int main(void)
 	if (!SDL_SaveFile(s_path, sector, sizeof(sector))) { CtrTest_Bail("write custom fixture"); }
 	const char *paths[] = {s_path, s_path};
 	NativeAudio_LoadCharacterVoices(paths, 2);
-	while (!NativeAudio_CharacterVoicesReady()) { SDL_Delay(1); }
+	while (!NativeAudio_FinishCharacterVoices(false)) { SDL_Delay(1); }
 	CtrTestScratch_Remove("test_xa_cache", "voice.xa");
 	NativeAudio_SetXaOverrideResolver(Override);
 	CTR_TEST_CHECK_EQ(NativeAudio_GetXATrackLength(NATIVE_XA_GAME, 0), 1, "custom length survives removal of the source file");
 	CTR_TEST_CHECK(NativeAudio_PlayXATrack(NATIVE_XA_GAME, 0, 100, 100) && s_audio.xaStream.sectorBase == 16,
 	               "cached full sectors retain their header offset");
+	NativeAudio_LoadCharacterVoices(paths, 1);
+	CTR_TEST_CHECK(NativeAudio_FinishCharacterVoices(false) && NativeAudio_GetXATrackLength(NATIVE_XA_GAME, 0) == 1,
+	               "a returning driver reuses the clip without another read or worker");
+	s_libraryGeneration++;
+	NativeAudio_LoadCharacterVoices(paths, 1);
+	CTR_TEST_CHECK(NativeAudio_FinishCharacterVoices(true) && NativeAudio_GetXATrackLength(NATIVE_XA_GAME, 0) == 3,
+	               "refreshing the library invalidates the old clip even when its path is unchanged");
 	NativeAudio_LoadCharacterVoices(NULL, 0);
 	CTR_TEST_CHECK_EQ(NativeAudio_GetXATrackLength(NATIVE_XA_GAME, 0), 3, "the next roster drops the old custom clip and falls back");
 	NativeAudio_Shutdown();

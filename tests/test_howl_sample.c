@@ -64,8 +64,6 @@ const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadat
 }
 
 static int s_xaPreloads;
-static bool s_voicesReady;
-bool NativeAudio_CharacterVoicesReady(void) { return s_voicesReady; }
 void NativeAudio_LoadCharacterVoices(const char *const *paths, size_t count)
 {
 	s_xaPreloads = 0;
@@ -464,9 +462,8 @@ int main(void)
 	CustomCharacter_Select(0, &custom);
 	s_tracker.numPlyrCurrGame = 1;
 	Bank_StartDriverVoices(1);
-	CTR_TEST_CHECK(!Bank_FinishDriverVoices() && s_customReads == 0, "an unfinished XA job defers finalization without reading short voices");
-	s_voicesReady = true;
-	CTR_TEST_CHECK(Bank_FinishDriverVoices(), "the bank completes when the XA job is ready");
+	CTR_TEST_CHECK(s_customReads == 0 && s_xaPreloads == 1, "XA loading starts before SPU space is available");
+	Bank_UploadDriverVoices();
 	CTR_TEST_CHECK(s_customReads == 1 && s_xaPreloads == 1, "both custom voice formats load before the first sound");
 	sdata->customCharacterAudioDriver = 1;
 	CTR_TEST_CHECK(OtherFX_Play(28, 1) != 0 && s_customReads == 1 && s_localizedReads == 0,

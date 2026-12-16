@@ -33,6 +33,9 @@ struct NativeCharacterScan
 };
 
 static struct NativeCharacterScan s_nativeCharacterLibrary;
+static unsigned s_characterLibraryGeneration;
+
+unsigned NativeCharacterLibrary_Generation(void) { return s_characterLibraryGeneration; }
 
 enum NativeCharacterSection
 {
@@ -467,6 +470,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 
 void NativeCharacterLibrary_Shutdown(void)
 {
+	s_characterLibraryGeneration++;
 	free(s_nativeCharacterLibrary.items);
 	free(s_nativeCharacterLibrary.byIdentity);
 	free(s_nativeCharacterLibrary.byDirectory);

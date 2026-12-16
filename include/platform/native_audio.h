@@ -9,7 +9,7 @@ void NativeAudio_BeginOpenDevice(void);
 void NativeAudio_BeginVoicePreload(void);
 void NativeAudio_FinishVoicePreload(void);
 void NativeAudio_LoadCharacterVoices(const char *const *paths, size_t count);
-bool NativeAudio_CharacterVoicesReady(void);
+bool NativeAudio_FinishCharacterVoices(bool wait);
 s32 NativeAudio_SpuInit(void);
 u32 NativeAudio_SpuSetTransferStartAddr(u32 addr);
 u32 NativeAudio_SpuWrite(const u8 *addr, u32 size);

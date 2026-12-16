@@ -459,10 +459,11 @@ u32 Music_AsyncParseBanks(void)
 	// Finish Level Song Bank
 	case 4:
 
-		if (howl_LoadSong() == 0 || !Bank_FinishDriverVoices())
+		if (howl_LoadSong() == 0)
 		{
 			goto PARSE_FINISH;
 		}
+		Bank_UploadDriverVoices();
 		if (sdata->chaosSettings.armed && (gGT->gameMode1 & TIME_TRIAL) == 0 &&
 		    level < GEM_STONE_VALLEY)
 		{
