@@ -1920,9 +1920,6 @@ struct ParticleEmitter emSet_Warppad[0x8] =                 {
                     //[7] = {},
                 };
 
-#define VEH_EMITTER_STRING_INNER(value) #value
-#define VEH_EMITTER_STRING(value)       VEH_EMITTER_STRING_INNER(value)
-
 #if defined(CTR_NATIVE)
 #define VEH_EMITTER_LOAD_TERRAIN_FLAGS(result, nativeValue)                     ((result) = (nativeValue))
 #define VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(result, nativeValue, dependency) ((result) = (nativeValue))
@@ -1930,7 +1927,6 @@ struct ParticleEmitter emSet_Warppad[0x8] =                 {
 #define VEH_EMITTER_TIE_THREAD_ARGUMENT_AFTER(result, nativeValue, dependency)  ((result) = (nativeValue))
 #define VEH_EMITTER_RETAIN_THREAD_ARGUMENT(result, dependency)                  ((void)(result))
 #define VEH_EMITTER_TERRAIN_FLAGS_ARG(nativeValue)                              (nativeValue)
-#define VEH_EMITTER_PATH_TAG(pathTag)                                           ((void)(pathTag))
 #define VEH_EMITTER_MUL_BEGIN(result, lhs, rhs)                                 ((result) = CTR_MipsMulLo((lhs), (rhs)))
 #define VEH_EMITTER_MUL_READ_SHIFT(result, product)                             ((result) = CTR_MipsSra((product), FRACTIONAL_BITS))
 #define VEH_EMITTER_MUL_RAW(lhs, rhs)                                           ((void)0)
@@ -1938,7 +1934,6 @@ struct ParticleEmitter emSet_Warppad[0x8] =                 {
 #define VEH_EMITTER_HILO_DELAY()                                                ((void)0)
 #define VEH_EMITTER_STORE_MAC_DIRECT(out)                                       CTR_GteStoreMAC((s32 *)(out))
 #define VEH_EMITTER_STORE_EXHAUST_VELOCITY(out)                                 VehEmitter_StoreMAC(&(out)->vx)
-#define VEH_EMITTER_ZERO_AFTER_LOAD(value, dependency)                          ((value) = 0)
 #else
 // NOTE(aalhendi): Retail overlaps the third spark-axis multiply with the first
 // two particle updates, then reads LO immediately before consuming that axis.
@@ -1951,7 +1946,6 @@ struct ParticleEmitter emSet_Warppad[0x8] =                 {
 #define VEH_EMITTER_TIE_THREAD_ARGUMENT_AFTER(result, nativeValue, dependency)  __asm__("" : "=r"(result) : "0"(nativeValue), "r"(dependency))
 #define VEH_EMITTER_RETAIN_THREAD_ARGUMENT(result, dependency)                  __asm__("" : "=r"(result) : "0"(result), "r"(dependency))
 #define VEH_EMITTER_TERRAIN_FLAGS_ARG(nativeValue)                              0
-#define VEH_EMITTER_PATH_TAG(pathTag)                                           __asm__ volatile(".Lveh_emitter_skid_" VEH_EMITTER_STRING(pathTag) ":")
 #define VEH_EMITTER_MUL_BEGIN(result, lhs, rhs)                                 __asm__ volatile("nop\n\tnop\n\tmult %0,%1" : : "r"(lhs), "r"(rhs))
 #define VEH_EMITTER_MUL_READ_SHIFT(result, product)                             __asm__ volatile("mflo %1\n\tsra %0,%1,12" : "=r"(result), "=r"(product))
 #define VEH_EMITTER_MUL_RAW(lhs, rhs)                                           __asm__ volatile("mult %0,%1" : : "r"(lhs), "r"(rhs))
@@ -1960,12 +1954,6 @@ struct ParticleEmitter emSet_Warppad[0x8] =                 {
 #define VEH_EMITTER_STORE_MAC_DIRECT(out)                                       CTR_PSX_STORE_COP2_VEC3(out, 25, 26, 27)
 #define VEH_EMITTER_STORE_EXHAUST_VELOCITY(out) \
 	__asm__ volatile("mfc2 $2,$25\n\tmfc2 $3,$26\n\tmfc2 $4,$27\n\tsw $2,40($sp)\n\tsw $3,44($sp)\n\tsw $4,48($sp)" : : : "$2", "$3", "$4", "memory")
-#define VEH_EMITTER_ZERO_AFTER_LOAD(value, dependency) \
-	do                                                 \
-	{                                                  \
-		__asm__ volatile("nop" : : "r"(dependency));   \
-		(value) = 0;                                   \
-	} while (0)
 #endif
 
 enum
@@ -3325,7 +3313,7 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		playerModel = DYNAMIC_PLAYER;
 		VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(skidThread, thread, playerModel);
 		skidModelIndex = skidThread->modelIndex;
-		VEH_EMITTER_ZERO_AFTER_LOAD(skidFlags, skidModelIndex);
+		skidFlags = 0;
 		if (skidModelIndex != playerModel)
 		{
 			goto skidPlayerAudioDone;

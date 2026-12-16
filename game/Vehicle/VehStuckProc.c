@@ -1571,6 +1571,14 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 #define VEH_WARP_DUST_SIGNED_HALF(base, offset) (*(VehWarpDustSignedHalfword *)((u8 *)(base) + (offset)))
 #define VEH_WARP_DUST_WORD(base, offset)        (*(VehWarpDustWord *)((u8 *)(base) + (offset)))
 
+#define VehWarpDust_LoadV3(left, point, right)  CTR_GteLoadSV3((const SVECTOR *)(left), (const SVECTOR *)(point), (const SVECTOR *)(right))
+#define VehWarpDust_InitRings(ring, edgeColor)  \
+	do                                          \
+	{                                           \
+		(ring) = 0;                             \
+		(edgeColor) = VEH_WARP_DUST_EDGE_COLOR; \
+	} while (0)
+
 #if defined(CTR_NATIVE)
 #define VehWarpDust_LoadMatrices(matrix) \
 	do                                   \
@@ -1578,7 +1586,6 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 		gte_SetRotMatrix(matrix);        \
 		gte_SetTransMatrix(matrix);      \
 	} while (0)
-#define VehWarpDust_LoadV3(left, point, right)  CTR_GteLoadSV3((const SVECTOR *)(left), (const SVECTOR *)(point), (const SVECTOR *)(right))
 #define VehWarpDust_LoadFirstV3(scratch, point) VehWarpDust_LoadV3((scratch) + 0x88, (point), (scratch) + 0x90)
 #define VehWarpDust_StoreProjection(output)          \
 	do                                               \
@@ -1618,12 +1625,6 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 			VEH_WARP_DUST_HALF((scratch), 0x84) = (u16)CTR_MipsSra((d)->posCurr.z, VEH_WARP_DUST_POSITION_SHIFT);     \
 			VehStuckProc_Warp_AddDustPuff1((struct ScratchpadStruct *)((scratch) + 0x80));                            \
 		}                                                                                                             \
-	} while (0)
-#define VehWarpDust_InitRings(ring, edgeColor)  \
-	do                                          \
-	{                                           \
-		(ring) = 0;                             \
-		(edgeColor) = VEH_WARP_DUST_EDGE_COLOR; \
 	} while (0)
 #define VehWarpDust_StartRing(ring, warp, baseAngle, sine)                                            \
 	do                                                                                                \
@@ -1699,19 +1700,12 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 		(packetEnd) += 72;                                                                                     \
 	} while (0)
 #else
-// NOTE(aalhendi): The two encoded JALs preserve retail's occupied delay slots;
-// their targets are fixed by the retail EXE address map used by this build.
 #define VehWarpDust_LoadMatrices(matrix)                                                                                                                    \
 	__asm__ volatile("lw $12,0(%0)\n\tlw $13,4(%0)\n\tctc2 $12,$0\n\tctc2 $13,$1\n\tlw $12,8(%0)\n\tlw $13,12(%0)\n\tlw $14,16(%0)\n\tctc2 $12,$2\n\tctc2 " \
 	                 "$13,$3\n\tctc2 $14,$4\n\tlw $12,20(%0)\n\tlw $13,24(%0)\n\tctc2 $12,$5\n\tlw $14,28(%0)\n\tctc2 $13,$6\n\tctc2 $14,$7"                \
 	                 :                                                                                                                                      \
-		                 : "r"(matrix), "m"(*(const MATRIX *)(matrix))                                                                                          \
+	                 : "r"(matrix), "m"(*(const MATRIX *)(matrix))                                                                                          \
 	                 : "$12", "$13", "$14")
-#define VehWarpDust_LoadV3(left, point, right)                                                                            \
-	__asm__ volatile("lwc2 $0,0(%0)\n\tlwc2 $1,4(%0)\n\tlwc2 $2,0(%1)\n\tlwc2 $3,4(%1)\n\tlwc2 $4,0(%2)\n\tlwc2 $5,4(%2)" \
-	                 :                                                                                                    \
-	                 : "r"(left), "r"(point), "r"(right)                                                                  \
-	                 : "memory")
 #define VehWarpDust_LoadFirstV3(scratch, point) \
 	__asm__ volatile("addiu $2,%0,136\n\t"      \
 	                 "sh $3,148(%0)\n\t"        \
@@ -1796,13 +1790,6 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 	                 : "=r"(prim), "=r"(offsetZ)                                \
 	                 : "r"(gGT), "r"(cameraZ), "r"(scratch)                     \
 	                 : "$2", "$4", "$31", "memory")
-#define VehWarpDust_InitRings(ring, edgeColor)     \
-	__asm__ volatile("sw $0,%1\n\t"                \
-	                 "lui %0,0x7f\n\t"             \
-	                 "ori %0,%0,0x1f3f"            \
-	                 : "=r"(edgeColor), "=m"(ring) \
-	                 :                             \
-	                 : "memory")
 #define VehWarpDust_StartRing(ring, warp, baseAngle, sine) \
 	__asm__ volatile("lui $3,0x2aaa\n\t"                   \
 	                 "lw $10,16($sp)\n\t"                  \

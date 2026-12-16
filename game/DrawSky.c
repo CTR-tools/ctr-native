@@ -87,7 +87,6 @@ struct DrawSkyContext
 #define DRAW_SKY_STORE_DATA_WORD(base, byteOffset, reg) CTR_WriteU32AlignedLE((u8 *)(base) + (byteOffset), MFC2(reg))
 #define DRAW_SKY_LOAD_VXY0(address)                     MTC2(CTR_ReadU32LE((const void *)(address)), 0)
 #define DRAW_SKY_READ_SXY2()                            MFC2(14)
-#define DRAW_SKY_RTPT()                                 gte_rtpt_b()
 #define DRAW_SKY_PACKET_LINK(dst, cursor)               ((dst) = CtrGpu_PrimToOTLink24(cursor))
 // NOTE(aalhendi): Both paths trap at 0x7fffffff; native increments the other bit patterns.
 #define DRAW_SKY_COUNT_VISIBLE()              \
@@ -104,7 +103,6 @@ struct DrawSkyContext
 #define DRAW_SKY_STORE_DATA_WORD(base, byteOffset, reg) __asm__ volatile("swc2 $" CTR_GTE_STRINGIFY(reg) ",%1(%0)" : : "r"(base), "I"(byteOffset) : "memory")
 #define DRAW_SKY_LOAD_VXY0(address)                     (gteVxy0 = *(const volatile u32 *)(address))
 #define DRAW_SKY_READ_SXY2()                            gteSxy2
-#define DRAW_SKY_RTPT()                                 __asm__ volatile("cop2 0x280030" : : "b"(gteVxy0) : "gte_sxy2")
 #define DRAW_SKY_PACKET_LINK(dst, cursor) \
 	do                                    \
 	{                                     \
@@ -219,7 +217,7 @@ void CTR_PSX_REGCALL_S012(0x0200f884u) CTR_PSX_PRESERVES_AT24 DrawSky_Piece(void
 	goto load_vertices;
 
 pipeline_triangle:
-	DRAW_SKY_RTPT();
+	gte_rtpt_b();
 	skyFace += 8;
 	first = CTR_ReadU16LE(skyFace);
 	second = CTR_ReadU16LE(skyFace + 2);
@@ -250,7 +248,7 @@ load_vertices:
 		skyRemaining--;
 		goto pipeline_triangle;
 	}
-	DRAW_SKY_RTPT();
+	gte_rtpt_b();
 	DRAW_SKY_TEST_VISIBILITY(piece_return);
 	// NOTE(aalhendi): The final face reuses t9, even across piece boundaries.
 	DRAW_SKY_EMIT_TRIANGLE();
@@ -269,7 +267,6 @@ piece_return:
 #undef DRAW_SKY_EMIT_TRIANGLE
 #undef DRAW_SKY_COUNT_VISIBLE
 #undef DRAW_SKY_PACKET_LINK
-#undef DRAW_SKY_RTPT
 #undef DRAW_SKY_READ_SXY2
 #undef DRAW_SKY_LOAD_VXY0
 #undef DRAW_SKY_STORE_DATA_WORD

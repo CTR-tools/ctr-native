@@ -1,7 +1,5 @@
 #include <common.h>
 
-#define MC_STRINGIFY_IMPL(value) #value
-#define MC_STRINGIFY(value) MC_STRINGIFY_IMPL(value)
 #define MC_GP_STAGE              "%gp_rel(memcard_stage)($gp)"
 #define MC_GP_BUFFER             "%gp_rel(memcard_ptrStart)($gp)"
 #define MC_GP_RETRIES            "%gp_rel(memcard_remainingAttempts)($gp)"

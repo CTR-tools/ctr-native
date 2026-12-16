@@ -79,7 +79,7 @@ __asm__(".section .LOAD_CDRequestCallback,\"ax\",@progbits\n"
         ".LLOAD_CDRequestCallback_ready:\n"
         "lw $31,16($29)\n"
         "li $2,1\n"
-        "sb $2,308($28)\n"
+        "sb $2,queueReady\n"
         "jr $31\n"
         "addiu $29,$29,24\n"
         ".end LOAD_CDRequestCallback\n"
@@ -97,7 +97,7 @@ __asm__(".section .LOAD_NextQueuedFile,\"ax\",@progbits\n"
         ".globl LOAD_NextQueuedFile\n"
         ".type LOAD_NextQueuedFile,@function\n"
         "LOAD_NextQueuedFile:\n"
-        "lbu $2,308($28)\n"
+        "lbu $2,queueReady\n"
         ".text\n");
 void LOAD_QueueNextBody() CTR_PSX_MATCH_SECTION(".LOAD_NextQueuedFile");
 void LOAD_QueueNextBody(void)
