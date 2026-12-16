@@ -106,7 +106,7 @@ Output:
 ### Continuous integration and releases
 
 Every pull request builds and tests on Windows (MinGW i686) and on Linux x86. The Linux job runs `build.sh`
-and CTest in a Debian 12 container pinned by digest, and checks the glibc version the binary requires.
+and CTest in a Debian 12 (bookworm-slim) container and checks compatibility with glibc 2.34.
 On a `v*` tag, `package-linux.sh` packages the verified build next to the Windows archive in the draft
 release. For example, tag `v1.2.3` produces `crash-team-racing-expanded-v-1-2-3-linux-x86.tar.gz` and its `.sha256` file.
 
