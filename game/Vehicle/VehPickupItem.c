@@ -8,38 +8,6 @@ char s_warpball[0xc] = "warpball";
 
 typedef s16 VehPickupItemSignedHalfword CTR_MAY_ALIAS;
 
-// NOTE(aalhendi): Retail copies matrices as eight words. Native keeps the
-// typed assignment so host compilers retain their normal aliasing guarantees.
-#ifdef CTR_NATIVE
-static inline void VehPickupItem_CopyInstanceMatrix(struct Instance *dst, const struct Instance *src)
-{
-	dst->matrix = src->matrix;
-}
-#define VehPickupItem_CopyInstanceMatrixForPhysics(dst, src, matrix) ((void)(matrix), VehPickupItem_CopyInstanceMatrix((dst), (src)))
-#else
-#define VEH_PICKUP_COPY_MATRIX_INSTRUCTIONS \
-	"lw $9,48(%1)\n\t"                      \
-	"lw $10,52(%1)\n\t"                     \
-	"lw $11,56(%1)\n\t"                     \
-	"lw $12,60(%1)\n\t"                     \
-	"sw $9,48(%0)\n\t"                      \
-	"sw $10,52(%0)\n\t"                     \
-	"sw $11,56(%0)\n\t"                     \
-	"sw $12,60(%0)\n\t"                     \
-	"lw $9,64(%1)\n\t"                      \
-	"lw $10,68(%1)\n\t"                     \
-	"lw $11,72(%1)\n\t"                     \
-	"lw $12,76(%1)\n\t"                     \
-	"sw $9,64(%0)\n\t"                      \
-	"sw $10,68(%0)\n\t"                     \
-	"sw $11,72(%0)\n\t"                     \
-	"sw $12,76(%0)"
-#define VehPickupItem_CopyInstanceMatrix(dst, src) \
-	__asm__ volatile(VEH_PICKUP_COPY_MATRIX_INSTRUCTIONS : : "r"(dst), "r"(src) : "$9", "$10", "$11", "$12", "memory")
-#define VehPickupItem_CopyInstanceMatrixForPhysics(dst, src, matrix) \
-	__asm__ volatile(VEH_PICKUP_COPY_MATRIX_INSTRUCTIONS : : "r"(dst), "r"(src), "r"(matrix) : "$9", "$10", "$11", "$12", "memory")
-#endif
-
 // NOTE(aalhendi): Retail addresses the scratchpad normal with an OR; native
 // uses the typed member that occupies the same offset.
 #ifdef CTR_NATIVE
@@ -624,16 +592,16 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 #ifndef CTR_NATIVE
 	ShootNowTurbo:
 #endif
-	{
-		int boost = TURBO_ITEM_BOOST_NORMAL;
-		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 		{
-			boost = TURBO_ITEM_BOOST_JUICED;
-		}
+			int boost = TURBO_ITEM_BOOST_NORMAL;
+			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+			{
+				boost = TURBO_ITEM_BOOST_JUICED;
+			}
 
-		VehFire_Increment(d, TURBO_ITEM_RESERVES, TURBO_ITEM_FIRE_FLAGS, boost);
-	}
-	break;
+			VehFire_Increment(d, TURBO_ITEM_RESERVES, TURBO_ITEM_FIRE_FLAGS, boost);
+		}
+		break;
 
 	// Mask
 	case WEAPON_ID_MASK:
@@ -648,66 +616,66 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 #ifndef CTR_NATIVE
 	ShootNowBombMissile:
 #endif
-	{
-		struct Instance *weaponInst;
-		struct TrackerWeapon *tw;
-		struct Driver *victim;
-		MATRIX *weaponMatrix;
-		int closest;
-
-		if ((s32)GAME_TRACKER->numMissiles >= ACTIVE_MISSILE_LIMIT)
 		{
-			return;
-		}
+			struct Instance *weaponInst;
+			struct TrackerWeapon *tw;
+			struct Driver *victim;
+			MATRIX *weaponMatrix;
+			int closest;
 
-		closest = MISSILE_TARGET_DISTANCE_SENTINEL;
-		d->numTimesMissileLaunched++;
-		GAME_TRACKER->numMissiles++;
-
-		GAMEPAD_ShockFreq(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, 0);
-		GAMEPAD_ShockForce1(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, WEAPON_GAMEPAD_RUMBLE_FORCE);
-
-		victim = VehPickupItem_MissileGetTargetDriver(d);
-		if (victim == 0)
-		{
-			if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
+			if ((s32)GAME_TRACKER->numMissiles >= ACTIVE_MISSILE_LIMIT)
 			{
-				int i;
+				return;
+			}
 
-				for (i = 0; i < MISSILE_TARGET_DRIVER_COUNT; i++)
+			closest = MISSILE_TARGET_DISTANCE_SENTINEL;
+			d->numTimesMissileLaunched++;
+			GAME_TRACKER->numMissiles++;
+
+			GAMEPAD_ShockFreq(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, 0);
+			GAMEPAD_ShockForce1(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, WEAPON_GAMEPAD_RUMBLE_FORCE);
+
+			victim = VehPickupItem_MissileGetTargetDriver(d);
+			if (victim == 0)
+			{
+				if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 				{
-					struct Driver *candidate = GAME_TRACKER->drivers[i];
+					int i;
+
+					for (i = 0; i < MISSILE_TARGET_DRIVER_COUNT; i++)
+					{
+						struct Driver *candidate = GAME_TRACKER->drivers[i];
 #ifdef CTR_NATIVE
-					int distX;
-					int distZ;
+						int distX;
+						int distZ;
 #endif
-					int dist;
+						int dist;
 
-					if (candidate == 0)
-					{
-						continue;
-					}
-					if (candidate == d)
-					{
-						continue;
-					}
-					if (candidate->kartState == KS_MASK_GRABBED)
-					{
-						continue;
-					}
-					if (candidate->BattleHUD.teamID == d->BattleHUD.teamID)
-					{
-						continue;
-					}
-					if (candidate->invisibleTimer != 0)
-					{
-						continue;
-					}
+						if (candidate == 0)
+						{
+							continue;
+						}
+						if (candidate == d)
+						{
+							continue;
+						}
+						if (candidate->kartState == KS_MASK_GRABBED)
+						{
+							continue;
+						}
+						if (candidate->BattleHUD.teamID == d->BattleHUD.teamID)
+						{
+							continue;
+						}
+						if (candidate->invisibleTimer != 0)
+						{
+							continue;
+						}
 
 #ifdef CTR_NATIVE
-					distX = CTR_MipsSra(CTR_MipsSubLo(candidate->posCurr.x, d->posCurr.x), MISSILE_TARGET_POS_SHIFT);
-					distZ = CTR_MipsSra(CTR_MipsSubLo(candidate->posCurr.z, d->posCurr.z), MISSILE_TARGET_POS_SHIFT);
-					dist = CTR_MipsAddLo(CTR_MipsMulLo(distX, distX), CTR_MipsMulLo(distZ, distZ));
+						distX = CTR_MipsSra(CTR_MipsSubLo(candidate->posCurr.x, d->posCurr.x), MISSILE_TARGET_POS_SHIFT);
+						distZ = CTR_MipsSra(CTR_MipsSubLo(candidate->posCurr.z, d->posCurr.z), MISSILE_TARGET_POS_SHIFT);
+						dist = CTR_MipsAddLo(CTR_MipsMulLo(distX, distX), CTR_MipsMulLo(distZ, distZ));
 #else
 					// NOTE(aalhendi): GCC otherwise assigns the second MFLO to t6.
 					// Keep retail's v1 reuse without exposing this schedule to native;
@@ -730,805 +698,806 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 					                 : "r"(candidate), "r"(d)
 					                 : "$2", "$5");
 #endif
-					if (dist < closest)
+						if (dist < closest)
+						{
+							closest = dist;
+							victim = candidate;
+						}
+					}
+				}
+				else if (d->instSelf->thread->modelIndex != DYNAMIC_PLAYER)
+				{
+					int rank = d->driverRank;
+
+					if ((rank != 0) && ((GAME_TRACKER->elapsedEventTime & MISSILE_RACE_FALLBACK_EVENT_MASK) != 0))
 					{
-						closest = dist;
-						victim = candidate;
+						victim = GAME_TRACKER->driversInRaceOrder[rank - 1];
 					}
 				}
 			}
-			else if (d->instSelf->thread->modelIndex != DYNAMIC_PLAYER)
+
+			if ((d->heldItemID == HELD_ITEM_MISSILE_1X) || (d->heldItemID == HELD_ITEM_MISSILE_3X))
 			{
-				int rank = d->driverRank;
-
-				if ((rank != 0) && ((GAME_TRACKER->elapsedEventTime & MISSILE_RACE_FALLBACK_EVENT_MASK) != 0))
-				{
-					victim = GAME_TRACKER->driversInRaceOrder[rank - 1];
-				}
+				weaponInst =
+				    INSTANCE_BirthWithThread(DYNAMIC_ROCKET, s_bombtracker1, MEDIUM, TRACKING, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon), 0);
 			}
-		}
-
-		if ((d->heldItemID == HELD_ITEM_MISSILE_1X) || (d->heldItemID == HELD_ITEM_MISSILE_3X))
-		{
-			weaponInst = INSTANCE_BirthWithThread(DYNAMIC_ROCKET, s_bombtracker1, MEDIUM, TRACKING, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon), 0);
-		}
-		else
-		{
-			weaponInst =
-				INSTANCE_BirthWithThread(DYNAMIC_BOMB, s_bomb1, MEDIUM, OTHER, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon), d->instSelf->thread);
-		}
+			else
+			{
+				weaponInst = INSTANCE_BirthWithThread(DYNAMIC_BOMB, s_bomb1, MEDIUM, OTHER, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon),
+				                                      d->instSelf->thread);
+			}
 
 #ifdef CTR_NATIVE
-		if (weaponInst == NULL)
-		{
-			d->numTimesMissileLaunched--;
-			GAME_TRACKER->numMissiles--;
-			return;
-		}
-#endif
-		weaponMatrix = &weaponInst->matrix;
-		{
-			MATRIX *matrixArgument;
-			const struct Instance *copySource;
-
-			copySource = d->instSelf;
-			CTR_PSX_KEEP_VALUE(copySource);
-			matrixArgument = weaponMatrix;
-			CTR_PSX_KEEP_VALUE(matrixArgument);
-			VehPickupItem_CopyInstanceMatrixForPhysics(weaponInst, copySource, matrixArgument);
-			VehPhysForce_RotAxisAngle(matrixArgument, CTR_VECTOR_DATA(&d->AxisAngle1_normalVec), d->rotCurr.y);
-		}
-
-		weaponInst->thread->funcThDestroy = PROC_DestroyTracker;
-		weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Missile;
-
-		tw = weaponInst->thread->object;
-		tw->flags = 0;
-		tw->driverParent = d;
-		tw->timeAlive = 0;
-		tw->framesSeekTargetTnt = 0;
-		tw->soundIDCount = 0;
-
-		if ((d->heldItemID == HELD_ITEM_BOMB_1X) || (d->heldItemID == HELD_ITEM_BOMB_3X))
-		{
-			CTR_MatrixToRot(&shootScratch.missileRotation, &weaponInst->matrix, 0x11);
-			tw->dir.x = shootScratch.missileRotation.vy;
-			tw->dir.y = shootScratch.missileRotation.vx;
-			tw->dir.z = shootScratch.missileRotation.vz;
-			tw->driverTarget = victim;
-			d->instBombThrow = weaponInst;
-
-			PlaySound3D(SOUND_BOMB_LAUNCH, weaponInst);
-			if ((d->actionsFlagSet & ACTION_BOT) == 0)
+			if (weaponInst == NULL)
 			{
-				Voiceline_RequestPlay(VOICELINE_BOMB_LAUNCH, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
+				d->numTimesMissileLaunched--;
+				GAME_TRACKER->numMissiles--;
+				return;
 			}
-		}
-		else
-		{
-			weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Missile;
-			if (victim != 0)
+#endif
+			weaponMatrix = &weaponInst->matrix;
 			{
+				MATRIX *matrixArgument;
+				const struct Instance *copySource;
+
+				copySource = d->instSelf;
+				CTR_PSX_KEEP_VALUE(copySource);
+				matrixArgument = weaponMatrix;
+				CTR_PSX_KEEP_VALUE(matrixArgument);
+				weaponInst->matrix = copySource->matrix;
+				VehPhysForce_RotAxisAngle(matrixArgument, CTR_VECTOR_DATA(&d->AxisAngle1_normalVec), d->rotCurr.y);
+			}
+
+			weaponInst->thread->funcThDestroy = PROC_DestroyTracker;
+			weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Missile;
+
+			tw = weaponInst->thread->object;
+			tw->flags = 0;
+			tw->driverParent = d;
+			tw->timeAlive = 0;
+			tw->framesSeekTargetTnt = 0;
+			tw->soundIDCount = 0;
+
+			if ((d->heldItemID == HELD_ITEM_BOMB_1X) || (d->heldItemID == HELD_ITEM_BOMB_3X))
+			{
+				CTR_MatrixToRot(&shootScratch.missileRotation, &weaponInst->matrix, 0x11);
+				tw->dir.x = shootScratch.missileRotation.vy;
+				tw->dir.y = shootScratch.missileRotation.vx;
+				tw->dir.z = shootScratch.missileRotation.vz;
 				tw->driverTarget = victim;
-				if (victim->thTrackingMe == 0)
+				d->instBombThrow = weaponInst;
+
+				PlaySound3D(SOUND_BOMB_LAUNCH, weaponInst);
+				if ((d->actionsFlagSet & ACTION_BOT) == 0)
 				{
-					victim->thTrackingMe = RB_GetThread_ClosestTracker(victim);
+					Voiceline_RequestPlay(VOICELINE_BOMB_LAUNCH, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
 				}
 			}
 			else
 			{
-				CTR_PSX_CLOBBER("$17");
-				tw->driverTarget = 0;
+				weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Missile;
+				if (victim != 0)
+				{
+					tw->driverTarget = victim;
+					if (victim->thTrackingMe == 0)
+					{
+						victim->thTrackingMe = RB_GetThread_ClosestTracker(victim);
+					}
+				}
+				else
+				{
+					CTR_PSX_CLOBBER("$17");
+					tw->driverTarget = 0;
+				}
+				PlaySound3D(SOUND_MISSILE_LAUNCH, weaponInst);
+				if ((d->actionsFlagSet & ACTION_BOT) == 0)
+				{
+					Voiceline_RequestPlay(VOICELINE_MISSILE_LAUNCH, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
+				}
 			}
-			PlaySound3D(SOUND_MISSILE_LAUNCH, weaponInst);
-			if ((d->actionsFlagSet & ACTION_BOT) == 0)
+
+			tw->rotY = d->rotCurr.y;
+			tw->vel.y = 0;
+
+			if ((d->heldItemID == HELD_ITEM_BOMB_1X) || (d->heldItemID == HELD_ITEM_BOMB_3X))
 			{
-				Voiceline_RequestPlay(VOICELINE_MISSILE_LAUNCH, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
+				struct GamepadBuffer *gamepad;
+
+				tw->vel.x = (weaponInst->matrix.m[0][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
+				tw->vel.z = (weaponInst->matrix.m[2][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
+				if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+				{
+					tw->flags |= TRACKER_FLAG_POWERED_UP;
+				}
+
+				gamepad = &g_gamepadsPtr->gamepad[d->driverID];
+				if (((gamepad->buttonsHeldCurrFrame & BTN_DOWN) != 0) || ((flags & SHOOT_NOW_BACKWARD) != 0))
+				{
+					tw->flags |= TRACKER_FLAG_BOMB_BACKWARD;
+					tw->vel.x = -(((tw->vel.x >> 1) * 3) / 5);
+					tw->vel.z = -(((tw->vel.z >> 1) * 3) / 5);
+				}
 			}
-		}
-
-		tw->rotY = d->rotCurr.y;
-		tw->vel.y = 0;
-
-		if ((d->heldItemID == HELD_ITEM_BOMB_1X) || (d->heldItemID == HELD_ITEM_BOMB_3X))
-		{
-			struct GamepadBuffer *gamepad;
-
-			tw->vel.x = (weaponInst->matrix.m[0][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
-			tw->vel.z = (weaponInst->matrix.m[2][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
-			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+			else if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 			{
+				tw->vel.x = (weaponInst->matrix.m[0][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
+				tw->vel.z = (weaponInst->matrix.m[2][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
 				tw->flags |= TRACKER_FLAG_POWERED_UP;
 			}
-
-			gamepad = &g_gamepadsPtr->gamepad[d->driverID];
-			if (((gamepad->buttonsHeldCurrFrame & BTN_DOWN) != 0) || ((flags & SHOOT_NOW_BACKWARD) != 0))
+			else
 			{
-				tw->flags |= TRACKER_FLAG_BOMB_BACKWARD;
-				tw->vel.x = -(((tw->vel.x >> 1) * 3) / 5);
-				tw->vel.z = -(((tw->vel.z >> 1) * 3) / 5);
+				tw->vel.x = (weaponInst->matrix.m[0][2] * MISSILE_TRACKER_VELOCITY_NUMERATOR) >> MISSILE_TRACKER_VELOCITY_SHIFT;
+				tw->vel.z = (weaponInst->matrix.m[2][2] * MISSILE_TRACKER_VELOCITY_NUMERATOR) >> MISSILE_TRACKER_VELOCITY_SHIFT;
 			}
-		}
-		else if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
-		{
-			tw->vel.x = (weaponInst->matrix.m[0][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
-			tw->vel.z = (weaponInst->matrix.m[2][2] * TRACKER_LAUNCH_VELOCITY_NUMERATOR) >> TRACKER_LAUNCH_VELOCITY_SHIFT;
-			tw->flags |= TRACKER_FLAG_POWERED_UP;
-		}
-		else
-		{
-			tw->vel.x = (weaponInst->matrix.m[0][2] * MISSILE_TRACKER_VELOCITY_NUMERATOR) >> MISSILE_TRACKER_VELOCITY_SHIFT;
-			tw->vel.z = (weaponInst->matrix.m[2][2] * MISSILE_TRACKER_VELOCITY_NUMERATOR) >> MISSILE_TRACKER_VELOCITY_SHIFT;
-		}
 
-		tw->parentSafetyFrames = TRACKER_PARENT_SAFETY_FRAMES;
-		tw->blindFrames = 0;
-		tw->instParent = d->instSelf;
-		break;
-	}
+			tw->parentSafetyFrames = TRACKER_PARENT_SAFETY_FRAMES;
+			tw->blindFrames = 0;
+			tw->instParent = d->instSelf;
+			break;
+		}
 
 	// Clock
 	case WEAPON_ID_CLOCK:
 #ifndef CTR_NATIVE
 	ShootNowClock:
 #endif
-	{
-		int i;
-
-		d->numTimesClockWeaponUsed++;
-		OtherFX_Play(SOUND_CLOCK, 1);
-
-		if ((d->actionsFlagSet & ACTION_BOT) == 0)
 		{
-			Voiceline_RequestPlay(VOICELINE_CLOCK, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
-		}
+			int i;
 
-		for (i = 0; i < CLOCK_DRIVER_COUNT; i++)
-		{
-			struct Driver *victim;
+			d->numTimesClockWeaponUsed++;
+			OtherFX_Play(SOUND_CLOCK, 1);
+
+			if ((d->actionsFlagSet & ACTION_BOT) == 0)
+			{
+				Voiceline_RequestPlay(VOICELINE_CLOCK, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			}
+
+			for (i = 0; i < CLOCK_DRIVER_COUNT; i++)
+			{
+				struct Driver *victim;
 
 #ifdef CTR_NATIVE
-			// NOTE(aalhendi): Retail writes before its null check; native must skip empty driver slots.
-			if (GAME_TRACKER->drivers[i] == 0)
-			{
-				continue;
-			}
-#endif
-			GAME_TRACKER->drivers[i]->clockFlash = CLOCK_FLASH_FRAMES;
-			victim = GAME_TRACKER->drivers[i];
-			if (victim == 0)
-			{
-				continue;
-			}
-			if (victim != d)
-			{
-				if (RB_Hazard_HurtDriver(victim, CLOCK_HURT_REASON, 0, 0) != 0)
+				// NOTE(aalhendi): Retail writes before its null check; native must skip empty driver slots.
+				if (GAME_TRACKER->drivers[i] == 0)
 				{
-					if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+					continue;
+				}
+#endif
+				GAME_TRACKER->drivers[i]->clockFlash = CLOCK_FLASH_FRAMES;
+				victim = GAME_TRACKER->drivers[i];
+				if (victim == 0)
+				{
+					continue;
+				}
+				if (victim != d)
+				{
+					if (RB_Hazard_HurtDriver(victim, CLOCK_HURT_REASON, 0, 0) != 0)
 					{
-						GAME_TRACKER->drivers[i]->clockReceive = CLOCK_HURT_DURATION_JUICED;
-					}
-					else
-					{
-						GAME_TRACKER->drivers[i]->clockReceive = CLOCK_HURT_DURATION_NORMAL;
+						if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+						{
+							GAME_TRACKER->drivers[i]->clockReceive = CLOCK_HURT_DURATION_JUICED;
+						}
+						else
+						{
+							GAME_TRACKER->drivers[i]->clockReceive = CLOCK_HURT_DURATION_NORMAL;
+						}
 					}
 				}
+				else
+				{
+					d->clockSend = CLOCK_SELF_SEND_FRAMES;
+				}
 			}
-			else
-			{
-				d->clockSend = CLOCK_SELF_SEND_FRAMES;
-			}
+			break;
 		}
-		break;
-	}
 
 	// Shield Bubble
 	case WEAPON_ID_SHIELD:
 #ifndef CTR_NATIVE
 	ShootNowShield:
 #endif
-	{
-		register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
-		s32 scale;
-		struct Shield *shieldObj;
-
-		weaponInst =
-			INSTANCE_BirthWithThread(SHIELD_DARK_MODEL, s_shielddark, MEDIUM, OTHER, RB_ShieldDark_ThTick_Grow, sizeof(struct Shield), d->instSelf->thread);
-
-#ifdef CTR_NATIVE
-		if (weaponInst == NULL)
 		{
-			return;
-		}
-#endif
-		weaponInst->scale.x = SHIELD_SCALE;
-		weaponInst->scale.y = SHIELD_SCALE;
-		weaponInst->scale.z = SHIELD_SCALE;
+			register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
+			s32 scale;
+			struct Shield *shieldObj;
 
-		weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
-		OtherFX_Play(SOUND_SHIELD, 1);
+			weaponInst =
+			    INSTANCE_BirthWithThread(SHIELD_DARK_MODEL, s_shielddark, MEDIUM, OTHER, RB_ShieldDark_ThTick_Grow, sizeof(struct Shield), d->instSelf->thread);
 
-		shieldObj = weaponInst->thread->object;
-		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
-		{
-			shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD], s_shield, weaponInst->thread);
-		}
-		else
-		{
-			shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD_GREEN], s_shield, weaponInst->thread);
-		}
-
-#ifdef CTR_NATIVE
-		if (shieldObj->instColor == NULL)
-		{
-			goto ShieldBirthFailed;
-		}
-#endif
-		scale = SHIELD_SCALE;
-		shieldObj->instColor->scale.x = scale;
-		shieldObj->instColor->scale.y = scale;
-		shieldObj->instColor->scale.z = scale;
-
-		shieldObj->instHighlight = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_HIGHLIGHT], s_highlight, weaponInst->thread);
-
-#ifdef CTR_NATIVE
-		if (shieldObj->instHighlight == NULL)
-		{
-			INSTANCE_Death(shieldObj->instColor);
-			goto ShieldBirthFailed;
-		}
-#endif
-		shieldObj->instHighlight->scale.x = scale;
-		shieldObj->instHighlight->scale.y = scale;
-		shieldObj->instHighlight->scale.z = scale;
-
-		shieldObj->flags = 0;
-		shieldObj->highlightRot.x = 0;
-		shieldObj->highlightRot.y = SHIELD_HIGHLIGHT_ROT_Y;
-		shieldObj->highlightRot.z = 0;
-		shieldObj->highlightTimer = 0;
-
-		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
-		{
-			shieldObj->flags |= SHIELD_FLAG_BLUE;
-		}
-		else
-		{
-			shieldObj->duration = SHIELD_DURATION_NORMAL;
-		}
-
-		weaponInst->alphaScale = SHIELD_ALPHA_SCALE;
-		shieldObj->animFrame = 0;
-		d->instBubbleHold = weaponInst;
-		break;
-
-#ifdef CTR_NATIVE
-	ShieldBirthFailed:
-		// NOTE(aalhendi): Birth inserted this thread at the front of the driver's
-		// children. Unlink it before recycling the unfinished shield and object.
-		d->instSelf->thread->childThread = weaponInst->thread->siblingThread;
-		PROC_DestroySelf(weaponInst->thread);
-		return;
-#endif
-	}
-
-	// Warpball
-	case WEAPON_ID_WARPBALL:
-#ifndef CTR_NATIVE
-	ShootNowWarpball:
-#endif
-	{
-		register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
-		struct TrackerWeapon *tw;
-		struct Driver *victim;
-		struct CheckpointNode *checkpoints;
-		struct Particle *p;
-
-		GAMEPAD_ShockFreq(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, 0);
-		GAMEPAD_ShockForce1(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, WEAPON_GAMEPAD_RUMBLE_FORCE);
-
-		weaponInst = INSTANCE_BirthWithThread(WARPBALL_MODEL, s_warpball, MEDIUM, TRACKING, RB_Warpball_ThTick, sizeof(struct TrackerWeapon), 0);
-
-#ifdef CTR_NATIVE
-		if (weaponInst == NULL)
-		{
-			return;
-		}
-#endif
-		weaponInst->matrix.t[0] = CTR_MipsSra(d->posCurr.x, WARPBALL_POS_SHIFT);
-		weaponInst->matrix.t[1] = CTR_MipsSra(d->posCurr.y, WARPBALL_POS_SHIFT);
-		weaponInst->matrix.t[2] = CTR_MipsSra(d->posCurr.z, WARPBALL_POS_SHIFT);
-
-		VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 0, WARPBALL_MATRIX_IDENTITY_SCALE, 0);
-		VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 2, 0, 0);
-		VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 4, WARPBALL_MATRIX_IDENTITY_SCALE, 0);
-		VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 6, 0, 0);
-		weaponInst->matrix.m[2][2] = WARPBALL_MATRIX_IDENTITY_SCALE;
-
-		weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
-
-		PlaySound3D(SOUND_WARPBALL, weaponInst);
-
-		// if human and not AI (AIs can not use Warpball)
-		if ((d->actionsFlagSet & ACTION_BOT) == 0)
-		{
-			Voiceline_RequestPlay(VOICELINE_WARPBALL, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
-		}
-
-		tw = weaponInst->thread->object;
-		tw->driverParent = d;
-		tw->turnAroundFrames = 0;
-		tw->ptrNodeNext = 0;
-		victim = 0;
-		if (d->driverRank != 0)
-		{
-			victim = GAME_TRACKER->driversInRaceOrder[d->driverRank - 1];
-		}
-		tw->driverTarget = victim;
-
-		RB_Warpball_SeekDriver(tw, d->checkpoint.currentIndex, d);
-
-		checkpoints = GAME_TRACKER->level1->ptr_restart_points;
-		tw->nodeNextIndex = tw->nodeCurrIndex;
-		tw->ptrNodeCurr = &checkpoints[tw->nodeCurrIndex];
-		tw->flags = 0;
-		tw->pathProgress = 0;
-
-		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
-		{
-			tw->flags |= TRACKER_FLAG_POWERED_UP;
-		}
-
-		tw->flags |= TRACKER_FLAG_WARPBALL_FALLBACK_PATH;
-
-		// make this driver invincible
-		tw->driversHit = 1 << d->driverID;
-
-		if (d->driverRank == 0)
-		{
-			tw->driverTarget = 0;
-		}
-		else
-		{
-			tw->driverTarget = RB_Warpball_GetDriverTarget(tw, weaponInst);
-		}
-		if (d->driverRank == 0)
-		{
-			tw->driverTarget = 0;
-		}
-
-		if (tw->driverTarget != 0)
-		{
-			RB_Warpball_SetTargetDriver(tw);
-		}
-
-		if ((tw->flags & TRACKER_FLAG_WARPBALL_TARGET_PATH) != 0)
-		{
-			tw->flags &= ~TRACKER_FLAG_WARPBALL_FALLBACK_PATH;
-		}
-		else
-		{
-			RB_Warpball_Start(tw);
-		}
-
-		tw->ptrNodeNext = RB_Warpball_NewPathNode(tw->ptrNodeCurr, tw->driverTarget);
-
-		tw->soundIDCount = 0;
-
-		// do NOT patch for 60fps,
-		// velocity uses elapsedTime
-		tw->vel.x = (d->instSelf->matrix.m[0][2] * WARPBALL_VELOCITY_NUMERATOR) >> WARPBALL_VELOCITY_SHIFT;
-		tw->vel.y = 0;
-		tw->vel.z = (d->instSelf->matrix.m[2][2] * WARPBALL_VELOCITY_NUMERATOR) >> WARPBALL_VELOCITY_SHIFT;
-		tw->parentSafetyFrames = WARPBALL_PARENT_SAFETY_FRAMES;
-		tw->dir.y = d->angle;
-		tw->instParent = d->instSelf;
-
-		p = Particle_Init(0, GAME_TRACKER->iconGroup[WARPBALL_PARTICLE_ICON_GROUP], &emSet_Warpball[0]);
-
-		tw->ptrParticle = p;
-
-		if (p != 0)
-		{
-			p->otIndexOffset = (s8)WARPBALL_PARTICLE_OT_OFFSET;
-		}
-
-		break;
-	}
-
-	// TNT/Nitro
-	case WEAPON_ID_MINE:
-#ifndef CTR_NATIVE
-	ShootNowMine:
-#endif
-	{
-		struct Instance *weaponInst;
-		struct MineWeapon *mw;
-		register struct ScratchpadStruct *sps CTR_PSX_REGISTER("$17");
-		s32 soundID;
-		struct Instance *soundInstance;
-		struct InstDef *instDef;
-		register s32 modelTouched CTR_PSX_REGISTER("$4");
-		MATRIX *matrixArgument;
-		s16 *rotationNormal;
-		s32 rotationAngle;
-
-		sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, MINE_COLL_SCRATCH_OFFSET);
-
-		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
-		{
-			weaponInst = INSTANCE_BirthWithThread(PU_EXPLOSIVE_CRATE, s_nitro1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
-		}
-		else
-		{
-			weaponInst = INSTANCE_BirthWithThread(STATIC_CRATE_TNT, s_tnt1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
-		}
-
-#ifdef CTR_NATIVE
-		if (weaponInst == NULL)
-		{
-			return;
-		}
-#endif
-		{
-			const struct Instance *copySource;
-
-			soundID = SOUND_MINE_DROP;
-			CTR_PSX_KEEP_VALUE(soundID);
-			copySource = d->instSelf;
-			CTR_PSX_KEEP_VALUE(copySource);
-			soundInstance = weaponInst;
-			CTR_PSX_KEEP_VALUE(soundInstance);
-			VehPickupItem_CopyInstanceMatrix(weaponInst, copySource);
-		}
-
-		weaponInst->scale.x = 0;
-		weaponInst->scale.y = 0;
-		weaponInst->scale.z = 0;
-
-		weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
-		weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Generic;
-
-		PlaySound3D(soundID, soundInstance);
-
-		if ((d->actionsFlagSet & ACTION_BOT) == 0)
-		{
-			Voiceline_RequestPlay(VOICELINE_MINE_DROP, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
-		}
-
-		mw = weaponInst->thread->object;
-		mw->instParent = d->instSelf;
-		mw->velocity.x = 0;
-		mw->velocity.y = 0;
-		mw->velocity.z = 0;
-		mw->parentSafetyFrames = MINE_PARENT_SAFETY_FRAMES;
-		mw->boolDestroyed = 0;
-		mw->tntSpinY = 0;
-		mw->driverTarget = 0;
-		mw->crateInst = 0;
-		mw->flags = 0;
-
-		RB_MinePool_Add(mw);
-		VehPickupItem_PotionThrow(mw, weaponInst, flags);
-
-		shootScratch.mineProbeTop.x = (s16)(u16)weaponInst->matrix.t[0];
-		shootScratch.mineProbeTop.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_TOP_Y_OFFSET);
-		shootScratch.mineProbeTop.z = (s16)(u16)weaponInst->matrix.t[2];
-
-		mineProbeBottom.x = (s16)(u16)weaponInst->matrix.t[0];
-		mineProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
-		{
-			struct GameTracker *gameTracker;
-			register s32 probeBottomZ;
-
-			gameTracker = GAME_TRACKER;
-			probeBottomZ = (u16)weaponInst->matrix.t[2];
-			sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
-			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
-			mineProbeBottom.z = (s16)probeBottomZ;
-			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD)
-			{
-				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
-			}
-		}
-		sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
-		COLL_SearchBSP_CallbackQUADBLK(&shootScratch.mineProbeTop, &mineProbeBottom, sps, MINE_COLL_CALLBACK_FLAGS);
-
-		if ((u16)sps->boolDidTouchHitbox != 0)
-		{
-			sps->Input1.modelID = weaponInst->model->id | COLL_MODELID_BLOCKAGE_FLAG;
-			RB_Hazard_CollLevInst(sps, weaponInst->thread);
-
-			instDef = sps->bspHitbox->data.hitbox.instDef;
-			modelTouched = (s16)(*(VehPickupItemSignedHalfword *)&instDef->modelID);
-			if (modelTouched == MINE_HITBOX_FRUIT_MODEL)
-			{
-				goto MineHitCrate;
-			}
-			if (modelTouched != MINE_HITBOX_RANDOM_MODEL)
-			{
-				goto MineDestroy;
-			}
-
-		MineHitCrate:
-			mw->crateInst = instDef->ptrInstance;
-			goto MineHitboxDone;
-
-		MineDestroy:
-			RB_GenericMine_ThDestroy(weaponInst->thread, weaponInst, mw);
-		MineHitboxDone:
-
-			sps->Union.QuadBlockColl.searchFlags = 0;
-			COLL_SearchBSP_CallbackQUADBLK(&shootScratch.mineProbeTop, &mineProbeBottom, sps, 0);
-		}
-		else
-		{
-			mw->crateInst = 0;
-		}
-
-		RB_MakeInstanceReflective(sps, weaponInst);
-
-		matrixArgument = &weaponInst->matrix;
-		if (sps->boolDidTouchQuadblock != 0)
-		{
-			mw->stopFallAtY = sps->Union.QuadBlockColl.hitPos.y;
-			rotationAngle = d->angle;
-			rotationNormal = VehPickupItem_GetCollisionNormal(sps);
-		}
-		else
-		{
-			mw->stopFallAtY = weaponInst->matrix.t[1];
-			shootScratch.mineProbeTop.x = 0;
-			shootScratch.mineProbeTop.y = COLL_FRACTION_ONE;
-			shootScratch.mineProbeTop.z = 0;
-			rotationAngle = d->angle;
-			CTR_PSX_KEEP_VALUE(rotationAngle);
-			rotationNormal = CTR_VECTOR_DATA(&shootScratch.mineProbeTop);
-		}
-
-		VehPhysForce_RotAxisAngle(matrixArgument, rotationNormal, rotationAngle);
-
-		d->instTntSend = weaponInst;
-		d->actionsFlagSet |= ACTION_DROPPING_MINE;
-		if (flags == 0)
-		{
-			RB_Follower_Init(d, weaponInst->thread);
-		}
-		break;
-	}
-
-	// Beaker
-	case WEAPON_ID_BEAKER:
-#ifndef CTR_NATIVE
-	ShootNowBeaker:
-#endif
-	{
-		struct Instance *weaponInst;
-		register struct MineWeapon *mw CTR_PSX_REGISTER("$16");
-		register struct ScratchpadStruct *sps CTR_PSX_REGISTER("$17");
-		struct InstDef *instDef;
-		s32 soundID;
-		struct Instance *soundInstance;
-		register s32 modelTouched CTR_PSX_REGISTER("$4");
-		MATRIX *matrixArgument;
-		s16 *rotationNormal;
-		s32 rotationAngle;
-		struct GamepadBuffer *gamepad;
-		struct ModelHeader *modelHeader;
-		u16 modelHeaderFlags;
-		s32 potionFlags;
-
-		sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, MINE_COLL_SCRATCH_OFFSET);
-
-		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
-		{
-			weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_RED, s_beaker1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 #ifdef CTR_NATIVE
 			if (weaponInst == NULL)
 			{
 				return;
 			}
 #endif
-			mw = weaponInst->thread->object;
-			mw->flags = MINE_WEAPON_FLAG_RED_BEAKER;
+			weaponInst->scale.x = SHIELD_SCALE;
+			weaponInst->scale.y = SHIELD_SCALE;
+			weaponInst->scale.z = SHIELD_SCALE;
+
+			weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
+			OtherFX_Play(SOUND_SHIELD, 1);
+
+			shieldObj = weaponInst->thread->object;
+			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+			{
+				shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD], s_shield, weaponInst->thread);
+			}
+			else
+			{
+				shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD_GREEN], s_shield, weaponInst->thread);
+			}
+
+#ifdef CTR_NATIVE
+			if (shieldObj->instColor == NULL)
+			{
+				goto ShieldBirthFailed;
+			}
+#endif
+			scale = SHIELD_SCALE;
+			shieldObj->instColor->scale.x = scale;
+			shieldObj->instColor->scale.y = scale;
+			shieldObj->instColor->scale.z = scale;
+
+			shieldObj->instHighlight = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_HIGHLIGHT], s_highlight, weaponInst->thread);
+
+#ifdef CTR_NATIVE
+			if (shieldObj->instHighlight == NULL)
+			{
+				INSTANCE_Death(shieldObj->instColor);
+				goto ShieldBirthFailed;
+			}
+#endif
+			shieldObj->instHighlight->scale.x = scale;
+			shieldObj->instHighlight->scale.y = scale;
+			shieldObj->instHighlight->scale.z = scale;
+
+			shieldObj->flags = 0;
+			shieldObj->highlightRot.x = 0;
+			shieldObj->highlightRot.y = SHIELD_HIGHLIGHT_ROT_Y;
+			shieldObj->highlightRot.z = 0;
+			shieldObj->highlightTimer = 0;
+
+			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+			{
+				shieldObj->flags |= SHIELD_FLAG_BLUE;
+			}
+			else
+			{
+				shieldObj->duration = SHIELD_DURATION_NORMAL;
+			}
+
+			weaponInst->alphaScale = SHIELD_ALPHA_SCALE;
+			shieldObj->animFrame = 0;
+			d->instBubbleHold = weaponInst;
+			break;
+
+#ifdef CTR_NATIVE
+		ShieldBirthFailed:
+			// NOTE(aalhendi): Birth inserted this thread at the front of the driver's
+			// children. Unlink it before recycling the unfinished shield and object.
+			d->instSelf->thread->childThread = weaponInst->thread->siblingThread;
+			PROC_DestroySelf(weaponInst->thread);
+			return;
+#endif
 		}
-		else
+
+	// Warpball
+	case WEAPON_ID_WARPBALL:
+#ifndef CTR_NATIVE
+	ShootNowWarpball:
+#endif
 		{
-			weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_GREEN, s_beaker1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
-			if (weaponInst == 0)
+			register struct Instance *weaponInst CTR_PSX_REGISTER("$18");
+			struct TrackerWeapon *tw;
+			struct Driver *victim;
+			struct CheckpointNode *checkpoints;
+			struct Particle *p;
+
+			GAMEPAD_ShockFreq(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, 0);
+			GAMEPAD_ShockForce1(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, WEAPON_GAMEPAD_RUMBLE_FORCE);
+
+			weaponInst = INSTANCE_BirthWithThread(WARPBALL_MODEL, s_warpball, MEDIUM, TRACKING, RB_Warpball_ThTick, sizeof(struct TrackerWeapon), 0);
+
+#ifdef CTR_NATIVE
+			if (weaponInst == NULL)
 			{
 				return;
 			}
-			mw = weaponInst->thread->object;
-			mw->flags = 0;
-		}
+#endif
+			weaponInst->matrix.t[0] = CTR_MipsSra(d->posCurr.x, WARPBALL_POS_SHIFT);
+			weaponInst->matrix.t[1] = CTR_MipsSra(d->posCurr.y, WARPBALL_POS_SHIFT);
+			weaponInst->matrix.t[2] = CTR_MipsSra(d->posCurr.z, WARPBALL_POS_SHIFT);
 
-		{
-			const struct Instance *copySource;
+			VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 0, WARPBALL_MATRIX_IDENTITY_SCALE, 0);
+			VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 2, 0, 0);
+			VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 4, WARPBALL_MATRIX_IDENTITY_SCALE, 0);
+			VehPickupItem_SetWarpballMatrixPair(&weaponInst->matrix, 6, 0, 0);
+			weaponInst->matrix.m[2][2] = WARPBALL_MATRIX_IDENTITY_SCALE;
 
-			copySource = d->instSelf;
-			VehPickupItem_CopyInstanceMatrix(weaponInst, copySource);
-		}
+			weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
 
-		modelHeader = weaponInst->model->headers;
-		CTR_PSX_KEEP_VALUE(modelHeader);
-		soundID = SOUND_MINE_DROP;
-		CTR_PSX_KEEP_VALUE(soundID);
-		modelHeaderFlags = modelHeader->flags;
-		soundInstance = weaponInst;
-		modelHeader->flags = modelHeaderFlags | BEAKER_MODEL_HEADER_CAMERA_FLAG;
+			PlaySound3D(SOUND_WARPBALL, weaponInst);
 
-		weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
-		weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Generic;
+			// if human and not AI (AIs can not use Warpball)
+			if ((d->actionsFlagSet & ACTION_BOT) == 0)
+			{
+				Voiceline_RequestPlay(VOICELINE_WARPBALL, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			}
 
-		{
-			struct Instance *parentInstance;
+			tw = weaponInst->thread->object;
+			tw->driverParent = d;
+			tw->turnAroundFrames = 0;
+			tw->ptrNodeNext = 0;
+			victim = 0;
+			if (d->driverRank != 0)
+			{
+				victim = GAME_TRACKER->driversInRaceOrder[d->driverRank - 1];
+			}
+			tw->driverTarget = victim;
 
-			parentInstance = d->instSelf;
-			mw->parentSafetyFrames = MINE_PARENT_SAFETY_FRAMES;
-			mw->boolDestroyed = 0;
-			mw->crateInst = 0;
-			mw->instParent = parentInstance;
+			RB_Warpball_SeekDriver(tw, d->checkpoint.currentIndex, d);
 
-			PlaySound3D(soundID, soundInstance);
-		}
+			checkpoints = GAME_TRACKER->level1->ptr_restart_points;
+			tw->nodeNextIndex = tw->nodeCurrIndex;
+			tw->ptrNodeCurr = &checkpoints[tw->nodeCurrIndex];
+			tw->flags = 0;
+			tw->pathProgress = 0;
 
-		if ((d->actionsFlagSet & ACTION_BOT) == 0)
-		{
-			Voiceline_RequestPlay(VOICELINE_MINE_DROP, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
-		}
+			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+			{
+				tw->flags |= TRACKER_FLAG_POWERED_UP;
+			}
 
-		RB_MinePool_Add(mw);
+			tw->flags |= TRACKER_FLAG_WARPBALL_FALLBACK_PATH;
 
-		gamepad = &g_gamepadsPtr->gamepad[d->driverID];
-		potionFlags = flags;
-		if ((gamepad->buttonsHeldCurrFrame & BTN_UP) != 0)
-		{
-			potionFlags |= POTION_THROW_FORWARD;
-		}
+			// make this driver invincible
+			tw->driversHit = 1 << d->driverID;
 
-		if ((s16)VehPickupItem_PotionThrow(mw, weaponInst, potionFlags) != 0)
-		{
+			if (d->driverRank == 0)
+			{
+				tw->driverTarget = 0;
+			}
+			else
+			{
+				tw->driverTarget = RB_Warpball_GetDriverTarget(tw, weaponInst);
+			}
+			if (d->driverRank == 0)
+			{
+				tw->driverTarget = 0;
+			}
+
+			if (tw->driverTarget != 0)
+			{
+				RB_Warpball_SetTargetDriver(tw);
+			}
+
+			if ((tw->flags & TRACKER_FLAG_WARPBALL_TARGET_PATH) != 0)
+			{
+				tw->flags &= ~TRACKER_FLAG_WARPBALL_FALLBACK_PATH;
+			}
+			else
+			{
+				RB_Warpball_Start(tw);
+			}
+
+			tw->ptrNodeNext = RB_Warpball_NewPathNode(tw->ptrNodeCurr, tw->driverTarget);
+
+			tw->soundIDCount = 0;
+
+			// do NOT patch for 60fps,
+			// velocity uses elapsedTime
+			tw->vel.x = (d->instSelf->matrix.m[0][2] * WARPBALL_VELOCITY_NUMERATOR) >> WARPBALL_VELOCITY_SHIFT;
+			tw->vel.y = 0;
+			tw->vel.z = (d->instSelf->matrix.m[2][2] * WARPBALL_VELOCITY_NUMERATOR) >> WARPBALL_VELOCITY_SHIFT;
+			tw->parentSafetyFrames = WARPBALL_PARENT_SAFETY_FRAMES;
+			tw->dir.y = d->angle;
+			tw->instParent = d->instSelf;
+
+			p = Particle_Init(0, GAME_TRACKER->iconGroup[WARPBALL_PARTICLE_ICON_GROUP], &emSet_Warpball[0]);
+
+			tw->ptrParticle = p;
+
+			if (p != 0)
+			{
+				p->otIndexOffset = (s8)WARPBALL_PARTICLE_OT_OFFSET;
+			}
+
 			break;
 		}
 
-		weaponInst->scale.x = 0;
-		weaponInst->scale.y = 0;
-		weaponInst->scale.z = 0;
-		mw->velocity.x = 0;
-		mw->velocity.y = 0;
-		mw->velocity.z = 0;
-
-		beakerProbeTop.x = (s16)(u16)weaponInst->matrix.t[0];
-		beakerProbeTop.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_TOP_Y_OFFSET);
-		beakerProbeTop.z = (s16)(u16)weaponInst->matrix.t[2];
-
-		beakerProbeBottom.x = (s16)(u16)weaponInst->matrix.t[0];
-		beakerProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
+	// TNT/Nitro
+	case WEAPON_ID_MINE:
+#ifndef CTR_NATIVE
+	ShootNowMine:
+#endif
 		{
-			struct GameTracker *gameTracker;
-			s32 probeBottomZ;
+			struct Instance *weaponInst;
+			struct MineWeapon *mw;
+			register struct ScratchpadStruct *sps CTR_PSX_REGISTER("$17");
+			s32 soundID;
+			struct Instance *soundInstance;
+			struct InstDef *instDef;
+			register s32 modelTouched CTR_PSX_REGISTER("$4");
+			MATRIX *matrixArgument;
+			s16 *rotationNormal;
+			s32 rotationAngle;
 
-			gameTracker = GAME_TRACKER;
-			probeBottomZ = (u16)weaponInst->matrix.t[2];
-			sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
-			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
-			beakerProbeBottom.z = (s16)probeBottomZ;
-			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD)
+			sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, MINE_COLL_SCRATCH_OFFSET);
+
+			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 			{
-				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
+				weaponInst = INSTANCE_BirthWithThread(PU_EXPLOSIVE_CRATE, s_nitro1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 			}
-		}
-		sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
-		COLL_SearchBSP_CallbackQUADBLK(&beakerProbeTop, &beakerProbeBottom, sps, MINE_COLL_CALLBACK_FLAGS);
-
-		if ((u16)sps->boolDidTouchHitbox != 0)
-		{
-			sps->Input1.modelID = weaponInst->model->id;
-			RB_Hazard_CollLevInst(sps, weaponInst->thread);
-
-			instDef = sps->bspHitbox->data.hitbox.instDef;
-			modelTouched = (s16)(*(VehPickupItemSignedHalfword *)&instDef->modelID);
-			if (modelTouched == MINE_HITBOX_FRUIT_MODEL)
+			else
 			{
-				goto BeakerHitCrate;
-			}
-			if (modelTouched != MINE_HITBOX_RANDOM_MODEL)
-			{
-				goto BeakerDestroy;
+				weaponInst = INSTANCE_BirthWithThread(STATIC_CRATE_TNT, s_tnt1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 			}
 
-		BeakerHitCrate:
-			mw->crateInst = instDef->ptrInstance;
-			goto BeakerHitboxDone;
+#ifdef CTR_NATIVE
+			if (weaponInst == NULL)
+			{
+				return;
+			}
+#endif
+			{
+				const struct Instance *copySource;
 
-		BeakerDestroy:
-			RB_GenericMine_ThDestroy(weaponInst->thread, weaponInst, mw);
-		BeakerHitboxDone:
-			sps->Union.QuadBlockColl.searchFlags = 0;
-			COLL_SearchBSP_CallbackQUADBLK(&beakerProbeTop, &beakerProbeBottom, sps, 0);
-		}
-		else
-		{
+				soundID = SOUND_MINE_DROP;
+				CTR_PSX_KEEP_VALUE(soundID);
+				copySource = d->instSelf;
+				CTR_PSX_KEEP_VALUE(copySource);
+				soundInstance = weaponInst;
+				CTR_PSX_KEEP_VALUE(soundInstance);
+				weaponInst->matrix = copySource->matrix;
+			}
+
+			weaponInst->scale.x = 0;
+			weaponInst->scale.y = 0;
+			weaponInst->scale.z = 0;
+
+			weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
+			weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Generic;
+
+			PlaySound3D(soundID, soundInstance);
+
+			if ((d->actionsFlagSet & ACTION_BOT) == 0)
+			{
+				Voiceline_RequestPlay(VOICELINE_MINE_DROP, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			}
+
+			mw = weaponInst->thread->object;
+			mw->instParent = d->instSelf;
+			mw->velocity.x = 0;
+			mw->velocity.y = 0;
+			mw->velocity.z = 0;
+			mw->parentSafetyFrames = MINE_PARENT_SAFETY_FRAMES;
+			mw->boolDestroyed = 0;
+			mw->tntSpinY = 0;
+			mw->driverTarget = 0;
 			mw->crateInst = 0;
+			mw->flags = 0;
+
+			RB_MinePool_Add(mw);
+			VehPickupItem_PotionThrow(mw, weaponInst, flags);
+
+			shootScratch.mineProbeTop.x = (s16)(u16)weaponInst->matrix.t[0];
+			shootScratch.mineProbeTop.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_TOP_Y_OFFSET);
+			shootScratch.mineProbeTop.z = (s16)(u16)weaponInst->matrix.t[2];
+
+			mineProbeBottom.x = (s16)(u16)weaponInst->matrix.t[0];
+			mineProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
+			{
+				struct GameTracker *gameTracker;
+				register s32 probeBottomZ;
+
+				gameTracker = GAME_TRACKER;
+				probeBottomZ = (u16)weaponInst->matrix.t[2];
+				sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
+				sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
+				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
+				mineProbeBottom.z = (s16)probeBottomZ;
+				if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD)
+				{
+					sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
+				}
+			}
+			sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
+			COLL_SearchBSP_CallbackQUADBLK(&shootScratch.mineProbeTop, &mineProbeBottom, sps, MINE_COLL_CALLBACK_FLAGS);
+
+			if ((u16)sps->boolDidTouchHitbox != 0)
+			{
+				sps->Input1.modelID = weaponInst->model->id | COLL_MODELID_BLOCKAGE_FLAG;
+				RB_Hazard_CollLevInst(sps, weaponInst->thread);
+
+				instDef = sps->bspHitbox->data.hitbox.instDef;
+				modelTouched = (s16)(*(VehPickupItemSignedHalfword *)&instDef->modelID);
+				if (modelTouched == MINE_HITBOX_FRUIT_MODEL)
+				{
+					goto MineHitCrate;
+				}
+				if (modelTouched != MINE_HITBOX_RANDOM_MODEL)
+				{
+					goto MineDestroy;
+				}
+
+			MineHitCrate:
+				mw->crateInst = instDef->ptrInstance;
+				goto MineHitboxDone;
+
+			MineDestroy:
+				RB_GenericMine_ThDestroy(weaponInst->thread, weaponInst, mw);
+			MineHitboxDone:
+
+				sps->Union.QuadBlockColl.searchFlags = 0;
+				COLL_SearchBSP_CallbackQUADBLK(&shootScratch.mineProbeTop, &mineProbeBottom, sps, 0);
+			}
+			else
+			{
+				mw->crateInst = 0;
+			}
+
+			RB_MakeInstanceReflective(sps, weaponInst);
+
+			matrixArgument = &weaponInst->matrix;
+			if (sps->boolDidTouchQuadblock != 0)
+			{
+				mw->stopFallAtY = sps->Union.QuadBlockColl.hitPos.y;
+				rotationAngle = d->angle;
+				rotationNormal = VehPickupItem_GetCollisionNormal(sps);
+			}
+			else
+			{
+				mw->stopFallAtY = weaponInst->matrix.t[1];
+				shootScratch.mineProbeTop.x = 0;
+				shootScratch.mineProbeTop.y = COLL_FRACTION_ONE;
+				shootScratch.mineProbeTop.z = 0;
+				rotationAngle = d->angle;
+				CTR_PSX_KEEP_VALUE(rotationAngle);
+				rotationNormal = CTR_VECTOR_DATA(&shootScratch.mineProbeTop);
+			}
+
+			VehPhysForce_RotAxisAngle(matrixArgument, rotationNormal, rotationAngle);
+
+			d->instTntSend = weaponInst;
+			d->actionsFlagSet |= ACTION_DROPPING_MINE;
+			if (flags == 0)
+			{
+				RB_Follower_Init(d, weaponInst->thread);
+			}
+			break;
 		}
 
-		RB_MakeInstanceReflective(sps, weaponInst);
-
-		matrixArgument = &weaponInst->matrix;
-		if (sps->boolDidTouchQuadblock != 0)
+	// Beaker
+	case WEAPON_ID_BEAKER:
+#ifndef CTR_NATIVE
+	ShootNowBeaker:
+#endif
 		{
-			mw->stopFallAtY = sps->Union.QuadBlockColl.hitPos.y;
-			rotationAngle = d->angle;
-			rotationNormal = VehPickupItem_GetCollisionNormal(sps);
-		}
-		else
-		{
-			mw->stopFallAtY = weaponInst->matrix.t[1];
-			beakerProbeTop.x = 0;
-			beakerProbeTop.y = COLL_FRACTION_ONE;
-			beakerProbeTop.z = 0;
-			rotationAngle = d->angle;
-			CTR_PSX_KEEP_VALUE(rotationAngle);
-			rotationNormal = CTR_VECTOR_DATA(&beakerProbeTop);
-		}
+			struct Instance *weaponInst;
+			register struct MineWeapon *mw CTR_PSX_REGISTER("$16");
+			register struct ScratchpadStruct *sps CTR_PSX_REGISTER("$17");
+			struct InstDef *instDef;
+			s32 soundID;
+			struct Instance *soundInstance;
+			register s32 modelTouched CTR_PSX_REGISTER("$4");
+			MATRIX *matrixArgument;
+			s16 *rotationNormal;
+			s32 rotationAngle;
+			struct GamepadBuffer *gamepad;
+			struct ModelHeader *modelHeader;
+			u16 modelHeaderFlags;
+			s32 potionFlags;
 
-		VehPhysForce_RotAxisAngle(matrixArgument, rotationNormal, rotationAngle);
-		RB_Follower_Init(d, weaponInst->thread);
-		d->actionsFlagSet |= ACTION_DROPPING_MINE;
-		break;
-	}
+			sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, MINE_COLL_SCRATCH_OFFSET);
+
+			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+			{
+				weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_RED, s_beaker1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
+#ifdef CTR_NATIVE
+				if (weaponInst == NULL)
+				{
+					return;
+				}
+#endif
+				mw = weaponInst->thread->object;
+				mw->flags = MINE_WEAPON_FLAG_RED_BEAKER;
+			}
+			else
+			{
+				weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_GREEN, s_beaker1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
+				if (weaponInst == 0)
+				{
+					return;
+				}
+				mw = weaponInst->thread->object;
+				mw->flags = 0;
+			}
+
+			{
+				const struct Instance *copySource;
+
+				copySource = d->instSelf;
+				weaponInst->matrix = copySource->matrix;
+			}
+
+			modelHeader = weaponInst->model->headers;
+			CTR_PSX_KEEP_VALUE(modelHeader);
+			soundID = SOUND_MINE_DROP;
+			CTR_PSX_KEEP_VALUE(soundID);
+			modelHeaderFlags = modelHeader->flags;
+			soundInstance = weaponInst;
+			modelHeader->flags = modelHeaderFlags | BEAKER_MODEL_HEADER_CAMERA_FLAG;
+
+			weaponInst->thread->funcThDestroy = PROC_DestroyInstance;
+			weaponInst->thread->funcThCollide = (void *)RB_Hazard_ThCollide_Generic;
+
+			{
+				struct Instance *parentInstance;
+
+				parentInstance = d->instSelf;
+				mw->parentSafetyFrames = MINE_PARENT_SAFETY_FRAMES;
+				mw->boolDestroyed = 0;
+				mw->crateInst = 0;
+				mw->instParent = parentInstance;
+
+				PlaySound3D(soundID, soundInstance);
+			}
+
+			if ((d->actionsFlagSet & ACTION_BOT) == 0)
+			{
+				Voiceline_RequestPlay(VOICELINE_MINE_DROP, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			}
+
+			RB_MinePool_Add(mw);
+
+			gamepad = &g_gamepadsPtr->gamepad[d->driverID];
+			potionFlags = flags;
+			if ((gamepad->buttonsHeldCurrFrame & BTN_UP) != 0)
+			{
+				potionFlags |= POTION_THROW_FORWARD;
+			}
+
+			if ((s16)VehPickupItem_PotionThrow(mw, weaponInst, potionFlags) != 0)
+			{
+				break;
+			}
+
+			weaponInst->scale.x = 0;
+			weaponInst->scale.y = 0;
+			weaponInst->scale.z = 0;
+			mw->velocity.x = 0;
+			mw->velocity.y = 0;
+			mw->velocity.z = 0;
+
+			beakerProbeTop.x = (s16)(u16)weaponInst->matrix.t[0];
+			beakerProbeTop.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_TOP_Y_OFFSET);
+			beakerProbeTop.z = (s16)(u16)weaponInst->matrix.t[2];
+
+			beakerProbeBottom.x = (s16)(u16)weaponInst->matrix.t[0];
+			beakerProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
+			{
+				struct GameTracker *gameTracker;
+				s32 probeBottomZ;
+
+				gameTracker = GAME_TRACKER;
+				probeBottomZ = (u16)weaponInst->matrix.t[2];
+				sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
+				sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
+				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
+				beakerProbeBottom.z = (s16)probeBottomZ;
+				if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD)
+				{
+					sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
+				}
+			}
+			sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
+			COLL_SearchBSP_CallbackQUADBLK(&beakerProbeTop, &beakerProbeBottom, sps, MINE_COLL_CALLBACK_FLAGS);
+
+			if ((u16)sps->boolDidTouchHitbox != 0)
+			{
+				sps->Input1.modelID = weaponInst->model->id;
+				RB_Hazard_CollLevInst(sps, weaponInst->thread);
+
+				instDef = sps->bspHitbox->data.hitbox.instDef;
+				modelTouched = (s16)(*(VehPickupItemSignedHalfword *)&instDef->modelID);
+				if (modelTouched == MINE_HITBOX_FRUIT_MODEL)
+				{
+					goto BeakerHitCrate;
+				}
+				if (modelTouched != MINE_HITBOX_RANDOM_MODEL)
+				{
+					goto BeakerDestroy;
+				}
+
+			BeakerHitCrate:
+				mw->crateInst = instDef->ptrInstance;
+				goto BeakerHitboxDone;
+
+			BeakerDestroy:
+				RB_GenericMine_ThDestroy(weaponInst->thread, weaponInst, mw);
+			BeakerHitboxDone:
+				sps->Union.QuadBlockColl.searchFlags = 0;
+				COLL_SearchBSP_CallbackQUADBLK(&beakerProbeTop, &beakerProbeBottom, sps, 0);
+			}
+			else
+			{
+				mw->crateInst = 0;
+			}
+
+			RB_MakeInstanceReflective(sps, weaponInst);
+
+			matrixArgument = &weaponInst->matrix;
+			if (sps->boolDidTouchQuadblock != 0)
+			{
+				mw->stopFallAtY = sps->Union.QuadBlockColl.hitPos.y;
+				rotationAngle = d->angle;
+				rotationNormal = VehPickupItem_GetCollisionNormal(sps);
+			}
+			else
+			{
+				mw->stopFallAtY = weaponInst->matrix.t[1];
+				beakerProbeTop.x = 0;
+				beakerProbeTop.y = COLL_FRACTION_ONE;
+				beakerProbeTop.z = 0;
+				rotationAngle = d->angle;
+				CTR_PSX_KEEP_VALUE(rotationAngle);
+				rotationNormal = CTR_VECTOR_DATA(&beakerProbeTop);
+			}
+
+			VehPhysForce_RotAxisAngle(matrixArgument, rotationNormal, rotationAngle);
+			RB_Follower_Init(d, weaponInst->thread);
+			d->actionsFlagSet |= ACTION_DROPPING_MINE;
+			break;
+		}
 
 	// Super Engine
 	case WEAPON_ID_SUPER_ENGINE:
 #ifndef CTR_NATIVE
 	ShootNowSuperEngine:
 #endif
-	{
-		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 		{
-			d->superEngineTimer = SUPER_ENGINE_DURATION_JUICED;
-			break;
-		}
+			if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
+			{
+				d->superEngineTimer = SUPER_ENGINE_DURATION_JUICED;
+				break;
+			}
 
-		d->superEngineTimer = SUPER_ENGINE_DURATION_NORMAL;
-	}
-	break;
+			d->superEngineTimer = SUPER_ENGINE_DURATION_NORMAL;
+		}
+		break;
 
 	// invisibility
 	case WEAPON_ID_INVISIBILITY:
 #ifndef CTR_NATIVE
 	ShootNowInvisibility:
 #endif
-	{
-		s32 time;
-
-		if (d->invisibleTimer == 0)
 		{
-			d->instFlagsBackup = d->instSelf->flags;
+			s32 time;
 
-			d->instSelf->flags &= INVISIBILITY_CLEAR_DRAW_FLAGS;
-			d->instSelf->flags |= GHOST_DRAW_TRANSPARENT;
+			if (d->invisibleTimer == 0)
+			{
+				d->instFlagsBackup = d->instSelf->flags;
 
-			OtherFX_Play(SOUND_INVISIBILITY, 1);
+				d->instSelf->flags &= INVISIBILITY_CLEAR_DRAW_FLAGS;
+				d->instSelf->flags |= GHOST_DRAW_TRANSPARENT;
+
+				OtherFX_Play(SOUND_INVISIBILITY, 1);
+			}
+
+			time = d->numWumpas;
+			time = time < DRIVER_WUMPA_JUICED_COUNT;
+			if (time == 0)
+			{
+				time = INVISIBILITY_DURATION_JUICED;
+			}
+			else
+			{
+				time = INVISIBILITY_DURATION_NORMAL;
+			}
+
+			d->invisibleTimer = time;
+			break;
 		}
-
-		time = d->numWumpas;
-		time = time < DRIVER_WUMPA_JUICED_COUNT;
-		if (time == 0)
-		{
-			time = INVISIBILITY_DURATION_JUICED;
-		}
-		else
-		{
-			time = INVISIBILITY_DURATION_NORMAL;
-		}
-
-		d->invisibleTimer = time;
-		break;
-	}
 	}
 
 #ifndef CTR_NATIVE

@@ -97,14 +97,10 @@ void LOAD_NextQueuedFile(void)
 				destWords[3] = word1;
 				word0 = sourceWords[4];
 				word1 = sourceWords[5];
-#ifdef CTR_NATIVE
 				destWords[4] = word0;
 				destWords[5] = word1;
-#else
-				// NOTE(aalhendi): The final pair precedes the loop test in retail;
-				// GCC otherwise moves the stores past its compare.
-				__asm__("sw %1,16(%2)\n\tsw %3,20(%2)" : "+r"(pendingLength) : "r"(word0), "r"(destWords), "r"(word1));
-#endif
+				// NOTE(aalhendi): Keep the final pair ahead of the pending-length test.
+				CTR_PSX_MEMORY_BARRIER();
 			}
 
 			if (i < pendingLength)

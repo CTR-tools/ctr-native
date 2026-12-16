@@ -595,19 +595,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		load_inProgress = 1;
 		LOAD_AppendQueue(bigfile, LT_VRAM, LOAD_GetBigfileIndex(queueLevelID, queueLod, LVI_VRAM), NULL, NULL);
 
-#ifdef CTR_NATIVE
-#define LOAD_TEN_STAGES_PREPARE_QUEUE_ARGS(bigfileOut, typeOut, indexOut, bigfileIn, queueType, indexIn) \
-	do                                                                                                   \
-	{                                                                                                    \
-		(bigfileOut) = (bigfileIn);                                                                      \
-		(typeOut) = (queueType);                                                                         \
-		(indexOut) = (indexIn);                                                                          \
-	} while (0)
-#else
-#define LOAD_TEN_STAGES_PREPARE_QUEUE_ARGS(bigfileOut, typeOut, indexOut, bigfileIn, queueType, indexIn) \
-	__asm__ volatile("move %0,%3\n\tli %1,%4\n\tmove %2,%5" : "=&r"(bigfileOut), "=&r"(typeOut), "=&r"(indexOut) : "r"(bigfileIn), "I"(queueType), "r"(indexIn))
-#endif
-
 		if (((u32)(GAME_TRACKER->levelID - GEM_STONE_VALLEY) < LOAD_PTR_MAP_ADV_LEVEL_COUNT) ||
 		    ((u32)(GAME_TRACKER->levelID - CREDITS_CRASH) < LOAD_PTR_MAP_CREDIT_LEVEL_COUNT))
 		{
@@ -616,22 +603,24 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			// add PTR file to loading queue
 			{
 				int indexResult = LOAD_GetBigfileIndex(GAME_TRACKER->levelID, g_loadLevelLOD, LVI_PTR);
-				// NOTE(aalhendi): Keep the call-result move after the bigfile/type arguments.
-				LOAD_TEN_STAGES_PREPARE_QUEUE_ARGS(queueBigfile, queueType, queuedFileIndex, bigfile, LT_SETADDR, indexResult);
+				queueBigfile = bigfile;
+				queueType = LT_SETADDR;
+				queuedFileIndex = indexResult;
 			}
-			queueDestination = PatchMem_Ptr;
 			queueCallback = LOAD_Callback_PatchMem;
+			queueDestination = PatchMem_Ptr;
 		}
 		else
 		{
 			{
 				int indexResult = LOAD_GetBigfileIndex(GAME_TRACKER->levelID, g_loadLevelLOD, LVI_LEV);
-				LOAD_TEN_STAGES_PREPARE_QUEUE_ARGS(queueBigfile, queueType, queuedFileIndex, bigfile, LT_GETADDR, indexResult);
+				queueBigfile = bigfile;
+				queueType = LT_GETADDR;
+				queuedFileIndex = indexResult;
 			}
 			queueDestination = NULL;
 			queueCallback = LOAD_Callback_LEV;
 		}
-#undef LOAD_TEN_STAGES_PREPARE_QUEUE_ARGS
 		LOAD_AppendQueue(queueBigfile, queueType, queuedFileIndex, queueDestination, queueCallback);
 		goto advance_stage;
 	}

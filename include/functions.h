@@ -492,11 +492,6 @@ int MEMCARD_HandleEvent(void);
 s32 MEMCARD_WaitForHwEvent(void);
 s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 loadFlags);
 s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int fileSize, u32 saveFlags);
-#if !defined(CTR_NATIVE)
-// NOTE(aalhendi): RefreshCard_ProcessMemcardIO stores the final zero stack argument
-// before evaluating the others. These PSX call shapes preserve that order.
-s32 RefreshCard_SaveWithPreloadedFlags(int slotIdx, char *name, char *icon, u8 *data, int size) asm("MEMCARD_Save");
-#endif
 
 void RaceConfig_LoadGameOptions(void);
 void RaceConfig_SaveGameOptions(void);

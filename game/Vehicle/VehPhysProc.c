@@ -6,10 +6,9 @@
 enum
 {
 	VEH_PHYS_PROC_ACTION_CARRY_MASK = ACTION_TOUCH_GROUND | ACTION_JUMP_BUTTON_HELD | ACTION_STEER_LEFT | ACTION_HIGH_JUMP | ACTION_TURBO_INPUT_LATCH |
-	                                  ACTION_DRIVING_WRONG_WAY | ACTION_TURBO_ITEM | ACTION_WEAPON_FIRE_REQUEST | ACTION_ENGINE_ECHO | ACTION_REVERSING_ENGINE |
-	                                  ACTION_RACE_TIMER_FROZEN | ACTION_AIRBORNE | ACTION_BOT | ACTION_BEHIND_START_LINE | ACTION_RACE_FINISHED |
-	                                  ACTION_TRACKER_TARGETED | ACTION_CHECKPOINT_BRANCH_PENDING | ACTION_HUMAN_HUMAN_COLLISION | ACTION_REVERSE_STEER_LEFT |
-	                                  ACTION_REVERSE_STEER_RIGHT,
+	    ACTION_DRIVING_WRONG_WAY | ACTION_TURBO_ITEM | ACTION_WEAPON_FIRE_REQUEST | ACTION_ENGINE_ECHO | ACTION_REVERSING_ENGINE | ACTION_RACE_TIMER_FROZEN |
+	    ACTION_AIRBORNE | ACTION_BOT | ACTION_BEHIND_START_LINE | ACTION_RACE_FINISHED | ACTION_TRACKER_TARGETED | ACTION_CHECKPOINT_BRANCH_PENDING |
+	    ACTION_HUMAN_HUMAN_COLLISION | ACTION_REVERSE_STEER_LEFT | ACTION_REVERSE_STEER_RIGHT,
 	VEH_PHYS_PROC_ITEM_ROLL_FAST_STOP_FRAMES = 70,
 	VEH_PHYS_PROC_WEAPON_COOLDOWN_EMPTY_FRAMES = 0x1e,
 	VEH_PHYS_PROC_WEAPON_COOLDOWN_STACK_FRAMES = 5,
@@ -466,16 +465,11 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		CTR_PSX_KEEP_VALUE(normalVecIndex);
 
 		trigForce = CTR_MipsSra(approxTrig, VEH_PHYS_PROC_CLOCK_WADDLE_TRIG_FORCE_SHIFT);
-#if defined(CTR_NATIVE)
-		clockWaddleTimer = CTR_MipsAddLo(clockWaddleTimer, trigForce);
+		CTR_PSX_OBSERVE_VALUE(trigForce);
 		approximateSpeedRaw = approximateSpeed;
+		CTR_PSX_OBSERVE_VALUE(approximateSpeedRaw);
+		clockWaddleTimer = CTR_MipsAddLo(clockWaddleTimer, trigForce);
 		normalVecIndex = CTR_MipsSra(approximateSpeedRaw, VEH_PHYS_PROC_CLOCK_WADDLE_SPEED_SHIFT);
-#else
-		__asm__ volatile("lw %0,32($sp)\n\taddu %1,%1,%3\n\tsra %2,%0,8"
-		                 : "=r"(approximateSpeedRaw), "+r"(clockWaddleTimer), "=r"(normalVecIndex)
-		                 : "r"(trigForce)
-		                 : "memory");
-#endif
 		if (normalVecIndex > VEH_PHYS_PROC_CLOCK_WADDLE_SPEED_MAX)
 		{
 			normalVecIndex = VEH_PHYS_PROC_CLOCK_WADDLE_SPEED_MAX;
@@ -1409,8 +1403,9 @@ CheckJumpDone:
 				driverSpeedCopy = CTR_MipsNegLo(driverSpeedCopy);
 			}
 
-// As speed increases, turn rate decreases
-			steerStrength = VEH_MAP_TO_RANGE_STAGED_FIFTH(driverSpeedCopy, mapInputMax, CTR_MipsSra(CTR_MipsSll(mapClassSpeed, 16), 17), mapOutputMin, steerStrength);
+			// As speed increases, turn rate decreases
+			steerStrength =
+			    VEH_MAP_TO_RANGE_STAGED_FIFTH(driverSpeedCopy, mapInputMax, CTR_MipsSra(CTR_MipsSll(mapClassSpeed, 16), 17), mapOutputMin, steerStrength);
 			steerStrength = CTR_MipsNegLo(VehPhysJoystick_GetStrengthAbsolute(gasScratchValue, steerStrength, ptrgamepad->rwd));
 		}
 		goto steerStrengthReady;
@@ -2040,7 +2035,7 @@ driftFrameDone:
 
 		driftTurnInput =
 		    VehCalc_MapToRange(driftElapsedTime, 0, CTR_MipsSll(driftRampFrames, VEH_PHYS_PROC_FRAME_TIME_SHIFT),
-		                       CTR_MipsSra(CTR_MipsMulLo((s8)driver->const_DriftTurnStartupScale, driver->multDrift), FRACTIONAL_BITS_8), driftTurnInput);
+			                   CTR_MipsSra(CTR_MipsMulLo((s8)driver->const_DriftTurnStartupScale, driver->multDrift), FRACTIONAL_BITS_8), driftTurnInput);
 	}
 	CTR_PSX_KEEP_VALUE(driftTurnInput);
 
@@ -2097,7 +2092,8 @@ driftFrameDone:
 	        : "=r"(driftTurnQuotient));
 #endif
 	driftTurnQuotient = CTR_MipsSubLo(driftTurnQuotient, driftTurnScaled);
-	driftTurnAngleBase = VEH_MAP_TO_RANGE_STAGED_FIFTH(driftTurnInputAbs, driftMapZero, CTR_MipsAddLo(driftTurnBase, driftTurnQuotient), driftMapEnd, driftAngleScale);
+	driftTurnAngleBase =
+	    VEH_MAP_TO_RANGE_STAGED_FIFTH(driftTurnInputAbs, driftMapZero, CTR_MipsAddLo(driftTurnBase, driftTurnQuotient), driftMapEnd, driftAngleScale);
 	if (driftTurnInput < 0)
 	{
 		driftTurnAngleBase = CTR_MipsNegLo(driftTurnAngleBase);
@@ -2119,7 +2115,7 @@ driftFrameDone:
 			}
 			driftTurnAngleBase =
 			    CTR_MipsAddLo(driftTurnAngleBase, VehCalc_MapToRange(mapSpinRate, 0, CTR_MipsSll((s8)driver->const_SteerVel_DriftStandard, FRACTIONAL_BITS_8),
-			                                                         0, CTR_MipsNegLo((int)driver->const_DriftTurnSameDirectionAngle)));
+				                                                     0, CTR_MipsNegLo((int)driver->const_DriftTurnSameDirectionAngle)));
 		}
 	}
 	else
@@ -2135,7 +2131,7 @@ driftFrameDone:
 			}
 			driftTurnAngleBase =
 			    CTR_MipsAddLo(driftTurnAngleBase, VehCalc_MapToRange(mapSpinRate, 0, CTR_MipsSll((s8)driver->const_SteerVel_DriftSwitchWay, FRACTIONAL_BITS_8),
-			                                                         0, (int)driver->const_DriftTurnOppositeDirectionAngle));
+				                                                     0, (int)driver->const_DriftTurnOppositeDirectionAngle));
 		}
 		else
 		{
@@ -2544,9 +2540,9 @@ void VehPhysProc_SlamWall_PhysAngular(struct Thread *t, struct Driver *d)
 
 	(void)t;
 
-	angle = (u16)(CTR_MipsAddLo((u16)d->angle,
-	                            CTR_MipsSra(CTR_MipsMulLo(d->ampTurnState, GAME_TRACKER->elapsedTimeMS), VEH_PHYS_PROC_ANGLE_INTEGRATION_SHIFT)) &
-	              (ANG_TWO_PI - 1));
+	angle =
+	    (u16)(CTR_MipsAddLo((u16)d->angle, CTR_MipsSra(CTR_MipsMulLo(d->ampTurnState, GAME_TRACKER->elapsedTimeMS), VEH_PHYS_PROC_ANGLE_INTEGRATION_SHIFT)) &
+		      (ANG_TWO_PI - 1));
 	d->angle = (s16)angle;
 
 	d->rotCurr.y = (s16)CTR_MipsAddLo((u16)d->turnWobbleAngle, CTR_MipsAddLo(angle, (u16)d->turnAngleCurr));
@@ -2935,9 +2931,9 @@ void VehPhysProc_SpinStop_PhysAngular(struct Thread *t, struct Driver *d)
 
 	(void)t;
 
-	angle = (u16)(CTR_MipsAddLo((u16)d->angle,
-	                            CTR_MipsSra(CTR_MipsMulLo(d->ampTurnState, GAME_TRACKER->elapsedTimeMS), VEH_PHYS_PROC_ANGLE_INTEGRATION_SHIFT)) &
-	              (ANG_TWO_PI - 1));
+	angle =
+	    (u16)(CTR_MipsAddLo((u16)d->angle, CTR_MipsSra(CTR_MipsMulLo(d->ampTurnState, GAME_TRACKER->elapsedTimeMS), VEH_PHYS_PROC_ANGLE_INTEGRATION_SHIFT)) &
+		      (ANG_TWO_PI - 1));
 	d->angle = (s16)angle;
 	d->rotCurr.y = (s16)CTR_MipsAddLo((u16)d->turnWobbleAngle, CTR_MipsAddLo(angle, (u16)d->turnAngleCurr));
 

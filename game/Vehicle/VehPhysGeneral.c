@@ -336,8 +336,8 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 
 				rate =
 				    CTR_MipsSra(CTR_MipsMulLo(CTR_MipsAddLo(driver->const_TurnInputDelay, (s8)driver->turnConst * VEH_PHYS_ANGULAR_TURN_RESPONSE_COAST_SCALE),
-				                              terrain->turnResponseScale),
-				                8);
+					                          terrain->turnResponseScale),
+					            8);
 
 				currentRate = VehCalc_InterpBySpeed(currentRate, rate, 0);
 #else
@@ -444,20 +444,13 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			mapMinimum = 0;
 			mapMaximum = VEH_PHYS_ANGULAR_DRIFT_SPINOUT_TIME;
 			rangeMinimum = mapMinimum;
-#if defined(CTR_NATIVE)
-			spinoutTime = CTR_MipsSubLo(spinoutTime, elapsedTimeMS);
-			previousFrameDrift = (int)driver->previousFrameMultDrift;
-#else
-			// NOTE(aalhendi): Keep the elapsed-time reload and previous-frame
-			// load adjacent so the rotation store remains in the branch delay slot.
-			__asm__ volatile("lw $8,%2\n\t"
-			                 "lh %1,%4(%3)\n\t"
-			                 "subu %0,%0,$8"
-			                 : "+r"(spinoutTime), "=r"(previousFrameDrift)
-			                 : "m"(elapsedTimeMS), "r"(driver), "I"(offsetof(struct Driver, previousFrameMultDrift)), "r"(mapValue), "r"(mapMinimum),
-			                   "r"(mapMaximum), "r"(rangeMinimum)
-			                 : "$8");
-#endif
+			{
+				register int frameTimeDelta CTR_PSX_REGISTER("$8") = elapsedTimeMS;
+
+				CTR_PSX_OBSERVE_VALUE(frameTimeDelta);
+				previousFrameDrift = (int)driver->previousFrameMultDrift;
+				spinoutTime = CTR_MipsSubLo(spinoutTime, frameTimeDelta);
+			}
 			rotCurrW_interp = VehCalc_MapToRange(mapValue, mapMinimum, mapMaximum, rangeMinimum, previousFrameDrift);
 			rotCurrW_original = CTR_MipsAddLo(rotCurrW_original, rotCurrW_interp);
 			if (spinoutTime < 0)
@@ -934,18 +927,18 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			goto LAB_VehPhysGeneral_LeanDone;
 
 		LAB_VehPhysGeneral_TerrainLean:
-		{
-			register int neutralScale = VEH_PHYS_ANGULAR_TERRAIN_SCALE_NEUTRAL;
-			register struct Terrain *leanTerrain CTR_PSX_REGISTER("$8");
-
-			leanTerrain = terrain;
-			if (leanTerrain->turnLeanScale != neutralScale)
 			{
-				register int leanProduct CTR_PSX_REGISTER("$8") = CTR_MipsMulLo(rotCurrW_original, leanTerrain->turnLeanScale);
+				register int neutralScale = VEH_PHYS_ANGULAR_TERRAIN_SCALE_NEUTRAL;
+				register struct Terrain *leanTerrain CTR_PSX_REGISTER("$8");
 
-				CTR_PSX_SHIFT_RIGHT_ARITHMETIC(rotCurrW_original, leanProduct, 8);
+				leanTerrain = terrain;
+				if (leanTerrain->turnLeanScale != neutralScale)
+				{
+					register int leanProduct CTR_PSX_REGISTER("$8") = CTR_MipsMulLo(rotCurrW_original, leanTerrain->turnLeanScale);
+
+					CTR_PSX_SHIFT_RIGHT_ARITHMETIC(rotCurrW_original, leanProduct, 8);
+				}
 			}
-		}
 		LAB_VehPhysGeneral_LeanDone:;
 		}
 	}
@@ -1278,105 +1271,105 @@ SCALE_TERRAIN_ACCEL:
 	}
 
 PROCESS_ACCEL:
-{
-	int rotatedX;
-	int rotatedY;
-	int rotatedZ;
-	u32 movementLengthSq;
-	b32 clampToForwardImpulse;
-	int accelerationProduct = CTR_MipsMulLo(acceleration, GAME_TRACKER->elapsedTimeMS);
-	int speedMagnitude;
-	int lossBaseSpeed;
-
-	CTR_PSX_SHIFT_RIGHT_ARITHMETIC(acceleration, accelerationProduct, 5);
-	MTC2(0, 0);
-	MTC2((u32)(u16)acceleration, 1);
-	CTR_PSX_GTE_PIPELINE_DELAY();
-	gte_mvmva(1, 0, 0, 3, 0);
-	CTR_GteReadMAC123(rotatedX, rotatedY, rotatedZ);
 	{
-		int directionOrImpulse = d->baseSpeed;
+		int rotatedX;
+		int rotatedY;
+		int rotatedZ;
+		u32 movementLengthSq;
+		b32 clampToForwardImpulse;
+		int accelerationProduct = CTR_MipsMulLo(acceleration, GAME_TRACKER->elapsedTimeMS);
+		int speedMagnitude;
+		int lossBaseSpeed;
 
-		if (directionOrImpulse >= 0)
+		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(acceleration, accelerationProduct, 5);
+		MTC2(0, 0);
+		MTC2((u32)(u16)acceleration, 1);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		gte_mvmva(1, 0, 0, 3, 0);
+		CTR_GteReadMAC123(rotatedX, rotatedY, rotatedZ);
 		{
-			goto APPLY_FORWARD_IMPULSE;
-		}
-		{
-			directionOrImpulse = CTR_MipsNegLo(acceleration);
-			d->forwardAccelImpulse = (s16)directionOrImpulse;
+			int directionOrImpulse = d->baseSpeed;
 
+			if (directionOrImpulse >= 0)
 			{
-				int movementX = movement.x;
-				register int movementZ CTR_PSX_REGISTER("$3") = movement.z;
-
-				movement.x = CTR_MipsSubLo(movementX, rotatedX);
-				movement.z = CTR_MipsSubLo(movementZ, rotatedZ);
-				movement.y = CTR_MipsSubLo(movement.y, rotatedY);
+				goto APPLY_FORWARD_IMPULSE;
 			}
+			{
+				directionOrImpulse = CTR_MipsNegLo(acceleration);
+				d->forwardAccelImpulse = (s16)directionOrImpulse;
 
-			directionOrImpulse = CTR_MipsNegLo(rotatedX);
-			d->forwardAccelVector.x = (s16)directionOrImpulse;
-			directionOrImpulse = CTR_MipsNegLo(rotatedY);
-			d->forwardAccelVector.y = (s16)directionOrImpulse;
-			directionOrImpulse = CTR_MipsNegLo(rotatedZ);
-			d->forwardAccelVector.z = (s16)directionOrImpulse;
+				{
+					int movementX = movement.x;
+					register int movementZ CTR_PSX_REGISTER("$3") = movement.z;
+
+					movement.x = CTR_MipsSubLo(movementX, rotatedX);
+					movement.z = CTR_MipsSubLo(movementZ, rotatedZ);
+					movement.y = CTR_MipsSubLo(movement.y, rotatedY);
+				}
+
+				directionOrImpulse = CTR_MipsNegLo(rotatedX);
+				d->forwardAccelVector.x = (s16)directionOrImpulse;
+				directionOrImpulse = CTR_MipsNegLo(rotatedY);
+				d->forwardAccelVector.y = (s16)directionOrImpulse;
+				directionOrImpulse = CTR_MipsNegLo(rotatedZ);
+				d->forwardAccelVector.z = (s16)directionOrImpulse;
+			}
+			goto FINISH_FORWARD_IMPULSE;
+
+		APPLY_FORWARD_IMPULSE:
+			{
+				d->forwardAccelImpulse = (s16)acceleration;
+
+				movement.x = CTR_MipsAddLo(movement.x, rotatedX);
+				movement.y = CTR_MipsAddLo(movement.y, rotatedY);
+				movement.z = CTR_MipsAddLo(movement.z, rotatedZ);
+
+				d->forwardAccelVector.x = (s16)rotatedX;
+				d->forwardAccelVector.y = (s16)rotatedY;
+				d->forwardAccelVector.z = (s16)rotatedZ;
+			}
+		FINISH_FORWARD_IMPULSE:;
 		}
-		goto FINISH_FORWARD_IMPULSE;
 
-	APPLY_FORWARD_IMPULSE:
-	{
-		d->forwardAccelImpulse = (s16)acceleration;
+		movementLengthSq = (u32)CTR_MipsAddLo(CTR_MipsAddLo(CTR_MipsMulLo(movement.x, movement.x), CTR_MipsMulLo(movement.y, movement.y)),
+		                                      CTR_MipsMulLo(movement.z, movement.z));
+		speedMagnitude = (int)VehCalc_FastSqrt(movementLengthSq, VEH_PHYS_JUMP_FAST_SQRT_ITERATIONS);
+		CTR_PSX_LOAD_SIGNED_HALF(lossBaseSpeed, d, offsetof(struct Driver, baseSpeed), d->baseSpeed);
+		speedLoss = (s32)((u32)speedMagnitude >> VEH_PHYS_JUMP_SPEED_FIXED_SHIFT);
+		CTR_PSX_KEEP_VALUE(speedLoss);
+		if (lossBaseSpeed < 0)
+		{
+			lossBaseSpeed = CTR_MipsNegLo(lossBaseSpeed);
+		}
+		speedLoss = CTR_MipsSubLo(speedLoss, lossBaseSpeed);
 
-		movement.x = CTR_MipsAddLo(movement.x, rotatedX);
-		movement.y = CTR_MipsAddLo(movement.y, rotatedY);
-		movement.z = CTR_MipsAddLo(movement.z, rotatedZ);
-
-		d->forwardAccelVector.x = (s16)rotatedX;
-		d->forwardAccelVector.y = (s16)rotatedY;
-		d->forwardAccelVector.z = (s16)rotatedZ;
-	}
-	FINISH_FORWARD_IMPULSE:;
-	}
-
-	movementLengthSq =
-	    (u32)CTR_MipsAddLo(CTR_MipsAddLo(CTR_MipsMulLo(movement.x, movement.x), CTR_MipsMulLo(movement.y, movement.y)), CTR_MipsMulLo(movement.z, movement.z));
-	speedMagnitude = (int)VehCalc_FastSqrt(movementLengthSq, VEH_PHYS_JUMP_FAST_SQRT_ITERATIONS);
-	CTR_PSX_LOAD_SIGNED_HALF(lossBaseSpeed, d, offsetof(struct Driver, baseSpeed), d->baseSpeed);
-	speedLoss = (s32)((u32)speedMagnitude >> VEH_PHYS_JUMP_SPEED_FIXED_SHIFT);
-	CTR_PSX_KEEP_VALUE(speedLoss);
-	if (lossBaseSpeed < 0)
-	{
-		lossBaseSpeed = CTR_MipsNegLo(lossBaseSpeed);
-	}
-	speedLoss = CTR_MipsSubLo(speedLoss, lossBaseSpeed);
-
-	clampToForwardImpulse = acceleration < speedLoss;
-	if (speedLoss < 0)
-	{
-		speedLoss = 0;
 		clampToForwardImpulse = acceleration < speedLoss;
-	}
-	if (clampToForwardImpulse)
-	{
-		speedLoss = acceleration;
-	}
+		if (speedLoss < 0)
+		{
+			speedLoss = 0;
+			clampToForwardImpulse = acceleration < speedLoss;
+		}
+		if (clampToForwardImpulse)
+		{
+			speedLoss = acceleration;
+		}
 
-	if (((d->actionsFlagSet & ACTION_TOUCH_GROUND) == 0) || (d->jump_ForcedMS == 0))
-	{
-		goto CHECK_FOR_ANY_JUMP;
-	}
+		if (((d->actionsFlagSet & ACTION_TOUCH_GROUND) == 0) || (d->jump_ForcedMS == 0))
+		{
+			goto CHECK_FOR_ANY_JUMP;
+		}
 
-	if (d->jump_HighJumpTimerMS != 0)
-	{
-		d->jump_HighJumpTimerMS = VEH_PHYS_JUMP_HIGH_TIMER_MS;
-	}
+		if (d->jump_HighJumpTimerMS != 0)
+		{
+			d->jump_HighJumpTimerMS = VEH_PHYS_JUMP_HIGH_TIMER_MS;
+		}
 
-	if (d->kartState == KS_BLASTED)
-	{
-		GAMEPAD_ShockFreq(d, VEH_PHYS_JUMP_RUMBLE_CHANNEL, 0);
-		GAMEPAD_ShockForce1(d, VEH_PHYS_JUMP_RUMBLE_CHANNEL, VEH_PHYS_JUMP_RUMBLE_FORCE);
+		if (d->kartState == KS_BLASTED)
+		{
+			GAMEPAD_ShockFreq(d, VEH_PHYS_JUMP_RUMBLE_CHANNEL, 0);
+			GAMEPAD_ShockForce1(d, VEH_PHYS_JUMP_RUMBLE_CHANNEL, VEH_PHYS_JUMP_RUMBLE_FORCE);
+		}
 	}
-}
 
 	goto PROCESS_JUMP;
 

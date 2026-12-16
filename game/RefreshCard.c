@@ -810,16 +810,16 @@ void RefreshCard_UpdateScreenState(void)
 	}
 
 done:
-{
-	b32 pollResult;
-	// NOTE(aalhendi): Keep the final copy in v0 available to incoming branch delay slots.
-	pollResult = keepPolling;
-	CTR_PSX_KEEP_VALUE_RELAXED(pollResult);
-	if (pollResult && !RefreshCard_GetResult(MC_RESULT_PENDING))
 	{
-		RefreshCard_QueueGetInfo();
+		b32 pollResult;
+		// NOTE(aalhendi): Keep the final copy in v0 available to incoming branch delay slots.
+		pollResult = keepPolling;
+		CTR_PSX_KEEP_VALUE_RELAXED(pollResult);
+		if (pollResult && !RefreshCard_GetResult(MC_RESULT_PENDING))
+		{
+			RefreshCard_QueueGetInfo();
+		}
 	}
-}
 }
 
 void RefreshCard_ProcessMemcardIO(void)
@@ -859,18 +859,9 @@ void RefreshCard_ProcessMemcardIO(void)
 			result = MEMCARD_GetInfo(card->frame1_memcardSlot);
 			break;
 		case MC_ACTION_Save - MC_ACTION_GetInfo:
-		{
-			char *saveName = card->ghostProfile_fileName;
-			char *saveIcon = card->ghostProfile_fileIconHeader;
-			u8 *saveData = (u8 *)card->ghostProfile_ptrGhostHeader;
-#if defined(CTR_NATIVE)
-			result = MEMCARD_Save(card->frame1_memcardSlot, saveName, saveIcon, saveData, card->ghostProfile_size3E00, 0);
-#else
-			__asm__ volatile("sw $0,20($sp)" : : : "memory");
-			result = RefreshCard_SaveWithPreloadedFlags(card->frame1_memcardSlot, saveName, saveIcon, saveData, card->ghostProfile_size3E00);
-#endif
-		}
-		break;
+			result = MEMCARD_Save(card->frame1_memcardSlot, card->ghostProfile_fileName, card->ghostProfile_fileIconHeader,
+			                      (u8 *)card->ghostProfile_ptrGhostHeader, card->ghostProfile_size3E00, 0);
+			break;
 		case MC_ACTION_Load - MC_ACTION_GetInfo:
 			result =
 			    MEMCARD_Load(card->frame1_memcardSlot, card->ghostProfile_fileName, (u8 *)card->ghostProfile_ptrGhostHeader, card->ghostProfile_size3E00, 0);
