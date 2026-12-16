@@ -1183,9 +1183,20 @@ internal inline int IsNull(POLY_FT3 *poly)
 	return poly->x0 == -1 && poly->y0 == -1 && poly->x1 == -1 && poly->y1 == -1 && poly->x2 == -1 && poly->y2 == -1;
 }
 
+internal void EmitLineSegment(VERTTYPE *p0, VERTTYPE *p1, u8 *c0, u8 *c1)
+{
+	GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	LineSwapSourceVerts(&p0, &p1, &c0, &c1);
+	MakeLineArray(firstVertex, p0, p1);
+	MakeTexcoordLineZero(firstVertex, 0);
+	MakeColourLine(firstVertex, true, c0, c1);
+
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
 internal int ProcessFlatLines(P_TAG *polyTag)
 {
-	const bool shadeTexOn = true;
 	const bool semiTrans = (polyTag->code & 2);
 	const int primSubType = polyTag->code & 0x0C;
 
@@ -1196,64 +1207,16 @@ internal int ProcessFlatLines(P_TAG *polyTag)
 		LINE_F2 *poly = (LINE_F2 *)polyTag;
 
 		AddSplit(semiTrans, false, false);
-
-		VERTTYPE *p0 = &poly->x0;
-		VERTTYPE *p1 = &poly->x1;
-		u8 *c0 = &poly->r0;
-		u8 *c1 = c0;
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		LineSwapSourceVerts(&p0, &p1, &c0, &c1);
-		MakeLineArray(firstVertex, p0, p1);
-		MakeTexcoordLineZero(firstVertex, 0);
-		MakeColourLine(firstVertex, shadeTexOn, c0, c1);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitLineSegment(&poly->x0, &poly->x1, &poly->r0, &poly->r0);
 		return 3;
 	}
-	case 0x8: // TODO (unused)
+	case 0x8:
 	{
 		LINE_F3 *poly = (LINE_F3 *)polyTag;
 
 		AddSplit(semiTrans, false, false);
-
-		{
-			VERTTYPE *p0 = &poly->x0;
-			VERTTYPE *p1 = &poly->x1;
-			u8 *c0 = &poly->r0;
-			u8 *c1 = c0;
-
-			GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-			LineSwapSourceVerts(&p0, &p1, &c0, &c1);
-			MakeLineArray(firstVertex, p0, p1);
-			MakeTexcoordLineZero(firstVertex, 0);
-			MakeColourLine(firstVertex, shadeTexOn, c0, c1);
-
-			TriangulateQuad();
-
-			s_gpu.vertexIndex += 6;
-		}
-
-		{
-			VERTTYPE *p0 = &poly->x1;
-			VERTTYPE *p1 = &poly->x2;
-			u8 *c0 = &poly->r0;
-			u8 *c1 = c0;
-
-			GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-			LineSwapSourceVerts(&p0, &p1, &c0, &c1);
-			MakeLineArray(firstVertex, p0, p1);
-			MakeTexcoordLineZero(firstVertex, 0);
-			MakeColourLine(firstVertex, shadeTexOn, c0, c1);
-
-			TriangulateQuad();
-
-			s_gpu.vertexIndex += 6;
-		}
-
+		EmitLineSegment(&poly->x0, &poly->x1, &poly->r0, &poly->r0);
+		EmitLineSegment(&poly->x1, &poly->x2, &poly->r0, &poly->r0);
 		return 5;
 	}
 	case 0xc:
@@ -1261,58 +1224,9 @@ internal int ProcessFlatLines(P_TAG *polyTag)
 		LINE_F4 *poly = (LINE_F4 *)polyTag;
 
 		AddSplit(semiTrans, false, false);
-
-		{
-			VERTTYPE *p0 = &poly->x0;
-			VERTTYPE *p1 = &poly->x1;
-			u8 *c0 = &poly->r0;
-			u8 *c1 = c0;
-
-			GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-			LineSwapSourceVerts(&p0, &p1, &c0, &c1);
-			MakeLineArray(firstVertex, p0, p1);
-			MakeTexcoordLineZero(firstVertex, 0);
-			MakeColourLine(firstVertex, shadeTexOn, c0, c1);
-
-			TriangulateQuad();
-
-			s_gpu.vertexIndex += 6;
-		}
-
-		{
-			VERTTYPE *p0 = &poly->x1;
-			VERTTYPE *p1 = &poly->x2;
-			u8 *c0 = &poly->r0;
-			u8 *c1 = c0;
-
-			GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-			LineSwapSourceVerts(&p0, &p1, &c0, &c1);
-			MakeLineArray(firstVertex, p0, p1);
-			MakeTexcoordLineZero(firstVertex, 0);
-			MakeColourLine(firstVertex, shadeTexOn, c0, c1);
-
-			TriangulateQuad();
-
-			s_gpu.vertexIndex += 6;
-		}
-
-		{
-			VERTTYPE *p0 = &poly->x2;
-			VERTTYPE *p1 = &poly->x3;
-			u8 *c0 = &poly->r0;
-			u8 *c1 = c0;
-
-			GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-			LineSwapSourceVerts(&p0, &p1, &c0, &c1);
-			MakeLineArray(firstVertex, p0, p1);
-			MakeTexcoordLineZero(firstVertex, 0);
-			MakeColourLine(firstVertex, shadeTexOn, c0, c1);
-
-			TriangulateQuad();
-
-			s_gpu.vertexIndex += 6;
-		}
-
+		EmitLineSegment(&poly->x0, &poly->x1, &poly->r0, &poly->r0);
+		EmitLineSegment(&poly->x1, &poly->x2, &poly->r0, &poly->r0);
+		EmitLineSegment(&poly->x2, &poly->x3, &poly->r0, &poly->r0);
 		return 6;
 	}
 	}
@@ -1321,7 +1235,6 @@ internal int ProcessFlatLines(P_TAG *polyTag)
 
 internal int ProcessGouraudLines(P_TAG *polyTag)
 {
-	const bool shadeTexOn = true;
 	const bool semiTrans = (polyTag->code & 2);
 	const int primSubType = polyTag->code & 0x0C;
 
@@ -1332,34 +1245,13 @@ internal int ProcessGouraudLines(P_TAG *polyTag)
 		LINE_G2 *poly = (LINE_G2 *)polyTag;
 
 		AddSplit(semiTrans, false, false);
-
-		VERTTYPE *p0 = &poly->x0;
-		VERTTYPE *p1 = &poly->x1;
-		u8 *c0 = &poly->r0;
-		u8 *c1 = &poly->r1;
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		LineSwapSourceVerts(&p0, &p1, &c0, &c1);
-		MakeLineArray(firstVertex, p0, p1);
-		MakeTexcoordLineZero(firstVertex, 0);
-		MakeColourLine(firstVertex, shadeTexOn, c0, c1);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitLineSegment(&poly->x0, &poly->x1, &poly->r0, &poly->r1);
 		return 4;
 	}
 	case 0x8:
-	{
-		// TODO: LINE_G3
 		return 7;
-	}
 	case 0xC:
-	{
-		// TODO: LINE_G4
 		return 9;
-	}
 	}
 	return 0;
 }
@@ -1525,6 +1417,32 @@ internal int ProcessGouraudPoly(P_TAG *polyTag)
 	return 0;
 }
 
+internal void EmitTile(bool semiTrans, bool shadeTexOn, VERTTYPE *xy, s16 w, s16 h, u8 *rgb)
+{
+	AddSplit(semiTrans, false, false);
+
+	GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	MakeVertexRect(firstVertex, xy, w, h);
+	MakeTexcoordQuadZero(firstVertex, 0);
+	MakeColourQuad(firstVertex, shadeTexOn, rgb, rgb, rgb, rgb);
+
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
+internal void EmitSprt(bool semiTrans, bool shadeTexOn, VERTTYPE *xy, u8 *uv, u16 clut, s16 w, s16 h, u8 *rgb)
+{
+	AddSplit(semiTrans, true, NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage));
+
+	GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	MakeVertexRect(firstVertex, xy, w, h);
+	MakeTexcoordRect(firstVertex, uv, activeDrawEnv.tpage, clut, w, h);
+	MakeColourQuad(firstVertex, shadeTexOn, rgb, rgb, rgb, rgb);
+
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
 internal int ProcessTileAndSprt(P_TAG *polyTag)
 {
 	// NOTE: TILE does not support switching shadeTex on real PSX
@@ -1536,120 +1454,43 @@ internal int ProcessTileAndSprt(P_TAG *polyTag)
 	case 0x60:
 	{
 		TILE *poly = (TILE *)polyTag;
-
-		AddSplit(semiTrans, false, false);
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		MakeVertexRect(firstVertex, &poly->x0, poly->w, poly->h);
-		MakeTexcoordQuadZero(firstVertex, 0);
-		MakeColourQuad(firstVertex, shadeTexOn, &poly->r0, &poly->r0, &poly->r0, &poly->r0);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitTile(semiTrans, shadeTexOn, &poly->x0, poly->w, poly->h, &poly->r0);
 		return 3;
 	}
 	case 0x64:
 	{
 		SPRT *poly = (SPRT *)polyTag;
-
-		AddSplit(semiTrans, true, NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage));
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		MakeVertexRect(firstVertex, &poly->x0, poly->w, poly->h);
-		MakeTexcoordRect(firstVertex, &poly->u0, activeDrawEnv.tpage, poly->clut, poly->w, poly->h);
-		MakeColourQuad(firstVertex, shadeTexOn, &poly->r0, &poly->r0, &poly->r0, &poly->r0);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitSprt(semiTrans, shadeTexOn, &poly->x0, &poly->u0, poly->clut, poly->w, poly->h, &poly->r0);
 		return 4;
 	}
 	case 0x68:
 	{
 		TILE_1 *poly = (TILE_1 *)polyTag;
-
-		AddSplit(semiTrans, false, false);
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		MakeVertexRect(firstVertex, &poly->x0, 1, 1);
-		MakeTexcoordQuadZero(firstVertex, 0);
-		MakeColourQuad(firstVertex, true, &poly->r0, &poly->r0, &poly->r0, &poly->r0);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitTile(semiTrans, true, &poly->x0, 1, 1, &poly->r0);
 		return 2;
 	}
 	case 0x70:
 	{
 		TILE_8 *poly = (TILE_8 *)polyTag;
-
-		AddSplit(semiTrans, false, false);
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		MakeVertexRect(firstVertex, &poly->x0, 8, 8);
-		MakeTexcoordQuadZero(firstVertex, 0);
-		MakeColourQuad(firstVertex, true, &poly->r0, &poly->r0, &poly->r0, &poly->r0);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitTile(semiTrans, true, &poly->x0, 8, 8, &poly->r0);
 		return 2;
 	}
 	case 0x74:
 	{
 		SPRT_8 *poly = (SPRT_8 *)polyTag;
-
-		AddSplit(semiTrans, true, NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage));
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		MakeVertexRect(firstVertex, &poly->x0, 8, 8);
-		MakeTexcoordRect(firstVertex, &poly->u0, activeDrawEnv.tpage, poly->clut, 8, 8);
-		MakeColourQuad(firstVertex, shadeTexOn, &poly->r0, &poly->r0, &poly->r0, &poly->r0);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitSprt(semiTrans, shadeTexOn, &poly->x0, &poly->u0, poly->clut, 8, 8, &poly->r0);
 		return 3;
 	}
 	case 0x78:
 	{
 		TILE_16 *poly = (TILE_16 *)polyTag;
-
-		AddSplit(semiTrans, false, false);
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		MakeVertexRect(firstVertex, &poly->x0, 16, 16);
-		MakeTexcoordQuadZero(firstVertex, 0);
-		MakeColourQuad(firstVertex, true, &poly->r0, &poly->r0, &poly->r0, &poly->r0);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitTile(semiTrans, true, &poly->x0, 16, 16, &poly->r0);
 		return 2;
 	}
 	case 0x7C:
 	{
 		SPRT_16 *poly = (SPRT_16 *)polyTag;
-
-		AddSplit(semiTrans, true, NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage));
-
-		GrVertex *firstVertex = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-		MakeVertexRect(firstVertex, &poly->x0, 16, 16);
-		MakeTexcoordRect(firstVertex, &poly->u0, activeDrawEnv.tpage, poly->clut, 16, 16);
-		MakeColourQuad(firstVertex, shadeTexOn, &poly->r0, &poly->r0, &poly->r0, &poly->r0);
-
-		TriangulateQuad();
-
-		s_gpu.vertexIndex += 6;
-
+		EmitSprt(semiTrans, shadeTexOn, &poly->x0, &poly->u0, poly->clut, 16, 16, &poly->r0);
 		return 3;
 	}
 	}
