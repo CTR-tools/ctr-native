@@ -18,7 +18,7 @@ struct NativeCharacterImportCandidate
 /* A folder package has no source slot of a patched disc. */
 enum { NATIVE_CHARACTER_IMPORT_NO_SOURCE = -1 };
 
-/* A retail racer the importer can detect: its CTR-tools file name, the English
+/* A retail racer the importer can detect: its retail file name, the English
    text indices of its long and short display names, and the manifest names of its
    default mask and engine. The game owns the table. */
 struct NativeCharacterRetailSource

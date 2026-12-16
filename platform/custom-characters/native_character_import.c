@@ -72,7 +72,7 @@ static bool CharacterImport_ContentIdentity(const struct NativeCharacterMetadata
 	return true;
 }
 
-/* English display names in CTR-tools' extraction; optional for detection. */
+/* English display names in the retail extraction; optional for detection. */
 struct CharacterImportText
 {
 	unsigned char *original, *patched;

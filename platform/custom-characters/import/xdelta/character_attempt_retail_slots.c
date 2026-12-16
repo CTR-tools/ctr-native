@@ -17,7 +17,7 @@ static const char *CharacterRetail_CustomText(const struct CharacterImportText *
 	       NativeIni_ValidText(patched, NATIVE_CHARACTER_TEXT_BYTES, false) ? patched : NULL;
 }
 
-/* CTR-tools file of a model role for one side ("original" or "patched") of the patch. */
+/* Extracted file of a model role for one side ("original" or "patched") of the patch. */
 static bool CharacterRetail_SourcePath(char *out, const char *work, const char *side, const char *slot, int role)
 {
 	static const char *const podiumDirectories[] = {"trophy_win", "trophy_win", "trophy_lose", "trophy_lose"};

@@ -32,7 +32,7 @@ static inline const char *CustomCharacter_EngineName(int engine)
 	return engine >= 0 && engine < NUM_CLASSES ? names[engine] : NULL;
 }
 
-// Importer lookup: the racer name matches CTR-tools' racer files, the display
+// Importer lookup: the racer name names the extracted racer files, the display
 // names index the English language file, and mask and engine are the retail defaults.
 static inline bool CustomCharacter_ImportSource(int id, struct NativeCharacterRetailSource *source)
 {

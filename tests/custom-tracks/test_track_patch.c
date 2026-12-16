@@ -1,3 +1,6 @@
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 #include <shared/ctr_test_scratch.h>
 #include <platform/custom-tracks/native_track_registry.c>
 #include <platform/custom-tracks/native_track_library.c>
@@ -84,30 +87,48 @@ static void PatchTest_Disc(const char *root)
 
 static void PatchTest_RetailNames(const char *root)
 {
-	CTR_TEST_SECTION("retail names for an extended BIGFILE");
+	CTR_TEST_SECTION("selective retail extraction from an extended BIGFILE");
 	char work[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES];
-	SDL_PathInfo info;
 	ContentImport_Path(work, root, "retail-names");
-	ContentImport_Path(path, work, "patched");
-	SDL_CreateDirectory(path);
-	static const char original[] = "levels\\a\\data.lev\r\nempty.bin\r\nmodels\\b.ctr\r\n";
-	static const char patched[] = "file_0000.bin\r\nfile_0001.bin\r\nfile_0002.bin\r\nfile_0003.bin\r\n";
-	ContentImport_Path(path, work, "original.txt");
-	CtrTest_WriteFile(path, original, sizeof(original) - 1);
-	ContentImport_Path(path, work, "patched.txt");
-	CtrTest_WriteFile(path, patched, sizeof(patched) - 1);
-	const char *written[] = {"patched/file_0000.bin", "patched/file_0002.bin", "patched/file_0003.bin"};
-	for (size_t i = 0; i < SDL_arraysize(written); i++)
+	SDL_CreateDirectory(work);
+	enum { COUNT = BI_SCRAPBOOK + 10, SECTORS = 4 };
+	static const struct { unsigned index; const char *path; } files[] = {
+	    {0, "levels/tracks/proto8/1P/data.vrm"}, {9, "levels/tracks/proto9/1P/data.lev"},
+	    {199, "levels/battle/lab_basement/4/data.lev"}, {235, "lang/en.lng"},
+	    {242, "models/racers/hi/crash.ctr"}, {309, "models/racers/med/cortex.ctr"},
+	    {347, "models/racers/low/oxide.ctr"}, {258, "packs/shared.vrm"}, {259, "packs/shared.mpk"},
+	    {365, "models/cutscenes2.vrm"}, {367, "models/trophy_win/crashdance2.ctr"},
+	    {429, "models/trophy_lose/oxidelose2.ctr"}};
+	unsigned char big[(SECTORS + SDL_arraysize(files)) * PATCH_DISC_DATA_BYTES] = {0};
+	CtrTest_PutLE32(big + 4, COUNT);
+	for (size_t i = 0; i < SDL_arraysize(files); i++)
 	{
-		ContentImport_Path(path, work, written[i]);
-		CtrTest_WriteFile(path, "x", 1);
+		unsigned char *entry = big + PATCH_BIG_HEADER_BYTES + files[i].index * PATCH_BIG_ENTRY_BYTES;
+		CtrTest_PutLE32(entry, SECTORS + (uint32_t)i);
+		CtrTest_PutLE32(entry + 4, 1);
+		big[(SECTORS + i) * PATCH_DISC_DATA_BYTES] = (unsigned char)i;
 	}
-	CTR_TEST_CHECK(PatchExtract_NameRetailEntries(work), "unnamed entries of an extended BIGFILE are named by retail index");
-	CTR_TEST_CHECK(ContentImport_Path(path, work, "patched/levels/a/data.lev") && SDL_GetPathInfo(path, &info) &&
-	               ContentImport_Path(path, work, "patched/models/b.ctr") && SDL_GetPathInfo(path, &info),
-	               "retail indices take their retail paths, skipping entries bigtool left unwritten");
-	CTR_TEST_CHECK(ContentImport_Path(path, work, "patched/file_0003.bin") && SDL_GetPathInfo(path, &info),
-	               "entries the patch appended keep bigtool's name");
+	ContentImport_Path(path, work, "patched.big");
+	CtrTest_WriteFile(path, big, sizeof(big));
+	SDL_AtomicInt cancel = {0};
+	CTR_TEST_CHECK(PatchRetail_Extract(work, "patched", TestRetailSource, &cancel), "zero-length slots are skipped");
+	char extracted[PATCH_PATH_BYTES];
+	ContentImport_Path(extracted, work, "patched");
+	for (size_t i = 0; i < SDL_arraysize(files); i++)
+	{
+		ContentImport_Path(path, extracted, files[i].path);
+		size_t size = 0;
+		unsigned char *bytes = SDL_LoadFile(path, &size);
+		CTR_TEST_CHECK(bytes && size == 1 && bytes[0] == i, files[i].path);
+		SDL_free(bytes);
+	}
+	SDL_SetAtomicInt(&cancel, 1);
+	CTR_TEST_CHECK(!PatchRetail_Extract(work, "patched", TestRetailSource, &cancel), "retail extraction observes cancellation");
+	SDL_SetAtomicInt(&cancel, 0);
+	CtrTest_PutLE32(big + PATCH_BIG_HEADER_BYTES, UINT32_MAX);
+	ContentImport_Path(path, work, "patched.big");
+	CtrTest_WriteFile(path, big, sizeof(big));
+	CTR_TEST_CHECK(!PatchRetail_Extract(work, "patched", TestRetailSource, &cancel), "invalid extents fail extraction");
 }
 
 /* Prepares one more copy of the source track as a candidate with an identity of its own. */
@@ -866,7 +887,7 @@ static void PatchTest_Worker(const char *root)
 	CTR_TEST_CHECK(!NativeContentImport_Start(root, patch, TestRetailSource), "a second job cannot overwrite an active job");
 	int result;
 	do { result = NativeContentImport_Poll(); if (result == 0) { SDL_Delay(1); } } while (result == 0);
-	CTR_TEST_CHECK(result < 0 && NativeContentImport_Message() == LNG_EXPANDED_PATCH_MISSING_BIGTOOL,
+	CTR_TEST_CHECK(result < 0 && NativeContentImport_Message() == LNG_EXPANDED_PATCH_MISSING_XDELTA,
 	               "missing local tool dependencies are reported");
 	int cleaned = 1;
 	SDL_EnumerateDirectory(root, PatchTest_NoTemporary, &cleaned);
@@ -1263,29 +1284,28 @@ static int PatchTest_AudioLive(const char *base, const char *patched, const char
 	return ok ? 0 : 1;
 }
 
+static void PatchTest_CopyDecoder(const char *root, const char *assets)
+{
+	char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES], tools[PATCH_PATH_BYTES];
+	ContentImport_Path(tools, root, "tools");
+	SDL_CreateDirectory(tools);
+	ContentImport_Path(source, assets, s_patchXdelta);
+	ContentImport_Path(target, root, s_patchXdelta);
+	if (!SDL_CopyFile(source, target)) { CtrTest_Bail("cannot copy xdelta3"); }
+#ifndef _WIN32
+	if (chmod(target, 0700) != 0) { CtrTest_Bail("cannot set xdelta3 permissions"); }
+#endif
+}
+
 static void PatchTest_ImportAudioLive(const char *root, const char *assets, const char *patch, const char *expected, const char *expectedAuthor,
                                       const char *slot)
 {
 	CTR_TEST_SECTION("complete xdelta import with music");
-	char from[PATCH_PATH_BYTES], to[PATCH_PATH_BYTES], tools[PATCH_PATH_BYTES];
+	char from[PATCH_PATH_BYTES], to[PATCH_PATH_BYTES];
 	ContentImport_Path(from, assets, "ctr-u.bin");
 	ContentImport_Path(to, root, "ctr-u.bin");
 	if (!SDL_CopyFile(from, to)) { CtrTest_Bail("cannot copy test ROM"); }
-	ContentImport_Path(tools, root, "tools");
-	SDL_CreateDirectory(tools);
-#if defined(_WIN32)
-	const char *names[] = {"xdelta3.exe", "bigtool.exe", "CTRFramework.dll", "NAudio.dll", "Newtonsoft.Json.dll"};
-#else
-	const char *names[] = {"xdelta3", "bigtool"};
-#endif
-	for (size_t i = 0; i < SDL_arraysize(names); i++)
-	{
-		char relative[128];
-		SDL_snprintf(relative, sizeof(relative), "tools/%s", names[i]);
-		ContentImport_Path(from, assets, relative);
-		ContentImport_Path(to, root, relative);
-		if (!SDL_CopyFile(from, to)) { CtrTest_Bail("cannot copy test tools"); }
-	}
+	PatchTest_CopyDecoder(root, assets);
 	CTR_TEST_CHECK(NativeContentImport_Start(root, patch, TestRetailSource), "the local patch starts");
 	int result;
 	do { result = NativeContentImport_Poll(); if (result == 0) { SDL_Delay(20); } } while (result == 0);
@@ -1345,39 +1365,22 @@ static void PatchTest_SwapRetailPairs(const char *image)
 static void PatchTest_RetailLive(const char *root, const char *assets)
 {
 	CTR_TEST_SECTION("retail ROM xdelta integration");
-	char from[PATCH_PATH_BYTES], to[PATCH_PATH_BYTES], tools[PATCH_PATH_BYTES];
+	char from[PATCH_PATH_BYTES], to[PATCH_PATH_BYTES];
 	ContentImport_Path(from, assets, "ctr-u.bin");
 	ContentImport_Path(to, root, "ctr-u.bin");
 	if (!SDL_CopyFile(from, to)) { CtrTest_Bail("cannot copy the test base ROM"); }
-	ContentImport_Path(tools, root, "tools");
-	SDL_CreateDirectory(tools);
-#if defined(_WIN32)
-	const char *names[] = {"xdelta3.exe", "bigtool.exe", "CTRFramework.dll", "NAudio.dll", "Newtonsoft.Json.dll"};
-#else
-	const char *names[] = {"xdelta3", "bigtool"};
-#endif
-	for (size_t i = 0; i < SDL_arraysize(names); i++)
-	{
-		char relative[128];
-		SDL_snprintf(relative, sizeof(relative), "tools/%s", names[i]);
-		ContentImport_Path(from, assets, relative);
-		ContentImport_Path(to, root, relative);
-		if (!SDL_CopyFile(from, to)) { CtrTest_Bail("cannot copy the test tools"); }
-	}
+	PatchTest_CopyDecoder(root, assets);
 	char original[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES], patch[PATCH_PATH_BYTES];
-	char bigfile[PATCH_PATH_BYTES], bigtool[PATCH_PATH_BYTES], xdelta[PATCH_PATH_BYTES];
+	char bigfile[PATCH_PATH_BYTES], xdelta[PATCH_PATH_BYTES];
 	ContentImport_Path(original, root, "ctr-u.bin");
 	ContentImport_Path(target, root, "retail-swap.bin");
 	ContentImport_Path(patch, root, "RetailSwap.xdelta");
 	ContentImport_Path(bigfile, root, "retail.big");
-	ContentImport_Path(xdelta, tools, names[0]);
-	ContentImport_Path(bigtool, tools, names[1]);
+	ContentImport_Path(xdelta, root, s_patchXdelta);
 	if (!SDL_CopyFile(original, target)) { CtrTest_Bail("cannot copy the scratch target image"); }
 	PatchTest_SwapRetailPairs(target);
 	struct ContentImportJob job = {0};
 	if (!PatchDisc_ExtractBig(original, bigfile, &job.cancel)) { CtrTest_Bail("cannot extract the retail BIGFILE"); }
-	const char *extract[] = {bigtool, bigfile, NULL};
-	if (!PatchExtract_Process(&job.cancel, extract)) { CtrTest_Bail("cannot extract the retail track fixtures with CTR-tools"); }
 	const char *encode[] = {xdelta, "-e", "-s", original, target, patch, NULL};
 	if (!PatchExtract_Process(&job.cancel, encode)) { CtrTest_Bail("cannot generate the retail-only xdelta fixture"); }
 	CTR_TEST_CHECK(NativeContentImport_Start(root, patch, TestRetailSource), "a patch generated entirely from retail tracks starts");
@@ -1396,8 +1399,9 @@ static void PatchTest_RetailLive(const char *root, const char *assets)
 		{
 			char expected[PATCH_PATH_BYTES], installed[PATCH_PATH_BYTES], relative[180];
 			const char *extension = role == 0 ? "lev" : "vrm";
-			SDL_snprintf(relative, sizeof(relative), "retail/levels/tracks/%s/1P/data.%s", s_patchTrackSlots[1 - slot], extension);
-			ContentImport_Path(expected, root, relative);
+			ContentImport_Path(expected, root, "expected.bin");
+			unsigned index = (unsigned)((1 - slot) * PATCH_FILES_PER_GROUP + (role == 0 ? 1 : 0));
+			if (!PatchExtract_BigEntry(bigfile, index, expected)) { CtrTest_Bail("cannot read reference slot"); }
 			SDL_snprintf(relative, sizeof(relative), "tracks/RetailSwap-%s/track.%s", s_patchTrackSlots[slot], extension);
 			ContentImport_Path(installed, root, relative);
 			CTR_TEST_CHECK(PatchExtract_Different(expected, installed) == 0,
@@ -1566,26 +1570,11 @@ int main(int argc, char **argv)
 	if (((argc == 4 || argc == 6) && strcmp(argv[1], "--import-patch-live") == 0) ||
 	    (argc == 5 && strcmp(argv[1], "--character-patch-live") == 0))
 	{
-		char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES], tools[PATCH_PATH_BYTES], work[PATCH_PATH_BYTES];
+		char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES], work[PATCH_PATH_BYTES];
 		ContentImport_Path(source, argv[2], "ctr-u.bin");
 		ContentImport_Path(target, root, "ctr-u.bin");
 		if (!SDL_CopyFile(source, target)) { CtrTest_Bail("cannot copy the test ROM"); }
-		ContentImport_Path(tools, root, "tools");
-		SDL_CreateDirectory(tools);
-#if defined(_WIN32)
-		const char *names[] = {"xdelta3.exe", "bigtool.exe", "bigtool.exe.config", "CTRFramework.dll", "NAudio.dll",
-		                       "Newtonsoft.Json.dll", "Crc32.NET.dll", "System.Numerics.Vectors.dll"};
-#else
-		const char *names[] = {"xdelta3", "bigtool"};
-#endif
-		for (size_t i = 0; i < SDL_arraysize(names); i++)
-		{
-			char relative[128];
-			SDL_snprintf(relative, sizeof(relative), "tools/%s", names[i]);
-			ContentImport_Path(source, argv[2], relative);
-			ContentImport_Path(target, root, relative);
-			if (!SDL_CopyFile(source, target)) { CtrTest_Bail("cannot copy test tools"); }
-		}
+		PatchTest_CopyDecoder(root, argv[2]);
 		ContentImport_Path(work, root, "work");
 		SDL_CreateDirectory(work);
 		struct ContentImportJob job = {.retail = PatchTest_LiveRetailSource};

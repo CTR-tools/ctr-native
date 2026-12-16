@@ -91,7 +91,7 @@ size_t NativeCharacterLibrary_Count(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index);
 void NativeCharacterLibrary_Shutdown(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity);
-/* Manifest key of a model role; racing keys are also CTR-tools directory names. */
+/* Manifest key of a model role; racing keys are also extraction directory names. */
 const char *NativeCharacterLibrary_ModelKey(int detail);
 /* Manifest key of a racing animation, and the manifest value of an animation source. */
 const char *NativeCharacterLibrary_AnimationKey(int animation);

@@ -96,7 +96,7 @@ Folder import and the shared Xdelta job, which runs this detector after the
 tracks, are described in the [custom content reference](CUSTOM_CONTENT.md#xdelta-import).
 `platform/custom-characters/native_character_import.c` owns character
 candidate grouping, edited snapshots, package preparation, conflicts and rollback.
-It compares CTR-tools' standalone racer files by source slot and HI/MED/LOW role.
+It compares the extracted racer models by source slot and HI/MED/LOW role.
 Source slots are retail IDs. When the job starts, the game supplies
 `CustomCharacter_ImportSource`: each slot's racer name, which matches the racer file
 names, and the indices of its long and short display names in `lang/en.lng`. A

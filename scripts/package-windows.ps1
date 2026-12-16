@@ -56,21 +56,10 @@ $staging = Join-Path ([System.IO.Path]::GetTempPath()) ('ctr-package-' + [guid]:
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
 try {
-    $assets = Join-Path $RepoRoot 'assets'
-    & (Join-Path $RepoRoot 'scripts/setup-track-tools.ps1') -Assets $assets -VerifyOnly
     Copy-Item -LiteralPath (Join-Path $RepoRoot $Executable) -Destination (Join-Path $staging $executableName)
-    & cmake "-DDESTINATION=$staging" -P (Join-Path $RepoRoot 'cmake/PackageResources.cmake')
+    & cmake -DPLATFORM=windows "-DDESTINATION=$staging" -P (Join-Path $RepoRoot 'cmake/PackageResources.cmake')
     if ($LASTEXITCODE -ne 0) {
         throw "Failed to package shared resources."
-    }
-
-    # Explicit files only: never package the user's ROM, tracks or tool caches.
-    $toolFiles = Get-Content -LiteralPath (Join-Path $RepoRoot 'packaging/windows-tools.txt')
-    foreach ($file in $toolFiles) {
-        $source = Join-Path (Join-Path $assets 'tools') $file
-        $destination = Join-Path (Join-Path $staging 'assets/tools') $file
-        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
-        Copy-Item -LiteralPath $source -Destination $destination
     }
 
     # The version is the one thing in the README that is not known until release

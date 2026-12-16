@@ -1,7 +1,7 @@
 #ifndef CTR_NATIVE_PATCH_EXTRACT_C
 #define CTR_NATIVE_PATCH_EXTRACT_C
 /* Produces a patch's temporary images and both BIGFILE extractions under work:
- * source.bin, patched.bin, original.big, patched.big and bigtool's named trees in
+ * source.bin, patched.bin, original.big, patched.big and selected retail files in
  * original/ and patched/. Knows nothing about tracks or characters.
  * Included by native_content_import.c, which defines PATCH_PATH_BYTES. */
 
@@ -115,28 +115,37 @@ static unsigned int PatchExtract_BigCount(const char *big)
 	return count <= PATCH_BIG_INDEX_LIMIT ? count : 0;
 }
 
-/* Reads a BIGFILE entry independently of bigtool's LOD directory names. */
+/* A zero-length entry is valid but has no file. Invalid extents are never read. */
+static bool PatchExtract_Seek(FILE *in, unsigned index, size_t *size)
+{
+	unsigned char header[PATCH_BIG_HEADER_BYTES], entry[PATCH_BIG_ENTRY_BYTES];
+	if (fseek(in, 0, SEEK_SET) != 0 || fread(header, 1, sizeof(header), in) != sizeof(header)) { return false; }
+	unsigned count = NativeBytes_ReadLE32(header + 4);
+	if (count > PATCH_BIG_INDEX_LIMIT || index >= count ||
+	    fseek(in, PATCH_BIG_HEADER_BYTES + (long)index * PATCH_BIG_ENTRY_BYTES, SEEK_SET) != 0 ||
+	    fread(entry, 1, sizeof(entry), in) != sizeof(entry)) { return false; }
+
+	*size = NativeBytes_ReadLE32(entry + 4);
+	if (*size == 0) { return true; }
+	uint64_t start = (uint64_t)NativeBytes_ReadLE32(entry) * PATCH_DISC_DATA_BYTES;
+	if (*size > PATCH_BIG_ENTRY_LIMIT || start > INT32_MAX || fseek(in, 0, SEEK_END) != 0) { return false; }
+	long total = ftell(in);
+	return total >= 0 && start + *size <= (uint64_t)total && fseek(in, (long)start, SEEK_SET) == 0;
+}
+
 static unsigned char *PatchExtract_BigLoad(const char *big, unsigned int index, size_t *size)
 {
 	FILE *in = fopen(big, "rb");
+	*size = 0;
 	if (in == NULL) { return NULL; }
-	unsigned char header[PATCH_BIG_HEADER_BYTES], entry[PATCH_BIG_ENTRY_BYTES];
-	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < NativeBytes_ReadLE32(header + 4) &&
-	         index < PATCH_BIG_INDEX_LIMIT && fseek(in, PATCH_BIG_HEADER_BYTES + (long)index * PATCH_BIG_ENTRY_BYTES, SEEK_SET) == 0 &&
-	         fread(entry, 1, sizeof(entry), in) == sizeof(entry);
-	uint32_t sector = ok ? NativeBytes_ReadLE32(entry) : 0, length = ok ? NativeBytes_ReadLE32(entry + 4) : 0;
-	uint64_t start = (uint64_t)sector * PATCH_DISC_DATA_BYTES;
-	if (length == 0 || length > PATCH_BIG_ENTRY_LIMIT || start > INT32_MAX || fseek(in, 0, SEEK_END) != 0) { ok = 0; }
-	long total = ok ? ftell(in) : -1;
-	if (total < 0 || start + length > (uint64_t)total || fseek(in, (long)start, SEEK_SET) != 0) { ok = 0; }
-	unsigned char *bytes = ok ? SDL_malloc(length) : NULL;
-	if (bytes != NULL && fread(bytes, 1, length, in) != length)
+	unsigned char *bytes = PatchExtract_Seek(in, index, size) && *size ? SDL_malloc(*size) : NULL;
+	if (bytes != NULL && fread(bytes, 1, *size, in) != *size)
 	{
 		SDL_free(bytes);
 		bytes = NULL;
 	}
 	fclose(in);
-	*size = bytes != NULL ? length : 0;
+	if (bytes == NULL) { *size = 0; }
 	return bytes;
 }
 
@@ -152,67 +161,10 @@ static int PatchExtract_BigEntry(const char *big, unsigned int index, const char
 	return ok;
 }
 
-/* Ends the list line at line, returning the next one or NULL past the last. */
-static char *PatchExtract_ListLine(char *line)
-{
-	char *end = strchr(line, '\n');
-	if (end == NULL) { return NULL; }
-	*end = '\0';
-	if (end > line && end[-1] == '\r') { end[-1] = '\0'; }
-	for (char *c = line; *c != '\0'; c++) { if (*c == '\\') { *c = '/'; } }
-	return end + 1;
-}
-
-static int PatchExtract_MoveEntry(const char *root, const char *from, const char *to)
-{
-	char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES];
-	SDL_PathInfo info;
-	if (!ContentImport_Path(source, root, from) || !ContentImport_Path(target, root, to)) { return 0; }
-	/* bigtool lists empty entries without writing them. */
-	if (!SDL_GetPathInfo(source, &info)) { return 1; }
-	if (SDL_GetPathInfo(target, &info)) { return 0; }
-	char *parent = strrchr(target, '/');
-	*parent = '\0';
-	int created = SDL_CreateDirectory(target);
-	*parent = '/';
-	return created && SDL_RenamePath(source, target);
-}
-
-/* bigtool names entries only when the count is retail. The game reads the BIGFILE
-   by index, so a patch that appends entries keeps the retail name of each retail index. */
-static int PatchExtract_NameRetailEntries(const char *work)
-{
-	char originalList[PATCH_PATH_BYTES], patchedList[PATCH_PATH_BYTES], root[PATCH_PATH_BYTES];
-	if (!ContentImport_Path(originalList, work, "original.txt") || !ContentImport_Path(patchedList, work, "patched.txt") ||
-	    !ContentImport_Path(root, work, "patched")) { return 0; }
-	char *original = SDL_LoadFile(originalList, NULL), *patched = SDL_LoadFile(patchedList, NULL);
-	int ok = original != NULL && patched != NULL;
-	for (char *a = original, *b = patched; ok && a != NULL && b != NULL;)
-	{
-		char *nextA = PatchExtract_ListLine(a), *nextB = PatchExtract_ListLine(b);
-		if (nextA == NULL || nextB == NULL) { break; }
-		if (strcmp(a, b) != 0) { ok = PatchExtract_MoveEntry(root, b, a); }
-		a = nextA;
-		b = nextB;
-	}
-	SDL_free(original);
-	SDL_free(patched);
-	return ok;
-}
-
-
-/* A tool under assets/tools; error when it is missing. */
-static enum ExpandedLngString PatchExtract_Tool(const char *assets, const char *name, char out[PATCH_PATH_BYTES], enum ExpandedLngString missing)
-{
-	SDL_PathInfo info;
-	if (!ContentImport_Path(out, assets, name)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	return SDL_GetPathInfo(out, &info) && info.type == SDL_PATHTYPE_FILE ? LNG_RESULT_OK : missing;
-}
-
 #if defined(_WIN32)
-static const char s_patchXdelta[] = "tools/xdelta3.exe", s_patchBigtool[] = "tools/bigtool.exe";
+static const char s_patchXdelta[] = "tools/xdelta3.exe";
 #else
-static const char s_patchXdelta[] = "tools/xdelta3", s_patchBigtool[] = "tools/bigtool";
+static const char s_patchXdelta[] = "tools/xdelta3";
 #endif
 
 /* Works only on temporary images: copies the retail ROM, applies the patch and
@@ -222,15 +174,14 @@ static enum ExpandedLngString PatchExtract_Images(const char *assets, const char
 {
 	char base[PATCH_PATH_BYTES], copy[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES];
 	char originalBig[PATCH_PATH_BYTES], patchedBig[PATCH_PATH_BYTES], tool[PATCH_PATH_BYTES];
-	if (!ContentImport_Path(base, assets, "ctr-u.bin") || !ContentImport_Path(copy, work, "source.bin") ||
+	if (!ContentImport_Path(tool, assets, s_patchXdelta) || !ContentImport_Path(base, assets, "ctr-u.bin") || !ContentImport_Path(copy, work, "source.bin") ||
 	    !ContentImport_Path(patched, work, "patched.bin") || !ContentImport_Path(originalBig, work, "original.big") ||
 	    !ContentImport_Path(patchedBig, work, "patched.big"))
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
-	enum ExpandedLngString error = PatchExtract_Tool(assets, s_patchBigtool, tool, LNG_EXPANDED_PATCH_MISSING_BIGTOOL);
-	if (error == LNG_RESULT_OK) { error = PatchExtract_Tool(assets, s_patchXdelta, tool, LNG_EXPANDED_PATCH_MISSING_XDELTA); }
-	if (error != LNG_RESULT_OK) { return error; }
+	SDL_PathInfo info;
+	if (!SDL_GetPathInfo(tool, &info) || info.type != SDL_PATHTYPE_FILE) { return LNG_EXPANDED_PATCH_MISSING_XDELTA; }
 	ContentImportProgress_Stage(progress, NATIVE_CONTENT_IMPORT_COPY);
 	if (!PatchExtract_Copy(cancel, base, copy)) { return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_COPY_ROM_FAILED); }
 	ContentImportProgress_Stage(progress, NATIVE_CONTENT_IMPORT_APPLY);
@@ -242,21 +193,6 @@ static enum ExpandedLngString PatchExtract_Images(const char *assets, const char
 		return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_EXTRACT_BIGFILE_FAILED);
 	}
 	return LNG_RESULT_OK;
-}
-
-/* Runs bigtool on both BIGFILEs; false when either has no named tree. */
-static int PatchExtract_Named(const char *assets, const char *work, SDL_AtomicInt *cancel)
-{
-	char tool[PATCH_PATH_BYTES], originalBig[PATCH_PATH_BYTES], patchedBig[PATCH_PATH_BYTES];
-	if (PatchExtract_Tool(assets, s_patchBigtool, tool, LNG_EXPANDED_PATCH_MISSING_BIGTOOL) != LNG_RESULT_OK ||
-	    !ContentImport_Path(originalBig, work, "original.big") || !ContentImport_Path(patchedBig, work, "patched.big"))
-	{
-		return 0;
-	}
-	const char *extractOriginal[] = {tool, originalBig, NULL};
-	const char *extractPatched[] = {tool, patchedBig, NULL};
-	return PatchExtract_Process(cancel, extractOriginal) && PatchExtract_Process(cancel, extractPatched) &&
-	       PatchExtract_NameRetailEntries(work);
 }
 
 #endif

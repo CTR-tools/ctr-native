@@ -35,9 +35,9 @@ worker, the review state and the shared transaction. It includes its modules,
 which take explicit inputs and never see the job:
 
 - `platform/custom-content/xdelta/patch_extract.c` copies the retail image, applies
-  the patch and extracts both BIGFILEs with CTR-tools. bigtool names entries only
-  for the retail entry count; the game reads the BIGFILE by index, so entries of a
-  patch that appends some are renamed after the retail entry at the same index.
+  the patch and extracts both BIGFILE archives. `patch_retail_files.c` reads the
+  NTSC-U slots for circuits, arenas, racer and podium models, shared packs and
+  English text by index. Appended entries stay available for separate discovery.
 - `platform/custom-tracks/import/xdelta/track_attempt_*.c` detects tracks in the extraction,
   owns the review's track choices (`struct TrackReviewSelection`) and publishes them.
 - `platform/custom-characters/import/xdelta/character_collect_short_voices.c` collects the short
@@ -127,11 +127,10 @@ commit; activation is left to each library's normal preparation.
 
 ## Tools and diagnostics
 
-Windows builds set up verified xdelta3 and CTR-tools under `assets/tools/`; release
-archives include them. See `packaging/TRACK_TOOLS.txt` and
-`scripts/setup-track-tools.ps1` for versions, licenses and manual setup. Other
-hosts must provide compatible executables at the paths expected by
-`platform/custom-content/xdelta/patch_extract.c`.
+Windows and x86-64 Linux builds install the standalone xdelta3 decoder in
+`assets/tools/`. `cmake/Xdelta.cmake` checks the binary and license hashes
+before packaging. The first build needs network access unless both files are
+already present. Import works offline with a local NTSC-U disc image.
 
 The automated suites use synthetic fixtures. Optional integration diagnostics in
 `tests/custom-tracks/test_track_patch.c` work on a supplied retail image or patch

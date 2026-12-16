@@ -29,7 +29,7 @@ trap 'rm -rf -- "$STAGING"' EXIT
 PACKAGE_DIR="${STAGING}/${PACKAGE_NAME}"
 mkdir -p "${DIST_DIR}"
 
-cmake "-DDESTINATION=$PACKAGE_DIR" -P cmake/PackageResources.cmake
+cmake -DPLATFORM=linux "-DDESTINATION=$PACKAGE_DIR" -P cmake/PackageResources.cmake
 cp "${BINARY_PATH}" "${PACKAGE_DIR}/"
 
 cat >"${PACKAGE_DIR}/README.txt" <<EOF
@@ -69,6 +69,9 @@ assets/
 
 XA files must preserve CD-XA sector data. Use 2336-byte Mode2/Form2 sector data
 or 2352-byte raw sectors. 2048-byte cooked XA extractions are not suitable.
+
+Local Xdelta patch import works offline with the included x86-64 xdelta3.
+See assets/tools/README.txt for details.
 
 Linux requirements:
 - x86_64 Linux capable of running 32-bit/i386 binaries
