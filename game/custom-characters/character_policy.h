@@ -299,6 +299,15 @@ struct CustomCharacterVoiceOwner
 	int slot;
 };
 
+static inline bool CustomCharacter_DriverVoiceOwner(int driver, struct CustomCharacterVoiceOwner *owner)
+{
+	const char *directory = CustomCharacter_GetAudioDirectory(driver);
+	if (directory == NULL) { return false; }
+	const struct CustomCharacterSelection *selection = &sdata->customCharacters[driver];
+	*owner = (struct CustomCharacterVoiceOwner){NULL, directory, selection->voices, selection->muteMissingVoices, driver};
+	return true;
+}
+
 static inline bool CustomCharacter_VoiceOwner(int baseID, struct CustomCharacterVoiceOwner *owner)
 {
 	const struct NativeCharacterMetadata *preview = sdata->customCharacterVoicePreview;
@@ -308,12 +317,7 @@ static inline bool CustomCharacter_VoiceOwner(int baseID, struct CustomCharacter
 		                                            CUSTOM_CHARACTER_VOICE_PREVIEW_SLOT};
 		return true;
 	}
-	int driver = CustomCharacter_GetAudioDriver(baseID);
-	const char *directory = CustomCharacter_GetAudioDirectory(driver);
-	if (directory == NULL) { return false; }
-	const struct CustomCharacterSelection *selection = &sdata->customCharacters[driver];
-	*owner = (struct CustomCharacterVoiceOwner){NULL, directory, selection->voices, selection->muteMissingVoices, driver};
-	return true;
+	return CustomCharacter_DriverVoiceOwner(CustomCharacter_GetAudioDriver(baseID), owner);
 }
 
 // The owner's voice for a character-local index; *path is its file when custom.

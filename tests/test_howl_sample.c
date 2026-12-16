@@ -63,10 +63,20 @@ const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadat
 	return NULL;
 }
 
-// Each fixture directory has only its first short voice; its path is the directory.
+static int s_xaPreloads;
+void NativeAudio_LoadCharacterVoices(const char *const *paths, size_t count)
+{
+	s_xaPreloads = 0;
+	for (size_t i = 0; i < count; i++)
+	{
+		if (strcmp(paths[i], "fixture-voices") == 0) { s_xaPreloads++; }
+	}
+}
+
+// Each fixture directory has one short voice and one XA clip.
 const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa)
 {
-	return !xa && index == 0 ? directory : NULL;
+	return index == (xa ? 1 : 0) ? directory : NULL;
 }
 
 const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa)
@@ -451,6 +461,10 @@ int main(void)
 	const struct NativeCharacterMetadata custom = {.identity = "fixture", .base = "crash", .directory = "fixture-voices"};
 	CustomCharacter_Select(0, &custom);
 	s_tracker.numPlyrCurrGame = 1;
+	Bank_StartDriverVoices(1);
+	CTR_TEST_CHECK(s_customReads == 0 && s_xaPreloads == 1, "XA loading starts before SPU space is available");
+	Bank_UploadDriverVoices();
+	CTR_TEST_CHECK(s_customReads == 1 && s_xaPreloads == 1, "both custom voice formats load before the first sound");
 	sdata->customCharacterAudioDriver = 1;
 	CTR_TEST_CHECK(OtherFX_Play(28, 1) != 0 && s_customReads == 1 && s_localizedReads == 0,
 	               "custom playback takes precedence over the selected voice language");

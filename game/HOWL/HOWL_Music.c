@@ -50,6 +50,11 @@ void Music_LoadBanks(void)
 	}
 	u8 *arr = (u8 *)&sdata->audioDefaults[7];
 
+	if (!s_musicPreviewActive)
+	{
+		Bank_StartDriverVoices(level < GEM_STONE_VALLEY ? MainInit_ConfiguredDriverCount(gGT) : 0);
+	}
+
 	Audio_SetReverbMode(
 	    // Level ID
 	    level);
@@ -458,6 +463,7 @@ u32 Music_AsyncParseBanks(void)
 		{
 			goto PARSE_FINISH;
 		}
+		Bank_UploadDriverVoices();
 		if (sdata->chaosSettings.armed && (gGT->gameMode1 & TIME_TRIAL) == 0 &&
 		    level < GEM_STONE_VALLEY)
 		{
