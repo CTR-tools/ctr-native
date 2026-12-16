@@ -428,66 +428,56 @@ static u32 DrawLevelOvr1P_GetClipRecordJumpAddress(int count, u32 nearMask)
 	return *CTR_SCRATCHPAD_PTR(u32, tableOffset + (int)nearMask);
 }
 
+static int DrawLevelOvr1P_EmitClipRecordTableTri(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *work,
+                                                 const struct DrawLevelOvr1PClipRecord *record, int a, int b, int c)
+{
+	int indices[3] = {a, b, c};
+
+	return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+}
+
+static int DrawLevelOvr1P_EmitClipRecordTableQuad(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *work,
+                                                  const struct DrawLevelOvr1PClipRecord *record, int a, int b, int c, int d)
+{
+	int indices[4] = {a, b, c, d};
+
+	return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+}
+
 static int DrawLevelOvr1P_DispatchGT3ClipRecordLabel(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, struct DrawLevelOvr1PScratchVertex *work,
                                                      const struct DrawLevelOvr1PClipRecord *record, u32 handlerAddress)
 {
-	int indices[4];
-
 	// NOTE(aalhendi): Retail 0x800aa96c..0x800aaad0 jump labels branch back to
 	// 0x800aa848 after advancing the clipped-record cursor by 0x30.
-	//  Work records live at retail scratch 0x1b4/0x1c8/0x1dc/0x204/0x218.
+	// Work records live at retail scratch 0x1b4/0x1c8/0x1dc/0x204/0x218.
 	switch (handlerAddress)
 	{
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_NONE:
-	{
-		int tri[3] = {0, 1, 2};
-		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, tri, record);
-	}
+		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 0, 1, 2);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V0:
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
-		indices[0] = 1;
-		indices[1] = 2;
-		indices[2] = 4;
-		indices[3] = 5;
-		return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 1, 2, 4, 5);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V1:
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[2], &work[1]);
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
-		indices[0] = 2;
-		indices[1] = 0;
-		indices[2] = 4;
-		indices[3] = 5;
-		return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 2, 0, 4, 5);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V0_V1:
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[2], &work[1]);
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[2], &work[0]);
-		indices[0] = 2;
-		indices[1] = 5;
-		indices[2] = 4;
-		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 2, 5, 4);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V2:
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
-		indices[0] = 0;
-		indices[1] = 1;
-		indices[2] = 4;
-		indices[3] = 5;
-		return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordTableQuad(pb, primMem, otEntry, work, record, 0, 1, 4, 5);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V0_V2:
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[1], &work[0]);
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[1], &work[2]);
-		indices[0] = 1;
-		indices[1] = 5;
-		indices[2] = 4;
-		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 1, 5, 4);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_V1_V2:
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[4], &work[0], &work[2]);
 		DrawLevelOvr1P_InterpolateClipRecordVertex(&work[5], &work[0], &work[1]);
-		indices[0] = 0;
-		indices[1] = 5;
-		indices[2] = 4;
-		return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
+		return DrawLevelOvr1P_EmitClipRecordTableTri(pb, primMem, otEntry, work, record, 0, 5, 4);
 	case OVR226_RETAIL_LABEL_GT3_CLIP_NEAR_ALL:
 		return 1;
 	default:
@@ -514,22 +504,6 @@ static int DrawLevelOvr1P_EmitClipRecordGT3Table(struct PushBuffer *pb, struct P
 	u32 handlerAddress = DrawLevelOvr1P_GetClipRecordJumpAddress(3, nearMask);
 
 	return DrawLevelOvr1P_DispatchGT3ClipRecordLabel(pb, primMem, otEntry, work, record, handlerAddress);
-}
-
-static int DrawLevelOvr1P_EmitClipRecordTableTri(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *work,
-                                                 const struct DrawLevelOvr1PClipRecord *record, int a, int b, int c)
-{
-	int indices[3] = {a, b, c};
-
-	return DrawLevelOvr1P_EmitClipRecordGT3(pb, primMem, otEntry, work, indices, record);
-}
-
-static int DrawLevelOvr1P_EmitClipRecordTableQuad(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *work,
-                                                  const struct DrawLevelOvr1PClipRecord *record, int a, int b, int c, int d)
-{
-	int indices[4] = {a, b, c, d};
-
-	return DrawLevelOvr1P_EmitClipRecordGT4(pb, primMem, otEntry, work, indices, record);
 }
 
 static int DrawLevelOvr1P_DispatchGT4ClipRecordLabel(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, struct DrawLevelOvr1PScratchVertex *work,
