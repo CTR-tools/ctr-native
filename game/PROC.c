@@ -557,13 +557,13 @@ void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadSt
 #include "PROC_Native.c"
 #else
 // NOTE(aalhendi): Retail's bucket walker uses scratchpad 0x1f8000b0..0xe8
-// for saved registers and its pending-thread stack. The assembler inserts
-// nops after symbolic branches here, so branch words retain retail's slots.
-// The final EXE link must keep FastRET adjacent at its retail address.
+// for saved registers and its pending-thread stack. Cross-section branches to
+// ThTick_FastRET stay encoded as PC-relative words; the final EXE link keeps
+// FastRET adjacent at its retail address.
 __asm__(".section .ThTick_RunBucket,\"ax\",@progbits\n"
         ".align 2\n"
         ".ent ThTick_RunBucket\n"
-        ".set noreorder\n"
+        ".set\tnoreorder\n"
         ".set noat\n"
         ".globl ThTick_RunBucket\n"
         "ThTick_RunBucket:\n"
@@ -591,13 +591,13 @@ __asm__(".section .ThTick_RunBucket,\"ax\",@progbits\n"
         "sw $2, 0xe4($1)\n"
         "lw $3, 0x10($4)\n"
         "lw $8, 0x18($4)\n"
-        ".word 0x10600002 # beqz v1, no_sibling\n"
+        "beqz $3, .LThTick_RunBucket_no_sibling\n"
         "sw $3, 0xe8($2)\n"
         "addiu $2, $2, 4\n"
         ".LThTick_RunBucket_no_sibling:\n"
-        ".word 0x0500fff5 # bltz t0, bucket_loop\n"
+        "bltz $8, .LThTick_RunBucket_loop\n"
         "sw $2, 0xe4($1)\n"
-        ".word 0x1500000b # bnez t0, decrement\n"
+        "bnez $8, .LThTick_RunBucket_decrement\n"
         "addiu $8, $8, -1\n"
         "lw $3, 0x2c($4)\n"
         "nop\n"
@@ -610,12 +610,12 @@ __asm__(".section .ThTick_RunBucket,\"ax\",@progbits\n"
         ".word 0x04010004 # bgez zero, FastRET\n"
         "nop\n"
         ".LThTick_RunBucket_decrement:\n"
-        ".word 0x0401ffe7 # bgez zero, bucket_loop\n"
+        "bgez $0, .LThTick_RunBucket_loop\n"
         "sw $8, 0x18($4)\n"
         "sw $5, 0x2c($4)\n"
         ".end ThTick_RunBucket\n"
         ".set at\n"
-        ".set reorder\n"
+        ".set\treorder\n"
         ".text\n");
 
 // NOTE(aalhendi): The first eight instructions resume RunBucket's scratchpad

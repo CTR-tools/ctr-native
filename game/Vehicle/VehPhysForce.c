@@ -2982,25 +2982,27 @@ TrigReady:
 
 		outY = VEH_ROT_SRA(VEH_ROT_NEG_LO(dot), 12);
 #else
-		// NOTE(aalhendi): The encoded local branch lets the shift occupy its delay
-		// slot; GNU assembler reorder mode would insert a nop for the mnemonic.
+		// NOTE(aalhendi): Explicit noreorder lets the shift occupy the branch
+		// delay slot instead of emitting a nop under reorder mode.
 		__asm__ volatile("mult %1,%2\n\t"
-		                 "mflo $2\n\t"
-		                 "nop\n\t"
-		                 "nop\n\t"
-		                 "mult %3,%4\n\t"
-		                 "mflo $3\n\t"
-		                 "addu $2,$2,$3\n\t"
-		                 "subu $2,$0,$2\n\t"
-		                 "lh $3,2(%5)\n\t"
-		                 "nop\n\t"
-		                 ".word 0x04610002\n\t"
-		                 "sra $5,$2,12\n\t"
-		                 "subu %0,$0,%0\n"
-		                 "1:"
-		                 : "+r"(scaledSinY)
-		                 : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(normalVector), "m"(normalVector[1])
-		                 : "$2", "$3");
+			             "mflo $2\n\t"
+			             "nop\n\t"
+			             "nop\n\t"
+			             "mult %3,%4\n\t"
+			             "mflo $3\n\t"
+			             "addu $2,$2,$3\n\t"
+			             "subu $2,$0,$2\n\t"
+			             "lh $3,2(%5)\n\t"
+			             "nop\n\t"
+			             ".set\tnoreorder\n\t"
+			             "bgez $3,1f\n\t"
+			             "sra $5,$2,12\n\t"
+			             "subu %0,$0,%0\n"
+			             "1:\n\t"
+			             ".set\treorder"
+			             : "+r"(scaledSinY)
+			             : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(normalVector), "m"(normalVector[1])
+			             : "$2", "$3");
 #endif
 		outX = scaledSinY;
 		outZ = scaledCosY;

@@ -2318,9 +2318,12 @@ driftFrameDone:
 		turnAngleForKick = driver->turnAngleCurr;
 #if !defined(CTR_NATIVE)
 		__asm__ volatile("mflo $9");
-		__asm__(".word 0x04410002\n\t"
+		__asm__(".set\tnoreorder\n\t"
+		        "bgez %1,1f\n\t"
 		        "sra %0,$9,5\n\t"
-		        "negu %0,%0"
+		        "negu %0,%0\n"
+		        "1:\n\t"
+		        ".set\treorder"
 		        : "=r"(axisKick)
 		        : "r"(turnAngleForKick));
 #else

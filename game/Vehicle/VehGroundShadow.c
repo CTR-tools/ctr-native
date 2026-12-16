@@ -28,11 +28,6 @@ typedef s16 VehGroundShadowSignedHalfword CTR_MAY_ALIAS;
 #define VEH_GROUND_SHADOW_BYTE(base, offset)        (*(u8 *)((u8 *)(base) + (offset)))
 #define VEH_GROUND_SHADOW_SIGNED_BYTE(base, offset) (*(s8 *)((u8 *)(base) + (offset)))
 
-#define VehGroundShadow_SetLocalVector(vector, scratch)  CTR_PSX_ADD_POINTER_IMMEDIATE(vector, scratch, 0x48, (scratch) + 0x48)
-#define VehGroundShadow_AddPointer(result, base, offset) CTR_PSX_ADD_POINTER_IMMEDIATE(result, base, offset, (base) + (offset))
-#define VehGroundShadow_SetCounterZero(counter)          CTR_PSX_ZERO_VALUE(counter)
-#define VehGroundShadow_SetIconIndex(index)              CTR_PSX_ZERO_VALUE(index)
-
 #ifdef CTR_NATIVE
 #define VehGroundShadow_LoadTransMatrix(vector)          gte_SetTransVector(vector)
 #define VehGroundShadow_LoadRotMatrix(matrix)            VehGroundShadow_LoadGteRotMatrix(matrix)
@@ -128,7 +123,7 @@ void VehGroundShadow_Main(void)
 	u32 retailCallState[3];
 
 	VehGroundShadow_SetFirstTexture(z);
-	VehGroundShadow_SetIconIndex(localOutput);
+	CTR_PSX_ZERO_VALUE(localOutput);
 	scratch = CTR_SCRATCHPAD_PTR(u8, 0);
 	if (!VehGroundShadow_Subset1((struct TextureLayout *)z, (int)(size_t)localOutput))
 		return;
@@ -213,7 +208,7 @@ void VehGroundShadow_Main(void)
 	if (playerIndex < 0)
 		goto write_cursor;
 	culledState = VEH_GROUND_SHADOW_STATE_CULLED;
-	VehGroundShadow_SetLocalVector(localVector, scratch);
+	CTR_PSX_ADD_POINTER_IMMEDIATE(localVector, scratch, 0x48, scratch + 0x48);
 	readyState = VEH_GROUND_SHADOW_STATE_READY;
 	pushBufferCursor = (u8 *)v0Value + 0x38;
 
@@ -237,11 +232,11 @@ void VehGroundShadow_Main(void)
 		VEH_GROUND_SHADOW_WORD(scratch, 0x5c) = (u32)v1Value;
 		VehGroundShadow_LoadRotMatrix((MATRIX *)(scratch + 0x50));
 
-		VehGroundShadow_AddPointer(entryBase, scratch, 0xa4);
+		CTR_PSX_ADD_POINTER_IMMEDIATE(entryBase, scratch, 0xa4, scratch + 0xa4);
 		driver = *(struct Driver **)(entryBase + 0x14);
 		if (driver == NULL)
 			goto drivers_done;
-		VehGroundShadow_AddPointer(entryCursor, scratch, 0xb8);
+		CTR_PSX_ADD_POINTER_IMMEDIATE(entryCursor, scratch, 0xb8, scratch + 0xb8);
 		do
 		{
 			if (VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -2) == culledState)
@@ -350,7 +345,7 @@ void VehGroundShadow_Main(void)
 				CTC2(gteWord0, 10);
 				CTC2(gteWord1, 11);
 				CTC2(gteWord2, 12);
-				VehGroundShadow_SetCounterZero(entryPlayerIndex);
+				CTR_PSX_ZERO_VALUE(entryPlayerIndex);
 				v1Value = height << 2;
 				v1Value += height;
 				v1Value <<= 3;
@@ -420,7 +415,7 @@ void VehGroundShadow_Main(void)
 			VEH_GROUND_SHADOW_HALF(scratch, 0x216) = (u16)(y - VEH_GROUND_SHADOW_HALF(entryCursor, -0x12) - VEH_GROUND_SHADOW_HALF(entryCursor, -0x0c));
 			VEH_GROUND_SHADOW_HALF(scratch, 0x218) = (u16)(z - VEH_GROUND_SHADOW_HALF(entryCursor, -0x10) - VEH_GROUND_SHADOW_HALF(entryCursor, -0x0a));
 			v0Value = VEH_GROUND_SHADOW_HALF(entryCursor, -0x0e);
-			VehGroundShadow_SetCounterZero(entryPlayerIndex);
+			CTR_PSX_ZERO_VALUE(entryPlayerIndex);
 			VEH_GROUND_SHADOW_HALF(scratch, 0x21c) = (u16)(x - v0Value);
 			v0Value = VEH_GROUND_SHADOW_HALF(entryCursor, -0x0c);
 			localZ1 = 0x24;

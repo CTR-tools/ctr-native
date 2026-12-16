@@ -1792,10 +1792,11 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 	                 "lw $2,732($10)\n\t"                                       \
 	                 "ori $4,$4,0x188\n\t"                                      \
 	                 "sra $2,$2,8\n\t"                                          \
-	                 ".word 0x0c01a16c\n\t"                                     \
+	                 ".set\tnoreorder\n\t"                                      \
+	                 "jal VehStuckProc_Warp_AddDustPuff1\n\t"                   \
 	                 "sh $2,132(%4)\n\t"                                        \
 	                 "1:\n\t"                                                   \
-	                 ".set noreorder"                                           \
+	                 ".set\tnoreorder"                                          \
 	                 : "=r"(prim), "=r"(offsetZ)                                \
 	                 : "r"(gGT), "r"(cameraZ), "r"(scratch)                     \
 	                 : "$2", "$4", "$31", "memory")
@@ -1817,8 +1818,10 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 	                 "lw $4,12($10)\n\t"                   \
 	                 "mfhi $10\n\t"                        \
 	                 "subu %0,$10,$2\n\t"                  \
-	                 ".word 0x0c00f461\n\t"                \
-	                 "addu $4,%0,$4"                       \
+	                 ".set\tnoreorder\n\t"                 \
+	                 "jal MATH_Sin\n\t"                    \
+	                 "addu $4,%0,$4\n\t"                   \
+	                 ".set\treorder"                       \
 	                 : "=r"(baseAngle), "=r"(sine)         \
 	                 :                                     \
 	                 : "memory")

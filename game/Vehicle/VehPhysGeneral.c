@@ -207,15 +207,17 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			// NOTE(aalhendi): Retail keeps the frame-time load, multiply result,
 			// store, and interpolation call in one fixed scheduling window. The
 			// operands and clobbers expose the embedded call's complete O32 boundary.
-			__asm__ volatile(".word 0x8fa8001c\n\t"
-			                 ".word 0x00000000\n\t"
-			                 ".word 0x00480018\n\t"
-			                 ".word 0x02002021\n\t"
-			                 ".word 0x00003021\n\t"
-			                 ".word 0xa64202fa\n\t"
-			                 ".word 0x00004012\n\t"
-			                 ".word 0x0c0163d5\n\t"
-			                 ".word 0x00082943\n\t"
+			__asm__ volatile(".set\tnoreorder\n\t"
+			                 "lw $8,28($sp)\n\t"
+			                 "nop\n\t"
+			                 "mult $2,$8\n\t"
+			                 "move $4,$16\n\t"
+			                 "move $6,$0\n\t"
+			                 "sh $2,762($18)\n\t"
+			                 "mflo $8\n\t"
+			                 "jal VehCalc_InterpBySpeed\n\t"
+			                 "sra $5,$8,5\n\t"
+			                 ".set\treorder\n\t"
 			                 "# %0 %3 %4 %5"
 			                 : "+r"(interpolationResult), "=h"(hiState), "=l"(loState)
 			                 : "r"(remainingRot), "r"(driver), "m"(elapsedTimeMS)
@@ -345,11 +347,13 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 				// NOTE(aalhendi): Retail consumes LO between its call setup and delay
 				// slot. Exposing both multiply results also models the embedded call's
 				// complete O32 boundary without changing that schedule.
-				__asm__ volatile(".word 0x00003021\n\t"
-				                 ".word 0x00a02021\n\t"
-				                 ".word 0x00004012\n\t"
-				                 ".word 0x0c0163d5\n\t"
-				                 ".word 0x00082a03\n\t"
+				__asm__ volatile(".set\tnoreorder\n\t"
+				                 "move $6,$0\n\t"
+				                 "move $4,$5\n\t"
+				                 "mflo $8\n\t"
+				                 "jal VehCalc_InterpBySpeed\n\t"
+				                 "sra $5,$8,8\n\t"
+				                 ".set\treorder\n\t"
 				                 "# %0 %1 %2 %3"
 				                 : "=r"(interpolationResult), "+r"(currentRate), "+l"(rateProduct), "+h"(hiState)
 				                 :
@@ -570,25 +574,28 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		// NOTE(aalhendi): Retail interleaves the signed division by five with
 		// the MapToRange argument setup. This bounded window preserves its HI
 		// latency, stack argument, call delay slot, and following speed reload.
-		__asm__ volatile(".word 0x00620018\n\t"
-		                 ".word 0x02602821\n\t"
-		                 ".word 0x9247043a\n\t"
-		                 ".word 0x8644038c\n\t"
-		                 ".word 0x02a03021\n\t"
-		                 ".word 0xafa00010\n\t"
-		                 ".word 0x04810002\n\t"
-		                 ".word 0x00000000\n\t"
-		                 ".word 0x00042023\n\t"
-		                 ".word 0x00031fc3\n\t"
-		                 ".word 0x00004010\n\t"
-		                 ".word 0x00081043\n\t"
-		                 ".word 0x00431023\n\t"
-		                 ".word 0x00e23821\n\t"
-		                 ".word 0x0007b200\n\t"
-		                 ".word 0x0c0163e7\n\t"
-		                 ".word 0x02c03821\n\t"
-		                 ".word 0x8fa80024\n\t"
-		                 ".word 0x0040a021\n\t"
+		__asm__ volatile(".set\tnoreorder\n\t"
+		                 "mult $3,$2\n\t"
+		                 "move $5,$19\n\t"
+		                 "lbu $7,1082($18)\n\t"
+		                 "lh $4,908($18)\n\t"
+		                 "move $6,$21\n\t"
+		                 "sw $0,16($sp)\n\t"
+		                 "bgez $4,1f\n\t"
+		                 "nop\n\t"
+		                 "subu $4,$0,$4\n"
+		                 "1:\n\t"
+		                 "sra $3,$3,31\n\t"
+		                 "mfhi $8\n\t"
+		                 "sra $2,$8,1\n\t"
+		                 "subu $2,$2,$3\n\t"
+		                 "addu $7,$7,$2\n\t"
+		                 "sll $22,$7,8\n\t"
+		                 "jal VehCalc_MapToRange\n\t"
+		                 "move $7,$22\n\t"
+		                 "lw $8,36($sp)\n\t"
+		                 "move $20,$2\n\t"
+		                 ".set\treorder\n\t"
 		                 "# %0 %1 %2 %3 %4 %5 %6 %7"
 		                 : "=r"(turnResistance), "=r"(driftAngleValue), "=r"(compareSpeed), "+r"(divideMagic), "+r"(doubledTurn)
 		                 : "r"(driver), "r"(turnResistMinBitshift), "r"(turnResistMaxBitshift)
