@@ -125,7 +125,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	}
 
 	dotSegment = MFC2_S(25);
-	CTR_PSX_KEEP_VALUE(dotSegment);
 	dotCenter = MFC2_S(26);
 	sps->collision.instanceHitbox.segmentDot = dotSegment;
 	sps->collision.instanceHitbox.centerDot = dotCenter;

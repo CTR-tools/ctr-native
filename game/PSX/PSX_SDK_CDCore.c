@@ -1,4 +1,3 @@
-#if !defined(CTR_NATIVE)
 #include <psx/libcd.h>
 #include <psx/hwregs.h>
 
@@ -191,5 +190,3 @@ __asm__(".section .CD_ResetController,\"ax\",@progbits\n"
         ".set\treorder\n"
         ".set reorder\n"
         ".text\n");
-
-#endif

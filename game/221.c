@@ -166,7 +166,7 @@ void CC_EndEvent_DrawMenu(void)
 #if !defined(CTR_NATIVE)
 	u32 *rewardWords;
 #endif
-	register s32 currentFrames CTR_PSX_REGISTER("$3");
+	register s32 currentFrames;
 	s32 tokenRewardBit;
 
 	driver = GAME_TRACKER_RELOAD()->drivers[0];

@@ -56,7 +56,7 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 	register u32 bottomV CTR_PSX_REGISTER("$9");
 	u16 clut;
 	u16 tpage;
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$2");
+	register struct GameTracker *gGT;
 
 	bottomX = (u32)(screenPosX + DEBUG_FONT_DIGIT_TILE_SIZE);
 	screenPosX = (u16)screenPosX;

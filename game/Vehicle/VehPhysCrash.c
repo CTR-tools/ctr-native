@@ -1,5 +1,5 @@
 #include "VehCommon.h"
-extern s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".bss");
+extern s32 lastFeedbackFrame;
 
 SVec3 botCrashNavRot;
 s32 vehicleCollisionImpactStrength;

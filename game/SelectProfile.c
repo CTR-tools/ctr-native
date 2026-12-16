@@ -547,7 +547,7 @@ void SelectProfile_UnMuteCursors(void)
 void SelectProfile_ToggleMode(u32 mode)
 {
 	struct RectMenu *advMenu;
-	register s32 styleMask CTR_PSX_REGISTER("$4");
+	register s32 styleMask;
 
 	memcardAction = mode & SELECT_PROFILE_ACTION_MASK;
 
@@ -905,7 +905,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 			int x;
 			register int xResult CTR_PSX_REGISTER("$2");
 			int y;
-			register u32 shiftedIndex CTR_PSX_REGISTER("$3") = index << 16;
+			register u32 shiftedIndex = index << 16;
 			CTR_PSX_OBSERVE_VALUE(shiftedIndex);
 			{
 				u32 loopCount = (u32)savedCount << 16;

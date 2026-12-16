@@ -29,9 +29,7 @@ union PsxFmtSpecWords
 };
 
 extern const u32 psxFmtDefault[3];
-#if !defined(CTR_NATIVE)
 extern void *memchr(const void *s, int c, size_t n);
-#endif
 
 static inline u32 psxFmtBit(u32 flags, u32 shift)
 {
@@ -68,8 +66,6 @@ int sprintf(char *buf, const char *fmt, ...)
 		s32 chZero = '0';
 
 		CTR_PSX_KEEP_VALUE(chMinus);
-		CTR_PSX_KEEP_VALUE(chPlus);
-		CTR_PSX_KEEP_VALUE(chSpace);
 		do
 		{
 			if (ch != '%')
@@ -81,8 +77,8 @@ int sprintf(char *buf, const char *fmt, ...)
 				// through $a1/$v0/$v1/$a0 instead of GCC 2.8.1's $t0-$t3
 				// block-move temporaries.
 				register const u32 *def CTR_PSX_REGISTER("$5") = psxFmtDefault;
-				register u32 w0 CTR_PSX_REGISTER("$2") = def[0];
-				register u32 w1 CTR_PSX_REGISTER("$3") = def[1];
+				register u32 w0 = def[0];
+				register u32 w1 = def[1];
 				u32 w2 = def[2];
 
 				CTR_PSX_ORDER_VALUES(w0, w1);
@@ -367,12 +363,12 @@ int sprintf(char *buf, const char *fmt, ...)
 					if (psxFmtBit(flags, 3) != 0)
 					{
 						u32 hasAlt = psxFmtBit(flags, 2);
-						register s32 w CTR_PSX_REGISTER("$6") = specU.s.width;
+						register s32 w = specU.s.width;
 
 						specU.s.prec = w;
 						if (hasAlt != 0)
 						{
-							register s32 w2 CTR_PSX_REGISTER("$2") = w - 2;
+							register s32 w2 = w - 2;
 
 							specU.s.prec = w2;
 						}

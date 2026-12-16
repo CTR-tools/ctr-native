@@ -1,15 +1,11 @@
 #include "PSX_SDK_SpuInternal.h"
 
-#ifdef CTR_NATIVE
-#include <stdarg.h>
-#else
 // NOTE(aalhendi): Standalone PSX matching builds do not provide a libc
 // <stdarg.h>; match PsyQ MIPS O32 variadic stack stepping against &op.
 typedef char *va_list;
 #define va_start(ap, last) ((ap) = (char *)&(last) + ((sizeof(last) + 3u) & ~3u))
 #define va_arg(ap, type)   (*(type *)(((ap) += ((sizeof(type) + 3u) & ~3u)) - ((sizeof(type) + 3u) & ~3u)))
 #define va_end(ap)         ((void)0)
-#endif
 
 void _spu_Fr_(void *addr, u16 offset, u16 size)
 {

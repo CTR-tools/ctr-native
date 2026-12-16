@@ -302,7 +302,7 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 	{
 		// NOTE(aalhendi): Pin irq ($v1) and sio ($a0) matching retail's ACK
 		// clear sequence.
-		register volatile u32 *irq CTR_PSX_REGISTER("$3") = psxPadIrqRegs;
+		register volatile u32 *irq = psxPadIrqRegs;
 		struct PsxPadSioHw *sio = psxPadSioBase;
 
 		*irq = ~0x80u;
@@ -385,7 +385,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 			limit = psxPadWaitLimit;
 			do
 			{
-				register u32 rawCur CTR_PSX_REGISTER("$2");
+				register u32 rawCur;
 				s32 cur;
 
 				(void)*rcntMode;
@@ -409,7 +409,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 					modeVal &= 0x200u;
 					if (modeVal != 0)
 					{
-						register s32 diff CTR_PSX_REGISTER("$2") = cur - start;
+						register s32 diff = cur - start;
 
 						if (diff >= limit)
 						{
@@ -418,7 +418,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 					}
 					else
 					{
-						register s32 diff CTR_PSX_REGISTER("$2") = cur - start;
+						register s32 diff = cur - start;
 
 						if ((diff >> 3) >= limit)
 						{
@@ -441,7 +441,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 	{
 		// NOTE(aalhendi): Pin irq ($v1) and sio ($a0) matching retail's ACK
 		// clear sequence.
-		register volatile u32 *irq CTR_PSX_REGISTER("$3") = psxPadIrqRegs;
+		register volatile u32 *irq = psxPadIrqRegs;
 		struct PsxPadSioHw *sio = psxPadSioBase;
 
 		*irq = ~0x80u;

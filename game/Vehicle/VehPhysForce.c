@@ -1295,7 +1295,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	int localZ;
 	register int speedLimit CTR_PSX_REGISTER("$9");
 	TerrainFlags terrainFlags;
-	register int kartState CTR_PSX_REGISTER("$5");
+	register int kartState;
 #if !defined(CTR_NATIVE)
 	register int lowGravityMagicAndQuotient CTR_PSX_REGISTER("$3");
 	register int lowGravityProductHigh CTR_PSX_REGISTER("$10");
@@ -1904,7 +1904,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	}
 
 	{
-		register u32 packedLocalXY CTR_PSX_REGISTER("$2");
+		register u32 packedLocalXY;
 
 		packedLocalXY = (u16)localX;
 		packedLocalXY |= (u32)(u16)localY << 16;
@@ -2183,7 +2183,7 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		int normalZ;
 #endif
 		int posZ;
-		register int velocityX CTR_PSX_REGISTER("$2");
+		register int velocityX;
 
 		// NOTE(aalhendi): GCC 2.8.1 otherwise shortens and reorders these
 		// multiply pipelines. The PSX path retains their retail HI/LO schedule.
@@ -2879,7 +2879,7 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	register s16 *normalVector CTR_PSX_REGISTER("$24");
 	MATRIX *matrix;
 	register u32 normalXBits CTR_PSX_REGISTER("$2");
-	register u32 normalYBits CTR_PSX_REGISTER("$3");
+	register u32 normalYBits;
 	u32 normalZBits;
 	register s32 normalX CTR_PSX_REGISTER("$11");
 	s32 normalY;

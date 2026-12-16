@@ -1,6 +1,5 @@
 #include <common.h>
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): Renderer entry: at=scratch, sp=Instance, s8=Instance+player*0x88,
 // s3=model, gp=flags, a2=RBI. a0/a1 and the caller's scratch save area survive.
 // Native keeps the existing typed QueueDraw body in QueueExecute.
@@ -851,4 +850,3 @@ __asm__(".section .RenderBucket_QueueDraw,\"ax\",@progbits\n"
 #undef RB_QUEUE_DRAW_STORE_MVP_HEAD_ASM
 #undef RB_QUEUE_DRAW_STORE_M3X3_HEAD_ASM
 // clang-format on
-#endif

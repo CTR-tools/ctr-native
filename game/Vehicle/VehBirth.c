@@ -284,7 +284,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 	{
 		if ((GAME_TRACKER->podiumRewardID == STATIC_KEY) && (GAME_TRACKER->currAdvProfile.numKeys == 1))
 		{
-			register int numInstances CTR_PSX_REGISTER("$3");
+			register int numInstances;
 			int instIndex;
 			int loopLimit;
 			u8 *nameCursor;
@@ -323,7 +323,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 
 			VehBirth_DoorLoopDone:
 			{
-				register int foundDoor CTR_PSX_REGISTER("$2") = instIndex < (int)GAME_TRACKER->level1->numInstances;
+				register int foundDoor = instIndex < (int)GAME_TRACKER->level1->numInstances;
 
 				if (foundDoor)
 				{
@@ -510,8 +510,8 @@ VehBirth_PositionReady:
 	}
 
 	{
-		register u32 normalX CTR_PSX_REGISTER("$2") = (u16)driver->AxisAngle3_normalVec.x;
-		register u32 normalY CTR_PSX_REGISTER("$3") = (u16)driver->AxisAngle3_normalVec.y;
+		register u32 normalX = (u16)driver->AxisAngle3_normalVec.x;
+		register u32 normalY = (u16)driver->AxisAngle3_normalVec.y;
 		u32 normalZ = (u16)driver->AxisAngle3_normalVec.z;
 
 		driver->AxisAngle1_normalVec.x = normalX;
@@ -558,7 +558,7 @@ VehBirth_PositionReady:
 			if (shouldSpawnOutside)
 			{
 				struct GameTracker *bossTracker;
-				register u32 rotY CTR_PSX_REGISTER("$5");
+				register u32 rotY;
 				u32 updatedRotY;
 
 				bossTracker = GAME_TRACKER;

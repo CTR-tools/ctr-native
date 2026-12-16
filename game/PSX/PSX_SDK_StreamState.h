@@ -32,11 +32,7 @@ void init_ring_status(u32 first, u32 count);
 void data_ready_callback(void);
 void St_cdready_callback(u8 status, u8 *result);
 
-#ifdef CTR_NATIVE
-#define ST_STATE_PTR(type, owner, page, offset) (&(owner))
-#else
 #define ST_STATE_PTR(type, owner, page, offset) ((type *)((page) - (offset)))
-#endif
 
 // NOTE(aalhendi): Keep the SDK's distinct signed-low page stores without emitting assembly.
 #define ST_STORE(type, owner, offset, value)                     \

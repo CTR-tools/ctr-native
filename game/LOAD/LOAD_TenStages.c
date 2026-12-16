@@ -74,9 +74,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		struct GameTracker *renderTracker;
 		struct GameTracker *modeTracker;
 		struct GameTracker *visTracker;
-		register struct GameTracker *introTracker CTR_PSX_REGISTER("$3");
+		register struct GameTracker *introTracker;
 		struct GameTracker *introMode2Tracker;
-		register struct GameTracker *lodTracker CTR_PSX_REGISTER("$5");
+		register struct GameTracker *lodTracker;
 		struct GameTracker *primTracker;
 		register u32 lodGameMode1 CTR_PSX_REGISTER("$4");
 		u32 lod;
@@ -271,7 +271,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		int ovrRegion1;
 		struct GameTracker *tracker;
 		u32 mode1;
-		register u32 adventureMode CTR_PSX_REGISTER("$2");
+		register u32 adventureMode;
 
 		// if XA has not paused since CDSYS_XAPauseRequest in stage #0,
 		// then quit the function and try again next frame

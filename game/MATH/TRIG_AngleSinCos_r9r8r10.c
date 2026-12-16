@@ -1,4 +1,3 @@
-#ifndef CTR_NATIVE
 #include <ctr_types.h>
 
 // NOTE(aalhendi): Tires pass t1 and receive signed t0/t2; only v1 also changes.
@@ -12,4 +11,3 @@ void TRIG_AngleSinCos_r9r8r10(void)
 {
 #include "TRIG_AngleSinCos.inc"
 }
-#endif

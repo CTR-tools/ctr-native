@@ -661,7 +661,6 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		s32 trackChangeValue;
 		CTR_PSX_LOAD_SYMBOL_PAGE(trackStatePage, "mm_trackChangeFrames");
 		menuView = menuLocal;
-		CTR_PSX_DEPEND_VALUE(menuView, trackStatePage);
 #ifdef CTR_NATIVE
 		trackChangeValue = mm_trackChangeFrames;
 #else
@@ -689,7 +688,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 				if (transitionState == IN_MENU)
 				{
 					s32 buttonTap;
-					register u32 inputMask CTR_PSX_REGISTER("$3");
+					register u32 inputMask;
 					inputMask = MM_OVERLAY_PAGE_VALUE;
 					inputMask = MM_TRACK_SELECT_INPUT;
 					buttonTap = buttonTapPerPlayer[0];
@@ -767,7 +766,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 								}
 								else
 								{
-									register u32 backPressed CTR_PSX_REGISTER("$2");
+									register u32 backPressed;
 									backPressed = buttonTap & MM_TRACK_SELECT_INPUT_BACK;
 									if (backPressed == 0)
 									{
@@ -922,7 +921,6 @@ trackSelectionMenuDone:
 		trackCount = numTracks;
 		CTR_PSX_DEPEND_VALUE(trackCount, scanTracker);
 		scanMenu = menuLocal;
-		CTR_PSX_DEPEND_VALUE(scanMenu, trackCount);
 #ifndef CTR_NATIVE
 		asm volatile("lw %0,%%lo("
 		             "g_gameTrackerPtr"
@@ -978,7 +976,7 @@ trackSelectionMenuDone:
 			register s32 rowPhaseTemp CTR_PSX_REGISTER("$3");
 			s32 changeFrames;
 			register s32 rowCalc CTR_PSX_REGISTER("$2");
-			register s32 rowBaseX CTR_PSX_REGISTER("$4");
+			register s32 rowBaseX;
 			register struct TransitionMeta *rowTransition CTR_PSX_REGISTER("$13");
 			struct GameTracker *rowTracker;
 			struct GameTracker *rowDrawTracker;
@@ -1043,7 +1041,7 @@ trackSelectionMenuDone:
 			packedTrig = CTR_ReadU32AlignedLE((u32 *)(trigIndex + ((u32)trigTable)));
 			if ((rowAngle & ((0x1000 / 2) / 2)) != 0)
 			{
-				register u32 signTest CTR_PSX_REGISTER("$2");
+				register u32 signTest;
 				rowCos = (s16)packedTrig;
 				rowSin = (s16)(packedTrig >> 16);
 				signTest = rowAngle & (0x1000 / 2);
@@ -1058,7 +1056,7 @@ trackSelectionMenuDone:
 			}
 			else
 			{
-				register u32 signTest CTR_PSX_REGISTER("$2");
+				register u32 signTest;
 				rowCos = (s16)(packedTrig >> 16);
 				rowSin = (s16)packedTrig;
 				signTest = rowAngle & (0x1000 / 2);
@@ -1237,14 +1235,14 @@ trackSelectionMenuDone:
 							register s32 ghostTextX CTR_PSX_REGISTER("$5");
 							s32 ghostTextY;
 							s32 ghostTextFlags;
-							register char **ghostStrings CTR_PSX_REGISTER("$4");
+							register char **ghostStrings;
 							{
 								register s32 ghostTextXCalc CTR_PSX_REGISTER("$2");
 								ghostTextXCalc = (rowX + MM_TRACK_SELECT_ROW_NAME_X_OFFSET) + MM_TRACK_SELECT_GHOST_TEXT_FROM_NAME_X;
 								ghostTextX = (s16)ghostTextXCalc;
 							}
 							{
-								register s32 ghostTextYCalc CTR_PSX_REGISTER("$3");
+								register s32 ghostTextYCalc;
 #ifdef CTR_NATIVE
 								ghostTextYCalc = rowY + MM_TRACK_SELECT_GHOST_TEXT_Y_OFFSET - MM_TRACK_SELECT_ROW_Y_OFFSET;
 #else

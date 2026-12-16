@@ -1,6 +1,5 @@
 #include <common.h>
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): These entries retain the base/paired renderer register ABI.
 // They transform uncached packed coordinates before caching and selecting color;
 // cached coordinates bypass the transform. Native keeps its existing C helper.
@@ -37,4 +36,3 @@ __asm__(".section .RenderBucket_UncompressAnimationFrame_Split,\"ax\",@progbits\
 #undef CTR_RB_DECODER_CACHE_PACKED_VERTEX
 #undef CTR_RB_DECODER_TRANSFORM_PACKED_VERTEX
 #undef CTR_RB_DECODER_RETURN_COMMAND_COLOR
-#endif

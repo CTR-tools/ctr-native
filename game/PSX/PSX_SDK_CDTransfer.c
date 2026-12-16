@@ -4,16 +4,9 @@
 extern int CD_ReadSectorController(void *destination, int wordCount);
 extern int CD_ReadSectorAsyncController(void *destination, int wordCount);
 
-#ifdef CTR_NATIVE
-// NOTE(aalhendi): Standalone CPU controls supply host storage; the native game
-// keeps its own CD backend and does not select these hardware wrappers.
-extern CdlCB CD_cbread;
-#define CD_READ_CALLBACK_PTR(page) (&CD_cbread)
-#else
 CdlCB CD_cbread;
 __asm__(".type CD_cbread,@object\n.size CD_cbread,4\n");
 #define CD_READ_CALLBACK_PTR(page) ((CdlCB *)((page) - 21232u))
-#endif
 
 int CdGetSector(void *destination, int wordCount)
 {

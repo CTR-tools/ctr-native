@@ -1,6 +1,5 @@
 #include <common.h>
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): Renderer register ABI, not an ordinary C call: at points to
 // scratch; t3 carries the command, s7 the vertex stream, s8 the temporal cursor,
 // s1/s3 the MSB-first bit bank, gp the palette, and t4/t5 coordinate masks.
@@ -30,4 +29,3 @@ __asm__(".section .RenderBucket_UncompressAnimationFrame,\"ax\",@progbits\n"
 #undef CTR_RB_DECODER_CACHE_PACKED_VERTEX
 #undef CTR_RB_DECODER_TRANSFORM_PACKED_VERTEX
 #undef CTR_RB_DECODER_RETURN_COMMAND_COLOR
-#endif

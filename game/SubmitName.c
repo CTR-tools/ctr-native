@@ -148,7 +148,7 @@ s16 SubmitName_DrawMenu(u16 string)
 #endif
 	int tap;
 	register s32 rowGuard CTR_PSX_REGISTER("$8");
-	register b32 withinCancel CTR_PSX_REGISTER("$2");
+	register b32 withinCancel;
 
 	selectionResult = 0;
 	nameLength = 0;
@@ -159,7 +159,6 @@ s16 SubmitName_DrawMenu(u16 string)
 		initialNameLength = strlen(initialTracker->currNameEntered);
 		{
 			register struct GameTracker *scanTracker CTR_PSX_REGISTER("$3") = SUBMIT_NAME_FRAME_TRACKER(gGT);
-			CTR_PSX_OBSERVE_VALUE(scanTracker);
 			CTR_PSX_COPY_VALUE(currNameLength, initialNameLength);
 			currNameEntered = scanTracker->currNameEntered;
 		}
@@ -625,10 +624,10 @@ s16 SubmitName_DrawMenu(u16 string)
 			{
 				s32 marker;
 				u32 rawCharacter;
-				register s32 asciiMarker CTR_PSX_REGISTER("$4");
+				register s32 asciiMarker;
 				register s32 unicodeByteOffset CTR_PSX_REGISTER("$2") = SUBMIT_NAME_ACTION_CURSOR(cursorPosition, renderCursor) * (s32)sizeof(unicodeAscii[0]);
 				register u16 *table;
-				register u16 *entry CTR_PSX_REGISTER("$2");
+				register u16 *entry;
 				table = unicodeAscii;
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, table, unicodeByteOffset);
 				CTR_PSX_LOAD_IMMEDIATE(asciiMarker, SUBMIT_NAME_ASCII_BYTE_MARKER);

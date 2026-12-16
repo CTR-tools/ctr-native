@@ -321,7 +321,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							s16 starColorIndex;
 							register s32 starX CTR_PSX_REGISTER("$5");
 							struct GameTracker *gameTracker;
-							register u32 *orderingTable CTR_PSX_REGISTER("$3");
+							register u32 *orderingTable;
 							struct IconGroup *iconGroup;
 							struct DB *backBuffer;
 							register u32 starColorAddr CTR_PSX_REGISTER("$2");
@@ -444,7 +444,6 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 					RECTMENU_DrawInnerRect(&cupBox, 0, backgroundGameTracker->backBuffer->otMem.uiOT);
 				}
-				CTR_PSX_OBSERVE_VALUE(startX);
 				CTR_PSX_OBSERVE_VALUE(startY);
 
 				nextCupIndex = cupIndex + 1;

@@ -169,7 +169,7 @@ struct BattleEndOfRaceState
 
 CTR_STATIC_ASSERT(sizeof(struct BattleEndOfRaceState) == 0xc);
 
-extern s32 boolOpenTokenRelicMenu CTR_PSX_MATCH_SECTION(".data");
+extern s32 boolOpenTokenRelicMenu;
 extern s32 ptrPushBufferUI;
 extern s32 ptrFruitDisp;
 extern s32 menuReadyToPass;
@@ -181,7 +181,7 @@ extern char s_big1[];
 extern char s_hudc[];
 extern char s_hudt[];
 extern char s_hudr[];
-extern s32 unknownWhatThisIs CTR_PSX_MATCH_SECTION(".data");
+extern s32 unknownWhatThisIs;
 extern char raceClockStr[];
 extern char s_Ln[];
 extern char s_int[];

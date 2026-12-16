@@ -152,7 +152,7 @@ Blast:
 	}
 
 	{
-		register u32 tumblePage CTR_PSX_REGISTER("$2");
+		register u32 tumblePage;
 		DriverFunc currentInit;
 		DriverFunc tumbleInit;
 

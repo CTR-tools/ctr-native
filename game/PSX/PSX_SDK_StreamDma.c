@@ -3,9 +3,7 @@
 extern volatile u8 *psxStCdReg0;
 extern volatile u32 *psxStDpcr;
 extern volatile u32 *psxStDicr;
-#if !defined(CTR_NATIVE)
 extern int printf(const char *fmt, ...);
-#endif
 
 void psxStCopyWords(u32 *dst, const u32 *src, u32 count, s32 unused)
 {

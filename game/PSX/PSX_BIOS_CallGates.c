@@ -1,4 +1,3 @@
-#if !defined(CTR_NATIVE)
 // NOTE(aalhendi): These retail entries tail-transfer to BIOS A0/B0/C0.
 // Native keeps the host libc and platform API implementations.
 #define PSX_BIOS_VECTOR_A "0xa0"
@@ -174,4 +173,3 @@ PSX_BIOS_CALL_GATE(FlushCache,
 #undef PSX_BIOS_VECTOR_A
 #undef PSX_BIOS_VECTOR_B
 #undef PSX_BIOS_VECTOR_C
-#endif

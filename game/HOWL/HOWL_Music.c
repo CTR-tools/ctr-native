@@ -22,7 +22,7 @@ void Music_SetIntro(void)
 {
 	struct Bank thisBank;
 	// NOTE(aalhendi): Retail prepares the bank ID before clearing the one-byte loading state.
-	register int bankID CTR_PSX_REGISTER("$4") = 33;
+	register int bankID = 33;
 
 	musicLoadInProgress = 0;
 

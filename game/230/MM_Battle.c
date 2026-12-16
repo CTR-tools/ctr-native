@@ -606,7 +606,7 @@ LAB_Battle_ValidSetup:
 						u32 gameTrackerPage;
 						register struct GameTracker *timeTracker CTR_PSX_REGISTER("$5");
 						struct GameTracker *setupTracker;
-						register struct GameTracker *setupTrackerWork CTR_PSX_REGISTER("$2");
+						register struct GameTracker *setupTrackerWork;
 						register u32 weaponFlagBase CTR_PSX_REGISTER("$7");
 						const u8 *lifeLimits;
 						const u8 *lifeLimitAddress;
@@ -640,7 +640,7 @@ LAB_Battle_ValidSetup:
 						setupTracker->battleSetup.lifeLimit = lifeLimit;
 						do
 						{
-							register u32 enabledWeapons CTR_PSX_REGISTER("$2");
+							register u32 enabledWeapons;
 							u32 weaponFlag;
 							enabledWeapons = setupTracker->battleSetup.enabledWeapons;
 							weaponFlag = weaponFlagBase << weaponFlagIndex;
@@ -675,7 +675,7 @@ LAB_Battle_ValidSetup:
 				mm_battleTransitionState = EXITING_MENU;
 			}
 			{
-				register u32 highlightedRow CTR_PSX_REGISTER("$3") = (u16)battleSetupRowHighlighted;
+				register u32 highlightedRow = (u16)battleSetupRowHighlighted;
 				if (((u32)(highlightedRow - BATTLE_ROW_WEAPON_TOP)) < BATTLE_WEAPON_ROW_COUNT)
 				{
 					s32 highlightedWeaponRowOffset;
@@ -688,7 +688,7 @@ LAB_Battle_ValidSetup:
 					highlightedWeapon = (s16)battleSetupWeaponHighlighted;
 					if (highlightedWeapon > (BATTLE_WEAPONS_PER_ROW - ((s16)highlightedWeaponRowOffset)))
 					{
-						register s32 clampedWeapon CTR_PSX_REGISTER("$2") = BATTLE_WEAPONS_PER_ROW - highlightedWeaponRowOffset;
+						register s32 clampedWeapon = BATTLE_WEAPONS_PER_ROW - highlightedWeaponRowOffset;
 						battleSetupWeaponHighlighted = clampedWeapon;
 					}
 				}

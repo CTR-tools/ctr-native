@@ -121,7 +121,7 @@ u32 psxGpuGetTexWin(RECT16 *tw)
 	volatile u32 *wp = win;
 	u32 xv;
 	s32 wv;
-	register u32 yv CTR_PSX_REGISTER("$2");
+	register u32 yv;
 	register s32 hv CTR_PSX_REGISTER("$3");
 	u32 ret;
 
@@ -175,7 +175,7 @@ s32 psxGpuOtc(u32 *ot, s32 n)
 	{
 		// NOTE(aalhendi): Split the OTC CHCR high constant in $v1 so lui
 		// schedules into the BCR store matching retail libgpu.
-		register u32 chcrHi CTR_PSX_REGISTER("$3") = 0x11000000u;
+		register u32 chcrHi = 0x11000000u;
 
 		*psxGpuOtcBcr = (u32)n;
 		*psxGpuOtcChcr = chcrHi | 2u;
@@ -186,7 +186,7 @@ s32 psxGpuOtc(u32 *ot, s32 n)
 		// the retry loop's $s1 mask load behind a barrier so reorg fills the
 		// early-exit beqz delay slot with move $v0, $s0 matching retail.
 		u32 stat = *psxGpuOtcChcr;
-		register u32 busy0 CTR_PSX_REGISTER("$3");
+		register u32 busy0;
 
 		CTR_PSX_KEEP_VALUE(stat);
 		busy0 = 0x01000000u;
@@ -290,7 +290,7 @@ s32 psxGpuAddQue(void (*fn)(void *, s32), void *arg1, s32 size, s32 arg3)
 
 		if (size != 0)
 		{
-			register u32 *src CTR_PSX_REGISTER("$7");
+			register u32 *src;
 			u32 *base = psxGpuQue[0].data;
 
 			CTR_PSX_KEEP_VALUE(base);
@@ -333,7 +333,6 @@ s32 psxGpuDmaIntr(void)
 		register u32 readyBit CTR_PSX_REGISTER("$17") = 0x04000000u;
 		u32 busyBit = 0x01000000u;
 
-		CTR_PSX_KEEP_VALUE(readyBit);
 		CTR_PSX_KEEP_VALUE(busyBit);
 		do
 		{
@@ -348,7 +347,7 @@ s32 psxGpuDmaIntr(void)
 
 				if ((*stat & readyBit) == 0)
 				{
-					register u32 bit CTR_PSX_REGISTER("$4") = 0x04000000u;
+					register u32 bit = 0x04000000u;
 
 					do
 					{

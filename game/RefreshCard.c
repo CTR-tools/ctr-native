@@ -209,7 +209,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	struct MemcardState *card;
 	struct MemcardState *cardStart;
 	s32 numGhosts;
-	register u32 nextSlot CTR_PSX_REGISTER("$2");
+	register u32 nextSlot;
 	register b32 loopUnique CTR_PSX_REGISTER("$2");
 	u32 cardPage;
 	s32 descriptionLen;
@@ -849,8 +849,8 @@ void RefreshCard_Unknown3(void)
 
 				if (remaining != 0)
 				{
-					register char *destination CTR_PSX_REGISTER("$4") = (char *)&card->ghostProfile_memcard[1];
-					register char *source CTR_PSX_REGISTER("$5");
+					register char *destination = (char *)&card->ghostProfile_memcard[1];
+					register char *source;
 					destination = (char *)(row * sizeof(struct GhostProfile) + (u32)destination);
 					CTR_PSX_ADD_POINTER_IMMEDIATE(source, card, offsetof(struct MemcardState, ghostProfile_memcard), (char *)card->ghostProfile_memcard);
 					memmove(destination, (char *)(row * sizeof(struct GhostProfile) + (u32)source), remaining * sizeof(struct GhostProfile));

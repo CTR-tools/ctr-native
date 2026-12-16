@@ -13,7 +13,7 @@ enum
 void VehLap_UpdateProgress(struct Driver *driver)
 {
 	s16 checkpointIndex;
-	register struct GameTracker *gameTracker CTR_PSX_REGISTER("$4");
+	register struct GameTracker *gameTracker;
 	struct Level *level;
 	struct CheckpointNode *nodes;
 	struct CheckpointNode *checkpointNode;

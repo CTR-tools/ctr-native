@@ -14,7 +14,6 @@ extern const u32 RenderListsCornerJumpTable[8];
 #define RL_SET_CORNER_DESTINATION(result, base) __asm__("addi %0,%1,132" : "=r"(result) : "r"(base))
 #endif
 
-CTR_PSX_MATCH_SECTION(".RenderLists_PreInit")
 void RenderLists_PreInit(void)
 {
 	// NOTE(aalhendi): These initialized copy operands are not hidden inputs.

@@ -153,8 +153,8 @@ void VehTurbo_ThTick(struct Thread *turboThread)
 	u8 kartState;
 	// NOTE(aalhendi): These transient bindings preserve the retail allocator choices; CTR_NATIVE ignores them and keeps the same C semantics.
 	u32 fireAudioDistort;
-	register int fireSfxVolume CTR_PSX_REGISTER("$3");
-	register u32 fireAudioDistortSource CTR_PSX_REGISTER("$2");
+	register int fireSfxVolume;
+	register u32 fireAudioDistortSource;
 	u32 fireAudioVolumeField;
 	register u32 fireSfxParams CTR_PSX_REGISTER("$2");
 	register u32 fireRecycleParams CTR_PSX_REGISTER("$6");

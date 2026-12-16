@@ -75,7 +75,7 @@ int CdRead(int sectors, u32 *buf, int mode)
 		// NOTE(aalhendi): Keep command 9 loaded into $a0 before zeroing $a1
 		// and prevent CSE from aliasing $a2 to $a1 instead of $zero.
 		register u32 cmd CTR_PSX_REGISTER("$4") = 9;
-		register u8 *nullParam CTR_PSX_REGISTER("$5") = NULL;
+		register u8 *nullParam = NULL;
 
 		CTR_PSX_FORGET_VALUE(nullParam);
 		CdControlB(9, nullParam, NULL);

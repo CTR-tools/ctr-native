@@ -508,7 +508,7 @@ void MM_Characters_DrawWindows(b32 showDrivers)
 	s32 indexOrSlideFactor;
 	register s32 playerWindowIndex CTR_PSX_REGISTER("$4");
 	register s32 pushBufferOffset CTR_PSX_REGISTER("$5");
-	register u32 gameTrackerPage CTR_PSX_REGISTER("$6");
+	register u32 gameTrackerPage;
 	s16 playerIndex;
 	s16 moveFrames;
 	s16 nextMoveTimer;
@@ -1402,7 +1402,7 @@ dontDrawSelectCharacter:
 				}
 				{
 					struct GameTracker *finalCollisionGameTracker;
-					register s32 finalCollisionPlayerOffset CTR_PSX_REGISTER("$3");
+					register s32 finalCollisionPlayerOffset;
 					s16 *finalCollisionPlayerIcon;
 					s32 finalCollisionPlayerCount;
 					s32 finalCollisionPlayerIndex;

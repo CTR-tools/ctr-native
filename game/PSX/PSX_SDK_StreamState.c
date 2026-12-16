@@ -24,7 +24,6 @@ u32 St_backframe;
 // NOTE(aalhendi): CdRead2 selects this mode gate; the getter and stream IRQ consume it.
 u32 St_state8009ec90;
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): Describe the genuine C objects for old GCC; these annotations emit no bytes.
 __asm__(".type St_streamCallback1,@object\n.size St_streamCallback1,4\n"
         ".type St_streamCallback2,@object\n.size St_streamCallback2,4\n"
@@ -47,4 +46,3 @@ __asm__(".type St_streamCallback1,@object\n.size St_streamCallback1,4\n"
         ".type St_backloc,@object\n.size St_backloc,4\n"
         ".type St_backframe,@object\n.size St_backframe,4\n"
         ".type St_state8009ec90,@object\n.size St_state8009ec90,4\n");
-#endif

@@ -1,7 +1,7 @@
 #include <common.h>
 extern s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".bss");
 extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".bss");
-extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".data");
+extern s32 load_inProgress;
 
 struct RectMenu menuRacingWheelConfig = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
@@ -414,7 +414,7 @@ static inline int MainFreeze_ConfigSin(u32 angle)
 		(sine) = (s32)CTR_ReadU32LE(&(tableBase)[ANG_MODULO_HALF_PI(trigAngle)]); \
 		if ((trigAngle & ANG_QUADRANT_BIT) != 0)                                  \
 		{                                                                         \
-			register u32 trigLow CTR_PSX_REGISTER("$2") = (u32)(sine) << 16;      \
+			register u32 trigLow = (u32)(sine) << 16;                             \
 			CTR_PSX_KEEP_VALUE_RELAXED(trigLow);                                  \
 			(cosine) = (s32)trigLow >> 16;                                        \
 			(sine) = (s32)(sine) >> 16;                                           \
@@ -636,7 +636,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		s16 point;
 		int sin;
 		int baseY;
-		register int yOffset CTR_PSX_REGISTER("$3");
+		register int yOffset;
 		const struct TrigTable *triTrigBase;
 		u32 trianglePage;
 		const s16 *triangleOptions;
@@ -792,10 +792,10 @@ void MainFreeze_ConfigSetupEntry(void)
 		{
 			const struct TrigTable *frameTable;
 			u32 framePage;
-			register int wheelAngle CTR_PSX_REGISTER("$4");
+			register int wheelAngle;
 			register int frameVal CTR_PSX_REGISTER("$2");
 			int product;
-			register int shifted CTR_PSX_REGISTER("$2");
+			register int shifted;
 			MAIN_FREEZE_LOAD_TRIG_PAGE(framePage);
 			frameVal = (s16)frameCounter;
 			MAIN_FREEZE_ADD_TRIG_LOW(frameTable, framePage);
@@ -831,10 +831,10 @@ void MainFreeze_ConfigSetupEntry(void)
 				do
 				{
 					int colorOffset;
-					register const s16 *position CTR_PSX_REGISTER("$2");
+					register const s16 *position;
 					u8 *colorBase;
-					register u32 x CTR_PSX_REGISTER("$4");
-					register u32 y CTR_PSX_REGISTER("$5");
+					register u32 x;
+					register u32 y;
 					register int radius CTR_PSX_REGISTER("$6");
 					int centerX;
 					struct GameTracker *tracker;
@@ -871,7 +871,7 @@ void MainFreeze_ConfigSetupEntry(void)
 					}
 				} while (1);
 				{
-					register int next CTR_PSX_REGISTER("$2");
+					register int next;
 					next = (s16)(nextPoint + 1);
 					point = 0;
 					if (next >= 3)
@@ -936,10 +936,10 @@ void MainFreeze_ConfigSetupEntry(void)
 			point = 0;
 			do
 			{
-				register int byteOffset CTR_PSX_REGISTER("$3") = (s16)point * 4;
+				register int byteOffset = (s16)point * 4;
 				const s16 *position;
 				const s16 *shape;
-				register u32 x CTR_PSX_REGISTER("$4");
+				register u32 x;
 				u32 scaleValue;
 				u32 y;
 				int productX;
@@ -1381,7 +1381,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	s16 selectedOption;
 	s32 replayHuman;
 	u32 addBits0;
-	register u32 remSource CTR_PSX_REGISTER("$3");
+	register u32 remSource;
 	register u32 remMask CTR_PSX_REGISTER("$2");
 	u32 remBits0;
 	register u32 tokenBits CTR_PSX_REGISTER("$2");

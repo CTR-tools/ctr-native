@@ -43,16 +43,16 @@ static inline void psxCdCopyResultA1(const u8 *src, u8 *dst)
 #define PSX_CD_CHECK_ALARM(comStr, intStr, st)                                         \
 	do                                                                                 \
 	{                                                                                  \
-		register s32 _cdTimeout CTR_PSX_REGISTER("$2");                                \
+		register s32 _cdTimeout;                                                       \
 		if (VSync(-1) > psxCdAlarmVSync)                                               \
 		{                                                                              \
 			goto _cd_alarm_fired;                                                      \
 		}                                                                              \
 		{                                                                              \
-			register s32 _c0 CTR_PSX_REGISTER("$2") = psxCdAlarmCount;                 \
-			register s32 _c1 CTR_PSX_REGISTER("$3") = _c0;                             \
+			register s32 _c0 = psxCdAlarmCount;                                        \
+			register s32 _c1 = _c0;                                                    \
 			CTR_PSX_KEEP_VALUE(_c1);                                                   \
-			CTR_PSX_MEMORY_BARRIER();                                                  \
+                                                                                       \
 			psxCdAlarmCount = _c0 + 1;                                                 \
 			if (_c1 <= 0x3c0000)                                                       \
 			{                                                                          \
@@ -66,16 +66,16 @@ static inline void psxCdCopyResultA1(const u8 *src, u8 *dst)
 			register u32 _s1 CTR_PSX_REGISTER("$2");                                   \
 			register const char *_tag CTR_PSX_REGISTER("$5");                          \
 			const char *const *_rdyPtr;                                                \
-			register u32 _s0Off CTR_PSX_REGISTER("$4");                                \
-			register const char *_rdy CTR_PSX_REGISTER("$3");                          \
-			register u32 _comIdx CTR_PSX_REGISTER("$2");                               \
+			register u32 _s0Off;                                                       \
+			register const char *_rdy;                                                 \
+			register u32 _comIdx;                                                      \
 			const char *const *_syncPtr;                                               \
 			const char *const *_comPtr;                                                \
 			CTR_PSX_KEEP_VALUE(_s0);                                                   \
 			_s1 = (st)[1];                                                             \
 			_tag = psxCdAlarmTag;                                                      \
 			CTR_PSX_ORDER_VALUES(_s0, _s1);                                            \
-			CTR_PSX_ORDER_VALUES(_s1, _tag);                                           \
+                                                                                       \
 			_rdyPtr = (const char *const *)((_s1 << 2) + (unsigned long)(intStr));     \
 			CTR_PSX_KEEP_VALUE(_rdyPtr);                                               \
 			_s0Off = _s0 << 2;                                                         \
@@ -163,8 +163,8 @@ s32 CD_sync(s32 mode, u8 *result)
 		{
 			// NOTE(aalhendi): Keep the volatile status byte load in $v0 and its
 			// zero-extension in $a2, copying result into $a1 for the result copy.
-			register u8 cur CTR_PSX_REGISTER("$2") = *st;
-			register u32 cur32 CTR_PSX_REGISTER("$6");
+			register u8 cur = *st;
+			register u32 cur32;
 
 			CTR_PSX_KEEP_VALUE(cur);
 			cur32 = cur & 0xffu;
@@ -247,8 +247,8 @@ int CD_ReadyController(int mode, u8 *result)
 		{
 			// NOTE(aalhendi): Keep each volatile status byte load in $v0 and its
 			// masked value in $a2 matching retail's data-end and ready checks.
-			register u8 cur CTR_PSX_REGISTER("$2") = *st2;
-			register u32 cur32 CTR_PSX_REGISTER("$6");
+			register u8 cur = *st2;
+			register u32 cur32;
 
 			CTR_PSX_KEEP_VALUE(cur);
 			cur32 = cur & 0xffu;
@@ -259,11 +259,11 @@ int CD_ReadyController(int mode, u8 *result)
 					// NOTE(aalhendi): Materialize psxCdDataEndResult in $a0
 					// ahead of testing result so move $a1, $s3 fills the branch
 					// delay slot matching retail libcd.
-					register const u8 *src CTR_PSX_REGISTER("$4") = psxCdDataEndResult;
+					register const u8 *src = psxCdDataEndResult;
 
 					if (result != NULL)
 					{
-						register u8 *dst CTR_PSX_REGISTER("$5") = result;
+						register u8 *dst = result;
 						s32 i = 7;
 						s32 end = -1;
 
@@ -329,7 +329,7 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 	{
 		// NOTE(aalhendi): Keep the zero-extended command byte in $v1 across the
 		// Setloc/Setmode checks and command-flag table lookups.
-		register u32 cval CTR_PSX_REGISTER("$3") = com;
+		register u32 cval = com;
 
 		if (cval == 2u)
 		{
@@ -351,8 +351,8 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 			// lookup derives paramBase via clearsReady + 256 matching retail.
 			register volatile u8 *st CTR_PSX_REGISTER("$5") = CD_controllerState;
 			u32 off = cval << 2;
-			register s32 *clearsReady CTR_PSX_REGISTER("$3");
-			register s32 *paramCount CTR_PSX_REGISTER("$3");
+			register s32 *clearsReady;
+			register s32 *paramCount;
 
 			st[0] = 0;
 			{

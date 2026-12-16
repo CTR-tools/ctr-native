@@ -26,7 +26,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 {
 	struct SampleBlockHeader *sampleBlock;
 	int bankOffset;
-	register int result CTR_PSX_REGISTER("$2");
+	register int result;
 
 	if (boolAudioEnabled == 0)
 	{
@@ -79,7 +79,7 @@ int Bank_AssignSpuAddrs(void)
 	s32 ret;
 	s32 audioAllocPtr;
 	u32 numSectors;
-	register u32 roundedSize CTR_PSX_REGISTER("$4");
+	register u32 roundedSize;
 	s32 spuAddrStart;
 	struct SampleBlockHeader *sampleBlock;
 	u32 sampleCount;

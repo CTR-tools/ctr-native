@@ -184,7 +184,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	}
 	// NOTE(aalhendi): Keep the thread live at retail's first scheduling
 	// boundary so GCC saves s5 before assigning the driver to s1.
-	CTR_PSX_KEEP_VALUE_RELAXED(driverThread);
 #if !defined(CTR_NATIVE)
 	// NOTE(aalhendi): The matching call below writes its fifth argument
 	// explicitly. Preserve the two-word frame alignment GCC would remove.
@@ -901,7 +900,6 @@ ClearJumpButtonHeld:
 	}
 
 CheckJumpDone:
-	CTR_PSX_OBSERVE_VALUE(buttonsHeld);
 	CTR_PSX_LOAD_WORD(approximateSpeedRaw, square);
 	if (
 	    // If you are holding Square
@@ -1849,7 +1847,7 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 		// decrease by 1/8
 		// val = val * 7/8
 		int axisAngleStepLimit;
-		register int scaledElapsedTime CTR_PSX_REGISTER("$2");
+		register int scaledElapsedTime;
 
 		axisAngleDelta = CTR_MipsSra(axisAngleDelta, VEH_PHYS_PROC_DRIFT_ANGLE_LERP_SHIFT);
 		if (axisAngleDelta == 0)
@@ -1880,7 +1878,7 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 
 	if (driver->multDrift < 0)
 	{
-		register int cameraSpinRateMagnitude CTR_PSX_REGISTER("$2");
+		register int cameraSpinRateMagnitude;
 
 		cameraSpinRateMagnitude = (int)driver->const_Drifting_CameraSpinRate;
 

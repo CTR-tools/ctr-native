@@ -21,15 +21,15 @@ int CdControl(u8 com, u8 *param, u8 *result)
 	// NOTE(aalhendi): Pin the saved retry-loop state in $s0-$s7 matching retail
 	// libcd sys.c so the prologue saves interleave with invariant setup.
 	u8 *p = param;
-	register u8 *res CTR_PSX_REGISTER("$18") = result;
+	register u8 *res = result;
 	register u8 rawCom CTR_PSX_REGISTER("$20") = com;
 	s32 retry;
 	register u32 c CTR_PSX_REGISTER("$19");
-	register const s32 *tbl CTR_PSX_REGISTER("$3");
-	register CdlCB saved CTR_PSX_REGISTER("$21");
-	register u32 cOff CTR_PSX_REGISTER("$2");
-	register const s32 *needsLoc CTR_PSX_REGISTER("$22");
-	register s32 ret CTR_PSX_REGISTER("$23");
+	register const s32 *tbl;
+	register CdlCB saved;
+	register u32 cOff;
+	register const s32 *needsLoc;
+	register s32 ret;
 	s32 neg1;
 
 	retry = 3;
@@ -78,17 +78,17 @@ int CdControlF(u8 com, u8 *param)
 {
 	// NOTE(aalhendi): Pin the saved retry-loop state in $s0-$s7 and let c1
 	// take $s8 matching retail libcd sys.c.
-	register u8 *p CTR_PSX_REGISTER("$17") = param;
+	register u8 *p = param;
 	register u8 rawCom CTR_PSX_REGISTER("$19") = com;
-	register s32 retry CTR_PSX_REGISTER("$16");
+	register s32 retry;
 	u32 c1;
 	register u32 c CTR_PSX_REGISTER("$18");
-	register const s32 *tbl CTR_PSX_REGISTER("$3");
-	register CdlCB saved CTR_PSX_REGISTER("$20");
-	register u32 cOff CTR_PSX_REGISTER("$2");
-	register const s32 *needsLoc CTR_PSX_REGISTER("$21");
-	register s32 ret CTR_PSX_REGISTER("$22");
-	register s32 neg1 CTR_PSX_REGISTER("$23");
+	register const s32 *tbl;
+	register CdlCB saved;
+	register u32 cOff;
+	register const s32 *needsLoc;
+	register s32 ret;
+	register s32 neg1;
 
 	retry = 3;
 	c1 = CdlNop;
@@ -140,17 +140,17 @@ int CdControlB(u8 com, u8 *param, u8 *result)
 {
 	// NOTE(aalhendi): Pin the saved retry-loop state in $s0-$s7 and let c1
 	// take $s8 matching retail libcd sys.c.
-	register u8 *p CTR_PSX_REGISTER("$17") = param;
-	register u8 *res CTR_PSX_REGISTER("$18") = result;
+	register u8 *p = param;
+	register u8 *res = result;
 	register u8 rawCom CTR_PSX_REGISTER("$20") = com;
-	register s32 retry CTR_PSX_REGISTER("$16");
+	register s32 retry;
 	u32 c1;
 	register u32 c CTR_PSX_REGISTER("$19");
-	register const s32 *tbl CTR_PSX_REGISTER("$3");
-	register CdlCB saved CTR_PSX_REGISTER("$21");
-	register u32 cOff CTR_PSX_REGISTER("$2");
-	register const s32 *needsLoc CTR_PSX_REGISTER("$22");
-	register s32 neg1 CTR_PSX_REGISTER("$23");
+	register const s32 *tbl;
+	register CdlCB saved;
+	register u32 cOff;
+	register const s32 *needsLoc;
+	register s32 neg1;
 	s32 status;
 	s32 ret;
 
@@ -192,7 +192,7 @@ loop_done:
 	{
 		// NOTE(aalhendi): Initialize m0 to 0 ahead of the status branch so
 		// move $a0, $zero fills the bnez delay slot instead of copying $v0.
-		register s32 m0 CTR_PSX_REGISTER("$4") = 0;
+		register s32 m0 = 0;
 
 		if (status == 0)
 		{

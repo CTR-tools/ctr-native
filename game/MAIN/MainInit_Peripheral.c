@@ -1,7 +1,7 @@
 #include <common.h>
 
 // NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
-extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern struct GameTracker *g_gameTrackerPtr;
 
 int MainInit_StringToLevID(char *str)
 {

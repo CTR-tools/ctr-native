@@ -429,7 +429,7 @@ void MainGameEnd_Initialize(void)
 
 			s16 numTies;
 			u8 usedSlots;
-			register s16 *tieBase CTR_PSX_REGISTER("s5");
+			register s16 *tieBase;
 
 			battleTies = MainGameEnd_TieSeed;
 			numTies = 0;
@@ -721,7 +721,7 @@ void MainGameEnd_Initialize(void)
 		}
 
 		{
-			register struct Thread *thread CTR_PSX_REGISTER("s0") = GAME_TRACKER->threadBuckets[PLAYER].thread;
+			register struct Thread *thread = GAME_TRACKER->threadBuckets[PLAYER].thread;
 
 			while (thread != NULL)
 			{

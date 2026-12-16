@@ -159,7 +159,6 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 
 	(void)thread;
 	CTR_PSX_OBSERVE_MEMORY(actionsFlagSet);
-	CTR_PSX_OBSERVE_MEMORY(elapsedTimeMS);
 	{
 		int remainingRot;
 		int previousRot;
@@ -552,7 +551,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		int turnResistance;
 		register int lerpTarget CTR_PSX_REGISTER("$7");
 		int compareSpeed;
-		register b32 belowTurnResistance CTR_PSX_REGISTER("$2");
+		register b32 belowTurnResistance;
 #if defined(CTR_NATIVE)
 		int resistanceMinArg = turnResistMinBitshift;
 		int resistanceMaxArg = turnResistMaxBitshift;
@@ -787,7 +786,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		}
 	}
 	{
-		register int wobbleVelocity CTR_PSX_REGISTER("$16");
+		register int wobbleVelocity;
 		register struct Terrain *wobbleTerrain CTR_PSX_REGISTER("$8");
 		int modelRotTwice;
 		int turnAssistThreshold;
@@ -883,7 +882,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			register int rotationDelta CTR_PSX_REGISTER("$3");
 			int absRotationDelta;
 			register int frameTime CTR_PSX_REGISTER("$8");
-			register int integratedAngle CTR_PSX_REGISTER("$2");
+			register int integratedAngle;
 
 			CTR_PSX_ZERO_VALUE(mapMinimum);
 			CTR_PSX_LOAD_IMMEDIATE(mapMaximum, VEH_PHYS_ANGULAR_AIR_TURN_SPEED_MAX);
@@ -1014,8 +1013,6 @@ int VehPhysGeneral_LerpToForwards(struct Driver *d, int currentAngle, int curren
 	int desiredVelocity;
 
 	CTR_PSX_KEEP_VALUE(driver);
-	CTR_PSX_KEEP_VALUE(velocity);
-	CTR_PSX_KEEP_VALUE(target);
 
 	driver->turnAngleLerpTarget = 0;
 	if ((target < 0) || ((target == 0 && (currentAngle < 0))))
@@ -1485,7 +1482,7 @@ PROCESS_JUMP:
 		do
 		{
 			int absoluteJumpVelY;
-			register int absoluteBestJumpVelY CTR_PSX_REGISTER("$2");
+			register int absoluteBestJumpVelY;
 
 			jumpVelY = VehPhysGeneral_JumpGetVelY((s16 *)((u8 *)d + normalOffset), &movement);
 			absoluteJumpVelY = jumpVelY;

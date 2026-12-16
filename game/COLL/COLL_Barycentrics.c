@@ -24,7 +24,7 @@
 	do                                                                    \
 	{                                                                     \
 		s32 baryPastOne;                                                  \
-		register s32 baryQuotient CTR_PSX_REGISTER("$10");                \
+		register s32 baryQuotient;                                        \
 		(factor) = 0;                                                     \
 		if ((denominator) != 0)                                           \
 		{                                                                 \

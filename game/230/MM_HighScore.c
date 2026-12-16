@@ -488,12 +488,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		do
 		{
 			u32 timeTrialFlags;
-			register struct GameTracker *setTracker CTR_PSX_REGISTER("$3");
+			register struct GameTracker *setTracker;
 			struct GameTracker *drawTracker;
 			s32 signedGhostStarIndex;
-			register u32 ghostStarIndexShift CTR_PSX_REGISTER("$2");
-			register s32 doubledGhostStarIndex CTR_PSX_REGISTER("$7");
-			register u16 currentGhostFlag CTR_PSX_REGISTER("$5");
+			register u32 ghostStarIndexShift;
+			register s32 doubledGhostStarIndex;
+			register u16 currentGhostFlag;
 			s32 flagWordIndex;
 			register u32 trackPage CTR_PSX_REGISTER("$12");
 
@@ -517,7 +517,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			if (((timeTrialFlags >> (currentGhostFlag & 0x1f)) & 1) != 0)
 			{
 				register s16 colorIndex CTR_PSX_REGISTER("$4");
-				register u32 colorTablePage CTR_PSX_REGISTER("$2");
+				register u32 colorTablePage;
 				register u32 **ghostColorPtr CTR_PSX_REGISTER("$4");
 				register struct IconGroup *ghostIconGroup CTR_PSX_REGISTER("$8");
 				register u32 *orderingTable CTR_PSX_REGISTER("$3");

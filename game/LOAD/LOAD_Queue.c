@@ -160,11 +160,11 @@ void LOAD_QueueNextBody(void)
 			{
 				struct LoadQueueSlot *copyDst;
 				struct LoadQueueSlot *copySrc;
-				register char *copyBase CTR_PSX_REGISTER("$2");
 #ifdef CTR_NATIVE
 				copyDst = &queueSlots[0];
 				copySrc = &queueSlots[1];
 #else
+				register char *copyBase;
 				copyBase = (char *)&queueSlots[0] - sizeof(*copyDst);
 				copyDst = (struct LoadQueueSlot *)(copyBase + sizeof(*copyDst));
 				copySrc = (struct LoadQueueSlot *)(copyBase + 2 * sizeof(*copySrc));
@@ -253,9 +253,8 @@ void LOAD_QueueNextBody(void)
 
 		case LT_DRAM:
 		{
-			register struct BigHeader *bigfile CTR_PSX_REGISTER("$4") =
-			    CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
-			register u32 subfileIndex CTR_PSX_REGISTER("$5") = curr->subfileIndex;
+			register struct BigHeader *bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
+			register u32 subfileIndex = curr->subfileIndex;
 			void *destination = curr->ptrDestination;
 			u32 *sizePtr = &curr->size_UNUSED;
 			u32 callback = (u32)(s32)curr->callbackFuncPtr;
@@ -266,9 +265,8 @@ void LOAD_QueueNextBody(void)
 		case LT_VRAM:
 		{
 			u32 *sizePtr = &curr->size_UNUSED;
-			register struct BigHeader *bigfile CTR_PSX_REGISTER("$4") =
-			    CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
-			register u32 subfileIndex CTR_PSX_REGISTER("$5") = curr->subfileIndex;
+			register struct BigHeader *bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
+			register u32 subfileIndex = curr->subfileIndex;
 			void *destination = curr->ptrDestination;
 			u32 callback;
 			callback = (u32)(s32)curr->callbackFuncPtr;

@@ -448,7 +448,7 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 			u8 *endPtr = &slot->numModes;
 			register u16 mismatch CTR_PSX_REGISTER("$10") = 0xffff;
 			u8 **cursorPtr = &psxPadCombCursor;
-			register s32 stop CTR_PSX_REGISTER("$9");
+			register s32 stop;
 
 			CTR_PSX_KEEP_VALUE(endPtr);
 			CTR_PSX_KEEP_VALUE(mismatch);

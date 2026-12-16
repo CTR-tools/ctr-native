@@ -197,7 +197,7 @@ struct GhostRecording
 extern b16 boolGhostsDrawing;
 extern b16 boolGhostTooBigToSave;
 extern s16 ghostOverflowTextTimer;
-extern struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss");
+extern struct GhostTape *ptrGhostTape[2];
 extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".bss");
 extern b16 boolCanSaveGhost;
 extern b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".bss");

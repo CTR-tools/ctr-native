@@ -1,6 +1,5 @@
 #include <common.h>
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): Execute's jalr t2,v1 keeps ra=Instance and a2=player base.
 // These four entries must retain their physical order: light falls into color,
 // and fade branches into the shared color body after its Instance color load.
@@ -83,4 +82,3 @@ __asm__(".set\tnoreorder\n"
         ".set\treorder\n"
         ".text\n");
 // clang-format on
-#endif

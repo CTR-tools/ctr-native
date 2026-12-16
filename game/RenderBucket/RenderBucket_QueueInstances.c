@@ -1,6 +1,5 @@
 #include <common.h>
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): These entries preserve the caller in scratch 0x00..0x2c,
 // then use sp as Instance and s8 as Instance + player*0x88. QueueDraw takes
 // that register state, keeps a0/a1/at/sp/s3/s8, and advances the live a2 RBI.
@@ -167,4 +166,3 @@ __asm__(".section .RenderBucket_QueueNonLevInstances,\"ax\",@progbits\n"
 #undef RB_QUEUE_RETURN_TO_CALLER_ASM
 #undef RB_QUEUE_SAVE_CALLER_ASM
 // clang-format on
-#endif

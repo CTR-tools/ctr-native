@@ -348,7 +348,7 @@ void AA_EndEvent_DrawMenu(void)
 		s32 totalRacers;
 		register s32 totalRacersPending CTR_PSX_REGISTER("$7");
 		s32 loopTotalRacers;
-		register s32 lastRacerIndex CTR_PSX_REGISTER("$20");
+		register s32 lastRacerIndex;
 		s32 driverIconLerpFrame;
 
 		CTR_PSX_KEEP_VALUE(driverRankString);
@@ -548,7 +548,6 @@ race_won:
 
 		// NOTE(aalhendi): A normal lvalue lets GCC fold this address and changes
 		// the retail register schedule, so keep the read/modify/write page-relative.
-		CTR_PSX_MEMORY_BARRIER();
 		CTR_PSX_LOAD_SYMBOL_PAGE(addConfig0Page, "g_loadingAddBitsConfig0");
 		arenaConfigMask = ADVENTURE_ARENA;
 		gameTrackerSlot = &GAME_TRACKER;

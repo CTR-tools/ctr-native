@@ -56,7 +56,7 @@ void trapIntr(void)
 {
 	// NOTE(aalhendi): Keep &psxIntrEnv in $s1 so pending takes $s0 and the
 	// dispatch loop reuses $s1/$s2/$s3/$s4 matching retail libetc.
-	register struct PsxIntrEnv *env CTR_PSX_REGISTER("$17") = &psxIntrEnv;
+	register struct PsxIntrEnv *env = &psxIntrEnv;
 	u16 pending;
 
 	if (env->active == 0)
@@ -67,7 +67,7 @@ void trapIntr(void)
 	{
 		// NOTE(aalhendi): Load I_STAT and env->mask ahead of setting inTrap,
 		// then read I_MASK non-volatilely so GCC omits redundant 16-bit masks.
-		register u16 *stat CTR_PSX_REGISTER("$4") = (u16 *)(void *)psxIntrStatReg;
+		register u16 *stat = (u16 *)(void *)psxIntrStatReg;
 		u32 m = env->mask;
 		u32 p;
 
@@ -97,7 +97,7 @@ void trapIntr(void)
 				{
 					// NOTE(aalhendi): Pin the walking callback pointer in $s2
 					// so loop index i takes $s1 matching retail libetc.
-					register void (**cb)(void) CTR_PSX_REGISTER("$18") = cbBase;
+					register void (**cb)(void) = cbBase;
 
 					for (; pending != 0 && i < 11; i++)
 					{
@@ -124,7 +124,6 @@ void trapIntr(void)
 					u32 sv2;
 					u32 kv2;
 
-					CTR_PSX_KEEP_VALUE(stat2);
 					CTR_PSX_KEEP_VALUE(m2);
 					sv2 = *stat2;
 					kv2 = *imask2;
@@ -171,7 +170,7 @@ struct PsxIntrEnv *stopIntr(void)
 	{
 		// NOTE(aalhendi): Keep I_MASK in $v0 and load I_STAT before storing
 		// savedDpcr so GCC fills the lw load-delay slot matching retail libetc.
-		register volatile u16 *imask CTR_PSX_REGISTER("$2") = psxIntrMaskReg;
+		register volatile u16 *imask = psxIntrMaskReg;
 		volatile u32 *dpcr = psxIntrDpcrReg;
 		u32 savedDpcr;
 		volatile u16 *stat;

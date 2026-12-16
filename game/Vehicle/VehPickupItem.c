@@ -466,7 +466,6 @@ struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 			u32 flagValue;
 
 			flagValue = CFC2(31);
-			CTR_PSX_GTE_READ_DELAY();
 			projection.gteFlag = flagValue;
 		}
 #else
@@ -1223,7 +1222,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		mineProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
 		{
 			struct GameTracker *gameTracker;
-			register s32 probeBottomZ CTR_PSX_REGISTER("$4");
+			register s32 probeBottomZ;
 
 			gameTracker = GAME_TRACKER;
 			probeBottomZ = (u16)weaponInst->matrix.t[2];

@@ -1,4 +1,3 @@
-#ifndef CTR_NATIVE
 #include <ctr_types.h>
 
 // NOTE(aalhendi): Scenery passes s3 and receives signed s1/s2; only v1 also changes.
@@ -12,4 +11,3 @@ void TRIG_AngleSinCos_r19r17r18(void)
 {
 #include "TRIG_AngleSinCos.inc"
 }
-#endif

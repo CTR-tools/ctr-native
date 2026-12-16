@@ -81,8 +81,8 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		// NOTE(aalhendi): Keep the block-count copy and initial GPU_STAT ready
 		// mask opaque to CSE so the timeout retry loop reloads 0x04000000 into
 		// $s3 matching retail libgpu.
-		register s32 tmp CTR_PSX_REGISTER("$3") = rem;
-		register s32 sh CTR_PSX_REGISTER("$2");
+		register s32 tmp = rem;
+		register s32 sh;
 		u32 stat;
 		register u32 ready0 CTR_PSX_REGISTER("$3");
 
@@ -146,7 +146,7 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 	{
 		// NOTE(aalhendi): Split the GPU_STAT and DMA CHCR high constants and
 		// preserve $s4 across the BCR shift matching retail's DMA kick.
-		register u32 cmdHi CTR_PSX_REGISTER("$3") = 0x04000000u;
+		register u32 cmdHi = 0x04000000u;
 		volatile u32 *madr;
 		register u32 chcrHi CTR_PSX_REGISTER("$4");
 
@@ -196,8 +196,8 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		// NOTE(aalhendi): Keep the block-count copy and initial GPU_STAT ready
 		// mask opaque to CSE so the timeout retry loop reloads 0x04000000 into
 		// $s3 matching retail libgpu.
-		register s32 tmp CTR_PSX_REGISTER("$3") = rem;
-		register s32 sh CTR_PSX_REGISTER("$2");
+		register s32 tmp = rem;
+		register s32 sh;
 		u32 stat;
 		register u32 ready0 CTR_PSX_REGISTER("$3");
 
@@ -210,7 +210,7 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		CTR_PSX_KEEP_VALUE(ready0);
 		if ((stat & ready0) == 0)
 		{
-			register u32 ready1 CTR_PSX_REGISTER("$19") = 0x04000000u;
+			register u32 ready1 = 0x04000000u;
 
 			do
 			{
@@ -271,7 +271,7 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 	{
 		// NOTE(aalhendi): Split the GPU_STAT and DMA CHCR high constants and
 		// preserve $s4 across the BCR shift matching retail's DMA kick.
-		register u32 cmdHi CTR_PSX_REGISTER("$3") = 0x04000000u;
+		register u32 cmdHi = 0x04000000u;
 		volatile u32 *madr;
 		register u32 chcrHi CTR_PSX_REGISTER("$4");
 

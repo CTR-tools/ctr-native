@@ -1,4 +1,3 @@
-#if !defined(CTR_NATIVE)
 #include <macros.h>
 
 // NOTE(aalhendi): Retail requests interrupt-state changes through syscall 0.
@@ -55,4 +54,3 @@ void PadSetCmd(u8 *sdkRecord, u32 command, u32 commandData, u32 length)
 	*(u32 *)(sdkRecord + 0x2c) = commandData;
 	sdkRecord[0x36] = (u8)length;
 }
-#endif

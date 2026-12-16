@@ -4,10 +4,10 @@ void PadInitMtap(unsigned char *buf1, unsigned char *buf2)
 {
 	// NOTE(aalhendi): Pin loop counters and the 0xff fill byte so GCC keeps
 	// the outer/inner induction variables and GIV bases matching retail libpad.
-	register s32 port CTR_PSX_REGISTER("$14");
-	register s32 sub CTR_PSX_REGISTER("$10");
+	register s32 port;
+	register s32 sub;
 	s32 j;
-	register u8 ff CTR_PSX_REGISTER("$12");
+	register u8 ff;
 	struct PsxPadSlot *base;
 	struct PsxPadSlot *root;
 	struct PsxPadSlot *slot;

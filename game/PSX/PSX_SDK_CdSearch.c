@@ -67,7 +67,7 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name)
 		{
 			// NOTE(aalhendi): Retail keeps '\\' in a1 inside the inner copy
 			// loop while holding the outer delimiter constant in s5.
-			register s32 innerSlash CTR_PSX_REGISTER("$5") = '\\';
+			register s32 innerSlash = '\\';
 
 			do
 			{

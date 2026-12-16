@@ -1,4 +1,3 @@
-#if !defined(CTR_NATIVE)
 #include <psx/libcd.h>
 
 int CD_ResetController(int mode);
@@ -8,4 +7,3 @@ int CdReset(int mode)
 {
 	return CD_ResetController(mode);
 }
-#endif

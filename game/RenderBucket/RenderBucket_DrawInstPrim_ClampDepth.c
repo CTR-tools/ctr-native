@@ -4,7 +4,6 @@
 #include <gpu.h>
 #include "RenderBucket_ExecuteScratch.h"
 
-#ifndef CTR_NATIVE
 extern u8 normalLinkCode[] __asm__(".Lrb_normal_link");
 
 // NOTE(aalhendi): This closed pair owns the tag write and external delay slot.
@@ -47,4 +46,3 @@ u8 *RenderBucket_DrawInstPrim_ClampDepth(void)
 #undef RB_PACKET_FINISH_UNTEXTURED
 #undef RB_PACKET_FINISH_TEXTURED
 #undef CLAMP_LINK_TAG
-#endif

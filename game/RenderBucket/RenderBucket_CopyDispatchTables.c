@@ -31,7 +31,6 @@ copyBody:
 extern const u32 RenderBucket_SetupDispatchWindow_Import[8];
 extern const u32 RenderBucket_PrimitiveDispatchWindow_Import[8];
 
-CTR_PSX_MATCH_SECTION(".RenderBucket_CopyDispatchTables")
 void RenderBucket_CopyDispatchTables(void)
 {
 	// NOTE(aalhendi): Queue callers provide AT=scratch and keep a0/a1/a2 live.

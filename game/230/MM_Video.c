@@ -160,7 +160,6 @@ void MM_Video_VLC_Decode(void)
 	StRingStatus(&ring.freeSectors, &ring.overSectors);
 
 	backloc = StGetBackloc(&mm_videoCdLocation2);
-	CTR_PSX_OBSERVE_VALUE(backloc);
 
 	{
 		u16 oldDecodeState;
@@ -325,7 +324,7 @@ LAB_Video_AfterEnd:
 			if (result == 0)
 			{
 				StHEADER *sectorHeader;
-				register s32 previousFrame CTR_PSX_REGISTER("$4");
+				register s32 previousFrame;
 				s32 currentFrame;
 				u32 sectorFramePage;
 
@@ -486,7 +485,7 @@ void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s3
 	s32 bytesPerPixel;
 	s32 videoWidth;
 	s16 videoHeight;
-	register s32 pixelWidth CTR_PSX_REGISTER("$4");
+	register s32 pixelWidth;
 	s32 pixelBytes;
 	s32 vlcRowSize;
 	s32 dctRowSize;

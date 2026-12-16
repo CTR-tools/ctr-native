@@ -2,7 +2,7 @@
 
 void UI_CupStandings_FinalizeCupRanks(void)
 {
-	register struct GameTracker *trackerInput CTR_PSX_REGISTER("$4");
+	register struct GameTracker *trackerInput;
 	struct GameTracker *gGT;
 	register s32 numDrivers CTR_PSX_REGISTER("$3");
 	s16 tiedTopCount;
@@ -83,7 +83,7 @@ void UI_CupStandings_FinalizeCupRanks(void)
 
 void UI_CupStandings_UpdateCupRanks(void)
 {
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$4");
+	register struct GameTracker *gGT;
 	struct GameTracker *cupGT;
 	s32 bestScore;
 	s32 bestIndex;
@@ -122,7 +122,7 @@ void UI_CupStandings_UpdateCupRanks(void)
 		CTR_PSX_FORGET_VALUE(driverIndex);
 		if (driverIndex >= 0)
 		{
-			register u32 byteOffset CTR_PSX_REGISTER("$2");
+			register u32 byteOffset;
 			byteOffset = driverIndex * sizeof(s32);
 			// NOTE(aalhendi): Keep the cursor within the whole tracker and add
 			// the points offset at each access. MIPS/i686 pointers are 32 bits.
