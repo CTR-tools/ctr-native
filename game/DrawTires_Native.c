@@ -177,7 +177,7 @@ static void DrawTires_BuildWheelAxes(struct DrawTiresScratch *scratch, b32 isRef
 		gte_sqr0_b();
 		wheelLocal->center.x = centerX;
 		wheelLocal->center.y = centerY;
-		s32 len = Unknown_8006ef98(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
+		s32 len = DrawTires_SquareRoot0(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
 
 		gte_lcv1_b();
 		wheelLocal->center.z.word = centerZ;
@@ -209,7 +209,7 @@ static void DrawTires_BuildWheelAxes(struct DrawTiresScratch *scratch, b32 isRef
 		s32 axisZ = MFC2_S(27);
 
 		gte_sqr0_b();
-		len = Unknown_8006ef98(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
+		len = DrawTires_SquareRoot0(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
 		invLen = DrawTires_ReciprocalLength(len);
 
 		axisX = CTR_MipsMulShift(axisX, invLen, 4);
@@ -231,7 +231,7 @@ static void DrawTires_BuildWheelAxes(struct DrawTiresScratch *scratch, b32 isRef
 		axisZ = MFC2_S(27);
 
 		gte_sqr0_b();
-		len = Unknown_8006ef98(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
+		len = DrawTires_SquareRoot0(CTR_MipsAddLo(CTR_MipsAddLo(MFC2_S(25), MFC2_S(26)), MFC2_S(27)));
 		invLen = CTR_MipsMulShift(wheelSize, CTR_MipsNegLo(DrawTires_ReciprocalLength(len)), 12);
 
 		axisB->x = CTR_MipsMulShift(axisX, invLen, 10);

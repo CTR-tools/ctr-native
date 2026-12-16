@@ -20,7 +20,7 @@ register u32 lightT7 CTR_PSX_REGISTER("$15");
 #define MATH_LIGHT_ARGUMENTS void
 #endif
 
-void Unknown_8006c558(MATH_LIGHT_ARGUMENTS)
+void MATH_MulLightMatrix_r11r12r13r14r15(MATH_LIGHT_ARGUMENTS)
 {
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Snapshot every input before the ordered, possibly aliased stores.

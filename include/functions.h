@@ -452,18 +452,18 @@ void ConvertRotToMatrix_Transpose(MATRIX *m, const SVec3 *rot);
 void MatrixRotate(void *dst, MATRIX *src, MATRIX *rot);
 #ifdef CTR_NATIVE
 // NOTE(aalhendi): Retail matrix kernels/loaders take t3-t7, not C ABI arguments.
-void Unknown_8006c49c(u32 *r0, u32 *r1, u32 *r2, u32 *r3, u32 *r4);
-void Unknown_8006c558(u32 *r0, u32 *r1, u32 *r2, u32 *r3, u32 *r4);
+void MATH_MulRotMatrix_r11r12r13r14r15(u32 *r0, u32 *r1, u32 *r2, u32 *r3, u32 *r4);
+void MATH_MulLightMatrix_r11r12r13r14r15(u32 *r0, u32 *r1, u32 *r2, u32 *r3, u32 *r4);
 void MATRIX_SET_r11r12r13r14r15(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4);
-void Unknown_8006c600(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4);
+void LIGHT_MATRIX_SET_r11r12r13r14r15(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4);
 #endif
 int SquareRoot0_stub(int value);
-VECTOR *Unknown_8006c6c8(VECTOR *input, VECTOR *output, MATRIX *matrix);
+VECTOR *MATH_ApplyMatrixLV_LoadRot(VECTOR *input, VECTOR *output, MATRIX *matrix);
 VECTOR *ApplyMatrixLV_stub(VECTOR *input, VECTOR *output);
 void MATH_MatrixMul(MATRIX *output, MATRIX *input, MATRIX *transform);
 #ifdef CTR_NATIVE
 // NOTE(aalhendi): The retail wheel renderer passes s5 and receives s6, not a0/v0.
-s32 Unknown_8006ef98(s32 radicand);
+s32 DrawTires_SquareRoot0(s32 radicand);
 #endif
 
 void MEMCARD_InitCard(void);

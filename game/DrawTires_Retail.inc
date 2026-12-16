@@ -218,7 +218,7 @@
 	"mfc2 $t0,$26\n" \
 	"mfc2 $t1,$27\n" \
 	"addu $s5,$v1,$t0\n" \
-	"jal Unknown_8006ef98\n" \
+	"jal DrawTires_SquareRoot0\n" \
 	"addu $s5,$s5,$t1\n"
 
 #define DT_SCALE_IR(value, reg, shift) \

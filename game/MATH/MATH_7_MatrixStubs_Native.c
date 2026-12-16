@@ -8,7 +8,7 @@ static inline u32 MATH_Matrix_NegHighWord(u32 value)
 	return MATH_Matrix_NegLowWord(value) << 0x10;
 }
 
-void Unknown_8006c600(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4)
+void LIGHT_MATRIX_SET_r11r12r13r14r15(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4)
 {
 	// NOTE(aalhendi): Retail inputs are t3/t4/t5/t6/t7 and writes GTE regs 8-12.
 	CTC2(r0, 8);
@@ -64,7 +64,7 @@ static void MATH_Matrix_MulIfNonZero(s32 angle, u32 *r0, u32 *r1, u32 *r2, u32 *
 		*r4 = FP_ONE;
 	}
 
-	Unknown_8006c49c(r0, r1, r2, r3, r4);
+	MATH_MulRotMatrix_r11r12r13r14r15(r0, r1, r2, r3, r4);
 }
 
 void ConvertRotToMatrix_InverseTranspose_NoRotY(MATRIX *m, const SVec3 *rot)
@@ -156,7 +156,7 @@ void MatrixRotate(void *dst, MATRIX *src, MATRIX *rot)
 	r3 = CTR_ReadU32At(rot, 0xc);
 	r4 = CTR_ReadU32At(rot, 0x10);
 
-	Unknown_8006c49c(&r0, &r1, &r2, &r3, &r4);
+	MATH_MulRotMatrix_r11r12r13r14r15(&r0, &r1, &r2, &r3, &r4);
 	MATH_Matrix_StoreWords(dst, r0, r1, r2, r3, r4);
 }
 
@@ -209,7 +209,7 @@ s32 SquareRoot0_stub(s32 value)
 	return (s32)root;
 }
 
-VECTOR *Unknown_8006c6c8(VECTOR *input, VECTOR *output, MATRIX *matrix)
+VECTOR *MATH_ApplyMatrixLV_LoadRot(VECTOR *input, VECTOR *output, MATRIX *matrix)
 {
 	MATRIX_SET_r11r12r13r14r15(CTR_ReadU32At(matrix, 0x0), CTR_ReadU32At(matrix, 0x4), CTR_ReadU32At(matrix, 0x8), CTR_ReadU32At(matrix, 0xc),
 	                           CTR_ReadU32At(matrix, 0x10));

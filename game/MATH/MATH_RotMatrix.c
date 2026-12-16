@@ -35,7 +35,7 @@ void MATRIX_SET_r11r12r13r14r15(u32 r0, u32 r1, u32 r2, u32 r3, u32 r4)
 #endif
 
 // Compose three columns through the current ROT matrix and load the product.
-void Unknown_8006c49c(MATH_ROT_ARGUMENTS)
+void MATH_MulRotMatrix_r11r12r13r14r15(MATH_ROT_ARGUMENTS)
 {
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Snapshot all inputs before publishing possibly aliased outputs.
@@ -104,8 +104,8 @@ void Unknown_8006c49c(MATH_ROT_ARGUMENTS)
 	// Reacquire its real input tuple; measure both FUNCs from actual section ends.
 	__asm__ volatile(".set noreorder\n"
 	                 ".Lrot_compose_end:\n"
-	                 ".type Unknown_8006c49c,@function\n"
-	                 ".size Unknown_8006c49c,.Lrot_compose_end-Unknown_8006c49c\n"
+	                 ".type MATH_MulRotMatrix_r11r12r13r14r15,@function\n"
+	                 ".size MATH_MulRotMatrix_r11r12r13r14r15,.Lrot_compose_end-MATH_MulRotMatrix_r11r12r13r14r15\n"
 	                 ".section .MATRIX_SET_r11r12r13r14r15,\"ax\",@progbits\n"
 	                 ".globl MATRIX_SET_r11r12r13r14r15\n"
 	                 ".type MATRIX_SET_r11r12r13r14r15,@function\n"

@@ -35,7 +35,7 @@
 // and leave the product loaded. The shared body uses retail's t3-t7 tuple;
 // native callers use the pointer interface directly.
 #ifdef CTR_NATIVE
-#define CTR_GteComposeRotationWords(r0, r1, r2, r3, r4) Unknown_8006c49c(r0, r1, r2, r3, r4)
+#define CTR_GteComposeRotationWords(r0, r1, r2, r3, r4) MATH_MulRotMatrix_r11r12r13r14r15(r0, r1, r2, r3, r4)
 #else
 static inline void CTR_GteComposeRotationWords(u32 *r0, u32 *r1, u32 *r2, u32 *r3, u32 *r4)
 {
@@ -44,7 +44,7 @@ static inline void CTR_GteComposeRotationWords(u32 *r0, u32 *r1, u32 *r2, u32 *r
 	register u32 t5 CTR_PSX_REGISTER("$13") = *r2;
 	register u32 t6 CTR_PSX_REGISTER("$14") = *r3;
 	register u32 t7 CTR_PSX_REGISTER("$15") = *r4;
-	__asm__ volatile(".set\tnoreorder\n\tjal Unknown_8006c49c\n\tnop\n\t.set\treorder"
+	__asm__ volatile(".set\tnoreorder\n\tjal MATH_MulRotMatrix_r11r12r13r14r15\n\tnop\n\t.set\treorder"
 	                 : "+r"(t3), "+r"(t4), "+r"(t5), "+r"(t6), "+r"(t7)
 	                 :
 	                 : "$3", "$8", "$9", "$31", "memory");

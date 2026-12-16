@@ -482,8 +482,9 @@ static void RenderBucket_LoadMatrixWords(const MATRIX *m, u32 *m0, u32 *m1, u32 
 static void RenderBucket_GteLoadLightMatrixWords(const MATRIX *m)
 {
 	// NOTE(aalhendi): The retail loader consumes t3-t7, not C ABI arguments.
-	Unknown_8006c600(CTR_ReadU32At(m, offsetof(MATRIX, m[0][0])), CTR_ReadU32At(m, offsetof(MATRIX, m[0][2])), CTR_ReadU32At(m, offsetof(MATRIX, m[1][1])),
-	                 CTR_ReadU32At(m, offsetof(MATRIX, m[2][0])), CTR_ReadU32At(m, offsetof(MATRIX, m[2][2])));
+	LIGHT_MATRIX_SET_r11r12r13r14r15(CTR_ReadU32At(m, offsetof(MATRIX, m[0][0])), CTR_ReadU32At(m, offsetof(MATRIX, m[0][2])),
+	                                 CTR_ReadU32At(m, offsetof(MATRIX, m[1][1])), CTR_ReadU32At(m, offsetof(MATRIX, m[2][0])),
+	                                 CTR_ReadU32At(m, offsetof(MATRIX, m[2][2])));
 }
 
 #include "RenderBucket_LightMatrix.c"
