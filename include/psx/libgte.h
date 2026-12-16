@@ -65,7 +65,7 @@ CTR_STATIC_ASSERT(sizeof(SVECTOR) == 0x8);
 CTR_STATIC_ASSERT(sizeof(CVECTOR) == 0x4);
 CTR_STATIC_ASSERT(sizeof(DVECTOR) == 0x4);
 
-extern void InitGeom();
+extern void InitGeom(void);
 extern void SetGeomOffset(int ofx, int ofy);
 extern void SetGeomScreen(int h);
 
@@ -73,8 +73,8 @@ extern void SetRotMatrix(MATRIX *m);
 extern void SetLightMatrix(MATRIX *m);
 extern void SetColorMatrix(MATRIX *m);
 extern void SetTransMatrix(MATRIX *m);
-extern void PushMatrix();
-extern void PopMatrix();
+extern void PushMatrix(void);
+extern void PopMatrix(void);
 VECTOR *ApplyMatrix(MATRIX *m, SVECTOR *v0, VECTOR *v1);
 VECTOR *ApplyRotMatrix(SVECTOR *v0, VECTOR *v1);
 VECTOR *ApplyRotMatrixLV(VECTOR *v0, VECTOR *v1);

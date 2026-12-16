@@ -6,7 +6,7 @@ DriverModelExtraSlot driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] = {
     [2] = {.fileBase = 0},
 };
 
-void LOAD_GlobalModelPtrs_MPK()
+void LOAD_GlobalModelPtrs_MPK(void)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
 	int i;

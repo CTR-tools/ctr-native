@@ -76,7 +76,7 @@ int LOAD_InitCDvol(void)
 	return 0;
 }
 
-void LOAD_InitCD()
+void LOAD_InitCD(void)
 {
 #ifdef CTR_NATIVE
 	NativeCD_Init();

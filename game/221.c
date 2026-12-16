@@ -155,7 +155,7 @@ static void CC_EndEvent_UnlockRewardBit(struct AdvProgress *adv, s32 rewardBit)
 }
 #endif
 
-void CC_EndEvent_DrawMenu()
+void CC_EndEvent_DrawMenu(void)
 {
 	struct GameTracker *comparisonGT;
 	struct Driver *driver;

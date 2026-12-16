@@ -54,7 +54,7 @@ int CseqMusic_Start(u16 songID, s32 deltaBPM, struct SongSet *songSet, int songS
 }
 
 // pause all songs
-void CseqMusic_Pause()
+void CseqMusic_Pause(void)
 {
 	int i;
 	struct Song *song;
@@ -86,7 +86,7 @@ void CseqMusic_Pause()
 }
 
 // resume all songs
-void CseqMusic_Resume()
+void CseqMusic_Resume(void)
 {
 	int i;
 	struct Song *song;
@@ -301,7 +301,7 @@ void CseqMusic_Stop(u16 songID)
 	Smart_ExitCriticalSection();
 }
 
-void CseqMusic_StopAll()
+void CseqMusic_StopAll(void)
 {
 	int i;
 	struct Song *song;

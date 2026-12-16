@@ -58,12 +58,12 @@ typedef struct PADRAW
 extern void PadInitDirect(unsigned char *pad1, unsigned char *pad2);
 extern void PadInitMtap(unsigned char *unk00, unsigned char *unk01);
 extern void PadInitGun(unsigned char *unk00, int unk01);
-extern int PadChkVsync();
-extern void PadStartCom();
-extern void PadStopCom();
+extern int PadChkVsync(void);
+extern void PadStartCom(void);
+extern void PadStopCom(void);
 extern unsigned int PadEnableCom(unsigned int unk00);
 extern void PadEnableGun(unsigned char unk00);
-extern void PadRemoveGun();
+extern void PadRemoveGun(void);
 extern int PadGetState(int port);
 extern int PadInfoMode(int port, int term, int offs);
 extern int PadInfoAct(int port, int acno, int term);

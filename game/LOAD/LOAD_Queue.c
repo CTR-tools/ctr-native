@@ -88,7 +88,7 @@ __asm__(".section .LOAD_CDRequestCallback,\"ax\",@progbits\n"
 #endif
 
 #ifdef CTR_NATIVE
-void LOAD_NextQueuedFile()
+void LOAD_NextQueuedFile(void)
 #else
 // NOTE(aalhendi): Retail tests queueReady before the stack frame is opened.
 // The entry load falls through to the C body in the same function section.
@@ -100,7 +100,7 @@ __asm__(".section .LOAD_NextQueuedFile,\"ax\",@progbits\n"
         "lbu $2,308($28)\n"
         ".text\n");
 void LOAD_QueueNextBody() CTR_PSX_MATCH_SECTION(".LOAD_NextQueuedFile");
-void LOAD_QueueNextBody()
+void LOAD_QueueNextBody(void)
 #endif
 {
 	struct LoadQueueSlot *curr;

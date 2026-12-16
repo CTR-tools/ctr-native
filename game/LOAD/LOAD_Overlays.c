@@ -161,7 +161,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 		// overlay-owned data that retail would refresh by streaming into OVR_Region3.
 		gGT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 		LOAD_NativeResetThreadsOverlay((enum OverlayIndex)overlayIndex);
-		((void (*)())overlayCallbackFuncs[threadIndex])();
+		((void (*)(void))overlayCallbackFuncs[threadIndex])();
 #endif
 	}
 }

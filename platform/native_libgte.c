@@ -46,7 +46,7 @@ internal inline s32 fst_max(s32 a, s32 b)
 	return a - (diff & dsgn);
 }
 
-void InitGeom()
+void InitGeom(void)
 {
 	C2_ZSF3 = 341;
 	C2_ZSF4 = 256;
@@ -72,7 +72,7 @@ s32 matrixLevel = 0;
 MATRIX stack[MAX_NUM_MATRICES];    // unk_410
 MATRIX *currentMatrix = &stack[0]; // unk_40C
 
-void PushMatrix()
+void PushMatrix(void)
 {
 	if (matrixLevel < 20)
 	{
@@ -90,7 +90,7 @@ void PushMatrix()
 	}
 }
 
-void PopMatrix()
+void PopMatrix(void)
 {
 	if (matrixLevel > 0)
 	{

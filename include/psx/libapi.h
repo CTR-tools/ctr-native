@@ -20,7 +20,7 @@ extern int ResetRCnt(int spec);
 extern int StartRCnt(int spec);
 extern int StopRCnt(int spec);
 
-extern int OpenEvent(unsigned int desc, int spec, int mode, s32 (*func)());
+extern int OpenEvent(unsigned int desc, int spec, int mode, s32 (*func)(void));
 extern int CloseEvent(unsigned int event);
 extern int WaitEvent(unsigned int event);
 extern int TestEvent(unsigned int event);
@@ -29,7 +29,7 @@ extern int DisableEvent(unsigned int event);
 extern void DeliverEvent(unsigned int ev1, int ev2);
 extern void UnDeliverEvent(unsigned int ev1, int ev2);
 
-extern int OpenTh(int (*func)(), unsigned int, unsigned int);
+extern int OpenTh(int (*func)(void), unsigned int, unsigned int);
 extern int CloseTh(int unk00);
 extern int ChangeTh(int unk00);
 
@@ -53,27 +53,27 @@ extern int Exec(struct EXEC *unk00, int, char **);
 extern int LoadExec(char *unk00, unsigned int, unsigned int);
 
 extern int InitPAD(char *unk00, int, char *, int);
-extern int StartPAD();
-extern void StopPAD();
-extern void EnablePAD();
-extern void DisablePAD();
+extern int StartPAD(void);
+extern void StopPAD(void);
+extern void EnablePAD(void);
+extern void DisablePAD(void);
 
-extern void FlushCache();
-extern void ReturnFromException();
+extern void FlushCache(void);
+extern void ReturnFromException(void);
 #if !defined(CTR_NATIVE)
-extern int EnterCriticalSection();
-extern void ExitCriticalSection();
+extern int EnterCriticalSection(void);
+extern void ExitCriticalSection(void);
 #endif
-extern void Exception();
-extern void SwEnterCriticalSection();
-extern void SwExitCriticalSection();
+extern void Exception(void);
+extern void SwEnterCriticalSection(void);
+extern void SwExitCriticalSection(void);
 
 extern u32 SetSp(u32 newsp);
-extern u32 GetSp();
-extern u32 GetGp();
-extern u32 GetCr();
-extern u32 GetSr();
-extern u32 GetSysSp();
+extern u32 GetSp(void);
+extern u32 GetGp(void);
+extern u32 GetCr(void);
+extern u32 GetSr(void);
+extern u32 GetSysSp(void);
 
 extern int SetConf(unsigned int, unsigned int, unsigned int);
 extern void GetConf(unsigned int *, unsigned int *, unsigned int *);
@@ -96,14 +96,14 @@ extern void ChangeClearPAD(int);
 
 /* prototypes added by shino 96/05/22 */
 extern void InitCARD(int val);
-extern int StartCARD();
-extern int StopCARD();
-extern void _bu_init();
+extern int StartCARD(void);
+extern int StopCARD(void);
+extern void _bu_init(void);
 extern int _card_info(int chan);
 extern int _card_clear(int chan);
 extern int _card_load(int chan);
 extern int _card_auto(int val);
-extern void _new_card();
+extern void _new_card(void);
 extern int _card_status(int drv);
 extern int _card_wait(int drv);
 extern unsigned int _card_chan(void);

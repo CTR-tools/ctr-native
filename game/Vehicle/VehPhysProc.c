@@ -2194,14 +2194,14 @@ driftFrameDone:
 	{
 		// Play the SFX of near-spinout
 
-		int turnWobbleAngleAbs = driver->turnWobbleAngle;
-		if (turnWobbleAngleAbs < 0)
+		int spinoutWobbleAngleAbs = driver->turnWobbleAngle;
+		if (spinoutWobbleAngleAbs < 0)
 		{
-			turnWobbleAngleAbs = CTR_MipsNegLo(turnWobbleAngleAbs);
+			spinoutWobbleAngleAbs = CTR_MipsNegLo(spinoutWobbleAngleAbs);
 		}
 
 		// if low distortion
-		if (turnWobbleAngleAbs < VEH_PHYS_PROC_TURN_WOBBLE_START_ANGLE_MAX)
+		if (spinoutWobbleAngleAbs < VEH_PHYS_PROC_TURN_WOBBLE_START_ANGLE_MAX)
 		{
 			// count up for 8 frames
 			driver->turnWobbleTimer = VEH_PHYS_PROC_TURN_WOBBLE_START_TIMER;

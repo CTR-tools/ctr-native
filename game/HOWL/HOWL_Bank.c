@@ -15,7 +15,7 @@ struct SampleBlockHeader *ptrSampleBlock1;
 struct SampleBlockHeader *ptrSampleBlock2;
 struct Bank howlBanks[8] = {{0}};
 
-void Bank_ResetAllocator()
+void Bank_ResetAllocator(void)
 {
 	numAudioBanks = 0;
 	g_audioAllocPtr = 0x202;
@@ -73,7 +73,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	return result;
 }
 
-int Bank_AssignSpuAddrs()
+int Bank_AssignSpuAddrs(void)
 {
 	s32 i;
 	s32 ret;
@@ -394,7 +394,7 @@ int Bank_Load(int bankID, struct Bank *ptrBank)
 	return 1;
 }
 
-int Bank_DestroyLast()
+int Bank_DestroyLast(void)
 {
 	u8 count = numAudioBanks;
 
@@ -430,7 +430,7 @@ void Bank_DestroyUntilIndex(int index)
 	}
 }
 
-void Bank_DestroyAll()
+void Bank_DestroyAll(void)
 {
 	u8 count = numAudioBanks;
 

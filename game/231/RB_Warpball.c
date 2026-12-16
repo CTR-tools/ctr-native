@@ -235,19 +235,19 @@ void RB_Warpball_SetTargetDriver(struct TrackerWeapon *tw)
 	{
 		if (pathStarts[i] != NULL)
 		{
-			struct CheckpointNode *pathNode = pathStarts[i];
+			struct CheckpointNode *backNode = pathStarts[i];
 			for (j = 0; j < 3; j++)
 			{
-				if (pathNode == backwardTarget)
+				if (backNode == backwardTarget)
 				{
 					tw->flags = (s16)(tw->flags | TRACKER_FLAG_WARPBALL_TARGET_PATH) & ~TRACKER_FLAG_WARPBALL_FALLBACK_PATH;
 					break;
 				}
-				if (pathNode->nextIndex_right != 0xff)
+				if (backNode->nextIndex_right != 0xff)
 				{
-					pathStarts[1] = &GAME_TRACKER->level1->ptr_restart_points[pathNode->nextIndex_right];
+					pathStarts[1] = &GAME_TRACKER->level1->ptr_restart_points[backNode->nextIndex_right];
 				}
-				pathNode = &GAME_TRACKER->level1->ptr_restart_points[pathNode->nextIndex_backward];
+				backNode = &GAME_TRACKER->level1->ptr_restart_points[backNode->nextIndex_backward];
 			}
 		}
 	}

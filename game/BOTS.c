@@ -1601,18 +1601,18 @@ void BOTS_Adv_AdjustDifficulty(void)
 		{
 			BOTS_Adv_LerpCupDifficulty(cupDifficulty, tailHi, tailLo);
 			{
-				register s16 *tailDst CTR_PSX_REGISTER("$9");
-				s16 *tailHi;
-				register s32 savedFactor CTR_PSX_REGISTER("$5");
-				register s16 *tailLo CTR_PSX_REGISTER("$8");
-				CTR_PSX_LOAD_WORD(tailDst, cup_difficultyParams);
-				CTR_PSX_LOAD_WORD(tailHi, difficultyParamsHi);
-				tailLo = difficultyParamsLo;
-				CTR_PSX_OBSERVE_VALUE(tailLo);
-				savedFactor = CTR_MipsSll(cupDifficulty, 16);
-				CTR_PSX_OBSERVE_VALUE(savedFactor);
+				register s16 *cupTailDst CTR_PSX_REGISTER("$9");
+				s16 *cupTailHi;
+				register s32 cupSavedFactor CTR_PSX_REGISTER("$5");
+				register s16 *cupTailLo CTR_PSX_REGISTER("$8");
+				CTR_PSX_LOAD_WORD(cupTailDst, cup_difficultyParams);
+				CTR_PSX_LOAD_WORD(cupTailHi, difficultyParamsHi);
+				cupTailLo = difficultyParamsLo;
+				CTR_PSX_OBSERVE_VALUE(cupTailLo);
+				cupSavedFactor = CTR_MipsSll(cupDifficulty, 16);
+				CTR_PSX_OBSERVE_VALUE(cupSavedFactor);
 				{
-					BOTS_Adv_LerpRemainingDifficulty(tailDst, savedFactor, tailHi, tailLo, 0);
+					BOTS_Adv_LerpRemainingDifficulty(cupTailDst, cupSavedFactor, cupTailHi, cupTailLo, 0);
 				}
 			}
 		}

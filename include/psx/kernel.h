@@ -114,7 +114,7 @@ struct EvCB
 	int status;
 	int spec;
 	int mode;
-	int (*FHandler)();
+	int (*FHandler)(void);
 	int system[2]; /* reserved by system */
 };
 

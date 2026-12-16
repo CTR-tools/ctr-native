@@ -1214,9 +1214,9 @@ void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *driverArg)
 
 		if (d->baseSpeed < CTR_MipsNegLo(d->wallRubSpeedLimit))
 		{
-			u16 wallRubSpeedLimit = d->wallRubSpeedLimit;
+			u16 minWallRubSpeed = d->wallRubSpeedLimit;
 
-			d->baseSpeed = (s16)CTR_MipsNegLo(wallRubSpeedLimit);
+			d->baseSpeed = (s16)CTR_MipsNegLo(minWallRubSpeed);
 		}
 	}
 
@@ -1242,16 +1242,16 @@ void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *driverArg)
 	{
 		if (((d->terrainMeta1->flags & TERRAIN_FLAG_ACCEL_WHILE_REVERSE_SLIDING) == 0) || (d->baseSpeed < 1) || (d->speedApprox >= 0))
 		{
-			int speedApprox = d->speedApprox;
-			int absSpeedApprox = speedApprox;
+			int slideSpeedApprox = d->speedApprox;
+			int absSpeedApprox = slideSpeedApprox;
 
-			if (speedApprox < 0)
+			if (slideSpeedApprox < 0)
 			{
 				CTR_PSX_NEGATE_IN_PLACE(absSpeedApprox);
 			}
 
-			if ((absSpeedApprox > VEH_PHYS_JUMP_REVERSE_SLIDE_SPEED_COMPARE) && ((d->baseSpeed < 1) || (speedApprox < 1)) &&
-			    ((d->baseSpeed >= 0) || (speedApprox >= 0)))
+			if ((absSpeedApprox > VEH_PHYS_JUMP_REVERSE_SLIDE_SPEED_COMPARE) && ((d->baseSpeed < 1) || (slideSpeedApprox < 1)) &&
+			    ((d->baseSpeed >= 0) || (slideSpeedApprox >= 0)))
 			{
 				goto PROCESS_ACCEL;
 			}

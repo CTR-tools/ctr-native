@@ -1001,7 +1001,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 
 		if (cDC->BlastedLerp.boolLerpPending != 0)
 		{
-			scratchWork->camera.delta.y = scratchWork->camera.pos.y + (s32) * (s16 *)((s32)cDC + 0xc8);
+			scratchWork->camera.delta.y = scratchWork->camera.pos.y + (s32)cDC->BlastedLerp.unkOffset[0];
 		}
 
 		if (d->kartState == KS_MASK_GRABBED)

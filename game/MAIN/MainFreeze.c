@@ -655,13 +655,13 @@ void MainFreeze_ConfigSetupEntry(void)
 		{
 			int wheelProduct;
 			struct GameTracker *tracker;
-			int sin;
+			int wheelSin;
 
-			sin = MainFreeze_ConfigSin(value);
+			wheelSin = MainFreeze_ConfigSin(value);
 			iSpacing = (u32)((s16)i - 1);
 			CTR_PSX_SHIFT_LEFT_IN_PLACE(iSpacing, 5);
 			// NOTE(aalhendi): Retail reads the full word before narrowing the drawn Y coordinate.
-			wheelProduct = sin * (s32)iSpacing;
+			wheelProduct = wheelSin * (s32)iSpacing;
 			baseY = analogConfigWheelCenterY;
 			yOffset = wheelProduct >> 12;
 			yOffset += 0x20;

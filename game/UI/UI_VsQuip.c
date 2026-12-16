@@ -159,11 +159,11 @@ void UI_VsQuipAssign(struct Driver *driver, struct QuipMeta *meta, struct Driver
 
 			{
 				// NOTE(aalhendi): Retail rereads the old quip after the tie test.
-				struct QuipStr *oldQuip = (struct QuipStr *)driver->EndOfRaceComment_ptrQuip;
+				struct QuipStr *reloadedQuip = (struct QuipStr *)driver->EndOfRaceComment_ptrQuip;
 
-				if ((oldQuip != NULL) && (oldQuip->priority < 0))
+				if ((reloadedQuip != NULL) && (reloadedQuip->priority < 0))
 				{
-					oldQuip->priority = -oldQuip->priority;
+					reloadedQuip->priority = -reloadedQuip->priority;
 				}
 			}
 		}

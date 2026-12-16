@@ -324,12 +324,12 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							register u32 *orderingTable CTR_PSX_REGISTER("$3");
 							struct IconGroup *iconGroup;
 							struct DB *backBuffer;
-							register u32 workV0 CTR_PSX_REGISTER("$2");
+							register u32 starColorAddr CTR_PSX_REGISTER("$2");
 
-							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, "mm_cupStarColors");
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, "mm_cupStarColors", (u32)mm_cupStarColors);
-							workV0 = starOffset + workV0;
-							starColorIndex = *(u16 *)workV0;
+							CTR_PSX_LOAD_SYMBOL_PAGE(starColorAddr, "mm_cupStarColors");
+							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(starColorAddr, "mm_cupStarColors", (u32)mm_cupStarColors);
+							starColorAddr = starOffset + starColorAddr;
+							starColorIndex = *(u16 *)starColorAddr;
 
 							starX = 0;
 							if ((signedCupIndex != 0) && (signedCupIndex != 2))

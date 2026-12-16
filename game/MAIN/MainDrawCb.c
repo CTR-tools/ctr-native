@@ -7,7 +7,7 @@ void *MainDrawCb_DrawSyncPtr;
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 
-void MainDrawCb_DrawSync()
+void MainDrawCb_DrawSync(void)
 {
 	struct GameTracker *gGT;
 	gGT = GAME_TRACKER;
@@ -21,7 +21,7 @@ void MainDrawCb_DrawSync()
 }
 
 // NOTE(aalhendi): CTR_NATIVE keeps native input/audio/VRAM bridge work.
-void MainDrawCb_Vsync()
+void MainDrawCb_Vsync(void)
 {
 	struct GameTracker *gGT;
 	struct GameTracker *drawSyncTracker;

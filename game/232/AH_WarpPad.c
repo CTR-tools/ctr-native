@@ -121,7 +121,7 @@ CTR_STATIC_ASSERT(offsetof(struct WarpPad, lightDirGem) == 0x50);
 CTR_STATIC_ASSERT(offsetof(struct WarpPad, digit10s) == 0x68);
 CTR_STATIC_ASSERT(offsetof(struct WarpPad, levelID) == 0x6c);
 
-void AH_WarpPad_AllWarppadNum()
+void AH_WarpPad_AllWarppadNum(void)
 {
 	struct Thread *t = GAME_TRACKER->threadBuckets[WARPPAD].thread;
 

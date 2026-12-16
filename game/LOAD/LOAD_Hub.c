@@ -63,7 +63,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 #endif
 }
 
-void LOAD_Hub_SwapNow()
+void LOAD_Hub_SwapNow(void)
 {
 	// stall until load is done
 	while (GAME_TRACKER->level2 == 0)

@@ -36,7 +36,7 @@ void QueueLoadTrack_MenuProc(struct RectMenu *menu)
 }
 
 
-struct RectMenu *QueueLoadTrack_GetMenuPtr()
+struct RectMenu *QueueLoadTrack_GetMenuPtr(void)
 {
 	return &menuQueueLoadTrack;
 }

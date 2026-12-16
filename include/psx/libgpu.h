@@ -735,7 +735,7 @@ extern int SetGraphDebug(int level);
 extern int StoreImage(RECT16 *rect, u32 *p);
 extern u32 *ClearOTag(u32 *ot, int n);
 extern u32 *ClearOTagR(u32 *ot, int n);
-extern u32 *FntFlush();
+extern u32 *FntFlush(void);
 extern u32 *KanjiFntFlush(int id);
 extern u32 DrawSyncCallback(void (*func)(void));
 extern u16 GetClut(int x, int y);

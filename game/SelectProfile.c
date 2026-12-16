@@ -283,7 +283,7 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	RECTMENU_DrawInnerRect(&profileRect, (s16)menuFlag, &GAME_TRACKER->backBuffer->otMem.uiOT[3]);
 }
 
-void SelectProfile_GetTrackID()
+void SelectProfile_GetTrackID(void)
 {
 	menuGreenLoadSave.rowSelected = 1;
 	advProgress.HubLevYouSavedOn = GAME_TRACKER->levelID;

@@ -163,16 +163,16 @@ void GAMEPROG_ResetHighScores(struct GameProgress *gameProg)
 
 			for (k = 0; k < MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE - 1; k++)
 			{
-				s32 characterID = seed + k + 1;
-				characterID %= PENTA_PENGUIN;
+				s32 entryCharacterID = seed + k + 1;
+				entryCharacterID %= PENTA_PENGUIN;
 				CTR_PSX_DEPEND_VALUE(modeIndex, k);
 
-				strcpy(track->scoreEntry[modeIndex][k + 1].name, lngStrings[characters[characterID].name_LNG_short]);
+				strcpy(track->scoreEntry[modeIndex][k + 1].name, lngStrings[characters[entryCharacterID].name_LNG_short]);
 				entryBase = (u8 *)progress + (k * (s32)sizeof(struct HighScoreEntry) +
 				                              modeIndex * MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE * (s32)sizeof(struct HighScoreEntry) + trackOffset);
 				// NOTE(aalhendi): Leave the profile-header bias in the field addresses
 				// so GCC folds it into the stores instead of advancing entryBase.
-				((struct HighScoreEntry *)(entryBase + OFFSETOF(struct GameProgress, highScoreTracks)))[1].characterID = characterID;
+				((struct HighScoreEntry *)(entryBase + OFFSETOF(struct GameProgress, highScoreTracks)))[1].characterID = entryCharacterID;
 				((struct HighScoreEntry *)(entryBase + OFFSETOF(struct GameProgress, highScoreTracks)))[1].time = MEMCARD_HIGH_SCORE_DEFAULT_TIME;
 			}
 			// NOTE(aalhendi): Retain track values through both modes; the name seed,

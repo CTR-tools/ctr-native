@@ -154,7 +154,7 @@ u32 CDSYS_GetFilePosInt(char *fileString, int *filePos)
 	return result;
 }
 
-void CDSYS_SetMode_StreamData()
+void CDSYS_SetMode_StreamData(void)
 {
 	u8 buf[8];
 	s32 xnfLoaded;
@@ -212,7 +212,7 @@ void CDSYS_SetMode_StreamData()
 	}
 }
 
-void CDSYS_SetMode_StreamAudio()
+void CDSYS_SetMode_StreamAudio(void)
 {
 	u8 buf[8];
 
@@ -965,7 +965,7 @@ failed:
 	return 0;
 }
 
-void CDSYS_XAPauseRequest()
+void CDSYS_XAPauseRequest(void)
 {
 	if (boolUseDisc == 0)
 	{
@@ -994,7 +994,7 @@ void CDSYS_XAPauseRequest()
 	XA_VolumeDeduct = CDSYS_XA_FADE_VOLUME_STEP;
 }
 
-void CDSYS_XAPauseForce()
+void CDSYS_XAPauseForce(void)
 {
 	if (boolUseDisc == 0)
 	{
@@ -1026,7 +1026,7 @@ void CDSYS_XAPauseForce()
 	XA_PauseFrame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
 }
 
-void CDSYS_XAPauseAtEnd()
+void CDSYS_XAPauseAtEnd(void)
 {
 // NOTE(aalhendi): Native services no-disc playback here; retail checks the
 // shared finished flag directly, including when disc use is disabled.

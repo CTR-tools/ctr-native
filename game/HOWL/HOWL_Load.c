@@ -317,7 +317,7 @@ stageExit:
 	return songLoadStage == 3;
 }
 
-void howl_ErasePtrCseqHeader()
+void howl_ErasePtrCseqHeader(void)
 {
 	// NOTE(aalhendi): Retail clears this pointer before the return delay slot.
 	*(struct CseqHeader *volatile *)&ptrCseqHeader = 0;

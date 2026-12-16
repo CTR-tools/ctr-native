@@ -174,7 +174,7 @@ s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".sbss.framesDrivingSameDir
 
 // To do: add a header
 
-void UI_RenderFrame_Racing()
+void UI_RenderFrame_Racing(void)
 {
 	s8 anyDriverRollingItem;
 	int partTimeVariable1;

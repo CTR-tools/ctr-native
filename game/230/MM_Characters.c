@@ -1305,7 +1305,7 @@ dontDrawSelectCharacter:
 					playerIconPtr = &iconPerPlayer[navigationPlayerIndex];
 					do
 					{
-						s16 otherPlayerIndex;
+						s16 collisionPlayerIndex;
 
 						previousCandidateIcon = candidateIcon;
 						candidateIcon = MM_Characters_GetNextDriver(direction, previousCandidateIcon);
@@ -1358,7 +1358,7 @@ dontDrawSelectCharacter:
 						}
 
 						candidateInUseByOtherPlayer = false;
-						otherPlayerIndex = collisionPlayerIndexStart;
+						collisionPlayerIndex = collisionPlayerIndexStart;
 						if (GAME_TRACKER_RELOAD()->numPlyrNextGame != 0)
 						{
 							collisionCandidateWord = candidateIcon << 16;
@@ -1366,13 +1366,13 @@ dontDrawSelectCharacter:
 							collisionCandidate = collisionCandidateWord >> 16;
 							collisionPlayerCount = collisionGameTracker->numPlyrNextGame;
 						collisionScan:
-							if ((otherPlayerIndex != navigationPlayerIndex) && (collisionCandidate == iconPerPlayer[otherPlayerIndex]))
+							if ((collisionPlayerIndex != navigationPlayerIndex) && (collisionCandidate == iconPerPlayer[collisionPlayerIndex]))
 							{
 								candidateInUseByOtherPlayer = true;
 								goto collisionScanComplete;
 							}
-							otherPlayerIndex++;
-							if (otherPlayerIndex < collisionPlayerCount)
+							collisionPlayerIndex++;
+							if (collisionPlayerIndex < collisionPlayerCount)
 							{
 								goto collisionScan;
 							}

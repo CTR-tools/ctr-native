@@ -64,7 +64,7 @@
 
 #ifndef CC
 #if defined(__GNUC__)
-#if _WIN32
+#ifdef _WIN32
 #ifndef __clang__
 #define CC "MINGW-GCC"
 #else

@@ -328,7 +328,7 @@ void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
 }
 
 
-void PushBuffer_FadeAllWindows()
+void PushBuffer_FadeAllWindows(void)
 {
 	int i;
 

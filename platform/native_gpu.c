@@ -724,7 +724,7 @@ void MakeColourQuad(GrVertex *vertex, bool shadeTexOn, u8 *col0, u8 *col1, u8 *c
 	vertex[3].a = 255;
 }
 
-void TriangulateQuad()
+void TriangulateQuad(void)
 {
 	/*
 	Triangulate like this:
@@ -941,7 +941,7 @@ internal void SetPSXMaskState(u32 code)
 //
 // Draws all polygons after AggregatePTAG
 //
-void DrawAllSplits()
+void DrawAllSplits(void)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_ALL_SPLITS);
 	// CPU-originated LoadImage, MoveImage, and fill commands are GPU-visible
