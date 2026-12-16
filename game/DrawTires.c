@@ -40,7 +40,7 @@ static int DrawTiresSolid_ReadMatrixWord(const MATRIX *matrix, int offset)
 	return (int)CTR_ReadU32LE((const char *)matrix + offset);
 }
 
-static struct TrigPair DrawTiresSolid_TrigAngleSinCos(int angle)
+static struct TrigPair DrawTires_TrigAngleSinCos(int angle)
 {
 	struct TrigPair pair;
 
@@ -77,9 +77,9 @@ static void DrawTiresSolid_InitScratch(struct DrawTiresScratch *scratch, u8 numP
 	}
 }
 
-static void DrawTiresSolid_AddHazardOffset(struct DrawTiresPackedVec3 *rim, int angle, int shift)
+static void DrawTires_AddHazardOffset(struct DrawTiresPackedVec3 *rim, int angle, int shift)
 {
-	struct TrigPair spin = DrawTiresSolid_TrigAngleSinCos(angle);
+	struct TrigPair spin = DrawTires_TrigAngleSinCos(angle);
 
 	rim->y = (s16)(rim->y + (spin.cos >> shift));
 	rim->z.halves.lo = (s16)(rim->z.halves.lo + (spin.sin >> shift));
@@ -121,7 +121,7 @@ s32 Unknown_8006ef98(s32 radicand)
 	return (s32)root;
 }
 
-static void DrawTiresSolid_BuildWheelLocalPairs(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, struct InstDrawPerPlayer *idpp)
+static void DrawTires_BuildWheelLocalPairs(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, struct InstDrawPerPlayer *idpp)
 {
 	int wheelX = (inst->scale.x * 0x90) >> 12;
 	int negWheelX = -wheelX;
@@ -157,7 +157,7 @@ static void DrawTiresSolid_BuildWheelLocalPairs(struct DrawTiresScratch *scratch
 	scratch->otRangeSecondary = idpp->otRangeSecondary;
 	scratch->wheelSize.word = (s16)VehPhysForce_ScaleValue(driver, driver->wheelSize);
 
-	struct TrigPair steering = DrawTiresSolid_TrigAngleSinCos(driver->wheelRotation * 4);
+	struct TrigPair steering = DrawTires_TrigAngleSinCos(driver->wheelRotation * 4);
 	scratch->wheelLocal[0].rim.x = scratch->wheelLocal[0].center.x - steering.cos;
 	scratch->wheelLocal[0].rim.z.word = scratch->wheelLocal[0].center.z.word + steering.sin;
 	scratch->wheelLocal[1].rim.x = scratch->wheelLocal[1].center.x + steering.cos;
@@ -170,10 +170,10 @@ static void DrawTiresSolid_BuildWheelLocalPairs(struct DrawTiresScratch *scratch
 		hazardAngle *= 2;
 	}
 
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[0].rim, hazardAngle, hazardShift);
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[2].rim, hazardAngle + 0x400, hazardShift);
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[1].rim, hazardAngle + 0x800, hazardShift);
-	DrawTiresSolid_AddHazardOffset(&scratch->wheelLocal[3].rim, hazardAngle + 0xc00, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[0].rim, hazardAngle, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[2].rim, hazardAngle + 0x400, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[1].rim, hazardAngle + 0x800, hazardShift);
+	DrawTires_AddHazardOffset(&scratch->wheelLocal[3].rim, hazardAngle + 0xc00, hazardShift);
 }
 
 static void DrawTiresSolid_SetupGteState(struct DrawTiresScratch *scratch, struct Instance *inst, struct InstDrawPerPlayer *idpp, struct PushBuffer *pb)
@@ -616,7 +616,7 @@ static int DrawTiresSolid_StagePlayer(struct DrawTiresScratch *scratch, struct D
 	scratch->otRangeStart = scratch->depthOffsetStartBytes + idpp->otRangeNormal;
 	scratch->otRangeEnd = scratch->depthOffsetEndBytes + idpp->otRangeNormal;
 
-	DrawTiresSolid_BuildWheelLocalPairs(scratch, driver, inst, idpp);
+	DrawTires_BuildWheelLocalPairs(scratch, driver, inst, idpp);
 	DrawTiresSolid_SetupGteState(scratch, inst, idpp, pb);
 	DrawTiresSolid_BuildWheelAxes(scratch);
 	DrawTiresSolid_SetupProjectionState(pb);
@@ -708,76 +708,6 @@ static void DrawTiresReflection_InitScratch(struct DrawTiresScratch *scratch, u8
 	{
 		scratch->jumpTable[i] = sDrawTiresReflectionJumpTable[i];
 	}
-}
-
-static void DrawTiresReflection_AddHazardOffset(struct DrawTiresPackedVec3 *rim, int angle, int shift)
-{
-	struct TrigPair spin = DrawTiresSolid_TrigAngleSinCos(angle);
-
-	rim->y = (s16)(rim->y + (spin.cos >> shift));
-	rim->z.halves.lo = (s16)(rim->z.halves.lo + (spin.sin >> shift));
-}
-
-static void DrawTiresReflection_BuildWheelLocalPairs(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst,
-                                                     struct InstDrawPerPlayer *idpp)
-{
-	int hazardShift = 9;
-
-	// NOTE(aalhendi): PSX-backfeed blocker: retail DrawTires_Reflection loads
-	// Instance.scale[0] at 0x8006f0e0, then the push-buffer branch delay slot at
-	// 0x8006f0e8 overwrites v1 with instFlags & 0x100 before the multiply at
-	// 0x8006f10c. Native makes that register lineage explicit until the exact
-	// delay-slot/register ABI is restored for PSX backfeed.
-	int wheelX = ((scratch->instFlags & PUSHBUFFER_EXISTS) * 0x90) >> 12;
-	int negWheelX = -wheelX;
-
-	scratch->wheelLocal[0].center.x = wheelX;
-	scratch->wheelLocal[2].center.x = wheelX;
-	scratch->wheelLocal[1].center.x = negWheelX;
-	scratch->wheelLocal[3].center.x = negWheelX;
-	scratch->wheelLocal[0].rim.x = wheelX - 0x1000;
-	scratch->wheelLocal[2].rim.x = wheelX - 0x1000;
-	scratch->wheelLocal[1].rim.x = negWheelX + 0x1000;
-	scratch->wheelLocal[3].rim.x = negWheelX + 0x1000;
-
-	int wheelY = (inst->scale.y * 0x40) >> 12;
-	for (int wheelIndex = 0; wheelIndex < 4; wheelIndex++)
-	{
-		scratch->wheelLocal[wheelIndex].center.y = wheelY;
-		scratch->wheelLocal[wheelIndex].rim.y = 0;
-	}
-
-	int wheelFrontZ = (inst->scale.z * 0xc7) >> 12;
-	scratch->wheelLocal[0].center.z.word = wheelFrontZ;
-	scratch->wheelLocal[1].center.z.word = wheelFrontZ;
-
-	int wheelRearZ = (inst->scale.z * -0x60) >> 12;
-	scratch->wheelLocal[2].center.z.word = wheelRearZ;
-	scratch->wheelLocal[2].rim.z.word = wheelRearZ;
-	scratch->wheelLocal[3].center.z.word = wheelRearZ;
-	scratch->wheelLocal[3].rim.z.word = wheelRearZ;
-
-	scratch->otRangeNormal = idpp->otRangeNormal;
-	scratch->otRangeSecondary = idpp->otRangeSecondary;
-	scratch->wheelSize.word = (s16)VehPhysForce_ScaleValue(driver, driver->wheelSize);
-
-	struct TrigPair steering = DrawTiresSolid_TrigAngleSinCos(driver->wheelRotation * 4);
-	scratch->wheelLocal[0].rim.x = scratch->wheelLocal[0].center.x - steering.cos;
-	scratch->wheelLocal[0].rim.z.word = scratch->wheelLocal[0].center.z.word + steering.sin;
-	scratch->wheelLocal[1].rim.x = scratch->wheelLocal[1].center.x + steering.cos;
-	scratch->wheelLocal[1].rim.z.word = scratch->wheelLocal[1].center.z.word - steering.sin;
-
-	int hazardAngle = driver->hazardTimer * 32;
-	if ((driver->hazardTimer & 1) != 0)
-	{
-		hazardShift = 6;
-		hazardAngle *= 2;
-	}
-
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[0].rim, hazardAngle, hazardShift);
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[2].rim, hazardAngle + 0x400, hazardShift);
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[1].rim, hazardAngle + 0x800, hazardShift);
-	DrawTiresReflection_AddHazardOffset(&scratch->wheelLocal[3].rim, hazardAngle + 0xc00, hazardShift);
 }
 
 static void DrawTiresReflection_SetupGteState(struct DrawTiresScratch *scratch, struct Instance *inst, struct InstDrawPerPlayer *idpp, struct PushBuffer *pb)
@@ -1163,7 +1093,7 @@ static int DrawTiresReflection_StagePlayer(struct DrawTiresScratch *scratch, str
 	scratch->wheelSprites = driver->wheelSprites;
 	scratch->tireColor = ((flags & PUSHBUFFER_EXISTS) != 0) ? 0x2e808080 : driver->tireColor;
 
-	DrawTiresReflection_BuildWheelLocalPairs(scratch, driver, inst, idpp);
+	DrawTires_BuildWheelLocalPairs(scratch, driver, inst, idpp);
 	DrawTiresReflection_SetupGteState(scratch, inst, idpp, pb);
 	DrawTiresReflection_BuildWheelAxes(scratch);
 	DrawTiresReflection_SetupProjectionState(pb);
