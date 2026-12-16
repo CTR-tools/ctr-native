@@ -8,19 +8,19 @@ static void RenderBucket_GteMulLightMatrixColumns(u32 *m0, u32 *m1, u32 *m2, u32
 #ifdef CTR_NATIVE
 	Unknown_8006c558(m0, m1, m2, m3, m4);
 #else
-	register u32 t3 CTR_PSX_REGISTER("$11") = *m0;
-	register u32 t4 CTR_PSX_REGISTER("$12") = *m1;
-	register u32 t5 CTR_PSX_REGISTER("$13") = *m2;
-	register u32 t6 CTR_PSX_REGISTER("$14") = *m3;
-	register u32 t7 CTR_PSX_REGISTER("$15") = *m4;
+	register u32 word0 CTR_PSX_REGISTER("$11") = *m0;
+	register u32 word1 CTR_PSX_REGISTER("$12") = *m1;
+	register u32 word2 CTR_PSX_REGISTER("$13") = *m2;
+	register u32 word3 CTR_PSX_REGISTER("$14") = *m3;
+	register u32 word4 CTR_PSX_REGISTER("$15") = *m4;
 	__asm__ volatile(".set\tnoreorder\n\tjal Unknown_8006c558\n\tnop\n\t.set\treorder"
-	                 : "+r"(t3), "+r"(t4), "+r"(t5), "+r"(t6), "+r"(t7)
+	                 : "+r"(word0), "+r"(word1), "+r"(word2), "+r"(word3), "+r"(word4)
 	                 :
 	                 : "$3", "$8", "$9", "$31", "memory");
-	*m0 = t3;
-	*m1 = t4;
-	*m2 = t5;
-	*m3 = t6;
-	*m4 = t7;
+	*m0 = word0;
+	*m1 = word1;
+	*m2 = word2;
+	*m3 = word3;
+	*m4 = word4;
 #endif
 }

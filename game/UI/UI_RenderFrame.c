@@ -177,11 +177,11 @@ s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".sbss.framesDrivingSameDir
 void UI_RenderFrame_Racing(void)
 {
 	s8 anyDriverRollingItem;
-	int partTimeVariable1;
+	int scoreDelta;
 	char *spawnOrderSlot;
 	int i;
 	struct PushBuffer *pb;
-	u32 partTimeVariable5;
+	u32 gameMode1;
 	u32 *primMemCurr;
 	POLY_G4 *TurboCounterBar;
 	s16 rankColorIdx;
@@ -534,15 +534,15 @@ void UI_RenderFrame_Racing(void)
 					}
 					else
 					{
-						partTimeVariable1 = playerStruct->BattleHUD.scoreDelta;
+						scoreDelta = playerStruct->BattleHUD.scoreDelta;
 
-						if (partTimeVariable1 > 0)
+						if (scoreDelta > 0)
 						{
-							sprintf((char *)&string[0], &s_additionLongInt[0], partTimeVariable1);
+							sprintf((char *)&string[0], &s_additionLongInt[0], scoreDelta);
 						}
 						else
 						{
-							sprintf((char *)&string[0], &s_subtractInt[0], abs(partTimeVariable1));
+							sprintf((char *)&string[0], &s_subtractInt[0], abs(scoreDelta));
 						}
 					}
 
@@ -580,11 +580,11 @@ void UI_RenderFrame_Racing(void)
 				AA_EndEvent_DisplayTime((u32)playerStruct->driverID, 0);
 			}
 
-			partTimeVariable5 = GAME_TRACKER->gameMode1;
+			gameMode1 = GAME_TRACKER->gameMode1;
 
 			// If you are not in Relic Race, and not in battle mode,
 			// and not in time trial
-			if ((partTimeVariable5 & (RELIC_RACE | TIME_TRIAL | BATTLE_MODE)) == 0)
+			if ((gameMode1 & (RELIC_RACE | TIME_TRIAL | BATTLE_MODE)) == 0)
 			{
 				if (((playerStruct->actionsFlagSet & ACTION_RACE_FINISHED) == 0) || ((
 				                                                                        // if numPlyrCurrGame is 2
@@ -593,7 +593,7 @@ void UI_RenderFrame_Racing(void)
 				                                                                        // AND
 
 				                                                                        // Not Arcade Mode (must be VS or Battle)
-				                                                                        ((partTimeVariable5 & ARCADE_MODE) == 0))))
+				                                                                        ((gameMode1 & ARCADE_MODE) == 0))))
 				{
 					rankColorIdx = 0;
 					UI_DrawPosSuffix(hud[UI_HUD_SLOT_RANK].x, hud[UI_HUD_SLOT_RANK].y, playerStruct, 0);
@@ -630,7 +630,7 @@ void UI_RenderFrame_Racing(void)
 			}
 
 			// If you're in end-of-race and Battle
-			else if ((partTimeVariable5 & 0x200020) == 0x200020)
+			else if ((gameMode1 & 0x200020) == 0x200020)
 			{
 				s16 colorIdx = ((GAME_TRACKER->timer & 1) == 0) << 2;
 				u32 **colorRow;

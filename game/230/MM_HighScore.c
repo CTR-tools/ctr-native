@@ -120,10 +120,10 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	register s16 offsetY CTR_PSX_REGISTER("$22");
 	struct MetaDataLEV *levelMetadata;
 	register struct MainMenu_LevelRow *displayData CTR_PSX_REGISTER("$20");
-	register u32 sharedS1 CTR_PSX_REGISTER("$17") = 0;
-	register u32 sharedS2 CTR_PSX_REGISTER("$18");
-	register u32 sharedS5 CTR_PSX_REGISTER("$21");
-	struct TransitionMeta *sharedS8;
+	register u32 drawSlot CTR_PSX_REGISTER("$17") = 0;
+	register u32 rowWork CTR_PSX_REGISTER("$18");
+	register u32 layoutSlot CTR_PSX_REGISTER("$21");
+	struct TransitionMeta *rowTransitions;
 	s16 lineWidth;
 	s16 bestLapLabelY;
 	s32 trackOffsetWork;
@@ -150,7 +150,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	} draw;
 	register s16 offsetX CTR_PSX_REGISTER("$23");
 
-	CTR_PSX_DEPEND_VALUE(rowIndexArg, sharedS1);
+	CTR_PSX_DEPEND_VALUE(rowIndexArg, drawSlot);
 	draw.rowIndex = rowIndexArg;
 	scoreModeWork = (u16)draw.rowIndex;
 	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(frameCounterPage, "frameCounter", scoreModeWork);
@@ -192,7 +192,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	// get color data
 	if ((frameCounterWork & MM_HIGHSCORE_FLASH_TIMER_BIT) == 0)
 	{
-		sharedS1 = RED;
+		drawSlot = RED;
 	}
 
 	{
@@ -229,7 +229,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	// Draw arrow pointing Left
 	{
 		register u32 gameTrackerPage CTR_PSX_REGISTER("$10");
-		u32 workV1;
+		u32 trackerValue;
 		register u32 *orderingTable CTR_PSX_REGISTER("$4");
 		register struct IconGroup *iconGroup CTR_PSX_REGISTER("$8");
 		struct DB *backBuffer;
@@ -243,25 +243,25 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		    ")\n\t.if 0"
 		    : "=r"(gameTrackerPage));
 #endif
-		sharedS1 <<= 2;
-		workV1 = (u32)CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
+		drawSlot <<= 2;
+		trackerValue = (u32)CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 		lineWidth /= 2;
-		orderingTable = ((struct GameTracker *)workV1)->pushBuffer_UI.ptrOT;
-		iconGroup = ((struct GameTracker *)workV1)->iconGroup[MM_HIGHSCORE_ARROW_ICON_GROUP];
-		backBuffer = ((struct GameTracker *)workV1)->backBuffer;
-		CTR_PSX_LOAD_SYMBOL_PAGE(workV1, "g_ptrColor");
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV1, "g_ptrColor", (u32)g_ptrColor);
-		sharedS1 += workV1;
-		CTR_PSX_KEEP_VALUE(sharedS1);
+		orderingTable = ((struct GameTracker *)trackerValue)->pushBuffer_UI.ptrOT;
+		iconGroup = ((struct GameTracker *)trackerValue)->iconGroup[MM_HIGHSCORE_ARROW_ICON_GROUP];
+		backBuffer = ((struct GameTracker *)trackerValue)->backBuffer;
+		CTR_PSX_LOAD_SYMBOL_PAGE(trackerValue, "g_ptrColor");
+		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackerValue, "g_ptrColor", (u32)g_ptrColor);
+		drawSlot += trackerValue;
+		CTR_PSX_KEEP_VALUE(drawSlot);
 		posYShift = *(volatile u32 *)&draw.posY;
-		sharedS2 = posYShift << 0x10;
-		sharedS2 = (s32)sharedS2 >> 0x10;
-		leftArrowY = mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currY + sharedS2 + MM_HIGHSCORE_ARROW_Y_OFFSET;
+		rowWork = posYShift << 0x10;
+		rowWork = (s32)rowWork >> 0x10;
+		leftArrowY = mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currY + rowWork + MM_HIGHSCORE_ARROW_Y_OFFSET;
 		MM_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(iconGroup))[MM_HIGHSCORE_ARROW_ICON_ID],
 		                     ((scoreRowIndex = (s16)draw.posX) - lineWidth) + mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currX +
 		                         MM_HIGHSCORE_ARROW_LEFT_X_OFFSET,
-		                     leftArrowY, &backBuffer->primMem, orderingTable, MM_HIGHSCORE_COLOR((u32 **)sharedS1, 0), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 1),
-		                     MM_HIGHSCORE_COLOR((u32 **)sharedS1, 2), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 3), 0, (sharedS5 = MM_HIGHSCORE_ARROW_SCALE),
+		                     leftArrowY, &backBuffer->primMem, orderingTable, MM_HIGHSCORE_COLOR((u32 **)drawSlot, 0), MM_HIGHSCORE_COLOR((u32 **)drawSlot, 1),
+		                     MM_HIGHSCORE_COLOR((u32 **)drawSlot, 2), MM_HIGHSCORE_COLOR((u32 **)drawSlot, 3), 0, (layoutSlot = MM_HIGHSCORE_ARROW_SCALE),
 		                     MM_HIGHSCORE_ARROW_LEFT_ROTATION);
 #ifndef CTR_NATIVE
 		asm volatile(".endif\n\t"
@@ -345,15 +345,15 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 #endif
 	}
 
-	trackOffsetWork = mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currY + (s16)sharedS2;
+	trackOffsetWork = mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currY + (s16)rowWork;
 	zeroValue = 0;
 
 	// Draw arrow pointing Right
 	MM_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[MM_HIGHSCORE_ARROW_ICON_GROUP]))[MM_HIGHSCORE_ARROW_ICON_ID],
 	                     mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currX + (lineWidth + scoreRowIndex) + MM_HIGHSCORE_ARROW_RIGHT_X_OFFSET,
 	                     trackOffsetWork + MM_HIGHSCORE_ARROW_Y_OFFSET, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
-	                     MM_HIGHSCORE_COLOR((u32 **)sharedS1, 0), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 1), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 2),
-	                     MM_HIGHSCORE_COLOR((u32 **)sharedS1, 3), zeroValue, sharedS5, zeroValue);
+	                     MM_HIGHSCORE_COLOR((u32 **)drawSlot, 0), MM_HIGHSCORE_COLOR((u32 **)drawSlot, 1), MM_HIGHSCORE_COLOR((u32 **)drawSlot, 2),
+	                     MM_HIGHSCORE_COLOR((u32 **)drawSlot, 3), zeroValue, layoutSlot, zeroValue);
 #ifndef CTR_NATIVE
 	asm volatile(".endif\n\t"
 	             ".set\tnoreorder\n\t"
@@ -475,13 +475,13 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		u32 ghostV0;
 
 		ghostStarIndex = 0;
-		CTR_PSX_LOAD_SYMBOL_PAGE(sharedS1, "g_gameTrackerPtr");
+		CTR_PSX_LOAD_SYMBOL_PAGE(drawSlot, "g_gameTrackerPtr");
 		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, "gameSave");
-		CTR_PSX_ADD_SYMBOL_LOW(sharedS5, ghostV0, "gameSave", (u32)&gameSave.progress);
+		CTR_PSX_ADD_SYMBOL_LOW(layoutSlot, ghostV0, "gameSave", (u32)&gameSave.progress);
 		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, "mm_highScoreGhostStarFlags");
 		CTR_PSX_ADD_SYMBOL_LOW(displayData, ghostV0, "mm_highScoreGhostStarFlags", (void *)mm_highScoreGhostStarFlags);
-		ghostV0 = (u32)CTR_PSX_PAGE_LVALUE(struct GameTracker *, sharedS1, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
-		sharedS2 = (u32)mm_highScoreTransitions;
+		ghostV0 = (u32)CTR_PSX_PAGE_LVALUE(struct GameTracker *, drawSlot, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
+		rowWork = (u32)mm_highScoreTransitions;
 		scoreRowIndex = ((struct GameTracker *)ghostV0)->levelID;
 
 		// draw ghost stars
@@ -499,7 +499,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 
 			CTR_PSX_LOAD_SYMBOL_PAGE(trackPage, "mm_arcadeTracks");
 			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackPage, "mm_arcadeTracks", (u32)mm_arcadeTracks);
-			setTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, sharedS1, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
+			setTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, drawSlot, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 			setTracker->levelID = ((struct MainMenu_LevelRow *)trackPage)[(s16) * (volatile u16 *)&draw.trackIndex].levID;
 			GAMEPROG_GetPtrHighScoreTrack();
 
@@ -508,10 +508,10 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			doubledGhostStarIndex = signedGhostStarIndex * sizeof(u16);
 			currentGhostFlag = *(u16 *)((u8 *)displayData + doubledGhostStarIndex);
 			CTR_PSX_KEEP_VALUE_RELAXED(currentGhostFlag);
-			drawTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, sharedS1, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
+			drawTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, drawSlot, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 			flagWordIndex = (((s16)currentGhostFlag) >> 2) >> 3;
 			// NOTE(aalhendi): Retail derives the signed flag-word index in two shifts.
-			timeTrialFlags = (&((struct GameProgress *)sharedS5)
+			timeTrialFlags = (&((struct GameProgress *)layoutSlot)
 			                       ->highScoreTracks[0]
 			                       .timeTrialFlags)[drawTracker->levelID * (sizeof(struct HighScoreTrack) / sizeof(u32)) + flagWordIndex];
 			if (((timeTrialFlags >> (currentGhostFlag & 0x1f)) & 1) != 0)
@@ -541,9 +541,9 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 				ghostColorPtr = (u32 **)(colorTablePage + (s16)colorIndex * sizeof(u32));
 				CTR_PSX_DEPEND_VALUE(ghostColorPtr, orderingTable);
 				ghostX = signedGhostStarIndex * MM_HIGHSCORE_GHOST_STAR_X_STEP;
-				ghostXBase = ((struct TransitionMeta *)sharedS2)[MM_HIGHSCORE_TITLE_META_INDEX].currX;
+				ghostXBase = ((struct TransitionMeta *)rowWork)[MM_HIGHSCORE_TITLE_META_INDEX].currX;
 				ghostXBase += (s16)offsetX;
-				ghostY = ((struct TransitionMeta *)sharedS2)[MM_HIGHSCORE_TITLE_META_INDEX].currY;
+				ghostY = ((struct TransitionMeta *)rowWork)[MM_HIGHSCORE_TITLE_META_INDEX].currY;
 				ghostY += (s16)offsetY;
 				ghostX += ghostXBase;
 				ghostX += MM_HIGHSCORE_GHOST_STAR_X_OFFSET;
@@ -564,10 +564,10 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	{
 		s16 selectedScoreMode;
 
-		sharedS1 = (u32)mm_highScoreTransitions;
+		drawSlot = (u32)mm_highScoreTransitions;
 		selectedScoreMode = (s16)draw.scoreMode;
-		sharedS5 = MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET;
-		CTR_PSX_KEEP_VALUE(sharedS5);
+		layoutSlot = MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET;
+		CTR_PSX_KEEP_VALUE(layoutSlot);
 
 		// first entry: Time Trial or Relic
 		displayData =
@@ -576,8 +576,8 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 
 		MM_HighScore_Text3D(
 		    lngStrings[LNG_BEST_TRACK_TIMES],
-		    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_TRACK_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_TRACK_LABEL_X_OFFSET),
-		    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_TRACK_META_INDEX].currY + offsetY + MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET), FONT_SMALL,
+		    (s16)(((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_TRACK_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_TRACK_LABEL_X_OFFSET),
+		    (s16)(((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_TRACK_META_INDEX].currY + offsetY + MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET), FONT_SMALL,
 		    zeroValue);
 
 		scoreRowIndex = zeroValue;
@@ -586,32 +586,32 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		// with ghost stars, and Best Lap
 		if (selectedScoreMode == MM_HIGHSCORE_SCORE_MODE_TIME_TRIAL)
 		{
-			bestLapLabelY = ((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_LABEL_META_INDEX].currY + offsetY;
+			bestLapLabelY = ((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_LAP_LABEL_META_INDEX].currY + offsetY;
 			MM_HighScore_Text3D(
 			    lngStrings[LNG_BEST_LAP_TIME],
-			    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_LABEL_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_LAP_LABEL_X_OFFSET),
-			    (s16)(bestLapLabelY + sharedS5), FONT_SMALL, 0);
+			    (s16)(((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_LAP_LABEL_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_LAP_LABEL_X_OFFSET),
+			    (s16)(bestLapLabelY + layoutSlot), FONT_SMALL, 0);
 
 			// Character Name
 			MM_HighScore_Text3D(
 			    ((struct HighScoreEntry *)displayData)[0].name,
-			    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_LAP_TEXT_X_OFFSET),
-			    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currY + offsetY + MM_HIGHSCORE_BEST_LAP_NAME_Y_OFFSET),
+			    (s16)(((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_LAP_TEXT_X_OFFSET),
+			    (s16)(((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currY + offsetY + MM_HIGHSCORE_BEST_LAP_NAME_Y_OFFSET),
 			    FONT_BIG, (s16)(((struct HighScoreEntry *)displayData)[0].characterID + MM_HIGHSCORE_DRIVER_COLOR_OFFSET));
-			bestLapTransitions = (struct TransitionMeta *)sharedS1;
+			bestLapTransitions = (struct TransitionMeta *)drawSlot;
 
 			// Draw time string
 			// NOTE(aalhendi): Retail also uses currX as the Y transition base here.
 			MM_HighScore_Text3D(
 			    RECTMENU_DrawTime(((struct HighScoreEntry *)displayData)[0].time),
 			    (s16)(bestLapTransitions[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_LAP_TEXT_X_OFFSET),
-			    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + offsetY + MM_HIGHSCORE_BEST_LAP_TIME_Y_OFFSET),
+			    (s16)(((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + offsetY + MM_HIGHSCORE_BEST_LAP_TIME_Y_OFFSET),
 			    FONT_SMALL, zeroValue);
 
 			// Character Icon
 			RECTMENU_DrawPolyGT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)((struct HighScoreEntry *)displayData)[0].characterID].iconID],
 			                     bestLapTransitions[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + (s16)offsetX + MM_HIGHSCORE_BEST_LAP_ICON_X_OFFSET,
-			                     ((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currY + (s16)offsetY +
+			                     ((struct TransitionMeta *)drawSlot)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currY + (s16)offsetY +
 			                         MM_HIGHSCORE_BEST_LAP_ICON_Y_OFFSET,
 			                     &GAME_TRACKER->backBuffer->primMem, (GAME_TRACKER->pushBuffer_UI).ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
 			                     mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
@@ -620,33 +620,33 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 
 	// Draw five "best track times"
 	// Icon, Name, and Time
-	CTR_PSX_COPY_VALUE(sharedS8, (struct TransitionMeta *)sharedS1);
+	CTR_PSX_COPY_VALUE(rowTransitions, (struct TransitionMeta *)drawSlot);
 	for (scoreRowIndex = 0; scoreRowIndex <= MM_HIGHSCORE_VISIBLE_SCORE_ROWS - 1;)
 	{
 		struct HighScoreEntry *rowEntry;
 		s32 currentRowIndex = (s16)scoreRowIndex;
 		s32 metaIndex;
 		metaIndex = currentRowIndex + MM_HIGHSCORE_FIRST_VISIBLE_META_INDEX;
-		sharedS1 = (u32)&sharedS8[metaIndex];
-		sharedS2 = currentRowIndex * MM_HIGHSCORE_SCORE_ROW_Y_STEP;
+		drawSlot = (u32)&rowTransitions[metaIndex];
+		rowWork = currentRowIndex * MM_HIGHSCORE_SCORE_ROW_Y_STEP;
 		rowEntry = (struct HighScoreEntry *)displayData;
 		rowEntry += currentRowIndex + MM_HIGHSCORE_FIRST_VISIBLE_ENTRY;
-		CTR_PSX_KEEP_VALUE(sharedS1);
+		CTR_PSX_KEEP_VALUE(drawSlot);
 
 		// Character Icon
 		RECTMENU_DrawPolyGT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)rowEntry->characterID].iconID],
-		                     ((struct TransitionMeta *)sharedS1)[0].currX + (s16)offsetX + MM_HIGHSCORE_SCORE_ICON_X_OFFSET,
-		                     ((struct TransitionMeta *)sharedS1)[0].currY + (s16)offsetY + sharedS5 + (s16)sharedS2 +
+		                     ((struct TransitionMeta *)drawSlot)[0].currX + (s16)offsetX + MM_HIGHSCORE_SCORE_ICON_X_OFFSET,
+		                     ((struct TransitionMeta *)drawSlot)[0].currY + (s16)offsetY + layoutSlot + (s16)rowWork +
 		                         (MM_HIGHSCORE_SCORE_NAME_Y_OFFSET - MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET),
 		                     &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
 		                     mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
 
 		// draw the name string
 		{
-			s32 nameRowYOffset = (s32)sharedS2 + (MM_HIGHSCORE_SCORE_NAME_Y_OFFSET - MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET);
+			s32 nameRowYOffset = (s32)rowWork + (MM_HIGHSCORE_SCORE_NAME_Y_OFFSET - MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET);
 
-			MM_HighScore_Text3D(rowEntry->name, (s16)(((struct TransitionMeta *)sharedS1)[0].currX + offsetX + MM_HIGHSCORE_SCORE_NAME_X_OFFSET),
-			                    (s16)(((struct TransitionMeta *)sharedS1)[0].currY + offsetY + sharedS5 + nameRowYOffset), FONT_BIG,
+			MM_HighScore_Text3D(rowEntry->name, (s16)(((struct TransitionMeta *)drawSlot)[0].currX + offsetX + MM_HIGHSCORE_SCORE_NAME_X_OFFSET),
+			                    (s16)(((struct TransitionMeta *)drawSlot)[0].currY + offsetY + layoutSlot + nameRowYOffset), FONT_BIG,
 			                    (s16)(rowEntry->characterID + MM_HIGHSCORE_DRIVER_COLOR_OFFSET));
 		}
 
@@ -654,9 +654,9 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		{
 			char *timeString = RECTMENU_DrawTime(rowEntry->time);
 
-			sharedS2 = sharedS2 + MM_HIGHSCORE_SCORE_ROW_Y_STEP;
-			MM_HighScore_Text3D(timeString, (s16)(((struct TransitionMeta *)sharedS1)[0].currX + offsetX + MM_HIGHSCORE_SCORE_NAME_X_OFFSET),
-			                    (s16)(((struct TransitionMeta *)sharedS1)[0].currY + offsetY + sharedS5 + sharedS2), FONT_SMALL, zeroValue);
+			rowWork = rowWork + MM_HIGHSCORE_SCORE_ROW_Y_STEP;
+			MM_HighScore_Text3D(timeString, (s16)(((struct TransitionMeta *)drawSlot)[0].currX + offsetX + MM_HIGHSCORE_SCORE_NAME_X_OFFSET),
+			                    (s16)(((struct TransitionMeta *)drawSlot)[0].currY + offsetY + layoutSlot + rowWork), FONT_SMALL, zeroValue);
 		}
 
 		{

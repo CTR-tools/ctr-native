@@ -40,9 +40,9 @@ int LOAD_HowlHeaderSectors(CdlFILE *cdlFileHWL, void *ptrDestination, int firstS
 	return 1;
 }
 
-void LOAD_HowlCallback(u8 result, u8 *unk)
+void LOAD_HowlCallback(u8 result, u8 *resultBuf)
 {
-	(void)unk;
+	(void)resultBuf;
 	// disable callback
 	CdReadCallback(0);
 

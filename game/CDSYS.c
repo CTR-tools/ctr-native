@@ -390,10 +390,10 @@ int CDSYS_SetXAToLang(int lang)
 }
 
 // The unused argument is required by CdlCB.
-void CDSYS_XaCallbackCdSync(u8 result, u8 *unk)
+void CDSYS_XaCallbackCdSync(u8 result, u8 *resultBuf)
 {
 	u32 com;
-	(void)unk;
+	(void)resultBuf;
 
 	if (result == CdlComplete)
 	{
@@ -413,9 +413,9 @@ void CDSYS_XaCallbackCdSync(u8 result, u8 *unk)
 }
 
 // The unused argument is required by CdlCB.
-void CDSYS_XaCallbackCdReady(u8 result, u8 *unk)
+void CDSYS_XaCallbackCdReady(u8 result, u8 *resultBuf)
 {
-	(void)unk;
+	(void)resultBuf;
 	if (result == CdlDataReady)
 	{
 		CdGetSector(&cdlFile_CdReady[0], 3);

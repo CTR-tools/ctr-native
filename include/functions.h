@@ -354,7 +354,7 @@ void *LOAD_XnfFile(char *filename, void *ptrDestination, int *size);
 int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *bigfile);
 void LOAD_LevelFile(int levelID);
 
-void LOAD_HowlCallback(u8 result, u8 *unk);
+void LOAD_HowlCallback(u8 result, u8 *resultBuf);
 int LOAD_HowlSectorChainStart(CdlFILE *cdlFileHWL, void *ptrDestination, int firstSector,
                               int numSector); // 2nd param might be `struct SampleBlockHeader*`
 int LOAD_HowlSectorChainEnd(void);

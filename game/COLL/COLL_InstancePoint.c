@@ -34,7 +34,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	register s32 scaledZ CTR_PSX_REGISTER("$5");
 	u32 originX;
 	u32 originY;
-	u32 retailResult = 0;
+	u32 hitValue = 0;
 	u32 nativeResult = 0;
 
 	// NOTE(aalhendi): The hitbox class is flag byte 1 in the retail little-endian layout.
@@ -71,7 +71,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		sps->Union.QuadBlockColl.hitPos.y = (s16)forceY;
 		sps->Union.QuadBlockColl.hitPos.z = (s16)forceZ;
 		sps->boolDidTouchHitbox = (s16)CTR_MipsAddLo(forceCount, 1);
-		retailResult = forceValue;
+		hitValue = forceValue;
 		nativeResult = COLL_TRIANGLE_CLIP_FACE;
 		goto returnPolicy;
 	}
@@ -107,14 +107,14 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		register u32 packedLow CTR_PSX_REGISTER("$3");
 
 		packedLow = (u32)diffX & 0xffff;
-		retailResult = (u32)CTR_MipsSll(diffY, 16);
-		packedSegment = packedLow | retailResult;
+		hitValue = (u32)CTR_MipsSll(diffY, 16);
+		packedSegment = packedLow | hitValue;
 		packedLow = (u32)diffZ & 0xffff;
-		retailResult = (u32)CTR_MipsSll(centerDiffX, 16);
-		packedSegmentCenter = packedLow | retailResult;
+		hitValue = (u32)CTR_MipsSll(centerDiffX, 16);
+		packedSegmentCenter = packedLow | hitValue;
 		packedLow = (u32)centerDiffY & 0xffff;
-		retailResult = (u32)CTR_MipsSll(centerDiffZ, 16);
-		packedCenter = packedLow | retailResult;
+		hitValue = (u32)CTR_MipsSll(centerDiffZ, 16);
+		packedCenter = packedLow | hitValue;
 		CTC2(packedSegment, 0);
 		CTC2(packedSegmentCenter, 1);
 		CTC2(packedCenter, 2);
@@ -148,8 +148,8 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		shift = 12;
 	}
 
-	retailResult = 12 - shift;
-	divisor = dotSegment >> retailResult;
+	hitValue = 12 - shift;
+	divisor = dotSegment >> hitValue;
 	CTR_PSX_KEEP_VALUE(divisor);
 
 	if (divisor < 0)
@@ -197,8 +197,8 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	}
 
 	radiusBase = sps->Input1.hitRadius;
-	retailResult = (u32)node->data.hitbox.radius;
-	radius = (s32)retailResult;
+	hitValue = (u32)node->data.hitbox.radius;
+	radius = (s32)hitValue;
 	radiusSquared = radiusBase + radius;
 	CTR_PSX_KEEP_VALUE(radiusSquared);
 	radiusSquared = CTR_MipsMulLo(radiusSquared, radiusSquared);
@@ -227,8 +227,8 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		sps->collision.instanceHitbox.adjustedFactor = factor;
 	}
 
-	retailResult = sps->hitFraction < factor;
-	if (retailResult)
+	hitValue = sps->hitFraction < factor;
+	if (hitValue)
 	{
 		goto returnPolicy;
 	}
@@ -253,8 +253,8 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		centerY = node->data.hitbox.center.y;
 		if (hitY < centerY)
 		{
-			retailResult = CTR_MipsAddLo(centerY, node->id) < hitY;
-			if (retailResult)
+			hitValue = CTR_MipsAddLo(centerY, node->id) < hitY;
+			if (hitValue)
 			{
 				goto returnPolicy;
 			}
@@ -326,18 +326,18 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 
 	originX = (u16)sps->Union.QuadBlockColl.pos.x;
 	originY = (u16)sps->Union.QuadBlockColl.pos.y;
-	retailResult = (u32)CTR_MipsAddLo(originX, hitX);
-	sps->Union.QuadBlockColl.hitPos.x = (s16)retailResult;
-	retailResult = (u16)sps->Union.QuadBlockColl.pos.z;
+	hitValue = (u32)CTR_MipsAddLo(originX, hitX);
+	sps->Union.QuadBlockColl.hitPos.x = (s16)hitValue;
+	hitValue = (u16)sps->Union.QuadBlockColl.pos.z;
 	sps->hit.plane.normal.x = (s16)normalX;
 	sps->hit.plane.normal.y = (s16)normalY;
 	sps->hit.plane.normal.z = (s16)normalZ;
 	originY += (u32)hitY;
-	retailResult += (u32)hitZ;
-	sps->Union.QuadBlockColl.hitPos.z = (s16)retailResult;
-	retailResult = COLL_TRIANGLE_CLIP_FACE;
+	hitValue += (u32)hitZ;
+	sps->Union.QuadBlockColl.hitPos.z = (s16)hitValue;
+	hitValue = COLL_TRIANGLE_CLIP_FACE;
 	sps->Union.QuadBlockColl.hitPos.y = (s16)originY;
-	sps->hit.reorderResult = (u8)retailResult;
+	sps->hit.reorderResult = (u8)hitValue;
 
 	// NOTE(aalhendi): Reuse the consumed endpoint-Y temporary for radial X.
 	originY = (u32)(rawScaledX >> 12);
@@ -352,9 +352,9 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	sps->hit.hitPos.x = sps->hit.pushOut.x;
 	sps->hit.pushOut.y = (s16)(s32)((u32)(u16)node->data.hitbox.center.y + (u32)scaledY);
 	sps->hit.hitPos.y = sps->hit.pushOut.y;
-	retailResult = (u32)(s32)((u32)(u16)node->data.hitbox.center.z + (u32)scaledZ);
-	CTR_PSX_KEEP_VALUE(retailResult);
-	sps->hit.pushOut.z = (s16)retailResult;
+	hitValue = (u32)(s32)((u32)(u16)node->data.hitbox.center.z + (u32)scaledZ);
+	CTR_PSX_KEEP_VALUE(hitValue);
+	sps->hit.pushOut.z = (s16)hitValue;
 	sps->hit.hitPos.z = sps->hit.pushOut.z;
 
 returnPolicy:
@@ -363,6 +363,6 @@ returnPolicy:
 #ifdef CTR_NATIVE
 	return nativeResult;
 #else
-	return retailResult;
+	return hitValue;
 #endif
 }

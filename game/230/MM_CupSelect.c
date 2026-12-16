@@ -186,42 +186,42 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					cupOrNameYWork += coordinateOffset;
 				}
 				{
-					register s32 workV0 CTR_PSX_REGISTER("$2");
+					register s32 cupWork CTR_PSX_REGISTER("$2");
 
-					workV0 = signedCupIndex << 3;
-					workV0 += signedCupIndex;
-					workV0 <<= 1;
-					workV0 += arcadeCupsAddress;
-					CTR_PSX_KEEP_VALUE(workV0);
+					cupWork = signedCupIndex << 3;
+					cupWork += signedCupIndex;
+					cupWork <<= 1;
+					cupWork += arcadeCupsAddress;
+					CTR_PSX_KEEP_VALUE(cupWork);
 					cupOrNameYWork += MM_CUP_SELECT_NAME_Y_OFFSET;
-					workV0 = *(s16 *)workV0;
+					cupWork = *(s16 *)cupWork;
 					cupOrNameYWork <<= 16;
-					workV0 <<= 2;
-					languageStringAddress = workV0 + languageStringAddress;
+					cupWork <<= 2;
+					languageStringAddress = cupWork + languageStringAddress;
 
 					// Make the selected cup name flash.
-					workV0 = menuState->rowSelected;
+					cupWork = menuState->rowSelected;
 					nameY = cupOrNameYWork >> 16;
-					if (signedCupIndex == workV0)
+					if (signedCupIndex == cupWork)
 					{
-						workV0 = frameCounter;
-						workV0 &= MM_CUP_SELECT_FLASH_FRAME_BIT;
-						if (workV0 == 0)
+						cupWork = frameCounter;
+						cupWork &= MM_CUP_SELECT_FLASH_FRAME_BIT;
+						if (cupWork == 0)
 						{
-							workV0 = (s16)(MM_CUP_SELECT_TEXT_COLOR | MM_CUP_SELECT_FLASH_COLOR_BIT);
+							cupWork = (s16)(MM_CUP_SELECT_TEXT_COLOR | MM_CUP_SELECT_FLASH_COLOR_BIT);
 						}
 						else
 						{
-							workV0 = (s16)MM_CUP_SELECT_TEXT_COLOR;
+							cupWork = (s16)MM_CUP_SELECT_TEXT_COLOR;
 						}
 					}
 					else
 					{
-						workV0 = (s16)MM_CUP_SELECT_TEXT_COLOR;
+						cupWork = (s16)MM_CUP_SELECT_TEXT_COLOR;
 					}
 
 					// draw the name of the cup
-					MM_DRAW_LINE_WIDE_FLAGS(*(char **)languageStringAddress, transitionAddressOrNameX, nameY, FONT_CREDITS, workV0);
+					MM_DRAW_LINE_WIDE_FLAGS(*(char **)languageStringAddress, transitionAddressOrNameX, nameY, FONT_CREDITS, cupWork);
 				}
 				nextCupIndex = cupIndex + 1;
 				cupIndex = nextCupIndex;
@@ -301,22 +301,22 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					{
 						s32 starOffset;
 						s32 cupWinBitIndex;
-						register s32 workV0 CTR_PSX_REGISTER("$2");
+						register s32 starWork CTR_PSX_REGISTER("$2");
 
-						workV0 = (u32)(u16)starIndex << 16;
-						starOffset = workV0 >> 15;
-						workV0 = starOffset;
-						workV0 = workV0 + starWinBitsBase;
-						cupWinBitIndex = *(s16 *)workV0;
+						starWork = (u32)(u16)starIndex << 16;
+						starOffset = starWork >> 15;
+						starWork = starOffset;
+						starWork = starWork + starWinBitsBase;
+						cupWinBitIndex = *(s16 *)starWork;
 						cupWinBitIndex += signedCupIndex;
-						workV0 = cupWinBitIndex >> 5;
-						workV0 <<= 2;
-						workV0 += gameUnlocksBase;
-						workV0 = *(u32 *)(workV0 + sizeof(u32));
+						starWork = cupWinBitIndex >> 5;
+						starWork <<= 2;
+						starWork += gameUnlocksBase;
+						starWork = *(u32 *)(starWork + sizeof(u32));
 						cupWinBitIndex &= 0x1f;
-						workV0 = (u32)workV0 >> cupWinBitIndex;
-						workV0 &= 1;
-						if (workV0 != 0)
+						starWork = (u32)starWork >> cupWinBitIndex;
+						starWork &= 1;
+						if (starWork != 0)
 						{
 							s16 starColorIndex;
 							register s32 starX CTR_PSX_REGISTER("$5");
@@ -337,24 +337,24 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 								starX = MM_CUP_SELECT_STAR_COLUMN_BIAS;
 							}
 
-							workV0 = MM_GAME_TRACKER_PAGE_VALUE;
-							CTR_PSX_DEPEND_VALUE(starX, workV0);
+							starWork = MM_GAME_TRACKER_PAGE_VALUE;
+							CTR_PSX_DEPEND_VALUE(starX, starWork);
 							starX += MM_CUP_SELECT_STAR_X_OFFSET;
-							gameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, workV0, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
+							gameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, starWork, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 							CTR_PSX_DEPEND_VALUE(starX, gameTracker);
 							starX = signedStartX + starX;
 							orderingTable = gameTracker->pushBuffer_UI.ptrOT;
 							iconGroup = gameTracker->iconGroup[MM_CUP_SELECT_STAR_ICON_GROUP];
 							backBuffer = gameTracker->backBuffer;
 							CTR_PSX_OBSERVE_VALUE(backBuffer);
-							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, "g_ptrColor");
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, "g_ptrColor", (u32)g_ptrColor);
+							CTR_PSX_LOAD_SYMBOL_PAGE(starWork, "g_ptrColor");
+							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(starWork, "g_ptrColor", (u32)g_ptrColor);
 							{
 								MM_DECALHUD_DRAW_POLY_GT4(
 								    (ICONGROUP_GETICONS(iconGroup))[MM_CUP_SELECT_STAR_ICON_ID], starX, MM_CupSelect_GetStarY(starIndex, startY),
-								    &backBuffer->primMem, orderingTable, MM_CUP_SELECT_STAR_COLOR(workV0, starColorIndex)[0],
-								    MM_CUP_SELECT_STAR_COLOR(workV0, starColorIndex)[1], MM_CUP_SELECT_STAR_COLOR(workV0, starColorIndex)[2],
-								    MM_CUP_SELECT_STAR_COLOR(workV0, starColorIndex)[3], 0, FP(1.0));
+								    &backBuffer->primMem, orderingTable, MM_CUP_SELECT_STAR_COLOR(starWork, starColorIndex)[0],
+								    MM_CUP_SELECT_STAR_COLOR(starWork, starColorIndex)[1], MM_CUP_SELECT_STAR_COLOR(starWork, starColorIndex)[2],
+								    MM_CUP_SELECT_STAR_COLOR(starWork, starColorIndex)[3], 0, FP(1.0));
 							}
 						}
 						nextStarIndex = starIndex + 1;

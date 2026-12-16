@@ -1,5 +1,4 @@
 #include "VehCommon.h"
-extern s32 lastFeedbackFrame;
 
 SVec3 botCrashNavRot;
 s32 vehicleCollisionImpactStrength;
