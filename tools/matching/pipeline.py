@@ -114,13 +114,6 @@ def overlay_targets(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     return overlays
 
 
-def overlay_by_id(manifest: dict[str, Any], overlay_id: str) -> dict[str, Any]:
-    for cfg in overlay_targets(manifest):
-        if cfg["name"] == overlay_id or cfg.get("artifact") == overlay_id:
-            return cfg
-    raise MatchError(f"unknown overlay {overlay_id!r}")
-
-
 def resolve_exe_units(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     """Expand manifest['exe']['units'] with exe defaults and profiles into normalized compile-unit specs."""
     exe = manifest.get("exe")

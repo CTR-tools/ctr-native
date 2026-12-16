@@ -9,7 +9,21 @@ void data_ready_callback(void)
 	u32 next;
 	StStreamCallback callback;
 	entry->id = StCOMPLETE;
-	CTR_PSX_COPY_UNALIGNED_WORD(&St_backloc, &entry->loc);
+	// NOTE(aalhendi): Stage the unaligned RAM word before writing; scalar byte
+	// operands avoid GCC 2.8's array-operand decay while preferring $a2 locally.
+	{
+		u32 copyWord;
+		u8 *copyAddress CTR_PSX_LOCAL_REGISTER_HINT("$6");
+		__asm__ volatile("la %1,%2\n\t"
+		                 "lwl %0,%9\n\t"
+		                 "lwr %0,%6\n\t"
+		                 "swl %0,3(%1)\n\t"
+		                 "swr %0,0(%1)"
+		                 : "=&r"(copyWord), "=&r"(copyAddress), "=m"(((u8 *)&St_backloc)[0]), "=m"(((u8 *)&St_backloc)[1]), "=m"(((u8 *)&St_backloc)[2]),
+		                   "=m"(((u8 *)&St_backloc)[3])
+		                 : "m"(((const u8 *)&entry->loc)[0]), "m"(((const u8 *)&entry->loc)[1]), "m"(((const u8 *)&entry->loc)[2]),
+		                   "m"(((const u8 *)&entry->loc)[3]));
+	}
 	frame = entry->frameCount;
 	next = St_state8009ec28;
 	callback = St_streamCallback1;

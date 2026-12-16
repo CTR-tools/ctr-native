@@ -84,13 +84,6 @@
 #define CTR_PSX_CAPTURE_REGISTER(value, nativeValue)    ((value) = (nativeValue))
 #define CTR_PSX_COPY_VALUE(result, value)               ((result) = (value))
 #define CTR_PSX_WITH_RETAIL_PAGE(result, address, offset, nativeValue, expression) ((result) = (nativeValue), (expression))
-#define CTR_PSX_PREPARE_QUEUE_ARGS(bigfileOut, typeOut, indexOut, bigfileIn, queueType, indexIn) \
-	do                                                                                          \
-	{                                                                                           \
-		(bigfileOut) = (bigfileIn);                                                               \
-		(typeOut) = (queueType);                                                                  \
-		(indexOut) = (indexIn);                                                                   \
-	} while (0)
 #define CTR_PSX_LOAD_SYMBOL_PAGE(page, symbolExpression) \
 	do                                                   \
 	{                                                    \
@@ -173,11 +166,6 @@
 		(address)[1] = (s32)MFC2_S(yRegister);                            \
 		(address)[2] = (s32)MFC2_S(zRegister);                            \
 	} while (0)
-#define CTR_PSX_STORE_COP2_HALF_DEAD_SCRATCH(base, byteOffset, cop2Register, scratchRegister) \
-	do                                                                                        \
-	{                                                                                         \
-		*(s16 *)((u8 *)(base) + (byteOffset)) = (s16)MFC2_S(cop2Register);                    \
-	} while (0)
 #define CTR_PSX_GTE_PIPELINE_DELAY()                          ((void)0)
 #define CTR_PSX_GTE_READ_DELAY()                              ((void)0)
 #define CTR_PSX_PAGE_LVALUE(type, page, offset, nativeLvalue) (nativeLvalue)
@@ -252,8 +240,6 @@
 		CTR_PSX_ADD_PAGE_OFFSET(result, result, offset, nativeValue);           \
 		(expression);                                                             \
 	})
-#define CTR_PSX_PREPARE_QUEUE_ARGS(bigfileOut, typeOut, indexOut, bigfileIn, queueType, indexIn) \
-	__asm__ volatile("move %0,%3\n\tli %1,%4\n\tmove %2,%5" : "=&r"(bigfileOut), "=&r"(typeOut), "=&r"(indexOut) : "r"(bigfileIn), "I"(queueType), "r"(indexIn))
 #define CTR_PSX_LOAD_SYMBOL_PAGE(page, symbolExpression)                        __asm__("lui %0,%%hi(" symbolExpression ")" : "=r"(page))
 #define CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(page, symbolExpression, dependency)      __asm__("lui %0,%%hi(" symbolExpression ")" : "=r"(page) : "r"(dependency))
 #define CTR_PSX_LOAD_WORD_FROM_PAGE(value, page, symbolExpression, nativeValue) __asm__("lw %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page))
@@ -297,15 +283,6 @@
 	                 :                                                    \
 	                 : "r"(address)                                       \
 	                 : "memory")
-// NOTE(aalhendi): The scratch register is consumed entirely within this
-// sequence and must hold no C value across the call. Keeping it out of the
-// clobber list lets GCC 2.8 reuse the same dead register before the GTE read.
-#define CTR_PSX_STORE_COP2_HALF_DEAD_SCRATCH(base, byteOffset, cop2Register, scratchRegister) \
-	__asm__ volatile("mfc2 " scratchRegister ",$" #cop2Register "\n\tnop"                     \
-	                 "\n\tsh " scratchRegister ",%1(%0)"                                      \
-	                 :                                                                        \
-	                 : "r"(base), "I"(byteOffset)                                             \
-	                 : "memory")
 #define CTR_PSX_GTE_PIPELINE_DELAY()                                        __asm__ volatile("nop\n\tnop")
 #define CTR_PSX_GTE_READ_DELAY()                                            __asm__ volatile("nop")
 #define CTR_PSX_PAGE_LVALUE(type, page, offset, nativeLvalue)               (*(type *)((u32)(page) + (s32)(offset)))
@@ -314,38 +291,5 @@
 	__asm__("addiu %0,%1,%%lo(" symbolExpression ") # " identity : "=r"(result) : "r"(page))
 #define CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(value, symbolExpression, nativeValue) __asm__("addiu %0,%0,%%lo(" symbolExpression ")" : "+r"(value))
 #endif
-
-// NOTE(aalhendi): Stage an unaligned RAM word before writing. Scalar byte
-// operands avoid GCC 2.8's array-operand decay. A2 is a local preference,
-// not an ABI; this is not an MMIO or atomic-copy contract.
-#ifdef CTR_NATIVE
-#define CTR_PSX_COPY_UNALIGNED_WORD(destination, source) \
-	do                                                   \
-	{                                                    \
-		void *ctrCopyDestination = (destination);        \
-		const void *ctrCopySource = (source);            \
-		u32 ctrCopyWord = CTR_ReadU32LE(ctrCopySource);  \
-		CTR_WriteU32LE(ctrCopyDestination, ctrCopyWord); \
-	} while (0)
-#else
-#define CTR_PSX_COPY_UNALIGNED_WORD(destination, source)                                                                                        \
-	do                                                                                                                                          \
-	{                                                                                                                                           \
-		void *ctrCopyDestination = (destination);                                                                                               \
-		const void *ctrCopySource = (source);                                                                                                   \
-		u32 ctrCopyWord;                                                                                                                        \
-		u8 *ctrCopyAddress CTR_PSX_LOCAL_REGISTER_HINT("$6");                                                                                   \
-		__asm__ volatile("la %1,%2\n\t"                                                                                                         \
-		                 "lwl %0,%9\n\t"                                                                                                        \
-		                 "lwr %0,%6\n\t"                                                                                                        \
-		                 "swl %0,3(%1)\n\t"                                                                                                     \
-		                 "swr %0,0(%1)"                                                                                                         \
-		                 : "=&r"(ctrCopyWord), "=&r"(ctrCopyAddress), "=m"(((u8 *)ctrCopyDestination)[0]), "=m"(((u8 *)ctrCopyDestination)[1]), \
-		                   "=m"(((u8 *)ctrCopyDestination)[2]), "=m"(((u8 *)ctrCopyDestination)[3])                                             \
-		                 : "m"(((const u8 *)ctrCopySource)[0]), "m"(((const u8 *)ctrCopySource)[1]), "m"(((const u8 *)ctrCopySource)[2]),       \
-		                   "m"(((const u8 *)ctrCopySource)[3]));                                                                                \
-	} while (0)
-#endif
-
 
 #endif

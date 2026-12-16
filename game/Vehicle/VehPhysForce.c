@@ -3206,7 +3206,18 @@ void VehPhysForce_CounterSteer(struct Driver *driver)
 	MTC2(0, 1);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_mvmva(1, 0, 0, 3, 0);
-	CTR_PSX_STORE_COP2_HALF_DEAD_SCRATCH(driver, offsetof(struct Driver, accel.x), 25, "$7");
-	CTR_PSX_STORE_COP2_HALF_DEAD_SCRATCH(driver, offsetof(struct Driver, accel.y), 26, "$7");
-	CTR_PSX_STORE_COP2_HALF_DEAD_SCRATCH(driver, offsetof(struct Driver, accel.z), 27, "$7");
+#ifdef CTR_NATIVE
+	driver->accel.x = (s16)MFC2_S(25);
+	driver->accel.y = (s16)MFC2_S(26);
+	driver->accel.z = (s16)MFC2_S(27);
+#else
+	// NOTE(aalhendi): The scratch register is consumed entirely within this
+	// sequence and holds no C value across the call, letting GCC 2.8 reuse $7.
+#define VEH_PHYS_FORCE_STORE_COP2_HALF(base, byteOffset, cop2Register) \
+	__asm__ volatile("mfc2 $7,$" #cop2Register "\n\tnop\n\tsh $7,%1(%0)" : : "r"(base), "I"(byteOffset) : "memory")
+	VEH_PHYS_FORCE_STORE_COP2_HALF(driver, offsetof(struct Driver, accel.x), 25);
+	VEH_PHYS_FORCE_STORE_COP2_HALF(driver, offsetof(struct Driver, accel.y), 26);
+	VEH_PHYS_FORCE_STORE_COP2_HALF(driver, offsetof(struct Driver, accel.z), 27);
+#undef VEH_PHYS_FORCE_STORE_COP2_HALF
+#endif
 }
