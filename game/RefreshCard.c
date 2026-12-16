@@ -958,17 +958,8 @@ void RefreshCard_Unknown4(void)
 		}
 		break;
 		case MC_ACTION_Load - MC_ACTION_GetInfo:
-#if defined(CTR_NATIVE)
 			result =
 			    MEMCARD_Load(card->frame1_memcardSlot, card->ghostProfile_fileName, (u8 *)card->ghostProfile_ptrGhostHeader, card->ghostProfile_size3E00, 0);
-#else
-		{
-			char *loadName = card->ghostProfile_fileName;
-			u8 *loadData = (u8 *)card->ghostProfile_ptrGhostHeader;
-			__asm__ volatile("sw $0,16($sp)" : : : "memory");
-			result = RefreshCard_LoadWithPreloadedFlags(card->frame1_memcardSlot, loadName, loadData, card->ghostProfile_size3E00);
-		}
-#endif
 			break;
 		case MC_ACTION_Format - MC_ACTION_GetInfo:
 			result = MEMCARD_Format(card->frame1_memcardSlot);
@@ -1018,13 +1009,7 @@ void RefreshCard_Unknown4(void)
 			register s32 ioFlags CTR_PSX_REGISTER("$2");
 			desiredResult = MC_RESULT_READY_LOAD;
 			ioFlags = card->memcardUnk1;
-#if defined(CTR_NATIVE)
 			ioFlags &= 8;
-#else
-			// NOTE(aalhendi): Keep the mask in v0; GCC otherwise tests v1 and
-			// cannot fill the branch delay slot with the ready-load result.
-			__asm__("andi %0,%0,8" : "+r"(ioFlags));
-#endif
 			if (ioFlags == 0)
 			{
 				desiredResult = MC_RESULT_READY_SAVE;

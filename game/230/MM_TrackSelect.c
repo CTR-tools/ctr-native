@@ -646,20 +646,10 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		numTracks = trackCountValue;
 	}
 	{
-		u32 trackStatePage;
 		register struct RectMenu *menuView CTR_PSX_REGISTER("$14");
 		s32 trackChangeValue;
-		CTR_PSX_LOAD_SYMBOL_PAGE(trackStatePage, "mm_trackChangeFrames");
 		menuView = menuLocal;
-#ifdef CTR_NATIVE
 		trackChangeValue = mm_trackChangeFrames;
-#else
-		asm volatile("lw %0,%%lo("
-		             "mm_trackChangeFrames"
-		             ")(%1)"
-		             : "=r"(trackChangeValue)
-		             : "r"(trackStatePage), "r"(menuView));
-#endif
 		currTrack = menuView->rowSelected;
 		trackSelBackup = currTrack;
 		// Ignore navigation while the selected row is still moving.
@@ -915,11 +905,7 @@ trackSelectionMenuDone:
 		             : "r"(scanMenu));
 #endif
 		selectedTrack = (s16)scanMenu->rowSelected;
-#ifdef CTR_NATIVE
 		lastTrack = trackCount - 1;
-#else
-		asm("addiu %0,%1,-1" : "=r"(lastTrack) : "r"(trackCount), "r"(selectedTrack));
-#endif
 		scanTracker->currLEV = selectMenu[selectedTrack].levID;
 		currTrack = selectedTrack;
 		do

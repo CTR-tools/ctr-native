@@ -1631,25 +1631,12 @@ NOT_JUMPING:
 
 				needleValue = (s16)(d->speedometerNeedleValue);
 				VEH_LOAD_GAME_TRACKER(gGT);
-#if defined(CTR_NATIVE)
 				blendedValue = needleValue * VEH_PHYS_JUMP_SPEEDOMETER_BLEND_OLD;
 				timerValue = gGT->timer & VEH_PHYS_JUMP_SPEEDOMETER_TIMER_MASK;
 				timerLowPart = CTR_MipsSll(timerValue, 8);
 				timerValue = CTR_MipsSll(timerValue, 9);
 				timerValue = CTR_MipsAddLo(timerValue, timerLowPart);
 				blendedValue = CTR_MipsAddLo(blendedValue, timerValue);
-#else
-				__asm__("sll %0,%1,1" : "=r"(blendedValue) : "r"(needleValue));
-				__asm__("addu %0,%0,%1" : "+r"(blendedValue) : "r"(needleValue));
-				__asm__("sll %0,%0,2" : "+r"(blendedValue));
-				__asm__("lw %0,7404(%1)" : "=r"(timerValue) : "r"(gGT), "m"(gGT->timer));
-				__asm__("addu %0,%0,%1" : "+r"(blendedValue) : "r"(needleValue));
-				__asm__("andi %0,%0,7" : "+r"(timerValue));
-				__asm__("sll %0,%1,8" : "=r"(timerLowPart) : "r"(timerValue));
-				__asm__("sll %0,%0,9" : "+r"(timerValue));
-				__asm__("addu %0,%0,%1" : "+r"(timerValue) : "r"(timerLowPart));
-				__asm__("addu %0,%0,%1" : "+r"(blendedValue) : "r"(timerValue));
-#endif
 				blendedValue = (s32)((u32)blendedValue >> VEH_PHYS_JUMP_SPEEDOMETER_BLEND_SHIFT);
 				nextNeedleValue = (s16)blendedValue;
 			}

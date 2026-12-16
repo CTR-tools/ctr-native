@@ -660,14 +660,8 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			{
 				struct ParticleSpecialPacket *packet = (struct ParticleSpecialPacket *)prim;
 				CTR_GteSetRotMatrix((MATRIX *)scratch);
-#ifdef CTR_NATIVE
 				MTC2(0, 0);
 				MTC2(0, 1);
-#else
-				// NOTE(aalhendi): Retail stages zero in t9 before both GTE
-				// writes. Binding t9 as a C variable spills the trig table.
-				__asm__ volatile("move $25,$0\n\tmtc2 $25,$0\n\tmtc2 $25,$1");
-#endif
 				if (flagsAxis & PARTICLE_AXIS_FLAG_SCALE_X)
 				{
 					s32 scale;

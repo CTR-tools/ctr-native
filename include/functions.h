@@ -496,7 +496,6 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int fileSi
 // NOTE(aalhendi): RefreshCard_Unknown4 stores the final zero stack argument
 // before evaluating the others. These PSX call shapes preserve that order.
 s32 RefreshCard_SaveWithPreloadedFlags(int slotIdx, char *name, char *icon, u8 *data, int size) asm("MEMCARD_Save");
-s32 RefreshCard_LoadWithPreloadedFlags(int slotIdx, char *name, u8 *data, int size) asm("MEMCARD_Load");
 #endif
 
 void RaceConfig_LoadGameOptions(void);
