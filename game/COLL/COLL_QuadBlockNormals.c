@@ -1,7 +1,9 @@
+#include <ctr_types.h>
+
 #ifndef CTR_NATIVE
 // NOTE(aalhendi): The loader/normal provider retain A0 and this T9 quad;
 // T8 supplies the loader's vertex array.
-register struct QuadBlock *sCollFixedLoadScratchpadVertsQuad __asm__("$25");
+register struct QuadBlock *sCollFixedLoadScratchpadVertsQuad CTR_PSX_REGISTER("$25");
 #endif
 
 #include <common.h>

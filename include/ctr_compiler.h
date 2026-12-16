@@ -110,6 +110,13 @@
 		(void)(dependency);                                                                       \
 		(value) = (nativeValue);                                                                  \
 	} while (0)
+#define CTR_PSX_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
+	do                                                                                                   \
+	{                                                                                                    \
+		(void)(page);                                                                                    \
+		(void)(dependency);                                                                              \
+		(value) = (s16)(nativeValue);                                                                    \
+	} while (0)
 #define CTR_PSX_ADD_POINTER_OFFSET(result, base, offset)                         ((result) = (void *)((char *)(base) + (offset)))
 #define CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(result, base, offset)            ((result) = (void *)((char *)(base) + (offset)))
 #define CTR_PSX_ADD_POINTER_IMMEDIATE(result, base, byteOffset, nativeValue)     ((result) = (nativeValue))
@@ -122,6 +129,13 @@
 		(result) = (nativeValue);                                  \
 	} while (0)
 #define CTR_PSX_ADD_U32(result, lhs, rhs)                                        ((result) = (u32)(lhs) + (u32)(rhs))
+#define CTR_PSX_NEGATE_CHECKED(value)     \
+	do                                    \
+	{                                     \
+		if ((value) == (-2147483647 - 1)) \
+			CTR_TRAP();                   \
+		(value) = -(value);               \
+	} while (0)
 #define CTR_PSX_NEGATE_IN_PLACE(value)                                           ((value) = CTR_MipsNegLo(value))
 #define CTR_PSX_NEGATE(result, value)                                            ((result) = CTR_MipsNegLo(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                    ((result) = (value))
@@ -156,6 +170,7 @@
 #define CTR_PSX_SHIFT_LEFT_IN_PLACE(value, shift)                         ((value) = CTR_MipsSll((value), (shift)))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              ((result) = CTR_MipsSra((value), (shift)))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(value, shift)             ((value) = CTR_MipsSra((value), (shift)))
+#define CTR_PSX_STORE_WORD(lvalue, value)                                 ((lvalue) = (value))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 ((lvalue) = (s16)(value))
 #define CTR_PSX_SUBTRACT(result, lhs, rhs)                                ((result) = CTR_MipsSubLo((lhs), (rhs)))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register)                    CTR_WriteU32LE((address), (u32)MFC2_S(cop2Register))
@@ -245,11 +260,14 @@
 #define CTR_PSX_LOAD_WORD_FROM_PAGE(value, page, symbolExpression, nativeValue) __asm__("lw %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page))
 #define CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
 	__asm__("lw %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page), "r"(dependency))
+#define CTR_PSX_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
+	__asm__("lh %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page), "r"(dependency))
 #define CTR_PSX_ADD_POINTER_OFFSET(result, base, offset)                     __asm__("addu %0,%1,%2" : "=r"(result) : "r"(base), "r"(offset))
 #define CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(result, base, offset)        __asm__("addu %0,%2,%1" : "=r"(result) : "r"(base), "r"(offset))
 #define CTR_PSX_ADD_POINTER_IMMEDIATE(result, base, byteOffset, nativeValue) __asm__("addiu %0,%1,%2" : "=r"(result) : "r"(base), "I"(byteOffset))
 #define CTR_PSX_ADD_PAGE_OFFSET(result, page, offset, nativeValue)                 ((result) = (void *)((u32)(page) + (offset)))
 #define CTR_PSX_ADD_U32(result, lhs, rhs)                                    __asm__("addu %0,%z1,%z2" : "=r"(result) : "rJ"(lhs), "rJ"(rhs))
+#define CTR_PSX_NEGATE_CHECKED(value)                                              __asm__("sub %0,$0,%0" : "+r"(value))
 #define CTR_PSX_NEGATE_IN_PLACE(value)                                       __asm__("negu %0,%0" : "+r"(value))
 #define CTR_PSX_NEGATE(result, value)                                        __asm__("subu %0,$0,%1" : "=r"(result) : "r"(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                __asm__("li %0,%1" : "=r"(result) : "I"(value))
@@ -273,6 +291,7 @@
 #define CTR_PSX_SHIFT_LEFT_IN_PLACE(value, shift)                         __asm__("sll %0,%0,%1" : "+r"(value) : "I"(shift))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              __asm__("sra %0,%1,%2" : "=r"(result) : "r"(value), "I"(shift))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC_IN_PLACE(value, shift)             __asm__("sra %0,%0,%1" : "+r"(value) : "I"(shift))
+#define CTR_PSX_STORE_WORD(lvalue, value)                                 __asm__ volatile("sw %1,%0" : "=m"(lvalue) : "r"(value))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 __asm__ volatile("sh %1,%0" : "=m"(lvalue) : "r"(value))
 #define CTR_PSX_SUBTRACT(result, lhs, rhs)             __asm__("subu %0,%1,%2" : "=r"(result) : "r"(lhs), "r"(rhs))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register) __asm__ volatile("swc2 $" #cop2Register ",0(%0)" : : "r"(address) : "memory")

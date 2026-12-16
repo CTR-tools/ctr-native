@@ -446,12 +446,9 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 			scratchValue = CTR_MipsNegLo(scratchValue);
 		}
 
-#if defined(CTR_NATIVE)
-		normalVecIndex = (s16)clockReceiveRaw;
-		clockWaddleTimer = CTR_MipsSra(normalVecIndex, VEH_PHYS_PROC_CLOCK_WADDLE_TIMER_SHIFT);
-#else
-		__asm__("sll %2,%2,16\n\tsra %0,%2,16\n\tsra %1,%2,22" : "=r"(normalVecIndex), "=r"(clockWaddleTimer), "+r"(clockReceiveRaw));
-#endif
+		CTR_PSX_SHIFT_LEFT_IN_PLACE(clockReceiveRaw, 16);
+		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(normalVecIndex, clockReceiveRaw, 16);
+		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(clockWaddleTimer, clockReceiveRaw, 22);
 		if (clockWaddleTimer > VEH_PHYS_PROC_CLOCK_WADDLE_TIMER_MAX)
 		{
 			clockWaddleTimer = VEH_PHYS_PROC_CLOCK_WADDLE_TIMER_MAX;
@@ -1149,11 +1146,7 @@ CheckJumpDone:
 	gasReverseFromNeutral:
 		tireSpeedRaw = driver->const_BackwardSpeed;
 		CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
-#if defined(CTR_NATIVE)
 		trigForce = ACTION_REVERSING_ENGINE;
-#else
-		__asm__ volatile("lui %0,0x2" : "=r"(trigForce));
-#endif
 		actionsFlagSetCopy |= (u32)trigForce;
 		gasTargetSpeed = CTR_MipsNegLo(tireSpeedRaw);
 		goto gasClearSteerFlags;

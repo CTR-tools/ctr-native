@@ -806,11 +806,7 @@ LAB_Battle_ValidSetup:
 		DecalFont_DrawLine(lngStrings[LNG_TYPE], battleTransitions[BATTLE_ROW_TYPE_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
 		                   battleTransitions[BATTLE_ROW_TYPE_LABEL_META_INDEX].currY + BATTLE_TYPE_ROW_Y_OFFSET, FONT_BIG, BATTLE_LABEL_TEXT_FLAGS);
 		battleTypeMenu = &mm_menuBattleType;
-#ifdef CTR_NATIVE
 		menuStateMask = ~(HIDE_ROW_HIGHLIGHT | SHOW_ONLY_HIGHLIT_ROW);
-#else
-		asm("li %0,-321" : "=r"(menuStateMask) : "r"(battleTypeMenu));
-#endif
 		transitionMeta = battleTransitions;
 		CTR_PSX_OBSERVE_VALUE(transitionMeta);
 		battleTypeMenu->state &= menuStateMask;

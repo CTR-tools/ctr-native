@@ -34,12 +34,12 @@ register u32 gteVxy0 CTR_PSX_REGISTER("gte_vxy0");
 #define DRAW_SKY_MANUAL_AT_RESTORE(base) ((void)0)
 #define DRAW_SKY_MANUAL_AT_RETURN()      return
 #else
-#define DRAW_SKY_MANUAL_AT_DECLARE(name)    \
-	register u32 *name asm("$1");           \
-	register u32 drawSkySavedRa asm("$31"); \
-	register u32 drawSkySavedS0 asm("$16"); \
-	register u32 drawSkySavedS1 asm("$17"); \
-	register u32 drawSkySavedS2 asm("$18")
+#define DRAW_SKY_MANUAL_AT_DECLARE(name)                 \
+	register u32 *name CTR_PSX_REGISTER("$1");           \
+	register u32 drawSkySavedRa CTR_PSX_REGISTER("$31"); \
+	register u32 drawSkySavedS0 CTR_PSX_REGISTER("$16"); \
+	register u32 drawSkySavedS1 CTR_PSX_REGISTER("$17"); \
+	register u32 drawSkySavedS2 CTR_PSX_REGISTER("$18")
 
 // NOTE(aalhendi): These are incoming hardware values under the unsafe ABI,
 // not uninitialized ordinary C data. Restore and return share these operands.

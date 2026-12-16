@@ -116,19 +116,19 @@ void CTR_PSX_UNSAFE_MANUAL_AT_FULL_FRAME COLL_SearchBSP_CallbackPARAM(struct BSP
 	callback = callbackArgument;
 	sps = queryArgument;
 #else
-	register u32 *frame __asm__("$1");
-	register u32 savedS0 __asm__("$16");
-	register u32 savedS1 __asm__("$17");
-	register u32 savedS2 __asm__("$18");
-	register u32 savedS3 __asm__("$19");
-	register u32 savedS4 __asm__("$20");
-	register u32 savedS5 __asm__("$21");
-	register u32 savedS6 __asm__("$22");
-	register u32 savedS7 __asm__("$23");
-	register u32 savedGp __asm__("$28");
-	register u32 savedSp __asm__("$29");
-	register u32 savedS8 __asm__("$30");
-	register u32 savedRa __asm__("$31");
+	register u32 *frame CTR_PSX_REGISTER("$1");
+	register u32 savedS0 CTR_PSX_REGISTER("$16");
+	register u32 savedS1 CTR_PSX_REGISTER("$17");
+	register u32 savedS2 CTR_PSX_REGISTER("$18");
+	register u32 savedS3 CTR_PSX_REGISTER("$19");
+	register u32 savedS4 CTR_PSX_REGISTER("$20");
+	register u32 savedS5 CTR_PSX_REGISTER("$21");
+	register u32 savedS6 CTR_PSX_REGISTER("$22");
+	register u32 savedS7 CTR_PSX_REGISTER("$23");
+	register u32 savedGp CTR_PSX_REGISTER("$28");
+	register u32 savedSp CTR_PSX_REGISTER("$29");
+	register u32 savedS8 CTR_PSX_REGISTER("$30");
+	register u32 savedRa CTR_PSX_REGISTER("$31");
 
 	// NOTE(aalhendi): These empty captures observe real incoming hardware state.
 	__asm__ volatile("" : "=r"(savedS0), "=r"(savedS1), "=r"(savedS2), "=r"(savedS3), "=r"(savedS4), "=r"(savedS5));

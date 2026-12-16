@@ -271,17 +271,12 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		}
 		if (initialDirection < 0)
 		{
-#if defined(CTR_NATIVE)
-			rotCurrW_original = CTR_MipsNegLo(rotCurrW_original);
-			actionsFlagSet ^= ACTION_STEER_LEFT;
-#else
 			register u32 flippedActions CTR_PSX_REGISTER("$8");
 
-			__asm__("lw %0,%1" : "=r"(flippedActions) : "m"(actionsFlagSet));
+			CTR_PSX_LOAD_WORD(flippedActions, actionsFlagSet);
 			rotCurrW_original = CTR_MipsNegLo(rotCurrW_original);
 			flippedActions ^= ACTION_STEER_LEFT;
-			__asm__("sw %1,%0" : "=m"(actionsFlagSet) : "r"(flippedActions));
-#endif
+			CTR_PSX_STORE_WORD(actionsFlagSet, flippedActions);
 		}
 		{
 			register u32 testedActions CTR_PSX_REGISTER("$8");
@@ -308,13 +303,9 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 						register int mapMaximum CTR_PSX_REGISTER("$6") = VEH_PHYS_ANGULAR_STEER_SPEED_THRESHOLD;
 						int rangeMinimum;
 
-#if defined(CTR_NATIVE)
-						rangeMinimum = 0;
-#else
 						// NOTE(aalhendi): Tying the zero to the preceding arguments keeps
 						// retail's final argument setup after the three immediate loads.
-						__asm__("move %0,$0" : "=r"(rangeMinimum) : "r"(mapValue), "r"(mapMinimum), "r"(mapMaximum));
-#endif
+						CTR_PSX_ZERO_VALUE_AFTER(rangeMinimum, mapMinimum, mapMaximum);
 						rotCurrW_original = VehCalc_MapToRange(mapValue, mapMinimum, mapMaximum, rangeMinimum, rotCurrW_original);
 					}
 				}
@@ -2047,7 +2038,7 @@ int VehPhysGeneral_GetBaseSpeed(struct Driver *driver)
 	                             VEH_BASE_SPEED_STAT_OFFSET);
 #else
 	scaledSpeedStat = d->const_AccelSpeed_ClassStat;
-	__asm__("lh %0,%1" : "=r"(statAdditional) : "m"(d->const_Speed_ClassStat), "r"(scaledSpeedStat));
+	CTR_PSX_LOAD_SIGNED_HALF_AFTER(statAdditional, d, offsetof(struct Driver, const_Speed_ClassStat), d->const_Speed_ClassStat, scaledSpeedStat);
 	divideMagic |= 0x6667;
 	scaledSpeedStat = CTR_MipsSll(CTR_MipsSubLo(scaledSpeedStat, statAdditional), VEH_BASE_SPEED_STAT_BLEND_SHIFT);
 	__asm__("mult %1,%2" : "=h"(productHigh) : "r"(scaledSpeedStat), "r"(divideMagic));

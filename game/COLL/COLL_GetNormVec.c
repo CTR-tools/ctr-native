@@ -1,19 +1,5 @@
 #include <common.h>
 
-// NOTE(aalhendi): Retail negation traps on INT_MIN. GCC 2.8.1 emits
-// wrapping SUBU for C negation, so only this checked instruction is explicit.
-#ifdef CTR_NATIVE
-#define COLL_NEGATE_CHECKED(value)        \
-	do                                    \
-	{                                     \
-		if ((value) == (-2147483647 - 1)) \
-			CTR_TRAP();                   \
-		(value) = -(value);               \
-	} while (0)
-#else
-#define COLL_NEGATE_CHECKED(value) __asm__("sub %0,$0,%0" : "+r"(value))
-#endif
-
 void COLL_FIXED_TRIANGL_GetNormVec(struct ScratchpadStruct *sps, struct BspSearchVertex *v1, struct BspSearchVertex *v2, struct BspSearchVertex *v3)
 {
 	struct ScratchpadStruct *context = sps;
@@ -96,11 +82,11 @@ void COLL_FIXED_TRIANGL_GetNormVec(struct ScratchpadStruct *sps, struct BspSearc
 
 	// Compare full magnitudes; X wins ties, followed by Y and Z.
 	if (nx < 0)
-		COLL_NEGATE_CHECKED(nx);
+		CTR_PSX_NEGATE_CHECKED(nx);
 	if (ny < 0)
-		COLL_NEGATE_CHECKED(ny);
+		CTR_PSX_NEGATE_CHECKED(ny);
 	if (nz < 0)
-		COLL_NEGATE_CHECKED(nz);
+		CTR_PSX_NEGATE_CHECKED(nz);
 	CTR_PSX_KEEP_VALUE(nz);
 	dominantAxis = COLL_NORMAL_AXIS_Z;
 	difference = nx - ny;

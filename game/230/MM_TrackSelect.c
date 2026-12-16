@@ -565,15 +565,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		enteringTransitions = mm_trackTransitions;
 		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(enteringFramePage, "mm_trackTransitionFrame", enteringTransitions);
 		slideFrames = MM_TRACK_SELECT_SLIDE_FRAMES;
-#ifdef CTR_NATIVE
-		enteringFrame = mm_trackTransitionFrame;
-#else
-		asm("lh %0,%%lo("
-		    "mm_trackTransitionFrame"
-		    ")(%1)"
-		    : "=r"(enteringFrame)
-		    : "r"(enteringFramePage), "r"(slideFrames));
-#endif
+		CTR_PSX_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(enteringFrame, enteringFramePage, "mm_trackTransitionFrame", mm_trackTransitionFrame, slideFrames);
 		MM_TransitionInOut(enteringTransitions, enteringFrame, slideFrames);
 		if (CTR_PSX_PAGE_LVALUE(s16, enteringFramePage, MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET, mm_trackTransitionFrame) != 0)
 		{
@@ -1241,11 +1233,8 @@ trackSelectionMenuDone:
 							}
 							{
 								register s32 ghostTextYCalc;
-#ifdef CTR_NATIVE
-								ghostTextYCalc = rowY + MM_TRACK_SELECT_GHOST_TEXT_Y_OFFSET - MM_TRACK_SELECT_ROW_Y_OFFSET;
-#else
-								asm("addiu %0,%1,%2" : "=r"(ghostTextYCalc) : "r"(rowY), "I"(22));
-#endif
+								CTR_PSX_ADD_POINTER_IMMEDIATE(ghostTextYCalc, rowY, 22,
+								                              rowY + MM_TRACK_SELECT_GHOST_TEXT_Y_OFFSET - MM_TRACK_SELECT_ROW_Y_OFFSET);
 #ifdef CTR_NATIVE
 								ghostTextFlags = frameCounter;
 								ghostStrings = lngStrings;
@@ -1441,7 +1430,8 @@ trackSelectionMenuDone:
 							mapTransitions = mm_trackTransitions;
 							mapRect = previewRect;
 #else
-							asm("lui %0,%%hi(mm_trackTransitions)\n\taddiu %0,%0,%%lo(mm_trackTransitions)" : "=r"(mapTransitions));
+							CTR_PSX_LOAD_SYMBOL_PAGE(mapTransitions, "mm_trackTransitions");
+							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(mapTransitions, "mm_trackTransitions", mm_trackTransitions);
 							{
 								register u32 mapRectWord0 CTR_PSX_REGISTER("$14");
 								register u32 mapRectWord1 CTR_PSX_REGISTER("$15");
