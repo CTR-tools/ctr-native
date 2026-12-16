@@ -432,7 +432,6 @@ void RefreshCard_SetScreenText(int screenText)
 	RefreshCard_ResetStatusFlags();
 }
 
-#ifdef CTR_NATIVE
 void RefreshCard_InitMemcardBuffer(void)
 {
 	if (boolAdvProfilesChecked == 0)
@@ -444,42 +443,12 @@ void RefreshCard_InitMemcardBuffer(void)
 	boolMemcardProfilesReady = 1;
 	boolMemcardFileExists = 0;
 }
-#else
-// NOTE(aalhendi): Retail checks the halfword before the stack prologue and
-// saves ra in the branch delay slot. GCC 2.8.1 does not emit that order here;
-// ASPSX supplies the nop after jal, so there is no source nop at that point.
-__asm__(".section .RefreshCard_InitMemcardBuffer,\"ax\",@progbits\n"
-        ".align 2\n"
-        ".ent RefreshCard_InitMemcardBuffer\n"
-        ".set noreorder\n"
-        ".globl RefreshCard_InitMemcardBuffer\n"
-        "RefreshCard_InitMemcardBuffer:\n"
-        "lh $2,boolAdvProfilesChecked\n"
-        "addiu $29,$29,-24\n"
-        "bnez $2,.LRefreshCard_InitMemcardBuffer_resetFlags\n"
-        "sw $31,16($29)\n"
-        "lw $4,ptrToMemcardBuffer2\n"
-        "jal GAMEPROG_InitFullMemcard\n"
-        "li $2,1\n"
-        "sh $2,boolAdvProfilesChecked\n"
-        ".LRefreshCard_InitMemcardBuffer_resetFlags:\n"
-        "lw $31,16($29)\n"
-        "li $2,1\n"
-        "sh $2,boolMemcardProfilesReady\n"
-        "sh $0,boolMemcardFileExists\n"
-        "jr $31\n"
-        "addiu $29,$29,24\n"
-        ".end RefreshCard_InitMemcardBuffer\n"
-        ".set reorder\n"
-        ".text\n");
-#endif
 
 void RefreshCard_GetNumGhostsTotal(void)
 {
 	g_memcardState.numGhostProfilesSaved = 0;
 }
 
-#ifdef CTR_NATIVE
 void RefreshCard_GameProgressAndOptions(void)
 {
 	struct MemcardProfile *memcard;
@@ -490,64 +459,9 @@ void RefreshCard_GameProgressAndOptions(void)
 
 	GAMEPROG_SyncGameAndCard(&((struct MemcardProfile *)ptrToMemcardBuffer2)->gameSave.progress, &gameSave.progress);
 	memcard = (struct MemcardProfile *)ptrToMemcardBuffer2;
-	memcpy(&gameSave, &memcard->gameSave, sizeof(struct GameSave));
+	gameSave = memcard->gameSave;
 	RaceConfig_LoadGameOptions();
 }
-#else
-// NOTE(aalhendi): GCC 2.8.1 saves s0/ra before the first two card-state
-// stores; retail interleaves those saves with argument setup. The native
-// implementation above retains the same buffer and 16-bit index semantics.
-__asm__(".section .RefreshCard_GameProgressAndOptions,\"ax\",@progbits\n"
-        ".align 2\n"
-        ".ent RefreshCard_GameProgressAndOptions\n"
-        ".set\tnoreorder\n"
-        ".globl RefreshCard_GameProgressAndOptions\n"
-        "RefreshCard_GameProgressAndOptions:\n"
-        "addiu $sp,$sp,-24\n"
-        "li $v0,1\n"
-        "sh $v0,boolMemcardProfilesReady\n"
-        "sh $v0,boolMemcardFileExists\n"
-        "li $v0,-1\n"
-        "sw $s0,16($sp)\n"
-        "lui $s0,%hi(gameSave)\n"
-        "addiu $s0,$s0,%lo(gameSave)\n"
-        "lw $a0,ptrToMemcardBuffer2\n"
-        "move $a1,$s0\n"
-        "sw $ra,20($sp)\n"
-        "sh $v0,2560($gp) # advProfileIndex\n"
-        "jal GAMEPROG_SyncGameAndCard\n"
-        "addiu $a0,$a0,324\n"
-        "lw $v0,ptrToMemcardBuffer2\n"
-        "nop\n"
-        "addiu $v1,$v0,324\n"
-        "addiu $v0,$v0,5620\n"
-        ".LRefreshCard_GameProgress_copy:\n"
-        "lw $a2,0($v1)\n"
-        "lw $a3,4($v1)\n"
-        "lw $t0,8($v1)\n"
-        "lw $t1,12($v1)\n"
-        "sw $a2,0($s0)\n"
-        "sw $a3,4($s0)\n"
-        "sw $t0,8($s0)\n"
-        "sw $t1,12($s0)\n"
-        "addiu $v1,$v1,16\n"
-        "bne $v1,$v0,.LRefreshCard_GameProgress_copy\n"
-        "addiu $s0,$s0,16\n"
-        "lw $a2,0($v1)\n"
-        "lw $a3,4($v1)\n"
-        "lw $t0,8($v1)\n"
-        "sw $a2,0($s0)\n"
-        "sw $a3,4($s0)\n"
-        "jal RaceConfig_LoadGameOptions\n"
-        "sw $t0,8($s0)\n"
-        "lw $ra,20($sp)\n"
-        "lw $s0,16($sp)\n"
-        "jr $ra\n"
-        "addiu $sp,$sp,24\n"
-        ".end RefreshCard_GameProgressAndOptions\n"
-        ".set\treorder\n"
-        ".text\n");
-#endif
 
 // NOTE(aalhendi): The resident ABI gives these fields individual symbols; native
 // accesses their canonical aggregate storage. Symbolic GP stores retain retail
