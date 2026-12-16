@@ -1,0 +1,259 @@
+
+#define RED_BEAKER_CENTER_XY 0x02000080u
+#define RED_BEAKER_XY_MASK   0xfffeffffu
+#define RED_BEAKER_WRAP_MASK 0x01fe00ffu
+
+struct RedBeakerRng
+{
+	u32 xy;
+	s32 z;
+};
+static s8 RedBeaker_ReadS8(const void *base, int offset)
+{
+	return *(const s8 *)(const void *)((const char *)base + offset);
+}
+
+static struct RedBeakerRng RedBeaker_NextRng(u32 *state0, u32 *state1)
+{
+	u32 xSeed = CTR_NextEffectRngByte(state0, state1);
+	u32 ySeed = CTR_NextEffectRngByte(state0, state1);
+	u32 zSeed = CTR_NextEffectRngByte(state0, state1);
+	struct RedBeakerRng rng;
+
+	rng.xy = ((u32)((s32)xSeed >> 24) & 0xffff) | (u32)((s32)ySeed >> 7);
+	rng.z = (s32)zSeed >> 23;
+
+	return rng;
+}
+
+static void RedBeaker_EmitLine(u32 **primCursor, u32 *ot, u32 color)
+{
+	LINE_G2 *line = (LINE_G2 *)*primCursor;
+
+	CtrGpu_WriteColorCode(&line->r0, 0x52000000);
+	CtrGpu_WritePackedXY(&line->x0, MFC2(12));
+	CtrGpu_WriteColorCode(&line->r1, color);
+	CtrGpu_WritePackedXY(&line->x1, MFC2(13));
+	CtrGpu_LinkPacketFullOTTag(ot, &line->tag, line, 0x04000000);
+	*primCursor = (u32 *)(line + 1);
+}
+
+static void RedBeaker_EmitDrawMode(u32 **primCursor, u32 *ot, u32 drawMode)
+{
+	struct CtrGpuDrawModePacket *packet = (struct CtrGpuDrawModePacket *)*primCursor;
+
+	packet->drawMode = drawMode;
+	packet->terminator = 0;
+	CtrGpu_LinkPacketFullOTTag(ot, &packet->tag, packet, 0x02000000);
+	*primCursor = (u32 *)(packet + 1);
+}
+
+static void RedBeaker_RenderPass(u32 **primCursor, u32 *ot, u32 color, u32 drawMode, s32 frameCount, u32 scrollXY, u32 nextScrollXY, s32 scrollZ,
+                                 s32 nextScrollZ, u32 spanXY, s32 spanZ, u32 screenBounds)
+{
+	u32 state0 = 0x30125400;
+	u32 state1 = 0x493583fe;
+	struct RedBeakerRng rng = RedBeaker_NextRng(&state0, &state1);
+	s32 remaining = frameCount;
+
+	while (remaining != 0)
+	{
+		u32 xy0;
+		u32 xy1;
+		u32 z0;
+		u32 z1;
+
+		remaining--;
+
+		xy0 = ((rng.xy + scrollXY) & RED_BEAKER_WRAP_MASK) - RED_BEAKER_CENTER_XY;
+		xy1 = ((rng.xy + nextScrollXY) & RED_BEAKER_WRAP_MASK) - RED_BEAKER_CENTER_XY;
+
+		if ((u32)(xy1 - xy0) == spanXY)
+		{
+			xy0 &= RED_BEAKER_XY_MASK;
+			xy1 &= RED_BEAKER_XY_MASK;
+
+			MTC2(xy0, 0);
+			MTC2(xy1, 2);
+			MTC2(xy1, 4);
+
+			z0 = (u32)(rng.z + scrollZ) & 0xff;
+			z1 = (u32)(rng.z + nextScrollZ) & 0xff;
+
+			if ((s32)(z1 - z0) == spanZ)
+			{
+				u32 sxy0;
+				u32 sxy1;
+				u32 gteFlag;
+
+				z0 -= 0x80;
+				z1 -= 0x80;
+
+				MTC2(z0, 1);
+				MTC2(z1, 3);
+				MTC2(z1, 5);
+
+				gte_rtpt_b();
+				rng = RedBeaker_NextRng(&state0, &state1);
+
+				sxy0 = MFC2(12);
+				gteFlag = CFC2(31);
+				sxy1 = MFC2(13);
+
+				if (RenderWeather_IsSegmentVisible(gteFlag, sxy0, sxy1, screenBounds))
+				{
+					RedBeaker_EmitLine(primCursor, ot, color);
+				}
+			}
+		}
+
+		rng = RedBeaker_NextRng(&state0, &state1);
+	}
+
+	RedBeaker_EmitDrawMode(primCursor, ot, drawMode);
+}
+
+struct RedBeakerRainScratch
+{
+	u32 centerXY;
+	u32 otBase;
+	u32 firstRain;
+	u8 pad_0c[0x0c];
+	u32 colorTop;
+	u32 colorBottom;
+};
+
+CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, centerXY) == 0x00);
+CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, otBase) == 0x04);
+CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, firstRain) == 0x08);
+CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, colorTop) == 0x18);
+CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, colorBottom) == 0x1C);
+CTR_STATIC_ASSERT(sizeof(struct RedBeakerRainScratch) == 0x20);
+
+void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct JitPool *rain, u8 numPlyr, int gameMode1)
+{
+	u32 *prim = (u32 *)primMem->cursor;
+	struct RainLocal *firstRain = (struct RainLocal *)rain->taken.first;
+	struct RedBeakerRainScratch *scratch = CTR_SCRATCHPAD_PTR(struct RedBeakerRainScratch, 0x30);
+
+	// NOTE(aalhendi): Native uses its host ABI instead of scratchpad register
+	// saves, but retains the observed 32-bit pointer words. Retail's empty-list
+	// branch delay slot writes firstRain even when the pointer is NULL.
+	scratch->firstRain = (u32)firstRain;
+	if (firstRain == NULL)
+	{
+		primMem->cursor = prim;
+		return;
+	}
+
+	scratch->centerXY = RED_BEAKER_CENTER_XY;
+	scratch->colorTop = 0;
+	scratch->colorBottom = 0;
+
+	for (int playerIndex = 0; playerIndex < numPlyr; playerIndex++, pb++)
+	{
+		struct RainLocal *rainLocal;
+		u32 screenBounds;
+		u32 *otBase;
+		int playerOffset;
+
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x00), 0);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x04), 1);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x08), 2);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x0c), 3);
+		CTC2(CTR_ReadU32At(&pb->matrix_ViewProj, 0x10), 4);
+
+		CTC2((u32)(s32)pb->rect.w << 15, 24);
+		CTC2((u32)(s32)pb->rect.h << 15, 25);
+		CTC2((u32)pb->distanceToScreen_PREV, 26);
+
+		screenBounds = CTR_ReadU32At(pb, 0x20);
+		otBase = pb->ptrOT;
+		scratch->otBase = (u32)otBase;
+		playerOffset = playerIndex * sizeof(struct InstDrawPerPlayer);
+
+		for (rainLocal = firstRain; rainLocal != NULL; rainLocal = rainLocal->next)
+		{
+			char *instBase;
+			s32 cloudZ;
+			u32 scrollXY;
+			s32 scrollZ;
+			u32 velocityXY;
+			s32 velocityZ;
+			u32 nextScrollXY;
+			s32 nextScrollZ;
+			u8 fade;
+			u8 top;
+			s32 otOffset;
+			u32 *ot;
+
+			if (rainLocal->cloudInst == NULL)
+			{
+				continue;
+			}
+
+			scrollXY = CTR_PackS16Pair(rainLocal->scroll.x, rainLocal->scroll.y);
+			scrollZ = rainLocal->scroll.z;
+			velocityXY = CTR_PackS16Pair(rainLocal->vel.x, rainLocal->vel.y) & RED_BEAKER_XY_MASK;
+			velocityZ = rainLocal->vel.z;
+			nextScrollXY = (scrollXY + velocityXY) & RED_BEAKER_XY_MASK;
+			nextScrollZ = scrollZ + velocityZ;
+
+			if (gameMode1 == 0)
+			{
+				CTR_WriteU32LE(&rainLocal->scroll.x, nextScrollXY);
+				// NOTE(aalhendi): Retail SW also writes the upper half into the
+				// scroll padding word; a narrowed SH leaves stale native bytes.
+				CTR_WriteU32LE(&rainLocal->scroll.z, (u32)nextScrollZ);
+			}
+
+			instBase = (char *)rainLocal->cloudInst + playerOffset;
+			CTC2((u32)(s32)CTR_ReadS16At(instBase, 0x8c), 5);
+			CTC2((u32)(s32)CTR_ReadS16At(instBase, 0x90), 6);
+			cloudZ = CTR_ReadS16At(instBase, 0x94);
+			CTC2((u32)cloudZ, 7);
+
+			if (cloudZ < 0 || cloudZ >= 0xc00)
+			{
+				continue;
+			}
+
+			if (cloudZ < 0x400)
+			{
+				fade = 0xff;
+			}
+			else
+			{
+				fade = (u8)(0xff - (((u32)(cloudZ - 0x400) >> 3) & 0xff));
+			}
+
+			top = (u8)(fade - (fade >> 2));
+			scratch->colorTop = (u32)top | ((u32)top << 8) | ((u32)fade << 16);
+			scratch->colorBottom = (u32)fade | ((u32)fade << 8) | ((u32)fade << 16);
+
+			otOffset = ((cloudZ >> 7) + RedBeaker_ReadS8(instBase, 0x50) - 6);
+			if (otOffset < 0)
+			{
+				otOffset = 0;
+			}
+			else
+			{
+				otOffset <<= 2;
+			}
+
+			if (otOffset >= 0x1000)
+			{
+				otOffset = 0xffc;
+			}
+
+			ot = (u32 *)(void *)((char *)otBase + otOffset);
+
+			RedBeaker_RenderPass(&prim, ot, scratch->colorTop, 0xe1000a20, rainLocal->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			                     velocityZ, screenBounds);
+			RedBeaker_RenderPass(&prim, ot, scratch->colorBottom, 0xe1000a40, rainLocal->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			                     velocityZ, screenBounds);
+		}
+	}
+
+	primMem->cursor = prim;
+}

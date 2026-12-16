@@ -1,18 +1,5 @@
 #include <common.h>
 
-#if defined(CTR_NATIVE)
-#include <setjmp.h>
-
-struct ThTickNativeContext
-{
-	jmp_buf env;
-	struct Thread *currentThread;
-	struct ThTickNativeContext *prev;
-};
-
-static struct ThTickNativeContext *s_thTickContext;
-#endif
-
 void PROC_DestroyTracker(struct Thread *t)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -566,78 +553,8 @@ void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadSt
 	}
 }
 
-#if defined(CTR_NATIVE)
-enum
-{
-	THTICK_MAX_PENDING = 128
-};
-
-static void ThTick_PushPending(struct Thread **pending, int *count, struct Thread *thread)
-{
-	if (thread == NULL)
-	{
-		return;
-	}
-
-	if (*count >= THTICK_MAX_PENDING)
-	{
-		return;
-	}
-
-	pending[*count] = thread;
-	(*count)++;
-}
-
-internal struct Thread *ThTick_RunThreadNative(struct ThTickNativeContext *context, struct Thread *thread)
-{
-	context->currentThread = thread;
-	if (setjmp(context->env) == 0)
-	{
-		thread->funcThTick(thread);
-	}
-
-	return context->currentThread;
-}
-
-void ThTick_RunBucket(struct Thread *thread)
-{
-	struct Thread *pending[THTICK_MAX_PENDING];
-	int count = 0;
-
-	struct ThTickNativeContext context;
-	context.currentThread = NULL;
-	context.prev = s_thTickContext;
-	s_thTickContext = &context;
-
-	ThTick_PushPending(pending, &count, thread);
-
-	while (count > 0)
-	{
-		struct Thread *t = pending[--count];
-
-		ThTick_PushPending(pending, &count, t->siblingThread);
-
-		if (t->cooldownFrameCount < 0)
-		{
-			continue;
-		}
-
-		if (t->cooldownFrameCount != 0)
-		{
-			t->cooldownFrameCount--;
-			continue;
-		}
-
-		if (t->funcThTick != NULL)
-		{
-			t = ThTick_RunThreadNative(&context, t);
-		}
-
-		ThTick_PushPending(pending, &count, t->childThread);
-	}
-
-	s_thTickContext = context.prev;
-}
+#ifdef CTR_NATIVE
+#include "PROC_Native.c"
 #else
 // NOTE(aalhendi): Retail's bucket walker uses scratchpad 0x1f8000b0..0xe8
 // for saved registers and its pending-thread stack. The assembler inserts
@@ -700,9 +617,7 @@ __asm__(".section .ThTick_RunBucket,\"ax\",@progbits\n"
         ".set at\n"
         ".set reorder\n"
         ".text\n");
-#endif
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): The first eight instructions resume RunBucket's scratchpad
 // queue. The register-restore tail is also RunBucket's shared exit target.
 // PC-relative branch words preserve both delay-slot instructions.
@@ -740,14 +655,7 @@ __asm__(".section .ThTick_FastRET,\"ax\",@progbits\n"
         ".set at\n"
         ".set reorder\n"
         ".text\n");
-#else
-void ThTick_FastRET(struct Thread *thread)
-{
-	(void)thread;
-}
-#endif
 
-#ifndef CTR_NATIVE
 // NOTE(aalhendi): Retail restores ThTick_RunBucket's stack from scratchpad
 // 0x1f8000d4, then resumes it at 0x80071678 after the replacement tick.
 // This nonlocal jump has no ordinary C equivalent.
@@ -768,20 +676,6 @@ __asm__(".section .ThTick_SetAndExec,\"ax\",@progbits\n"
         ".set at\n"
         ".set reorder\n"
         ".text\n");
-#else
-void ThTick_SetAndExec(struct Thread *thread, void (*funcThTick)(struct Thread *))
-{
-	thread->funcThTick = funcThTick;
-	funcThTick(thread);
-
-	// NOTE(aalhendi): Retail restores the ThTick_RunBucket stack from
-	// scratchpad after the replacement tick returns. Native must not resume the
-	// stale caller that requested the tick switch.
-	if (s_thTickContext != NULL && s_thTickContext->currentThread != NULL)
-	{
-		longjmp(s_thTickContext->env, 1);
-	}
-}
 #endif
 
 void ThTick_Set(struct Thread *thread, void (*funcThTick)(struct Thread *))
