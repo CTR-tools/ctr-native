@@ -307,7 +307,8 @@ internal int Lm_H(s64 value, int sf)
 // Screen saturation does not: SXY still clamps for the game, but the precise
 // vertex keeps its real position and depth.
 #define NATIVE_PGXP_SCREEN_GUARD 16384.0
-CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm)
+enum { GTE_SXY0_REG = 12, GTE_SZ1_REG = 17 };
+CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm, int slot, bool triple)
 {
 	const double irScale = m_sf ? (1.0 / 4096.0) : 1.0;
 	const double irMin = lm ? 0.0 : -32768.0;
@@ -349,10 +350,17 @@ CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, doub
 		w = 0.0f;
 	}
 
-	NativePgxp_GteProject((float)screenX, (float)screenY, w, (u32)C2_SXY2);
+	if (triple)
+	{
+		NativePgxp_GteProjectAt(slot, (float)screenX, (float)screenY, w, gteRegs.CP2D.p[GTE_SXY0_REG + slot].d);
+	}
+	else
+	{
+		NativePgxp_GteProject((float)screenX, (float)screenY, w, (u32)C2_SXY2);
+	}
 }
 
-CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm)
+CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm, bool triple)
 {
 	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
 	const s64 viewY = (s64)C2_TRY * 4096 + (s64)C2_R21 * vx + (s64)C2_R22 * vy + (s64)C2_R23 * vz;
@@ -363,15 +371,20 @@ CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx,
 	C2_IR1 = Lm_B1(C2_MAC1, lm);
 	C2_IR2 = Lm_B2(C2_MAC2, lm);
 	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
-	C2_SZ0 = C2_SZ1;
-	C2_SZ1 = C2_SZ2;
-	C2_SZ2 = C2_SZ3;
-	C2_SZ3 = Lm_D(m_mac3, 1);
-	int h_over_sz3 = Lm_E(gte_divide(C2_H, C2_SZ3));
-	C2_SXY0 = C2_SXY1;
-	C2_SXY1 = C2_SXY2;
-	C2_SX2 = Lm_G1(F((s64)C2_OFX + ((s64)C2_IR1 * h_over_sz3)) >> 16);
-	C2_SY2 = Lm_G2(F((s64)C2_OFY + ((s64)C2_IR2 * h_over_sz3)) >> 16);
+	if (!triple)
+	{
+		C2_SZ0 = C2_SZ1;
+		C2_SZ1 = C2_SZ2;
+		C2_SZ2 = C2_SZ3;
+		C2_SXY0 = C2_SXY1;
+		C2_SXY1 = C2_SXY2;
+	}
+	const int slot = triple ? idx : 2;
+	const u16 depth = Lm_D(m_mac3, 1);
+	gteRegs.CP2D.p[GTE_SZ1_REG + slot].w.l = depth;
+	int h_over_sz3 = Lm_E(gte_divide(C2_H, depth));
+	gteRegs.CP2D.p[GTE_SXY0_REG + slot].sw.l = Lm_G1(F((s64)C2_OFX + ((s64)C2_IR1 * h_over_sz3)) >> 16);
+	gteRegs.CP2D.p[GTE_SXY0_REG + slot].sw.h = Lm_G2(F((s64)C2_OFY + ((s64)C2_IR2 * h_over_sz3)) >> 16);
 	if (NATIVE_PGXP_ACTIVE())
 	{
 		// Rebuild the view-space point through the unrounded matrix, so the
@@ -396,15 +409,10 @@ CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx,
 			NativePgxp_Transform(0, 0, rotation, translation, input, result);
 		}
 
-		GTE_PgxpRotTransPers(result[0], result[1], result[2], (u32)h_over_sz3, lm);
+		GTE_PgxpRotTransPers(result[0], result[1], result[2], (u32)h_over_sz3, lm, slot, triple);
 	}
 
 	return h_over_sz3;
-}
-
-internal int GTE_RotTransPers(int idx, int lm)
-{
-	return GTE_RotTransPersInput(VX(idx), VY(idx), VZ(idx), idx, lm);
 }
 
 void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
@@ -413,7 +421,7 @@ void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
 	// through rotation, then use the same projection, depth FIFO and PGXP path.
 	m_sf = 1;
 	C2_FLAG = 0;
-	int h_over_sz3 = GTE_RotTransPersInput(x, y, z, -1, 0);
+	int h_over_sz3 = GTE_RotTransPersInput(x, y, z, -1, 0, false);
 	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * h_over_sz3);
 	C2_IR0 = Lm_H(m_mac0, 1);
 }
@@ -434,7 +442,7 @@ int GTE_operator(int op)
 	{
 	case 0x00:
 	case 0x01:
-		h_over_sz3 = GTE_RotTransPers(0, lm);
+		h_over_sz3 = GTE_RotTransPersInput(VX(0), VY(0), VZ(0), 0, lm, false);
 
 		C2_MAC0 = (int)(F((s64)C2_DQB + ((s64)C2_DQA * h_over_sz3)));
 		C2_IR0 = Lm_H(m_mac0, 1);
@@ -786,10 +794,11 @@ int GTE_operator(int op)
 		return 1;
 
 	case 0x30:
-
+		// RTPT replaces all three projected points. Only the previous SZ3 survives.
+		C2_SZ0 = C2_SZ3;
 		for (v = 0; v < 3; v++)
 		{
-			h_over_sz3 = GTE_RotTransPers(v, lm);
+			h_over_sz3 = GTE_RotTransPersInput(VX(v), VY(v), VZ(v), v, lm, true);
 		}
 
 		C2_MAC0 = (int)(F((s64)C2_DQB + ((s64)C2_DQA * h_over_sz3)));

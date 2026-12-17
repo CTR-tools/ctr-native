@@ -167,8 +167,52 @@ static void TestProjectedTriangle(void)
 	}
 }
 
+static void TestTripleProjection(void)
+{
+	CTR_TEST_SECTION("RTPT retains the final state of three successive projections");
+	const s16 points[][3] = {{123, -200, 400}, {-1400, 120, 0}, {300, 75, 1200}};
+	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	{
+		for (int shift = 0; shift <= 1; shift++)
+		{
+			NativePgxp_EndFrame();
+			g_config.pgxpMode = mode;
+			memset(&gteRegs, 0, sizeof(gteRegs));
+			LoadBank(0, 4096, 0);
+			C2_H = 256;
+			C2_SZ3 = 987;
+			C2_SXY2 = 123;
+			const GTERegisters start = gteRegs;
+			for (int i = 0; i < 3; i++)
+			{
+				CTR_GteLoadS16TripletV0(points[i]);
+				doCOP2((shift << 19) | 1);
+			}
+			const GTERegisters expected = gteRegs;
+			NativePgxpRegister precise[3];
+			memcpy(precise, s_pgxpFifo, sizeof(precise));
+
+			NativePgxp_EndFrame();
+			gteRegs = start;
+			for (int i = 0; i < 3; i++)
+			{
+				MTC2(CTR_PackS16Pair(points[i][0], points[i][1]), i * 2);
+				MTC2((u32)(s32)points[i][2], i * 2 + 1);
+			}
+			doCOP2((shift << 19) | 0x30);
+			for (int reg = GTE_SXY0_REG; reg <= GTE_SZ1_REG + 2; reg++)
+			{
+				CTR_TEST_CHECK_EQ(gteRegs.CP2D.p[reg].d, expected.CP2D.p[reg].d, "screen and depth queues match RTPS");
+			}
+			CTR_TEST_CHECK(C2_SZ0 == 987, "only the prior last depth survives RTPT");
+			CTR_TEST_CHECK(!memcmp(precise, s_pgxpFifo, sizeof(precise)), "precise positions match, including divide overflow");
+		}
+	}
+}
+
 int main(void)
 {
+	TestTripleProjection();
 	TestProjectedTriangle();
 	TestSelectedBanks();
 	TestEvictedClipTransform();

@@ -15,12 +15,11 @@ class SeriesTests(unittest.TestCase):
             self.assertEqual({name for _, name in order[i::3]}, {"base", "prev", "new"})
         self.assertEqual([v for _, v in series.schedule(["a", "b"], 2)], list("abba"))
 
-    def test_noise(self):
-        self.assertEqual(series.verdict([5, 6], [1, 2, 3]), "insufficient")
-        self.assertEqual(series.verdict([4, 5, 6], [1, 2, 4]), "overlap")
-        self.assertEqual(series.verdict([4, 5, 6], [1, 2, 3]), "faster")
-        self.assertEqual(series.verdict([1, 2, 3], [4, 5, 6]), "slower")
-        self.assertEqual(series.verdict([1, 2, 3], [4, 5, 6], identical=True), "drift")
+    def test_average_includes_every_launch(self):
+        runs = [dict(variant="new", mode=m, mean=t, level_draw_1p_ms=3, frame_draws=10)
+                for m, t in [("low", 32), ("high", 24), ("high", 25), ("mixed", 39)]]
+        runs.append(dict(variant="old", mean=50))
+        self.assertEqual(series.averages(runs, "new")["mean"], 30)
 
     def test_protocol_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(series, "ROOT", Path(tmp)), patch.object(series, "inputs", return_value={}):

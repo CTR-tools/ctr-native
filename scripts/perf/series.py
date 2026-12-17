@@ -158,14 +158,9 @@ def measure(path):
     return result
 
 
-def verdict(reference, current, identical=False):
-    if min(len(reference), len(current)) < 3:
-        return "insufficient"
-    if max(current) < min(reference):
-        return "drift" if identical else "faster"
-    if min(current) > max(reference):
-        return "drift" if identical else "slower"
-    return "overlap"
+def averages(records, variant):
+    runs = [r for r in records if r["variant"] == variant]
+    return {k: stats.mean(r[k] for r in runs) for k in ("mean", "level_draw_1p_ms", "frame_draws")}
 
 
 def report(name):
@@ -198,29 +193,13 @@ def report(name):
             if historical[variant][0]["env"] != records[0]["env"]:
                 raise ValueError(f"{variant}: historical driver, resolution or race sequence changed")
     save(dest/"results.json", records)
-    modes = {r["mode"] for r in records}
-    for variant, history in historical.items():
-        modes.update(r["mode"] for r in history if r["variant"] == variant)
-    for mode in sorted(modes):
-        groups = {}
-        for variant in builds:
-            values = [r["mean"] for r in records if r["mode"] == mode and r["variant"] == variant]
-            groups[variant] = values
-            old = [r["mean"] for r in historical.get(variant, [])
-                   if r["mode"] == mode and r["variant"] == variant]
-            if old:
-                print(f"{variant} {mode} historical n={len(old)} median {stats.median(old):.2f} ms")
-            if values:
-                print(f"{variant} {mode} n={len(values)} median of means {stats.median(values):.2f} ms "
-                      f"range {min(values):.2f}..{max(values):.2f} SD {stats.pstdev(values):.2f}")
-        if mode in ("high", "low"):
-            for role, variant in variants.items():
-                if role != "candidate":
-                    identical = snapshots[variant]["sha256"] == snapshots[name]["sha256"]
-                    status = verdict(groups[variant], groups[name], identical)
-                    print(f"{mode} vs {role} ({variant}): {'A/A ' if identical else ''}{status}")
-        else:
-            print(f"{mode}: excluded from speed claims")
+    for variant in builds:
+        avg = averages(records, variant)
+        if variant in historical:
+            old = averages(historical[variant], variant)
+            print(f"{variant} historical mean {old['mean']:.2f} ms")
+        print(f"{variant} n={manifest['repeats']} mean {avg['mean']:.2f} ms "
+              f"level {avg['level_draw_1p_ms']:.2f} ms draws {avg['frame_draws']:.1f}")
 
 
 if __name__ == "__main__":

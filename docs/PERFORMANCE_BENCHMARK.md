@@ -142,7 +142,7 @@ build can include uncommitted changes, so use the hash for binary identity.
 The runner rotates launch order across the original baseline, previous
 snapshot and candidate. It checks hashes for the executables, local INIs and
 Sunset Vista files. A changed setup requires a new baseline. Historical
-medians remain separate from newly measured reference runs.
+averages remain separate from newly measured reference runs.
 
 Each process runs unpaced at full detail with VSync off and GPU raster
 enabled. Timing runs exclude screenshots, tick tracing and projection
@@ -158,15 +158,13 @@ The GPU CSV associates asynchronous queries with their originating
 GPU elapsed time can include idle gaps. CPU time, driver call durations
 and GPU time overlap and must not be added together.
 
-The local heuristic groups launches by other-thread CPU time divided by
-wall time in each half of the window. Both halves must be below 10% for
-`low` or at least 20% for `high`. This is a workload-specific indicator of
-parallel activity, not a driver setting. Mixed or unknown runs remain
-visible but receive no verdict. Compare the median, range and standard
-deviation of launch means within each group. A directional result requires
-at least three launches per build in that group and non-overlapping ranges.
-Identical binaries can only show overlap, insufficient data or drift.
-Do not extrapolate a result from one group to another.
+The summary takes the arithmetic mean of all launch means for each build
+(six launches by default). Every completed window has the same number of
+ticks and the same weight. The per-launch `otherCPU` label is diagnostic
+only. It reports whether other threads used less than 10% or at least 20%
+of wall time in both halves of the window. Mixed and unknown launches
+contribute to the average too. Driver scheduling can still affect small
+differences between builds.
 
 ### Single-run reports
 

@@ -113,6 +113,7 @@ int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *res
 void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result);
 
 // GTE side: mirror of the SXY0..SXY2 FIFO.
+void NativePgxp_GteProjectAt(int slot, float x, float y, float w, u32 value);
 void NativePgxp_GteProject(float x, float y, float w, u32 value);
 void NativePgxp_GteWriteSXY(int reg, u32 value);
 void NativePgxp_GteReadSXY(int reg, u32 value);

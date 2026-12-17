@@ -709,15 +709,17 @@ void NativePgxp_GteInvalidateInput(int reg)
 	}
 }
 
+void NativePgxp_GteProjectAt(int slot, float x, float y, float w, u32 value)
+{
+	s_pgxpFifo[slot].vertex = (NativePgxpVertex){x, y, w, value};
+	s_pgxpFifo[slot].valid = 1;
+}
+
 void NativePgxp_GteProject(float x, float y, float w, u32 value)
 {
 	s_pgxpFifo[0] = s_pgxpFifo[1];
 	s_pgxpFifo[1] = s_pgxpFifo[2];
-	s_pgxpFifo[2].vertex.x = x;
-	s_pgxpFifo[2].vertex.y = y;
-	s_pgxpFifo[2].vertex.w = w;
-	s_pgxpFifo[2].vertex.value = value;
-	s_pgxpFifo[2].valid = 1;
+	NativePgxp_GteProjectAt(2, x, y, w, value);
 }
 
 void NativePgxp_GteWriteSXY(int reg, u32 value)
