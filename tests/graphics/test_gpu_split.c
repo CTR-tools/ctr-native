@@ -5,6 +5,7 @@
 
 // Compile the dispatcher in its owning source, without extracting production code.
 #include <platform/native_gpu.c>
+#include <platform/graphics/native_vram_mirror.h>
 
 bool NativeRenderer_BeginSample(void) { return false; }
 void NativeRenderer_EndSample(void) {}
@@ -324,8 +325,29 @@ static void TestScreenMotion(void)
 	NativeGpu_ReleaseScreenMotion();
 }
 
+static void TestVramMirror(void)
+{
+	static u16 live[VRAM_WIDTH * VRAM_HEIGHT], sample[VRAM_WIDTH * VRAM_HEIGHT];
+	struct NativeVramMirror mirror = {0};
+	live[0] = 9;
+	live[len(live) - 1] = 13;
+	NativeVramMirror_Mark(&mirror, 0, VRAM_HEIGHT);
+	NativeVramMirror_Sync(&mirror, sample, live);
+	CTR_TEST_CHECK(!memcmp(live, sample, sizeof(live)), "the first sample includes extended VRAM");
+	sample[0] = 99;
+	live[len(live) - 1] = 42;
+	NativeVramMirror_Mark(&mirror, 0, 1);
+	NativeVramMirror_Mark(&mirror, VRAM_HEIGHT - 2, 2);
+	NativeVramMirror_Sync(&mirror, sample, live);
+	CTR_TEST_CHECK(!memcmp(live, sample, sizeof(live)), "discard sample writes and inherit canonical readbacks");
+	sample[VRAM_WIDTH] = 7;
+	NativeVramMirror_Sync(&mirror, sample, live);
+	CTR_TEST_CHECK_EQ(sample[VRAM_WIDTH], 7, "an unchanged mirror does not copy untouched rows");
+}
+
 int main(void)
 {
+	TestVramMirror();
 	TestScreenMotion();
 	TestScreenElements();
 	CTR_TEST_SECTION("Wumpa-to-kart resizing rebinds the sampler before clearing");

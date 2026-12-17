@@ -79,13 +79,25 @@ static void TestEvictedClipTransform(void)
 	// Internal access is needed only to locate an actual direct-map collision.
 	for (size_t i = 1; i < len(keys); i++)
 	{
-		if (NativePgxp_TransformSlot(viewKey) == NativePgxp_TransformSlot(&keys[i]))
+		if (NativePgxp_TransformSlot(viewKey, false) == NativePgxp_TransformSlot(&keys[i], false))
 		{
 			collidingKey = &keys[i];
 			break;
 		}
 	}
 	CTR_TEST_CHECK(collidingKey != NULL, "the fixture contains a colliding matrix address");
+	static u32 sample[16];
+	NativePgxp_SetTransform(viewKey, rotation, translation, preciseRotation, preciseTranslation);
+	for (int i = 0; i < 2; i++)
+	{
+		CTR_TEST_CHECK(NativePgxp_BeginSample(sample, sizeof(sample)), "sample transform cache available");
+		CTR_TEST_CHECK(NativePgxp_TransformSlot(viewKey, false)->key == viewKey, "untouched transforms use the live view");
+		NativePgxp_SetTransform(collidingKey, rotation, translation, preciseRotation, preciseTranslation);
+		CTR_TEST_CHECK(NativePgxp_TransformSlot(viewKey, false)->key == collidingKey, "sample eviction stays visible until the sample ends");
+		NativePgxp_EndSample();
+		CTR_TEST_CHECK(NativePgxp_TransformSlot(viewKey, false)->key == viewKey, "the live view survives sample eviction");
+	}
+	NativePgxp_ReleaseSample();
 	for (int evicted = 0; evicted <= 1; evicted++)
 	{
 		NativePgxp_SetTransform(viewKey, rotation, translation, preciseRotation, preciseTranslation);

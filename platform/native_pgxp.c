@@ -122,12 +122,7 @@ void NativePgxp_PrefetchShadow(const void *packet)
 	}
 }
 
-internal NativePgxpCacheSlot *NativePgxp_CacheSlot(const void *addr)
-{
-	const u32 hash = (u32)((uintptr_t)addr >> 1) * 2654435761u;
-
-	return &s_pgxpCache[hash >> (32 - NATIVE_PGXP_CACHE_BITS)];
-}
+internal NativePgxpCacheSlot *NativePgxp_CacheSlot(const void *addr, bool write);
 
 internal void NativePgxp_SetShadow(const void *dst, NativePgxpVertex vertex)
 {
@@ -141,7 +136,7 @@ internal void NativePgxp_SetShadow(const void *dst, NativePgxpVertex vertex)
 		return;
 	}
 
-	NativePgxpCacheSlot *cacheSlot = NativePgxp_CacheSlot(dst);
+	NativePgxpCacheSlot *cacheSlot = NativePgxp_CacheSlot(dst, true);
 	cacheSlot->key = dst;
 	cacheSlot->vertex = vertex;
 	cacheSlot->generation = s_pgxpGeneration;
@@ -157,10 +152,10 @@ internal void NativePgxp_ClearShadow(const void *dst)
 		return;
 	}
 
-	NativePgxpCacheSlot *cacheSlot = NativePgxp_CacheSlot(dst);
+	const NativePgxpCacheSlot *cacheSlot = NativePgxp_CacheSlot(dst, false);
 	if (cacheSlot->key == dst)
 	{
-		cacheSlot->generation = 0;
+		*NativePgxp_CacheSlot(dst, true) = (NativePgxpCacheSlot){.key = dst};
 	}
 }
 
@@ -174,7 +169,7 @@ internal const NativePgxpVertex *NativePgxp_FindShadow(const void *addr, u32 val
 		return ((primSlot->generation == generation) && (primSlot->vertex.value == value)) ? &primSlot->vertex : NULL;
 	}
 
-	const NativePgxpCacheSlot *cacheSlot = NativePgxp_CacheSlot(addr);
+	const NativePgxpCacheSlot *cacheSlot = NativePgxp_CacheSlot(addr, false);
 	if ((cacheSlot->key == addr) && (cacheSlot->generation == s_pgxpGeneration) && (cacheSlot->vertex.value == value))
 	{
 		return &cacheSlot->vertex;
@@ -261,10 +256,18 @@ static NativePgxpTransform s_pgxpTransformBanks[3];
 static b32 s_pgxpRotationValid[3];
 static b32 s_pgxpTranslationValid[3];
 
-// Save only address-keyed scratch and GTE state. Canonical packet regions
-// remain readable for retained HUD and effect commands.
+// A sample overlays the live direct-mapped tables. Track writes by slot,
+// not key: a hash collision must hide the old entry until the sample ends.
+struct NativePgxpSampleWrites
+{
+	bool cache[NATIVE_PGXP_CACHE_COUNT];
+	bool positions[NATIVE_PGXP_POSITION_COUNT];
+	bool transforms[NATIVE_PGXP_TRANSFORM_COUNT];
+};
+
 struct NativePgxpSampleBackup
 {
+	struct NativePgxpSampleWrites writes;
 	NativePgxpRegister fifo[3];
 	NativePgxpVertex recent[NATIVE_PGXP_RECENT_COUNT];
 	u32 recentGeneration[NATIVE_PGXP_RECENT_COUNT];
@@ -281,6 +284,19 @@ struct NativePgxpSampleBackup
 };
 
 static struct NativePgxpSampleBackup *s_sampleBackup;
+static struct NativePgxpSampleBackup *s_sample;
+
+internal NativePgxpCacheSlot *NativePgxp_CacheSlot(const void *addr, bool write)
+{
+	const u32 hash = (u32)((uintptr_t)addr >> 1) * 2654435761u;
+	const u32 index = hash >> (32 - NATIVE_PGXP_CACHE_BITS);
+	if (s_sample && (write || s_sample->writes.cache[index]))
+	{
+		s_sample->writes.cache[index] = true;
+		return &s_sample->cache[index];
+	}
+	return &s_pgxpCache[index];
+}
 
 static void NativePgxp_CopyScratch(void *live, void *saved, size_t size, bool save)
 {
@@ -293,12 +309,9 @@ static void NativePgxp_TransferScratch(bool save)
 	NativePgxp_CopyScratch(&s_pgxpRecent, &s_sampleBackup->recent, sizeof(s_pgxpRecent), save);
 	NativePgxp_CopyScratch(&s_pgxpRecentGeneration, &s_sampleBackup->recentGeneration, sizeof(s_pgxpRecentGeneration), save);
 	NativePgxp_CopyScratch(&s_pgxpRecentHead, &s_sampleBackup->recentHead, sizeof(s_pgxpRecentHead), save);
-	NativePgxp_CopyScratch(&s_pgxpCache, &s_sampleBackup->cache, sizeof(s_pgxpCache), save);
 	NativePgxp_CopyScratch(&s_pgxpWorldPhase, &s_sampleBackup->worldPhase, sizeof(s_pgxpWorldPhase), save);
-	NativePgxp_CopyScratch(&s_pgxpPositions, &s_sampleBackup->positions, sizeof(s_pgxpPositions), save);
 	NativePgxp_CopyScratch(&s_pgxpInputs, &s_sampleBackup->inputs, sizeof(s_pgxpInputs), save);
 	NativePgxp_CopyScratch(&s_pgxpMvmvaResult, &s_sampleBackup->mvmvaResult, sizeof(s_pgxpMvmvaResult), save);
-	NativePgxp_CopyScratch(&s_pgxpTransforms, &s_sampleBackup->transforms, sizeof(s_pgxpTransforms), save);
 	NativePgxp_CopyScratch(&s_pgxpTransformBanks, &s_sampleBackup->transformBanks, sizeof(s_pgxpTransformBanks), save);
 	NativePgxp_CopyScratch(&s_pgxpRotationValid, &s_sampleBackup->rotationValid, sizeof(s_pgxpRotationValid), save);
 	NativePgxp_CopyScratch(&s_pgxpTranslationValid, &s_sampleBackup->translationValid, sizeof(s_pgxpTranslationValid), save);
@@ -325,6 +338,8 @@ bool NativePgxp_BeginSample(const void *start, size_t size)
 		return false;
 	}
 	NativePgxp_TransferScratch(true);
+	s_sample = s_sampleBackup;
+	memset(&s_sample->writes, 0, sizeof(s_sample->writes));
 	// A custom track can reserve millions of slots while using only a small fraction.
 	if (++region->generation == 0)
 	{
@@ -337,8 +352,9 @@ bool NativePgxp_BeginSample(const void *start, size_t size)
 
 void NativePgxp_EndSample(void)
 {
-	if (NATIVE_PGXP_ACTIVE())
+	if (s_sample)
 	{
+		s_sample = NULL;
 		NativePgxp_TransferScratch(false);
 	}
 }
@@ -346,20 +362,27 @@ void NativePgxp_EndSample(void)
 void NativePgxp_ReleaseSample(void)
 {
 	NativePgxp_SetPrimRegion(NATIVE_PGXP_SAMPLE_REGION, NULL, 0);
+	NativePgxp_EndSample();
 	free(s_sampleBackup);
 	s_sampleBackup = NULL;
 }
 
 
-static NativePgxpTransform *NativePgxp_TransformSlot(const void *key)
+static NativePgxpTransform *NativePgxp_TransformSlot(const void *key, bool write)
 {
-	return &s_pgxpTransforms[((u32)((uintptr_t)key >> 2) * 2654435761u) >> 20];
+	const u32 index = ((u32)((uintptr_t)key >> 2) * 2654435761u) >> 20;
+	if (s_sample && (write || s_sample->writes.transforms[index]))
+	{
+		s_sample->writes.transforms[index] = true;
+		return &s_sample->transforms[index];
+	}
+	return &s_pgxpTransforms[index];
 }
 
 void NativePgxp_SetTransform(const void *key, const s16 *rotation, const s32 *translation, const double *preciseRotation,
                              const double *preciseTranslation)
 {
-	NativePgxpTransform *slot = NativePgxp_TransformSlot(key);
+	NativePgxpTransform *slot = NativePgxp_TransformSlot(key, true);
 
 	slot->key = key;
 	memcpy(slot->rotation, rotation, sizeof(slot->rotation));
@@ -374,7 +397,7 @@ void NativePgxp_SetTransform(const void *key, const s16 *rotation, const s32 *tr
 static const NativePgxpTransform *NativePgxp_TrustedTransform(const void *key, const s16 *rotation, const s32 *translation, b32 *rotationValid,
                                                               b32 *translationValid)
 {
-	const NativePgxpTransform *slot = NativePgxp_TransformSlot(key);
+	const NativePgxpTransform *slot = NativePgxp_TransformSlot(key, false);
 
 	*rotationValid = 0;
 	*translationValid = 0;
@@ -550,16 +573,22 @@ int NativePgxp_GteGetMvmvaResult(const s16 *ir, float *out)
 	return 1;
 }
 
-internal NativePgxpPositionSlot *NativePgxp_PositionSlot(const void *key)
+internal NativePgxpPositionSlot *NativePgxp_PositionSlot(const void *key, bool write)
 {
 	const u32 hash = (u32)((uintptr_t)key >> 1) * 2654435761u;
 
-	return &s_pgxpPositions[hash >> (32 - NATIVE_PGXP_POSITION_BITS)];
+	const u32 index = hash >> (32 - NATIVE_PGXP_POSITION_BITS);
+	if (s_sample && (write || s_sample->writes.positions[index]))
+	{
+		s_sample->writes.positions[index] = true;
+		return &s_sample->positions[index];
+	}
+	return &s_pgxpPositions[index];
 }
 
 void NativePgxp_SetPosition(const void *key, const s16 *vector, const float *precise)
 {
-	NativePgxpPositionSlot *slot = NativePgxp_PositionSlot(key);
+	NativePgxpPositionSlot *slot = NativePgxp_PositionSlot(key, true);
 
 	slot->key = key;
 	slot->vector[0] = vector[0];
@@ -573,17 +602,17 @@ void NativePgxp_SetPosition(const void *key, const s16 *vector, const float *pre
 
 void NativePgxp_ClearPosition(const void *key)
 {
-	NativePgxpPositionSlot *slot = NativePgxp_PositionSlot(key);
+	const NativePgxpPositionSlot *slot = NativePgxp_PositionSlot(key, false);
 
 	if (slot->key == key)
 	{
-		slot->generation = 0;
+		*NativePgxp_PositionSlot(key, true) = (NativePgxpPositionSlot){.key = key};
 	}
 }
 
 int NativePgxp_GetPosition(const void *key, const s16 *vector, float *out)
 {
-	const NativePgxpPositionSlot *slot = NativePgxp_PositionSlot(key);
+	const NativePgxpPositionSlot *slot = NativePgxp_PositionSlot(key, false);
 
 	if ((slot->key == key) && (slot->generation == s_pgxpGeneration) && (slot->vector[0] == vector[0]) && (slot->vector[1] == vector[1]) &&
 	    (slot->vector[2] == vector[2]))

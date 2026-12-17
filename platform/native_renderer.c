@@ -17,6 +17,7 @@
 #include "platform/custom-tracks/native_track_map.h"
 #include "platform/custom-characters/native_character_library.h"
 #include "platform/graphics/native_render_scale.h"
+#include <platform/graphics/native_vram_mirror.h>
 #include "platform/config/native_config.h"
 
 #include <assert.h>
@@ -112,6 +113,7 @@ struct NativeVramState
 
 static struct NativeVramState s_canonicalVram;
 static struct NativeVramState *s_sampleVram;
+static struct NativeVramMirror s_sampleMirror;
 static struct NativeVramState *s_activeVram = &s_canonicalVram;
 #define s_vram (*s_activeVram)
 
@@ -1661,6 +1663,7 @@ static void NativeRenderer_InitVramTarget(TextureID *texture, GLuint *framebuffe
 int NativeRenderer_InitialisePSX(void)
 {
 	SDL_memset(s_vram.cpuPixels, 0, sizeof(s_vram.cpuPixels));
+	NativeVramMirror_Mark(&s_sampleMirror, 0, VRAM_HEIGHT);
 	s_clutStpEpoch++;
 	s_vram.cpuDirtyRects[0].x = 0;
 	s_vram.cpuDirtyRects[0].y = 0;
@@ -2200,6 +2203,7 @@ internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
 	}
 
 	NativeFilter_Invalidate(rect);
+	NativeVramMirror_Mark(&s_sampleMirror, rect.y, rect.h);
 	NativeRenderer_AppendCpuDirtyRect(&rect);
 }
 
@@ -2433,6 +2437,7 @@ internal void NativeRenderer_SyncGpuVRAMToCPU(int x, int y, int w, int h)
 	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_glVramFramebuffer);
 	glPixelStorei(GL_PACK_ROW_LENGTH, VRAM_WIDTH);
 	glPixelStorei(GL_PACK_ALIGNMENT, sizeof(u16));
+	NativeVramMirror_Mark(&s_sampleMirror, readRect.y, readRect.h);
 	glReadPixels(readRect.x, readRect.y, readRect.w, readRect.h, VRAM_FORMAT, GL_UNSIGNED_BYTE,
 	             s_vram.cpuPixels + (size_t)readRect.y * VRAM_WIDTH + readRect.x);
 
@@ -3008,12 +3013,14 @@ bool NativeRenderer_BeginSample(void)
 		{
 			return false;
 		}
+		NativeVramMirror_Mark(&s_sampleMirror, 0, VRAM_HEIGHT);
 		NativeRenderer_InitRenderTarget(&s_sampleTarget);
 		NativeRenderer_InitVramTarget(&s_sampleVram->texture, &s_sampleFramebuffer);
 	}
-	TextureID texture = s_sampleVram->texture;
-	*s_sampleVram = s_canonicalVram;
-	s_sampleVram->texture = texture;
+	NativeVramMirror_Sync(&s_sampleMirror, s_sampleVram->cpuPixels, s_canonicalVram.cpuPixels);
+	// UpdateVRAM flushed the canonical CPU writes before the GPU blit.
+	s_sampleVram->cpuDirtyRectCount = 0;
+	memcpy(s_sampleVram->gpuNewerTiles, s_canonicalVram.gpuNewerTiles, sizeof(s_sampleVram->gpuNewerTiles));
 	NativeRenderer_SetScissorState(0);
 	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_glVramFramebuffer);
 	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_sampleFramebuffer);

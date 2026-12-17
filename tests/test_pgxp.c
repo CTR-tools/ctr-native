@@ -163,6 +163,22 @@ static void TestSampleIsolation(void)
 	NativePgxp_SetPrimRegion(0, live, sizeof(live));
 	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
 	NativePgxp_StoreGteSXY(live, 14, sxy);
+	static u32 keys[32768];
+	u32 *collision = NULL;
+	for (size_t i = 1; i < len(keys); i++)
+	{
+		if (NativePgxp_CacheSlot(keys, false) == NativePgxp_CacheSlot(&keys[i], false))
+		{
+			collision = &keys[i];
+			break;
+		}
+	}
+	CTR_TEST_CHECK(collision != NULL, "fixture has a direct-map collision");
+	const s16 vector[3] = {1, 2, 3};
+	const float precise[3] = {1.5f, 2, 3};
+	float out[3];
+	NativePgxp_SetPosition(keys, vector, precise);
+	NativePgxp_SetShadow(keys, (NativePgxpVertex){.value = sxy, .x = 11.5f});
 	for (int i = 0; i < 3; i++)
 	{
 		if (i == 2)
@@ -171,6 +187,14 @@ static void TestSampleIsolation(void)
 			s_pgxpRegions[NATIVE_PGXP_SAMPLE_REGION].slots[0].generation = 1;
 		}
 		CTR_TEST_CHECK(NativePgxp_BeginSample(sample, sizeof(sample)), "sample region available");
+		CTR_TEST_CHECK(NativePgxp_FindShadow(keys, sxy) && NativePgxp_GetPosition(keys, vector, out),
+		               "each sample starts with the live vertex and position");
+		NativePgxp_ClearPosition(keys);
+		NativePgxp_SetShadow(collision, (NativePgxpVertex){.value = sxy, .x = 99});
+		CTR_TEST_CHECK(!NativePgxp_FindShadow(keys, sxy) && !NativePgxp_GetPosition(keys, vector, out),
+		               "sample collisions and clears hide live entries locally");
+		NativePgxp_ClearShadow(collision);
+		CTR_TEST_CHECK(!NativePgxp_FindShadow(collision, sxy), "clearing a sample entry leaves it invalid");
 		CTR_TEST_CHECK(!NativePgxp_Lookup(sample, sxy, &found), "reused sample arena has no stale binding");
 		NativePgxp_GteProject(11.25f, 22.25f, 500.0f, sxy);
 		NativePgxp_StoreGteSXY(sample, 14, sxy);
