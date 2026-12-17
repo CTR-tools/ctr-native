@@ -25,6 +25,7 @@ static inline bool NativeBench_AllowLevelRaster(void)
 }
 bool NativeBench_Active(void);
 bool NativeBench_Grid16(void);
+bool NativeBench_SunsetGrid(void);
 // --bench-unpaced removes wall-clock waits and keeps loading steps repeatable.
 bool NativeBench_Unpaced(void);
 int NativeBench_Redraws(void);

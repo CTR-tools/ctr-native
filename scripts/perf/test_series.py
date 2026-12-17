@@ -29,15 +29,23 @@ class SeriesTests(unittest.TestCase):
             self.assertEqual(flags[flags.index("--bench-level") + 1], series.TRACKS[track])
 
     def test_grid16(self):
-        track, = series.grid_args()
-        self.assertEqual(track, "dingo-canyon")
-        self.assertIn("--bench-grid16", series.grid_args()[track])
-        self.assertNotIn("--bench-grid16", series.suite_args()[track])
+        grids = series.grid_args()
+        self.assertEqual(set(grids), {"dingo-canyon", "sunset-vista"})
+        for track, args in grids.items():
+            self.assertEqual(args[args.index("--bench-level") + 1], series.TRACKS[track])
+            self.assertIn("--bench-grid16", args)
+            self.assertNotIn("--bench-grid16", series.suite_args()[track])
         frames = [dict(frame_index=str(i), grid_spawned="16", grid_submitted="16", grid_moving="16",
-                       mainframe_queue_instances_ms="0.1", mainframe_execute_instances_ms=str(i))
+                       **dict.fromkeys(series.GRID_STAGES, str(i)))
                   for i in (1, 2)]
         self.assertEqual(series.grid_metrics(frames)["mainframe_execute_instances_ms"], 1.5)
-        self.assertEqual(series.window(True), (288, 60))
+        self.assertEqual(series.window(True), (4, 60))
+        parked = [dict(row, grid_moving="0", frame_index=str(i-1)) for i, row in enumerate(frames)]
+        self.assertEqual(series.grid_start(parked + frames, 2), (2, parked))
+        with self.assertRaises(ValueError):
+            series.grid_start(parked, 2)
+        with self.assertRaises(ValueError):
+            series.grid_start(frames, 2)
         with self.assertRaisesRegex(ValueError, "moving karts"):
             series.grid_metrics(frames, moving=False)
         for key in ("grid_spawned", "grid_submitted", "grid_moving"):

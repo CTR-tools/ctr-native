@@ -23,6 +23,12 @@ bool NativeBench_Grid16(void)
 	return s_benchGrid16;
 }
 static const char *s_benchLevel;
+
+bool NativeBench_SunsetGrid(void)
+{
+	return s_benchGrid16 && s_benchLevel && strcmp(s_benchLevel, "local:sunset-vista") == 0;
+}
+
 static bool s_benchFullDetail;
 static bool s_benchLevelMesh;
 static bool s_benchLevelProjection;

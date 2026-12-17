@@ -41,7 +41,8 @@ static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 
 static bool MainFrame_GridBenchmark(const struct GameTracker *game)
 {
-	return NativeBench_Grid16() && game->boolDemoMode && game->levelID == DINGO_CANYON && sdata->Loading.stage == LOAD_IDLE;
+	return NativeBench_Grid16() && game->boolDemoMode && game->levelID == NativeBench_LevelID() &&
+	       (game->levelID == DINGO_CANYON || NativeBench_SunsetGrid()) && sdata->Loading.stage == LOAD_IDLE;
 }
 
 bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepads, struct Level *lev)
@@ -105,23 +106,33 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	if (MainFrame_GridBenchmark(gGT))
 	{
-		// The Dingo Canyon start runs along -Z. Follow the back of the pack
-		// through the opening straight without changing the drivers' positions.
-		enum { GRID_CENTER_X = 770, CAMERA_HEIGHT = 3020, TRAILING_DISTANCE = 800, CAMERA_PITCH = 1740 };
+		// The opening straights face opposite directions along Z.
+		enum {
+			TRAILING_DISTANCE = 800, CAMERA_PITCH = 1740, HALF_TURN = 2048,
+			DINGO_CENTER = 770, DINGO_HEIGHT = 3020, SUNSET_CENTER = -2140, SUNSET_HEIGHT = -300,
+		};
+		const bool sunset = NativeBench_SunsetGrid();
+		const int direction = sunset ? -1 : 1;
 		struct PushBuffer *view = &gGT->pushBuffer[0];
 		int rear = INT16_MIN;
 		for (size_t i = 0; i < len(gGT->drivers); i++)
 		{
 			const struct Driver *driver = gGT->drivers[i];
-			if (driver && (driver->posCurr.z >> 8) > rear)
+			if (driver)
 			{
-				rear = driver->posCurr.z >> 8;
+				int depth = direction * (driver->posCurr.z >> 8);
+				if (depth > rear)
+				{
+					rear = depth;
+				}
 			}
 		}
 		if (rear != INT16_MIN)
 		{
-			view->pos = (SVec3){GRID_CENTER_X, CAMERA_HEIGHT, rear + TRAILING_DISTANCE};
-			view->rot = (SVec3){CAMERA_PITCH, 0, 0};
+			view->pos = (SVec3){sunset ? SUNSET_CENTER : DINGO_CENTER,
+			                    sunset ? SUNSET_HEIGHT : DINGO_HEIGHT,
+			                    direction * (rear + TRAILING_DISTANCE)};
+			view->rot = (SVec3){CAMERA_PITCH, sunset ? HALF_TURN : 0, 0};
 			view->distanceToScreen_PREV = 256;
 			NativePgxp_ClearPosition(&view->pos);
 			NativePgxp_ClearPosition(&view->rot);

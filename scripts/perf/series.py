@@ -16,7 +16,11 @@ TRACK = Path("assets/tracks/sunset-vista")
 ARGS = ["--bench-level", "local:sunset-vista", "--bench-frames", "250",
         "--bench-no-vsync", "--bench-full-detail", "--bench-level-raster", "--bench-unpaced"]
 WARMUP, COUNT = 106, 130
-GRID_WINDOW = (288, 60)
+GRID_WINDOW = (4, 60)  # Offset from the first tick with all 16 karts moving.
+GRID_STAGES = ("mainframe_queue_instances_ms", "mainframe_execute_instances_ms",
+               "level_visibility_1p_ms", "draw_otag_parse_ms", "anisotropy_ms",
+               "submit_splits_ms", "audio_vblank_ms",
+               "renderer_vertex_upload_ms", "renderer_update_vram_ms")
 TRACKS = {
     "dingo-canyon": "0", "hot-air-skyway": "7", "sunset-vista": "local:sunset-vista",
 }
@@ -32,9 +36,10 @@ def window(grid16):
 
 
 def grid_args():
-    return {"dingo-canyon": ["--bench-level", TRACKS["dingo-canyon"], "--bench-frames", "360",
-                             "--bench-no-vsync", "--bench-unpaced", "--native-renderer",
-                             "--bench-grid16", "--perf-reference", "645"]}
+    return {name: ["--bench-level", TRACKS[name], "--bench-frames", "360",
+                   "--bench-no-vsync", "--bench-unpaced", "--native-renderer",
+                   "--bench-grid16", "--perf-reference", "645"]
+            for name in ("dingo-canyon", "sunset-vista")}
 
 
 def digest(path):
@@ -151,7 +156,18 @@ def grid_metrics(frames, moving=True):
         if frame.get("grid_moving") != expected:
             raise ValueError(f"frame {frame['frame_index']}: expected {expected} moving karts")
     return {key: stats.mean(float(r[key]) for r in frames)
-            for key in ("mainframe_queue_instances_ms", "mainframe_execute_instances_ms")}
+            for key in GRID_STAGES}
+
+
+def grid_start(race, count):
+    first = next((i for i, row in enumerate(race) if row.get("grid_moving") == "16"), None)
+    if first is None or first < count:
+        raise ValueError("missing grid start or parked interval")
+    parked = race[first-count:first]
+    start = int(race[first]["frame_index"]) - count
+    if [int(row["frame_index"]) for row in parked] != list(range(start, start + count)):
+        raise ValueError("non-contiguous parked interval")
+    return first, parked
 
 
 def measure(path, level=None, grid16=False):
@@ -160,6 +176,9 @@ def measure(path, level=None, grid16=False):
     race = [r for r in rows(path/"frame_times.csv") if r["loading_stage"] == "-1"
             and r["bool_demo_mode"] == "1" and r["level_id"] != "39"]
     warmup, count = window(grid16)
+    if grid16:
+        start_grid, parked = grid_start(race, count)
+        warmup += start_grid
     if len(race) < warmup + count:
         raise ValueError(f"{path}: incomplete race")
     before = race[warmup-1]
@@ -197,7 +216,6 @@ def measure(path, level=None, grid16=False):
         result["geometry_ms"] = stats.mean(float(r["mainframe_level_geometry_ms"]) for r in frames)
     if grid16:
         result.update(grid_metrics(frames))
-        parked = race[WARMUP:WARMUP+COUNT]
         result["parked"] = grid_metrics(parked, moving=False)
         result["parked"]["mean"] = stats.mean(float(r["total_ms"]) for r in parked)
     return result
@@ -259,11 +277,16 @@ def report_track(dest, builds, manifest, track, level):
             mean = stats.mean(r["geometry_ms"] for r in records if r["variant"] == variant)
             geometry = f"geometry {mean:.2f} ms "
         if manifest["settings"]["args"] == grid_args():
-            parked = stats.mean(r["parked"]["mean"] for r in records if r["variant"] == variant)
+            runs = [r for r in records if r["variant"] == variant]
+            parked = stats.mean(r["parked"]["mean"] for r in runs)
             geometry += f"parked {parked:.2f} ms "
-            for stage in ("queue", "execute"):
-                mean = stats.mean(r[f"mainframe_{stage}_instances_ms"] for r in records if r["variant"] == variant)
-                geometry += f"{stage} {mean:.3f} ms "
+            if all(r["gpu"] is not None for r in runs):
+                geometry += f"GPU {stats.mean(r['gpu'] for r in runs):.2f} ms "
+            print("  stage (ms)                    parked   moving")
+            for stage in GRID_STAGES:
+                idle = stats.mean(r["parked"][stage] for r in runs)
+                moving = stats.mean(r[stage] for r in runs)
+                print(f"  {stage.removesuffix('_ms'):30} {idle:6.3f}   {moving:6.3f}")
         print(f"{variant} n={manifest['repeats']} mean {avg['mean']:.2f} ms "
               f"{geometry}level {avg['level_draw_1p_ms']:.2f} ms draws {avg['frame_draws']:.1f}")
     return records
@@ -278,7 +301,7 @@ if __name__ == "__main__":
     parser.add_argument("--repeats", type=int, default=6)
     action.add_argument("--report", action="store_true", help="read an existing series without launching the game")
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument("--grid16", action="store_true", help="require 16 submitted karts on the Dingo Canyon grid")
+    scenario.add_argument("--grid16", action="store_true", help="require 16 submitted karts on Dingo Canyon and Sunset Vista")
     scenario.add_argument("--suite", action="store_true", help="benchmark Dingo Canyon, Hot Air Skyway and Sunset Vista with playable Native settings")
     args = parser.parse_args()
     if not args.report:
