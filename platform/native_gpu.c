@@ -5,6 +5,7 @@
  */
 
 #include <macros.h>
+#include <platform/config/native_config.h>
 #include <platform/graphics/native_text_vertices.h>
 #include "platform/native_gpu.h"
 
@@ -70,17 +71,13 @@ internal s16 NativeGpu_SignExtend11(u32 value)
 DISPENV activeDispEnv;
 DRAWENV activeDrawEnv;
 int g_GPUDisabledState = 0;
-global_variable const void *s_timeStopPaletteBoundary;
 global_variable const void *s_uiBoundary;
+global_variable bool s_timeStopPalette;
 
-void NativeGpu_SetTimeStopPaletteBoundary(const void *boundary)
-{
-	s_timeStopPaletteBoundary = boundary;
-}
-
-void NativeGpu_SetUiBoundary(const void *boundary)
+void NativeGpu_SetUiBoundary(const void *boundary, bool timeStop)
 {
 	s_uiBoundary = boundary;
+	s_timeStopPalette = timeStop;
 }
 
 #define NATIVE_GPU_MAX_VIEWS 4
@@ -1301,6 +1298,24 @@ internal void NativeGpu_PrefetchPacket(const u8 *packet)
 	}
 }
 
+internal void NativeGpu_BeginUi(void)
+{
+	s_uiBoundary = NULL;
+	s_gpu.uiPhase = true;
+	NativeGpu_SetCurrentViewStyle((struct NativeGpuViewStyle){0});
+
+	// All viewports precede the UI table. A feedback barrier may already
+	// have flushed the geometry, but the scene still needs its effects.
+	if (s_timeStopPalette || g_config.fxaa)
+	{
+		if (NativeGpu_HasPendingSplits())
+		{
+			NativeGpu_FlushFullBatch();
+		}
+		NativeRenderer_ApplyWorldEffects(s_timeStopPalette, g_config.fxaa);
+	}
+}
+
 void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 {
 	if (!p)
@@ -1343,19 +1358,9 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 		{
 			if (basePacket == s_uiBoundary)
 			{
-				s_gpu.uiPhase = true;
-				s_uiBoundary = NULL;
-				NativeGpu_SetCurrentViewStyle((struct NativeGpuViewStyle){0});
+				NativeGpu_BeginUi();
 			}
 			NativeGpu_EnterViewAt(basePacket);
-			if (basePacket == s_timeStopPaletteBoundary)
-			{
-				// The UI ordering table follows every world viewport. Flush the
-				// world before grading it, then draw HUD primitives normally.
-				s_timeStopPaletteBoundary = NULL;
-				DrawAllSplits();
-				NativeRenderer_ApplyTimeStopPalette();
-			}
 			if (!isendprim(basePacket))
 			{
 				NativeGpu_PrefetchPacket(nextPrim(basePacket));

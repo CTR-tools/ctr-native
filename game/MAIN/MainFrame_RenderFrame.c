@@ -1361,8 +1361,7 @@ void RenderVSYNC(struct GameTracker *gGT)
 
 void RenderSubmit(struct GameTracker *gGT)
 {
-	NativeGpu_SetTimeStopPaletteBoundary(Chaos_UsesTimePalette() ? &gGT->pushBuffer_UI.ptrOT[UI_HUD_ORDERING_SLOT_LOWEST] : NULL);
-	NativeGpu_SetUiBoundary(&gGT->pushBuffer_UI.ptrOT[UI_HUD_ORDERING_SLOT_LOWEST]);
+	NativeGpu_SetUiBoundary(&gGT->pushBuffer_UI.ptrOT[UI_HUD_ORDERING_SLOT_LOWEST], Chaos_UsesTimePalette());
 	Chaos_ApplyViewStyles(gGT);
 	// 1 VSYNC = 60fps
 	// 2 VSYNCs = 30fps
