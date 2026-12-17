@@ -55,14 +55,23 @@ includes loading. Choose a completed race tick from a previous run, use
 a fresh output directory and check the log for confirmation. Capture forces
 GPU readback, so collect timing data in separate runs.
 
-Add `--bench-level-mesh` to exercise static buffer preparation for the
-selected single-player track. The probe uploads the source vertex array
-and nine indices per block, verifies both buffers by reading them back,
-and retains them until the level renderer releases the scene. The
-`[LevelMesh]` log reports the number of blocks referencing animated vertices
-and the buffer sizes. Check for one verified upload per scene, including
-with `--bench-redraws 2`. Classic still draws the scene, so this measures
-resource lifetime and compatibility only.
+Add `--bench-level-mesh` to exercise indexed vertex colors on the selected
+single-player track. The probe uploads the source vertices and nine indices
+per block, verifies both buffers by reading them back, and retains them until
+the level renderer releases the scene. Classic still handles projection,
+visibility, packet ordering and texture selection. The vertex shader fetches
+the original color for matching opaque faces. Animated blocks, altered
+vertices and blended draws retain their streamed colors.
+
+Check the `[LevelMesh]` log for one verified upload per scene. At release,
+`candidates` counts direct shaded faces on confirmed ticks, `matched` counts
+those matching source geometry and colors, and `indexed` counts those using
+the buffer lookup after the palette blend decision. `sampleIndexed` counts
+the same lookup on interpolated draws. `replayIndexed` counts intermediate
+draws reusing a frozen confirmed scene. Use `--bench-redraws 2` to exercise
+both paths, then compare the confirmed image, VRAM and tick trace against
+a run without the probe. A zero indexed count means the tested scene did
+not exercise the shader lookup.
 
 The 1P visibility and level draw columns include confirmed and intermediate
 views. Within `draw_all_splits_ms`, compare format stamping, anisotropy

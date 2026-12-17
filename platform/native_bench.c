@@ -133,14 +133,21 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 		{
 			s_presentation = NATIVE_PRESENT_ORIGINAL;
 			s_benchUnpaced = true;
-			Platform_RequestUnpacedVBlanks();
-			// Voice availability affects audio RNG even when the host cannot drain PCM in time.
-			NativeAudio_SetDeterministicRenderMode(1);
 		}
 	}
 	if (frames != NULL && atoi(frames) > 0)
 	{
 		s_benchRaceFrames = atoi(frames);
+	}
+}
+
+void NativeBench_StartTiming(void)
+{
+	if (s_benchUnpaced)
+	{
+		Platform_RequestUnpacedVBlanks();
+		// Voice availability affects audio RNG even when the host cannot drain PCM in time.
+		NativeAudio_SetDeterministicRenderMode(1);
 	}
 }
 

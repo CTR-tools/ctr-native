@@ -7,6 +7,7 @@
 #include <macros.h>
 #include <platform/config/native_config.h>
 #include <platform/graphics/native_text_vertices.h>
+#include <platform/graphics/native_level_faces.h>
 #include "platform/native_gpu.h"
 
 #include <platform.h>
@@ -1624,7 +1625,10 @@ bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 	u8 controls[offsetof(NativeGpuState, vertexBuffer)];
 	memcpy(controls, &s_gpu, sizeof(controls));
 	ClearSplits();
+	// With no replacement packets a sample replays the confirmed OT.
+	nativeLevelFaces.replay = !packets;
 	NativeGpu_ParsePackets(root, 0, packets, count);
+	nativeLevelFaces.replay = false;
 	DrawAllSplits();
 	NativeRenderer_EndSample();
 	ClearSplits();
@@ -1938,6 +1942,10 @@ internal int ProcessGouraudPoly(P_TAG *polyTag)
 		MakeVertexTriangle(firstVertex, &poly->x0, &poly->x1, &poly->x2);
 		MakeTexcoordTriangle(firstVertex, &poly->u0, &poly->u1, &poly->u2, poly->tpage, poly->clut, GET_TPAGE_DITHER(activeDrawEnv.tpage) || activeDrawEnv.dtd);
 		MakeColourTriangle(firstVertex, shadeTexOn, &poly->r0, &poly->r1, &poly->r2);
+		if (nativeLevelFaces.used && s_gpu.splits[s_gpu.splitIndex].blendMode == BM_NONE && shadeTexOn)
+		{
+			NativeLevelFaces_Apply(&nativeLevelFaces, poly, firstVertex, 3);
+		}
 
 		s_gpu.vertexIndex += 3;
 
@@ -1972,6 +1980,10 @@ internal int ProcessGouraudPoly(P_TAG *polyTag)
 		MakeTexcoordQuad(firstVertex, &poly->u0, &poly->u1, &poly->u3, &poly->u2, poly->tpage, poly->clut,
 		                 GET_TPAGE_DITHER(activeDrawEnv.tpage) || activeDrawEnv.dtd);
 		MakeColourQuad(firstVertex, shadeTexOn, &poly->r0, &poly->r1, &poly->r3, &poly->r2);
+		if (nativeLevelFaces.used && s_gpu.splits[s_gpu.splitIndex].blendMode == BM_NONE && shadeTexOn)
+		{
+			NativeLevelFaces_Apply(&nativeLevelFaces, poly, firstVertex, 4);
+		}
 
 		TriangulateQuad();
 

@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include "platform/native_gpu.h"
+#include <platform/native_bench.h>
 #include "platform/native_glad.h"
 #include "platform/native_log.h"
 #include "platform/native_perf.h"
@@ -1086,6 +1087,10 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"	attribute vec2 a_page_clut;\n"                                                                               \
 	"	attribute vec4 a_texcoord; // uv, color multiplier, dither\n"                                                \
 	"	attribute vec4 a_color;\n"                                                                                   \
+	"#ifdef LEVEL_MESH\n" \
+	"uniform samplerBuffer levelVertices;\n" \
+	"uniform usamplerBuffer levelIndices;\n" \
+	"#endif\n" \
 	"	attribute vec4 a_extra; // texcoord.xy ofs, unused.xy\n"                                                     \
 	"	uniform mat4 Projection;\n"                                                                                  \
 	"	const vec2 c_UVFudge = vec2(0.00025, 0.00025);\n"                                                            \
@@ -1095,6 +1100,14 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		v_texcoord.xy += a_extra.xy * 0.5;\n"                                                                       \
 	"		v_format = a_extra.z;\n"                                                                                    \
 	"		v_color = a_color;\n"                                                                                       \
+	"#ifdef LEVEL_MESH\n" \
+	"    if (a_color.a == 0.0) {\n" \
+	"        ivec3 bytes = ivec3(a_color.rgb * 255.0 + 0.5);\n" \
+	"        int slot = bytes.r + bytes.g * 256 + bytes.b * 65536;\n" \
+	"        int vertex = int(texelFetch(levelIndices, slot).r);\n" \
+	"        v_color = vec4(texelFetch(levelVertices, vertex * 4 + 2).rgb, 1.0);\n" \
+	"    }\n" \
+	"#endif\n" \
 	"		v_color.xyz *= a_texcoord.z;\n"                                                                             \
 	"		v_page_clut.x = fract(a_page_clut.x / 16.0) * 1024.0;\n"                                                   \
 	"		v_page_clut.y = floor(a_page_clut.x / 16.0) * 256.0;\n"                                                    \
@@ -1178,6 +1191,11 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 		strcat(extra_fs_defines, "#define BILINEAR_FILTER\n");
 	}
 
+	if (isPsxShader && NativeBench_LevelMesh())
+	{
+		strcat(extra_vs_defines, "#define LEVEL_MESH\n");
+	}
+
 	const char *vs_list_psx[] = {GLSL_HEADER_VERT, extra_vs_defines, gpu_shader_common, GTE_VERTEX_SHADER};
 	const char *fs_list_psx[] = {GLSL_HEADER_FRAG, extra_fs_defines, gpu_shader_common, GPU_DITHERING, source};
 	const char *vs_list_src[] = {
@@ -1240,6 +1258,11 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	glUseProgram(program);
 	glUniform1iv(glGetUniformLocation(program, "s_texture"), 1, &textureSampler);
 	glUniform1iv(glGetUniformLocation(program, "s_rgLut"), 1, &lutSampler);
+	if (isPsxShader && NativeBench_LevelMesh())
+	{
+		glUniform1i(glGetUniformLocation(program, "levelVertices"), LEVEL_VERTEX_UNIT);
+		glUniform1i(glGetUniformLocation(program, "levelIndices"), LEVEL_INDEX_UNIT);
+	}
 	glUseProgram(0);
 
 	return program;

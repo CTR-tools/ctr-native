@@ -1,5 +1,5 @@
 #include "LevelRenderer.h"
-#include "LevelMesh.h"
+#include "LevelFaces.h"
 #include "RenderLevelLod.h"
 #include <platform/native_bench.h>
 #include <platform/native_perf.h>
@@ -146,18 +146,51 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 	}
 	int vertexBytes = source->numVertex * sizeof(*source->ptrVertexArray);
 	int indexBytes = source->numQuadBlock * sizeof(*mesh.indices);
-	bool ready = NativeRenderer_UploadLevelMesh(source->ptrVertexArray, vertexBytes, mesh.indices, indexBytes);
+	CTR_STATIC_ASSERT(sizeof(struct LevVertex) == 16);
+	CTR_STATIC_ASSERT(offsetof(struct LevVertex, color_hi) == 8);
+	residentVertices = malloc(vertexBytes);
+	bool ready = residentVertices && NativeRenderer_UploadLevelMesh(source->ptrVertexArray, vertexBytes, mesh.indices, indexBytes);
 	Platform_Log("[LevelMesh] %s vertices=%d blocks=%d animated=%d vertexBytes=%d indexBytes=%d\n",
 	             ready ? "verified" : "upload failed", source->numVertex, source->numQuadBlock, mesh.animatedBlocks, vertexBytes, indexBytes);
-	LevelMesh_Free(&mesh);
+	if (ready)
+	{
+		memcpy(residentVertices, source->ptrVertexArray, vertexBytes);
+		residentMesh = mesh;
+	}
+	else
+	{
+		free(residentVertices);
+		residentVertices = NULL;
+		LevelMesh_Free(&mesh);
+	}
 	return ready;
 }
 
-// Exercise the real resource lifetime while Classic still produces the image.
+static void RenderLevel_DrawMesh(const struct LevelView *view)
+{
+	NativeLevelFaces_Begin(&nativeLevelFaces);
+	drawingMesh = view->mesh;
+	RenderLevel_DrawClassic(view);
+	drawingMesh = NULL;
+}
+
+static void RenderLevel_ReleaseMesh(void)
+{
+	Platform_Log("[LevelMesh] candidates=%u matched=%u indexed=%u sampleIndexed=%u replayIndexed=%u\n",
+	             nativeLevelFaces.candidates, nativeLevelFaces.matched, nativeLevelFaces.draws, nativeSampleFaces.draws,
+	             nativeLevelFaces.replayDraws);
+	NativeLevelFaces_Release(&nativeLevelFaces);
+	NativeLevelFaces_Release(&nativeSampleFaces);
+	free(residentVertices);
+	residentVertices = NULL;
+	LevelMesh_Free(&residentMesh);
+	NativeRenderer_ReleaseLevelMesh();
+}
+
 static const struct LevelRenderer meshProbeRenderer = {
 	.prepare = RenderLevel_PrepareMesh,
-	.draw = RenderLevel_DrawClassic,
-	.release = NativeRenderer_ReleaseLevelMesh,
+	.draw = RenderLevel_DrawMesh,
+	.release = RenderLevel_ReleaseMesh,
 };
 
 static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level, struct mesh_info *mesh, bool confirmed)

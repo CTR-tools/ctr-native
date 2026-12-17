@@ -2,6 +2,7 @@
 #include "../ParticleRender.h"
 #include <psx/gtereg.h>
 #include <platform/native_gpu.h>
+#include <platform/graphics/native_level_faces.h>
 #include <platform/native_perf.h>
 #include <platform/native_pgxp.h>
 
@@ -348,6 +349,8 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		RenderAllHeatParticles(&buf->game);
 	}
 	uintptr_t modelEnd = (uintptr_t)buf->game.backBuffer->primMem.cursor;
+	NativeLevelFaces_SwapSample();
+	NativeLevelFaces_Begin(&nativeLevelFaces);
 	if (ok && mesh)
 	{
 		struct mesh_info sampled = WaterMotion_Sample(&renderHistory.water, mesh, phase);
@@ -368,6 +371,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		ok = NativeGpu_DrawSample(root, buf->packets.items, buf->packets.count);
 		NativeGpu_EndScreenMotion();
 	}
+	NativeLevelFaces_SwapSample();
 	NativePgxp_EndSample();
 	MainFrame_RegisterGpuLinkRanges(source);
 	buf->draws += ok;

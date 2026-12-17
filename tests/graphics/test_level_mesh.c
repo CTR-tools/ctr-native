@@ -1,7 +1,60 @@
 #include <shared/ctr_test.h>
-#include <game/RenderLevel/LevelMesh.h>
+#include <game/RenderLevel/LevelFaces.h>
 
 struct sData sdata_static;
+
+static void TestOpaqueFaces(struct mesh_info *source)
+{
+	struct Level level = {0};
+	CTR_TEST_CHECK(LevelMesh_Build(&residentMesh, &level, source), "prepare indexed faces");
+	residentVertices = source->ptrVertexArray;
+	drawingMesh = source;
+	struct DrawLevelOvr1PScratchVertex grid[9] = {0};
+	const int corners[] = {1, 0, 3, 2};
+	POLY_GT4 packets[4] = {0};
+	const struct QuadBlock *block = source->ptrQuadBlockArray;
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3d);
+	residentMesh.animated[0] = true;
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c);
+	residentMesh.animated[0] = false;
+	grid[2].pos[0] = 1;
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c);
+	grid[2].pos[0] = 0;
+	CTR_TEST_CHECK(!nativeLevelFaces.used, "unshaded, animated and displaced faces stay classic");
+
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c);
+	LevelFaces_Record(packets + 3, block + 1, grid, corners, 3, 0x34);
+	NativeLevelFaces_SwapSample();
+	LevelFaces_Record(packets, block + 1, grid, corners, 4, 0x3c);
+	NativeLevelFaces_SwapSample();
+	CTR_TEST_CHECK(nativeSampleFaces.matched == 1 && nativeLevelFaces.matched == 2, "sample packets cannot overwrite the confirmed map");
+	GrVertex output[4] = {{.a = 255}, {.a = 255}, {.a = 255}, {.a = 255}};
+	NativeLevelFaces_Apply(&nativeLevelFaces, packets + 1, output, 4);
+	output[3].b = 1;
+	NativeLevelFaces_Apply(&nativeLevelFaces, packets, output, 4);
+	CTR_TEST_CHECK(!nativeLevelFaces.draws && output[0].a == 255, "gaps and recolored faces leave the whole packet intact");
+	output[3].b = 0;
+	NativeLevelFaces_Apply(&nativeLevelFaces, packets + 3, output, 3);
+	CTR_TEST_CHECK(output[0].r == 10 && output[1].r == 9 && output[2].r == 12 && !output[0].a, "triangle keeps its block offset");
+	for (int i = 0; i < 3; i++)
+	{
+		output[i] = (GrVertex){.a = 255};
+	}
+	NativeLevelFaces_Apply(&nativeLevelFaces, packets, output, 4);
+	CTR_TEST_CHECK(output[0].r == 1 && output[1].r == 0 && output[2].r == 2 && output[3].r == 3, "quad respects packet traversal and corner swap");
+	GrVertex replay[3] = {{.a = 255}, {.a = 255}, {.a = 255}};
+	nativeLevelFaces.replay = true;
+	NativeLevelFaces_Apply(&nativeLevelFaces, packets + 3, replay, 3);
+	nativeLevelFaces.replay = false;
+	CTR_TEST_CHECK(nativeLevelFaces.replayDraws == 1 && nativeLevelFaces.draws == 2, "frozen replays retain the confirmed map and separate counts");
+	NativeLevelFaces_Begin(&nativeLevelFaces);
+	CTR_TEST_CHECK(nativeLevelFaces.used == 0 && nativeLevelFaces.draws == 2, "fresh frame drops stale references");
+	NativeLevelFaces_Release(&nativeLevelFaces);
+	NativeLevelFaces_Release(&nativeSampleFaces);
+	LevelMesh_Free(&residentMesh);
+	residentVertices = NULL;
+	drawingMesh = NULL;
+}
 
 int main(void)
 {
@@ -14,6 +67,7 @@ int main(void)
 	                           .ptrQuadBlockArray = blocks, .numQuadBlock = len(blocks)};
 	struct Level level = {0};
 	struct LevelMesh mesh = {0};
+	TestOpaqueFaces(&source);
 	CTR_TEST_CHECK(LevelMesh_Build(&mesh, &level, &source), "static geometry");
 	CTR_TEST_CHECK(mesh.animatedBlocks == 0, "no animation");
 	for (size_t i = 0; i < len(blocks); i++)

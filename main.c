@@ -233,6 +233,7 @@ int main(int argc, char *argv[])
 	}
 #endif
 
+	NativeBench_ConfigureFromArgs(argc, argv);
 	if (capturingPreview)
 	{
 		// These stay in memory: a helper never saves settings.
@@ -262,7 +263,7 @@ int main(int argc, char *argv[])
 	}
 
 #if defined(CTR_INTERNAL)
-	NativeBench_ConfigureFromArgs(argc, argv);
+	NativeBench_StartTiming();
 	if (!NativeTickTrace_Open(argc, argv) || NativePerf_ConfigureFromArgs(argc, argv) != 0)
 	{
 		Platform_LogFlush();
