@@ -1,6 +1,7 @@
 // Included by native_renderer.c. Cache decoded UV rectangles independently so
 // mip generation and edge filtering cannot reach neighbouring atlas entries.
 #include <platform/native_renderer.h>
+#include <emmintrin.h>
 #include <string.h>
 enum
 {
@@ -183,6 +184,45 @@ internal bool NativeFilter_Allocate(FilterAtlas *atlas)
 	return true;
 }
 
+// Average two adjacent 2x2 RGBA blocks. Widen before summing so each
+// channel rounds only once, exactly as (a + b + c + d + 2) / 4.
+CTR_SSE_MATH internal inline void NativeFilter_AveragePair(u8 dst[][4], __m128i top, __m128i bottom)
+{
+	const __m128i zero = _mm_setzero_si128();
+	const __m128i left = _mm_add_epi16(_mm_unpacklo_epi8(top, zero), _mm_unpacklo_epi8(bottom, zero));
+	const __m128i right = _mm_add_epi16(_mm_unpackhi_epi8(top, zero), _mm_unpackhi_epi8(bottom, zero));
+	const __m128i sum = _mm_add_epi16(_mm_unpacklo_epi64(left, right), _mm_unpackhi_epi64(left, right));
+	const __m128i average = _mm_srli_epi16(_mm_add_epi16(sum, _mm_set1_epi16(2)), 2);
+	const __m128i packed = _mm_packus_epi16(average, zero);
+	memcpy(dst, &packed, 8);
+}
+
+CTR_SSE_MATH internal void NativeFilter_ReduceLevel(u8 pixels[][4], int size)
+{
+	if (size == 2)
+	{
+		// The last pair consists of one pixel from each layer.
+		__m128i color, stp;
+		memcpy(&color, pixels, sizeof(color));
+		memcpy(&stp, pixels + 4, sizeof(stp));
+		NativeFilter_AveragePair(pixels, _mm_unpacklo_epi64(color, stp), _mm_unpackhi_epi64(color, stp));
+		return;
+	}
+
+	int dst = 0;
+	for (int y = 0; y < 2 * size; y += 2)
+	{
+		for (int x = 0; x < size; x += 4, dst += 2)
+		{
+			const int src = y * size + x;
+			__m128i top, bottom;
+			memcpy(&top, pixels + src, sizeof(top));
+			memcpy(&bottom, pixels + src + size, sizeof(bottom));
+			NativeFilter_AveragePair(pixels + dst, top, bottom);
+		}
+	}
+}
+
 // Reduce both layers in place. Only update the changed pair of mip chains.
 internal void NativeFilter_UploadLevels(u8 pixels[][4], int size, int layer)
 {
@@ -193,19 +233,7 @@ internal void NativeFilter_UploadLevels(u8 pixels[][4], int size, int layer)
 		{
 			return;
 		}
-		int dst = 0;
-		for (int y = 0; y < 2 * size; y += 2)
-		{
-			for (int x = 0; x < size; x += 2, dst++)
-			{
-				const int src = y * size + x;
-				for (int c = 0; c < (y < size ? 4 : 1); c++)
-				{
-					pixels[dst][c] = (u8)((pixels[src][c] + pixels[src + 1][c] +
-					                       pixels[src + size][c] + pixels[src + size + 1][c] + 2) / 4);
-				}
-			}
-		}
+		NativeFilter_ReduceLevel(pixels, size);
 		size /= 2;
 	}
 }

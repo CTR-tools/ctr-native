@@ -72,6 +72,38 @@ static void RecordLevel(int level, int w, const u8 data[][4])
 
 #include <platform/graphics/native_anisotropy.c>
 
+static void TestMipChain(void)
+{
+	static u8 actual[2 * FILTER_PAGE_SIZE * FILTER_PAGE_SIZE][4];
+	static u8 expected[2 * FILTER_PAGE_SIZE * FILTER_PAGE_SIZE][4];
+	u32 seed = 1;
+	for (size_t i = 0; i < sizeof(actual); i++)
+	{
+		seed = seed * 1664525u + 1013904223u;
+		((u8 *)actual)[i] = (u8)(seed >> 24);
+	}
+	memcpy(expected, actual, sizeof(actual));
+	for (int size = FILTER_PAGE_SIZE; size > 1; size /= 2)
+	{
+		NativeFilter_ReduceLevel(actual, size);
+		int dst = 0;
+		for (int y = 0; y < 2 * size; y += 2)
+		{
+			for (int x = 0; x < size; x += 2, dst++)
+			{
+				const int src = y * size + x;
+				for (int c = 0; c < 4; c++)
+				{
+					const int sum = expected[src][c] + expected[src + 1][c] +
+					                expected[src + size][c] + expected[src + size + 1][c];
+					expected[dst][c] = (u8)((sum + 2) / 4);
+				}
+			}
+		}
+		CTR_TEST_CHECK(!memcmp(actual, expected, dst * sizeof(*actual)), "both mip layers match the scalar average at every pixel");
+	}
+}
+
 static void TestClampedEdges(void)
 {
 	// Cross a 4-bit word boundary. The adjacent nibbles must never enter the padding.
@@ -93,6 +125,7 @@ static void TestClampedEdges(void)
 
 int main(void)
 {
+	TestMipChain();
 	NativeFilter_Init();
 	GrVertex triangle[3] = {{.page = 0, .clut = 1}, {.u = 3}, {.u = 1}};
 	FilterRegion r = NativeFilter_Region(triangle);
