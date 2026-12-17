@@ -368,6 +368,8 @@ int NativeGpu_RestoreState(const void *src, int srcSize)
 		return 0;
 	}
 
+	// A restored scene can have the same menu and level keys as the old one.
+	NativeGpu_ReleaseScreenMotion();
 	activeDrawEnv = snapshot->drawEnv;
 	activeDispEnv = snapshot->dispEnv;
 	g_GPUDisabledState = snapshot->gpuDisabledState;

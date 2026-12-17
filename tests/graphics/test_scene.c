@@ -10,7 +10,7 @@ static bool available;
 static int captures, stores, draws, ends, gpuEnds, swaps, skipped;
 static struct NativeSceneView last;
 
-void NativeRenderer_UpdateSwapIntervalState(int interval) { (void)interval; }
+int NativeRenderer_UpdateSwapIntervalState(int interval) { return interval; }
 void NativeRenderer_BeginScene(void) {}
 void Platform_LogFlush(void) {}
 void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b)

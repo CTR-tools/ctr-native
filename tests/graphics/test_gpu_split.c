@@ -32,14 +32,14 @@ int NativeGpuLinks_IsRegisteredHostPointer(const void *pointer)
 }
 int NativeGpuLinks_IsTerminator(u32 token) { (void)token; CtrTest_Bail("unexpected OT traversal"); return 0; }
 void *NativeGpuLinks_ToHostPointer(u32 token) { (void)token; CtrTest_Bail("unexpected OT traversal"); return NULL; }
-int NativeRenderer_GetVRAMStateSize(void) { CtrTest_Bail("unexpected VRAM snapshot"); return 0; }
+int NativeRenderer_GetVRAMStateSize(void) { return sizeof(((struct NativeGpuSnapshot *)0)->vram); }
 int NativeRenderer_CaptureVRAMState(void *dst, int size)
 {
 	(void)dst; (void)size; CtrTest_Bail("unexpected VRAM snapshot"); return 0;
 }
 int NativeRenderer_RestoreVRAMState(const void *src, int size)
 {
-	(void)src; (void)size; CtrTest_Bail("unexpected VRAM restore"); return 0;
+	return src && size == NativeRenderer_GetVRAMStateSize();
 }
 b32 NativeTextVertices_Set(const void *primitive, float left, float right)
 {
@@ -237,6 +237,18 @@ static void TestScreenElements(void)
 	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
 	NativeGpu_ScreenPacket(40, sample, 3);
 	CTR_TEST_CHECK(sample[0].x == 10, "removing a duplicate cannot revive ambiguous history");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	static const struct NativeGpuSnapshot snapshot = {
+		.magic = NATIVE_GPU_STATE_MAGIC, .version = NATIVE_GPU_STATE_VERSION, .size = sizeof(snapshot),
+	};
+	CTR_TEST_CHECK(NativeGpu_RestoreState(&snapshot, sizeof(snapshot)), "restore a valid GPU snapshot");
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	NativeGpu_ScreenPacket(40, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 10, "restoring the same menu cuts motion history");
 	NativeGpu_EndScreenMotion();
 	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
 	NativeGpu_ScreenPacket(40, start, 3);

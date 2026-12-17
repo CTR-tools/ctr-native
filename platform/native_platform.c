@@ -29,7 +29,7 @@
 
 SDL_Window *g_window = NULL;
 static bool s_refreshDirty = true;
-static bool s_visualVsync;
+static bool s_visualVsync, s_requestedVsync;
 static enum NativePresentationMode s_visualMode;
 static void Native_RefreshPresentation(void);
 
@@ -426,8 +426,11 @@ void Platform_BeginFrame(void)
 		s_visualMode = mode;
 		s_refreshDirty = true;
 	}
-	if (mode != NATIVE_PRESENT_ORIGINAL && (s_refreshDirty || s_visualVsync != g_config.vsync))
+	const bool vsync = NativeRenderer_UpdateSwapIntervalState(g_config.vsync ? 1 : 0) != 0;
+	if (mode != NATIVE_PRESENT_ORIGINAL && (s_refreshDirty || s_visualVsync != vsync || s_requestedVsync != g_config.vsync))
 	{
+		s_visualVsync = vsync;
+		s_requestedVsync = g_config.vsync;
 		Native_RefreshPresentation();
 	}
 }
@@ -760,8 +763,8 @@ static void Native_RefreshPresentation(void)
 {
 	const enum NativePresentationMode mode = s_visualMode;
 	s_refreshDirty = false;
-	s_visualVsync = g_config.vsync;
-	s_unlocked = mode == NATIVE_PRESENT_UNLOCKED && !s_visualVsync;
+	// If the driver refused VSync, pace the requested display rate in software.
+	s_unlocked = mode == NATIVE_PRESENT_UNLOCKED && !s_requestedVsync && !s_visualVsync;
 	s_tickFrames = (struct NativeTickFrames){.increment = 2, .divisor = 1};
 	if (s_unlocked || (mode == NATIVE_PRESENT_60 && !s_visualVsync))
 	{
