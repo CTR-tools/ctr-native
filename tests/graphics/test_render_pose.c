@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/RenderBucket/RenderPoseCache.h>
+#include <game/RenderBucket/RenderFace.h>
 #include <game/MAIN/SceneRenderer.h>
 
 #include <game/RenderBucket/RenderHistory.c>
@@ -75,6 +76,44 @@ static void TestSceneRenderer(void)
 		route = SceneRenderer_Select(&game, mode, true, game.levelID, false);
 		CTR_TEST_CHECK(route.nativeLevel && !route.nativeModels, "level diagnostics leave model settings unchanged");
 	}
+}
+
+static void TestModelFace(void)
+{
+	const struct RenderBucketPackedVertex a = {CTR_PackS16Pair(-4, 2), 7};
+	const struct RenderBucketPackedVertex b = {CTR_PackS16Pair(-1, 2), 8};
+	const struct RenderBucketPackedVertex c = {CTR_PackS16Pair(-4, 7), 9};
+	// (b-a) x (c-a) = (-5, -6, 15).
+	const double eye[4] = {1, 3, 5, 2};
+	CTR_TEST_CHECK(RenderFace_Area(eye, a, b, c) == 174, "homogeneous face orientation");
+	CTR_TEST_CHECK(RenderFace_Area(eye, b, a, c) == -174, "reversed winding");
+	CTR_TEST_CHECK(RenderFace_Area(eye, a, a, c) == 0, "degenerate triangle");
+	const double onPlane[4] = {-4, 2, 7, 1};
+	CTR_TEST_CHECK(RenderFace_Area(onPlane, a, b, c) == 0, "eye in triangle plane");
+
+	const struct RenderBucketPackedVertex lo = {CTR_PackS16Pair(INT16_MIN, INT16_MIN), (u16)INT16_MIN};
+	const struct RenderBucketPackedVertex right = {CTR_PackS16Pair(INT16_MAX, INT16_MIN), (u16)INT16_MIN};
+	const struct RenderBucketPackedVertex top = {CTR_PackS16Pair(INT16_MIN, INT16_MAX), (u16)INT16_MIN};
+	const double parallel[4] = {0, 0, -1, 0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, lo, right, top) == 65535.0 * 65535.0, "wide edges retain their sign");
+
+	// Cross the fast-path boundary on either side of the signed range.
+	const struct RenderBucketPackedVertex origin = {0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, origin, lo, top) == -2147450880.0, "largest negative signed edge determinant");
+	const struct RenderBucketPackedVertex shift = {CTR_PackS16Pair(1, 0), 0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, shift, lo, top) == -32769.0 * 65535.0, "edge below INT16_MIN");
+	const struct RenderBucketPackedVertex negative = {CTR_PackS16Pair(-1, 0), 0};
+	const struct RenderBucketPackedVertex upper = {CTR_PackS16Pair(INT16_MAX, INT16_MAX), 0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, negative, right, upper) == 32768.0 * 65535.0, "edge above INT16_MAX");
+
+	MATRIX matrix = {0};
+	matrix.m[2][0] = 1;
+	matrix.t[2] = 100;
+	CTR_TEST_CHECK(RenderFace_Depth(&matrix, a) == 99, "negative fractional depth rounds down");
+	matrix.m[2][0] = matrix.m[2][1] = matrix.m[2][2] = INT16_MIN;
+	CTR_TEST_CHECK(RenderFace_Depth(&matrix, lo) == UINT16_MAX, "saturate a depth sum beyond INT32_MAX");
+	matrix.t[2] = INT32_MIN;
+	CTR_TEST_CHECK(RenderFace_Depth(&matrix, lo) == 0, "reject a point behind the camera");
 }
 
 static void TestPoseCache(void)
@@ -596,6 +635,7 @@ int main(void)
 	TestVertexSampling();
 	TestSceneRenderer();
 	TestPoseCache();
+	TestModelFace();
 	TestAdvance();
 	TestPoseSampling();
 	TestRotations();

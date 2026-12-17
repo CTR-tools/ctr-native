@@ -6,6 +6,7 @@
 #include <render_bucket_scratch.h>
 #include "RenderBucket_PgxpTranslation.h"
 #include "RenderPoseCache.h"
+#include "RenderFace.h"
 #include "../ProjectionEye.h"
 #include <widescreen.h>
 
@@ -4224,7 +4225,8 @@ static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u3
                                    int depths[3], bool extend, bool reuseFirst)
 {
 	const MATRIX *m = &ctx->idpp->mvp;
-	int point[3][3];
+	const struct RenderBucketPackedVertex *vertices = &ctx->tempPacked[1];
+	// Advance even for rejected triangles. The next strip face shares two points.
 	if (extend)
 	{
 		if (!reuseFirst)
@@ -4233,21 +4235,12 @@ static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u3
 		}
 		depths[1] = depths[2];
 	}
-	// Advance even for rejected triangles. The next strip face shares two points.
-	for (int i = 0; i < 3; i++)
+	else
 	{
-		const struct RenderBucketPackedVertex v = ctx->tempPacked[i + 1];
-		int *p = point[i];
-		p[0] = (s16)v.xy;
-		p[1] = (s16)(v.xy >> 16);
-		p[2] = (s16)v.z;
-		if (!extend || i == 2)
-		{
-			s64 z = (s64)m->m[2][0] * p[0] + (s64)m->m[2][1] * p[1] + (s64)m->m[2][2] * p[2];
-			z = m->t[2] + (z >> 12);
-			depths[i] = z <= 0 ? 0 : z > UINT16_MAX ? UINT16_MAX : (int)z;
-		}
+		depths[0] = RenderFace_Depth(m, vertices[0]);
+		depths[1] = RenderFace_Depth(m, vertices[1]);
 	}
+	depths[2] = RenderFace_Depth(m, vertices[2]);
 	const int nearDepth = (u16)ctx->pb->distanceToScreen_PREV / 2;
 	if (depths[0] <= nearDepth || depths[1] <= nearDepth || depths[2] <= nearDepth)
 	{
@@ -4256,15 +4249,7 @@ static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u3
 	const int sum = depths[0] + depths[1] + depths[2];
 	if (command & (1u << 28))
 	{
-		const double *eye = ctx->eye;
-		double area = 0;
-		for (int i = 0; i < 3; i++)
-		{
-			const int j = (i + 1) % 3, k = (i + 2) % 3;
-			const double normal = (double)(point[1][j] - point[0][j]) * (point[2][k] - point[0][k]) -
-			                      (double)(point[1][k] - point[0][k]) * (point[2][j] - point[0][j]);
-			area += normal * (point[0][i] * eye[3] - eye[i]);
-		}
+		const double area = RenderFace_Area(ctx->eye, vertices[0], vertices[1], vertices[2]);
 		const bool reverse = (s32)((u32)(s32)(s16)ctx->idpp->instFlags ^ (command << 2)) < 0;
 		if (reverse ? area >= 0 : area <= 0)
 		{
