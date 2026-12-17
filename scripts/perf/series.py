@@ -1,4 +1,4 @@
-"""Reproducible, unpaced 1P Sunset Vista comparisons. Run from the repository root."""
+"""Reproducible, unpaced 1P track comparisons. Run from the repository root."""
 import argparse
 import csv
 import hashlib
@@ -16,6 +16,15 @@ TRACK = Path("assets/tracks/sunset-vista")
 ARGS = ["--bench-level", "local:sunset-vista", "--bench-frames", "250",
         "--bench-no-vsync", "--bench-full-detail", "--bench-level-raster", "--bench-unpaced"]
 WARMUP, COUNT = 106, 130
+TRACKS = {
+    "crash-cove": "0", "cortex-castle": "7", "hot-air-skyway": "4",
+    "n-gin-labs": "8", "oxide-station": "10", "sunset-vista": "local:sunset-vista",
+}
+
+
+def suite_args():
+    return {name: ["--bench-level", level, "--bench-frames", "250", "--bench-no-vsync",
+                   "--bench-unpaced", "--native-renderer"] for name, level in TRACKS.items()}
 
 
 def digest(path):
@@ -42,17 +51,18 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def schedule(names, repeats):
+def schedule(names, repeats, tracks=("",)):
     for i in range(repeats):
         # Rotate all positions for three builds, alternate AB/BA for two.
         shift = i % len(names)
-        for name in names[shift:] + names[:shift]:
-            yield i + 1, name
+        for track in tracks:
+            for name in names[shift:] + names[:shift]:
+                yield i + 1, track, name
 
 
-def run(name, previous, repeats):
+def run(name, previous, repeats, suite=False):
     dest = folder(name)
-    settings = dict(args=ARGS, warmup=WARMUP, count=COUNT, inputs=inputs())
+    settings = dict(args=suite_args() if suite else ARGS, warmup=WARMUP, count=COUNT, inputs=inputs())
     variants = {}
     if previous:
         prior = read(folder(previous) / "manifest.json")
@@ -74,16 +84,17 @@ def run(name, previous, repeats):
     manifest = dict(baseline=variants.get("baseline", name), variants=variants,
                     settings=settings, head=git, sha256=digest(exe), repeats=repeats)
     save(dest / "manifest.json", manifest)
-    for index, variant in schedule(list(dict.fromkeys(variants.values())), repeats):
+    races = settings["args"] if suite else {"": ARGS}
+    for index, track, variant in schedule(list(dict.fromkeys(variants.values())), repeats, races):
         source = folder(variant)
         binary = EXE.parent / f"series-{variant}" / EXE.name
         if digest(binary) != read(source / "manifest.json")["sha256"] or inputs() != settings["inputs"]:
             raise ValueError(f"{variant}: binary or inputs changed")
-        out = dest / f"{index:02}-{variant}"
-        out.mkdir()
+        out = dest / track / f"{index:02}-{variant}"
+        out.mkdir(parents=True)
         print(out, flush=True)
         with (out / "run.log").open("wb") as log:
-            subprocess.run([str(binary), *ARGS, "--perf-dir", str(out)], stdout=log,
+            subprocess.run([str(binary), *races[track], "--perf-dir", str(out)], stdout=log,
                            stderr=subprocess.STDOUT, check=True, timeout=180)
         if not (out / "summary.txt").exists() or inputs() != settings["inputs"]:
             raise ValueError(f"{out}: missing summary or changed inputs")
@@ -120,7 +131,7 @@ def classify(before, frames):
     return modes.pop() if len(modes) == 1 else "mixed"
 
 
-def measure(path):
+def measure(path, level=None):
     if not (path / "summary.txt").is_file():
         raise ValueError(f"{path}: missing final summary")
     race = [r for r in rows(path/"frame_times.csv") if r["loading_stage"] == "-1"
@@ -142,7 +153,10 @@ def measure(path):
     log = (path/"run.log").read_text(errors="replace").splitlines()
     def line(key):
         return next(v for v in log if key in v)
-    if "[Projection] raster=GPU fp32" not in log or not any("[LevelMesh] verified" in v for v in log):
+    if level is not None and level.isdecimal() and any(r["level_id"] != level for r in frames):
+        raise ValueError(f"{path}: wrong track, expected {level}")
+    marker = "[Projection] raster=GPU fp32" if level is None else "Native renderer trial,"
+    if not any(marker in v for v in log) or not any("[LevelMesh] verified" in v for v in log):
         raise ValueError(f"{path}: missing native raster or mesh")
     scene = [[r[k] for k in ("timer", "level_id", "game_mode1", "num_plyr")] for r in frames]
     env = [line("*Video adapter:"), line("*OpenGL version:"), list(sizes.pop()),
@@ -155,6 +169,8 @@ def measure(path):
                   p99=percentile(times, .99), main=main, other=other, gpu=gpu_ms)
     for key in ("renderer_draw_triangles_ms", "swap_window_ms", "level_draw_1p_ms", "frame_draws", "frame_vertices"):
         result[key] = stats.mean(float(r[key]) for r in frames)
+    if level is not None:
+        result["geometry_ms"] = stats.mean(float(r["mainframe_level_geometry_ms"]) for r in frames)
     return result
 
 
@@ -167,18 +183,28 @@ def report(name):
     dest = folder(name)
     manifest = read(dest/"manifest.json")
     settings = manifest["settings"]
-    if (settings["args"], settings["warmup"], settings["count"]) != (ARGS, WARMUP, COUNT):
+    if settings["args"] not in (ARGS, suite_args()) or (settings["warmup"], settings["count"]) != (WARMUP, COUNT):
         raise ValueError(f"{name}: use the protocol version that recorded this series")
     variants = manifest["variants"]
     builds = list(dict.fromkeys(variants.values()))
     snapshots = {v: read(folder(v) / "manifest.json") for v in builds}
     for role, variant in variants.items():
         print(f"{role}: {variant} sha256={snapshots[variant]['sha256']}")
+    results = {}
+    tracks = TRACKS if isinstance(settings["args"], dict) else {"": None}
+    for track, level in tracks.items():
+        if track:
+            print(track)
+        results[track] = report_track(dest / track, builds, manifest, track, level)
+    save(dest/"results.json", results if "" not in results else results[""])
+
+
+def report_track(dest, builds, manifest, track, level):
     records = []
     print("run              otherCPU   mean median    p95    p99   main  other    GPU   draw   swap  level")
-    for index, variant in schedule(builds, manifest["repeats"]):
+    for index, _, variant in schedule(builds, manifest["repeats"]):
         path = dest / f"{index:02}-{variant}"
-        record = measure(path)
+        record = measure(path, level)
         if records and record["env"] != records[0]["env"]:
             raise ValueError(f"{path}: driver, resolution or race sequence changed")
         record.update(variant=variant, repeat=index)
@@ -188,18 +214,23 @@ def report(name):
             f"{record[k]:7.2f}" if record[k] is not None else "    n/a" for k in keys.split()))
     historical = {}
     for variant in builds:
-        if variant != name:
-            historical[variant] = read(folder(variant) / "results.json")
+        if variant != manifest["variants"]["candidate"]:
+            prior = read(folder(variant) / "results.json")
+            historical[variant] = prior[track] if track else prior
             if historical[variant][0]["env"] != records[0]["env"]:
                 raise ValueError(f"{variant}: historical driver, resolution or race sequence changed")
-    save(dest/"results.json", records)
     for variant in builds:
         avg = averages(records, variant)
         if variant in historical:
             old = averages(historical[variant], variant)
             print(f"{variant} historical mean {old['mean']:.2f} ms")
+        geometry = ""
+        if track:
+            mean = stats.mean(r["geometry_ms"] for r in records if r["variant"] == variant)
+            geometry = f"geometry {mean:.2f} ms "
         print(f"{variant} n={manifest['repeats']} mean {avg['mean']:.2f} ms "
-              f"level {avg['level_draw_1p_ms']:.2f} ms draws {avg['frame_draws']:.1f}")
+              f"{geometry}level {avg['level_draw_1p_ms']:.2f} ms draws {avg['frame_draws']:.1f}")
+    return records
 
 
 if __name__ == "__main__":
@@ -210,9 +241,10 @@ if __name__ == "__main__":
     action.add_argument("--previous", help="previous series, whose fixed baseline is also re-run")
     parser.add_argument("--repeats", type=int, default=6)
     action.add_argument("--report", action="store_true", help="read an existing series without launching the game")
+    parser.add_argument("--suite", action="store_true", help="benchmark five retail tracks and Sunset Vista with playable Native settings")
     args = parser.parse_args()
     if not args.report:
         if args.repeats < 3:
             parser.error("at least three independent launches per build required")
-        run(args.name, args.previous, args.repeats)
+        run(args.name, args.previous, args.repeats, args.suite)
     report(args.name)

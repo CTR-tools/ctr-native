@@ -121,6 +121,30 @@ GPU execution directly.
 
 ## Comparing
 
+### Six-track Native comparisons on Windows
+
+Build the Release diagnostics target in `build-diag` and install Sunset Vista
+at `assets/tracks/sunset-vista`. Run these commands from the repository root,
+rebuilding the game after the code change and before the second command.
+
+```
+python scripts/perf/series.py tracks-base --init --suite
+python scripts/perf/series.py tracks-step1 --previous tracks-base --suite
+python scripts/perf/series.py tracks-step1 --report
+```
+
+Each round visits Crash Cove, Cortex Castle, Hot Air Skyway, N. Gin Labs,
+Oxide Station and Sunset Vista. The runner alternates builds on each track
+and uses the playable Native renderer with the configured draw distance.
+It disables VSync and frame pacing. Each build runs six times per track by
+default. Use `--repeats` to change the number of rounds (minimum three).
+
+The report compares matching race windows within each track and saves
+`results.json` grouped by track. `geometry` includes visibility and level
+drawing, while `level` measures the draw step alone. The manifest stores
+the launch arguments. Start a separate comparison chain for the full-detail
+Sunset Vista protocol below.
+
 ### Repeated Sunset Vista runs on Windows
 
 Build the Release diagnostics target in `build-diag` with PGXP Perspective

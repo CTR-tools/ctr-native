@@ -12,8 +12,19 @@ class SeriesTests(unittest.TestCase):
     def test_schedule(self):
         order = list(series.schedule(["base", "prev", "new"], 3))
         for i in range(3):
-            self.assertEqual({name for _, name in order[i::3]}, {"base", "prev", "new"})
-        self.assertEqual([v for _, v in series.schedule(["a", "b"], 2)], list("abba"))
+            self.assertEqual({name for _, _, name in order[i::3]}, {"base", "prev", "new"})
+        self.assertEqual([v for _, _, v in series.schedule(["a", "b"], 2)], list("abba"))
+
+    def test_suite_schedule(self):
+        tracks = series.suite_args()
+        self.assertEqual(set(series.TRACKS.values()), {"0", "7", "4", "8", "10", "local:sunset-vista"})
+        runs = list(series.schedule(["a", "b"], 2, tracks))
+        self.assertEqual(len(runs), 24)
+        for track, flags in tracks.items():
+            self.assertEqual([v for _, t, v in runs if t == track], list("abba"))
+            self.assertIn("--native-renderer", flags)
+            self.assertNotIn("--bench-full-detail", flags)
+            self.assertEqual(flags[flags.index("--bench-level") + 1], series.TRACKS[track])
 
     def test_average_includes_every_launch(self):
         runs = [dict(variant="new", mode=m, mean=t, level_draw_1p_ms=3, frame_draws=10)
@@ -58,12 +69,19 @@ class SeriesTests(unittest.TestCase):
             frames = [dict(frame_index=i, timer=i, level_id=306, game_mode1=1, num_plyr=1,
                            frame_presents=1, loading_stage=-1, bool_demo_mode=1, total_ms=t,
                            renderer_draw_triangles_ms=1, level_draw_1p_ms=2, swap_window_ms=1,
-                           frame_draws=10, frame_vertices=100) for i, t in enumerate([99, 3, 5])]
+                           frame_draws=10, frame_vertices=100, mainframe_level_geometry_ms=2.5) for i, t in enumerate([99, 3, 5])]
             write("frame_times.csv", frames)
             write("present_times.csv", [dict(frame_index=i, phase=0, width=512, height=216) for i in range(3)])
             write("gpu_frame_times.csv", [dict(frame_index=i, gpu_ms=t) for i, t in [(2, 3), (0, 55), (1, 1)]])
             result = series.measure(root)
             self.assertEqual((result["mean"], result["p95"], result["gpu"]), (4, 5, 2))
+            with self.assertRaisesRegex(ValueError, "wrong track"):
+                series.measure(root, "7")
+            with self.assertRaisesRegex(ValueError, "missing native"):
+                series.measure(root, "local:sunset-vista")
+            with (root / "run.log").open("a") as log:
+                log.write("Native renderer trial, config.ini saving disabled for this session.\n")
+            self.assertEqual(series.measure(root, "local:sunset-vista")["geometry_ms"], 2.5)
             write("gpu_frame_times.csv", [dict(frame_index=1, gpu_ms=1)])
             self.assertIsNone(series.measure(root)["gpu"])
             write("frame_times.csv", frames[:-1])
