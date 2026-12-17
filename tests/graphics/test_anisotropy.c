@@ -16,6 +16,7 @@ static u8 rgLUT[LUT_WIDTH * LUT_HEIGHT * 4];
 static u8 base[8][4], mip[2][4];
 static GLfloat requested;
 static int uploads;
+static bool checkEdges;
 NativeConfig g_config;
 static int g_dbg_texturelessMode;
 
@@ -47,6 +48,15 @@ static int g_dbg_texturelessMode;
 
 static void RecordLevel(int level, int w, const u8 data[][4])
 {
+	if (checkEdges)
+	{
+		// Top-left RGB, coverage and STP after clamping a 2x2 source to 16x16.
+		static const u8 expected[][4] = {
+		    {248, 0, 255, 0}, {62, 62, 191, 64}, {16, 140, 207, 144}, {4, 190, 227, 196}, {1, 218, 240, 225},
+		};
+		const u8 sample[] = {data[0][0], data[0][2], data[0][3], data[w * w][0]};
+		CTR_TEST_CHECK(!memcmp(sample, expected[level], sizeof(sample)), "clamped color, coverage and STP survive each mip level");
+	}
 	if (!level)
 	{
 		uploads++;
@@ -61,6 +71,25 @@ static void RecordLevel(int level, int w, const u8 data[][4])
 }
 
 #include <platform/graphics/native_anisotropy.c>
+
+static void TestClampedEdges(void)
+{
+	// Cross a 4-bit word boundary. The adjacent nibbles must never enter the padding.
+	const FilterRegion region = {.format = TF_4_BIT, .clut = 1, .left = 3, .right = 4, .top = 2, .bottom = 3};
+	s_vram.cpuPixels[2 * VRAM_WIDTH] = 0x1333;
+	s_vram.cpuPixels[2 * VRAM_WIDTH + 1] = 0x3330;
+	s_vram.cpuPixels[3 * VRAM_WIDTH] = 0x2111;
+	s_vram.cpuPixels[3 * VRAM_WIDTH + 1] = 0x1113;
+	s_vram.cpuPixels[16] = 0;
+	s_vram.cpuPixels[17] = 1;
+	s_vram.cpuPixels[18] = 2;
+	s_vram.cpuPixels[19] = 0x8003;
+	rgLUT[4] = 248;
+	rgLUT[0x8003 * 4 + 2] = 248;
+	checkEdges = true;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, region) >= 0, "upload a small unaligned palette region");
+	checkEdges = false;
+}
 
 int main(void)
 {
@@ -144,6 +173,8 @@ int main(void)
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) < 0, "a full set cannot evict a pending triangle");
 	NativeFilter_EndBatch();
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0, "the next batch can reuse the oldest layer");
+	NativeFilter_Shutdown();
+	TestClampedEdges();
 	NativeFilter_Shutdown();
 	return CtrTest_Summary();
 }

@@ -1,6 +1,7 @@
 // Included by native_renderer.c. Cache decoded UV rectangles independently so
 // mip generation and edge filtering cannot reach neighbouring atlas entries.
 #include <platform/native_renderer.h>
+#include <string.h>
 enum
 {
 	// Core 4.6 and ARB/EXT share these tokens. The GL loader targets 3.x.
@@ -213,16 +214,18 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 {
 	FilterEntry *entry = &atlas->entries[slot];
 	const int size = atlas->size;
+	const int width = r.right - r.left + 1;
 	const int height = r.bottom - r.top + 1;
 	if (r.format > TF_16_BIT)
 	{
 		return false;
 	}
 	const int bits = 4 << r.format;
-	const int perWord = 16 / bits;
+	const int wordShift = TF_16_BIT - r.format;
+	const int pixelMask = (1 << wordShift) - 1;
 	const int pageX = (r.page % 16) * 64;
 	const int pageY = (r.page / 16) * FILTER_PAGE_SIZE;
-	const RECT16 source = {pageX + r.left / perWord, pageY + r.top, r.right / perWord - r.left / perWord + 1, height};
+	const RECT16 source = {pageX + (r.left >> wordShift), pageY + r.top, (r.right >> wordShift) - (r.left >> wordShift) + 1, height};
 	const RECT16 palette = {(r.clut % 64) * 16, r.clut / 64, bits == 16 ? 0 : 1 << bits, 1};
 	if (!NativeFilter_Readable(source) || (palette.w && !NativeFilter_Readable(palette)))
 	{
@@ -234,25 +237,38 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 	static u8 pixels[2 * FILTER_PAGE_SIZE * FILTER_PAGE_SIZE][4];
 	const u16 *colors = s_vram.cpuPixels + palette.y * VRAM_WIDTH + palette.x;
 	bool opaque = false, blended = false;
-	int index = 0;
-	for (int v = 0; v < size; v++)
+	u8 (*stp)[4] = pixels + size * size;
+	for (int v = 0; v < height; v++)
 	{
-		const int y = SDL_min(r.top + v, r.bottom);
-		const u16 *row = s_vram.cpuPixels + (pageY + y) * VRAM_WIDTH + pageX;
-		for (int u = 0; u < size; u++, index++)
+		const u16 *row = s_vram.cpuPixels + (source.y + v) * VRAM_WIDTH + pageX;
+		int index = v * size;
+		for (int x = r.left; x <= r.right; x++, index++)
 		{
-			const int x = SDL_min(r.left + u, r.right);
-			u16 c = row[x / perWord];
+			u16 c = row[x >> wordShift];
 			if (palette.w)
 			{
-				c = colors[(c >> ((x % perWord) * bits)) & (palette.w - 1)];
+				c = colors[(c >> ((x & pixelMask) * bits)) & (palette.w - 1)];
 			}
 			opaque |= c != 0 && c < 0x8000;
 			blended |= c >= 0x8000;
-			SDL_memcpy(pixels[index], &rgLUT[c * 4], 3);
+			memcpy(pixels[index], &rgLUT[c * 4], 3);
 			pixels[index][3] = c ? 255 : 0;
-			pixels[size * size + index][0] = c & 0x8000 ? 255 : 0;
+			stp[index][0] = c & 0x8000 ? 255 : 0;
 		}
+
+		// Clamp both layers to the decoded edges before averaging the mip chain.
+		const int last = index - 1;
+		for (int u = width; u < size; u++, index++)
+		{
+			memcpy(pixels[index], pixels[last], sizeof(pixels[index]));
+			stp[index][0] = stp[last][0];
+		}
+	}
+	const int lastRow = (height - 1) * size;
+	for (int v = height; v < size; v++)
+	{
+		memcpy(pixels + v * size, pixels + lastRow, size * sizeof(*pixels));
+		memcpy(stp + v * size, stp + lastRow, size * sizeof(*stp));
 	}
 
 	NativeFilter_UploadLevels(pixels, size, slot * 2);
