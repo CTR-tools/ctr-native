@@ -50,6 +50,7 @@ struct SDL_Surface;
 // Keeps a copy of the next finished game frame, cropped to 4:3.
 void NativeRenderer_RequestFrameCapture(void);
 void NativeRenderer_CaptureFrameIfRequested(void);
+struct SDL_Surface *NativeRenderer_ReadFrame(bool cropPreview);
 // Transfers the captured RGB frame to the caller, or NULL if none was taken.
 struct SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height);
 u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels);

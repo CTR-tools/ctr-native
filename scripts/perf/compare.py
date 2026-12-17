@@ -57,8 +57,16 @@ rows=[('frames',lambda d:len(d)),
 ('upload ms',lambda d:st.mean(f(r,'renderer_vertex_upload_ms') for r in d)),
 ('vertices/frame',lambda d:st.mean(f(r,'frame_vertices') for r in d)),
 ('work ms/100k vertices',lambda d:100000*st.mean(f(r,'work_ms') for r in d)/st.mean(f(r,'frame_vertices') for r in d))]
-if all('sample_level_geometry_ms' in d[0] for d in D.values()):
-    rows.append(('sample geometry ms/tick', lambda d: st.mean(f(r,'sample_level_geometry_ms') for r in d)))
+for label, column in (
+    ('sample geometry ms/tick', 'sample_level_geometry_ms'),
+    ('1P visibility ms/tick', 'level_visibility_1p_ms'),
+    ('1P level draw ms/tick', 'level_draw_1p_ms'),
+    ('vertex formats ms/tick', 'vertex_formats_ms'),
+    ('anisotropy ms/tick', 'anisotropy_ms'),
+    ('split submission ms/tick', 'submit_splits_ms'),
+):
+    if all(column in d[0] for d in D.values()):
+        rows.append((label, lambda d, key=column: st.mean(f(r, key) for r in d)))
 print(f"{'':26s}"+''.join(f"{n[-13:]:>14s}" for n in names))
 for lab,fn in rows:
     print(f"{lab:26s}"+''.join(f"{fn(D[n]):14.2f}" for n in names))

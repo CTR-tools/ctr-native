@@ -6,11 +6,14 @@
 #include "platform/native_audio.h"
 #include "platform/native_log.h"
 #include "platform/native_path.h"
+#include "platform/native_renderer.h"
 
 #include <SDL3/SDL.h>
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(_WIN32)
@@ -63,6 +66,8 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
     {"mainframe_execute_instances_ms", 1},
     {"mainframe_level_geometry_ms", 1},
     {"sample_level_geometry_ms", 1},
+    {"level_visibility_1p_ms", 1},
+    {"level_draw_1p_ms", 1},
     {"mainframe_post_level_ms", 1},
     {"mainframe_refreshcard_ms", 1},
     {"mainframe_clear_screen_ms", 1},
@@ -75,6 +80,9 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
     {"draw_otag_ms", 0},
     {"draw_otag_parse_ms", 1},
     {"draw_all_splits_ms", 1},
+    {"vertex_formats_ms", 1},
+    {"anisotropy_ms", 1},
+    {"submit_splits_ms", 1},
     {"renderer_begin_scene_ms", 1},
     {"renderer_update_vram_ms", 1},
     {"renderer_vertex_upload_ms", 1},
@@ -94,6 +102,7 @@ global_variable s32 s_enabled;
 global_variable s32 s_frameOpen;
 global_variable s32 s_rowsSinceFlush;
 global_variable u32 s_frameIndex;
+global_variable int s_referenceFrame = -1;
 global_variable u32 s_framesOverBudget;
 global_variable u32 s_workFramesOverBudget;
 global_variable u32 s_framesOver40;
@@ -393,8 +402,21 @@ internal s32 NativePerf_ArgPresent(int argc, char **argv, const char *name)
 
 int NativePerf_ConfigureFromArgs(int argc, char **argv)
 {
+	if (NativePerf_ArgPresent(argc, argv, "--perf-reference"))
+	{
+		const char *index = NativePerf_ArgValue(argc, argv, "--perf-reference");
+		char *end = NULL;
+		errno = 0;
+		long value = index ? strtol(index, &end, 10) : -1;
+		if (!index || value < 0 || value > INT_MAX || errno || end == index || *end)
+		{
+			fprintf(stderr, "[CTR Perf] --perf-reference requires a nonnegative frame index\n");
+			return 1;
+		}
+		s_referenceFrame = (int)value;
+	}
 	const char *outputDir = NativePerf_ArgValue(argc, argv, "--perf-dir");
-	const s32 perfEnabled = NativePerf_ArgPresent(argc, argv, "--perf") || (outputDir != NULL);
+	const s32 perfEnabled = NativePerf_ArgPresent(argc, argv, "--perf") || outputDir != NULL || s_referenceFrame >= 0;
 
 	if (!perfEnabled)
 	{
@@ -463,6 +485,22 @@ int NativePerf_IsEnabled(void)
 	return s_enabled;
 }
 
+internal void NativePerf_SaveReference(void)
+{
+	char imagePath[NATIVE_PERF_PATH_MAX];
+	char vramPath[NATIVE_PERF_PATH_MAX];
+	const int size = NativeRenderer_GetVRAMStateSize();
+	void *vram = SDL_malloc(size);
+	SDL_Surface *frame = NativeRenderer_ReadFrame(false);
+	bool saved = frame && vram &&
+	             NativePath_Join(imagePath, sizeof(imagePath), NativeStr8_FromCString(s_outputDir), NATIVE_STR8_LIT("reference.bmp")) &&
+	             NativePath_Join(vramPath, sizeof(vramPath), NativeStr8_FromCString(s_outputDir), NATIVE_STR8_LIT("reference.vram")) &&
+	             NativeRenderer_CaptureVRAMState(vram, size) && SDL_SaveBMP(frame, imagePath) && SDL_SaveFile(vramPath, vram, size);
+	SDL_DestroySurface(frame);
+	SDL_free(vram);
+	Platform_Log("[CTR Perf] reference frame %u: %s\n", s_frameIndex, saved ? "saved" : "failed");
+}
+
 void NativePerf_Shutdown(void)
 {
 	if (!s_enabled)
@@ -473,6 +511,11 @@ void NativePerf_Shutdown(void)
 	if (s_frameOpen)
 	{
 		NativePerf_EndFrame(&s_frameBeginInfo);
+	}
+
+	if (s_referenceFrame >= 0)
+	{
+		Platform_Log("[CTR Perf] reference frame %d was not presented\n", s_referenceFrame);
 	}
 
 	if (s_csvFile != NULL)
@@ -660,8 +703,13 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 	worstFrame.audioQueuedFrames = endQueuedFrames;
 	NativePerf_InsertWorstFrame(&worstFrame);
 
-	s_frameIndex++;
 	s_frameOpen = 0;
+	if (s_referenceFrame >= 0 && s_frameIndex == (u32)s_referenceFrame && s_framePresents)
+	{
+		NativePerf_SaveReference();
+		s_referenceFrame = -1;
+	}
+	s_frameIndex++;
 }
 
 void NativePerf_BeginScope(enum NativePerfBucket bucket)

@@ -48,6 +48,19 @@ phases are interpolation fractions in units of 1/4096. Width and height
 describe the main render target. Intervals measure time between completed
 swap calls, which can differ from physical display timings.
 
+Use `--perf-reference 500` with an unpaced benchmark to save the full
+confirmed render target as `reference.bmp` and the synchronized PSX VRAM
+as `reference.vram` in the report directory. The zero-based `frame_index`
+includes loading. Choose a completed race tick from a previous run, use
+a fresh output directory and check the log for confirmation. Capture forces
+GPU readback, so collect timing data in separate runs.
+
+The 1P visibility and level draw columns include confirmed and intermediate
+views. Within `draw_all_splits_ms`, compare format stamping, anisotropy
+preparation, vertex upload and split submission. Submission includes the
+triangle draw calls. CPU timings can include driver waits and do not measure
+GPU execution directly.
+
 ## Comparing
 
 ```

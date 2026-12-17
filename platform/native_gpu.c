@@ -1299,10 +1299,13 @@ void DrawAllSplits()
 		}
 	}
 
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_VERTEX_FORMATS);
 	NativeGpu_StampVertexFormats();
+	NativePerf_EndScope(NATIVE_PERF_BUCKET_VERTEX_FORMATS);
 
 	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex);
 
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_ANISOTROPY);
 	// Resolve palette colors before upload. The prepared vertices are consumed
 	// by both STP passes and discarded with the batch.
 	for (int i = 1; i <= s_gpu.splitIndex; i++)
@@ -1314,9 +1317,12 @@ void DrawAllSplits()
 		}
 	}
 
+	NativePerf_EndScope(NATIVE_PERF_BUCKET_ANISOTROPY);
+
 	// next code ideally should be called before EndScene
 	NativeRenderer_UpdateVertexBuffer(s_gpu.vertexBuffer, s_gpu.vertexIndex);
 
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_SUBMIT_SPLITS);
 	for (int i = 1; i <= s_gpu.splitIndex; i++)
 	{
 		if (!s_skipScreenRaster || !s_gpu.splits[i].drawenv.dfe)
@@ -1324,6 +1330,8 @@ void DrawAllSplits()
 			DrawSplit(&s_gpu.splits[i]);
 		}
 	}
+
+	NativePerf_EndScope(NATIVE_PERF_BUCKET_SUBMIT_SPLITS);
 
 	// Sampled before the counters are rewound: this frame has now submitted
 	// everything it was going to. Both arrays here are fixed size and silently

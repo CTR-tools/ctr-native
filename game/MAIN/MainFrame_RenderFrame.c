@@ -806,12 +806,16 @@ static void RenderLevel_DrawViews(struct GameTracker *gGT, struct Level *level1,
 		pushBuffer = &gGT->pushBuffer[0];
 		gGT->bspLeafsDrawn = 0;
 
+		MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_LEVEL_VISIBILITY);
 		gGT->bspLeafsDrawn += RenderLists_Init1P2P(ptr_mesh_info->bspRoot, gGT->visMem1->visLeafList[0], pushBuffer, (u32)&gGT->LevRenderLists[0],
 		                                           gGT->visMem1->bspList[0], numPlyrCurrGame);
+		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_LEVEL_VISIBILITY);
 
 		// 226-229
+		MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_LEVEL_DRAW_1P);
 		DrawLevelOvr1P(&gGT->LevRenderLists[0], pushBuffer, (struct BSP *)ptr_mesh_info, &gGT->backBuffer->primMem, gGT->visMem1->visFaceList[0],
 		               level1->ptr_tex_waterEnvMap); // waterEnvMap?
+		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_LEVEL_DRAW_1P);
 
 		DrawSky_Full(level1->ptr_skybox, pushBuffer, &gGT->backBuffer->primMem);
 
