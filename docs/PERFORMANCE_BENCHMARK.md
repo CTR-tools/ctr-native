@@ -73,6 +73,21 @@ both paths, then compare the confirmed image, VRAM and tick trace against
 a run without the probe. A zero indexed count means the tested scene did
 not exercise the shader lookup.
 
+Use `--bench-level-projection` with PGXP Perspective to compare GPU projection
+against the positions submitted by Classic. This implies `--bench-level-mesh`.
+The vertex shader projects resident positions with the view's PGXP matrix.
+A separate transform feedback pass reads the results without rasterizing them.
+The displayed image still uses Classic coordinates. GPU readback stalls the
+pipeline, so exclude these runs from performance comparisons.
+
+The `[Projection]` line counts streamed vertex occurrences, including repeated
+corners after triangulation. `measured` covers indexed vertices with positive
+reference depth and a valid GPU result. `exact` requires matching X, Y and
+depth. `meanXY` and `maxXY` use the larger absolute axis error in game screen
+coordinates. `over1/256` counts errors above 1/256 of a game pixel. Inspect
+`affine`, `invalid` and readback `failures` separately. A zero measured count
+cannot establish projection accuracy.
+
 The 1P visibility and level draw columns include confirmed and intermediate
 views. Within `draw_all_splits_ms`, compare format stamping, anisotropy
 preparation, vertex upload and split submission. Submission includes the

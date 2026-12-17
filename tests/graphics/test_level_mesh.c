@@ -1,7 +1,28 @@
 #include <shared/ctr_test.h>
 #include <game/RenderLevel/LevelFaces.h>
+#include <platform/graphics/native_projection_stats.h>
 
 struct sData sdata_static;
+
+static void TestProjectionStats(void)
+{
+	struct NativeProjectionStats stats = {0};
+	GrVertex reference = {.x = -2, .y = 7, .w = 64};
+	float point[] = {-2, 7, 64};
+	NativeProjectionStats_Add(&stats, &reference, point);
+	point[1] += 1.0f / 256;
+	NativeProjectionStats_Add(&stats, &reference, point);
+	CTR_TEST_CHECK(stats.exact == 1 && !stats.overThreshold, "exact match and subpixel boundary");
+	point[0] -= 0.125f;
+	point[2] += 0.25f;
+	NativeProjectionStats_Add(&stats, &reference, point);
+	CTR_TEST_CHECK(stats.overThreshold == 1 && stats.maxXY == 0.125 && stats.maxDepth == 0.25, "independent screen and depth errors");
+	point[2] = 0;
+	NativeProjectionStats_Add(&stats, &reference, point);
+	reference.w = 0;
+	NativeProjectionStats_Add(&stats, &reference, point);
+	CTR_TEST_CHECK(stats.measured == 3 && stats.invalid == 1 && stats.affine == 1, "invalid and affine samples excluded from mean");
+}
 
 static void TestOpaqueFaces(struct mesh_info *source)
 {
@@ -58,6 +79,7 @@ static void TestOpaqueFaces(struct mesh_info *source)
 
 int main(void)
 {
+	TestProjectionStats();
 	struct LevVertex vertices[10] = {0};
 	struct QuadBlock blocks[] = {
 	    {.index = {1, 0, 3, 2, 4, 5, 6, 7, 8}},

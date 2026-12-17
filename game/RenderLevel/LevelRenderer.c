@@ -169,6 +169,25 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 static void RenderLevel_DrawMesh(const struct LevelView *view)
 {
 	NativeLevelFaces_Begin(&nativeLevelFaces);
+	if (NativeBench_LevelProjection())
+	{
+		const struct PushBuffer *camera = &view->game->pushBuffer[0];
+		const MATRIX *matrix = &camera->matrix_ViewProj;
+		double rotation[9], translation[3];
+		NativePgxp_GetTransform(matrix, &matrix->m[0][0], matrix->t, rotation, translation);
+		for (int row = 0; row < 3; row++)
+		{
+			for (int column = 0; column < 3; column++)
+			{
+				nativeLevelFaces.viewRows[row][column] = (float)(rotation[3 * row + column] / FP_ONE);
+			}
+			nativeLevelFaces.viewRows[row][3] = (float)translation[row];
+		}
+		nativeLevelFaces.lens[0] = camera->rect.w * 0.5f;
+		nativeLevelFaces.lens[1] = camera->rect.h * 0.5f;
+		nativeLevelFaces.lens[2] = (u16)camera->distanceToScreen_PREV;
+		nativeLevelFaces.hasProjection = true;
+	}
 	drawingMesh = view->mesh;
 	RenderLevel_DrawClassic(view);
 	drawingMesh = NULL;

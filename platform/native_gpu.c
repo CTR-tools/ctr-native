@@ -1908,6 +1908,28 @@ internal int ProcessFlatPoly(P_TAG *polyTag)
 	return 0;
 }
 
+static void NativeGpu_ApplyLevelFace(const void *packet, GrVertex *vertices, int count)
+{
+	if (!nativeLevelFaces.used || s_gpu.splits[s_gpu.splitIndex].blendMode != BM_NONE)
+	{
+		return;
+	}
+	NativeLevelFaces_Apply(&nativeLevelFaces, packet, vertices, count);
+	if (nativeLevelFaces.hasProjection && vertices[0].a == 0)
+	{
+		float x, y;
+		DrawEnvOffset(&x, &y);
+		if (nativeLevelFaces.hasOffset && (x != nativeLevelFaces.offset[0] || y != nativeLevelFaces.offset[1]))
+		{
+			nativeLevelFaces.hasProjection = false;
+			return;
+		}
+		nativeLevelFaces.offset[0] = x;
+		nativeLevelFaces.offset[1] = y;
+		nativeLevelFaces.hasOffset = true;
+	}
+}
+
 internal int ProcessGouraudPoly(P_TAG *polyTag)
 {
 	const bool shadeTexOn = true;
@@ -1942,10 +1964,7 @@ internal int ProcessGouraudPoly(P_TAG *polyTag)
 		MakeVertexTriangle(firstVertex, &poly->x0, &poly->x1, &poly->x2);
 		MakeTexcoordTriangle(firstVertex, &poly->u0, &poly->u1, &poly->u2, poly->tpage, poly->clut, GET_TPAGE_DITHER(activeDrawEnv.tpage) || activeDrawEnv.dtd);
 		MakeColourTriangle(firstVertex, shadeTexOn, &poly->r0, &poly->r1, &poly->r2);
-		if (nativeLevelFaces.used && s_gpu.splits[s_gpu.splitIndex].blendMode == BM_NONE && shadeTexOn)
-		{
-			NativeLevelFaces_Apply(&nativeLevelFaces, poly, firstVertex, 3);
-		}
+		NativeGpu_ApplyLevelFace(poly, firstVertex, 3);
 
 		s_gpu.vertexIndex += 3;
 
@@ -1980,10 +1999,7 @@ internal int ProcessGouraudPoly(P_TAG *polyTag)
 		MakeTexcoordQuad(firstVertex, &poly->u0, &poly->u1, &poly->u3, &poly->u2, poly->tpage, poly->clut,
 		                 GET_TPAGE_DITHER(activeDrawEnv.tpage) || activeDrawEnv.dtd);
 		MakeColourQuad(firstVertex, shadeTexOn, &poly->r0, &poly->r1, &poly->r3, &poly->r2);
-		if (nativeLevelFaces.used && s_gpu.splits[s_gpu.splitIndex].blendMode == BM_NONE && shadeTexOn)
-		{
-			NativeLevelFaces_Apply(&nativeLevelFaces, poly, firstVertex, 4);
-		}
+		NativeGpu_ApplyLevelFace(poly, firstVertex, 4);
 
 		TriangulateQuad();
 

@@ -18,6 +18,10 @@ struct NativeLevelFace
 
 struct NativeLevelFaces
 {
+	float viewRows[3][4];
+	float lens[3];
+	float offset[2];
+	bool hasProjection, hasOffset;
 	struct NativeLevelFace *items;
 	size_t capacity, used;
 	uintptr_t first;
@@ -45,6 +49,8 @@ static inline void NativeLevelFaces_Release(struct NativeLevelFaces *faces)
 static inline void NativeLevelFaces_Begin(struct NativeLevelFaces *faces)
 {
 	faces->used = 0;
+	faces->hasProjection = false;
+	faces->hasOffset = false;
 }
 
 static inline void NativeLevelFaces_Add(struct NativeLevelFaces *faces, const struct NativeLevelFace *face)

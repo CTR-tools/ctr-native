@@ -53,7 +53,7 @@ static void TestPlayableMode(void)
 	char *custom[] = {"game", "--bench-level", "local:test", "--bench-full-detail", "--bench-no-vsync", "--bench-level-mesh"};
 	g_config.vsync = true;
 	NativeBench_ConfigureFromArgs(6, custom);
-	CTR_TEST_CHECK(NativeBench_LevelMesh(), "level mesh probe enabled in benchmark");
+	CTR_TEST_CHECK(NativeBench_LevelMesh() && !NativeBench_LevelProjection(), "mesh probe alone avoids readback");
 	CTR_TEST_CHECK(!NativeBench_ResolveLevel(NULL), "unknown identity must not run level zero");
 	CTR_TEST_CHECK(NativeBench_FullDetail() && !g_config.vsync && saveDisabled, "temporary reference settings");
 	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
@@ -62,6 +62,9 @@ static void TestPlayableMode(void)
 	CTR_TEST_CHECK(NativeTrackRegistry_Add(registry, &track, &id) && NativeBench_ResolveLevel(registry) &&
 	               NativeBench_LevelID() == id, "resolve installed identity after scanning");
 	NativeTrackRegistry_Destroy(registry);
+	char *projection[] = {"game", "--bench-level", "0", "--bench-level-projection"};
+	NativeBench_ConfigureFromArgs(4, projection);
+	CTR_TEST_CHECK(NativeBench_LevelMesh() && NativeBench_LevelProjection(), "projection probe enables resident geometry");
 	NativeBench_ConfigureFromArgs(1, normal);
 	CTR_TEST_CHECK(!NativeBench_LevelMesh() && !NativeBench_FullDetail() && NativeBench_ResolveLevel(NULL), "normal launch needs no benchmark track");
 }
