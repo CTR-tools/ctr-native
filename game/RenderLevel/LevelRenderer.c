@@ -196,9 +196,9 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 
 static void RenderLevel_ReleaseMesh(void)
 {
-	Platform_Log("[LevelMesh] candidates=%u matched=%u indexed=%u sampleIndexed=%u replayIndexed=%u\n",
+	Platform_Log("[LevelMesh] candidates=%u matched=%u indexed=%u sampleIndexed=%u replayIndexed=%u generated=%u\n",
 	             nativeLevelFaces.candidates, nativeLevelFaces.matched, nativeLevelFaces.draws, nativeSampleFaces.draws,
-	             nativeLevelFaces.replayDraws);
+	             nativeLevelFaces.replayDraws, nativeLevelFaces.generated);
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	free(residentVertices);

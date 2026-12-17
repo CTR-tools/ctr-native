@@ -2175,7 +2175,7 @@ static void DrawLevelOvr1P_EmitDirectFace(struct PrimMem *primMem, u32 *otEntry,
                                          int count, u32 code, u32 uv0, u32 uv1, u32 uv2)
 {
 	void *packet = primMem->cursor;
-	if (LevelFaces_Record(packet, block, projected, indices, count, code))
+	if (LevelFaces_Record(packet, block, projected, indices, count, code, projected != DrawLevelOvr1P_GetScratchVertices()))
 	{
 		struct NativeLevelCommand *cmd = packet;
 		cmd->uv[0] = uv0;

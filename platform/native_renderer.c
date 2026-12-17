@@ -1099,6 +1099,9 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"uniform vec4 viewRows[3];\n" \
 	"uniform vec3 lens;\n" \
 	"uniform vec2 levelOffset;\n" \
+	"#ifdef LEVEL_RASTER\n" \
+	"attribute vec2 a_levelOffset;\n" \
+	"#endif\n" \
 	"out vec3 levelPoint;\n" \
 	"vec2 unpackShorts(vec4 packedBytes) {\n" \
 	"    vec4 b = floor(packedBytes * 255.0 + 0.5);\n" \
@@ -1118,17 +1121,32 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		v_color = a_color;\n"                                                                                       \
 	"#ifdef LEVEL_MESH\n" \
 	"    if (a_color.a == 0.0) {\n" \
-	"        ivec3 bytes = ivec3(a_color.rgb * 255.0 + 0.5);\n" \
-	"        int slot = bytes.r + bytes.g * 256 + bytes.b * 65536;\n" \
-	"        int vertex = int(texelFetch(levelIndices, slot).r);\n" \
-	"        v_color = vec4(texelFetch(levelVertices, vertex * 4 + 2).rgb, 1.0);\n" \
+	"        vec4 p;\n" \
+	"#ifdef LEVEL_RASTER\n" \
+	"        bool generated = a_texcoord.z == 0.0;\n" \
+	"        if (generated) {\n" \
+	"            p = vec4(a_position.xyz, 1.0);\n" \
+	"            v_color = vec4(a_color.rgb, 1.0);\n" \
+	"            v_texcoord.z = 2.0;\n" \
+	"        } else\n" \
+	"#endif\n" \
+	"        {\n" \
+	"            ivec3 bytes = ivec3(a_color.rgb * 255.0 + 0.5);\n" \
+	"            int slot = bytes.r + bytes.g * 256 + bytes.b * 65536;\n" \
+	"            int vertex = int(texelFetch(levelIndices, slot).r);\n" \
+	"            v_color = vec4(texelFetch(levelVertices, vertex * 4 + 2).rgb, 1.0);\n" \
 	"#ifdef LEVEL_PROJECTION\n" \
-	"        vec4 p = vec4(unpackShorts(texelFetch(levelVertices, vertex * 4)),\n" \
-	"                      unpackShorts(texelFetch(levelVertices, vertex * 4 + 1)).x, 1.0);\n" \
+	"            p = vec4(unpackShorts(texelFetch(levelVertices, vertex * 4)),\n" \
+	"                     unpackShorts(texelFetch(levelVertices, vertex * 4 + 1)).x, 1.0);\n" \
+	"#endif\n" \
+	"        }\n" \
+	"#ifdef LEVEL_PROJECTION\n" \
 	"        vec3 eye = vec3(dot(viewRows[0], p), dot(viewRows[1], p), dot(viewRows[2], p));\n" \
 	"        levelPoint = vec3(lens.xy + clamp(eye.xy, -32768.0, 32767.0) * (lens.z / max(eye.z, 0.00001)), eye.z);\n" \
 	"#ifdef LEVEL_RASTER\n" \
-	"        if (a_position.z < 0.0)\n" \
+	"        if (generated)\n" \
+	"            screen = vec3(levelPoint.xy + a_levelOffset, levelPoint.z);\n" \
+	"        else if (a_position.z < 0.0)\n" \
 	"            screen = vec3(levelPoint.xy + a_position.xy, levelPoint.z);\n" \
 	"        else if (lens.z > 0.0 && a_position.z > 0.0 && eye.z > 0.0)\n" \
 	"            screen = vec3(levelPoint.xy + levelOffset, levelPoint.z);\n" \
@@ -1137,7 +1155,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"    }\n" \
 	"#endif\n" \
 	"		v_ditherCoord = screen.xy;\n" \
-	"		v_color.xyz *= a_texcoord.z;\n"                                                                             \
+	"		v_color.xyz *= v_texcoord.z;\n"                                                                             \
 	"		v_page_clut.x = fract(a_page_clut.x / 16.0) * 1024.0;\n"                                                   \
 	"		v_page_clut.y = floor(a_page_clut.x / 16.0) * 256.0;\n"                                                    \
 	"		v_page_clut.z = fract(a_page_clut.y / 64.0);\n"                                                            \
@@ -1281,6 +1299,10 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	glBindAttribLocation(program, a_texcoord, "a_texcoord");
 	glBindAttribLocation(program, a_color, "a_color");
 	glBindAttribLocation(program, a_extra, "a_extra");
+	if (isPsxShader && NativeBench_LevelRaster())
+	{
+		glBindAttribLocation(program, a_levelOffset, "a_levelOffset");
+	}
 	if (isPsxShader && NativeBench_LevelProjection())
 	{
 		const char *varying = "levelPoint";
@@ -1806,6 +1828,11 @@ int NativeRenderer_InitialisePSX(void)
 			glEnableVertexAttribArray(a_color);
 			glEnableVertexAttribArray(a_extra);
 			glEnableVertexAttribArray(a_page_clut);
+			if (NativeBench_LevelRaster())
+			{
+				glEnableVertexAttribArray(a_levelOffset);
+				glVertexAttribPointer(a_levelOffset, 2, GL_SHORT, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->levelOffset);
+			}
 
 			glVertexAttribPointer(a_position, 4, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->x);
 			glVertexAttribPointer(a_page_clut, 2, GL_UNSIGNED_SHORT, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->page);

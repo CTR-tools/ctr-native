@@ -1937,23 +1937,46 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 	const u16 page = cmd->uv[1] >> 16;
 	const u16 clut = cmd->uv[0] >> 16;
 	activeDrawEnv.tpage = page;
-	AddSplit(cmd->code & NATIVE_LEVEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(page), clut);
 	const int count = (cmd->code & ~NATIVE_LEVEL_BLEND) == NATIVE_LEVEL_QUAD ? 4 : 3;
 	const u32 base = cmd->base[0] | (cmd->base[1] << 8) | (cmd->base[2] << 16);
+	const bool generated = cmd->corners[0] == NATIVE_LEVEL_GENERATED;
+	if (generated && base + count > nativeLevelFaces.pointCount)
+	{
+		return;
+	}
+	AddSplit(cmd->code & NATIVE_LEVEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(page), clut);
 	const u8 dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd;
 	float x, y;
 	DrawEnvOffset(&x, &y);
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
 	for (int i = 0; i < count; i++)
 	{
-		const u32 slot = base + cmd->corners[i];
 		const u32 uv = i < 2 ? cmd->uv[i] : cmd->uv[2] >> (count == 4 && i == 2 ? 16 : 0);
 		vertices[i] = (GrVertex){
-			// Negative W marks per-draw offsets in XY. The shader supplies all three projected coordinates.
-			.x = x, .y = y, .w = -1,
 			.page = GetTPageBase(page), .clut = clut, .u = (u8)uv, .v = (u8)(uv >> 8), .bright = 2, .dither = dither,
-			.r = (u8)slot, .g = (u8)(slot >> 8), .b = (u8)(slot >> 16),
 		};
+		if (generated)
+		{
+			const struct NativeLevelPoint *point = &nativeLevelFaces.points[base + i];
+			// Zero brightness on a mesh vertex selects inline world coordinates.
+			vertices[i].bright = 0;
+			vertices[i].x = point->pos[0];
+			vertices[i].y = point->pos[1];
+			vertices[i].w = point->pos[2];
+			vertices[i].levelOffset[0] = (s16)x;
+			vertices[i].levelOffset[1] = (s16)y;
+			memcpy(&vertices[i].r, point->rgb, sizeof(point->rgb));
+		}
+		else
+		{
+			const u32 slot = base + cmd->corners[i];
+			vertices[i].x = x;
+			vertices[i].y = y;
+			vertices[i].w = -1;
+			vertices[i].r = (u8)slot;
+			vertices[i].g = (u8)(slot >> 8);
+			vertices[i].b = (u8)(slot >> 16);
+		}
 	}
 	if (count == 4)
 	{

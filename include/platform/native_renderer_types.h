@@ -45,7 +45,7 @@ typedef struct
 
 	// format: the texture's TexFormat, chosen per vertex so one split can mix them.
 	s8 tcx, tcy, format, _p1;
-	u16 _pad;
+	s16 levelOffset[2];
 } GrVertex;
 
 CTR_STATIC_ASSERT(sizeof(GrVertex) == 32);
@@ -57,6 +57,7 @@ typedef enum
 	a_color,
 	a_extra,
 	a_page_clut,
+	a_levelOffset,
 } ShaderAttrib;
 
 typedef enum

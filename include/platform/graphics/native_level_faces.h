@@ -18,6 +18,15 @@ struct NativeLevelCommand
 };
 enum { NATIVE_LEVEL_WORDS = sizeof(struct NativeLevelCommand) / sizeof(u32) - 1 };
 
+// A generated command addresses a contiguous strip in the current view instead
+// of resident corners. Its base is a 24-bit vertex index, never a borrowed pointer.
+enum { NATIVE_LEVEL_GENERATED = 255, NATIVE_LEVEL_BASE_LIMIT = 1u << 24 };
+struct NativeLevelPoint
+{
+	float pos[3];
+	u8 rgb[3];
+};
+
 // Direct level packets are allocated in ascending address order but consumed
 // in OT order. Keep the references outside the game's packet memory.
 struct NativeLevelFace
@@ -36,6 +45,9 @@ struct NativeLevelFaces
 	bool hasProjection, hasOffset;
 	bool direct;
 	struct NativeLevelFace *items;
+	struct NativeLevelPoint *points;
+	size_t pointCount, pointCapacity;
+	unsigned generated;
 	size_t capacity, used;
 	uintptr_t first;
 	unsigned candidates, matched, draws, replayDraws;
@@ -56,15 +68,44 @@ static inline void NativeLevelFaces_SwapSample(void)
 static inline void NativeLevelFaces_Release(struct NativeLevelFaces *faces)
 {
 	free(faces->items);
+	free(faces->points);
 	*faces = (struct NativeLevelFaces){0};
 }
 
 static inline void NativeLevelFaces_Begin(struct NativeLevelFaces *faces)
 {
 	faces->used = 0;
+	faces->pointCount = 0;
 	faces->hasProjection = false;
 	faces->hasOffset = false;
 	faces->direct = false;
+}
+
+static inline struct NativeLevelPoint *NativeLevelFaces_AppendPoints(struct NativeLevelFaces *faces, size_t count)
+{
+	if (count > NATIVE_LEVEL_BASE_LIMIT - faces->pointCount)
+	{
+		return NULL;
+	}
+	size_t end = faces->pointCount + count;
+	if (end > faces->pointCapacity)
+	{
+		enum { INITIAL_POINT_CAPACITY = 1024 };
+		size_t capacity = faces->pointCapacity ? faces->pointCapacity * 2 : INITIAL_POINT_CAPACITY;
+		if (capacity < end)
+		{
+			capacity = end;
+		}
+		struct NativeLevelPoint *points = realloc(faces->points, capacity * sizeof(*points));
+		if (!points)
+		{
+			return NULL;
+		}
+		faces->points = points;
+		faces->pointCapacity = capacity;
+	}
+	faces->pointCount = end;
+	return faces->points + end - count;
 }
 
 static inline void NativeLevelFaces_Add(struct NativeLevelFaces *faces, const struct NativeLevelFace *face)

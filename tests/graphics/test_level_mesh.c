@@ -4,6 +4,15 @@
 
 struct sData sdata_static;
 
+int NativePgxp_GetPosition(const void *key, const s16 *vector, float *out)
+{
+	(void)key;
+	out[0] = vector[0] + 0.5f;
+	out[1] = vector[1];
+	out[2] = vector[2];
+	return 1;
+}
+
 static void TestProjectionStats(void)
 {
 	struct NativeProjectionStats stats = {0};
@@ -34,19 +43,19 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	const int corners[] = {1, 0, 3, 2};
 	POLY_GT4 packets[4] = {0};
 	const struct QuadBlock *block = source->ptrQuadBlockArray;
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3d);
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3d, false);
 	residentMesh.animated[0] = true;
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c);
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c, false);
 	residentMesh.animated[0] = false;
 	grid[2].pos[0] = 1;
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c);
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c, false);
 	grid[2].pos[0] = 0;
 	CTR_TEST_CHECK(!nativeLevelFaces.used, "unshaded, animated and displaced faces stay classic");
 
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c);
-	LevelFaces_Record(packets + 3, block + 1, grid, corners, 3, 0x34);
+	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c, false);
+	LevelFaces_Record(packets + 3, block + 1, grid, corners, 3, 0x34, false);
 	NativeLevelFaces_SwapSample();
-	LevelFaces_Record(packets, block + 1, grid, corners, 4, 0x3c);
+	LevelFaces_Record(packets, block + 1, grid, corners, 4, 0x3c, false);
 	NativeLevelFaces_SwapSample();
 	CTR_TEST_CHECK(nativeSampleFaces.matched == 1 && nativeLevelFaces.matched == 2, "sample packets cannot overwrite the confirmed map");
 	GrVertex output[4] = {{.a = 255}, {.a = 255}, {.a = 255}, {.a = 255}};
@@ -72,18 +81,33 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	CTR_TEST_CHECK(nativeLevelFaces.used == 0 && nativeLevelFaces.draws == 2, "fresh frame drops stale references");
 	struct NativeLevelCommand cmd = {0};
 	nativeLevelFaces.direct = true;
-	CTR_TEST_CHECK(!LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c), "near-plane vertices require clipping");
+	CTR_TEST_CHECK(!LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c, false), "near-plane vertices require clipping");
 	for (int i = 0; i < 4; i++)
 	{
 		grid[i].depth = 100;
 	}
-	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e) && (cmd.code & NATIVE_LEVEL_BLEND),
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, false) && (cmd.code & NATIVE_LEVEL_BLEND),
 	               "palette-dependent blend handling survives direct emission");
-	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block + 1, grid, corners, 4, 0x3c), "resident quad emits a native command");
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block + 1, grid, corners, 4, 0x3c, false), "resident quad emits a native command");
 	CTR_TEST_CHECK(cmd.code == NATIVE_LEVEL_QUAD && cmd.base[0] == 9 && cmd.corners[2] == 2 && cmd.corners[3] == 3,
 	               "direct quad uses strip order and the resident block base");
-	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34) && cmd.code == NATIVE_LEVEL_TRI &&
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34, false) && cmd.code == NATIVE_LEVEL_TRI &&
 	               cmd.corners[2] == 3 && !nativeLevelFaces.used, "direct triangles need no packet side table");
+	grid[2].pos[0] = -12;
+	grid[2].color_hi[0] = 123;
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, true) &&
+	               cmd.corners[0] == NATIVE_LEVEL_GENERATED && nativeLevelFaces.pointCount == 4, "generated quad uses a strip snapshot");
+	grid[2].pos[0] = 0;
+	grid[2].color_hi[0] = 0;
+	NativeLevelFaces_SwapSample();
+	NativeLevelFaces_Begin(&nativeLevelFaces);
+	NativeLevelFaces_SwapSample();
+	CTR_TEST_CHECK(nativeLevelFaces.points[2].pos[0] == -11.5f && nativeLevelFaces.points[2].rgb[0] == 123,
+	               "fractional coordinates and colors survive scratch reuse and redraw");
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34, true) && cmd.base[0] == 4 &&
+	               nativeLevelFaces.pointCount == 7, "generated triangles append after quads");
+	NativeLevelFaces_Begin(&nativeLevelFaces);
+	CTR_TEST_CHECK(!nativeLevelFaces.pointCount, "next view drops generated references");
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	LevelMesh_Free(&residentMesh);

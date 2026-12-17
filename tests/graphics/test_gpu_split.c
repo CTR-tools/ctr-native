@@ -518,7 +518,22 @@ int main(void)
 	s_clutBlend = NATIVE_CLUT_OPAQUE;
 	NativeGpu_DrawLevelCommand(&cmd);
 	CTR_TEST_CHECK(s_gpu.splits[s_gpu.splitIndex].blendMode == BM_NONE, "opaque palettes still batch as opaque");
+	struct NativeLevelPoint *points = NativeLevelFaces_AppendPoints(&nativeLevelFaces, 4);
+	for (int i = 0; i < 4; i++)
+	{
+		points[i] = (struct NativeLevelPoint){{i + 0.5f, -2.0f, -13.25f}, {12, 34, 56}};
+	}
+	cmd.code = NATIVE_LEVEL_QUAD;
+	memset(cmd.base, 0, sizeof(cmd.base));
+	cmd.corners[0] = NATIVE_LEVEL_GENERATED;
+	int start = s_gpu.vertexIndex;
+	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6 && v[start].x == 0.5f && v[start].w == -13.25f &&
+	               v[start].r == 12 && v[start].b == 56 && !v[start].bright, "generated strip keeps signed world positions and RGB");
 	NativeLevelFaces_Begin(&nativeLevelFaces);
+	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "expired strips cannot read the previous view");
+	NativeLevelFaces_Release(&nativeLevelFaces);
 	g_config.pgxpMode = PGXP_MODE_OFF;
 	ClearSplits();
 	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
