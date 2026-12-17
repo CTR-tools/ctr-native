@@ -1250,7 +1250,7 @@
     {"address": "0x8007b6f0", "size": 640, "kind": "text", "sections": [["game/PSX/PSX_SDK_CdBios.c", ".CD_sync"]]},
     {"address": "0x8007b970", "size": 712, "kind": "text", "sections": [["game/PSX/PSX_SDK_CdBios.c", ".CD_ReadyController"]]},
     {"address": "0x8007bc38", "size": 1036, "kind": "text", "sections": [["game/PSX/PSX_SDK_CdBios.c", ".CD_cw"]]},
-    {"address": "0x8007c044", "size": 212, "kind": "text", "sections": [["game/PSX/PSX_SDK_CDCore.c", ".CD_ResetController"]]},
+    {"address": "0x8007c044", "size": 212, "kind": "text", "sections": [["game/PSX/PSX_SDK_CdBios.c", ".CD_ResetController"]]},
     {"address": "0x8007c118", "size": 240, "kind": "text", "sections": [["game/LOAD/LOAD_File.c", ".LOAD_InitCDvol"]]},
     {"address": "0x8007c208", "size": 480, "kind": "text", "sections": [["game/PSX/PSX_SDK_CdBiosInit.c", ".CD_init"]]},
     {"address": "0x8007c3e8", "size": 360, "kind": "text", "sections": [["game/PSX/PSX_SDK_CdBiosInit.c", ".CD_datasync"]]},

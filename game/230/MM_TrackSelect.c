@@ -854,18 +854,8 @@ trackSelectionMenuDone:
 			{
 				u32 currentTrack;
 				register struct RectMenu *menuUpdate CTR_PSX_REGISTER("$13");
-#ifdef CTR_NATIVE
-				currentTrack = mm_trackCurrentTrack;
-#else
-				asm("lui %0,%%hi("
-				    "mm_trackCurrentTrack"
-				    ")"
-				    : "=r"(currentTrack));
-				asm volatile("lhu %0,%%lo("
-				             "mm_trackCurrentTrack"
-				             ")(%0)"
-				             : "+r"(currentTrack));
-#endif
+				currentTrack = (u16)mm_trackCurrentTrack;
+				CTR_PSX_OBSERVE_VALUE(currentTrack);
 				menuUpdate = menuLocal;
 				menuUpdate->rowSelected = currentTrack;
 			}
@@ -1100,8 +1090,8 @@ trackSelectionMenuDone:
 						beatenFlagBit = *((u16 *)starFlagsAddress);
 						timeTrialFlags = ((u32 *)(gameProgressBase + MM_TRACK_SELECT_TIME_TRIAL_FLAGS_OFFSET))
 						    [((*((struct GameTracker **)(((u32)gameTrackerPage) + MM_GAME_TRACKER_PAGE_OFFSET)))->levelID *
-						      ((sizeof(struct HighScoreTrack)) / (sizeof(u32)))) +
-						     (beatenFlagBit >> 5)];
+							  ((sizeof(struct HighScoreTrack)) / (sizeof(u32)))) +
+							 (beatenFlagBit >> 5)];
 					}
 #endif
 					if (((timeTrialFlags >> (beatenFlagBit & 0x1f)) & 1) != 0)

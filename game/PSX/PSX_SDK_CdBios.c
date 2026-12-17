@@ -451,4 +451,24 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 	return (CD_controllerState[0] == 5) ? -1 : 0;
 }
 
+int CD_ResetController(void)
+{
+	volatile u8 *state;
+
+	*psxCdReg0 = 1;
+	while ((*psxCdReg3 & 7) != 0)
+	{
+		*psxCdReg0 = 1;
+		*psxCdReg3 = 7;
+		*psxCdReg2 = 7;
+	}
+	state = CD_controllerState;
+	state[2] = 0;
+	state[1] = state[2];
+	state[0] = 2;
+	*psxCdReg0 = 0;
+	*psxCdReg3 = 0;
+	return *(u32 *)CD_resetWordReg = 0x1325;
+}
+
 #undef PSX_CD_CHECK_ALARM
