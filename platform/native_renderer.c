@@ -2797,14 +2797,15 @@ bool NativeRenderer_TryPresentMainRenderTarget(void)
 	return true;
 }
 
-void NativeRenderer_SwapWindow(void)
+void NativeRenderer_SwapWindow(int samplePhase)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_SWAP_WINDOW);
-	if (SDL_GL_SwapWindow(g_window))
-	{
-		NativePerf_CountPresent();
-	}
+	bool presented = SDL_GL_SwapWindow(g_window);
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_SWAP_WINDOW);
+	if (presented)
+	{
+		NativePerf_CountPresent(samplePhase, s_mainRenderTarget.width, s_mainRenderTarget.height);
+	}
 }
 
 internal void NativeRenderer_EnableDepth(int enable)

@@ -37,6 +37,17 @@ both settings before comparing runs. Omit the flag for the standard geometry.
 Unpaced runs measure work per tick. Run separately with `--bench-present-60`
 in place of `--bench-unpaced` to evaluate presentation at 60 FPS.
 
+`frame_times.csv` records one row per simulation tick. The two geometry
+columns separate the confirmed scene (`mainframe_level_geometry_ms`) from
+the sum of intermediate level draws (`sample_level_geometry_ms`), including
+attempts that missed their presentation deadline.
+
+`present_times.csv` records successful window swaps during measured ticks.
+Join on `frame_index`. Phase zero identifies a confirmed scene. Positive
+phases are interpolation fractions in units of 1/4096. Width and height
+describe the main render target. Intervals measure time between completed
+swap calls, which can differ from physical display timings.
+
 ## Comparing
 
 ```
@@ -45,8 +56,9 @@ python scripts/perf/compare.py bench-before-1 bench-before-2 bench-after-1 bench
 
 - Run each variant at least twice: runs differ by about 3% on their own.
 - Compare work per 100k vertices, not raw work: the AI path changes the vertex count.
-- Frames at 30 fps have a 33.4 ms budget. The share of frames whose work exceeds it
-  is the number players feel, because each of those takes 50 ms. Watch it alongside the mean.
+- Check `ticks/s` for simulation throughput and `presented FPS` for swap rate.
+  At 60 FPS the target interval is 16.67 ms. Inspect the p95 and p99 intervals
+  for uneven pacing. Reports without swap data only support tick metrics.
 
 ## Sampling profile
 

@@ -13,6 +13,7 @@ enum NativePerfBucket
 	NATIVE_PERF_BUCKET_MAINFRAME_QUEUE_INSTANCES,
 	NATIVE_PERF_BUCKET_MAINFRAME_EXECUTE_INSTANCES,
 	NATIVE_PERF_BUCKET_MAINFRAME_LEVEL_GEOMETRY,
+	NATIVE_PERF_BUCKET_SAMPLE_LEVEL_GEOMETRY,
 	NATIVE_PERF_BUCKET_MAINFRAME_POST_LEVEL,
 	NATIVE_PERF_BUCKET_MAINFRAME_REFRESHCARD,
 	NATIVE_PERF_BUCKET_MAINFRAME_CLEAR_SCREEN,
@@ -61,7 +62,7 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info);
 void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs);
 // Adds what one batch handed to the renderer to the current frame's row.
 void NativePerf_CountBatch(u32 vertices, u32 splits);
-void NativePerf_CountPresent(void);
+void NativePerf_CountPresent(int phase, int width, int height);
 void NativePerf_BeginScope(enum NativePerfBucket bucket);
 void NativePerf_EndScope(enum NativePerfBucket bucket);
 #else
@@ -81,7 +82,12 @@ static inline int NativePerf_IsEnabled(void)
 	return 0;
 }
 
-static inline void NativePerf_CountPresent(void) {}
+static inline void NativePerf_CountPresent(int phase, int width, int height)
+{
+	(void)phase;
+	(void)width;
+	(void)height;
+}
 
 static inline void NativePerf_CountBatch(u32 vertices, u32 splits)
 {

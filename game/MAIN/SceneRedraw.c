@@ -2,6 +2,7 @@
 #include "../ParticleRender.h"
 #include <psx/gtereg.h>
 #include <platform/native_gpu.h>
+#include <platform/native_perf.h>
 #include <platform/native_pgxp.h>
 
 // Private arenas use the same capacities and alignment as the active DB.
@@ -277,7 +278,9 @@ static void SceneRedraw_Level(struct SceneBuffers *buf, struct mesh_info *mesh)
 	u8 *clipStart = sDrawLevelOvr1P_ClipRecordStart;
 	struct QuadBlock **overflow = sDrawLevelOvr1P_RenderedOverflowBase;
 	int inherited = sDrawLevelOvr1P_FullDynamicInheritedOtIndex;
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_SAMPLE_LEVEL_GEOMETRY);
 	RenderLevel_DrawViews(game, game->level1, mesh, false);
+	NativePerf_EndScope(NATIVE_PERF_BUCKET_SAMPLE_LEVEL_GEOMETRY);
 	DrawLevelOvr1P_SetClipRecordStart(clipStart);
 	DrawLevelOvr1P_SetRenderedOverflowBase(overflow);
 	sDrawLevelOvr1P_FullDynamicInheritedOtIndex = inherited;

@@ -62,6 +62,7 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
     {"mainframe_queue_instances_ms", 1},
     {"mainframe_execute_instances_ms", 1},
     {"mainframe_level_geometry_ms", 1},
+    {"sample_level_geometry_ms", 1},
     {"mainframe_post_level_ms", 1},
     {"mainframe_refreshcard_ms", 1},
     {"mainframe_clear_screen_ms", 1},
@@ -87,6 +88,8 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
 
 global_variable FILE *s_csvFile;
 global_variable FILE *s_gpuCsvFile;
+global_variable FILE *s_presentCsvFile;
+global_variable u64 s_lastPresent;
 global_variable s32 s_enabled;
 global_variable s32 s_frameOpen;
 global_variable s32 s_rowsSinceFlush;
@@ -433,6 +436,19 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 		s_csvFile = NULL;
 		return 1;
 	}
+	char presentPath[NATIVE_PERF_PATH_MAX];
+	if (!NativePath_Join(presentPath, sizeof(presentPath), NativeStr8_FromCString(s_outputDir), NATIVE_STR8_LIT("present_times.csv")) ||
+	    !(s_presentCsvFile = fopen(presentPath, "wb")))
+	{
+		fprintf(stderr, "[CTR Perf] failed to open presentation CSV in %s\n", s_outputDir);
+		fclose(s_gpuCsvFile);
+		s_gpuCsvFile = NULL;
+		fclose(s_csvFile);
+		s_csvFile = NULL;
+		return 1;
+	}
+	s_lastPresent = 0;
+	fprintf(s_presentCsvFile, "frame_index,phase,interval_ms,width,height\n");
 	fprintf(s_gpuCsvFile, "renderer_frame_index,gpu_ms\n");
 	fflush(s_gpuCsvFile);
 	s_enabled = 1;
@@ -473,6 +489,8 @@ void NativePerf_Shutdown(void)
 		s_gpuCsvFile = NULL;
 	}
 
+	fclose(s_presentCsvFile);
+	s_presentCsvFile = NULL;
 	FILE *summaryFile = fopen(s_summaryPath, "wb");
 	if (summaryFile != NULL)
 	{
@@ -508,8 +526,16 @@ void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs)
 	}
 }
 
-void NativePerf_CountPresent(void)
+void NativePerf_CountPresent(int phase, int width, int height)
 {
+	if (!s_enabled || !s_frameOpen)
+	{
+		return;
+	}
+	u64 now = SDL_GetPerformanceCounter();
+	f64 interval = s_lastPresent ? NativePerf_CounterToMs(now - s_lastPresent) : 0;
+	s_lastPresent = now;
+	fprintf(s_presentCsvFile, "%u,%d,%.3f,%d,%d\n", s_frameIndex, phase, interval, width, height);
 	s_framePresents++;
 }
 

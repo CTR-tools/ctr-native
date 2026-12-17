@@ -17,7 +17,7 @@ void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa);
 void NativeRenderer_EndGpuFrame(void);
 void NativeRenderer_FinishGpuMeasurements(void);
 int NativeRenderer_UpdateSwapIntervalState(int swapInterval);
-void NativeRenderer_SwapWindow(void);
+void NativeRenderer_SwapWindow(int samplePhase);
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h);
 void NativeRenderer_PresentVRAMRect(int x, int y, int w, int h);
 void NativeRenderer_PresentVRAMRect4x3(int x, int y, int w, int h);

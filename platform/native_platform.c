@@ -806,7 +806,7 @@ static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample dr
 		s_sampleDropped++;
 		return false;
 	}
-	NativeRenderer_SwapWindow();
+	NativeRenderer_SwapWindow(phase);
 	const u64 swap = SDL_GetPerformanceCounter() - before;
 	if (swap > s_peakSampleSwap)
 	{
