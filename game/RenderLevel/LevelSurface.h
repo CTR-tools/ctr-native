@@ -4,12 +4,55 @@
 #include <common.h>
 #include "../ProjectionEye.h"
 
+enum LevelRepeat
+{
+	LEVEL_REPEAT_NONE,
+	LEVEL_REPEAT_ROWS,
+	LEVEL_REPEAT_COLUMNS,
+};
+
+// Partial transition helpers interpolate the single low UV rectangle.
+// Repeated materials need independent UV selection on all four grid faces.
+static inline u32 LevelSurface_TransitionMask(enum LevelRepeat repeat, u32 nearMask)
+{
+	enum { ALL_CORNERS = 0x3c };
+	return repeat == LEVEL_REPEAT_NONE ? nearMask : ALL_CORNERS;
+}
+
+// A single low layout can cover one tile of a repeated pair. Only reuse it
+// when both halves describe the same outer UV rectangle and palette.
+static inline enum LevelRepeat LevelSurface_Repeat(const struct QuadBlock *block)
+{
+	void *const *mid = block->ptr_texture_mid;
+	const struct TextureLayout *low = block->ptr_texture_low;
+	const struct TextureLayout *a = mid[0], *b = mid[3];
+	if (!a || !b || !low || a == b)
+	{
+		return LEVEL_REPEAT_NONE;
+	}
+	if (a->clut != low->clut || b->clut != low->clut || a->tpage != low->tpage || b->tpage != low->tpage ||
+	    a->u0 != low->u0 || a->v0 != low->v0 || b->u3 != low->u3 || b->v3 != low->v3)
+	{
+		return LEVEL_REPEAT_NONE;
+	}
+	if (a == mid[2] && b == mid[1] && a->u2 == low->u2 && a->v2 == low->v2 && b->u1 == low->u1 && b->v1 == low->v1)
+	{
+		return LEVEL_REPEAT_ROWS;
+	}
+	if (a == mid[1] && b == mid[2] && a->u1 == low->u1 && a->v1 == low->v1 && b->u2 == low->u2 && b->v2 == low->v2)
+	{
+		return LEVEL_REPEAT_COLUMNS;
+	}
+	return LEVEL_REPEAT_NONE;
+}
+
 // The low-detail surface is two triangles sharing the diagonal from 1 to 2.
 // Their plane normals and bounds are independent of the camera.
 struct LevelSurface
 {
 	float normal[2][3];
 	s16 bounds[2][3];
+	enum LevelRepeat repeat;
 };
 
 struct LevelSurfaceView

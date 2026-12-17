@@ -155,6 +155,16 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 	if (ready)
 	{
 		memcpy(residentVertices, source->ptrVertexArray, vertexBytes);
+		int repeated = 0;
+		for (int i = 0; i < source->numQuadBlock; i++)
+		{
+			if (!mesh.animated[i])
+			{
+				mesh.surfaces[i].repeat = DrawLevelOvr1P_SurfaceRepeat(&source->ptrQuadBlockArray[i]);
+				repeated += mesh.surfaces[i].repeat != LEVEL_REPEAT_NONE;
+			}
+		}
+		Platform_Log("[LevelMesh] repeated layouts=%d\n", repeated);
 		residentMesh = mesh;
 		if (NativeBench_ParallelSectors() && source->numQuadBlock > 2 * LEVEL_SECTOR_LEAD)
 		{

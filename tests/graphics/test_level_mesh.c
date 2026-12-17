@@ -33,6 +33,34 @@ static void TestProjectionStats(void)
 	CTR_TEST_CHECK(stats.measured == 3 && stats.invalid == 1 && stats.affine == 1, "invalid and affine samples excluded from mean");
 }
 
+static void TestSurfaceRepeat(void)
+{
+	struct TextureLayout low = {.u0 = 31, .v0 = 31, .u1 = 31, .v1 = 0, .u2 = 0, .v2 = 31, .u3 = 0, .v3 = 0};
+	struct TextureLayout a = low, b = low;
+	a.v1 = a.v3 = 16;
+	b.v0 = b.v2 = 15;
+	struct QuadBlock block = {.ptr_texture_low = &low, .ptr_texture_mid = {&a, &b, &a, &b}};
+	CTR_TEST_CHECK(LevelSurface_Repeat(&block) == LEVEL_REPEAT_ROWS, "two rows share one rotated UV rectangle");
+	b.clut++;
+	CTR_TEST_CHECK(LevelSurface_Repeat(&block) == LEVEL_REPEAT_NONE, "different palette");
+	b.clut--;
+	block.ptr_texture_mid[2] = &b;
+	CTR_TEST_CHECK(LevelSurface_Repeat(&block) == LEVEL_REPEAT_NONE, "unpaired layouts");
+	block.ptr_texture_mid[1] = &a;
+	a = b = low;
+	a.u2 = a.u3 = 16;
+	b.u0 = b.u1 = 15;
+	CTR_TEST_CHECK(LevelSurface_Repeat(&block) == LEVEL_REPEAT_COLUMNS, "two columns share one UV rectangle");
+	for (u32 mask = 0; mask <= 0x3c; mask += 4)
+	{
+		CTR_TEST_CHECK(LevelSurface_TransitionMask(LEVEL_REPEAT_ROWS, mask) == 0x3c, "preserve row seam throughout transition");
+		CTR_TEST_CHECK(LevelSurface_TransitionMask(LEVEL_REPEAT_COLUMNS, mask) == 0x3c, "preserve column seam throughout transition");
+		CTR_TEST_CHECK(LevelSurface_TransitionMask(LEVEL_REPEAT_NONE, mask) == mask, "retain single layout transition");
+	}
+	low.u3++;
+	CTR_TEST_CHECK(LevelSurface_Repeat(&block) == LEVEL_REPEAT_NONE, "distinct distant artwork");
+}
+
 static void TestSurfaceVisibility(void)
 {
 	struct LevVertex vertices[] = {
@@ -244,6 +272,7 @@ static void TestOpaqueFaces(struct mesh_info *source)
 int main(void)
 {
 	TestProjectionStats();
+	TestSurfaceRepeat();
 	TestSurfaceVisibility();
 	TestTileLattice();
 	struct LevVertex vertices[10] = {0};

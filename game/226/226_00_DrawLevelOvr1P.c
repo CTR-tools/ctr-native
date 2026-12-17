@@ -478,6 +478,22 @@ static int DrawLevelOvr1P_IsNativeLevelTexturePointer(u32 value)
 	return DrawLevelOvr1P_IsPlausibleTextureLayout((const struct TextureLayout *)ptr);
 }
 
+static enum LevelRepeat DrawLevelOvr1P_SurfaceRepeat(const struct QuadBlock *block)
+{
+	const u32 a = (u32)block->ptr_texture_mid[0];
+	const u32 b = (u32)block->ptr_texture_mid[3];
+	const u32 low = (u32)block->ptr_texture_low;
+	// Tagged animated layouts and rotated or partial faces need their own UV selection.
+	const u32 faceModes = 0x000fffff << 8;
+	if (((a | b | low) & 3) || (block->draw_order_low & faceModes) ||
+	    !DrawLevelOvr1P_IsNativeLevelTexturePointer(a) || !DrawLevelOvr1P_IsNativeLevelTexturePointer(b) ||
+	    !DrawLevelOvr1P_IsNativeLevelTexturePointer(low))
+	{
+		return LEVEL_REPEAT_NONE;
+	}
+	return LevelSurface_Repeat(block);
+}
+
 static int DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(u32 value)
 {
 	return (s32)value < 0 || DrawLevelOvr1P_IsNativeLevelTexturePointer(value);
@@ -7783,7 +7799,7 @@ static int Ovr226_800a1128_DispatchFullDynamicTransitionGrid(struct PushBuffer *
 // Native static surfaces need only depth for the mixed scene's ordering table.
 // The shader projects the resident corners. Transition grids still own near LOD.
 static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *memory, const struct QuadBlock *block,
-                                          const struct LevelSectorJob *job, bool prepared)
+                                          const struct LevelSectorJob *job, bool prepared, enum LevelRepeat *transitionRepeat)
 {
 	size_t number;
 	if (!LevelFaces_StaticBlock(block, &number) || number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
@@ -7795,6 +7811,7 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 	const int farthest = result.farthest;
 	if (!farthest)
 	{
+		*transitionRepeat = residentMesh.surfaces[number].repeat;
 		return false;
 	}
 	const bool first = result.first;
@@ -7819,6 +7836,20 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		cmd->uv[1] = (cmd->uv[1] & 0xffff0000) | (cmd->uv[2] >> 16);
 	}
 	const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, -1);
+	const enum LevelRepeat repeat = residentMesh.surfaces[number].repeat;
+	if (first && second && repeat != LEVEL_REPEAT_NONE)
+	{
+		// Native quad order is perimeter order. Share the authored middle edge.
+		static const u8 rows[2][4] = {{0, 1, 7, 5}, {5, 7, 3, 2}};
+		static const u8 columns[2][4] = {{0, 4, 8, 2}, {4, 1, 3, 8}};
+		const u8 (*tiles)[4] = repeat == LEVEL_REPEAT_ROWS ? rows : columns;
+		memcpy(cmd->corners, tiles[0], sizeof(cmd->corners));
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, &pb->ptrOT[slot]);
+		cmd[1] = cmd[0];
+		cmd++;
+		memcpy(cmd->corners, tiles[1], sizeof(cmd->corners));
+		residentMesh.surfaceDraws++;
+	}
 	DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, &pb->ptrOT[slot]);
 	memory->cursor = cmd + 1;
 	residentMesh.surfaceDraws++;
@@ -7830,7 +7861,8 @@ static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struc
 {
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
-	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitSurface(pb, primMem, block, job, prepared))
+	enum LevelRepeat repeat = LEVEL_REPEAT_NONE;
+	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitSurface(pb, primMem, block, job, prepared, &repeat))
 	{
 		return 1;
 	}
@@ -7839,6 +7871,7 @@ static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struc
 	u32 maxDepth = DrawLevelOvr1P_GetProjectedMaxDepth(projected, sDrawLevelOvr1PFullDynamicLowIndices);
 	DrawLevelOvr1P_SetFullDynamicInheritedOtIndex(block, projected, maxDepth, -1);
 	u32 nearMask = Ovr226_800a10dc_SelectFullDynamicTopNearMask(projected);
+	nearMask = LevelSurface_TransitionMask(repeat, nearMask);
 
 	if (nearMask == 0)
 	{
