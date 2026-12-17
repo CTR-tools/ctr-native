@@ -44,6 +44,30 @@ enum NativePerfBucket
 	NATIVE_PERF_BUCKET_COUNT
 };
 
+enum NativePerfDetail
+{
+	NATIVE_DETAIL_INSTANCE_PREPARE,
+	NATIVE_DETAIL_INSTANCE_SETUP,
+	NATIVE_DETAIL_INSTANCE_NATIVE,
+	NATIVE_DETAIL_INSTANCE_NORMAL,
+	NATIVE_DETAIL_INSTANCE_SPECIAL,
+	NATIVE_DETAIL_INSTANCE_KART,
+	NATIVE_DETAIL_INSTANCE_OTHER,
+	NATIVE_DETAIL_INSTANCE_SAMPLE,
+	NATIVE_DETAIL_GL_DRAW,
+	NATIVE_DETAIL_GL_VERTICES,
+	NATIVE_DETAIL_GL_INDICES,
+	NATIVE_DETAIL_GL_MODELS,
+	NATIVE_DETAIL_GL_MIP,
+	NATIVE_DETAIL_GL_TEXTURE,
+	NATIVE_DETAIL_GL_PROGRAM,
+	NATIVE_DETAIL_GL_UNIFORM,
+	NATIVE_DETAIL_GL_BLEND,
+	NATIVE_DETAIL_GL_VRAM,
+	NATIVE_DETAIL_MODEL_INDEX,
+	NATIVE_DETAIL_COUNT
+};
+
 struct NativePerfFrameInfo
 {
 	s32 frameCounter;
@@ -72,9 +96,18 @@ void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick);
 void NativePerf_CountBatch(u32 vertices, u32 splits, u32 emptyPasses);
 void NativePerf_CountPresent(int phase, int width, int height);
 void NativePerf_RecordGrid(u32 spawned, u32 submitted, u32 moving);
+// Optional --perf-detail timings on the render thread. A zero token is inactive.
+u64 NativePerf_DetailStart(void);
+void NativePerf_DetailEnd(enum NativePerfDetail detail, u64 start);
 void NativePerf_BeginScope(enum NativePerfBucket bucket);
 void NativePerf_EndScope(enum NativePerfBucket bucket);
 #else
+static inline u64 NativePerf_DetailStart(void) { return 0; }
+static inline void NativePerf_DetailEnd(enum NativePerfDetail detail, u64 start)
+{
+	(void)detail;
+	(void)start;
+}
 static inline void NativePerf_SaveSampleImage(void) {}
 static inline int NativePerf_ConfigureFromArgs(int argc, char **argv)
 {

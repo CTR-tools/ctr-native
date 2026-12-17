@@ -335,6 +335,7 @@ static void NativeRenderer_UploadModels(void)
 		glGenBuffers(1, &modelBuffer);
 		glGenTextures(1, &modelTexture);
 	}
+	const u64 detailStart = NativePerf_DetailStart();
 	glBindBuffer(GL_COPY_WRITE_BUFFER, modelBuffer);
 	glBufferData(GL_COPY_WRITE_BUFFER, (confirmed + samples) * bytes, NULL, GL_STREAM_DRAW);
 	if (confirmed)
@@ -350,6 +351,7 @@ static void NativeRenderer_UploadModels(void)
 	glBindTexture(GL_TEXTURE_BUFFER, modelTexture);
 	glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, modelBuffer);
 	glActiveTexture(GL_TEXTURE0);
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_MODELS, detailStart);
 	nativeModelUploadPending = false;
 }
 
@@ -1975,7 +1977,9 @@ internal void NativeRenderer_SetUniform1i(enum UniformSlot slot, GLint location,
 		return;
 	}
 
+	const u64 detailStart = NativePerf_DetailStart();
 	glUniform1i(location, value);
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_UNIFORM, detailStart);
 	cached->program = programKnown ? s_previousShader : (ShaderID)-1;
 	cached->value = value;
 }
@@ -2086,7 +2090,9 @@ internal void NativeRenderer_SetShader(const ShaderID shader)
 {
 	if (s_previousShader != shader)
 	{
+		const u64 detailStart = NativePerf_DetailStart();
 		glUseProgram(shader);
+		NativePerf_DetailEnd(NATIVE_DETAIL_GL_PROGRAM, detailStart);
 
 		s_previousShader = shader;
 	}
@@ -2154,7 +2160,9 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat)
 	}
 
 	glActiveTexture(GL_TEXTURE0);
+	const u64 detailStart = NativePerf_DetailStart();
 	glBindTexture(GL_TEXTURE_2D, texture);
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_TEXTURE, detailStart);
 
 	s_lastBoundTexture = texture;
 }
@@ -2899,7 +2907,9 @@ void NativeRenderer_UpdateVRAM(void)
 	{
 		const RECT16 r = s_vram.cpuDirtyRects[i];
 		NativeVram_IncludeWrite(&sampleGpuWrites, r);
+		const u64 detailStart = NativePerf_DetailStart();
 		glTexSubImage2D(GL_TEXTURE_2D, 0, r.x, r.y, r.w, r.h, VRAM_FORMAT, GL_UNSIGNED_BYTE, s_vram.cpuPixels + (size_t)r.y * VRAM_WIDTH + r.x);
+		NativePerf_DetailEnd(NATIVE_DETAIL_GL_VRAM, detailStart);
 	}
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 	s_lastBoundTexture = (TextureID)-1;
@@ -3025,6 +3035,7 @@ void NativeRenderer_SetBlendMode(BlendMode blendMode)
 		return;
 	}
 
+	const u64 detailStart = NativePerf_DetailStart();
 	if (blendMode != BM_NONE)
 	{
 		if (s_previousBlendMode == BM_NONE)
@@ -3067,6 +3078,7 @@ void NativeRenderer_SetBlendMode(BlendMode blendMode)
 	}
 
 	s_previousBlendMode = blendMode;
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_BLEND, detailStart);
 }
 
 internal void NativeRenderer_SetViewPort(int x, int y, int width, int height)
@@ -3135,12 +3147,16 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 	s_boundVertexBuffer = bufferIndex;
 	glBindVertexArray(s_glVertexArray[bufferIndex]);
 	glBindBuffer(GL_ARRAY_BUFFER, s_glVertexBuffer[bufferIndex]);
+	const u64 detailStart = NativePerf_DetailStart();
 	glBufferSubData(GL_ARRAY_BUFFER, 0, num_vertices * sizeof(GrVertex), vertices);
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_VERTICES, detailStart);
 	indexedBatch = elements > 0;
 	if (indexedBatch)
 	{
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, modelElements[bufferIndex]);
+		const u64 indexStart = NativePerf_DetailStart();
 		glBufferData(GL_ELEMENT_ARRAY_BUFFER, elements * sizeof(*indices), indices, GL_STREAM_DRAW);
+		NativePerf_DetailEnd(NATIVE_DETAIL_GL_INDICES, indexStart);
 	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
 	NativeProjection_Prepare(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);

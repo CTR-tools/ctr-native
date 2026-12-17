@@ -161,6 +161,62 @@ internal f64 NativePerf_CounterToMs(u64 counterDelta)
 	return ((f64)counterDelta * 1000.0) / (f64)freq;
 }
 
+static const char *const detailNames[] = {
+	[NATIVE_DETAIL_INSTANCE_PREPARE] = "instance_prepare",
+	[NATIVE_DETAIL_INSTANCE_SETUP] = "instance_setup",
+	[NATIVE_DETAIL_INSTANCE_NATIVE] = "instance_native",
+	[NATIVE_DETAIL_INSTANCE_NORMAL] = "instance_normal",
+	[NATIVE_DETAIL_INSTANCE_SPECIAL] = "instance_special",
+	[NATIVE_DETAIL_INSTANCE_KART] = "instance_kart",
+	[NATIVE_DETAIL_INSTANCE_OTHER] = "instance_other",
+	[NATIVE_DETAIL_INSTANCE_SAMPLE] = "instance_sample",
+	[NATIVE_DETAIL_GL_DRAW] = "gl_draw",
+	[NATIVE_DETAIL_GL_VERTICES] = "gl_vertices",
+	[NATIVE_DETAIL_GL_INDICES] = "gl_indices",
+	[NATIVE_DETAIL_GL_MODELS] = "gl_models",
+	[NATIVE_DETAIL_GL_MIP] = "gl_mip",
+	[NATIVE_DETAIL_GL_TEXTURE] = "gl_texture",
+	[NATIVE_DETAIL_GL_PROGRAM] = "gl_program",
+	[NATIVE_DETAIL_GL_UNIFORM] = "gl_uniform",
+	[NATIVE_DETAIL_GL_BLEND] = "gl_blend",
+	[NATIVE_DETAIL_GL_VRAM] = "gl_vram",
+	[NATIVE_DETAIL_MODEL_INDEX] = "model_index",
+};
+CTR_STATIC_ASSERT(len(detailNames) == NATIVE_DETAIL_COUNT);
+
+struct NativePerfTiming
+{
+	u64 ticks, longest;
+	u32 calls;
+};
+
+static bool detailEnabled;
+static struct NativePerfTiming detailTimings[NATIVE_DETAIL_COUNT];
+
+u64 NativePerf_DetailStart(void)
+{
+	return detailEnabled && s_frameOpen ? SDL_GetPerformanceCounter() : 0;
+}
+
+static void NativePerf_AddTiming(enum NativePerfDetail detail, u64 elapsed)
+{
+	struct NativePerfTiming *timing = &detailTimings[detail];
+	timing->calls++;
+	timing->ticks += elapsed;
+	if (elapsed > timing->longest)
+	{
+		timing->longest = elapsed;
+	}
+}
+
+void NativePerf_DetailEnd(enum NativePerfDetail detail, u64 start)
+{
+	if (start)
+	{
+		NativePerf_AddTiming(detail, SDL_GetPerformanceCounter() - start);
+	}
+}
+
 internal const char *NativePerf_BucketName(enum NativePerfBucket bucket)
 {
 	if ((bucket < 0) || (bucket >= NATIVE_PERF_BUCKET_COUNT))
@@ -290,6 +346,14 @@ internal void NativePerf_WriteCsvHeader(FILE *file)
 	}
 
 	fprintf(file, ",frame_vertices,frame_splits,frame_batches,frame_presents,frame_draws,frame_empty_passes,thread_cpu_total_ms,process_cpu_total_ms,grid_spawned,grid_submitted,grid_moving");
+	if (detailEnabled)
+	{
+		for (int i = 0; i < NATIVE_DETAIL_COUNT; i++)
+		{
+			const char *name = detailNames[i];
+			fprintf(file, ",%s_calls,%s_ms,%s_max_ms", name, name, name);
+		}
+	}
 
 	fprintf(file, "\n");
 }
@@ -432,7 +496,8 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 		captureSampleImages = NativePerf_ArgPresent(argc, argv, "--perf-sample-images");
 	}
 	const char *outputDir = NativePerf_ArgValue(argc, argv, "--perf-dir");
-	const s32 perfEnabled = NativePerf_ArgPresent(argc, argv, "--perf") || outputDir != NULL || s_referenceFrame >= 0;
+	detailEnabled = NativePerf_ArgPresent(argc, argv, "--perf-detail");
+	const s32 perfEnabled = detailEnabled || NativePerf_ArgPresent(argc, argv, "--perf") || outputDir != NULL || s_referenceFrame >= 0;
 
 	if (!perfEnabled)
 	{
@@ -649,6 +714,10 @@ void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info)
 	s_frameDraws = 0;
 	s_frameEmptyPasses = 0;
 	s_gridSpawned = s_gridSubmitted = s_gridMoving = 0;
+	if (detailEnabled)
+	{
+		memset(detailTimings, 0, sizeof(detailTimings));
+	}
 	memset(s_frameBucketMs, 0, sizeof(s_frameBucketMs));
 	memset(s_scopeDepth, 0, sizeof(s_scopeDepth));
 	memset(s_scopeStartCounter, 0, sizeof(s_scopeStartCounter));
@@ -735,6 +804,15 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 	fprintf(s_csvFile, ",%u,%u,%u,%u,%u,%u", s_frameVertices, s_frameSplits, s_frameBatches, s_framePresents, s_frameDraws, s_frameEmptyPasses);
 	NativePerf_WriteCpuTimes(s_csvFile);
 	fprintf(s_csvFile, ",%u,%u,%u", s_gridSpawned, s_gridSubmitted, s_gridMoving);
+	if (detailEnabled)
+	{
+		for (int i = 0; i < NATIVE_DETAIL_COUNT; i++)
+		{
+			const struct NativePerfTiming *timing = &detailTimings[i];
+			fprintf(s_csvFile, ",%u,%.5f,%.5f", timing->calls, NativePerf_CounterToMs(timing->ticks),
+			        NativePerf_CounterToMs(timing->longest));
+		}
+	}
 	fputc('\n', s_csvFile);
 
 	s_rowsSinceFlush++;
@@ -825,7 +903,12 @@ void NativePerf_EndScope(enum NativePerfBucket bucket)
 	s_scopeDepth[bucket]--;
 	if (s_scopeDepth[bucket] == 0)
 	{
-		s_frameBucketMs[bucket] += NativePerf_CounterToMs(SDL_GetPerformanceCounter() - s_scopeStartCounter[bucket]);
+		const u64 elapsed = SDL_GetPerformanceCounter() - s_scopeStartCounter[bucket];
+		s_frameBucketMs[bucket] += NativePerf_CounterToMs(elapsed);
+		if (detailEnabled && bucket == NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES)
+		{
+			NativePerf_AddTiming(NATIVE_DETAIL_GL_DRAW, elapsed);
+		}
 	}
 }
 #endif

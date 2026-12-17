@@ -5058,40 +5058,47 @@ static void RenderBucket_DispatchDrawFunc(struct RenderBucketDrawContext *ctx)
 {
 	// NOTE(aalhendi): Retail RenderBucket_Execute copies the per-model color
 	// cache to scratchpad 0x140 before Instance+0x5c setup callback dispatch.
+	const u64 setup = NativePerf_DetailStart();
 	RenderBucket_CopyScratchColorCache(ctx);
 
-	if (RenderBucket_RunInstanceSetupCallback(ctx) == 0)
+	const int ready = RenderBucket_RunInstanceSetupCallback(ctx);
+	NativePerf_DetailEnd(NATIVE_DETAIL_INSTANCE_SETUP, setup);
+	if (!ready)
 	{
 		return;
 	}
 
+	const u64 draw = NativePerf_DetailStart();
+	enum NativePerfDetail path = NATIVE_DETAIL_INSTANCE_SPECIAL;
 	switch ((u32)ctx->idpp->unkEC)
 	{
 	case RB_RETAIL_DRAWFUNC_NORMAL:
 		RenderBucket_DrawFunc_Normal(ctx);
-		return;
+		path = ctx->transform ? NATIVE_DETAIL_INSTANCE_NATIVE : NATIVE_DETAIL_INSTANCE_NORMAL;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_NORMAL_ALT:
 		RenderBucket_DrawFunc_NormalAlt(ctx);
-		return;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_SPLIT:
 		RenderBucket_DrawFunc_Split(ctx);
-		return;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_SPECIAL:
 		RenderBucket_DrawFunc_Special(ctx);
-		return;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_REFLECTION:
 		RenderBucket_DrawFunc_Reflection(ctx);
-		return;
+		break;
 
 	default:
 		// TODO(aalhendi): Port any newly observed draw handlers.
 		// Do not fall through to normal draw; that masks live retail handler rows.
 		return;
 	}
+	NativePerf_DetailEnd(path, draw);
 }
 
 static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, struct Instance *inst, struct Instance *instPlayerBase, struct PrimMem *primMem)
@@ -5227,7 +5234,10 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 
 		scratch->nextEntryPtr32 = (u32)(u32)(entry + 1);
 
-		if (RenderBucket_PrepareDrawContext(&ctx, entry->inst, entry->instPlayerBase, memory) == 0)
+		const u64 prepare = NativePerf_DetailStart();
+		const int ready = RenderBucket_PrepareDrawContext(&ctx, entry->inst, entry->instPlayerBase, memory);
+		NativePerf_DetailEnd(NATIVE_DETAIL_INSTANCE_PREPARE, prepare);
+		if (!ready)
 		{
 			continue;
 		}
@@ -5236,18 +5246,26 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 		ctx.queueIndex = entry - first;
 		ctx.transformWorld = SceneRenderer_TransformModel(renderer, game, ctx.pb, ctx.inst->flags);
 		void *start = memory->cursor;
-		RenderBucket_DispatchDrawFunc(&ctx);
-		if (measureGrid && start != memory->cursor)
+		int kart = -1;
+		if (measureGrid || (prepare && !sample))
 		{
 			for (int i = 0; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
 			{
-				struct Driver *driver = game->drivers[i];
+				const struct Driver *driver = game->drivers[i];
 				if (driver && driver->instSelf == ctx.inst)
 				{
-					submitted[i] = true;
+					kart = i;
 					break;
 				}
 			}
+		}
+		const u64 dispatch = NativePerf_DetailStart();
+		RenderBucket_DispatchDrawFunc(&ctx);
+		NativePerf_DetailEnd(sample ? NATIVE_DETAIL_INSTANCE_SAMPLE :
+		                     kart >= 0 ? NATIVE_DETAIL_INSTANCE_KART : NATIVE_DETAIL_INSTANCE_OTHER, dispatch);
+		if (measureGrid && kart >= 0 && start != memory->cursor)
+		{
+			submitted[kart] = true;
 		}
 		if (renderCapture.recording)
 		{

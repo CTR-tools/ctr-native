@@ -76,14 +76,19 @@ def schedule(names, repeats, tracks=("",)):
 
 
 def variant_args(snapshot):
-    return ["--bench-parallel-sectors"] if snapshot.get("parallel_sectors") else []
+    args = ["--bench-parallel-sectors"] if snapshot.get("parallel_sectors") else []
+    if snapshot.get("settings", {}).get("detail"):
+        args.append("--perf-detail")
+    return args
 
 
-def run(name, previous, repeats, suite=False, grid16=False, parallel_sectors=False):
+def run(name, previous, repeats, suite=False, grid16=False, parallel_sectors=False, detail=False):
     dest = folder(name)
     warmup, count = window(grid16)
     args = grid_args() if grid16 else suite_args() if suite else ARGS
     settings = dict(args=args, warmup=warmup, count=count, inputs=inputs())
+    if detail:
+        settings["detail"] = True
     variants = {}
     if previous:
         prior = read(folder(previous) / "manifest.json")
@@ -175,7 +180,18 @@ def grid_start(race, count):
     return first, parked
 
 
-def measure(path, level=None, grid16=False):
+def detail_metrics(frames):
+    # Paths and instance owners are two views of the same dispatch work.
+    names = [k.removesuffix("_calls") for k in frames[0] if k.endswith("_calls")]
+    if not names:
+        raise ValueError("missing --perf-detail timings")
+    return {name: dict(calls=stats.mean(int(r[name + "_calls"]) for r in frames),
+                       ms=stats.mean(float(r[name + "_ms"]) for r in frames),
+                       longest=max(float(r[name + "_max_ms"]) for r in frames))
+            for name in names}
+
+
+def measure(path, level=None, grid16=False, detail=False):
     if not (path / "summary.txt").is_file():
         raise ValueError(f"{path}: missing final summary")
     race = [r for r in rows(path/"frame_times.csv") if r["loading_stage"] == "-1"
@@ -217,6 +233,8 @@ def measure(path, level=None, grid16=False):
                   p99=percentile(times, .99), main=main, other=other, gpu=gpu_ms)
     for key in ("renderer_draw_triangles_ms", "swap_window_ms", "level_draw_1p_ms", "frame_draws", "frame_vertices"):
         result[key] = stats.mean(float(r[key]) for r in frames)
+    if detail:
+        result["detail"] = detail_metrics(frames)
     if level is not None:
         result["geometry_ms"] = stats.mean(float(r["mainframe_level_geometry_ms"]) for r in frames)
     if grid16:
@@ -261,7 +279,7 @@ def report_track(dest, builds, manifest, track, level):
     print("run              otherCPU   mean median    p95    p99   main  other    GPU   draw   swap  level")
     for index, _, variant in schedule(builds, manifest["repeats"]):
         path = dest / f"{index:02}-{variant}"
-        record = measure(path, level, manifest["settings"]["args"] == grid_args())
+        record = measure(path, level, manifest["settings"]["args"] == grid_args(), manifest["settings"].get("detail"))
         if records and record["env"] != records[0]["env"]:
             raise ValueError(f"{path}: driver, resolution or race sequence changed")
         record.update(variant=variant, repeat=index)
@@ -278,6 +296,15 @@ def report_track(dest, builds, manifest, track, level):
                 raise ValueError(f"{variant}: historical driver, resolution or race sequence changed")
     for variant in builds:
         avg = averages(records, variant)
+        if "detail" in records[0]:
+            profiles = [r["detail"] for r in records if r["variant"] == variant]
+            print(f"{variant} CPU timings (overlapping groups)   calls/frame   ms/frame   max ms")
+            for name in profiles[0]:
+                calls = stats.mean(p[name]["calls"] for p in profiles)
+                if calls:
+                    mean = stats.mean(p[name]["ms"] for p in profiles)
+                    longest = max(p[name]["longest"] for p in profiles)
+                    print(f"  {name:40} {calls:10.1f} {mean:10.4f} {longest:9.4f}")
         if variant in historical:
             old = averages(historical[variant], variant)
             print(f"{variant} historical mean {old['mean']:.2f} ms")
@@ -317,9 +344,10 @@ if __name__ == "__main__":
     scenario.add_argument("--grid16", action="store_true", help="require 16 submitted karts on Dingo Canyon and Sunset Vista")
     scenario.add_argument("--suite", action="store_true", help="benchmark Dingo Canyon, Hot Air Skyway and Sunset Vista with playable Native settings")
     parser.add_argument("--parallel-sectors", action="store_true", help="enable sector worker for the new build only")
+    parser.add_argument("--detail", action="store_true", help="time instance paths and GL operations on the render thread")
     args = parser.parse_args()
     if not args.report:
         if args.repeats < 3:
             parser.error("at least three independent launches per build required")
-        run(args.name, args.previous, args.repeats, args.suite, args.grid16, args.parallel_sectors)
+        run(args.name, args.previous, args.repeats, args.suite, args.grid16, args.parallel_sectors, args.detail)
     report(args.name)

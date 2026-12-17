@@ -14,6 +14,14 @@ class SeriesTests(unittest.TestCase):
         self.assertEqual(series.variant_args({"parallel_sectors": False}), [])
         self.assertEqual(series.variant_args({"parallel_sectors": True}), ["--bench-parallel-sectors"])
 
+    def test_detail(self):
+        self.assertEqual(series.variant_args({"settings": {"detail": True}}), ["--perf-detail"])
+        frames = [dict(gl_draw_calls="2", gl_draw_ms=".5", gl_draw_max_ms=".4"),
+                  dict(gl_draw_calls="4", gl_draw_ms="1", gl_draw_max_ms=".3")]
+        self.assertEqual(series.detail_metrics(frames)["gl_draw"], dict(calls=3, ms=.75, longest=.4))
+        with self.assertRaises(ValueError):
+            series.detail_metrics([{}])
+
     def test_schedule(self):
         order = list(series.schedule(["base", "prev", "new"], 3))
         for i in range(3):

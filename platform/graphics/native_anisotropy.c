@@ -1,6 +1,7 @@
 // Included by native_renderer.c. Cache decoded UV rectangles independently so
 // mip generation and edge filtering cannot reach neighbouring atlas entries.
 #include <platform/native_renderer.h>
+#include <platform/native_perf.h>
 #include <emmintrin.h>
 #include <string.h>
 enum
@@ -228,7 +229,9 @@ internal void NativeFilter_UploadLevels(u8 pixels[][4], int size, int layer)
 {
 	for (int level = 0; ; level++)
 	{
+		const u64 detailStart = NativePerf_DetailStart();
 		glTexSubImage3D(GL_TEXTURE_2D_ARRAY, level, 0, 0, layer, size, size, 2, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+		NativePerf_DetailEnd(NATIVE_DETAIL_GL_MIP, detailStart);
 		if (size == 1)
 		{
 			return;

@@ -1334,7 +1334,9 @@ void DrawAllSplits()
 	int uploaded = s_gpu.vertexIndex;
 	if (s_gpu.modelVertices > 0 && s_gpu.vertexIndex <= (int)len(indices))
 	{
+		const u64 detailStart = NativePerf_DetailStart();
 		uploaded = NativeGpu_IndexModels(s_gpu.vertexBuffer, s_gpu.vertexIndex, indices);
+		NativePerf_DetailEnd(NATIVE_DETAIL_MODEL_INDEX, detailStart);
 	}
 	NativePerf_CountBatch((u32)uploaded, (u32)s_gpu.splitIndex, emptyPasses);
 	NativeRenderer_UpdateVertexBuffer(s_gpu.vertexBuffer, uploaded, indices, uploaded < s_gpu.vertexIndex ? s_gpu.vertexIndex : 0);
