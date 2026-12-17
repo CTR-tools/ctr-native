@@ -64,6 +64,19 @@ uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file,
 
 int main(void)
 {
+	const u32 edges[] = {
+		(100u << 16) | (u16)-1, (100u << 16) | 513u,
+		((u32)(u16)-1 << 16) | 256u, (241u << 16) | 256u,
+	};
+	for (int i = 0; i < (int)len(edges); ++i)
+	{
+		const u32 column[] = {edges[i], edges[i]};
+		CTR_TEST_CHECK(!RaceFlag_QuadVisible(column, column, 0), "retail clipping outside the flag");
+		CTR_TEST_CHECK(RaceFlag_QuadVisible(column, column, RACE_FLAG_CLIP_MARGIN), "retain cells crossing each edge");
+	}
+	const u32 distant[] = {800, 801};
+	CTR_TEST_CHECK(!RaceFlag_QuadVisible(distant, distant, RACE_FLAG_CLIP_MARGIN), "discard distant cells");
+
 	sdata->gGT = &game;
 	game.backBuffer = &db;
 	game.elapsedTimeMS = 32;

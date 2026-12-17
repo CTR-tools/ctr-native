@@ -31,6 +31,7 @@ enum RaceFlagScratchConstants
 	RACE_FLAG_SCREEN_ROWS = 10,
 	RACE_FLAG_SCREEN_POINTS_PER_ROW = 3,
 	RACE_FLAG_COLUMNS = 35,
+	RACE_FLAG_CLIP_MARGIN = 64,
 	RACE_FLAG_COLUMN_WIDTH = 100,
 	RACE_FLAG_ROW_HEIGHT = 282,
 	RACE_FLAG_RIPPLE_STEP = 300,
@@ -570,11 +571,22 @@ static inline s32 RaceFlag_StepWave(s32 *wave, s32 advance, s32 *light)
 	return height;
 }
 
-static inline u32 RaceFlag_ScreenSignMask(void)
+static inline u32 RaceFlag_ClipPoint(u32 point, int margin)
 {
-	// NOTE(aalhendi): This inline boundary keeps GCC 2.8.1 from reassociating
-	// the packed clipping expressions and lets it load the mask after the column bases.
-	return 0x80008000u;
+	return (u16)(point + margin) | (((point >> 16) + margin) << 16);
+}
+
+static inline b32 RaceFlag_QuadVisible(const u32 *left, const u32 *right, int margin)
+{
+	const u32 sign = 0x80008000u;
+	const u32 limit = ((216u + 2 * margin) << 16) | (512u + 2 * margin);
+	const u32 a = RaceFlag_ClipPoint(left[0], margin);
+	const u32 b = RaceFlag_ClipPoint(left[1], margin);
+	const u32 c = RaceFlag_ClipPoint(right[0], margin);
+	const u32 d = RaceFlag_ClipPoint(right[1], margin);
+	// Preserve the retail packed subtraction, including the borrow from X into Y.
+	return !(a & b & c & d & sign) &&
+	       !((limit - a) & (limit - b) & (limit - c) & (limit - d) & sign);
 }
 
 static void RaceFlag_DrawFade(u32 *ot, s32 position)
@@ -667,6 +679,8 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 	const int extraColumns = (RACE_FLAG_COLUMNS * (1000 - aspectFactor) + 2 * aspectFactor - 1) / (2 * aspectFactor);
 	const int extraRows = (RACE_FLAG_SCREEN_ROWS * (1000 - aspectFactor) + 2 * aspectFactor - 1) / (2 * aspectFactor);
 	const int screenRows = RACE_FLAG_SCREEN_ROWS + 2 * extraRows;
+	// Keep adjacent cells available for interpolation as they cross the viewport.
+	const int clipMargin = screenElements.memory ? RACE_FLAG_CLIP_MARGIN : 0;
 	const int pointsPerColumn = screenRows * RACE_FLAG_SCREEN_POINTS_PER_ROW;
 	// Reduce horizontal recession so the compressed flag still spans the viewport.
 	flagMatrix.m[2][0] = flagMatrix.m[2][0] * aspectFactor / 1000;
@@ -784,15 +798,7 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 				darkRight = (weightedRight + (inverseRight * 160)) >> 13;
 				do
 				{
-					const u32 screenMaxXY = (216u << 16) | 512u;
-					// Keep packed-word subtraction: an X borrow affects the Y halfword too.
-					if (((((((readScreen[0] & (readScreen[1] & RaceFlag_ScreenSignMask())) & RaceFlag_ScreenSignMask()) & writeScreen[0]) &
-					       RaceFlag_ScreenSignMask()) &
-					      writeScreen[1]) == 0) &&
-					    (((((((screenMaxXY - readScreen[0]) & ((screenMaxXY - readScreen[1]) & RaceFlag_ScreenSignMask())) & RaceFlag_ScreenSignMask()) &
-					        (screenMaxXY - writeScreen[0])) &
-					       RaceFlag_ScreenSignMask()) &
-					      (screenMaxXY - writeScreen[1])) == 0))
+					if (RaceFlag_QuadVisible(readScreen, writeScreen, clipMargin))
 					{
 						struct DB *back = GAME_TRACKER->backBuffer;
 						POLY_G4 *next = back->primMem.cursor;

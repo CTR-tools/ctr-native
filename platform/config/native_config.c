@@ -58,7 +58,7 @@ static const ConfigEnumValue kBossCutsceneValues[] = {
 #define NUM_BOSS_CUTSCENE_MODES (sizeof(kBossCutsceneValues) / sizeof(kBossCutsceneValues[0]))
 
 static const ConfigEnumValue kFrameRateValues[] = {
-    {"Original", NATIVE_PRESENT_ORIGINAL, LNG_EXPANDED_CONFIG_ORIGINAL},
+    {"30", NATIVE_PRESENT_ORIGINAL, LNG_EXPANDED_CONFIG_FPS_30},
     {"60", NATIVE_PRESENT_60, LNG_EXPANDED_CONFIG_FPS_60},
     {"Auto", NATIVE_PRESENT_AUTO, LNG_EXPANDED_CONFIG_FPS_AUTO},
     {"Unlocked", NATIVE_PRESENT_UNLOCKED, LNG_EXPANDED_CONFIG_FPS_UNLOCKED},
