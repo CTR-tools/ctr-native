@@ -38,6 +38,19 @@ static inline void NativeFrameClock_Advance(struct NativeFrameClock *clock)
 	}
 }
 
+// Retain the peak draw cost with gradual decay. After a missed opportunity
+// decay once per idle tick as well, so an expensive scene cannot lock out
+// sampling forever. Costs beyond a whole VBlank are equally unschedulable.
+static inline uint64_t NativeFrameClock_SampleBudget(uint64_t previous, uint64_t cost, uint64_t step)
+{
+	const uint64_t decayed = previous - previous / 8;
+	if (cost > step)
+	{
+		cost = step;
+	}
+	return cost > decayed ? cost : decayed;
+}
+
 static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clock, uint64_t now, uint64_t budget)
 {
 	return clock->step && now < clock->next && clock->next - now > budget;

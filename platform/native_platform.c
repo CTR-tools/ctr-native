@@ -794,12 +794,7 @@ static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample dr
 	}
 	const u64 ready = SDL_GetPerformanceCounter();
 	const u64 cost = ready - now;
-	const u64 ceiling = s_vblankClock.step / 2;
-	s_sampleBudget -= s_sampleBudget / 8;
-	if (cost > s_sampleBudget)
-	{
-		s_sampleBudget = cost < ceiling ? cost : ceiling;
-	}
+	s_sampleBudget = NativeFrameClock_SampleBudget(s_sampleBudget, cost, s_vblankClock.step);
 	// The driver supplies the wait when swap interval is enabled.
 	if (!s_visualVsync && !s_unlocked && ready < target)
 	{
@@ -891,6 +886,10 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	// A camera cut removes the sample, but the display budget still advances.
 	if (pacedFlip && remaining == 2)
 	{
+		if (!s_attemptedThisTick && s_sampleBudget > s_vblankClock.step / 4)
+		{
+			s_sampleBudget = NativeFrameClock_SampleBudget(s_sampleBudget, 0, s_vblankClock.step);
+		}
 		s_attemptedThisTick = false;
 		NativeFrameClock_NextTick(&s_tickFrames);
 	}

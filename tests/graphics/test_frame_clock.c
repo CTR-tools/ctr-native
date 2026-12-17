@@ -138,8 +138,32 @@ static void TestSlowDisplay(void)
 	CTR_TEST_CHECK(now >= 10000 && now < 10150, "300 ticks still take about ten seconds");
 }
 
+static void TestSampleBudget(void)
+{
+	const struct NativeFrameClock clock = {.step = 16716, .next = 16716};
+	const uint64_t now = 6716, margin = 500;
+	uint64_t budget = NativeFrameClock_SampleBudget(4000, 13000, clock.step);
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, now, budget + margin), "a 13 ms redraw cannot fit in a 10 ms window");
+	CTR_TEST_CHECK(NativeFrameClock_CanSample(&clock, 0, budget + margin), "the same redraw can use a full window");
+	budget = NativeFrameClock_SampleBudget(budget, 50000, clock.step);
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, 0, budget + margin), "an overrun suppresses the next attempt");
+	for (int i = 0; i < 5; i++)
+	{
+		budget = NativeFrameClock_SampleBudget(budget, 0, clock.step);
+	}
+	CTR_TEST_CHECK(NativeFrameClock_CanSample(&clock, now, budget + margin), "idle ticks allow a fresh measurement");
+	budget = NativeFrameClock_SampleBudget(budget, 13000, clock.step);
+	CTR_TEST_CHECK_EQ(budget, 13000, "a second expensive draw restores the peak immediately");
+	for (int i = 0; i < 12; i++)
+	{
+		budget = NativeFrameClock_SampleBudget(budget, 3000, clock.step);
+	}
+	CTR_TEST_CHECK_EQ(budget, 3000, "a lighter scene recovers its actual cost");
+}
+
 int main(void)
 {
+	TestSampleBudget();
 	TestPlayableMode();
 	struct NativeFrameClock menu = NativeFrameClock_Start(0, 1000, 60, 1);
 	NativeFrameClock_Advance(&menu);
