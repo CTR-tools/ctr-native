@@ -3,8 +3,20 @@
 #include <platform/native_glad.h>
 #include <platform/native_log.h>
 
-// Diagnostic only. The extra pass uses the current streaming VAO and the
-// resident level textures, without writing any color or depth attachments.
+static GLint projectionRowsLoc, projectionLensLoc, projectionOffsetLoc;
+
+static void NativeProjection_SetProgram(GLuint program)
+{
+	if (NativeBench_LevelRaster())
+	{
+		Platform_Log("[Projection] raster=GPU fp32\n");
+	}
+	projectionRowsLoc = glGetUniformLocation(program, "viewRows[0]");
+	projectionLensLoc = glGetUniformLocation(program, "lens");
+	projectionOffsetLoc = glGetUniformLocation(program, "levelOffset");
+}
+
+// Only the diagnostic pass uses transform feedback and synchronous readback.
 static GLuint projectionFeedback;
 static int projectionCapacity;
 static struct NativeProjectionStats projectionStats;
@@ -27,7 +39,7 @@ static void NativeProjection_Shutdown(void)
 	}
 }
 
-static bool NativeProjection_Capture(GLuint program, const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
+static bool NativeProjection_Capture(const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
 {
 	enum { COMPONENTS = 3 };
 	const int bytes = count * COMPONENTS * sizeof(float);
@@ -43,9 +55,6 @@ static bool NativeProjection_Capture(GLuint program, const GrVertex *vertices, i
 		}
 		projectionCapacity = count;
 	}
-	glUseProgram(program);
-	glUniform4fv(glGetUniformLocation(program, "viewRows[0]"), 3, faces->viewRows[0]);
-	glUniform3fv(glGetUniformLocation(program, "lens"), 1, faces->lens);
 	glEnable(GL_RASTERIZER_DISCARD);
 	glBeginTransformFeedback(GL_POINTS);
 	glDrawArrays(GL_POINTS, 0, count);
@@ -69,21 +78,42 @@ static bool NativeProjection_Capture(GLuint program, const GrVertex *vertices, i
 	return glUnmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER) == GL_TRUE;
 }
 
-static void NativeProjection_Check(GLuint program, const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
+static void NativeProjection_Check(const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
 {
 	if (!projectionFeedback)
 	{
 		glGenBuffers(1, &projectionFeedback);
 	}
-	GLint previousProgram, previousBuffer, previousBase;
-	glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+	GLint previousBuffer, previousBase;
 	glGetIntegerv(GL_TRANSFORM_FEEDBACK_BUFFER_BINDING, &previousBuffer);
 	glGetIntegeri_v(GL_TRANSFORM_FEEDBACK_BUFFER_BINDING, 0, &previousBase);
-	if (!projectionFeedback || !NativeProjection_Capture(program, vertices, count, faces))
+	if (!projectionFeedback || !NativeProjection_Capture(vertices, count, faces))
 	{
 		projectionFailures++;
 	}
 	glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, previousBase);
 	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, previousBuffer);
+}
+
+static void NativeProjection_Prepare(GLuint program, const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
+{
+	GLint previousProgram;
+	glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+	glUseProgram(program);
+	if (faces->hasProjection)
+	{
+		glUniform4fv(projectionRowsLoc, 3, faces->viewRows[0]);
+		glUniform3fv(projectionLensLoc, 1, faces->lens);
+		glUniform2fv(projectionOffsetLoc, 1, faces->offset);
+		if (NativeBench_LevelProjection())
+		{
+			NativeProjection_Check(vertices, count, faces);
+		}
+	}
+	else
+	{
+		// Mixed draw offsets cannot share one projection.
+		glUniform3f(projectionLensLoc, 0, 0, 0);
+	}
 	glUseProgram(previousProgram);
 }

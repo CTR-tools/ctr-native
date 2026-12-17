@@ -1082,8 +1082,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 // the perspective-correct texture mapping the option asks for. Affine polygons
 // keep w at 0 and multiply by 1, so this is a no-op with PGXP Off.
 #define GTE_PERSPECTIVE_CORRECTION                                                                          \
-	"	gl_Position = Projection * vec4(a_position.xy, 0.0, 1.0);\n"                                         \
-	"	gl_Position *= (a_position.z > 0.0) ? a_position.z : 1.0;\n"
+	"	gl_Position = Projection * vec4(screen.xy, 0.0, 1.0);\n" \
+	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n"
 
 #define GTE_VERTEX_SHADER                                                                                          \
 	"	attribute vec4 a_position; // x, y, PGXP w, unused\n"                                                       \
@@ -1096,6 +1096,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"#ifdef LEVEL_PROJECTION\n" \
 	"uniform vec4 viewRows[3];\n" \
 	"uniform vec3 lens;\n" \
+	"uniform vec2 levelOffset;\n" \
 	"out vec3 levelPoint;\n" \
 	"vec2 unpackShorts(vec4 packedBytes) {\n" \
 	"    vec4 b = floor(packedBytes * 255.0 + 0.5);\n" \
@@ -1108,7 +1109,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"	uniform mat4 Projection;\n"                                                                                  \
 	"	const vec2 c_UVFudge = vec2(0.00025, 0.00025);\n"                                                            \
 	"	void main() {\n"                                                                                             \
-	"		v_ditherCoord = a_position.xy;\n"                                                                           \
+	"		vec3 screen = a_position.xyz;\n" \
 	"		v_texcoord = a_texcoord;\n"                                                                                 \
 	"		v_texcoord.xy += a_extra.xy * 0.5;\n"                                                                       \
 	"		v_format = a_extra.z;\n"                                                                                    \
@@ -1124,9 +1125,14 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"                      unpackShorts(texelFetch(levelVertices, vertex * 4 + 1)).x, 1.0);\n" \
 	"        vec3 eye = vec3(dot(viewRows[0], p), dot(viewRows[1], p), dot(viewRows[2], p));\n" \
 	"        levelPoint = vec3(lens.xy + clamp(eye.xy, -32768.0, 32767.0) * (lens.z / max(eye.z, 0.00001)), eye.z);\n" \
+	"#ifdef LEVEL_RASTER\n" \
+	"        if (lens.z > 0.0 && a_position.z > 0.0 && eye.z > 0.0)\n" \
+	"            screen = vec3(levelPoint.xy + levelOffset, levelPoint.z);\n" \
+	"#endif\n" \
 	"#endif\n" \
 	"    }\n" \
 	"#endif\n" \
+	"		v_ditherCoord = screen.xy;\n" \
 	"		v_color.xyz *= a_texcoord.z;\n"                                                                             \
 	"		v_page_clut.x = fract(a_page_clut.x / 16.0) * 1024.0;\n"                                                   \
 	"		v_page_clut.y = floor(a_page_clut.x / 16.0) * 256.0;\n"                                                    \
@@ -1213,9 +1219,13 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	if (isPsxShader && NativeBench_LevelMesh())
 	{
 		strcat(extra_vs_defines, "#define LEVEL_MESH\n");
-		if (NativeBench_LevelProjection())
+		if (NativeBench_LevelProjection() || NativeBench_LevelRaster())
 		{
 			strcat(extra_vs_defines, "#define LEVEL_PROJECTION\n");
+		}
+		if (NativeBench_LevelRaster())
+		{
+			strcat(extra_vs_defines, "#define LEVEL_RASTER\n");
 		}
 	}
 
@@ -1544,6 +1554,10 @@ internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source)
 internal void NativeRenderer_InitialisePSXShaders(void)
 {
 	NativeRenderer_CompilePSXShader(&s_gteShaderPsx, gte_shader_psx);
+	if (NativeBench_LevelProjection() || NativeBench_LevelRaster())
+	{
+		NativeProjection_SetProgram(s_gteShaderPsx.shader);
+	}
 	NativeRenderer_CompilePSXShader(&s_gteShader32Rgba, gte_shader_32_rgba);
 }
 
@@ -3019,9 +3033,9 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 	glBindBuffer(GL_ARRAY_BUFFER, s_glVertexBuffer[bufferIndex]);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, num_vertices * sizeof(GrVertex), vertices);
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
-	if (nativeLevelFaces.hasProjection && nativeLevelFaces.hasOffset && num_vertices > 0)
+	if (nativeLevelFaces.hasOffset && num_vertices > 0)
 	{
-		NativeProjection_Check(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);
+		NativeProjection_Prepare(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);
 	}
 }
 

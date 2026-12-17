@@ -64,7 +64,12 @@ static void TestPlayableMode(void)
 	NativeTrackRegistry_Destroy(registry);
 	char *projection[] = {"game", "--bench-level", "0", "--bench-level-projection"};
 	NativeBench_ConfigureFromArgs(4, projection);
-	CTR_TEST_CHECK(NativeBench_LevelMesh() && NativeBench_LevelProjection(), "projection probe enables resident geometry");
+	CTR_TEST_CHECK(NativeBench_LevelMesh() && NativeBench_LevelProjection() && !NativeBench_LevelRaster(), "projection probe keeps Classic rasterization");
+	char *raster[] = {"game", "--bench-level", "0", "--bench-level-raster", "--bench-level-projection"};
+	NativeBench_ConfigureFromArgs(4, raster);
+	CTR_TEST_CHECK(NativeBench_LevelMesh() && NativeBench_LevelRaster() && !NativeBench_LevelProjection(), "GPU rasterization without readback");
+	NativeBench_ConfigureFromArgs(5, raster);
+	CTR_TEST_CHECK(NativeBench_LevelRaster() && NativeBench_LevelProjection(), "rasterization and projection checks can run together");
 	NativeBench_ConfigureFromArgs(1, normal);
 	CTR_TEST_CHECK(!NativeBench_LevelMesh() && !NativeBench_FullDetail() && NativeBench_ResolveLevel(NULL), "normal launch needs no benchmark track");
 }

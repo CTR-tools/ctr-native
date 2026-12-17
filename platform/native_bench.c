@@ -19,6 +19,7 @@ static const char *s_benchLevel;
 static bool s_benchFullDetail;
 static bool s_benchLevelMesh;
 static bool s_benchLevelProjection;
+static bool s_benchLevelRaster;
 
 enum NativePresentationMode NativePresentation_Mode(void)
 {
@@ -91,6 +92,7 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	s_benchFullDetail = false;
 	s_benchLevelMesh = false;
 	s_benchLevelProjection = false;
+	s_benchLevelRaster = false;
 	s_benchRedraws = 0;
 	s_presentation = NATIVE_PRESENT_ORIGINAL;
 	s_benchUnpaced = false;
@@ -129,6 +131,10 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 		if (strcmp(argv[i], "--bench-level-projection") == 0)
 		{
 			s_benchLevelProjection = true;
+		}
+		if (strcmp(argv[i], "--bench-level-raster") == 0)
+		{
+			s_benchLevelRaster = true;
 		}
 		if (strcmp(argv[i], "--bench-no-vsync") == 0)
 		{
@@ -175,7 +181,12 @@ bool NativeBench_ResolveLevel(const struct NativeTrackRegistry *registry)
 
 bool NativeBench_LevelMesh(void)
 {
-	return s_benchLevelMesh || s_benchLevelProjection;
+	return s_benchLevelMesh || s_benchLevelProjection || s_benchLevelRaster;
+}
+
+bool NativeBench_LevelRaster(void)
+{
+	return s_benchLevelRaster;
 }
 
 bool NativeBench_LevelProjection(void)

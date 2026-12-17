@@ -169,7 +169,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 static void RenderLevel_DrawMesh(const struct LevelView *view)
 {
 	NativeLevelFaces_Begin(&nativeLevelFaces);
-	if (NativeBench_LevelProjection())
+	if (NativeBench_LevelProjection() || NativeBench_LevelRaster())
 	{
 		const struct PushBuffer *camera = &view->game->pushBuffer[0];
 		const MATRIX *matrix = &camera->matrix_ViewProj;
