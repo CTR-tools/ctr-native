@@ -472,35 +472,38 @@ void MakeLineArray(GrVertex *vertex, VERTTYPE *p0, VERTTYPE *p1)
 	} // TODO diagonal line alignment
 }
 
-// NOTE: Swaps the retail integer corners for the precise GTE vertices the packet
-// words were built from (see native_pgxp.h). Perspective is only applied when
-// every corner has a usable depth, since one missing vertex would otherwise warp
-// the whole polygon.
-internal void NativeGpu_ApplyPgxp(GrVertex *vertex, VERTTYPE *const *points, int count, float ofsX, float ofsY)
+static inline void NativeGpu_MakePolygon(GrVertex *vertex, VERTTYPE *const *points, int count)
 {
-	float depth[4];
-	b32 perspective = NATIVE_PGXP_TEXTURES_ACTIVE();
+	float ofsX, ofsY;
+	DrawEnvOffset(&ofsX, &ofsY);
+	memset(vertex, 0, sizeof(*vertex) * count);
 
+	const int mode = NativePgxp_Mode();
+	bool perspective = mode == PGXP_MODE_PERSPECTIVE;
+	float depth[4];
 	for (int i = 0; i < count; i++)
 	{
-		NativePgxpVertex precise;
-		const u32 sxy = (u16)points[i][0] | ((u32)(u16)points[i][1] << 16);
-
-		if (NativePgxp_Lookup(points[i], sxy, &precise))
+		const VERTTYPE *point = points[i];
+		assert(point);
+		if (mode != PGXP_MODE_OFF)
 		{
-			// Keep precise shared corners even on a partially matched polygon, so
-			// two adjacent polygons still meet exactly where they met before.
-			vertex[i].x = precise.x + ofsX;
-			vertex[i].y = precise.y + ofsY;
-			depth[i] = precise.w;
-			perspective &= (precise.w > 0.0f);
+			NativePgxpVertex precise;
+			const u32 sxy = (u16)point[0] | ((u32)(u16)point[1] << 16);
+			if (NativePgxp_Lookup(point, sxy, &precise))
+			{
+				vertex[i].x = precise.x + ofsX;
+				vertex[i].y = precise.y + ofsY;
+				depth[i] = precise.w;
+				perspective &= precise.w > 0.0f;
+				continue;
+			}
 		}
-		else
-		{
-			perspective = 0;
-		}
+		vertex[i].x = point[0] + ofsX;
+		vertex[i].y = point[1] + ofsY;
+		perspective = false;
 	}
 
+	// Shared corners keep precise XY even when one missing depth makes the whole polygon affine.
 	if (perspective)
 	{
 		for (int i = 0; i < count; i++)
@@ -512,60 +515,14 @@ internal void NativeGpu_ApplyPgxp(GrVertex *vertex, VERTTYPE *const *points, int
 
 void MakeVertexTriangle(GrVertex *vertex, VERTTYPE *p0, VERTTYPE *p1, VERTTYPE *p2)
 {
-	assert(p0);
-	assert(p1);
-	assert(p2);
-
-	float ofsX, ofsY;
-	DrawEnvOffset(&ofsX, &ofsY);
-
-	memset(vertex, 0, sizeof(GrVertex) * 3);
-
-	vertex[0].x = p0[0] + ofsX;
-	vertex[0].y = p0[1] + ofsY;
-
-	vertex[1].x = p1[0] + ofsX;
-	vertex[1].y = p1[1] + ofsY;
-
-	vertex[2].x = p2[0] + ofsX;
-	vertex[2].y = p2[1] + ofsY;
-
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		VERTTYPE *const points[3] = {p0, p1, p2};
-		NativeGpu_ApplyPgxp(vertex, points, 3, ofsX, ofsY);
-	}
+	VERTTYPE *const points[] = {p0, p1, p2};
+	NativeGpu_MakePolygon(vertex, points, len(points));
 }
 
 void MakeVertexQuad(GrVertex *vertex, VERTTYPE *p0, VERTTYPE *p1, VERTTYPE *p2, VERTTYPE *p3)
 {
-	assert(p0);
-	assert(p1);
-	assert(p2);
-	assert(p3);
-
-	float ofsX, ofsY;
-	DrawEnvOffset(&ofsX, &ofsY);
-
-	memset(vertex, 0, sizeof(GrVertex) * 4);
-
-	vertex[0].x = p0[0] + ofsX;
-	vertex[0].y = p0[1] + ofsY;
-
-	vertex[1].x = p1[0] + ofsX;
-	vertex[1].y = p1[1] + ofsY;
-
-	vertex[2].x = p2[0] + ofsX;
-	vertex[2].y = p2[1] + ofsY;
-
-	vertex[3].x = p3[0] + ofsX;
-	vertex[3].y = p3[1] + ofsY;
-
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		VERTTYPE *const points[4] = {p0, p1, p2, p3};
-		NativeGpu_ApplyPgxp(vertex, points, 4, ofsX, ofsY);
-	}
+	VERTTYPE *const points[] = {p0, p1, p2, p3};
+	NativeGpu_MakePolygon(vertex, points, len(points));
 }
 
 void MakeVertexRect(GrVertex *vertex, VERTTYPE *p0, s16 w, s16 h)

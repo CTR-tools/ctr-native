@@ -14,10 +14,22 @@ struct sData sdata_static;
 NativeConfig g_config;
 int g_cfg_bilinearFiltering;
 
-// The rest of the GPU facade is not exercised by this dispatch-only fixture.
+static VERTTYPE s_points[4][2] = {{-3, 5}, {6, 8}, {4, -2}, {7, 9}};
+static const void *s_missing;
+static float s_lastDepth;
 int NativePgxp_Lookup(const void *addr, u32 value, NativePgxpVertex *out)
 {
-	(void)addr; (void)value; (void)out; CtrTest_Bail("unexpected vertex lookup"); return 0;
+	for (int i = 0; i < 4; i++)
+	{
+		if (addr == s_points[i])
+		{
+			CTR_TEST_CHECK(value == ((u16)s_points[i][0] | ((u32)(u16)s_points[i][1] << 16)), "lookup preserves packed signed coordinates");
+			*out = (NativePgxpVertex){s_points[i][0] + 0.25f, s_points[i][1] - 0.5f, i == 3 ? s_lastDepth : 10.0f + i, value};
+			return addr != s_missing;
+		}
+	}
+	CtrTest_Bail("unexpected vertex lookup");
+	return 0;
 }
 const struct PlatformMempackArena *Platform_GetMempackArena(void)
 {
@@ -345,8 +357,36 @@ static void TestVramMirror(void)
 	CTR_TEST_CHECK_EQ(sample[VRAM_WIDTH], 7, "an unchanged mirror does not copy untouched rows");
 }
 
+static void TestPolygonPositions(void)
+{
+	CTR_TEST_SECTION("Polygon precision and perspective");
+	GrVertex v[4];
+	memset(v, 0xff, sizeof(v));
+	activeDrawEnv.ofs[0] = 2;
+	activeDrawEnv.ofs[1] = -1;
+	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	s_missing = s_points[1];
+	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
+	CTR_TEST_CHECK(v[0].x == -0.75f && v[1].x == 8 && v[1].y == 7 && v[2].y == -3.5f, "a missing corner keeps its neighbors precise");
+	CTR_TEST_CHECK(!v[0].w && !v[1].w && !v[2].w, "a partial triangle is affine");
+	s_missing = NULL;
+	MakeVertexQuad(v, s_points[0], s_points[1], s_points[2], s_points[3]);
+	CTR_TEST_CHECK(!v[0].w && !v[3].w && v[3].x == 9.25f, "zero depth disables perspective without losing precision");
+	s_lastDepth = 13;
+	MakeVertexQuad(v, s_points[0], s_points[1], s_points[2], s_points[3]);
+	CTR_TEST_CHECK(v[0].w == 10 && v[1].w == 11 && v[2].w == 12 && v[3].w == 13, "all four valid depths reach the shader");
+	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
+	CTR_TEST_CHECK(v[0].x == -0.75f && !v[0].w, "geometry mode keeps precise affine coordinates");
+	g_config.pgxpMode = PGXP_MODE_OFF;
+	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
+	CTR_TEST_CHECK(v[0].x == -1 && v[2].y == -3 && !v[2].w, "classic uses offset integer coordinates");
+	activeDrawEnv.ofs[0] = activeDrawEnv.ofs[1] = 0;
+}
+
 int main(void)
 {
+	TestPolygonPositions();
 	TestVramMirror();
 	TestScreenMotion();
 	TestScreenElements();
