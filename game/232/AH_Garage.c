@@ -93,8 +93,6 @@ void AH_Garage_ThTick(struct Thread *t)
 	s32 move;
 	s32 ratio;
 	s32 bottom;
-	u32 soundID;
-	s32 closeLevel;
 	s32 distX, distY, distZ;
 
 	struct BossGarageDoor *garage;
@@ -171,14 +169,14 @@ void AH_Garage_ThTick(struct Thread *t)
 			}
 
 			// play sound of normal boss door opening, except for Oxide
-			// NOTE(aalhendi): Finish reading the tracker before selecting the sound
-			// argument; this preserves retail register lifetimes without fixed registers.
-			closeLevel = gGT->levelID;
-			CTR_PSX_OBSERVE_VALUE(closeLevel);
-			soundID = closeLevel == GEM_STONE_VALLEY ? AH_GARAGE_OXIDE_OPEN_SFX : AH_GARAGE_NORMAL_OPEN_SFX;
-
-			// Play sound
-			OtherFX_Play(soundID, 1);
+			if (gGT->levelID == GEM_STONE_VALLEY)
+			{
+				OtherFX_Play(AH_GARAGE_OXIDE_OPEN_SFX, 1);
+			}
+			else
+			{
+				OtherFX_Play(AH_GARAGE_NORMAL_OPEN_SFX, 1);
+			}
 
 			// erase cooldown
 			garage->cooldown = 0;
@@ -196,36 +194,36 @@ void AH_Garage_ThTick(struct Thread *t)
 	}
 checkRewards:
 
-{
-	s32 hubLevel = GAME_TRACKER->levelID;
-	i = 0;
-	if (hubLevel == GEM_STONE_VALLEY)
 	{
-		for (; i < AH_BOSS_KEY_COUNT; i++)
+		s32 hubLevel = GAME_TRACKER->levelID;
+		i = 0;
+		if (hubLevel == GEM_STONE_VALLEY)
 		{
-			if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+			for (; i < AH_BOSS_KEY_COUNT; i++)
 			{
-				bossIsOpen = false;
-				break;
+				if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+				{
+					bossIsOpen = false;
+					break;
+				}
+			}
+		}
+		else
+		{
+			u32 *rewards = advProgress.rewards;
+			const s16 *tracks = advHubTrackIDs;
+			s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
+			for (; i < AH_HUB_TRACK_COUNT; i++)
+			{
+				if (!CHECK_ADV_BIT(rewards, *(s16 *)(byteOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
+				{
+					bossIsOpen = false;
+					break;
+				}
+				byteOffset += sizeof(s16);
 			}
 		}
 	}
-	else
-	{
-		u32 *rewards = advProgress.rewards;
-		const s16 *tracks = advHubTrackIDs;
-		s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-		for (; i < AH_HUB_TRACK_COUNT; i++)
-		{
-			if (!CHECK_ADV_BIT(rewards, *(s16 *)(byteOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
-			{
-				bossIsOpen = false;
-				break;
-			}
-			byteOffset += sizeof(s16);
-		}
-	}
-}
 
 	distX = drv_inst->matrix.t[0] - inst->instDef->pos.x;
 	distY = drv_inst->matrix.t[1] - inst->instDef->pos.y;
@@ -293,71 +291,71 @@ checkUnlocked:
 	}
 
 openGarage:
-{
-	Vec3 pos;
-
-	sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, 0x108);
-	sps->Input1.pos.x = inst->instDef->pos.x;
-	sps->Input1.pos.y = inst->instDef->pos.y;
-	sps->Input1.pos.z = inst->instDef->pos.z;
-	sps->Input1.hitRadius = AH_GARAGE_BOSS_COLLIDE_RADIUS;
-	sps->Input1.hitRadiusSquared = AH_GARAGE_BOSS_COLLIDE_RADIUS_SQ;
-
-	sps->Union.ThBuckColl.thread = t;
-	sps->Union.ThBuckColl.funcCallback = AH_Garage_Open;
-	sps->Input1.modelID = STATIC_PINGARAGE;
-
-	// Open garage door when player gets within radius of door
-	PROC_CollideHitboxWithBucket(GAME_TRACKER->threadBuckets[PLAYER].thread, sps, 0);
-
-	ratio = MATH_Sin((int)inst->instDef->rot.y);
-
-	pos.x = (int)inst->instDef->pos.x + (ratio * AH_GARAGE_INTERIOR_FORWARD_OFFSET >> 0xc);
-	pos.y = (int)inst->instDef->pos.y;
-
-	ratio = MATH_Cos((int)inst->instDef->rot.y);
-
-	pos.z = (int)inst->instDef->pos.z + (ratio * AH_GARAGE_INTERIOR_FORWARD_OFFSET >> 0xc);
-
-	// DriverPos - DoorPos
-	distX = drv_inst->matrix.t[0] - pos.x;
-	distY = drv_inst->matrix.t[1] - pos.y;
-	distZ = drv_inst->matrix.t[2] - pos.z;
-
-	// If small distance (inside garage)
-	i = distX * distX + distY * distY + distZ * distZ;
-	if (i < AH_GARAGE_INTERIOR_DIST_SQ)
 	{
-		// Fade To Black
-		GAME_TRACKER->pushBuffer_UI.fadeFromBlack_desiredResult = 0;
-		GAME_TRACKER->pushBuffer_UI.fade_step = AH_GARAGE_FADE_STEP;
-	}
+		Vec3 pos;
 
-	// If fade complete, start loading level
-	if (GAME_TRACKER->pushBuffer_UI.fadeFromBlack_currentValue == 0)
-	{
-		g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
-		g_loadingAddBitsConfig0 |= ADVENTURE_BOSS;
+		sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, 0x108);
+		sps->Input1.pos.x = inst->instDef->pos.x;
+		sps->Input1.pos.y = inst->instDef->pos.y;
+		sps->Input1.pos.z = inst->instDef->pos.z;
+		sps->Input1.hitRadius = AH_GARAGE_BOSS_COLLIDE_RADIUS;
+		sps->Input1.hitRadiusSquared = AH_GARAGE_BOSS_COLLIDE_RADIUS_SQ;
 
-		if ((GAME_TRACKER->levelID == GEM_STONE_VALLEY) && (GAME_TRACKER->currAdvProfile.numRelics == ADV_OXIDE_FINAL_RELIC_COUNT))
+		sps->Union.ThBuckColl.thread = t;
+		sps->Union.ThBuckColl.funcCallback = AH_Garage_Open;
+		sps->Input1.modelID = STATIC_PINGARAGE;
+
+		// Open garage door when player gets within radius of door
+		PROC_CollideHitboxWithBucket(GAME_TRACKER->threadBuckets[PLAYER].thread, sps, 0);
+
+		ratio = MATH_Sin((int)inst->instDef->rot.y);
+
+		pos.x = (int)inst->instDef->pos.x + (ratio * AH_GARAGE_INTERIOR_FORWARD_OFFSET >> 0xc);
+		pos.y = (int)inst->instDef->pos.y;
+
+		ratio = MATH_Cos((int)inst->instDef->rot.y);
+
+		pos.z = (int)inst->instDef->pos.z + (ratio * AH_GARAGE_INTERIOR_FORWARD_OFFSET >> 0xc);
+
+		// DriverPos - DoorPos
+		distX = drv_inst->matrix.t[0] - pos.x;
+		distY = drv_inst->matrix.t[1] - pos.y;
+		distZ = drv_inst->matrix.t[2] - pos.z;
+
+		// If small distance (inside garage)
+		i = distX * distX + distY * distY + distZ * distZ;
+		if (i < AH_GARAGE_INTERIOR_DIST_SQ)
 		{
-			// set string index (0-5) to "N Oxide's Final Challenge"
-			GAME_TRACKER->bossID = AH_GARAGE_OXIDE_FINAL_BOSS_ID;
+			// Fade To Black
+			GAME_TRACKER->pushBuffer_UI.fadeFromBlack_desiredResult = 0;
+			GAME_TRACKER->pushBuffer_UI.fade_step = AH_GARAGE_FADE_STEP;
 		}
 
-		else
+		// If fade complete, start loading level
+		if (GAME_TRACKER->pushBuffer_UI.fadeFromBlack_currentValue == 0)
 		{
-			GAME_TRACKER->bossID = bosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+			g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
+			g_loadingAddBitsConfig0 |= ADVENTURE_BOSS;
+
+			if ((GAME_TRACKER->levelID == GEM_STONE_VALLEY) && (GAME_TRACKER->currAdvProfile.numRelics == ADV_OXIDE_FINAL_RELIC_COUNT))
+			{
+				// set string index (0-5) to "N Oxide's Final Challenge"
+				GAME_TRACKER->bossID = AH_GARAGE_OXIDE_FINAL_BOSS_ID;
+			}
+
+			else
+			{
+				GAME_TRACKER->bossID = bosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+			}
+
+			// Set the boss character (P2)
+			g_characterIDs[1] = metaDataLEV[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
+
+			// NOTE(aalhendi): Retail reloads the destination after the callback.
+			RaceFlag_SetDrawOrder(1);
+			MainRaceTrack_RequestLoad(raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]);
 		}
-
-		// Set the boss character (P2)
-		g_characterIDs[1] = metaDataLEV[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
-
-		// NOTE(aalhendi): Retail reloads the destination after the callback.
-		RaceFlag_SetDrawOrder(1);
-		MainRaceTrack_RequestLoad(raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]);
 	}
-}
 	return;
 }
 

@@ -131,9 +131,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 	// Actually play the movie
 	case SCRAP_PLAY:
 	{
-		s32 stateValue;
 		struct GameTracker *gameTracker;
-		u32 gameTrackerPage;
 		s32 nativeUploaded;
 		s16 nativeSrcX;
 		s16 nativeSrcY;
@@ -141,27 +139,23 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		int getButtonPress;
 
 #ifdef CTR_NATIVE
-		(void)stateValue;
 		(void)gameTracker;
-		(void)gameTrackerPage;
 #endif
 #ifndef CTR_NATIVE
-		CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
-		stateValue = 1;
 		// infinite loop (cause this is scrapbook),
 		// keep doing DecodeFrame and VSync until done
 		for (;;)
 		{
-			gameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
-			if (MM_Video_DecodeFrame(gameTracker->db[stateValue - gameTracker->swapchainIndex].drawEnv.ofs[0],
-			                         gameTracker->db[stateValue - gameTracker->swapchainIndex].drawEnv.ofs[1] + 4) != 0)
+			gameTracker = GAME_TRACKER;
+			if (MM_Video_DecodeFrame(gameTracker->db[1 - gameTracker->swapchainIndex].drawEnv.ofs[0],
+			                         gameTracker->db[1 - gameTracker->swapchainIndex].drawEnv.ofs[1] + 4) != 0)
 			{
 				break;
 			}
 			VSync(0);
 		}
 
-		if ((MM_Video_CheckIfFinished(0) == stateValue) || ((buttonTapPerPlayer[0] & SCRAPBOOK_SKIP_INPUT) != 0))
+		if ((MM_Video_CheckIfFinished(0) == 1) || ((buttonTapPerPlayer[0] & SCRAPBOOK_SKIP_INPUT) != 0))
 #else
 		getButtonPress = (buttonTapPerPlayer[0] & SCRAPBOOK_SKIP_INPUT);
 		nativeUploaded = 0;

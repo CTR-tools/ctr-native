@@ -175,28 +175,21 @@ void ElimBG_Activate(struct GameTracker *gGT)
 
 void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused)
 {
-	u32 flags;
-	u32 updatedFlags;
 	u32 pauseMask;
 	u32 clearedFlags;
 
 	// if game is being paused
 	if (boolGameIsPaused)
 	{
-		flags = inst->flags;
-
-		if (flags & HIDE_MODEL)
+		if (inst->flags & HIDE_MODEL)
 		{
-			updatedFlags = flags | INVISIBLE_BEFORE_PAUSE;
+			inst->flags |= INVISIBLE_BEFORE_PAUSE;
 		}
 		else
 		{
-			updatedFlags = flags & ~INVISIBLE_BEFORE_PAUSE;
+			inst->flags &= ~INVISIBLE_BEFORE_PAUSE;
 		}
 
-		inst->flags = updatedFlags;
-		// NOTE(aalhendi): Retail stores and reloads flags between the two pause stages.
-		CTR_PSX_MEMORY_BARRIER();
 		inst->flags |= (INVISIBLE_DURING_PAUSE | HIDE_MODEL);
 
 		return;
