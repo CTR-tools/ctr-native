@@ -363,7 +363,7 @@ weapon icons and battle points/lives icons will be missing on those tracks.
 | `smooth_scaling`           | `true` / `false`                       | `true`   | Use linear filtering when presenting scaled output                                                     |
 | `fxaa`                     | `true` / `false`                       | `false`  | Apply FXAA to the 3D scene before drawing the HUD, menus and text.                                     |
 | `texture_filtering`        | `true` / `false`                       | `false`  | Enable bilinear filtering for PSX textures                                                             |
-| `anisotropic_filtering`    | `true` / `false`                       | `false`  | Enable up to 16x anisotropic filtering for PSX textures                                                |
+| `anisotropic_filtering`    | `true` / `false`                       | `false`  | Hardware anisotropy up to 16x for minification. Close-ups follow `texture_filtering`.                  |
 | `pgxp`                     | `Off`, `Geometry`, `Perspective`       | `Off`    | Sub-pixel vertex precision; `Geometry` removes PS1 polygon wobble, `Perspective` also un-warps textures |
 
 ### Developer Hacks
