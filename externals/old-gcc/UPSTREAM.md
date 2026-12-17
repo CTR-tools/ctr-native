@@ -794,3 +794,20 @@ companion binaries are unchanged). `tests/check_sdata_strings.sh` checks
 default-ON cross-compiler identity, precedence, plain and `-fdata-sections`
 modes, and separation between string-initialized `char` arrays and non-string
 byte arrays/scalars.
+
+## Post-reload CSE opt-out (`-fno-reload-cse`)
+
+`generic-reload-cse-2.8.1.patch` adds `-freload-cse` / `-fno-reload-cse`
+(default ON so existing compilation is unchanged). When `-fno-reload-cse` is
+passed, `rest_of_compilation` skips the GCC 2.8.x `reload_cse_regs` pass while
+keeping all earlier CSE, allocation, scheduling, and delay-slot passes intact,
+matching the pre-2.8.0 compilation model used by the PlayStation SDK libraries.
+
+The patch follows `mips-sdata-strings-2.8.1.patch`. Its SHA-256 is
+`f7b298b93042d111ebbaa9dbd6396f6caaef0f3b9fabe3434c32a69f870f8183`, and the
+rebuilt statically linked Linux i386 `cc1` SHA-256 is
+`5bea080b035c8ed7e969a945829ce1929b583624f3a984fa35909f84767951a7` (the four
+companion binaries are unchanged). `tests/check_reload_cse.sh` checks
+default-ON cross-compiler identity, `-O0` invariance, flag precedence, duplicate
+immediate folding when ON versus retention when OFF, and preserved volatile and
+call effects.

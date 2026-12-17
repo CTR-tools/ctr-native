@@ -1,0 +1,27 @@
+--- a/toplev.c
++++ b/toplev.c
+@@ -453,6 +453,7 @@ int flag_thread_jumps;
+ /* Preserve the default final cross-jumping optimization unless disabled.  */
+ int flag_crossjumping = 1;
+ int flag_loop_optimize = 1;
++int flag_reload_cse = 1;
+ 
+ /* Nonzero enables strength-reduction in loop.c.  */
+ 
+@@ -688,6 +689,7 @@ struct { char *string; int *variable; int on_value;} f_options[] =
+   {"thread-jumps", &flag_thread_jumps, 1},
+   {"crossjumping", &flag_crossjumping, 1},
+   {"loop-optimize", &flag_loop_optimize, 1},
++  {"reload-cse", &flag_reload_cse, 1},
+   {"strength-reduce", &flag_strength_reduce, 1},
+   {"unroll-loops", &flag_unroll_loops, 1},
+   {"unroll-all-loops", &flag_unroll_all_loops, 1},
+@@ -3556,7 +3558,7 @@ rest_of_compilation (decl)
+   reload_completed = 1;
+ 
+   /* Do a very simple CSE pass over just the hard registers.  */
+-  if (optimize > 0)
++  if (optimize > 0 && flag_reload_cse)
+     reload_cse_regs (insns);
+ 
+   /* On some machines, the prologue and epilogue code, or parts thereof,

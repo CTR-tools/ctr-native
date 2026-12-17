@@ -68,6 +68,9 @@ RUN chmod u+w flags.h toplev.c varasm.c config/mips/mips.h config/mips/mips.c &&
 RUN echo '31334cbdfbef477afac12258e026fac6bce8a44a3cecc06c0879afa027369ea5  ../patches/mips-sdata-strings-2.8.1.patch' | sha256sum -c -
 RUN chmod u+w flags.h toplev.c config/mips/mips.c && patch --batch --forward --fuzz=0 --no-backup-if-mismatch -u -p1 < ../patches/mips-sdata-strings-2.8.1.patch
 
+RUN echo 'f7b298b93042d111ebbaa9dbd6396f6caaef0f3b9fabe3434c32a69f870f8183  ../patches/generic-reload-cse-2.8.1.patch' | sha256sum -c -
+RUN chmod u+w toplev.c && patch --batch --forward --fuzz=0 --no-backup-if-mismatch -u -p1 < ../patches/generic-reload-cse-2.8.1.patch
+
 RUN ./configure \
     --target=mips-sony-psx \
     --prefix=/opt/cross \
@@ -112,6 +115,7 @@ RUN sh /work/tests/check_continuation_constants.sh /work/gcc-${VERSION}/gcc /wor
 RUN sh /work/tests/check_spill_home.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 RUN sh /work/tests/check_data_sections.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 RUN sh /work/tests/check_sdata_strings.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
+RUN sh /work/tests/check_reload_cse.sh /work/gcc-${VERSION}/gcc /work/gcc-${VERSION}
 
 FROM scratch AS export
 COPY prebuilt/linux-i386/2.8.1/ /
