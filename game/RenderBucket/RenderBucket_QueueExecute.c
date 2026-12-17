@@ -1,4 +1,5 @@
 #include <common.h>
+#include <platform/native_perf.h>
 #include <platform/config/native_config.h>
 #include <platform/graphics/native_draw_distance.h>
 #include <render_bucket_scratch.h>
@@ -5040,8 +5041,10 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	return 1;
 }
 
-void RenderBucket_Execute(void *param_1, struct PrimMem *param_2)
+void RenderBucket_Execute(void *param_1, struct PrimMem *param_2, const struct GameTracker *benchmarkGrid)
 {
+	// Count a kart once even if multiple entries emit primitives for it.
+	bool submitted[RACE_FIELD_CONFIG_MAX_RACERS] = {false};
 	struct RenderBucketEntry *entry = (struct RenderBucketEntry *)param_1;
 	struct RenderBucketExecuteScratch *scratch = RenderBucket_Scratch();
 
@@ -5061,9 +5064,33 @@ void RenderBucket_Execute(void *param_1, struct PrimMem *param_2)
 
 		void *start = param_2->cursor;
 		RenderBucket_DispatchDrawFunc(&ctx);
+		if (benchmarkGrid && start != param_2->cursor)
+		{
+			for (int i = 0; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
+			{
+				struct Driver *driver = benchmarkGrid->drivers[i];
+				if (driver && driver->instSelf == ctx.inst)
+				{
+					submitted[i] = true;
+					break;
+				}
+			}
+		}
 		if (renderCapture.recording)
 		{
 			RenderCapture_MarkModel(ctx.inst, ctx.idpp, start, param_2->cursor);
 		}
+	}
+	if (benchmarkGrid)
+	{
+		int spawned = 0, drawn = 0, moving = 0;
+		for (int i = 0; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
+		{
+			const struct Driver *driver = benchmarkGrid->drivers[i];
+			spawned += driver != NULL;
+			moving += driver && driver->speedApprox != 0 && benchmarkGrid->trafficLightsTimer <= 0;
+			drawn += submitted[i];
+		}
+		NativePerf_RecordGrid(spawned, drawn, moving);
 	}
 }

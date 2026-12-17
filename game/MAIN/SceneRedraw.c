@@ -214,7 +214,7 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	{
 		return false;
 	}
-	RenderBucket_Execute(buf->entries, &db->primMem);
+	RenderBucket_Execute(buf->entries, &db->primMem, NULL);
 	if (renderCapture.layers.tires.first)
 	{
 		for (size_t i = 0; i < renderCapture.count; i++)

@@ -1,4 +1,5 @@
 #include <platform/native_bench.h>
+#include <race_field_limits.h>
 #include <platform/custom-tracks/native_track_registry.h>
 #include <platform/native_audio.h>
 #include <platform.h>
@@ -15,6 +16,12 @@ enum
 static int s_benchRedraws;
 static enum NativePresentationMode s_presentation;
 static bool s_benchActive;
+static bool s_benchGrid16;
+
+bool NativeBench_Grid16(void)
+{
+	return s_benchGrid16;
+}
 static const char *s_benchLevel;
 static bool s_benchFullDetail;
 static bool s_benchLevelMesh;
@@ -89,6 +96,7 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	const char *redraws = NativeBench_ArgValue(argc, argv, "--bench-redraws");
 	s_benchLevel = level;
 	s_benchActive = level != NULL;
+	s_benchGrid16 = false;
 	s_benchFullDetail = false;
 	s_benchLevelMesh = false;
 	s_benchLevelProjection = false;
@@ -120,6 +128,13 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	}
 	for (int i = 1; i < argc; i++)
 	{
+		if (strcmp(argv[i], "--bench-grid16") == 0)
+		{
+			NativeConfig_DisableSave();
+			s_benchGrid16 = true;
+			g_config.raceKartCount = RACE_FIELD_CONFIG_MAX_RACERS;
+			g_config.botSelectionMode = BOT_SELECTION_RANDOM_ALL;
+		}
 		if (strcmp(argv[i], "--bench-full-detail") == 0)
 		{
 			s_benchFullDetail = true;

@@ -121,6 +121,33 @@ GPU execution directly.
 
 ## Comparing
 
+### 16-kart race start on Windows
+
+Build the Release diagnostics target in `build-diag`. Run from the repository
+root and rebuild the candidate between the first and second commands.
+
+```
+python scripts/perf/series.py grid-base --init --grid16 --repeats 4
+python scripts/perf/series.py grid-step1 --previous grid-base --grid16 --repeats 4
+python scripts/perf/series.py grid-step1 --report
+```
+
+This separate comparison chain uses Native mode on Dingo Canyon. The
+benchmark requests 16 racers from the full bot pool and disables config
+saves. The camera follows the rear of the pack down the opening straight.
+
+The main result covers 60 confirmed frames after skipping 288 demo frames.
+Every measured frame requires 16 spawned drivers, 16 moving after the green
+light and 16 distinct kart models emitting primitives. The parked control
+covers 130 frames after skipping 106 in the same run. Queue and execute
+times include all scene instances. Track geometry and effects change as the
+camera moves, so the difference between windows cannot isolate kart cost.
+
+The counters measure submission before rasterization. Karts may occlude
+one another. The reference image at frame 645 is captured after the timed
+window to avoid measuring readback. The report saves both windows under
+the Dingo Canyon entry in `results.json`.
+
 ### Three-track Native comparisons on Windows
 
 Build the Release diagnostics target in `build-diag` and install Sunset Vista

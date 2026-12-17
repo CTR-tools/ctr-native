@@ -28,6 +28,22 @@ class SeriesTests(unittest.TestCase):
             self.assertNotIn("--bench-full-detail", flags)
             self.assertEqual(flags[flags.index("--bench-level") + 1], series.TRACKS[track])
 
+    def test_grid16(self):
+        track, = series.grid_args()
+        self.assertEqual(track, "dingo-canyon")
+        self.assertIn("--bench-grid16", series.grid_args()[track])
+        self.assertNotIn("--bench-grid16", series.suite_args()[track])
+        frames = [dict(frame_index=str(i), grid_spawned="16", grid_submitted="16", grid_moving="16",
+                       mainframe_queue_instances_ms="0.1", mainframe_execute_instances_ms=str(i))
+                  for i in (1, 2)]
+        self.assertEqual(series.grid_metrics(frames)["mainframe_execute_instances_ms"], 1.5)
+        self.assertEqual(series.window(True), (288, 60))
+        with self.assertRaisesRegex(ValueError, "moving karts"):
+            series.grid_metrics(frames, moving=False)
+        for key in ("grid_spawned", "grid_submitted", "grid_moving"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "frame 2"):
+                series.grid_metrics([frames[0], dict(frames[1], **{key: "15"})])
+
     def test_average_includes_every_launch(self):
         runs = [dict(variant="new", mode=m, mean=t, level_draw_1p_ms=3, frame_draws=10)
                 for m, t in [("low", 32), ("high", 24), ("high", 25), ("mixed", 39)]]

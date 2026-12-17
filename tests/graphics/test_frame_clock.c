@@ -71,6 +71,12 @@ static void TestPlayableMode(void)
 	NativeBench_ConfigureFromArgs(5, raster);
 	CTR_TEST_CHECK(NativeBench_LevelRaster() && NativeBench_LevelProjection(), "rasterization and projection checks can run together");
 	NativeBench_ConfigureFromArgs(1, normal);
+	char *grid[] = {"game", "--bench-level", "0", "--bench-grid16"};
+	saveDisabled = false;
+	NativeBench_ConfigureFromArgs(4, grid);
+	CTR_TEST_CHECK(NativeBench_Grid16() && g_config.raceKartCount == 16 && saveDisabled, "16-kart benchmark overrides only this session");
+	NativeBench_ConfigureFromArgs(1, normal);
+	CTR_TEST_CHECK(!NativeBench_Grid16(), "regular launch clears the grid camera");
 	CTR_TEST_CHECK(!NativeBench_LevelMesh() && !NativeBench_FullDetail() && NativeBench_ResolveLevel(NULL), "normal launch needs no benchmark track");
 }
 

@@ -16,6 +16,7 @@ TRACK = Path("assets/tracks/sunset-vista")
 ARGS = ["--bench-level", "local:sunset-vista", "--bench-frames", "250",
         "--bench-no-vsync", "--bench-full-detail", "--bench-level-raster", "--bench-unpaced"]
 WARMUP, COUNT = 106, 130
+GRID_WINDOW = (288, 60)
 TRACKS = {
     "dingo-canyon": "0", "hot-air-skyway": "7", "sunset-vista": "local:sunset-vista",
 }
@@ -24,6 +25,16 @@ TRACKS = {
 def suite_args():
     return {name: ["--bench-level", level, "--bench-frames", "250", "--bench-no-vsync",
                    "--bench-unpaced", "--native-renderer"] for name, level in TRACKS.items()}
+
+
+def window(grid16):
+    return GRID_WINDOW if grid16 else (WARMUP, COUNT)
+
+
+def grid_args():
+    return {"dingo-canyon": ["--bench-level", TRACKS["dingo-canyon"], "--bench-frames", "360",
+                             "--bench-no-vsync", "--bench-unpaced", "--native-renderer",
+                             "--bench-grid16", "--perf-reference", "645"]}
 
 
 def digest(path):
@@ -59,9 +70,11 @@ def schedule(names, repeats, tracks=("",)):
                 yield i + 1, track, name
 
 
-def run(name, previous, repeats, suite=False):
+def run(name, previous, repeats, suite=False, grid16=False):
     dest = folder(name)
-    settings = dict(args=suite_args() if suite else ARGS, warmup=WARMUP, count=COUNT, inputs=inputs())
+    warmup, count = window(grid16)
+    args = grid_args() if grid16 else suite_args() if suite else ARGS
+    settings = dict(args=args, warmup=warmup, count=count, inputs=inputs())
     variants = {}
     if previous:
         prior = read(folder(previous) / "manifest.json")
@@ -83,7 +96,7 @@ def run(name, previous, repeats, suite=False):
     manifest = dict(baseline=variants.get("baseline", name), variants=variants,
                     settings=settings, head=git, sha256=digest(exe), repeats=repeats)
     save(dest / "manifest.json", manifest)
-    races = settings["args"] if suite else {"": ARGS}
+    races = settings["args"] if suite or grid16 else {"": ARGS}
     for index, track, variant in schedule(list(dict.fromkeys(variants.values())), repeats, races):
         source = folder(variant)
         binary = EXE.parent / f"series-{variant}" / EXE.name
@@ -130,24 +143,36 @@ def classify(before, frames):
     return modes.pop() if len(modes) == 1 else "mixed"
 
 
-def measure(path, level=None):
+def grid_metrics(frames, moving=True):
+    for frame in frames:
+        if frame.get("grid_spawned") != "16" or frame.get("grid_submitted") != "16":
+            raise ValueError(f"frame {frame['frame_index']}: expected 16 spawned and submitted kart models")
+        expected = "16" if moving else "0"
+        if frame.get("grid_moving") != expected:
+            raise ValueError(f"frame {frame['frame_index']}: expected {expected} moving karts")
+    return {key: stats.mean(float(r[key]) for r in frames)
+            for key in ("mainframe_queue_instances_ms", "mainframe_execute_instances_ms")}
+
+
+def measure(path, level=None, grid16=False):
     if not (path / "summary.txt").is_file():
         raise ValueError(f"{path}: missing final summary")
     race = [r for r in rows(path/"frame_times.csv") if r["loading_stage"] == "-1"
             and r["bool_demo_mode"] == "1" and r["level_id"] != "39"]
-    if len(race) < WARMUP + COUNT:
+    warmup, count = window(grid16)
+    if len(race) < warmup + count:
         raise ValueError(f"{path}: incomplete race")
-    before = race[WARMUP-1]
-    frames = race[WARMUP:WARMUP+COUNT]
+    before = race[warmup-1]
+    frames = race[warmup:warmup+count]
     ids = [int(r["frame_index"]) for r in frames]
     start = int(before["frame_index"]) + 1
-    if ids != list(range(start, start+COUNT)) or any(r["frame_presents"] != "1" for r in frames):
+    if ids != list(range(start, start+count)) or any(r["frame_presents"] != "1" for r in frames):
         raise ValueError(f"{path}: incomplete or non-contiguous race window")
-    swaps = [r for r in rows(path/"present_times.csv") if start <= int(r["frame_index"]) < start+COUNT]
+    swaps = [r for r in rows(path/"present_times.csv") if start <= int(r["frame_index"]) < start+count]
     sizes = {(r["width"], r["height"]) for r in swaps}
     if len(sizes) != 1 or [int(r["frame_index"]) for r in swaps] != ids or any(r["phase"] != "0" for r in swaps):
         raise ValueError(f"{path}: inconsistent presentation")
-    gpu = [r for r in rows(path/"gpu_frame_times.csv") if start <= int(r["frame_index"]) < start+COUNT]
+    gpu = [r for r in rows(path/"gpu_frame_times.csv") if start <= int(r["frame_index"]) < start+count]
     gpu_ms = stats.mean(float(r["gpu_ms"]) for r in gpu) if sorted(int(r["frame_index"]) for r in gpu) == ids else None
     log = (path/"run.log").read_text(errors="replace").splitlines()
     def line(key):
@@ -162,7 +187,7 @@ def measure(path, level=None):
            hashlib.sha256(json.dumps(scene).encode()).hexdigest()]
     times = [float(r["total_ms"]) for r in frames]
     mode = classify(before, frames)
-    main, other = (None, None) if mode == "unknown" else cpu_interval(before, frames[-1], COUNT)
+    main, other = (None, None) if mode == "unknown" else cpu_interval(before, frames[-1], count)
     result = dict(mode=mode, env=env, version=line("Version:"), first=start,
                   mean=stats.mean(times), median=stats.median(times), p95=percentile(times, .95),
                   p99=percentile(times, .99), main=main, other=other, gpu=gpu_ms)
@@ -170,6 +195,11 @@ def measure(path, level=None):
         result[key] = stats.mean(float(r[key]) for r in frames)
     if level is not None:
         result["geometry_ms"] = stats.mean(float(r["mainframe_level_geometry_ms"]) for r in frames)
+    if grid16:
+        result.update(grid_metrics(frames))
+        parked = race[WARMUP:WARMUP+COUNT]
+        result["parked"] = grid_metrics(parked, moving=False)
+        result["parked"]["mean"] = stats.mean(float(r["total_ms"]) for r in parked)
     return result
 
 
@@ -182,7 +212,8 @@ def report(name):
     dest = folder(name)
     manifest = read(dest/"manifest.json")
     settings = manifest["settings"]
-    if settings["args"] not in (ARGS, suite_args()) or (settings["warmup"], settings["count"]) != (WARMUP, COUNT):
+    expected_window = window(settings["args"] == grid_args())
+    if settings["args"] not in (ARGS, suite_args(), grid_args()) or (settings["warmup"], settings["count"]) != expected_window:
         raise ValueError(f"{name}: use the protocol version that recorded this series")
     variants = manifest["variants"]
     builds = list(dict.fromkeys(variants.values()))
@@ -190,7 +221,7 @@ def report(name):
     for role, variant in variants.items():
         print(f"{role}: {variant} sha256={snapshots[variant]['sha256']}")
     results = {}
-    tracks = TRACKS if isinstance(settings["args"], dict) else {"": None}
+    tracks = {k: TRACKS[k] for k in settings["args"]} if isinstance(settings["args"], dict) else {"": None}
     for track, level in tracks.items():
         if track:
             print(track)
@@ -203,7 +234,7 @@ def report_track(dest, builds, manifest, track, level):
     print("run              otherCPU   mean median    p95    p99   main  other    GPU   draw   swap  level")
     for index, _, variant in schedule(builds, manifest["repeats"]):
         path = dest / f"{index:02}-{variant}"
-        record = measure(path, level)
+        record = measure(path, level, manifest["settings"]["args"] == grid_args())
         if records and record["env"] != records[0]["env"]:
             raise ValueError(f"{path}: driver, resolution or race sequence changed")
         record.update(variant=variant, repeat=index)
@@ -227,6 +258,12 @@ def report_track(dest, builds, manifest, track, level):
         if track:
             mean = stats.mean(r["geometry_ms"] for r in records if r["variant"] == variant)
             geometry = f"geometry {mean:.2f} ms "
+        if manifest["settings"]["args"] == grid_args():
+            parked = stats.mean(r["parked"]["mean"] for r in records if r["variant"] == variant)
+            geometry += f"parked {parked:.2f} ms "
+            for stage in ("queue", "execute"):
+                mean = stats.mean(r[f"mainframe_{stage}_instances_ms"] for r in records if r["variant"] == variant)
+                geometry += f"{stage} {mean:.3f} ms "
         print(f"{variant} n={manifest['repeats']} mean {avg['mean']:.2f} ms "
               f"{geometry}level {avg['level_draw_1p_ms']:.2f} ms draws {avg['frame_draws']:.1f}")
     return records
@@ -240,10 +277,12 @@ if __name__ == "__main__":
     action.add_argument("--previous", help="previous series, whose fixed baseline is also re-run")
     parser.add_argument("--repeats", type=int, default=6)
     action.add_argument("--report", action="store_true", help="read an existing series without launching the game")
-    parser.add_argument("--suite", action="store_true", help="benchmark Dingo Canyon, Hot Air Skyway and Sunset Vista with playable Native settings")
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--grid16", action="store_true", help="require 16 submitted karts on the Dingo Canyon grid")
+    scenario.add_argument("--suite", action="store_true", help="benchmark Dingo Canyon, Hot Air Skyway and Sunset Vista with playable Native settings")
     args = parser.parse_args()
     if not args.report:
         if args.repeats < 3:
             parser.error("at least three independent launches per build required")
-        run(args.name, args.previous, args.repeats, args.suite)
+        run(args.name, args.previous, args.repeats, args.suite, args.grid16)
     report(args.name)

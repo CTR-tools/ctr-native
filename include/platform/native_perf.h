@@ -69,6 +69,7 @@ void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick);
 // Adds what one batch handed to the renderer to the current frame's row.
 void NativePerf_CountBatch(u32 vertices, u32 splits, u32 emptyPasses);
 void NativePerf_CountPresent(int phase, int width, int height);
+void NativePerf_RecordGrid(u32 spawned, u32 submitted, u32 moving);
 void NativePerf_BeginScope(enum NativePerfBucket bucket);
 void NativePerf_EndScope(enum NativePerfBucket bucket);
 #else

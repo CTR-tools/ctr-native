@@ -125,6 +125,14 @@ global_variable u32 s_frameBatches;
 global_variable u32 s_framePresents;
 global_variable u32 s_frameDraws;
 global_variable u32 s_frameEmptyPasses;
+global_variable u32 s_gridSpawned, s_gridSubmitted, s_gridMoving;
+
+void NativePerf_RecordGrid(u32 spawned, u32 submitted, u32 moving)
+{
+	s_gridSpawned = spawned;
+	s_gridSubmitted = submitted;
+	s_gridMoving = moving;
+}
 global_variable u64 s_scopeStartCounter[NATIVE_PERF_BUCKET_COUNT];
 global_variable s32 s_scopeDepth[NATIVE_PERF_BUCKET_COUNT];
 global_variable struct NativePerfFrameInfo s_frameBeginInfo;
@@ -278,7 +286,7 @@ internal void NativePerf_WriteCsvHeader(FILE *file)
 		fprintf(file, ",%s", NativePerf_BucketName((enum NativePerfBucket)bucket));
 	}
 
-	fprintf(file, ",frame_vertices,frame_splits,frame_batches,frame_presents,frame_draws,frame_empty_passes,thread_cpu_total_ms,process_cpu_total_ms");
+	fprintf(file, ",frame_vertices,frame_splits,frame_batches,frame_presents,frame_draws,frame_empty_passes,thread_cpu_total_ms,process_cpu_total_ms,grid_spawned,grid_submitted,grid_moving");
 
 	fprintf(file, "\n");
 }
@@ -617,6 +625,7 @@ void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info)
 	s_framePresents = 0;
 	s_frameDraws = 0;
 	s_frameEmptyPasses = 0;
+	s_gridSpawned = s_gridSubmitted = s_gridMoving = 0;
 	memset(s_frameBucketMs, 0, sizeof(s_frameBucketMs));
 	memset(s_scopeDepth, 0, sizeof(s_scopeDepth));
 	memset(s_scopeStartCounter, 0, sizeof(s_scopeStartCounter));
@@ -702,6 +711,7 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 	}
 	fprintf(s_csvFile, ",%u,%u,%u,%u,%u,%u", s_frameVertices, s_frameSplits, s_frameBatches, s_framePresents, s_frameDraws, s_frameEmptyPasses);
 	NativePerf_WriteCpuTimes(s_csvFile);
+	fprintf(s_csvFile, ",%u,%u,%u", s_gridSpawned, s_gridSubmitted, s_gridMoving);
 	fputc('\n', s_csvFile);
 
 	s_rowsSinceFlush++;

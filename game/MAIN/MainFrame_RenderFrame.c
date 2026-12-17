@@ -39,6 +39,11 @@ static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 	}
 }
 
+static bool MainFrame_GridBenchmark(const struct GameTracker *game)
+{
+	return NativeBench_Grid16() && game->boolDemoMode && game->levelID == DINGO_CANYON && sdata->Loading.stage == LOAD_IDLE;
+}
+
 bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepads, struct Level *lev)
 {
 	RenderCapture_Begin(gGT);
@@ -98,6 +103,30 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	MainFrame_UpdateUIProjection(gGT);
 
+	if (MainFrame_GridBenchmark(gGT))
+	{
+		// The Dingo Canyon start runs along -Z. Follow the back of the pack
+		// through the opening straight without changing the drivers' positions.
+		enum { GRID_CENTER_X = 770, CAMERA_HEIGHT = 3020, TRAILING_DISTANCE = 800, CAMERA_PITCH = 1740 };
+		struct PushBuffer *view = &gGT->pushBuffer[0];
+		int rear = INT16_MIN;
+		for (size_t i = 0; i < len(gGT->drivers); i++)
+		{
+			const struct Driver *driver = gGT->drivers[i];
+			if (driver && (driver->posCurr.z >> 8) > rear)
+			{
+				rear = driver->posCurr.z >> 8;
+			}
+		}
+		if (rear != INT16_MIN)
+		{
+			view->pos = (SVec3){GRID_CENTER_X, CAMERA_HEIGHT, rear + TRAILING_DISTANCE};
+			view->rot = (SVec3){CAMERA_PITCH, 0, 0};
+			view->distanceToScreen_PREV = 256;
+			NativePgxp_ClearPosition(&view->pos);
+			NativePgxp_ClearPosition(&view->rot);
+		}
+	}
 	CameraView_PrepareTick(gGT);
 	WeatherFrame_UpdateIntensity(gGT);
 	DropRain_MakeSound(gGT);
@@ -693,7 +722,7 @@ void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT)
 		return;
 	}
 
-	RenderBucket_Execute(gGT->ptrRenderBucketInstance, &gGT->backBuffer->primMem);
+	RenderBucket_Execute(gGT->ptrRenderBucketInstance, &gGT->backBuffer->primMem, MainFrame_GridBenchmark(gGT) ? gGT : NULL);
 }
 
 void RenderAllTires(struct GameTracker *gGT)
