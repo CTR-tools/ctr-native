@@ -66,6 +66,7 @@ struct NativeGpuTimerQuery
 {
 	GLuint id;
 	u32 frameIndex;
+	u32 tick;
 	b32 pending;
 };
 
@@ -373,7 +374,7 @@ internal void NativeRenderer_ResolveGpuMeasurements(b32 waitForResults)
 
 		GLuint elapsedNanoseconds;
 		glGetQueryObjectuiv(query->id, GL_QUERY_RESULT, &elapsedNanoseconds);
-		NativePerf_RecordGpuFrame(query->frameIndex, (f64)elapsedNanoseconds / 1000000.0);
+		NativePerf_RecordGpuFrame(query->frameIndex, (f64)elapsedNanoseconds / 1000000.0, query->tick);
 		query->pending = false;
 	}
 }
@@ -439,6 +440,7 @@ void NativeRenderer_BeginScene(void)
 		if (!query->pending)
 		{
 			query->frameIndex = gpuFrameIndex;
+			query->tick = NativePerf_CurrentFrameIndex();
 			query->pending = true;
 			glBeginQuery(GL_TIME_ELAPSED, query->id);
 			s_gpuTimerActive = true;

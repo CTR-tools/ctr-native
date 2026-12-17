@@ -17,9 +17,11 @@
 #include <string.h>
 
 #if defined(_WIN32)
+#include "platform/native_win32.h"
 #include <direct.h>
 #include <sys/stat.h>
 #else
+#include <time.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #endif
@@ -276,7 +278,7 @@ internal void NativePerf_WriteCsvHeader(FILE *file)
 		fprintf(file, ",%s", NativePerf_BucketName((enum NativePerfBucket)bucket));
 	}
 
-	fprintf(file, ",frame_vertices,frame_splits,frame_batches,frame_presents,frame_draws,frame_empty_passes");
+	fprintf(file, ",frame_vertices,frame_splits,frame_batches,frame_presents,frame_draws,frame_empty_passes,thread_cpu_total_ms,process_cpu_total_ms");
 
 	fprintf(file, "\n");
 }
@@ -473,7 +475,7 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 	}
 	s_lastPresent = 0;
 	fprintf(s_presentCsvFile, "frame_index,phase,interval_ms,width,height\n");
-	fprintf(s_gpuCsvFile, "renderer_frame_index,gpu_ms\n");
+	fprintf(s_gpuCsvFile, "renderer_frame_index,gpu_ms,frame_index\n");
 	fflush(s_gpuCsvFile);
 	s_enabled = 1;
 
@@ -555,14 +557,19 @@ void NativePerf_Shutdown(void)
 	s_enabled = 0;
 }
 
-void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs)
+u32 NativePerf_CurrentFrameIndex(void)
+{
+	return s_frameIndex;
+}
+
+void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick)
 {
 	if (!s_enabled || (s_gpuCsvFile == NULL))
 	{
 		return;
 	}
 
-	fprintf(s_gpuCsvFile, "%u,%.3f\n", frameIndex, gpuMs);
+	fprintf(s_gpuCsvFile, "%u,%.3f,%u\n", frameIndex, gpuMs, tick);
 	s_gpuFrameCount++;
 	s_totalGpuFrameMs += gpuMs;
 	if (gpuMs > s_maxGpuFrameMs)
@@ -620,6 +627,40 @@ void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info)
 	s_frameOpen = 1;
 }
 
+// Cumulative counters avoid rounding short frames to the OS accounting quantum.
+// Compare endpoint differences over the same interval across all threads.
+static void NativePerf_WriteCpuTimes(FILE *file)
+{
+#if defined(_WIN32)
+	FILETIME created, exited, kernel, user;
+	for (int i = 0; i < 2; i++)
+	{
+		BOOL ok = i ? GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)
+		            : GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user);
+		fputc(',', file);
+		if (ok)
+		{
+			u64 k = ((u64)kernel.dwHighDateTime << 32) | kernel.dwLowDateTime;
+			u64 u = ((u64)user.dwHighDateTime << 32) | user.dwLowDateTime;
+			fprintf(file, "%.3f", (k + u) / 10000.0);
+		}
+	}
+#elif defined(CLOCK_THREAD_CPUTIME_ID) && defined(CLOCK_PROCESS_CPUTIME_ID)
+	const clockid_t clocks[] = {CLOCK_THREAD_CPUTIME_ID, CLOCK_PROCESS_CPUTIME_ID};
+	for (int i = 0; i < 2; i++)
+	{
+		struct timespec value;
+		fputc(',', file);
+		if (clock_gettime(clocks[i], &value) == 0)
+		{
+			fprintf(file, "%.3f", value.tv_sec * 1000.0 + value.tv_nsec / 1000000.0);
+		}
+	}
+#else
+	fputs(",,", file);
+#endif
+}
+
 void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 {
 	f64 dominantMs;
@@ -659,7 +700,9 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 		fprintf(s_csvFile, ",%.3f", s_frameBucketMs[bucket]);
 		s_bucketTotals[bucket] += s_frameBucketMs[bucket];
 	}
-	fprintf(s_csvFile, ",%u,%u,%u,%u,%u,%u\n", s_frameVertices, s_frameSplits, s_frameBatches, s_framePresents, s_frameDraws, s_frameEmptyPasses);
+	fprintf(s_csvFile, ",%u,%u,%u,%u,%u,%u", s_frameVertices, s_frameSplits, s_frameBatches, s_framePresents, s_frameDraws, s_frameEmptyPasses);
+	NativePerf_WriteCpuTimes(s_csvFile);
+	fputc('\n', s_csvFile);
 
 	s_rowsSinceFlush++;
 	if (s_rowsSinceFlush >= NATIVE_PERF_FLUSH_INTERVAL)

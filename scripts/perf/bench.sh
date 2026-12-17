@@ -9,9 +9,8 @@ level=${2:-261}
 frames=${3:-3600}
 exe=${4:-build-diag/crash_team_racing_expanded.exe}
 
-rm -rf "debug/perf/$name"
+[[ "$name" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || { echo "Invalid run name" >&2; exit 1; }
 mkdir -p debug/perf
-"./$exe" --perf --bench-level "$level" --bench-frames "$frames" > "debug/perf/$name.stdout.txt" 2>&1
-mkdir -p "debug/perf/$name"
-cp debug/perf/perf-latest/* "debug/perf/$name/"
+mkdir "debug/perf/$name"
+"./$exe" --perf --bench-level "$level" --bench-frames "$frames" --perf-dir "debug/perf/$name" > "debug/perf/$name/run.log" 2>&1
 echo "saved debug/perf/$name"

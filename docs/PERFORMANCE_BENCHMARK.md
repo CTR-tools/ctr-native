@@ -121,12 +121,62 @@ GPU execution directly.
 
 ## Comparing
 
+### Repeated Sunset Vista runs on Windows
+
+Build the Release diagnostics target in `build-diag` with PGXP Perspective
+selected. From the repository root, freeze the initial build once. After
+each code change rebuild the target and provide the last measured series.
+
+```
+python scripts/perf/series.py base --init --repeats 8
+python scripts/perf/series.py step1 --previous base
+python scripts/perf/series.py step2 --previous step1
+python scripts/perf/series.py step2 --report
+python scripts/perf/test_series.py
+```
+
+Keep the snapshots in `build-diag/series-<name>` and the manifests, raw
+reports and results in `debug/perf/series/<name>`. Each series needs a new
+name. The manifest records the executable SHA-256 and checkout HEAD. A local
+build can include uncommitted changes, so use the hash for binary identity.
+The runner rotates launch order across the original baseline, previous
+snapshot and candidate. It checks hashes for the executables, local INIs and
+Sunset Vista files. A changed setup requires a new baseline. Historical
+medians remain separate from newly measured reference runs.
+
+Each process runs unpaced at full detail with VSync off and GPU raster
+enabled. Timing runs exclude screenshots, tick tracing and projection
+readback. The report skips 106 completed race ticks, then measures 130
+consecutive ticks with one confirmed swap each. It checks driver, resolution
+and race metadata. Check gameplay separately with deterministic traces.
+
+The report lists mean, median, p95 and p99 wall time in ms per tick.
+`main` and `other` use differences in cumulative thread and process CPU
+times across the window. Other threads include audio and driver work.
+The GPU CSV associates asynchronous queries with their originating
+`frame_index`. Missing or duplicate samples yield an unavailable GPU mean.
+GPU elapsed time can include idle gaps. CPU time, driver call durations
+and GPU time overlap and must not be added together.
+
+The local heuristic groups launches by other-thread CPU time divided by
+wall time in each half of the window. Both halves must be below 10% for
+`low` or at least 20% for `high`. This is a workload-specific indicator of
+parallel activity, not a driver setting. Mixed or unknown runs remain
+visible but receive no verdict. Compare the median, range and standard
+deviation of launch means within each group. A directional result requires
+at least three launches per build in that group and non-overlapping ranges.
+Identical binaries can only show overlap, insufficient data or drift.
+Do not extrapolate a result from one group to another.
+
+### Single-run reports
+
 ```
 python scripts/perf/compare.py bench-before-1 bench-before-2 bench-after-1 bench-after-2
 ```
 
-- Run each variant at least twice: runs differ by about 3% on their own.
-- Compare work per 100k vertices, not raw work: the AI path changes the vertex count.
+- Use a fresh name with `bench.sh`. The run log lives alongside its CSVs.
+- Inspect work per 100k vertices when AI paths change the vertex count.
+  Single runs cannot establish the noise floor or a reliable speedup.
 - Check `ticks/s` for simulation throughput and `presented FPS` for swap rate.
   At 60 FPS the target interval is 16.67 ms. Inspect the p95 and p99 intervals
   for uneven pacing. Reports without swap data only support tick metrics.

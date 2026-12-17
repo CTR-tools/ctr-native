@@ -64,7 +64,8 @@ int NativePerf_IsEnabled(void);
 void NativePerf_Shutdown(void);
 void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info);
 void NativePerf_EndFrame(const struct NativePerfFrameInfo *info);
-void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs);
+u32 NativePerf_CurrentFrameIndex(void);
+void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick);
 // Adds what one batch handed to the renderer to the current frame's row.
 void NativePerf_CountBatch(u32 vertices, u32 splits, u32 emptyPasses);
 void NativePerf_CountPresent(int phase, int width, int height);
@@ -111,8 +112,9 @@ static inline void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 	(void)info;
 }
 
-static inline void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs)
+static inline void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick)
 {
+	(void)tick;
 	(void)frameIndex;
 	(void)gpuMs;
 }
