@@ -1,5 +1,5 @@
 #include <shared/ctr_test.h>
-#include <game/RenderLevel/LevelFaces.h>
+#include <game/RenderLevel/LevelSectors.h>
 #include <platform/graphics/native_projection_stats.h>
 
 struct sData sdata_static;
@@ -46,6 +46,27 @@ static void TestSurfaceVisibility(void)
 	float rows[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
 	const float lens[] = {50, 25, 100};
 	LevelSurface_Begin(&view, rows, lens);
+	struct QuadBlock blocks[2] = {0};
+	struct BSP bsp = {0};
+	bsp.data.leaf.ptrQuadBlockArray = blocks;
+	bsp.data.leaf.numQuads = 2;
+	struct VisMemBspListNode node = {.bsp = &bsp};
+	bool animated[] = {false, true};
+	struct LevelMesh mesh = {.indices = &indices, .animated = animated, .surfaces = &surface, .surfaceView = view};
+	struct LevelSurfaceResult results[2] = {0};
+	struct LevelSectorJob job = {.start = &node, .blocks = blocks, .count = len(blocks), .mesh = &mesh,
+	                             .vertices = vertices, .threshold = 100, .results = results};
+	job.matrix.m[2][2] = FP_ONE;
+	results[1].farthest = 42;
+	LevelSectors_Prepare(&job);
+	CTR_TEST_CHECK(results[0].farthest == 100 && results[0].first && results[0].second, "static sector at LOD boundary");
+	CTR_TEST_CHECK(results[1].farthest == 42, "animated block left to main thread");
+	job.threshold++;
+	LevelSectors_Prepare(&job);
+	CTR_TEST_CHECK(!results[0].farthest, "refresh near transition on the next view");
+	job.matrix.t[2] = UINT16_MAX;
+	LevelSectors_Prepare(&job);
+	CTR_TEST_CHECK(results[0].farthest == UINT16_MAX, "saturated ordering depth");
 	const SVec3 *anchor = &vertices[1].pos;
 	CTR_TEST_CHECK(!LevelSurface_Outside(&surface, &view), "centered surface");
 	CTR_TEST_CHECK(LevelSurface_Front(surface.normal[0], view.eye, anchor) &&

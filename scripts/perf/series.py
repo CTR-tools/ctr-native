@@ -75,7 +75,11 @@ def schedule(names, repeats, tracks=("",)):
                 yield i + 1, track, name
 
 
-def run(name, previous, repeats, suite=False, grid16=False):
+def variant_args(snapshot):
+    return ["--bench-parallel-sectors"] if snapshot.get("parallel_sectors") else []
+
+
+def run(name, previous, repeats, suite=False, grid16=False, parallel_sectors=False):
     dest = folder(name)
     warmup, count = window(grid16)
     args = grid_args() if grid16 else suite_args() if suite else ARGS
@@ -99,19 +103,20 @@ def run(name, previous, repeats, suite=False, grid16=False):
     shutil.copytree(EXE.parent / "resources", exe.parent / "resources")
     git = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     manifest = dict(baseline=variants.get("baseline", name), variants=variants,
-                    settings=settings, head=git, sha256=digest(exe), repeats=repeats)
+                    settings=settings, head=git, sha256=digest(exe), repeats=repeats, parallel_sectors=parallel_sectors)
     save(dest / "manifest.json", manifest)
     races = settings["args"] if suite or grid16 else {"": ARGS}
     for index, track, variant in schedule(list(dict.fromkeys(variants.values())), repeats, races):
         source = folder(variant)
         binary = EXE.parent / f"series-{variant}" / EXE.name
-        if digest(binary) != read(source / "manifest.json")["sha256"] or inputs() != settings["inputs"]:
+        snapshot = read(source / "manifest.json")
+        if digest(binary) != snapshot["sha256"] or inputs() != settings["inputs"]:
             raise ValueError(f"{variant}: binary or inputs changed")
         out = dest / track / f"{index:02}-{variant}"
         out.mkdir(parents=True)
         print(out, flush=True)
         with (out / "run.log").open("wb") as log:
-            subprocess.run([str(binary), *races[track], "--perf-dir", str(out)], stdout=log,
+            subprocess.run([str(binary), *races[track], *variant_args(snapshot), "--perf-dir", str(out)], stdout=log,
                            stderr=subprocess.STDOUT, check=True, timeout=180)
         if not (out / "summary.txt").exists() or inputs() != settings["inputs"]:
             raise ValueError(f"{out}: missing summary or changed inputs")
@@ -237,7 +242,7 @@ def report(name):
     builds = list(dict.fromkeys(variants.values()))
     snapshots = {v: read(folder(v) / "manifest.json") for v in builds}
     for role, variant in variants.items():
-        print(f"{role}: {variant} sha256={snapshots[variant]['sha256']}")
+        print(f"{role}: {variant} sha256={snapshots[variant]['sha256']}", *variant_args(snapshots[variant]))
     results = {}
     tracks = {k: TRACKS[k] for k in settings["args"]} if isinstance(settings["args"], dict) else {"": None}
     for track, level in tracks.items():
@@ -303,9 +308,10 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--grid16", action="store_true", help="require 16 submitted karts on Dingo Canyon and Sunset Vista")
     scenario.add_argument("--suite", action="store_true", help="benchmark Dingo Canyon, Hot Air Skyway and Sunset Vista with playable Native settings")
+    parser.add_argument("--parallel-sectors", action="store_true", help="enable sector worker for the new build only")
     args = parser.parse_args()
     if not args.report:
         if args.repeats < 3:
             parser.error("at least three independent launches per build required")
-        run(args.name, args.previous, args.repeats, args.suite, args.grid16)
+        run(args.name, args.previous, args.repeats, args.suite, args.grid16, args.parallel_sectors)
     report(args.name)

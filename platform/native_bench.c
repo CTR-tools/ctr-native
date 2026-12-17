@@ -17,6 +17,12 @@ static int s_benchRedraws;
 static enum NativePresentationMode s_presentation;
 static bool s_benchActive;
 static bool s_benchGrid16;
+static bool s_benchParallelSectors;
+
+bool NativeBench_ParallelSectors(void)
+{
+	return s_benchParallelSectors;
+}
 
 bool NativeBench_Grid16(void)
 {
@@ -103,6 +109,7 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	s_benchLevel = level;
 	s_benchActive = level != NULL;
 	s_benchGrid16 = false;
+	s_benchParallelSectors = false;
 	s_benchFullDetail = false;
 	s_benchLevelMesh = false;
 	s_benchLevelProjection = false;
@@ -134,6 +141,10 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	}
 	for (int i = 1; i < argc; i++)
 	{
+		if (strcmp(argv[i], "--bench-parallel-sectors") == 0)
+		{
+			s_benchParallelSectors = true;
+		}
 		if (strcmp(argv[i], "--bench-grid16") == 0)
 		{
 			NativeConfig_DisableSave();

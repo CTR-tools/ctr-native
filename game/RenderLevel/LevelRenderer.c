@@ -156,6 +156,14 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 	{
 		memcpy(residentVertices, source->ptrVertexArray, vertexBytes);
 		residentMesh = mesh;
+		if (NativeBench_ParallelSectors() && source->numQuadBlock > 2 * LEVEL_SECTOR_LEAD)
+		{
+			sectorResults = malloc(source->numQuadBlock * sizeof(*sectorResults));
+			if (sectorResults)
+			{
+				sectorWorker = NativeWorker_Create();
+			}
+		}
 	}
 	else
 	{
@@ -212,6 +220,12 @@ static void RenderLevel_ReleaseMesh(void)
 	             nativeLevelFaces.candidates, nativeLevelFaces.matched, nativeLevelFaces.draws, nativeSampleFaces.draws,
 	             nativeLevelFaces.replayDraws, nativeLevelFaces.generated);
 	Platform_Log("[LevelMesh] static draws=%u culled=%u tileGrids=%u\n", residentMesh.surfaceDraws, residentMesh.surfaceCulls, residentMesh.tileGrids);
+	Platform_Log("[LevelMesh] parallel batches=%u\n", sectorBatches);
+	sectorBatches = 0;
+	NativeWorker_Destroy(sectorWorker);
+	sectorWorker = NULL;
+	free(sectorResults);
+	sectorResults = NULL;
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	free(residentVertices);

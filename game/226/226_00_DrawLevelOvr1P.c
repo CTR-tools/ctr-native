@@ -2,7 +2,7 @@
 #include "226_midpoint.h"
 #include <platform/native_bench.h>
 #include "../RenderLevel/RenderLevelLod.h"
-#include "../RenderLevel/LevelFaces.h"
+#include "../RenderLevel/LevelSectors.h"
 
 struct DrawLevelOvr1PFaceSelector
 {
@@ -7782,7 +7782,8 @@ static int Ovr226_800a1128_DispatchFullDynamicTransitionGrid(struct PushBuffer *
 
 // Native static surfaces need only depth for the mixed scene's ordering table.
 // The shader projects the resident corners. Transition grids still own near LOD.
-static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *memory, const struct QuadBlock *block)
+static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *memory, const struct QuadBlock *block,
+                                          const struct LevelSectorJob *job, bool prepared)
 {
 	size_t number;
 	if (!LevelFaces_StaticBlock(block, &number) || number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
@@ -7790,37 +7791,14 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		return false;
 	}
 
-	const struct LevelSurface *surface = &residentMesh.surfaces[number];
-	if (LevelSurface_Outside(surface, &residentMesh.surfaceView))
+	const struct LevelSurfaceResult result = prepared ? job->results[number] : LevelSectors_Project(job, number);
+	const int farthest = result.farthest;
+	if (!farthest)
 	{
-		residentMesh.surfaceCulls++;
-		return true;
+		return false;
 	}
-
-	const u16 *indices = residentMesh.indices[number];
-	const MATRIX *matrix = &pb->matrix_ViewProj;
-	const s16 *row = matrix->m[2];
-	const int threshold = DrawLevelOvr1P_RenderScratch()->depthScale;
-	int farthest = 0;
-	for (int i = 0; i < 4; i++)
-	{
-		const SVec3 *v = &residentVertices[indices[i]].pos;
-		const s64 z = (s64)row[0] * v->x + (s64)row[1] * v->y + (s64)row[2] * v->z;
-		const s64 depth = matrix->t[2] + (z >> 12);
-		if (depth < threshold || depth <= 0)
-		{
-			return false;
-		}
-		if (depth > farthest)
-		{
-			farthest = depth > UINT16_MAX ? UINT16_MAX : (int)depth;
-		}
-	}
-
-	const SVec3 *anchor = &residentVertices[indices[1]].pos;
-	const bool both = (s32)block->draw_order_low < 0;
-	const bool first = both || LevelSurface_Front(surface->normal[0], residentMesh.surfaceView.eye, anchor);
-	const bool second = both || LevelSurface_Front(surface->normal[1], residentMesh.surfaceView.eye, anchor);
+	const bool first = result.first;
+	const bool second = result.second;
 	if (!first && !second)
 	{
 		residentMesh.surfaceCulls++;
@@ -7847,11 +7825,12 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 	return true;
 }
 
-static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block, struct LevVertex *vertices)
+static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                    struct LevVertex *vertices, const struct LevelSectorJob *job, bool prepared)
 {
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
-	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitSurface(pb, primMem, block))
+	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitSurface(pb, primMem, block, job, prepared))
 	{
 		return 1;
 	}
@@ -7901,12 +7880,17 @@ static int Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit(void)
 	return (s32)shifted < 0;
 }
 
-static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                  const int *visFaceList)
+enum { LEVEL_SECTOR_LEAD = 1536 };
+static struct NativeWorker *sectorWorker;
+static struct LevelSurfaceResult *sectorResults;
+static unsigned sectorBatches;
+
+static int DrawLevelOvr1P_EmitSectorRange(const struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                                  const int *visFaceList, const struct LevelSectorJob *job, bool prepared)
 {
 	struct LevVertex *vertices = mesh->ptrVertexArray;
-
-	while (slot != NULL)
+	const struct VisMemBspListNode *end = prepared ? NULL : job->start;
+	while (slot != end)
 	{
 		struct BSP *bsp = slot->bsp;
 		struct QuadBlock *block = bsp->data.leaf.ptrQuadBlockArray;
@@ -7927,7 +7911,7 @@ static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot
 
 			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit() && !Chaos_HideCameraQuadBlock(pb, block, mesh->ptrVertexArray))
 			{
-				if (!Ovr226_800a0f78_EmitFullDynamicQuadBlock(pb, primMem, block, vertices))
+				if (!Ovr226_800a0f78_EmitFullDynamicQuadBlock(pb, primMem, block, vertices, job, prepared))
 				{
 					return 0;
 				}
@@ -7940,8 +7924,53 @@ static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot
 
 		slot = slot->next;
 	}
-
 	return 1;
+}
+
+static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                                  const int *visFaceList)
+{
+	struct LevelSectorJob job = {0};
+	if (drawingMesh && nativeLevelFaces.direct)
+	{
+		job.blocks = drawingMesh->ptrQuadBlockArray;
+		job.count = drawingMesh->numQuadBlock;
+		job.mesh = &residentMesh;
+		job.vertices = residentVertices;
+		job.matrix = pb->matrix_ViewProj;
+		job.threshold = DrawLevelOvr1P_RenderScratch()->depthScale;
+		if (sectorWorker)
+		{
+			// Emit a prefix while the worker projects the remaining BSP leaves.
+			int lead = 0;
+			for (const struct VisMemBspListNode *node = slot; node; node = node->next)
+			{
+				lead += node->bsp->data.leaf.numQuads;
+				if (lead >= LEVEL_SECTOR_LEAD)
+				{
+					job.start = node->next;
+					break;
+				}
+			}
+			if (job.start)
+			{
+				job.results = sectorResults;
+				NativeWorker_Start(sectorWorker, LevelSectors_Prepare, &job);
+				sectorBatches++;
+			}
+		}
+	}
+
+	int complete = DrawLevelOvr1P_EmitSectorRange(slot, pb, mesh, primMem, visFaceList, &job, false);
+	if (job.start)
+	{
+		NativeWorker_Finish(sectorWorker);
+		if (complete)
+		{
+			complete = DrawLevelOvr1P_EmitSectorRange(job.start, pb, mesh, primMem, visFaceList, &job, true);
+		}
+	}
+	return complete;
 }
 
 static void DrawLevelOvr1P_SetSplitGroundThresholdScratch(void)

@@ -9,6 +9,11 @@ import series
 
 
 class SeriesTests(unittest.TestCase):
+    def test_sector_worker_belongs_to_frozen_variant(self):
+        self.assertEqual(series.variant_args({}), [])
+        self.assertEqual(series.variant_args({"parallel_sectors": False}), [])
+        self.assertEqual(series.variant_args({"parallel_sectors": True}), ["--bench-parallel-sectors"])
+
     def test_schedule(self):
         order = list(series.schedule(["base", "prev", "new"], 3))
         for i in range(3):
