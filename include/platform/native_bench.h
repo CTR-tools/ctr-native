@@ -17,6 +17,12 @@ bool NativeBench_FullDetail(void);
 bool NativeBench_LevelMesh(void);
 bool NativeBench_LevelProjection(void);
 bool NativeBench_LevelRaster(void);
+
+// Only isolated mesh and projection probes omit the playable raster path.
+static inline bool NativeBench_AllowLevelRaster(void)
+{
+	return !NativeBench_LevelMesh() || NativeBench_LevelRaster();
+}
 bool NativeBench_Active(void);
 // --bench-unpaced removes wall-clock waits and keeps loading steps repeatable.
 bool NativeBench_Unpaced(void);

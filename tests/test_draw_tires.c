@@ -236,7 +236,7 @@ static void TestIssue57Scene(void)
 			for (int reflected = 0; reflected <= 1; reflected++)
 			{
 				NativePgxp_EndFrame();
-				g_config.pgxpMode = mode;
+				g_config.renderer = mode;
 				NativePgxp_SetWorldPhase(1);
 				struct DrawTiresScratch scratch = {0};
 				scratch.wheelSprites = sprites;
@@ -295,7 +295,7 @@ static void TestIssue57Scene(void)
 		}
 	}
 	NativePgxp_EndFrame();
-	g_config.pgxpMode = PGXP_MODE_OFF;
+	g_config.renderer = PGXP_MODE_OFF;
 }
 
 static void TestSignedCoordinateBoundaries(void)
@@ -304,7 +304,7 @@ static void TestSignedCoordinateBoundaries(void)
 	const int distances[] = {32760, 32768, 32776, 40000};
 	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
 	{
-		g_config.pgxpMode = mode;
+		g_config.renderer = mode;
 		for (int axis = 0; axis < 3; axis++)
 		{
 			for (int sign = -1; sign <= 1; sign += 2)
@@ -356,7 +356,7 @@ static void TestSignedCoordinateBoundaries(void)
 		}
 	}
 	NativePgxp_EndFrame();
-	g_config.pgxpMode = PGXP_MODE_OFF;
+	g_config.renderer = PGXP_MODE_OFF;
 }
 
 static void TestWideProjectionCompatibility(void)
@@ -375,7 +375,7 @@ static void TestWideProjectionCompatibility(void)
 		for (int i = 0; i < (int)(sizeof(positions) / sizeof(positions[0])); i++)
 		{
 			NativePgxp_EndFrame();
-			g_config.pgxpMode = mode;
+			g_config.renderer = mode;
 			memset(&gteRegs, 0, sizeof(gteRegs));
 			DrawTiresSolid_SetupProjectionState(&pb);
 			CTC2(99, 5);
@@ -418,7 +418,7 @@ static void TestWideProjectionCompatibility(void)
 		}
 	}
 	NativePgxp_EndFrame();
-	g_config.pgxpMode = PGXP_MODE_OFF;
+	g_config.renderer = PGXP_MODE_OFF;
 }
 
 int main(void)

@@ -1238,14 +1238,14 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 		strcat(extra_fs_defines, "#define BILINEAR_FILTER\n");
 	}
 
-	if (isPsxShader && NativeBench_LevelMesh())
+	if (isPsxShader)
 	{
 		strcat(extra_vs_defines, "#define LEVEL_MESH\n");
-		if (NativeBench_LevelProjection() || NativeBench_LevelRaster())
+		if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
 		{
 			strcat(extra_vs_defines, "#define LEVEL_PROJECTION\n");
 		}
-		if (NativeBench_LevelRaster())
+		if (NativeBench_AllowLevelRaster())
 		{
 			strcat(extra_vs_defines, "#define LEVEL_RASTER\n");
 		}
@@ -1299,7 +1299,7 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	glBindAttribLocation(program, a_texcoord, "a_texcoord");
 	glBindAttribLocation(program, a_color, "a_color");
 	glBindAttribLocation(program, a_extra, "a_extra");
-	if (isPsxShader && NativeBench_LevelRaster())
+	if (isPsxShader && NativeBench_AllowLevelRaster())
 	{
 		glBindAttribLocation(program, a_levelOffset, "a_levelOffset");
 	}
@@ -1322,7 +1322,7 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	glUseProgram(program);
 	glUniform1iv(glGetUniformLocation(program, "s_texture"), 1, &textureSampler);
 	glUniform1iv(glGetUniformLocation(program, "s_rgLut"), 1, &lutSampler);
-	if (isPsxShader && NativeBench_LevelMesh())
+	if (isPsxShader)
 	{
 		glUniform1i(glGetUniformLocation(program, "levelVertices"), LEVEL_VERTEX_UNIT);
 		glUniform1i(glGetUniformLocation(program, "levelIndices"), LEVEL_INDEX_UNIT);
@@ -1580,7 +1580,7 @@ internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source)
 internal void NativeRenderer_InitialisePSXShaders(void)
 {
 	NativeRenderer_CompilePSXShader(&s_gteShaderPsx, gte_shader_psx);
-	if (NativeBench_LevelProjection() || NativeBench_LevelRaster())
+	if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
 	{
 		NativeProjection_SetProgram(s_gteShaderPsx.shader);
 	}
@@ -1828,7 +1828,7 @@ int NativeRenderer_InitialisePSX(void)
 			glEnableVertexAttribArray(a_color);
 			glEnableVertexAttribArray(a_extra);
 			glEnableVertexAttribArray(a_page_clut);
-			if (NativeBench_LevelRaster())
+			if (NativeBench_AllowLevelRaster())
 			{
 				glEnableVertexAttribArray(a_levelOffset);
 				glVertexAttribPointer(a_levelOffset, 2, GL_SHORT, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->levelOffset);

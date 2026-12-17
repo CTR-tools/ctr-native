@@ -365,14 +365,18 @@ weapon icons and battle points/lives icons will be missing on those tracks.
 | `fxaa`                     | `true` / `false`                       | `false`  | Apply FXAA to the 3D scene before drawing the HUD, menus and text.                                     |
 | `texture_filtering`        | `true` / `false`                       | `false`  | Enable bilinear filtering for PSX textures                                                             |
 | `anisotropic_filtering`    | `true` / `false`                       | `false`  | Hardware anisotropy up to 16x for minification. Close-ups follow `texture_filtering`.                  |
-| `pgxp`                     | `Off`, `Geometry`, `Perspective`       | `Off`    | Sub-pixel vertex precision; `Geometry` removes PS1 polygon wobble, `Perspective` also un-warps textures |
+| `renderer` | `Classic`, `PGXP Geometry`, `PGXP Perspective`, `Native` | `Classic` | Track renderer and subpixel precision |
 
 **Frame rate.** **30 FPS** keeps the game's timing. **60 FPS** adds a midpoint between simulation ticks (about 59.82 FPS).
 Auto uses the current display refresh rate and temporarily falls back to 60 Hz if the system cannot report it.
 Unlocked uses spare time between simulation updates. VSync limits presentation to the display refresh rate in all modes.
 Changes take effect in play without restarting. Extra frames cost CPU and GPU time, especially at native resolution.
 The renderer can skip overdue images, but sustained work beyond the simulation budget can still slow the game down.
-Use Geometry or Perspective PGXP for subpixel motion.
+Use `PGXP Geometry` for subpixel motion or `PGXP Perspective` to also correct texture warping.
+Experimental `Native` draws single-player track geometry on the GPU. Models, split-screen
+and levels without a prepared mesh retain the PGXP Perspective path.
+Older `pgxp` settings still load when `renderer` is absent.
+Launch with `--native-renderer` to try Native without saving changes to `config.ini` for that session.
 Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.
 The pause menu continues animating over the frozen scene. New or ambiguous elements and changed glyphs
 use the current artwork immediately. Prerecorded frames keep their original cadence. Extra frames pause during loading and debug replay
@@ -447,7 +451,7 @@ until I'm satisfied: the output is never accepted blindly.
 - [ctr-native-ap](https://github.com/dowlle/ctr-native-ap) by dowlle — render-scale, scaling-filter, and texture-filtering options; inspiration for Ultra Hard difficulty; reference for custom-track support and source of the adapted SCA custom-music loader
 - [CTR-tools](https://github.com/CTR-tools/CTR-tools/tree/r14) by DCxDemo and contributors — reference for NTSC-U resource names used by local patch import (r14, GPL v2)
 - [xdelta3](https://github.com/jmacd/xdelta/tree/v3.2.2) by Joshua MacDonald and contributors — applying local track patches to temporary ROM copies (3.2.2, Apache 2.0)
-- [Crash Team Racing: Turbocharged](https://github.com/CameronRedmore/Crash-Team-Racing-Turbocharged) by CameronRedmore — the `pgxp` sub-pixel vertex precision option, ported from their implementation and adapted to this fork's renderer and primitive-memory layout
+- [Crash Team Racing: Turbocharged](https://github.com/CameronRedmore/Crash-Team-Racing-Turbocharged) by CameronRedmore — the PGXP sub-pixel vertex precision option, ported from their implementation and adapted to this fork's renderer and primitive-memory layout
 - [OxideFix](https://github.com/CTR-tools/CTR-ModSDK/tree/main/mods/Modules/OxideFix) from CTR-ModSDK — Nitros Oxide character-select implementation and menu model
 - PootisDaMan and Comicsanswich for the extensive QA and bug reporting
 - Crash Team Racing is a trademark of Sony Computer Entertainment / Naughty Dog

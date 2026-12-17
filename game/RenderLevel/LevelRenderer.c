@@ -12,7 +12,7 @@ static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
 	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
 	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance,
-	                      NATIVE_PGXP_TEXTURES_ACTIVE() && !NativeBench_FullDetail());
+	                      g_config.renderer == RENDERER_PGXP_PERSPECTIVE && !NativeBench_FullDetail());
 
 	RenderLists_PreInit();
 }
@@ -169,7 +169,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 static void RenderLevel_DrawMesh(const struct LevelView *view)
 {
 	NativeLevelFaces_Begin(&nativeLevelFaces);
-	if (NativeBench_LevelProjection() || NativeBench_LevelRaster())
+	if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
 	{
 		const struct PushBuffer *camera = &view->game->pushBuffer[0];
 		const MATRIX *matrix = &camera->matrix_ViewProj;
@@ -187,7 +187,7 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 		nativeLevelFaces.lens[1] = camera->rect.h * 0.5f;
 		nativeLevelFaces.lens[2] = (u16)camera->distanceToScreen_PREV;
 		nativeLevelFaces.hasProjection = true;
-		nativeLevelFaces.direct = NativeBench_LevelRaster() && !NativeBench_LevelProjection() && NATIVE_PGXP_TEXTURES_ACTIVE();
+		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && NATIVE_PGXP_TEXTURES_ACTIVE();
 	}
 	drawingMesh = view->mesh;
 	RenderLevel_DrawClassic(view);
@@ -207,7 +207,7 @@ static void RenderLevel_ReleaseMesh(void)
 	NativeRenderer_ReleaseLevelMesh();
 }
 
-static const struct LevelRenderer meshProbeRenderer = {
+static const struct LevelRenderer nativeLevelRenderer = {
 	.prepare = RenderLevel_PrepareMesh,
 	.draw = RenderLevel_DrawMesh,
 	.release = RenderLevel_ReleaseMesh,
@@ -224,7 +224,9 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 	struct LevelView view = {game, level, mesh, players, players == 1 || sdata->highDetailSplitScreenLevel};
 	if (confirmed)
 	{
-		const struct LevelRenderer *requested = NativeBench_LevelMesh() && game->levelID == NativeBench_LevelID() ? &meshProbeRenderer : NULL;
+		const bool useNative = NativeBench_LevelMesh() ? game->levelID == NativeBench_LevelID()
+		                                               : players == 1 && g_config.renderer == RENDERER_NATIVE;
+		const struct LevelRenderer *requested = useNative ? &nativeLevelRenderer : NULL;
 		LevelRenderRoute_Begin(&levelRenderRoute, &view, requested, &classicLevelRenderer);
 	}
 	else

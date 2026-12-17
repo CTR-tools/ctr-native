@@ -39,7 +39,7 @@ static void TestSelectedBanks(void)
 				}
 				NativePgxp_EndFrame();
 				memset(&gteRegs, 0, sizeof(gteRegs));
-				g_config.pgxpMode = mode;
+				g_config.renderer = mode;
 				LoadBank(0, 4096, 100);
 				LoadBank(1, 2048, 200);
 				LoadBank(2, -4096, 300);
@@ -64,7 +64,7 @@ static void TestEvictedClipTransform(void)
 {
 	CTR_TEST_SECTION("near clipping survives eviction of the view-projection shadow");
 	NativePgxp_EndFrame();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	LoadBank(0, 4096, 0);
 	CTC2(0, 6);
 	CTC2(0, 7);
@@ -128,13 +128,13 @@ static void TestProjectedTriangle(void)
 {
 	const s16 triangle[][2] = {{0, 0}, {0, 5}, {6, 0}};
 	NativePgxp_EndFrame();
-	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = PGXP_MODE_PERSPECTIVE;
 	CTR_TEST_CHECK_EQ(NativeGte_NclipProjectedTriangle(triangle[0], triangle[1], triangle[2]), -30, "unbound triangle retains integer winding");
 	CTR_TEST_SECTION("projected triangle matches ordered register writes and address reloads");
 	const s16 points[3][2] = {{-2, 7}, {-2, 7}, {8, -4}};
 	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
 	{
-		g_config.pgxpMode = mode;
+		g_config.renderer = mode;
 		for (unsigned bindings = 0; bindings < 8; bindings++)
 		{
 			NativePgxp_EndFrame();
@@ -183,7 +183,7 @@ static void TestSharedLevelVertices(void)
 	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
 	{
 		NativePgxp_EndFrame();
-		g_config.pgxpMode = mode;
+		g_config.renderer = mode;
 		memset(&gteRegs, 0, sizeof(gteRegs));
 		LoadBank(0, 4096, 0);
 		C2_H = 256;
@@ -228,7 +228,7 @@ static void TestTripleProjection(void)
 		for (int shift = 0; shift <= 1; shift++)
 		{
 			NativePgxp_EndFrame();
-			g_config.pgxpMode = mode;
+			g_config.renderer = mode;
 			memset(&gteRegs, 0, sizeof(gteRegs));
 			LoadBank(0, 4096, 0);
 			C2_H = 256;
@@ -269,7 +269,7 @@ static void TestSharedMidpointProjection(void)
 	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
 	{
 		NativePgxp_EndFrame();
-		g_config.pgxpMode = mode;
+		g_config.renderer = mode;
 		memset(&gteRegs, 0, sizeof(gteRegs));
 		LoadBank(0, 4096, 0);
 		C2_H = 256;
@@ -312,7 +312,7 @@ static void TestSubdivisionMidpoint(void)
 	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
 	{
 		NativePgxp_EndFrame();
-		g_config.pgxpMode = mode;
+		g_config.renderer = mode;
 		memset(&gteRegs, 0, sizeof(gteRegs));
 		LoadBank(0, 4096, 0);
 		NativeGte_BeginLevelView();

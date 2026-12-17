@@ -86,7 +86,19 @@ static const ConfigEnumValue kPgxpModeValues[] = {
     {"Geometry", PGXP_MODE_GEOMETRY, LNG_EXPANDED_CONFIG_GEOMETRY},
     {"Perspective", PGXP_MODE_PERSPECTIVE, LNG_EXPANDED_CONFIG_PERSPECTIVE},
 };
-#define NUM_PGXP_MODES (sizeof(kPgxpModeValues) / sizeof(kPgxpModeValues[0]))
+static const ConfigEntry kLegacyPgxp = {
+    .key = "pgxp",
+    .type = CFG_ENUM,
+    .enumValues = kPgxpModeValues,
+    .numEnumValues = sizeof(kPgxpModeValues) / sizeof(kPgxpModeValues[0])
+};
+
+static const ConfigEnumValue kRendererValues[] = {
+    {"Classic", RENDERER_CLASSIC, LNG_EXPANDED_CONFIG_CLASSIC},
+    {"PGXP Geometry", RENDERER_PGXP_GEOMETRY, LNG_EXPANDED_CONFIG_GEOMETRY},
+    {"PGXP Perspective", RENDERER_PGXP_PERSPECTIVE, LNG_EXPANDED_CONFIG_PERSPECTIVE},
+    {"Native", RENDERER_NATIVE, LNG_EXPANDED_CONFIG_RENDERER_NATIVE},
+};
 
 NativeConfig g_config = {
 #include "native_config_defaults.inc"
@@ -658,13 +670,14 @@ const ConfigEntry g_configEntries[] = {
     },
     {
         .section = "Graphics",
-        .key = "pgxp",
+        .key = "renderer",
         .availableDuringPause = true,
-        .lngKey = LNG_EXPANDED_CONFIG_SUBPIXEL,
+        .lngKey = LNG_EXPANDED_CONFIG_RENDERER,
         .type = CFG_ENUM,
-        .valuePtr = &g_config.pgxpMode,
-        .enumValues = kPgxpModeValues,
-        .numEnumValues = NUM_PGXP_MODES
+        .valuePtr = &g_config.renderer,
+        .enumValues = kRendererValues,
+        .numEnumValues = sizeof(kRendererValues) / sizeof(kRendererValues[0]),
+        .legacy = &kLegacyPgxp
     },
     {
         .section = CONFIG_SECTION_DEVELOPER_HACKS,
@@ -834,9 +847,10 @@ static void *NativeConfig_ConfigDestination(const ConfigEntry *entry, void *cont
 ConfigLoadResult NativeConfig_ReadPresetDefaults(const char *path)
 {
     NativeConfig candidate = g_config;
+    bool entryRead[sizeof(g_configEntries) / sizeof(g_configEntries[0])] = {false};
     ConfigLoadResult result = NativeConfig_ReadFile(path, &candidate, NativeConfig_ConfigDestination,
                                                      g_configEntries, g_numConfigEntries, CONFIG_PARSE_STRICT,
-                                                     NativeConfig_ParseLanguageOverride, NULL);
+                                                     NativeConfig_ParseLanguageOverride, entryRead);
     if (result == CONFIG_LOAD_OK)
     {
         g_config = candidate;

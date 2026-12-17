@@ -43,7 +43,7 @@ static u32 PackSxy(int x, int y)
 // previous case can never be mistaken for a live one.
 static void Reset(void)
 {
-	g_config.pgxpMode = PGXP_MODE_OFF;
+	g_config.renderer = PGXP_MODE_OFF;
 	NativePgxp_EndFrame();
 	NativePgxp_SetPrimRegion(0, NULL, 0);
 	NativePgxp_SetPrimRegion(1, NULL, 0);
@@ -53,36 +53,38 @@ static void Reset(void)
 
 static void TestModeLadder(void)
 {
+	g_config.renderer = RENDERER_NATIVE;
+	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_PERSPECTIVE, "Native retains perspective on packet geometry");
 	CTR_TEST_SECTION("mode ladder: an out-of-range config.ini value falls back to Off");
 
 	// NativeConfig_Load parses an unrecognised enum name with atoi, so
 	// config.ini can hold anything the user typed.
-	g_config.pgxpMode = PGXP_MODE_OFF;
+	g_config.renderer = PGXP_MODE_OFF;
 	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_OFF, "Off stays Off");
 	CTR_TEST_CHECK(!NATIVE_PGXP_ACTIVE(), "Off is inactive");
 
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_GEOMETRY, "Geometry survives");
 	CTR_TEST_CHECK(NATIVE_PGXP_ACTIVE(), "Geometry is active");
 	CTR_TEST_CHECK(NATIVE_PGXP_GEOMETRY_ACTIVE(), "Geometry implies precise positions");
 	CTR_TEST_CHECK(!NATIVE_PGXP_TEXTURES_ACTIVE(), "Geometry keeps retail affine textures");
 
-	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = PGXP_MODE_PERSPECTIVE;
 	CTR_TEST_CHECK(NATIVE_PGXP_ACTIVE(), "Perspective is active");
 	CTR_TEST_CHECK(NATIVE_PGXP_GEOMETRY_ACTIVE(), "Perspective implies precise positions");
 	CTR_TEST_CHECK(NATIVE_PGXP_TEXTURES_ACTIVE(), "Perspective implies perspective-correct textures");
 
 	// Geometry and Perspective must agree about positions: the two differ only
 	// in whether a depth divisor reaches the vertex.
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	CTR_TEST_CHECK(NATIVE_PGXP_GEOMETRY_ACTIVE() && !NATIVE_PGXP_TEXTURES_ACTIVE(), "Geometry: positions only");
-	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = PGXP_MODE_PERSPECTIVE;
 	CTR_TEST_CHECK(NATIVE_PGXP_GEOMETRY_ACTIVE() && NATIVE_PGXP_TEXTURES_ACTIVE(), "Perspective: positions and textures");
 
-	g_config.pgxpMode = 99;
+	g_config.renderer = 99;
 	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_OFF, "hand-edited 99 falls back to Off");
 	CTR_TEST_CHECK(!NATIVE_PGXP_ACTIVE(), "hand-edited 99 is inactive");
-	g_config.pgxpMode = -1;
+	g_config.renderer = -1;
 	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_OFF, "hand-edited -1 falls back to Off");
 
 	Reset();
@@ -100,7 +102,7 @@ static void TestShadowRoundTrip(void)
 	NativePgxpVertex found = {0};
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 
 	// Address is inside no registered region, so this exercises the cache path.
 	word[0] = (VERTTYPE)100;
@@ -135,7 +137,7 @@ static void TestShadowGeneration(void)
 	NativePgxpVertex found = {0};
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	word[0] = (VERTTYPE)50;
 	word[1] = (VERTTYPE)60;
 
@@ -159,7 +161,7 @@ static void TestSampleIsolation(void)
 	const u32 sxy = PackSxy(11, 22);
 	NativePgxpVertex found;
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	NativePgxp_SetPrimRegion(0, live, sizeof(live));
 	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
 	NativePgxp_StoreGteSXY(live, 14, sxy);
@@ -219,7 +221,7 @@ static void TestPrimRegions(void)
 	NativePgxpVertex found = {0};
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 
 	// Without registration the packet word falls to the cache path, which still
 	// works; registration only avoids hashing on the hot path.
@@ -272,7 +274,7 @@ static void TestCopyXY(void)
 	NativePgxpVertex found = {0};
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 
 	from[0] = 70;
 	from[1] = 80;
@@ -303,7 +305,7 @@ static void TestWorldPhaseGate(void)
 	NativePgxpVertex found = {0};
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	hud[0] = (VERTTYPE)120;
 	hud[1] = (VERTTYPE)140;
 
@@ -344,7 +346,7 @@ static void TestFifo(void)
 	const NativePgxpVertex *v;
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 
 	// Game code saves and restores SXY registers around helper calls and reloads
 	// them from memory to continue a strip, so a projected vertex has to survive
@@ -406,7 +408,7 @@ static void TestPositions(void)
 	s16 copySrc[3] = {300, -400, 500};
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 
 	NativePgxp_SetPosition(vector, vector, exact);
 	CTR_TEST_CHECK(NativePgxp_GetPosition(vector, vector, out) == 1, "a registered position resolves");
@@ -427,7 +429,7 @@ static void TestPositions(void)
 	// Copying to another slot is how subdivision propagates an exact midpoint;
 	// without it the copy falls back to retail and the shared edge splits.
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	NativePgxp_SetPosition(copySrc, copySrc, exact);
 	NativePgxp_CopyPosition(copyDst, copySrc, copySrc);
 	CTR_TEST_CHECK(NativePgxp_GetPosition(copyDst, copyDst, out) == 1, "the copy resolves");
@@ -435,13 +437,13 @@ static void TestPositions(void)
 
 	// Copying from a slot with nothing in it must not invent one.
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	NativePgxp_CopyPosition(copyDst, copySrc, copySrc);
 	CTR_TEST_CHECK(NativePgxp_GetPosition(copyDst, copyDst, outB) == 0, "copying from an empty slot binds nothing");
 
 	// Copying a slot onto itself is a no-op, not a clear.
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	NativePgxp_SetPosition(copySrc, copySrc, exact);
 	NativePgxp_CopyPosition(copySrc, copySrc, copySrc);
 	CTR_TEST_CHECK(NativePgxp_GetPosition(copySrc, copySrc, outB) == 1, "a self-copy keeps the position");
@@ -458,7 +460,7 @@ static void TestPositionGeneration(void)
 	float out[3];
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	NativePgxp_SetPosition(vector, vector, exact);
 	CTR_TEST_CHECK(NativePgxp_GetPosition(vector, vector, out) == 1, "resolved within the frame");
 
@@ -479,7 +481,7 @@ static void TestGteInput(void)
 	double out[3];
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 
 	NativePgxp_GteSetInput(0, vector, exact);
 	CTR_TEST_CHECK(NativePgxp_GteGetInput(0, 100, 200, 300, out) == 1, "a matching vector resolves");
@@ -576,7 +578,7 @@ static void TestNclipAgreement(void)
 								s64 precise = 0;
 
 								Reset();
-								g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+								g_config.renderer = PGXP_MODE_GEOMETRY;
 								NativePgxp_GteProject(x0 + ra, y0 + rb, 500.0, PackSxy(x0, y0));
 								NativePgxp_GteProject(x1 + rb, y1 + rc, 500.0, PackSxy(x1, y1));
 								NativePgxp_GteProject(x2 + rc, y2 + ra, 500.0, PackSxy(x2, y2));
@@ -609,7 +611,7 @@ static void TestNclipUnknownVertices(void)
 	s64 out = 12345;
 
 	Reset();
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 
 	// Only two of three corners are known, so the third would have to be
 	// invented. Guessing would cull on a position nobody drew.
@@ -663,7 +665,7 @@ static void TestInstanceTranslationScaling(void)
 			for (size_t c = 0; c < len(cases); c++)
 			{
 				Reset();
-				g_config.pgxpMode = mode;
+				g_config.renderer = mode;
 				struct PushBuffer pb = {0};
 				struct Instance inst = {0};
 				struct InstDrawPerPlayer idpp = {0};

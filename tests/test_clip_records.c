@@ -246,7 +246,7 @@ int main(void)
 	struct DrawLevelOvr1PScratchVertex vertices[4];
 	Reset(60);
 	MakeVertices(vertices, 0);
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	Write(WRITER_WATER, vertices, 4, &s_ot[7]);
 	CTR_TEST_CHECK(s_pgxpCopies == 4, "PGXP forwards every queued vertex position");
 	return CtrTest_Summary();

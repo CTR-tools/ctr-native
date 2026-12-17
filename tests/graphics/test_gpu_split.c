@@ -403,7 +403,7 @@ static void TestPolygonPositions(void)
 	memset(v, 0xff, sizeof(v));
 	activeDrawEnv.ofs[0] = 2;
 	activeDrawEnv.ofs[1] = -1;
-	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = PGXP_MODE_PERSPECTIVE;
 	s_missing = s_points[1];
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(v[0].x == -0.75f && v[1].x == 8 && v[1].y == 7 && v[2].y == -3.5f, "a missing corner keeps its neighbors precise");
@@ -414,10 +414,10 @@ static void TestPolygonPositions(void)
 	s_lastDepth = 13;
 	MakeVertexQuad(v, s_points[0], s_points[1], s_points[2], s_points[3]);
 	CTR_TEST_CHECK(v[0].w == 10 && v[1].w == 11 && v[2].w == 12 && v[3].w == 13, "all four valid depths reach the shader");
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = PGXP_MODE_GEOMETRY;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(v[0].x == -0.75f && !v[0].w, "geometry mode keeps precise affine coordinates");
-	g_config.pgxpMode = PGXP_MODE_OFF;
+	g_config.renderer = PGXP_MODE_OFF;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(v[0].x == -1 && v[2].y == -3 && !v[2].w, "classic uses offset integer coordinates");
 	activeDrawEnv.ofs[0] = activeDrawEnv.ofs[1] = 0;
@@ -499,7 +499,7 @@ int main(void)
 	CTR_TEST_SECTION("Resident level commands bypass PGXP");
 	ClearSplits();
 	nativeLevelFaces.direct = true;
-	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = PGXP_MODE_PERSPECTIVE;
 	struct NativeLevelCommand cmd = {
 		.link = NATIVE_LEVEL_WORDS << 24, .code = NATIVE_LEVEL_QUAD, .base = {255, 1, 0}, .corners = {1, 2, 4, 3},
 		.uv = {0x40000201, 0x00000403, 0x08070605},
@@ -534,7 +534,7 @@ int main(void)
 	NativeGpu_DrawLevelCommand(&cmd);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "expired strips cannot read the previous view");
 	NativeLevelFaces_Release(&nativeLevelFaces);
-	g_config.pgxpMode = PGXP_MODE_OFF;
+	g_config.renderer = PGXP_MODE_OFF;
 	ClearSplits();
 	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
 	activeDrawEnv.tpage = 0; // 4-bit

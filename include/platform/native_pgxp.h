@@ -21,11 +21,17 @@
 
 static inline int NativePgxp_Mode(void)
 {
-	const int mode = g_config.pgxpMode;
-
-	// NativeConfig_Load falls back to atoi() for an unrecognised enum name, so
-	// config.ini can hold a number outside the enum.
-	return ((mode >= PGXP_MODE_OFF) && (mode <= PGXP_MODE_PERSPECTIVE)) ? mode : PGXP_MODE_OFF;
+	// Native uses perspective primitives for geometry outside the resident mesh.
+	switch (g_config.renderer)
+	{
+	case RENDERER_NATIVE:
+	case RENDERER_PGXP_PERSPECTIVE:
+		return PGXP_MODE_PERSPECTIVE;
+	case RENDERER_PGXP_GEOMETRY:
+		return PGXP_MODE_GEOMETRY;
+	default:
+		return PGXP_MODE_OFF;
+	}
 }
 
 #define NATIVE_PGXP_ACTIVE()          (NativePgxp_Mode() != PGXP_MODE_OFF)
