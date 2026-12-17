@@ -1956,9 +1956,26 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd)
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
 	const NativePgxpVertex *p = triangle->position;
 	const bool perspective = p[0].w > 0 && p[1].w > 0 && p[2].w > 0;
+	// Alpha 0 selects track geometry and 255 selects projected coordinates.
+	// Store the matrix index in the remaining alpha values and the spare byte.
+	u32 index = triangle->transform - 1;
+	if (cmd->index[2] & (NATIVE_MODEL_SAMPLE >> 16))
+	{
+		index += nativeModels[0].transformCount;
+	}
 	for (int i = 0; i < 3; i++)
 	{
-		vertices[i] = (GrVertex){.x = p[i].x + x, .y = p[i].y + y, .w = perspective ? p[i].w : 0, .a = 255};
+		if (triangle->transform)
+		{
+			vertices[i] = (GrVertex){
+			    .x = p[i].x, .y = p[i].y, .w = p[i].w, .a = 1 + (index >> 8), ._p1 = (s8)index,
+			    .levelOffset = {(s16)x, (s16)y},
+			};
+		}
+		else
+		{
+			vertices[i] = (GrVertex){.x = p[i].x + x, .y = p[i].y + y, .w = perspective ? p[i].w : 0, .a = 255};
+		}
 		memcpy(&vertices[i].r, &triangle->color[i], 3);
 	}
 	if (textured)

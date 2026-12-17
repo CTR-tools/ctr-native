@@ -2,6 +2,7 @@
 #define CTR_LEVEL_SURFACE_H
 
 #include <common.h>
+#include "../ProjectionEye.h"
 
 // The low-detail surface is two triangles sharing the diagonal from 1 to 2.
 // Their plane normals and bounds are independent of the camera.
@@ -52,18 +53,9 @@ static inline void LevelSurface_Build(struct LevelSurface *surface, const struct
 
 static inline void LevelSurface_Begin(struct LevelSurfaceView *view, const float rows[3][4], const float lens[3])
 {
-	// Cofactors of the world-to-eye matrix give the camera in homogeneous
-	// coordinates, including the orientation of a reflected view.
+	ProjectionEye_FromRows(view->eye, rows);
 	for (int i = 0; i < 4; i++)
 	{
-		const int a = i == 0 ? 1 : 0;
-		const int b = i < 2 ? 2 : 1;
-		const int c = i < 3 ? 3 : 2;
-		const double minor =
-		    rows[0][a] * ((double)rows[1][b] * rows[2][c] - (double)rows[1][c] * rows[2][b]) -
-		    rows[0][b] * ((double)rows[1][a] * rows[2][c] - (double)rows[1][c] * rows[2][a]) +
-		    rows[0][c] * ((double)rows[1][a] * rows[2][b] - (double)rows[1][b] * rows[2][a]);
-		view->eye[i] = i % 2 ? minor : -minor;
 		for (int axis = 0; axis < 2; axis++)
 		{
 			const float extent = lens[axis] * rows[2][i];

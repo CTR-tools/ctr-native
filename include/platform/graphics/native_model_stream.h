@@ -20,8 +20,16 @@ struct NativeModelCommand
 	u8 index[3], code;
 };
 
+struct NativeModelTransform
+{
+	float rows[3][4];
+	float lens[4];
+};
+
 struct NativeModelTriangle
 {
+	// Zero keeps projected vertices for effects with their own projection.
+	u32 transform;
 	NativePgxpVertex position[3];
 	u32 color[3], uv[3];
 };
@@ -30,24 +38,61 @@ struct NativeModelStream
 {
 	struct NativeModelTriangle *triangles;
 	size_t used, capacity;
+	struct NativeModelTransform *transforms;
+	size_t transformCount, transformCapacity;
 };
 
 static struct NativeModelStream nativeModels[2];
+static bool nativeModelUploadPending;
 
 static inline struct NativeModelStream *NativeModels_Begin(bool sample)
 {
 	struct NativeModelStream *stream = &nativeModels[sample];
+	if (!sample)
+	{
+		// A new confirmed frame retires every sample of the previous frame.
+		nativeModels[1].used = 0;
+		nativeModels[1].transformCount = 0;
+	}
 	stream->used = 0;
+	stream->transformCount = 0;
 	return stream;
 }
 
 static inline void NativeModels_Release(void)
 {
+	nativeModelUploadPending = false;
 	for (size_t i = 0; i < len(nativeModels); i++)
 	{
 		free(nativeModels[i].triangles);
+		free(nativeModels[i].transforms);
 		nativeModels[i] = (struct NativeModelStream){0};
 	}
+}
+
+static inline u32 NativeModels_AddTransform(struct NativeModelStream *stream, const struct NativeModelTransform *transform)
+{
+	// Four RGBA texels per matrix within the guaranteed texture buffer size.
+	enum { MAX_TRANSFORMS = 65536 / 4 };
+	if (nativeModels[0].transformCount + nativeModels[1].transformCount >= MAX_TRANSFORMS)
+	{
+		return 0;
+	}
+	if (stream->transformCount == stream->transformCapacity)
+	{
+		enum { INITIAL_TRANSFORMS = 128 };
+		size_t count = stream->transformCapacity ? stream->transformCapacity * 2 : INITIAL_TRANSFORMS;
+		struct NativeModelTransform *data = realloc(stream->transforms, count * sizeof(*data));
+		if (!data)
+		{
+			return 0;
+		}
+		stream->transforms = data;
+		stream->transformCapacity = count;
+	}
+	stream->transforms[stream->transformCount++] = *transform;
+	nativeModelUploadPending = true;
+	return stream->transformCount;
 }
 
 static inline struct NativeModelTriangle *NativeModels_Append(struct NativeModelStream *stream, struct NativeModelCommand *cmd)
@@ -72,6 +117,7 @@ static inline struct NativeModelTriangle *NativeModels_Append(struct NativeModel
 	cmd->index[0] = (u8)index;
 	cmd->index[1] = (u8)(index >> 8);
 	cmd->index[2] = (u8)(index >> 16);
+	stream->triangles[stream->used].transform = 0;
 	return &stream->triangles[stream->used++];
 }
 

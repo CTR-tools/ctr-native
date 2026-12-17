@@ -576,8 +576,27 @@ int main(void)
 	ParsePrimitive(&sampleModel.tag);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[3].x == offsetX + 11.25f && !v[3].w && !v[4].w && !v[5].w &&
 	               !v[3].u && !v[3].v, "one missing depth keeps an untextured sample affine");
-	NativeModels_Begin(true);
+	struct NativeModelStream *sampleStream = NativeModels_Begin(true);
 	CTR_TEST_CHECK(!NativeModels_Get(&sampleModel.command) && NativeModels_Get(&model.command), "new sample retains confirmed models");
+	CTR_TEST_SECTION("Sampled model matrices follow the confirmed range");
+	struct NativeModelTransform matrix = {.lens = {160, 120, 256}};
+	for (unsigned i = 0; i < 256; i++)
+	{
+		NativeModels_AddTransform(confirmed, &matrix);
+	}
+	sampleTriangle = NativeModels_Append(sampleStream, &sampleModel.command);
+	*sampleTriangle = *NativeModels_Get(&model.command);
+	sampleTriangle->transform = NativeModels_AddTransform(sampleStream, &matrix);
+	ClearSplits();
+	ParsePrimitive(&sampleModel.tag);
+	CTR_TEST_CHECK(s_gpu.vertexIndex == 3 && v[0].x == 1.25f && v[0].y == 4 && v[0].w == 500 &&
+	               v[0].a == 2 && v[0]._p1 == 0 && v[0].levelOffset[0] == offsetX && v[0].levelOffset[1] == offsetY,
+	               "local coordinates retain the draw offset and carry the matrix index across bytes");
+	NativeModels_Begin(true);
+	CTR_TEST_CHECK(!sampleStream->transformCount && confirmed->transformCount == 256, "resampling preserves confirmed matrices");
+	NativeModels_AddTransform(sampleStream, &matrix);
+	NativeModels_Begin(false);
+	CTR_TEST_CHECK(!sampleStream->transformCount && !confirmed->transformCount, "a confirmed frame retires both matrix ranges");
 	NativeModels_Release();
 	CTR_TEST_CHECK(!NativeModels_Get(&model.command), "release retires all model references");
 	g_config.renderer = PGXP_MODE_OFF;

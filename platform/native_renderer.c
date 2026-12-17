@@ -12,6 +12,7 @@
 #include "platform/native_gpu.h"
 #include <platform/native_bench.h>
 #include <platform/graphics/native_level_faces.h>
+#include <platform/graphics/native_model_stream.h>
 #include "platform/native_glad.h"
 #include "platform/native_log.h"
 #include "platform/native_perf.h"
@@ -314,9 +315,47 @@ internal void NativeFilter_Shutdown(void);
 #include "graphics/native_level_mesh.c"
 #include "graphics/native_level_projection.c"
 
+enum { MODEL_TRANSFORM_UNIT = LEVEL_INDEX_UNIT + 1 };
+static GLuint modelBuffer, modelTexture;
+
+static void NativeRenderer_UploadModels(void)
+{
+	if (!nativeModelUploadPending)
+	{
+		return;
+	}
+	const size_t bytes = sizeof(struct NativeModelTransform);
+	const size_t confirmed = nativeModels[0].transformCount;
+	const size_t samples = nativeModels[1].transformCount;
+	if (!modelBuffer)
+	{
+		glGenBuffers(1, &modelBuffer);
+		glGenTextures(1, &modelTexture);
+	}
+	glBindBuffer(GL_COPY_WRITE_BUFFER, modelBuffer);
+	glBufferData(GL_COPY_WRITE_BUFFER, (confirmed + samples) * bytes, NULL, GL_STREAM_DRAW);
+	if (confirmed)
+	{
+		glBufferSubData(GL_COPY_WRITE_BUFFER, 0, confirmed * bytes, nativeModels[0].transforms);
+	}
+	if (samples)
+	{
+		glBufferSubData(GL_COPY_WRITE_BUFFER, confirmed * bytes, samples * bytes, nativeModels[1].transforms);
+	}
+	glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
+	glActiveTexture(GL_TEXTURE0 + MODEL_TRANSFORM_UNIT);
+	glBindTexture(GL_TEXTURE_BUFFER, modelTexture);
+	glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, modelBuffer);
+	glActiveTexture(GL_TEXTURE0);
+	nativeModelUploadPending = false;
+}
+
 void NativeRenderer_Shutdown(void)
 {
 	NativeProjection_Shutdown();
+	glDeleteTextures(1, &modelTexture);
+	glDeleteBuffers(1, &modelBuffer);
+	modelTexture = modelBuffer = 0;
 	NativeRenderer_ReleaseLevelMesh();
 	glDeleteVertexArrays(2, s_glVertexArray);
 	glDeleteBuffers(2, s_glVertexBuffer);
@@ -1100,6 +1139,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"uniform vec3 lens;\n" \
 	"uniform vec2 levelOffset;\n" \
 	"#ifdef LEVEL_RASTER\n" \
+	"uniform samplerBuffer modelTransforms;\n" \
 	"attribute vec2 a_levelOffset;\n" \
 	"#endif\n" \
 	"out vec3 levelPoint;\n" \
@@ -1120,6 +1160,18 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		v_format = a_extra.z;\n"                                                                                    \
 	"		v_color = a_color;\n"                                                                                       \
 	"#ifdef LEVEL_MESH\n" \
+	"#ifdef LEVEL_RASTER\n" \
+	"    if (a_color.a > 0.0 && a_color.a < 1.0) {\n" \
+	"        int base = ((int(a_color.a * 255.0 + 0.5) - 1) * 256 + (int(a_extra.w) & 255)) * 4;\n" \
+	"        vec4 p = vec4(a_position.xyz, 1.0);\n" \
+	"        vec3 eye = vec3(dot(texelFetch(modelTransforms, base), p),\n" \
+	"                        dot(texelFetch(modelTransforms, base + 1), p),\n" \
+	"                        dot(texelFetch(modelTransforms, base + 2), p));\n" \
+	"        vec3 camera = texelFetch(modelTransforms, base + 3).xyz;\n" \
+	"        screen = vec3(camera.xy + a_levelOffset + clamp(eye.xy, -32768.0, 32767.0) * (camera.z / max(eye.z, 0.00001)), eye.z);\n" \
+	"        v_color.a = 1.0;\n" \
+	"    } else\n" \
+	"#endif\n" \
 	"    if (a_color.a == 0.0) {\n" \
 	"        vec4 p;\n" \
 	"#ifdef LEVEL_RASTER\n" \
@@ -1324,6 +1376,7 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	glUniform1iv(glGetUniformLocation(program, "s_rgLut"), 1, &lutSampler);
 	if (isPsxShader)
 	{
+		glUniform1i(glGetUniformLocation(program, "modelTransforms"), MODEL_TRANSFORM_UNIT);
 		glUniform1i(glGetUniformLocation(program, "levelVertices"), LEVEL_VERTEX_UNIT);
 		glUniform1i(glGetUniformLocation(program, "levelIndices"), LEVEL_INDEX_UNIT);
 	}
@@ -3061,6 +3114,7 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 	}
 
 	NativeFilter_EndBatch();
+	NativeRenderer_UploadModels();
 	const int bufferIndex = s_curVertexBuffer;
 	s_curVertexBuffer = (s_curVertexBuffer + 1) & 1;
 	s_boundVertexBuffer = bufferIndex;

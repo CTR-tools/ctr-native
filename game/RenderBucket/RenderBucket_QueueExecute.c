@@ -6,6 +6,8 @@
 #include <render_bucket_scratch.h>
 #include "RenderBucket_PgxpTranslation.h"
 #include "RenderVertex.h"
+#include "../ProjectionEye.h"
+#include <platform/native_bench.h>
 #include <widescreen.h>
 
 
@@ -340,6 +342,9 @@ struct RenderBucketProjectedRegs
 struct RenderBucketDrawContext
 {
 	struct NativeModelStream *models;
+	u32 transform;
+	double eye[4];
+	s16 depthScale;
 	struct Instance *inst;
 	struct InstDrawPerPlayer *idpp;
 	struct PushBuffer *pb;
@@ -2618,10 +2623,17 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 	{
 		return false;
 	}
+	triangle->transform = ctx->transform;
 	cmd->code = NATIVE_MODEL_TRI;
 	for (int i = 0; i < 3; i++)
 	{
 		triangle->color[i] = MFC2(20 + i);
+		if (ctx->transform)
+		{
+			const struct RenderBucketPackedVertex v = ctx->tempPacked[i + 1];
+			triangle->position[i] = (NativePgxpVertex){(s16)v.xy, (s16)(v.xy >> 16), (s16)v.z, 0};
+			continue;
+		}
 		const u32 xy = MFC2(12 + i);
 		NativePgxpVertex point = NativePgxp_GteProjection(i);
 		if (point.value != xy)
@@ -2658,9 +2670,9 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 	}
 
 	RenderBucket_LoadPrimColors(ctx, otEntry);
-	if (ctx->models && RenderBucket_EmitModel(ctx, tex, otEntry))
+	if (ctx->models)
 	{
-		return 0;
+		return RenderBucket_EmitModel(ctx, tex, otEntry) ? 0 : -1;
 	}
 
 	if (tex == 0)
@@ -4153,8 +4165,79 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 	return RenderBucket_RestoreProjectedRegsAndReturn(&savedRegs, 0);
 }
 
+static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx)
+{
+	const u32 prim = (u32)ctx->inst->funcPtr[1];
+	if (!ctx->models || !NativeBench_AllowLevelRaster() || (ctx->inst->flags & SCREENSPACE_INSTANCE) ||
+	    (prim != RB_RETAIL_INST_PRIM_NORMAL && prim != RB_RETAIL_INST_PRIM_SELECT_RANGE && prim != RB_RETAIL_INST_PRIM_CLAMP_DEPTH))
+	{
+		return;
+	}
+	const MATRIX *m = &ctx->idpp->mvp;
+	double rotation[9], translation[3];
+	NativePgxp_GetTransform(m, &m->m[0][0], m->t, rotation, translation);
+	struct NativeModelTransform transform = {
+	    .lens = {ctx->pb->rect.w >> 1, ctx->pb->rect.h >> 1, (u16)ctx->pb->distanceToScreen_PREV, 0},
+	};
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+		{
+			transform.rows[i][j] = (float)(rotation[3 * i + j] / FP_ONE);
+		}
+		transform.rows[i][3] = (float)translation[i];
+	}
+	ctx->transform = NativeModels_AddTransform(ctx->models, &transform);
+	ProjectionEye_FromRows(ctx->eye, transform.rows);
+	ctx->depthScale = (s16)CFC2(29);
+}
+
+// The mixed ordering table still uses integer depth. Face orientation in
+// model space avoids projecting the three vertices just to run NCLIP.
+static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u32 command, int *depthMac0)
+{
+	const MATRIX *m = &ctx->idpp->mvp;
+	int point[3][3];
+	int sum = 0;
+	for (int i = 0; i < 3; i++)
+	{
+		const struct RenderBucketPackedVertex v = ctx->tempPacked[i + 1];
+		int *p = point[i];
+		p[0] = (s16)v.xy;
+		p[1] = (s16)(v.xy >> 16);
+		p[2] = (s16)v.z;
+		s64 z = (s64)m->m[2][0] * p[0] + (s64)m->m[2][1] * p[1] + (s64)m->m[2][2] * p[2];
+		z = m->t[2] + (z >> 12);
+		if (z <= (u16)ctx->pb->distanceToScreen_PREV / 2)
+		{
+			return false;
+		}
+		sum += z > UINT16_MAX ? UINT16_MAX : (int)z;
+	}
+	if (command & (1u << 28))
+	{
+		const double *eye = ctx->eye;
+		double area = 0;
+		for (int i = 0; i < 3; i++)
+		{
+			const int j = (i + 1) % 3, k = (i + 2) % 3;
+			const double normal = (double)(point[1][j] - point[0][j]) * (point[2][k] - point[0][k]) -
+			                      (double)(point[1][k] - point[0][k]) * (point[2][j] - point[0][j]);
+			area += normal * (point[0][i] * eye[3] - eye[i]);
+		}
+		const bool reverse = (s32)((u32)(s32)(s16)ctx->idpp->instFlags ^ (command << 2)) < 0;
+		if (reverse ? area >= 0 : area <= 0)
+		{
+			return false;
+		}
+	}
+	*depthMac0 = (int)((u32)sum * (u32)ctx->depthScale);
+	return true;
+}
+
 void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 {
+	RenderBucket_BeginModelTransform(ctx);
 	u32 *pCmd;
 
 	// Native uses the explicit RenderBucketDrawContext command/FIFO ABI.
@@ -4238,7 +4321,8 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
+			shouldDraw = ctx->transform ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0)
+			                            : RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
 				ctx->stripLength++;
