@@ -46,10 +46,11 @@ b32 NativeTextVertices_Get(const void *primitive, float *left, float *right)
 {
 	(void)primitive; (void)left; (void)right; CtrTest_Bail("unexpected text parsing"); return 0;
 }
-void NativeRenderer_UpdateVRAM(void) { CtrTest_Bail("unexpected batch submission"); }
+ static bool s_testingUi;
+void NativeRenderer_UpdateVRAM(void) { CTR_TEST_CHECK(s_testingUi, "only the UI boundary submits a batch in this fixture"); }
 void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
 {
-	(void)vertices; (void)count; CtrTest_Bail("unexpected vertex upload");
+	CTR_TEST_CHECK(s_testingUi && vertices == s_gpu.vertexBuffer && count == 12, "all world vertices upload before UI");
 }
 static bool s_allowPrimitiveParsing;
 static bool s_clutHasStp;
@@ -80,7 +81,15 @@ int MoveImage(RECT16 *rect, int x, int y)
 	(void)rect; (void)x; (void)y; CtrTest_Bail("unexpected VRAM move"); return 0;
 }
 void Platform_LogError(const char *format, ...) { (void)format; CtrTest_Bail("unexpected GPU error"); }
-void NativeRenderer_ApplyTimeStopPalette(void) { CtrTest_Bail("unexpected post-processing"); }
+static int s_effectPasses;
+static bool s_fxaa, s_timeStop;
+void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa)
+{
+	CTR_TEST_CHECK(s_testingUi && !NativeGpu_HasPendingSplits(), "effects run after the last world draw");
+	s_effectPasses++;
+	s_fxaa = fxaa;
+	s_timeStop = timeStop;
+}
 
 enum { WHITE_TEXTURE = 1, VRAM_TEXTURE = 2 };
 static TextureID s_boundTexture;
@@ -273,5 +282,29 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[0].format, TF_4_BIT, "the first polygon keeps its format");
 	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[3].format, TF_8_BIT, "the second polygon keeps its own");
 	s_allowPrimitiveParsing = false;
+	CTR_TEST_SECTION("the world is filtered before the UI");
+	ClearSplits();
+	s_testingUi = true;
+	s_expectedTexture = VRAM_TEXTURE;
+	s_gpu.splits[1] = MakeSplit(512, 216, VRAM_TEXTURE);
+	s_gpu.splits[1].drawenv.dfe = 1;
+	s_gpu.splitIndex = 1;
+	s_gpu.vertexIndex = 12;
+	before = s_draws;
+	NativeGpu_SetUiBoundary(&before, false);
+	NativeGpu_BeginUi();
+	CTR_TEST_CHECK(s_effectPasses == 0 && NativeGpu_HasPendingSplits(), "disabled effects leave batching intact");
+	g_config.fxaa = true;
+	NativeGpu_SetUiBoundary(&before, false);
+	NativeGpu_BeginUi();
+	CTR_TEST_CHECK(s_draws == before + 1 && s_effectPasses == 1 && s_fxaa && !s_timeStop, "FXAA follows the pending world draw");
+	CTR_TEST_CHECK(s_gpu.uiPhase && !s_uiBoundary, "HUD packets follow the consumed boundary");
+	NativeGpu_SetUiBoundary(&before, true);
+	NativeGpu_BeginUi();
+	CTR_TEST_CHECK(s_effectPasses == 2 && s_fxaa && s_timeStop && s_draws == before + 1, "an already flushed world receives both effects once");
+	g_config.fxaa = false;
+	NativeGpu_SetUiBoundary(&before, true);
+	NativeGpu_BeginUi();
+	CTR_TEST_CHECK(s_effectPasses == 3 && !s_fxaa && s_timeStop, "the palette works independently of FXAA");
 	return CtrTest_Summary();
 }

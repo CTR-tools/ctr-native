@@ -361,7 +361,7 @@ weapon icons and battle points/lives icons will be missing on those tracks.
 | `dithering`                | `true` / `false`                       | `true`   | Enable color dithering                                                                                 |
 | `render_scale`             | `Original`, `2X`, `3X`, `4X`, `Native` | `Native` | Internal render resolution; Native follows the presentation viewport                                   |
 | `smooth_scaling`           | `true` / `false`                       | `true`   | Use linear filtering when presenting scaled output                                                     |
-| `fxaa`                     | `true` / `false`                       | `false`  | Antialias the edges of the presented frame with FXAA                                                   |
+| `fxaa`                     | `true` / `false`                       | `false`  | Apply FXAA to the 3D scene before drawing the HUD, menus and text.                                     |
 | `texture_filtering`        | `true` / `false`                       | `false`  | Enable bilinear filtering for PSX textures                                                             |
 | `anisotropic_filtering`    | `true` / `false`                       | `false`  | Hardware anisotropy up to 16x for minification. Close-ups follow `texture_filtering`.                  |
 | `pgxp`                     | `Off`, `Geometry`, `Perspective`       | `Off`    | Sub-pixel vertex precision; `Geometry` removes PS1 polygon wobble, `Perspective` also un-warps textures |

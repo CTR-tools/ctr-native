@@ -5,6 +5,7 @@
  */
 
 #include <macros.h>
+#include "graphics/native_fxaa.h"
 #include "platform/native_renderer_types.h"
 #include <SDL3/SDL.h>
 
@@ -121,8 +122,9 @@ struct NativeRenderTarget
 };
 
 global_variable struct NativeRenderTarget s_mainRenderTarget;
-global_variable struct NativeRenderTarget s_timeStopTarget;
+global_variable struct NativeRenderTarget s_worldEffectTarget;
 global_variable GLuint s_timeStopShader;
+global_variable GLuint s_fxaaShader;
 global_variable struct NativeRenderTarget s_offscreenRenderTarget;
 
 global_variable TextureID s_whiteTexture = (TextureID)-1;
@@ -305,10 +307,10 @@ void NativeRenderer_Shutdown(void)
 	glDeleteBuffers(2, s_glVertexBuffer);
 
 	NativeRenderer_DestroyRenderTarget(&s_mainRenderTarget);
-	NativeRenderer_DestroyRenderTarget(&s_timeStopTarget);
+	NativeRenderer_DestroyRenderTarget(&s_worldEffectTarget);
 	glDeleteProgram(s_timeStopShader);
 	NativeRenderer_DestroyRenderTarget(&s_offscreenRenderTarget);
-	NativeAntialiasing_Shutdown();
+	glDeleteProgram(s_fxaaShader);
 	glDeleteFramebuffers(1, &s_glVramFramebuffer);
 
 	NativeFilter_Shutdown();
@@ -1515,6 +1517,7 @@ internal void NativeRenderer_InitVRAMPipelines(void)
 	glUseProgram(0);
 
 	s_presentVramShader = NativeRenderer_Shader_Compile(ctr_present_vram_shader, false);
+	s_fxaaShader = NativeRenderer_Shader_Compile(ctr_fxaa_shader, false);
 	s_timeStopShader = NativeRenderer_Shader_Compile(
 	    "#ifdef VERTEX\n"
 	    "attribute vec2 a_position; varying vec2 uv;\n"
@@ -1540,7 +1543,15 @@ internal void NativeRenderer_InitVRAMPipelines(void)
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
-void NativeRenderer_ApplyTimeStopPalette(void)
+internal void NativeRenderer_DrawWorldEffect(GLuint shader, TextureID source, GLuint destination)
+{
+	glBindFramebuffer(GL_FRAMEBUFFER, destination);
+	glUseProgram(shader);
+	glBindTexture(GL_TEXTURE_2D, source);
+	NativeRenderer_DrawTriangles(0, 2);
+}
+
+void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa)
 {
 	if (s_mainRenderTarget.width <= 0 || s_mainRenderTarget.height <= 0)
 	{
@@ -1552,21 +1563,28 @@ void NativeRenderer_ApplyTimeStopPalette(void)
 	}
 	const int width = s_mainRenderTarget.width;
 	const int height = s_mainRenderTarget.height;
-	NativeRenderer_EnsureRenderTarget(&s_timeStopTarget, width, height);
+	NativeRenderer_EnsureRenderTarget(&s_worldEffectTarget, width, height);
 	glDisable(GL_STENCIL_TEST);
 	NativeRenderer_SetScissorState(0);
 	NativeRenderer_EnableDepth(0);
 	NativeRenderer_SetBlendMode(BM_NONE);
-	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_mainRenderTarget.framebuffer);
-	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_timeStopTarget.framebuffer);
-	glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-	glBindFramebuffer(GL_FRAMEBUFFER, s_mainRenderTarget.framebuffer);
 	NativeRenderer_SetViewPort(0, 0, width, height);
-	glUseProgram(s_timeStopShader);
 	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, s_timeStopTarget.texture);
 	glBindVertexArray(s_vramQuadVAO);
-	NativeRenderer_DrawTriangles(0, 2);
+
+	// Always finish in the main target, retaining its stencil for the HUD.
+	// With both effects active the palette pass supplies FXAA's input directly.
+	if (timeStop && fxaa)
+	{
+		NativeRenderer_DrawWorldEffect(s_timeStopShader, s_mainRenderTarget.texture, s_worldEffectTarget.framebuffer);
+	}
+	else
+	{
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, s_mainRenderTarget.framebuffer);
+		glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_worldEffectTarget.framebuffer);
+		glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	}
+	NativeRenderer_DrawWorldEffect(fxaa ? s_fxaaShader : s_timeStopShader, s_worldEffectTarget.texture, s_mainRenderTarget.framebuffer);
 	glEnable(GL_STENCIL_TEST);
 	s_previousShader = (ShaderID)-1;
 	s_lastBoundTexture = (TextureID)-1;
@@ -1632,9 +1650,12 @@ int NativeRenderer_InitialisePSX(void)
 	// main target stays at CTR's logical display size; host scaling is deferred
 	// to presentation.
 	NativeRenderer_InitRenderTarget(&s_mainRenderTarget);
-	NativeRenderer_InitRenderTarget(&s_timeStopTarget);
+	NativeRenderer_InitRenderTarget(&s_worldEffectTarget);
+	glBindTexture(GL_TEXTURE_2D, s_worldEffectTarget.texture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glBindTexture(GL_TEXTURE_2D, 0);
 	NativeRenderer_InitRenderTarget(&s_offscreenRenderTarget);
-	NativeAntialiasing_Init();
 
 	// gen VRAM texture (single, persistent - mirrors PS1's single 1MB VRAM)
 	{
@@ -2641,7 +2662,6 @@ int NativeRenderer_RestoreVRAMState(const void *src, int srcSize)
 	s_mainRenderTarget.height = 0;
 	s_offscreenRenderTarget.width = 0;
 	s_offscreenRenderTarget.height = 0;
-	NativeAntialiasing_InvalidateTarget();
 	s_previousOffscreen = zeroRect;
 	s_previousOffscreenState = 0;
 	s_previousShader = (ShaderID)-1;
@@ -2691,13 +2711,10 @@ void NativeRenderer_PresentVRAMRect(int displayX, int displayY, int displayW, in
 	NativeRenderer_EnableDepth(0);
 	NativeRenderer_SetBlendMode(BM_NONE);
 
-	if (!NativeAntialiasing_PresentVRAMRect(displayX, displayY, displayW, displayH))
-	{
-		NativeRenderer_DrawVRAMRegion(displayX, displayY, displayW, displayH);
-		glBindVertexArray(0);
-		s_previousShader = (ShaderID)-1;
-		s_lastBoundTexture = (TextureID)-1;
-	}
+	NativeRenderer_DrawVRAMRegion(displayX, displayY, displayW, displayH);
+	glBindVertexArray(0);
+	s_previousShader = (ShaderID)-1;
+	s_lastBoundTexture = (TextureID)-1;
 }
 
 void NativeRenderer_PresentVRAMRect4x3(int displayX, int displayY, int displayW, int displayH)
@@ -2734,10 +2751,6 @@ void NativeRenderer_PresentMainRenderTarget(void)
 	// The presentation bars were already cleared in BeginScene, and scissor
 	// must be off or it would clip the blit.
 	NativeRenderer_SetScissorState(0);
-	if (NativeAntialiasing_PresentMainTarget())
-	{
-		return;
-	}
 
 	// Smooth (linear) by default, sharp (nearest) when the player turned Smooth
 	// Scaling off.

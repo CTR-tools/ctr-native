@@ -16,8 +16,7 @@ extern DRAWENV activeDrawEnv;
 extern int g_GPUDisabledState;
 
 int NativeGpu_HasPendingSplits(void);
-void NativeGpu_SetTimeStopPaletteBoundary(const void *boundary);
-void NativeGpu_SetUiBoundary(const void *boundary);
+void NativeGpu_SetUiBoundary(const void *boundary, bool timeStop);
 // Styles one world viewport from its first ordering-table entry until the next
 // viewport or the UI. A NULL entry forgets the slot.
 struct NativeGpuViewStyle

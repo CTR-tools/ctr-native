@@ -21,7 +21,6 @@
 
 #include "platform/native_assets.h"
 #include "platform/native_audio.h"
-#include "platform/graphics/native_antialiasing.h"
 #include "platform/config/native_controls.h"
 #include "platform/config/native_profile.h"
 #include "platform/native_log.h"
@@ -103,7 +102,6 @@ CTR_STATIC_ASSERT((int)SCRAPBOOK < NATIVE_TRACK_CUSTOM_ID_BASE);
 #include "platform/native_task.c"
 #include "platform/native_replay_scheduler.c"
 #include "platform/native_renderer.c"
-#include "platform/graphics/native_antialiasing.c"
 #include "platform/native_savestate.c"
 #include "platform/native_state.c"
 #include "platform/native_str.c"

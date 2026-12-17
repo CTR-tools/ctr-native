@@ -51,7 +51,7 @@ typedef struct {
     bool dithering;             // true = dithering enabled (default), false = disabled
     int renderScale;            // 1 = original, 2/3/4 = fixed multiples, 0 = native window
     bool smoothScaling;         // true = linear filtering for direct presentation
-    bool fxaa;                  // false = off (default), true = FXAA edge antialiasing on the presented frame
+    bool fxaa;                  // Apply FXAA to the scene before drawing the UI.
     bool textureFiltering;      // true = bilinear PSX texture sampling
     bool anisotropicFiltering;  // true = hardware anisotropy up to 16x
     int pgxpMode;               // PGXP_MODE_OFF (default), GEOMETRY, or PERSPECTIVE
