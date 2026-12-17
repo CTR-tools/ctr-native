@@ -438,8 +438,71 @@ static void TestParticleMotion(void)
 	ParticleMotion_Reset();
 }
 
+static int preparations, releases, classicDraws, alternateDraws;
+
+static bool PrepareSingleView(const struct LevelView *view)
+{
+	preparations++;
+	return view->players == 1;
+}
+
+static void ReleaseSingleView(void)
+{
+	releases++;
+}
+
+static void DrawSingleView(const struct LevelView *view)
+{
+	CTR_TEST_CHECK(view->players == 1, "unsupported views never reach the alternate renderer");
+	alternateDraws++;
+}
+
+static void DrawClassic(const struct LevelView *view)
+{
+	classicDraws += view->players;
+}
+
+static void TestLevelRoute(void)
+{
+	const struct LevelRenderer classic = {.draw = DrawClassic};
+	const struct LevelRenderer alternate = {PrepareSingleView, DrawSingleView, ReleaseSingleView};
+	struct mesh_info meshes[2] = {0};
+	struct Level level = {0};
+	struct LevelView view = {.level = &level, .mesh = meshes, .players = 1, .highDetail = true};
+	struct LevelRenderRoute *route = &levelRenderRoute;
+	LevelRenderRoute_Begin(route, &view, NULL, &classic);
+	route->active->draw(&view);
+	CTR_TEST_CHECK(classicDraws == 1 && !preparations, "default path needs no preparation");
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	route->active->draw(&view);
+	struct LevelView sample = view;
+	sample.mesh = &meshes[1];
+	CTR_TEST_CHECK(LevelRenderRoute_CanSample(route, &level, meshes, 1), "sample uses the original mesh identity");
+	route->active->draw(&sample);
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	CTR_TEST_CHECK(preparations == 1 && alternateDraws == 2 && !releases, "samples and subsequent ticks reuse preparation");
+	CTR_TEST_CHECK(!LevelRenderRoute_CanSample(route, &level, sample.mesh, 1) &&
+	               !LevelRenderRoute_CanSample(route, &level, meshes, 2), "changed source or view count invalidates samples");
+	view.players = 2;
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	route->active->draw(&view);
+	CTR_TEST_CHECK(preparations == 2 && releases == 1 && classicDraws == 3, "one failed preparation falls back for all views");
+	view.players = 1;
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	LevelRenderRoute_Begin(route, &sample, &alternate, &classic);
+	CTR_TEST_CHECK(preparations == 4 && releases == 2, "replacement mesh releases the previous scene");
+	LevelRenderRoute_Begin(route, &sample, NULL, &classic);
+	CTR_TEST_CHECK(route->active == &classic && releases == 3, "changing preference releases the alternate backend");
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	RenderHistory_Reset();
+	RenderHistory_Reset();
+	CTR_TEST_CHECK(releases == 4 && !LevelRenderRoute_CanSample(route, &level, meshes, 1), "history reset releases exactly once");
+}
+
 int main(void)
 {
+	TestLevelRoute();
 	TestParticleMotion();
 	TestWaterMotion();
 	TestHistory();

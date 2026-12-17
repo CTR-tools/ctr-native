@@ -1,6 +1,7 @@
 #include "RenderPose.h"
 #include "../CameraView.h"
 #include "../RenderLevel/WaterMotion.h"
+#include "../RenderLevel/LevelRenderer.h"
 #include "../ParticleMotion.h"
 
 // Owned by the resident rendering unity. Pool and model addresses are identity
@@ -64,8 +65,11 @@ static struct
 	bool consecutive;
 } renderHistory;
 
+static struct LevelRenderRoute levelRenderRoute;
+
 static void RenderHistory_Reset(void)
 {
+	LevelRenderRoute_Reset(&levelRenderRoute);
 	renderHistoryEpoch++;
 	WaterMotion_Reset(&renderHistory.water);
 	ParticleMotion_Reset();

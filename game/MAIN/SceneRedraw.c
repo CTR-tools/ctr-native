@@ -316,7 +316,8 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		return drawn;
 	}
 	struct mesh_info *mesh = renderCapture.layers.level.first && source->level1 ? source->level1->ptr_mesh_info : NULL;
-	if (mesh && (!source->visMem1 || mesh->numBspNodes < 0))
+	if (mesh && (!source->visMem1 || mesh->numBspNodes < 0 ||
+	             !LevelRenderRoute_CanSample(&levelRenderRoute, source->level1, mesh, source->numPlyrCurrGame)))
 	{
 		return false;
 	}

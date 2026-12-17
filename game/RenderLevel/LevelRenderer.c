@@ -1,0 +1,185 @@
+#include "LevelRenderer.h"
+#include "RenderLevelLod.h"
+#include <platform/native_bench.h>
+#include <platform/native_perf.h>
+#include <platform/native_pgxp.h>
+
+static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
+{
+	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
+	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
+	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance,
+	                      NATIVE_PGXP_TEXTURES_ACTIVE() && !NativeBench_FullDetail());
+
+	RenderLists_PreInit();
+}
+
+static void RenderLevel_Animate(const struct LevelView *view)
+{
+	struct GameTracker *game = view->game;
+	struct Level *level = view->level;
+	if (level->configFlags & 4)
+	{
+		if (view->players == 1)
+		{
+			AnimateQuad(game->timer << 7, level->numSCVert, level->ptrSCVert, game->visMem1->visSCVertList[0]);
+		}
+		return;
+	}
+
+	int **visible = game->visMem1->visOVertList;
+	switch (view->players)
+	{
+	case 1:
+		AnimateWater1P(game->timer, level->numWaterVertices, level->ptr_water, level->ptr_tex_waterEnvMap, visible[0]);
+		break;
+	case 2:
+		AnimateWater2P(game->timer, level->numWaterVertices, level->ptr_water, level->ptr_tex_waterEnvMap, visible[0], visible[1]);
+		break;
+	case 3:
+		AnimateWater3P(game->timer, level->numWaterVertices, level->ptr_water, level->ptr_tex_waterEnvMap, visible[0], visible[1], visible[2]);
+		break;
+	case 4:
+		AnimateWater4P(game->timer, level->numWaterVertices, level->ptr_water, level->ptr_tex_waterEnvMap, visible[0], visible[1], visible[2], visible[3]);
+		break;
+	}
+}
+
+static void RenderLevel_PrepareViews(const struct LevelView *view, bool confirmed)
+{
+	struct GameTracker *game = view->game;
+	const bool detailedLists = view->players <= 2 || view->highDetail;
+	if (view->highDetail)
+	{
+		RenderAllLevelGeometry_Init1PLodScratch(game);
+	}
+	if (detailedLists)
+	{
+		CTR_ClearRenderLists_1P2P(game, view->players);
+	}
+	else
+	{
+		CTR_ClearRenderLists_3P4P(game, view->players);
+	}
+	if (confirmed)
+	{
+		RenderLevel_Animate(view);
+	}
+	if (view->players > 1)
+	{
+		RenderLists_PreInit();
+	}
+
+	game->bspLeafsDrawn = 0;
+	if (view->players == 1)
+	{
+		NativePerf_BeginScope(NATIVE_PERF_BUCKET_LEVEL_VISIBILITY);
+	}
+	for (int i = 0; i < view->players; i++)
+	{
+		if (detailedLists)
+		{
+			game->bspLeafsDrawn += RenderLists_Init1P2P(view->mesh->bspRoot, game->visMem1->visLeafList[i], &game->pushBuffer[i],
+			                                           (u32)&game->LevRenderLists[i], game->visMem1->bspList[i], view->highDetail ? 1 : view->players);
+		}
+		else
+		{
+			game->bspLeafsDrawn += RenderLists_Init3P4P(view->mesh->bspRoot, game->visMem1->visLeafList[i], &game->pushBuffer[i],
+			                                           (u32)&game->LevRenderLists[i], game->visMem1->bspList[i]);
+		}
+	}
+	if (view->players == 1)
+	{
+		NativePerf_EndScope(NATIVE_PERF_BUCKET_LEVEL_VISIBILITY);
+	}
+}
+
+static void RenderLevel_DrawClassic(const struct LevelView *view)
+{
+	struct GameTracker *game = view->game;
+	struct PrimMem *memory = &game->backBuffer->primMem;
+	struct BSP *bsp = (struct BSP *)view->mesh;
+	void *lists = &game->LevRenderLists[0];
+	struct PushBuffer *camera = &game->pushBuffer[0];
+	const struct TextureLayout *water = view->level->ptr_tex_waterEnvMap;
+	const int *faces[len(game->visMem1->visFaceList)];
+	for (int i = 0; i < view->players; i++)
+	{
+		faces[i] = game->visMem1->visFaceList[i];
+	}
+
+	if (view->players == 1)
+	{
+		DrawLevelOvr1P(lists, camera, bsp, memory, faces[0], water);
+	}
+	else if (view->highDetail)
+	{
+		DrawLevelOvr1P_DrawMultiViewport(lists, camera, bsp, memory, faces, view->players, water);
+	}
+	else if (view->players == 2)
+	{
+		DrawLevelOvr2P(lists, camera, bsp, memory, faces[0], faces[1], water);
+	}
+	else if (view->players == 3)
+	{
+		DrawLevelOvr3P(lists, camera, bsp, memory, faces[0], faces[1], faces[2], water);
+	}
+	else
+	{
+		DrawLevelOvr4P(lists, camera, bsp, memory, faces[0], faces[1], faces[2], faces[3], water);
+	}
+}
+
+static const struct LevelRenderer classicLevelRenderer = {.draw = RenderLevel_DrawClassic};
+
+static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level, struct mesh_info *mesh, bool confirmed)
+{
+	const int players = game->numPlyrCurrGame;
+	if (!level || !mesh || players < 1 || players > (int)len(game->LevRenderLists))
+	{
+		return;
+	}
+
+	struct LevelView view = {game, level, mesh, players, players == 1 || sdata->highDetailSplitScreenLevel};
+	if (confirmed)
+	{
+		LevelRenderRoute_Begin(&levelRenderRoute, &view, NULL, &classicLevelRenderer);
+	}
+	else
+	{
+		view.highDetail = levelRenderRoute.highDetail;
+	}
+
+	RenderLevel_PrepareViews(&view, confirmed);
+	if (players == 1)
+	{
+		NativePerf_BeginScope(NATIVE_PERF_BUCKET_LEVEL_DRAW_1P);
+	}
+	levelRenderRoute.active->draw(&view);
+	if (players == 1)
+	{
+		NativePerf_EndScope(NATIVE_PERF_BUCKET_LEVEL_DRAW_1P);
+		DrawSky_Full(level->ptr_skybox, &game->pushBuffer[0], &game->backBuffer->primMem);
+		if (!(level->configFlags & 1))
+		{
+			return;
+		}
+	}
+
+	for (int i = 0; i < players; i++)
+	{
+		struct PushBuffer *camera = &game->pushBuffer[i];
+		CAM_SkyboxGlow(level->glowGradient, camera, &game->backBuffer->primMem, &camera->ptrOT[0x3ff]);
+	}
+}
+
+void RenderAllLevelGeometry(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
+{
+	int animated = 0;
+	if (level && !renderCapture.hudOnly && renderCapture.valid && renderHistory.consecutive)
+	{
+		animated = (level->configFlags & 4) ? level->numSCVert : level->numWaterVertices;
+	}
+	WaterMotion_Begin(&renderHistory.water, mesh, animated);
+	RenderLevel_DrawViews(game, level, mesh, true);
+}
