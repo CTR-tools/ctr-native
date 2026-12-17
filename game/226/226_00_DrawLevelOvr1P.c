@@ -1053,7 +1053,7 @@ static void Ovr226_800a1024_ProjectFullDynamicLowFourth(struct LevVertex *vertic
 	DrawLevelOvr1P_CopySourceVertex(&projected[3], vertex);
 
 	CTR_GteLoadSVec3V0(&vertex->pos);
-	gte_rtps();
+	NativeGte_ProjectLevelVertex(block->index[3]);
 	CTR_GteStoreSXY(&projected[3].posScreen[0]);
 	gte_stsz(&depth);
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[3], depth);
@@ -7658,7 +7658,7 @@ static void Ovr226_800a11e0_ProjectFullDynamicLastPair(struct LevVertex *vertice
 	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex7->pos.z), 1);
 	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.x), 2);
 	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.z), 3);
-	gte_rtpt();
+	NativeGte_ProjectLevelTriple(block->index[7], block->index[8], block->index[6]);
 	CTR_GteStoreSXY3(&projected[7].posScreen[0], &projected[8].posScreen[0], &unusedSxy[0]);
 	gte_stsz3(&depth7, &depth8, &unusedDepth);
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[7], depth7);

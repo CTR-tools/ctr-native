@@ -219,6 +219,52 @@ static void TestSharedLevelVertices(void)
 	}
 }
 
+static void TestLevelFourthVertex(void)
+{
+	CTR_TEST_SECTION("Quad corner reuse between triple and single projections");
+	const s16 points[][3] = {{13, -2, 401}, {201, 88, -12}, {-93, 52, 723}};
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_NATIVE; mode++)
+	{
+		NativePgxp_EndFrame();
+		g_config.renderer = mode;
+		memset(&gteRegs, 0, sizeof(gteRegs));
+		LoadBank(0, 4096, 0);
+		C2_H = 256;
+		C2_DQA = 51;
+		NativeGte_BeginLevelView();
+		for (int i = 0; i < 3; i++)
+		{
+			MTC2(CTR_PackS16Pair(points[i][0], points[i][1]), i * 2);
+			MTC2((u32)(s32)points[i][2], i * 2 + 1);
+		}
+		NativeGte_ProjectLevelTriple(0, 1, 2);
+		for (int pass = 0; pass < 5; pass++)
+		{
+			if (pass == 4)
+			{
+				C2_OFX = 50 << 16;
+				NativeGte_BeginLevelView();
+			}
+			// Share a corner, then overwrite the same slot with different coordinates.
+			const int index = pass < 2 ? pass : 1;
+			CTR_GteLoadS16TripletV0(points[pass < 2 ? pass : 2]);
+			const GTERegisters start = gteRegs;
+			NativePgxpRegister fifo[3], expectedFifo[3];
+			memcpy(fifo, s_pgxpFifo, sizeof(fifo));
+			gte_rtps();
+			const GTERegisters expected = gteRegs;
+			const s64 expectedZ = m_mac3;
+			memcpy(expectedFifo, s_pgxpFifo, sizeof(expectedFifo));
+			gteRegs = start;
+			memcpy(s_pgxpFifo, fifo, sizeof(fifo));
+			m_mac3 = 0;
+			NativeGte_ProjectLevelVertex(index);
+			CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)) && m_mac3 == expectedZ, "RTPS depth, flags and registers");
+			CTR_TEST_CHECK(!memcmp(expectedFifo, s_pgxpFifo, sizeof(fifo)), "RTPS precise FIFO");
+		}
+	}
+}
+
 static void TestLevelProjectionBounds(void)
 {
 	CTR_TEST_SECTION("Level camera bounds preserve RTPT for extreme vertices and translations");
@@ -415,6 +461,7 @@ int main(void)
 	TestSubdivisionMidpoint();
 	TestTripleProjection();
 	TestLevelProjectionBounds();
+	TestLevelFourthVertex();
 	TestSharedLevelVertices();
 	TestProjectedTriangle();
 	TestSelectedBanks();

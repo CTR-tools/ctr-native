@@ -531,6 +531,42 @@ static inline void GTE_RestoreAccumulators(const LevelProjection *p)
 	C2_IR3 = p->ir[2];
 }
 
+static inline bool GTE_MatchesLevelPoint(const LevelProjection *p, u32 xy, s16 z)
+{
+	return p->view == s_levelView && p->xy == xy && p->z == z;
+}
+
+static inline void GTE_ProjectLevelSingle(LevelProjection *p, bool hit)
+{
+	m_sf = 1;
+	if (hit)
+	{
+		GTE_ShiftProjection();
+		C2_SXY2 = p->screen.value;
+		C2_SZ3 = p->depth;
+		if (NATIVE_PGXP_ACTIVE())
+		{
+			NativePgxp_GteProject(p->screen.x, p->screen.y, p->screen.w, p->screen.value);
+		}
+		GTE_RestoreAccumulators(p);
+		C2_FLAG = p->flags;
+	}
+	else
+	{
+		C2_FLAG = 0;
+		p->ratio = GTE_ProjectLevelPoint(VX(0), VY(0), VZ(0), 0, false);
+		GTE_SaveProjection(p, gteRegs.CP2D.p[0].d, VZ(0), 2);
+	}
+	GTE_FinishProjection(p->ratio);
+}
+
+void NativeGte_ProjectLevelVertex(u16 index)
+{
+	// RTPS consumes V0 and shifts the FIFO even when an earlier RTPT supplied the point.
+	LevelProjection *p = &s_levelProjections[index % LEVEL_PROJECTION_COUNT];
+	GTE_ProjectLevelSingle(p, GTE_MatchesLevelPoint(p, gteRegs.CP2D.p[0].d, VZ(0)));
+}
+
 void NativeGte_ProjectLevelMidpoint(const s16 *vector, const float *position)
 {
 	CTR_GteLoadS16TripletV0(vector);
@@ -544,31 +580,13 @@ void NativeGte_ProjectLevelMidpoint(const s16 *vector, const float *position)
 	const u32 hash = (xy ^ (u32)z * 2246822519u) * 2654435761u;
 	struct MidpointProjection *entry = &s_midpoints[hash >> (32 - MIDPOINT_HASH_BITS)];
 	LevelProjection *p = &entry->projection;
-	m_sf = 1;
-	if (p->view == s_levelView && p->xy == xy && p->z == z &&
-	    (!position || !memcmp(entry->position, position, sizeof(entry->position))))
+	const bool hit = GTE_MatchesLevelPoint(p, xy, z) &&
+	                 (!position || !memcmp(entry->position, position, sizeof(entry->position)));
+	GTE_ProjectLevelSingle(p, hit);
+	if (!hit && position)
 	{
-		GTE_ShiftProjection();
-		C2_SXY2 = p->screen.value;
-		C2_SZ3 = p->depth;
-		if (position)
-		{
-			NativePgxp_GteProject(p->screen.x, p->screen.y, p->screen.w, p->screen.value);
-		}
-		GTE_RestoreAccumulators(p);
-		C2_FLAG = p->flags;
+		memcpy(entry->position, position, sizeof(entry->position));
 	}
-	else
-	{
-		C2_FLAG = 0;
-		p->ratio = GTE_ProjectLevelPoint(vector[0], vector[1], z, 0, false);
-		GTE_SaveProjection(p, xy, z, 2);
-		if (position)
-		{
-			memcpy(entry->position, position, sizeof(entry->position));
-		}
-	}
-	GTE_FinishProjection(p->ratio);
 }
 
 void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
@@ -582,7 +600,7 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 		LevelProjection *p = &s_levelProjections[indices[i] % LEVEL_PROJECTION_COUNT];
 		const u32 xy = gteRegs.CP2D.p[i * 2].d;
 		const s16 z = VZ(i);
-		if (p->view != s_levelView || p->xy != xy || p->z != z)
+		if (!GTE_MatchesLevelPoint(p, xy, z))
 		{
 			C2_FLAG = 0;
 			p->ratio = GTE_ProjectLevelPoint(VX(i), VY(i), z, i, true);
