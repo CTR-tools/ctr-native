@@ -119,9 +119,9 @@ void NativeRenderer_SetOffscreenState(const RECT16 *rect, int enable)
 		s_resizes++;
 	}
 }
-void NativeRenderer_SetTexture(TextureID texture, TexFormat format, int allowAnisotropic)
+void NativeRenderer_SetTexture(TextureID texture, TexFormat format)
 {
-	(void)format; (void)allowAnisotropic;
+	(void)format;
 	s_boundTexture = texture;
 }
 void NativeRenderer_SetOverrideTextureSize(int width, int height)
@@ -138,6 +138,7 @@ void NativeRenderer_SetProjection(const RECT16 *rect, const DISPENV *display, in
 }
 void NativeRenderer_SetBlendMode(BlendMode blend) { (void)blend; }
 void NativeRenderer_SetPSXTextureSemiTransPass(int pass) { s_semiTransPass = pass; }
+void NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count) { (void)vertices; (void)count; }
 void NativeRenderer_DrawTriangles(int first, int triangles)
 {
 	CTR_TEST_CHECK(first == 6 && triangles == 2, "the split retains its vertex range");

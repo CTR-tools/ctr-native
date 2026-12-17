@@ -1,0 +1,344 @@
+// Included by native_renderer.c. Cache decoded UV rectangles independently so
+// mip generation and edge filtering cannot reach neighbouring atlas entries.
+enum
+{
+	// Core 4.6 and ARB/EXT share these tokens. The GL loader targets 3.x.
+	GL_TEXTURE_MAX_ANISOTROPY = 0x84fe,
+	GL_MAX_TEXTURE_MAX_ANISOTROPY = 0x84ff,
+	FILTER_MAX_LEVEL = 16,
+	FILTER_WAYS = 8,
+	FILTER_PAGE_SIZE = 256,
+	FILTER_FIRST_UNIT = 2,
+	FILTER_DECODED = -1,
+};
+
+typedef struct
+{
+	u16 page, clut;
+	u8 format, left, top, right, bottom;
+} FilterRegion;
+
+typedef struct
+{
+	FilterRegion region;
+	RECT16 source, palette;
+	u64 used;
+} FilterEntry;
+
+typedef struct
+{
+	int size, capacity;
+	GLuint texture;
+	FilterEntry *entries;
+} FilterAtlas;
+
+// One pair of layers per cache entry. Keep the common small rectangles
+// separate from full pages so they do not pay for 256x256 storage.
+global_variable FilterAtlas s_atlases[] = {
+	{16, 1024, 0, NULL},
+	{32, 1024, 0, NULL},
+	{64, 1024, 0, NULL},
+	{128, 128, 0, NULL},
+	{FILTER_PAGE_SIZE, 32, 0, NULL},
+};
+global_variable u64 s_filterClock, s_filterBatchStart;
+global_variable u32 s_filterUploads;
+global_variable GLfloat s_filterLevel;
+global_variable GLint s_filterLayers;
+
+internal void NativeFilter_Init(void)
+{
+	GLint major, minor;
+	glGetIntegerv(GL_MAJOR_VERSION, &major);
+	glGetIntegerv(GL_MINOR_VERSION, &minor);
+	s_filterLevel = 1;
+	if (major > 4 || (major == 4 && minor >= 6) || SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic") ||
+	    SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic"))
+	{
+		glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &s_filterLevel);
+		s_filterLevel = SDL_min(s_filterLevel, FILTER_MAX_LEVEL);
+	}
+	glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &s_filterLayers);
+	GLint units[SDL_arraysize(s_atlases)];
+	for (size_t i = 0; i < SDL_arraysize(units); i++)
+	{
+		units[i] = FILTER_FIRST_UNIT + (int)i;
+	}
+	glUseProgram(s_gteShaderPsx.shader);
+	glUniform1iv(glGetUniformLocation(s_gteShaderPsx.shader, "filtered[0]"), SDL_arraysize(units), units);
+	glUseProgram(0);
+}
+
+internal void NativeFilter_Shutdown(void)
+{
+	if (s_filterClock)
+	{
+		NATIVE_RENDERER_LOG("Hardware anisotropy %.1fx: %u uploads for %llu triangles\n",
+		                    (double)s_filterLevel, s_filterUploads, (unsigned long long)s_filterClock);
+	}
+	for (size_t i = 0; i < SDL_arraysize(s_atlases); i++)
+	{
+		FilterAtlas *atlas = &s_atlases[i];
+		glDeleteTextures(1, &atlas->texture);
+		atlas->texture = 0;
+		SDL_free(atlas->entries);
+		atlas->entries = NULL;
+	}
+	s_filterClock = s_filterBatchStart = 0;
+	s_filterUploads = 0;
+}
+
+internal FilterRegion NativeFilter_Region(const GrVertex *v)
+{
+	FilterRegion r = {v->page, v->format == TF_16_BIT ? 0 : v->clut, v->format, v->u, v->v, v->u, v->v};
+	for (int i = 1; i < 3; i++)
+	{
+		r.left = SDL_min(r.left, v[i].u);
+		r.top = SDL_min(r.top, v[i].v);
+		r.right = SDL_max(r.right, v[i].u);
+		r.bottom = SDL_max(r.bottom, v[i].v);
+	}
+	return r;
+}
+
+internal bool NativeFilter_Same(FilterRegion a, FilterRegion b)
+{
+	return a.page == b.page && a.clut == b.clut && a.format == b.format &&
+	       a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+}
+
+internal bool NativeFilter_Overlaps(RECT16 a, RECT16 b)
+{
+	return b.w && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+internal void NativeFilter_Invalidate(RECT16 rect)
+{
+	if (!s_filterClock)
+	{
+		return;
+	}
+	for (size_t i = 0; i < SDL_arraysize(s_atlases); i++)
+	{
+		FilterAtlas *atlas = &s_atlases[i];
+		for (int j = 0; atlas->entries && j < atlas->capacity; j++)
+		{
+			FilterEntry *entry = &atlas->entries[j];
+			if (entry->used && (NativeFilter_Overlaps(rect, entry->source) || NativeFilter_Overlaps(rect, entry->palette)))
+			{
+				entry->used = 0;
+			}
+		}
+	}
+}
+
+// GPU-authored pixels must use the live VRAM shader. Never stall for readback.
+internal bool NativeFilter_Readable(RECT16 rect)
+{
+	if (rect.x + rect.w > VRAM_WIDTH || rect.y + rect.h > VRAM_HEIGHT)
+	{
+		return false;
+	}
+	for (int y = rect.y / NATIVE_VRAM_TILE_SIZE; y * NATIVE_VRAM_TILE_SIZE < rect.y + rect.h; y++)
+	{
+		for (int x = rect.x / NATIVE_VRAM_TILE_SIZE; x * NATIVE_VRAM_TILE_SIZE < rect.x + rect.w; x++)
+		{
+			int tile = y * NATIVE_VRAM_TILE_COLS + x;
+			if (s_vram.gpuNewerTiles[tile / 32] & (1u << (tile % 32)))
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+internal bool NativeFilter_Allocate(FilterAtlas *atlas)
+{
+	atlas->capacity = SDL_min(atlas->capacity, s_filterLayers / 2 / FILTER_WAYS * FILTER_WAYS);
+	if (!atlas->capacity)
+	{
+		return false;
+	}
+	atlas->entries = SDL_calloc(atlas->capacity, sizeof(FilterEntry));
+	if (!atlas->entries)
+	{
+		return false;
+	}
+	glGenTextures(1, &atlas->texture);
+	glBindTexture(GL_TEXTURE_2D_ARRAY, atlas->texture);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY, s_filterLevel);
+	int level = 0;
+	for (int size = atlas->size; size; size /= 2)
+	{
+		glTexImage3D(GL_TEXTURE_2D_ARRAY, level++, GL_RGBA8, size, size, 2 * atlas->capacity, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+	}
+	return true;
+}
+
+// Reduce both layers in place. Only update the changed pair of mip chains.
+internal void NativeFilter_UploadLevels(u8 pixels[][4], int size, int layer)
+{
+	for (int level = 0; ; level++)
+	{
+		glTexSubImage3D(GL_TEXTURE_2D_ARRAY, level, 0, 0, layer, size, size, 2, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+		if (size == 1)
+		{
+			return;
+		}
+		int dst = 0;
+		for (int y = 0; y < 2 * size; y += 2)
+		{
+			for (int x = 0; x < size; x += 2, dst++)
+			{
+				const int src = y * size + x;
+				for (int c = 0; c < (y < size ? 4 : 1); c++)
+				{
+					pixels[dst][c] = (u8)((pixels[src][c] + pixels[src + 1][c] +
+					                       pixels[src + size][c] + pixels[src + size + 1][c] + 2) / 4);
+				}
+			}
+		}
+		size /= 2;
+	}
+}
+
+internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
+{
+	FilterEntry *entry = &atlas->entries[slot];
+	const int size = atlas->size;
+	const int height = r.bottom - r.top + 1;
+	if (r.format > TF_16_BIT)
+	{
+		return false;
+	}
+	const int bits = 4 << r.format;
+	const int perWord = 16 / bits;
+	const int pageX = (r.page % 16) * 64;
+	const int pageY = (r.page / 16) * FILTER_PAGE_SIZE;
+	const RECT16 source = {pageX + r.left / perWord, pageY + r.top, r.right / perWord - r.left / perWord + 1, height};
+	const RECT16 palette = {(r.clut % 64) * 16, r.clut / 64, bits == 16 ? 0 : 1 << bits, 1};
+	if (!NativeFilter_Readable(source) || (palette.w && !NativeFilter_Readable(palette)))
+	{
+		return false;
+	}
+
+	// Layer zero carries RGB and coverage. Layer one filters the PSX STP
+	// bit over exactly the same footprint, including transparent black.
+	static u8 pixels[2 * FILTER_PAGE_SIZE * FILTER_PAGE_SIZE][4];
+	const u16 *colors = s_vram.cpuPixels + palette.y * VRAM_WIDTH + palette.x;
+	int index = 0;
+	for (int v = 0; v < size; v++)
+	{
+		const int y = SDL_min(r.top + v, r.bottom);
+		const u16 *row = s_vram.cpuPixels + (pageY + y) * VRAM_WIDTH + pageX;
+		for (int u = 0; u < size; u++, index++)
+		{
+			const int x = SDL_min(r.left + u, r.right);
+			u16 c = row[x / perWord];
+			if (palette.w)
+			{
+				c = colors[(c >> ((x % perWord) * bits)) & (palette.w - 1)];
+			}
+			SDL_memcpy(pixels[index], &rgLUT[c * 4], 3);
+			pixels[index][3] = c ? 255 : 0;
+			pixels[size * size + index][0] = c & 0x8000 ? 255 : 0;
+		}
+	}
+
+	NativeFilter_UploadLevels(pixels, size, slot * 2);
+	s_filterUploads++;
+	entry->region = r;
+	entry->source = source;
+	entry->palette = palette;
+	return true;
+}
+
+internal int NativeFilter_Lookup(int bank, FilterRegion r)
+{
+	FilterAtlas *atlas = &s_atlases[bank];
+	if (!atlas->entries)
+	{
+		glActiveTexture(GL_TEXTURE0 + FILTER_FIRST_UNIT + bank);
+		if (!NativeFilter_Allocate(atlas))
+		{
+			return -1;
+		}
+	}
+	const u32 uv = r.left | (r.top << 8) | (r.right << 16) | ((u32)r.bottom << 24);
+	const u32 hash = (uv ^ (r.clut << 6) ^ r.page ^ (r.format << 22)) * 2654435761u;
+	const int start = ((hash >> 16) % (atlas->capacity / FILTER_WAYS)) * FILTER_WAYS;
+	int victim = start;
+	for (int i = start; i < start + FILTER_WAYS; i++)
+	{
+		FilterEntry *entry = &atlas->entries[i];
+		if (entry->used && NativeFilter_Same(entry->region, r))
+		{
+			entry->used = ++s_filterClock;
+			return i;
+		}
+		if (entry->used < atlas->entries[victim].used)
+		{
+			victim = i;
+		}
+	}
+	// A referenced layer cannot be evicted until this batch has drawn.
+	if (atlas->entries[victim].used > s_filterBatchStart)
+	{
+		return -1;
+	}
+	glActiveTexture(GL_TEXTURE0 + FILTER_FIRST_UNIT + bank);
+	if (!NativeFilter_Upload(atlas, victim, r))
+	{
+		return -1;
+	}
+	atlas->entries[victim].used = ++s_filterClock;
+	return victim;
+}
+
+void NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
+{
+	if (!g_config.anisotropicFiltering || s_filterLevel <= 1 || g_dbg_texturelessMode)
+	{
+		return;
+	}
+	for (int i = 0; i + 2 < count; i += 3)
+	{
+		GrVertex *triangle = vertices + i;
+		const FilterRegion r = NativeFilter_Region(triangle);
+		const int extent = SDL_max(r.right - r.left, r.bottom - r.top) + 1;
+		int bank = 0;
+		while (extent > s_atlases[bank].size)
+		{
+			bank++;
+		}
+		const int slot = NativeFilter_Lookup(bank, r);
+		if (slot < 0)
+		{
+			continue;
+		}
+		// Once decoded, page/CLUT carry the layer and array instead. No
+		// extra vertex attributes or draw calls for mixed texture formats.
+		for (int j = 0; j < 3; j++)
+		{
+			triangle[j].format = FILTER_DECODED;
+			triangle[j].page = (u16)(slot * 2);
+			triangle[j].clut = (u16)bank;
+			triangle[j].u -= r.left;
+			triangle[j].v -= r.top;
+		}
+	}
+}
+
+internal void NativeFilter_EndBatch(void)
+{
+	if (s_filterLevel > 1 && g_config.anisotropicFiltering)
+	{
+		glActiveTexture(GL_TEXTURE0);
+		s_filterBatchStart = s_filterClock;
+	}
+}

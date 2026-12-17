@@ -1,0 +1,120 @@
+#include <shared/ctr_test.h>
+#include <SDL3/SDL.h>
+#include <common.h>
+#include <platform/native_renderer_types.h>
+#include <platform/config/native_config.h>
+#include <platform/native_glad.h>
+
+// Exercise the renderer's private cache with a tiny GL recording stub.
+enum { NATIVE_VRAM_TILE_SIZE = 8, NATIVE_VRAM_TILE_COLS = VRAM_WIDTH / NATIVE_VRAM_TILE_SIZE };
+static struct
+{
+	u16 cpuPixels[VRAM_WIDTH * VRAM_HEIGHT];
+	u32 gpuNewerTiles[NATIVE_VRAM_TILE_COLS * (VRAM_HEIGHT / NATIVE_VRAM_TILE_SIZE) / 32];
+} s_vram;
+static u8 rgLUT[LUT_WIDTH * LUT_HEIGHT * 4];
+static u8 base[8][4], mip[2][4];
+static GLfloat requested;
+static int uploads;
+NativeConfig g_config;
+static int g_dbg_texturelessMode;
+
+#undef glGetIntegerv
+#undef glGetFloatv
+#undef glGenTextures
+#undef glBindTexture
+#undef glTexParameteri
+#undef glTexParameterf
+#undef glTexImage3D
+#undef glDeleteTextures
+#undef glActiveTexture
+#undef glTexSubImage3D
+#undef glUseProgram
+#undef glUniform1iv
+#define glUseProgram(...) ((void)0)
+#define glUniform1iv(...) ((void)0)
+#define glGetIntegerv(key, dst) (*(dst) = (key) == GL_MAX_ARRAY_TEXTURE_LAYERS ? 256 : 6)
+#define glGetFloatv(key, dst) (*(dst) = 32)
+#define glGenTextures(n, dst) (*(dst) = 1)
+#define glBindTexture(...) ((void)0)
+#define glTexParameteri(...) ((void)0)
+#define glTexParameterf(target, key, value) (requested = (value))
+#define glTexImage3D(target, level, ...) ((void)(level))
+#define glTexSubImage3D(target, level, x, y, z, w, h, depth, type, size, data) ((void)(z), RecordLevel(level, w, data))
+#define glDeleteTextures(...) ((void)0)
+#define glActiveTexture(...) ((void)0)
+#define NATIVE_RENDERER_LOG(...) ((void)0)
+
+static void RecordLevel(int level, int w, const u8 data[][4])
+{
+	if (!level)
+	{
+		uploads++;
+		memcpy(base, data, sizeof(base) / 2);
+		memcpy(base + 4, data + w * w, sizeof(base) / 2);
+	}
+	else if (level == 2)
+	{
+		memcpy(mip, data, 4);
+		memcpy(mip + 1, data + w * w, 4);
+	}
+}
+
+#include <platform/graphics/native_anisotropy.c>
+
+int main(void)
+{
+	NativeFilter_Init();
+	GrVertex triangle[3] = {{.page = 0, .clut = 1}, {.u = 3}, {.u = 1}};
+	FilterRegion r = NativeFilter_Region(triangle);
+	s_vram.cpuPixels[0] = 0x3210;
+	s_vram.cpuPixels[17] = 1;
+	s_vram.cpuPixels[18] = 0x8000;
+	s_vram.cpuPixels[19] = 0x8001;
+	rgLUT[4] = 248;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && requested == 16, "hardware filtering respects the 16x cap");
+	CTR_TEST_CHECK(!base[0][3] && base[1][0] == 248 && base[2][3] && base[6][0], "4-bit nibbles preserve transparent and STP black");
+	CTR_TEST_CHECK(mip[0][3] == 192 && mip[1][0] == 128, "mips average coverage and STP independently");
+	NativeFilter_Invalidate((RECT16){32, 0, 1, 1});
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && uploads == 1, "an unrelated write preserves a cache hit");
+	NativeFilter_Invalidate((RECT16){17, 0, 1, 1});
+	s_vram.cpuPixels[17] = 0;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && uploads == 2 && !base[1][3], "palette edits refresh decoded colors");
+	NativeFilter_Invalidate((RECT16){0, 0, 1, 1});
+	s_vram.gpuNewerTiles[0] = 1;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) < 0, "a GPU write invalidates the region and forces live sampling");
+	s_vram.gpuNewerTiles[0] = 0;
+	r.format = TF_8_BIT;
+	r.left = 1;
+	s_vram.cpuPixels[0] = 0x0300;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && base[0][3] && base[4][0], "an odd 8-bit origin starts with the high byte");
+	r.format = TF_16_BIT;
+	r.page = 32;
+	s_vram.cpuPixels[VRAM_EXTENSION_Y * VRAM_WIDTH + 1] = 1;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && base[0][0] == 248, "direct colors can use the extended VRAM page");
+	NativeFilter_Shutdown();
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && uploads == 5, "shutdown retires cached textures");
+	g_config.anisotropicFiltering = true;
+	s_filterLevel = 1;
+	NativeRenderer_PrepareAnisotropy(triangle, 3);
+	CTR_TEST_CHECK(triangle[0].format == TF_4_BIT && triangle[0].clut == 1, "unsupported hardware keeps packed VRAM coordinates");
+	NativeFilter_Init();
+	NativeRenderer_PrepareAnisotropy(triangle, 3);
+	CTR_TEST_CHECK(triangle[0].format == FILTER_DECODED && triangle[2].page == triangle[0].page,
+	               "prepared triangles carry a single decoded layer");
+	NativeFilter_EndBatch();
+	NativeFilter_Shutdown();
+	// Force every region into one set and exhaust all available layers.
+	s_filterLayers = 2 * FILTER_WAYS;
+	for (int i = 0; i < FILTER_WAYS; i++)
+	{
+		r.top = r.bottom = (u8)i;
+		CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0, "an unused layer can be prepared");
+	}
+	r.top = r.bottom = FILTER_WAYS;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) < 0, "a full set cannot evict a pending triangle");
+	NativeFilter_EndBatch();
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0, "the next batch can reuse the oldest layer");
+	NativeFilter_Shutdown();
+	return CtrTest_Summary();
+}

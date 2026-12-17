@@ -991,7 +991,8 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, 
 	// textured draws unless E6 forces it. Recursive screen-copy effects depend
 	// on this bit surviving after the blended textured pass.
 	bool psxTextureOutputSTP = textured && s_gpu.overrideTexture == 0;
-	bool allowAnisotropic = textured && !s_gpu.uiPhase && !s_gpu.spritePrimitive;
+	bool allowAnisotropic = textured && !s_gpu.uiPhase && !s_gpu.spritePrimitive && !framebufferFeedback &&
+	                        activeDrawEnv.dfe && !s_gpu.viewStyle.textureless && s_gpu.overrideTexture == 0;
 
 	if (textured && s_gpu.overrideTexture != 0)
 	{
@@ -1085,7 +1086,7 @@ void DrawSplit(const GPUDrawSplit *split)
 	// the target before the texture used to draw its background and models.
 	NativeRenderer_SetOffscreenState(&split->drawenv.clip, !drawOnScreen);
 	const TextureID texture = split->style.textureless ? NativeRenderer_GetWhiteTexture() : split->textureId;
-	NativeRenderer_SetTexture(texture, split->texFormat, split->allowAnisotropic);
+	NativeRenderer_SetTexture(texture, split->texFormat);
 
 	if (split->texFormat == TF_32_BIT_RGBA)
 	{
@@ -1176,6 +1177,17 @@ void DrawAllSplits()
 	NativeGpu_StampVertexFormats();
 
 	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex);
+
+	// Resolve palette colors before upload. The prepared vertices are consumed
+	// by both STP passes and discarded with the batch.
+	for (int i = 1; i <= s_gpu.splitIndex; i++)
+	{
+		const GPUDrawSplit *split = &s_gpu.splits[i];
+		if (split->allowAnisotropic)
+		{
+			NativeRenderer_PrepareAnisotropy(s_gpu.vertexBuffer + split->startVertex, split->numVerts);
+		}
+	}
 
 	// next code ideally should be called before EndScene
 	NativeRenderer_UpdateVertexBuffer(s_gpu.vertexBuffer, s_gpu.vertexIndex);
