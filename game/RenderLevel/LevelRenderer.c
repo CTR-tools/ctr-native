@@ -168,6 +168,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 
 static void RenderLevel_DrawMesh(const struct LevelView *view)
 {
+	subdivision.grid = NULL;
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
 	{

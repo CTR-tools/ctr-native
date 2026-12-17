@@ -1939,10 +1939,16 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 	activeDrawEnv.tpage = page;
 	const int count = (cmd->code & ~NATIVE_LEVEL_BLEND) == NATIVE_LEVEL_QUAD ? 4 : 3;
 	const u32 base = cmd->base[0] | (cmd->base[1] << 8) | (cmd->base[2] << 16);
-	const bool generated = cmd->corners[0] == NATIVE_LEVEL_GENERATED;
-	if (generated && base + count > nativeLevelFaces.pointCount)
+	const bool generated = (cmd->corners[0] & NATIVE_LEVEL_GENERATED) != 0;
+	if (generated)
 	{
-		return;
+		for (int i = 0; i < count; i++)
+		{
+			if (base + (cmd->corners[i] & ~NATIVE_LEVEL_GENERATED) >= nativeLevelFaces.pointCount)
+			{
+				return;
+			}
+		}
 	}
 	AddSplit(cmd->code & NATIVE_LEVEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(page), clut);
 	const u8 dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd;
@@ -1957,7 +1963,7 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 		};
 		if (generated)
 		{
-			const struct NativeLevelPoint *point = &nativeLevelFaces.points[base + i];
+			const struct NativeLevelPoint *point = &nativeLevelFaces.points[base + (cmd->corners[i] & ~NATIVE_LEVEL_GENERATED)];
 			// Zero brightness on a mesh vertex selects inline world coordinates.
 			vertices[i].bright = 0;
 			vertices[i].x = point->pos[0];

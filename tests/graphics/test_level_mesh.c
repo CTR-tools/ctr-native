@@ -160,8 +160,19 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	NativeLevelFaces_SwapSample(true);
 	CTR_TEST_CHECK(nativeLevelFaces.points[2].pos[0] == -11.5f && nativeLevelFaces.points[2].rgb[0] == 123,
 	               "fractional coordinates and colors survive scratch reuse and redraw");
-	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34, true) && cmd.base[0] == 4 &&
-	               nativeLevelFaces.pointCount == 7, "generated triangles append after quads");
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34, true) && cmd.base[0] == 0 &&
+	               nativeLevelFaces.pointCount == 4 && cmd.corners[2] == 3, "adjacent faces reuse grid points in strip order");
+	const int adjacent[] = {3, 0, 8};
+	grid[8].depth = 1;
+	grid[8].pos[0] = 15;
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, adjacent, 3, 0x34, true) &&
+	               cmd.corners[0] == (NATIVE_LEVEL_GENERATED | 3) && cmd.corners[1] == 1 && cmd.corners[2] == 4 &&
+	               nativeLevelFaces.pointCount == 5 && nativeLevelFaces.points[4].pos[0] == 15.5f,
+	               "a shared edge adds only the new corner");
+	subdivision.grid = NULL;
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c, true) && cmd.base[0] == 5 &&
+	               nativeLevelFaces.pointCount == 9 && nativeLevelFaces.points[7].pos[0] == 0.5f &&
+	               nativeLevelFaces.points[2].pos[0] == -11.5f, "a rebuilt grid preserves the previous snapshot");
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	CTR_TEST_CHECK(!nativeLevelFaces.pointCount, "next view drops generated references");
 	NativeLevelFaces_Release(&nativeLevelFaces);

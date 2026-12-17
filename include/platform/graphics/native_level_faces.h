@@ -18,9 +18,9 @@ struct NativeLevelCommand
 };
 enum { NATIVE_LEVEL_WORDS = sizeof(struct NativeLevelCommand) / sizeof(u32) - 1 };
 
-// A generated command addresses a contiguous strip in the current view instead
+// A generated command addresses shared points in a subdivision grid instead
 // of resident corners. Its base is a 24-bit vertex index, never a borrowed pointer.
-enum { NATIVE_LEVEL_GENERATED = 255, NATIVE_LEVEL_BASE_LIMIT = 1u << 24 };
+enum { NATIVE_LEVEL_GENERATED = 0x80, NATIVE_LEVEL_BASE_LIMIT = 1u << 24 };
 struct NativeLevelPoint
 {
 	float pos[3];

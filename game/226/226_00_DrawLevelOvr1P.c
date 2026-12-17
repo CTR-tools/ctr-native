@@ -3663,6 +3663,7 @@ static void DrawLevelOvr1P_SetPreviousRecursiveHandler(u32 handlerAddress)
 
 static struct DrawLevelOvr1PScratchVertex *DrawLevelOvr1P_GetSubdivisionFrame(int depth)
 {
+	subdivision.grid = NULL;
 	return CTR_SCRATCHPAD_PTR(struct DrawLevelOvr1PScratchVertex,
 	                          DRAW_LEVEL_OVR1P_PROJECTED_FRAME0_OFFSET + ((depth + 1) * DRAW_LEVEL_OVR1P_RECURSION_FRAME_SIZE));
 }

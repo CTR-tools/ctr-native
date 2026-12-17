@@ -525,11 +525,18 @@ int main(void)
 	}
 	cmd.code = NATIVE_LEVEL_QUAD;
 	memset(cmd.base, 0, sizeof(cmd.base));
-	cmd.corners[0] = NATIVE_LEVEL_GENERATED;
+	cmd.corners[0] = NATIVE_LEVEL_GENERATED | 2;
+	cmd.corners[1] = 0;
+	cmd.corners[2] = 3;
+	cmd.corners[3] = 1;
 	int start = s_gpu.vertexIndex;
 	NativeGpu_DrawLevelCommand(&cmd);
-	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6 && v[start].x == 0.5f && v[start].w == -13.25f &&
+	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6 && v[start].x == 2.5f && v[start + 1].x == 0.5f && v[start].w == -13.25f &&
 	               v[start].r == 12 && v[start].b == 56 && !v[start].bright, "generated strip keeps signed world positions and RGB");
+	cmd.corners[3] = 4;
+	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "a missing last point rejects the whole quad");
+	cmd.corners[3] = 1;
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	NativeGpu_DrawLevelCommand(&cmd);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "expired strips cannot read the previous view");

@@ -29,6 +29,51 @@ static inline void LevelFaces_SetCommand(struct NativeLevelCommand *cmd, u32 bas
 	cmd->base[2] = (u8)(base >> 16);
 }
 
+// Only adjacent faces of the same subdivision share scratch vertices. A new
+// frame can reuse the same address with different fractional positions.
+static struct
+{
+	const struct DrawLevelOvr1PScratchVertex *grid;
+	u32 base;
+	u8 slots[len(((struct QuadBlock *)0)->index)];
+} subdivision;
+
+static inline bool LevelFaces_RecordGrid(struct NativeLevelCommand *cmd, const struct DrawLevelOvr1PScratchVertex *grid,
+                                         const u32 *corners, int count, u32 code)
+{
+	if (subdivision.grid != grid)
+	{
+		subdivision.grid = grid;
+		subdivision.base = nativeLevelFaces.pointCount;
+		memset(subdivision.slots, 0, sizeof(subdivision.slots));
+	}
+	u8 offsets[4];
+	for (int i = 0; i < count; i++)
+	{
+		const u32 corner = corners[i];
+		u8 slot = subdivision.slots[corner];
+		if (!slot)
+		{
+			struct NativeLevelPoint *point = NativeLevelFaces_AppendPoints(&nativeLevelFaces, 1);
+			if (!point)
+			{
+				return false;
+			}
+			const struct DrawLevelOvr1PScratchVertex *v = &grid[corner];
+			NativePgxp_GetPosition(v->pos, v->pos, point->pos);
+			memcpy(point->rgb, v->color_hi, sizeof(point->rgb));
+			slot = nativeLevelFaces.pointCount - subdivision.base;
+			subdivision.slots[corner] = slot;
+		}
+		offsets[i] = slot - 1;
+	}
+	memcpy(cmd->corners, offsets, count);
+	cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
+	LevelFaces_SetCommand(cmd, subdivision.base, count, code);
+	nativeLevelFaces.generated++;
+	return true;
+}
+
 static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block,
                                      const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count, u32 code, bool subdivided)
 {
@@ -80,24 +125,13 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 		NativeLevelFaces_Add(&nativeLevelFaces, &face);
 		return false;
 	}
-	u32 base = number * len(block->index);
 	struct NativeLevelCommand *cmd = packet;
 	if (generated)
 	{
-		base = nativeLevelFaces.pointCount;
-		struct NativeLevelPoint *points = NativeLevelFaces_AppendPoints(&nativeLevelFaces, count);
-		if (!points)
+		if (!LevelFaces_RecordGrid(cmd, projected, face.slot, count, code))
 		{
 			return false;
 		}
-		for (int i = 0; i < count; i++)
-		{
-			const struct DrawLevelOvr1PScratchVertex *v = &projected[face.slot[i]];
-			NativePgxp_GetPosition(v->pos, v->pos, points[i].pos);
-			memcpy(points[i].rgb, v->color_hi, sizeof(points[i].rgb));
-		}
-		cmd->corners[0] = NATIVE_LEVEL_GENERATED;
-		nativeLevelFaces.generated++;
 	}
 	else
 	{
@@ -105,8 +139,8 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 		{
 			cmd->corners[i] = (u8)face.slot[i];
 		}
+		LevelFaces_SetCommand(cmd, number * len(block->index), count, code);
 	}
-	LevelFaces_SetCommand(cmd, base, count, code);
 	nativeLevelFaces.matched++;
 	return true;
 }
