@@ -17,8 +17,7 @@ ARGS = ["--bench-level", "local:sunset-vista", "--bench-frames", "250",
         "--bench-no-vsync", "--bench-full-detail", "--bench-level-raster", "--bench-unpaced"]
 WARMUP, COUNT = 106, 130
 TRACKS = {
-    "crash-cove": "0", "cortex-castle": "7", "hot-air-skyway": "4",
-    "n-gin-labs": "8", "oxide-station": "10", "sunset-vista": "local:sunset-vista",
+    "dingo-canyon": "0", "hot-air-skyway": "7", "sunset-vista": "local:sunset-vista",
 }
 
 
@@ -241,7 +240,7 @@ if __name__ == "__main__":
     action.add_argument("--previous", help="previous series, whose fixed baseline is also re-run")
     parser.add_argument("--repeats", type=int, default=6)
     action.add_argument("--report", action="store_true", help="read an existing series without launching the game")
-    parser.add_argument("--suite", action="store_true", help="benchmark five retail tracks and Sunset Vista with playable Native settings")
+    parser.add_argument("--suite", action="store_true", help="benchmark Dingo Canyon, Hot Air Skyway and Sunset Vista with playable Native settings")
     args = parser.parse_args()
     if not args.report:
         if args.repeats < 3:

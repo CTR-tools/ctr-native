@@ -188,6 +188,10 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 		nativeLevelFaces.lens[2] = (u16)camera->distanceToScreen_PREV;
 		nativeLevelFaces.hasProjection = true;
 		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && NATIVE_PGXP_TEXTURES_ACTIVE();
+		if (nativeLevelFaces.direct)
+		{
+			LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows, nativeLevelFaces.lens);
+		}
 	}
 	drawingMesh = view->mesh;
 	RenderLevel_DrawClassic(view);
@@ -199,6 +203,7 @@ static void RenderLevel_ReleaseMesh(void)
 	Platform_Log("[LevelMesh] candidates=%u matched=%u indexed=%u sampleIndexed=%u replayIndexed=%u generated=%u\n",
 	             nativeLevelFaces.candidates, nativeLevelFaces.matched, nativeLevelFaces.draws, nativeSampleFaces.draws,
 	             nativeLevelFaces.replayDraws, nativeLevelFaces.generated);
+	Platform_Log("[LevelMesh] static draws=%u culled=%u\n", residentMesh.surfaceDraws, residentMesh.surfaceCulls);
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	free(residentVertices);

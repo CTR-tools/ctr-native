@@ -17,9 +17,11 @@ class SeriesTests(unittest.TestCase):
 
     def test_suite_schedule(self):
         tracks = series.suite_args()
-        self.assertEqual(set(series.TRACKS.values()), {"0", "7", "4", "8", "10", "local:sunset-vista"})
+        self.assertEqual(series.TRACKS, {
+            "dingo-canyon": "0", "hot-air-skyway": "7", "sunset-vista": "local:sunset-vista",
+        })
         runs = list(series.schedule(["a", "b"], 2, tracks))
-        self.assertEqual(len(runs), 24)
+        self.assertEqual(len(runs), 4 * len(tracks))
         for track, flags in tracks.items():
             self.assertEqual([v for _, t, v in runs if t == track], list("abba"))
             self.assertIn("--native-renderer", flags)

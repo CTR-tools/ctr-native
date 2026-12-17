@@ -2,6 +2,7 @@
 #define CTR_LEVEL_MESH_H
 
 #include <common.h>
+#include "LevelSurface.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +14,9 @@ struct LevelMesh
 {
 	LevelBlockIndices *indices;
 	bool *animated;
+	struct LevelSurface *surfaces;
+	struct LevelSurfaceView surfaceView;
+	unsigned surfaceDraws, surfaceCulls;
 	int animatedBlocks;
 };
 
@@ -20,6 +24,7 @@ static inline void LevelMesh_Free(struct LevelMesh *mesh)
 {
 	free(mesh->indices);
 	free(mesh->animated);
+	free(mesh->surfaces);
 	*mesh = (struct LevelMesh){0};
 }
 
@@ -62,7 +67,8 @@ static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *l
 	struct LevelMesh result = {0};
 	result.indices = malloc(source->numQuadBlock * sizeof(*result.indices));
 	result.animated = calloc(source->numQuadBlock, sizeof(*result.animated));
-	bool valid = result.indices && result.animated;
+	result.surfaces = calloc(source->numQuadBlock, sizeof(*result.surfaces));
+	bool valid = result.indices && result.animated && result.surfaces;
 	for (int i = 0; valid && i < source->numQuadBlock; i++)
 	{
 		const struct QuadBlock *block = &source->ptrQuadBlockArray[i];
@@ -78,6 +84,10 @@ static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *l
 			result.animated[i] |= animated[index];
 		}
 		result.animatedBlocks += result.animated[i];
+		if (valid && !result.animated[i])
+		{
+			LevelSurface_Build(&result.surfaces[i], source->ptrVertexArray, result.indices[i]);
+		}
 	}
 	free(animated);
 	if (!valid)

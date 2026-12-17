@@ -33,6 +33,58 @@ static void TestProjectionStats(void)
 	CTR_TEST_CHECK(stats.measured == 3 && stats.invalid == 1 && stats.affine == 1, "invalid and affine samples excluded from mean");
 }
 
+static void TestSurfaceVisibility(void)
+{
+	struct LevVertex vertices[] = {
+	    {.pos = {-20, -10, 100}}, {.pos = {20, -10, 100}},
+	    {.pos = {-20, 10, 100}}, {.pos = {20, 10, 100}},
+	};
+	LevelBlockIndices indices = {0, 1, 2, 3};
+	struct LevelSurface surface;
+	LevelSurface_Build(&surface, vertices, indices);
+	struct LevelSurfaceView view;
+	float rows[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+	const float lens[] = {50, 25, 100};
+	LevelSurface_Begin(&view, rows, lens);
+	const SVec3 *anchor = &vertices[1].pos;
+	CTR_TEST_CHECK(!LevelSurface_Outside(&surface, &view), "centered surface");
+	CTR_TEST_CHECK(LevelSurface_Front(surface.normal[0], view.eye, anchor) &&
+	               LevelSurface_Front(surface.normal[1], view.eye, anchor), "shared diagonal has consistent winding");
+	for (int axis = 0; axis < 2; axis++)
+	{
+		for (int sign = -1; sign <= 1; sign += 2)
+		{
+			rows[axis][3] = sign * (lens[axis] + surface.bounds[1][axis]);
+			LevelSurface_Begin(&view, rows, lens);
+			CTR_TEST_CHECK(!LevelSurface_Outside(&surface, &view), "keep a boundary intersection");
+			rows[axis][3] += sign;
+			LevelSurface_Begin(&view, rows, lens);
+			CTR_TEST_CHECK(LevelSurface_Outside(&surface, &view), "reject a wholly outside block");
+			rows[axis][3] = 0;
+		}
+	}
+	indices[8] = 4;
+	struct LevVertex curved[5] = {0};
+	memcpy(curved, vertices, sizeof(vertices));
+	curved[4].pos.z = 200;
+	LevelSurface_Build(&surface, curved, indices);
+	rows[0][3] = 80;
+	LevelSurface_Begin(&view, rows, lens);
+	CTR_TEST_CHECK(!LevelSurface_Outside(&surface, &view), "visible center keeps an offscreen grid");
+	indices[8] = 0;
+	rows[0][3] = 0;
+	rows[0][0] = -1;
+	LevelSurface_Begin(&view, rows, lens);
+	CTR_TEST_CHECK(!LevelSurface_Front(surface.normal[0], view.eye, anchor), "reflected winding");
+	rows[0][0] = 1;
+	rows[2][3] = -110;
+	LevelSurface_Begin(&view, rows, lens);
+	CTR_TEST_CHECK(!LevelSurface_Front(surface.normal[1], view.eye, anchor), "camera crossed the plane");
+	vertices[3].pos = vertices[0].pos;
+	LevelSurface_Build(&surface, vertices, indices);
+	CTR_TEST_CHECK(LevelSurface_Front(surface.normal[1], view.eye, anchor), "folded quad selects the opposite triangle");
+}
+
 static void TestOpaqueFaces(struct mesh_info *source)
 {
 	struct Level level = {0};
@@ -122,6 +174,7 @@ static void TestOpaqueFaces(struct mesh_info *source)
 int main(void)
 {
 	TestProjectionStats();
+	TestSurfaceVisibility();
 	struct LevVertex vertices[10] = {0};
 	struct QuadBlock blocks[] = {
 	    {.index = {1, 0, 3, 2, 4, 5, 6, 7, 8}},
