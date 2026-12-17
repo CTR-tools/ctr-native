@@ -6,6 +6,10 @@
 
 #include <macros.h>
 #include <ctr_gte.h>
+#pragma push_macro("memmove")
+#undef memmove
+#include <SDL3/SDL_bits.h>
+#pragma pop_macro("memmove")
 #include <platform/native_pgxp.h>
 #include <psx/gtereg.h>
 #include <psx/libgte.h>
@@ -43,23 +47,9 @@ global_variable s64 m_mac3;
 
 u32 gte_leadingzerocount(u32 lzcs)
 {
-	u32 lzcr = ((s32)lzcs < 0) ? ~lzcs : lzcs;
-	local_persist const char debruijn32[32] = {0, 31, 9, 30, 3, 8,  13, 29, 2,  5,  7,  21, 12, 24, 28, 19,
-	                                           1, 10, 4, 14, 6, 22, 25, 20, 11, 15, 23, 26, 16, 27, 17, 18};
-
-	if (!lzcr)
-	{
-		return 32;
-	}
-
-	lzcr |= lzcr >> 1;
-	lzcr |= lzcr >> 2;
-	lzcr |= lzcr >> 4;
-	lzcr |= lzcr >> 8;
-	lzcr |= lzcr >> 16;
-	lzcr++;
-
-	return debruijn32[lzcr * 0x076be629 >> 27];
+	// LZCR counts leading sign bits. SDL returns -1 for an all-zero word.
+	const u32 magnitude = (s32)lzcs < 0 ? ~lzcs : lzcs;
+	return 31 - SDL_MostSignificantBitIndex32(magnitude);
 }
 
 int LIM(int value, int max, int min, unsigned int flag)

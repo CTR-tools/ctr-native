@@ -352,8 +352,22 @@ static void TestSubdivisionMidpoint(void)
 	}
 }
 
+static void TestLeadingSignBits(void)
+{
+	CTR_TEST_SECTION("GTE leading sign bits for depth normalization");
+	CTR_TEST_CHECK_EQ(gte_leadingzerocount(0), 32, "zero");
+	CTR_TEST_CHECK_EQ(gte_leadingzerocount(~0u), 32, "minus one");
+	for (int bit = 0; bit < 31; bit++)
+	{
+		const u32 value = 1u << bit;
+		CTR_TEST_CHECK_EQ(gte_leadingzerocount(value), 31u - bit, "positive boundary");
+		CTR_TEST_CHECK_EQ(gte_leadingzerocount(~value), 31u - bit, "negative boundary");
+	}
+}
+
 int main(void)
 {
+	TestLeadingSignBits();
 	TestSharedMidpointProjection();
 	TestSubdivisionMidpoint();
 	TestTripleProjection();

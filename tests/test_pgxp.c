@@ -603,6 +603,25 @@ static void TestNclipAgreement(void)
 	Reset();
 }
 
+static void TestNclipAreaLimits(void)
+{
+	Reset();
+	g_config.renderer = RENDERER_NATIVE;
+	static const struct { float width, height; s64 expected; } cases[] = {
+		{1, 0.0625f, 0}, {1, 0.125f, 1}, {1, -0.125f, -1}, {2, -1.75f, -3},
+		{65536, 32768, 2147483648LL}, {65536, -32769, -2147549184LL},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		NativePgxp_GteProject(0, 0, 1, 0);
+		NativePgxp_GteProject(cases[i].width, 0, 1, 1);
+		NativePgxp_GteProject(0, cases[i].height, 1, 2);
+		s64 area;
+		CTR_TEST_CHECK(NativePgxp_GteNclip(0, 1, 2, &area) && area == cases[i].expected, "fractional and wide winding");
+	}
+	Reset();
+}
+
 static void TestNclipUnknownVertices(void)
 {
 	CTR_TEST_SECTION("winding: an unresolved corner falls back to retail rather than guessing");
@@ -748,6 +767,7 @@ int main(void)
 	TestPositionGeneration();
 	TestGteInput();
 	TestNclipAgreement();
+	TestNclipAreaLimits();
 	TestNclipUnknownVertices();
 	TestVertexLayout();
 	TestInstanceTranslationScaling();

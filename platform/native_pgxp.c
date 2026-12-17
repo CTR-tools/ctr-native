@@ -812,7 +812,7 @@ void NativePgxp_LoadTriangle(const void *a, const void *b, const void *c, u32 sx
 	}
 }
 
-int NativePgxp_GteNclip(u32 sxy0, u32 sxy1, u32 sxy2, s64 *out)
+CTR_SSE_MATH int NativePgxp_GteNclip(u32 sxy0, u32 sxy1, u32 sxy2, s64 *out)
 {
 	const NativePgxpVertex *v0 = NativePgxp_FifoMatch(12, sxy0);
 	const NativePgxpVertex *v1 = NativePgxp_FifoMatch(13, sxy1);
@@ -836,7 +836,9 @@ int NativePgxp_GteNclip(u32 sxy0, u32 sxy1, u32 sxy2, s64 *out)
 		nclip += (nclip < 0.0) ? -1.0 : 1.0;
 	}
 
-	*out = (s64)nclip;
+	// The guarded screen normally fits a signed 32-bit area. Avoid an x87
+	// conversion to 64 bits on that path, retaining wide MAC0 input at the edges.
+	*out = nclip >= INT32_MIN && nclip <= INT32_MAX ? (s32)nclip : (s64)nclip;
 	return 1;
 }
 
