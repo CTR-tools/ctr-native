@@ -353,13 +353,10 @@ struct RenderBucketDrawContext
 	struct ModelFrame *mf;
 	char *vertData;
 	char *nextVertData;
-	RenderBucketVertex tempCoords[4];
 	struct RenderBucketPackedVertex tempPacked[4];
 	struct RenderBucketSplitVertex tempSplit[4];
 	struct RenderBucketProjectedRegs specialMirrorRegs;
 	int tempColor[4];
-	RenderBucketVertex stack[RENDER_BUCKET_STACK_ENTRIES];
-	struct RenderBucketPackedVertex packedStack[RENDER_BUCKET_STACK_ENTRIES];
 	int bitIndex;
 	int nextBitIndex;
 	int x_alu;
@@ -2031,21 +2028,11 @@ void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otState
 	return entry;
 }
 
-static struct RenderBucketPackedVertex RenderBucket_CachePackedVertex(struct RenderBucketDrawContext *ctx, u16 stackIndex)
-{
-	struct RenderBucketPackedVertex *scratchVertex = RenderBucket_PackedVertexScratch(stackIndex);
-	struct RenderBucketPackedVertex packed = RenderVertex_Pack(ctx->mf, &ctx->stack[stackIndex]);
-	ctx->packedStack[stackIndex] = packed;
-	*scratchVertex = packed;
-	return packed;
-}
-
 static struct RenderBucketPackedVertex RenderBucket_CacheInterpolatedPackedVertex(struct RenderBucketDrawContext *ctx, u16 stackIndex,
                                                                                   const RenderBucketVertex *curr, const RenderBucketVertex *next)
 {
 	struct RenderBucketPackedVertex *scratchVertex = RenderBucket_PackedVertexScratch(stackIndex);
 	struct RenderBucketPackedVertex packed = RenderVertex_Blend(ctx->mf, ctx->idpp->ptrNextFrame, curr, next, ctx->idpp->vertexBlend);
-	ctx->packedStack[stackIndex] = packed;
 	*scratchVertex = packed;
 	return packed;
 }
@@ -2130,6 +2117,7 @@ static void RenderBucket_ReadNextFrameDeltaComponent(struct RenderBucketDrawCont
 
 struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
 {
+	RenderBucketVertex vertex;
 	struct RenderBucketUncompressResult result;
 	u32 *deltaArray = (u32 *)ctx->idpp->ptrDeltaArray;
 	u8 flags = (command >> 24) & 0xff;
@@ -2141,7 +2129,6 @@ struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame(struct
 		// Command bit 0x04000000 returns the cached packed vertex.
 		result.packed = *scratchVertex;
 		result.color = RenderBucket_GetCommandColor(ctx, command);
-		ctx->packedStack[stackIndex] = result.packed;
 		return result;
 	}
 
@@ -2161,26 +2148,28 @@ struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame(struct
 		RenderBucket_ReadDeltaComponent(ctx, zBits, bz, &ctx->y_alu);
 		RenderBucket_ReadDeltaComponent(ctx, yBits, by, &ctx->z_alu);
 
-		ctx->stack[stackIndex].x = ctx->x_alu;
-		ctx->stack[stackIndex].y = ctx->z_alu;
-		ctx->stack[stackIndex].z = ctx->y_alu;
+		vertex.x = ctx->x_alu;
+		vertex.y = ctx->z_alu;
+		vertex.z = ctx->y_alu;
 	}
 	else
 	{
 		RenderBucketCompVertex *ptrVerts = (RenderBucketCompVertex *)ctx->vertData;
 
-		ctx->stack[stackIndex].x = ptrVerts[ctx->vertexIndex].x;
-		ctx->stack[stackIndex].y = ptrVerts[ctx->vertexIndex].y;
-		ctx->stack[stackIndex].z = ptrVerts[ctx->vertexIndex].z;
+		vertex.x = ptrVerts[ctx->vertexIndex].x;
+		vertex.y = ptrVerts[ctx->vertexIndex].y;
+		vertex.z = ptrVerts[ctx->vertexIndex].z;
 	}
 
-	result.packed = RenderBucket_CachePackedVertex(ctx, stackIndex);
+	result.packed = RenderVertex_Pack(ctx->mf, &vertex);
+	*RenderBucket_PackedVertexScratch(stackIndex) = result.packed;
 	result.color = RenderBucket_GetCommandColor(ctx, command);
 	return result;
 }
 
 static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame_NextFrame(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
 {
+	RenderBucketVertex vertex;
 	struct RenderBucketUncompressResult result;
 	u32 *deltaArray = (u32 *)ctx->idpp->ptrDeltaArray;
 	u8 flags = (command >> 24) & 0xff;
@@ -2200,7 +2189,6 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 		// command bit path with 0x8006a8e0 before returning color.
 		result.packed = *scratchVertex;
 		result.color = RenderBucket_GetCommandColor(ctx, command);
-		ctx->packedStack[stackIndex] = result.packed;
 		return result;
 	}
 
@@ -2229,9 +2217,9 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 		*CTR_SCRATCHPAD_PTR(u8, 0x59) = (u8)ctx->z_alu;
 		*CTR_SCRATCHPAD_PTR(u8, 0x5d) = (u8)ctx->z_next_alu;
 
-		ctx->stack[stackIndex].x = ctx->x_alu;
-		ctx->stack[stackIndex].y = ctx->z_alu;
-		ctx->stack[stackIndex].z = ctx->y_alu;
+		vertex.x = ctx->x_alu;
+		vertex.y = ctx->z_alu;
+		vertex.z = ctx->y_alu;
 		nextVertex.x = ctx->x_next_alu;
 		nextVertex.y = ctx->z_next_alu;
 		nextVertex.z = ctx->y_next_alu;
@@ -2242,20 +2230,20 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 		RenderBucketCompVertex *nextVerts = (RenderBucketCompVertex *)ctx->nextVertData;
 
 		// Both frame vertex streams advance together before the interpolated pack.
-		ctx->stack[stackIndex].x = currVerts[ctx->vertexIndex].x;
-		ctx->stack[stackIndex].y = currVerts[ctx->vertexIndex].y;
-		ctx->stack[stackIndex].z = currVerts[ctx->vertexIndex].z;
+		vertex.x = currVerts[ctx->vertexIndex].x;
+		vertex.y = currVerts[ctx->vertexIndex].y;
+		vertex.z = currVerts[ctx->vertexIndex].z;
 		nextVertex.x = nextVerts[ctx->vertexIndex].x;
 		nextVertex.y = nextVerts[ctx->vertexIndex].y;
 		nextVertex.z = nextVerts[ctx->vertexIndex].z;
 	}
 
-	result.packed = RenderBucket_CacheInterpolatedPackedVertex(ctx, stackIndex, &ctx->stack[stackIndex], &nextVertex);
+	result.packed = RenderBucket_CacheInterpolatedPackedVertex(ctx, stackIndex, &vertex, &nextVertex);
 	result.color = RenderBucket_GetCommandColor(ctx, command);
 	return result;
 }
 
-static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVertex(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex,
+static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVertex(u32 command, u16 stackIndex,
                                                                                     struct RenderBucketUncompressResult result)
 {
 	u8 flags = (command >> 24) & 0xff;
@@ -2273,21 +2261,20 @@ static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVer
 	doCOP2(0x04a6012);
 	result.packed.xy = ((u32)MFC2(10) << 16) | ((u32)MFC2(9) & 0xffff);
 	result.packed.z = MFC2(11);
-	ctx->packedStack[stackIndex] = result.packed;
 	*scratchVertex = result.packed;
 	return result;
 }
 
 static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame_Split(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
 {
-	return RenderBucket_TransformSplitDecodedVertex(ctx, command, stackIndex, RenderBucket_UncompressAnimationFrame(ctx, command, stackIndex));
+	return RenderBucket_TransformSplitDecodedVertex(command, stackIndex, RenderBucket_UncompressAnimationFrame(ctx, command, stackIndex));
 }
 
 static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame_ReflectNextFrame(struct RenderBucketDrawContext *ctx, u32 command,
                                                                                                   u16 stackIndex)
 {
 	// Decode through 0x8006b24c semantics, then apply the split transform.
-	return RenderBucket_TransformSplitDecodedVertex(ctx, command, stackIndex, RenderBucket_UncompressAnimationFrame_NextFrame(ctx, command, stackIndex));
+	return RenderBucket_TransformSplitDecodedVertex(command, stackIndex, RenderBucket_UncompressAnimationFrame_NextFrame(ctx, command, stackIndex));
 }
 
 static struct RenderBucketUncompressResult RenderBucket_DispatchUncompressAnimationFrame(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
@@ -2624,10 +2611,16 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 		return false;
 	}
 	triangle->transform = ctx->transform;
+	// Unfaded world models already have final RGB in the strip.
+	const bool directColor = ctx->transform && !ctx->idpp->alphaScale;
+	if (!directColor)
+	{
+		RenderBucket_LoadPrimColors(ctx, otEntry);
+	}
 	cmd->code = NATIVE_MODEL_TRI;
 	for (int i = 0; i < 3; i++)
 	{
-		triangle->color[i] = MFC2(20 + i);
+		triangle->color[i] = directColor ? (u32)ctx->tempColor[i + 1] : (u32)MFC2(20 + i);
 		if (ctx->transform)
 		{
 			const struct RenderBucketPackedVertex v = ctx->tempPacked[i + 1];
@@ -2669,11 +2662,11 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 		return 0;
 	}
 
-	RenderBucket_LoadPrimColors(ctx, otEntry);
 	if (ctx->models)
 	{
 		return RenderBucket_EmitModel(ctx, tex, otEntry) ? 0 : -1;
 	}
+	RenderBucket_LoadPrimColors(ctx, otEntry);
 
 	if (tex == 0)
 	{
@@ -4194,11 +4187,20 @@ static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx
 
 // The mixed ordering table still uses integer depth. Face orientation in
 // model space avoids projecting the three vertices just to run NCLIP.
-static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u32 command, int *depthMac0)
+static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u32 command, int *depthMac0,
+                                   int depths[3], bool extend, bool reuseFirst)
 {
 	const MATRIX *m = &ctx->idpp->mvp;
 	int point[3][3];
-	int sum = 0;
+	if (extend)
+	{
+		if (!reuseFirst)
+		{
+			depths[0] = depths[1];
+		}
+		depths[1] = depths[2];
+	}
+	// Advance even for rejected triangles. The next strip face shares two points.
 	for (int i = 0; i < 3; i++)
 	{
 		const struct RenderBucketPackedVertex v = ctx->tempPacked[i + 1];
@@ -4206,14 +4208,19 @@ static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u3
 		p[0] = (s16)v.xy;
 		p[1] = (s16)(v.xy >> 16);
 		p[2] = (s16)v.z;
-		s64 z = (s64)m->m[2][0] * p[0] + (s64)m->m[2][1] * p[1] + (s64)m->m[2][2] * p[2];
-		z = m->t[2] + (z >> 12);
-		if (z <= (u16)ctx->pb->distanceToScreen_PREV / 2)
+		if (!extend || i == 2)
 		{
-			return false;
+			s64 z = (s64)m->m[2][0] * p[0] + (s64)m->m[2][1] * p[1] + (s64)m->m[2][2] * p[2];
+			z = m->t[2] + (z >> 12);
+			depths[i] = z <= 0 ? 0 : z > UINT16_MAX ? UINT16_MAX : (int)z;
 		}
-		sum += z > UINT16_MAX ? UINT16_MAX : (int)z;
 	}
+	const int nearDepth = (u16)ctx->pb->distanceToScreen_PREV / 2;
+	if (depths[0] <= nearDepth || depths[1] <= nearDepth || depths[2] <= nearDepth)
+	{
+		return false;
+	}
+	const int sum = depths[0] + depths[1] + depths[2];
 	if (command & (1u << 28))
 	{
 		const double *eye = ctx->eye;
@@ -4238,6 +4245,7 @@ static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u3
 void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 {
 	RenderBucket_BeginModelTransform(ctx);
+	int depths[3] = {0};
 	u32 *pCmd;
 
 	// Native uses the explicit RenderBucketDrawContext command/FIFO ABI.
@@ -4269,10 +4277,6 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4299,7 +4303,6 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
 		}
@@ -4321,7 +4324,7 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = ctx->transform ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0)
+			shouldDraw = ctx->transform ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0, depths, useRtps, reuseFirstVertex)
 			                            : RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
@@ -4559,10 +4562,6 @@ static void RenderBucket_DrawFunc_Special(struct RenderBucketDrawContext *ctx)
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4589,7 +4588,6 @@ static void RenderBucket_DrawFunc_Special(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
 		}
@@ -4655,10 +4653,6 @@ static void RenderBucket_DrawFunc_Reflection(struct RenderBucketDrawContext *ctx
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4689,7 +4683,6 @@ static void RenderBucket_DrawFunc_Reflection(struct RenderBucketDrawContext *ctx
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempSplit[1] = ctx->tempSplit[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
@@ -4756,10 +4749,6 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4790,7 +4779,6 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempSplit[1] = ctx->tempSplit[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
@@ -4867,10 +4855,6 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4901,7 +4885,6 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempSplit[1] = ctx->tempSplit[0];
 			ctx->tempColor[1] = ctx->tempColor[0];

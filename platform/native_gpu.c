@@ -249,6 +249,7 @@ typedef struct
 	GrVertex vertexBuffer[MAX_VERTEX_BUFFER_SIZE];
 	GPUDrawSplit splits[MAX_DRAW_SPLITS];
 	int vertexIndex;
+	int modelVertices;
 	int splitIndex;
 	// Vertices before this index already carry their texture format.
 	int formatStampedVertex;
@@ -305,6 +306,7 @@ void ClearSplits(void)
 {
 	s_gpu.currentSplitDebugText = NULL;
 	s_gpu.vertexIndex = 0;
+	s_gpu.modelVertices = 0;
 	s_gpu.splitIndex = 0;
 	s_gpu.formatStampedVertex = 0;
 	s_gpu.splits[0].texFormat = (TexFormat)0xFFFF;
@@ -1226,9 +1228,36 @@ internal void SetPSXMaskState(u32 code)
 	s_gpu.psxDrawMaskSet = (code & 1) != 0;
 }
 
-//
-// Draws all polygons after AggregatePTAG
-//
+// Compact after palette resolution. Splits keep their original element ranges,
+// including repeated STP passes. A collision only loses a reuse opportunity.
+static int NativeGpu_IndexModels(GrVertex *vertices, int count, u16 *indices)
+{
+	enum { SLOTS = 2048 };
+	u16 recent[SLOTS] = {0};
+	int used = 0;
+	for (int i = 0; i < count; i++)
+	{
+		const GrVertex *v = &vertices[i];
+		if (v->a && v->a != 255)
+		{
+			// Mix the position bits directly, without three float-to-int conversions.
+			u32 xyz[3];
+			memcpy(xyz, v, sizeof(xyz));
+			const u32 key = xyz[0] * 31u + xyz[1] * 239u + xyz[2];
+			u16 *slot = &recent[((key >> 12) ^ (key >> 21) ^ (u8)v->_p1) & (SLOTS - 1)];
+			if (*slot < used && !memcmp(&vertices[*slot], v, sizeof(*v)))
+			{
+				indices[i] = *slot;
+				continue;
+			}
+			*slot = (u16)used;
+		}
+		indices[i] = (u16)used;
+		vertices[used++] = *v;
+	}
+	return used;
+}
+
 void DrawAllSplits()
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_ALL_SPLITS);
@@ -1301,10 +1330,14 @@ void DrawAllSplits()
 	}
 
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_ANISOTROPY);
-	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex, emptyPasses);
-
-	// next code ideally should be called before EndScene
-	NativeRenderer_UpdateVertexBuffer(s_gpu.vertexBuffer, s_gpu.vertexIndex);
+	static u16 indices[UINT16_MAX + 1];
+	int uploaded = s_gpu.vertexIndex;
+	if (s_gpu.modelVertices > 0 && s_gpu.vertexIndex <= (int)len(indices))
+	{
+		uploaded = NativeGpu_IndexModels(s_gpu.vertexBuffer, s_gpu.vertexIndex, indices);
+	}
+	NativePerf_CountBatch((u32)uploaded, (u32)s_gpu.splitIndex, emptyPasses);
+	NativeRenderer_UpdateVertexBuffer(s_gpu.vertexBuffer, uploaded, indices, uploaded < s_gpu.vertexIndex ? s_gpu.vertexIndex : 0);
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_SUBMIT_SPLITS);
 	for (int i = 1; i <= s_gpu.splitIndex; i++)
@@ -1955,27 +1988,33 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd)
 	DrawEnvOffset(&x, &y);
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
 	const NativePgxpVertex *p = triangle->position;
-	const bool perspective = p[0].w > 0 && p[1].w > 0 && p[2].w > 0;
-	// Alpha 0 selects track geometry and 255 selects projected coordinates.
-	// Store the matrix index in the remaining alpha values and the spare byte.
-	u32 index = triangle->transform - 1;
-	if (cmd->index[2] & (NATIVE_MODEL_SAMPLE >> 16))
+	if (triangle->transform)
 	{
-		index += nativeModels[0].transformCount;
+		s_gpu.modelVertices += 3;
 	}
+	GrVertex attrs = {.a = 255, .format = (s8)s_gpu.pendingFormat};
+	if (triangle->transform)
+	{
+		// Alpha 0 selects track geometry and 255 selects projected coordinates.
+		// Store the matrix index in the remaining alpha values and the spare byte.
+		u32 index = triangle->transform - 1;
+		if (cmd->index[2] & (NATIVE_MODEL_SAMPLE >> 16))
+		{
+			index += nativeModels[0].transformCount;
+		}
+		attrs.a = 1 + (index >> 8);
+		attrs._p1 = (s8)index;
+		attrs.levelOffset[0] = (s16)x;
+		attrs.levelOffset[1] = (s16)y;
+		x = y = 0;
+	}
+	const bool perspective = triangle->transform || (p[0].w > 0 && p[1].w > 0 && p[2].w > 0);
 	for (int i = 0; i < 3; i++)
 	{
-		if (triangle->transform)
-		{
-			vertices[i] = (GrVertex){
-			    .x = p[i].x, .y = p[i].y, .w = p[i].w, .a = 1 + (index >> 8), ._p1 = (s8)index,
-			    .levelOffset = {(s16)x, (s16)y},
-			};
-		}
-		else
-		{
-			vertices[i] = (GrVertex){.x = p[i].x + x, .y = p[i].y + y, .w = perspective ? p[i].w : 0, .a = 255};
-		}
+		vertices[i] = attrs;
+		vertices[i].x = p[i].x + x;
+		vertices[i].y = p[i].y + y;
+		vertices[i].w = perspective ? p[i].w : 0;
 		memcpy(&vertices[i].r, &triangle->color[i], 3);
 	}
 	if (textured)
@@ -1987,6 +2026,7 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd)
 	{
 		MakeTexcoordTriangleZero(vertices, 1);
 	}
+	s_gpu.formatStampedVertex = s_gpu.vertexIndex + 3;
 	s_gpu.vertexIndex += 3;
 }
 

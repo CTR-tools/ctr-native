@@ -197,6 +197,8 @@ internal void NativeRenderer_ResolveGpuMeasurements(b32 waitForResults);
 
 global_variable GLuint s_glVertexArray[2];
 global_variable GLuint s_glVertexBuffer[2];
+static GLuint modelElements[2];
+static bool indexedBatch;
 global_variable int s_curVertexBuffer = 0;
 global_variable int s_boundVertexBuffer = -1;
 
@@ -359,6 +361,7 @@ void NativeRenderer_Shutdown(void)
 	NativeRenderer_ReleaseLevelMesh();
 	glDeleteVertexArrays(2, s_glVertexArray);
 	glDeleteBuffers(2, s_glVertexBuffer);
+	glDeleteBuffers(2, modelElements);
 
 	if (s_sampleVram)
 	{
@@ -735,6 +738,13 @@ internal void NativeRenderer_BindMainRenderTarget(void)
 	glBindFramebuffer(GL_FRAMEBUFFER, s_mainRenderTarget.framebuffer);
 }
 
+static void NativeRenderer_DrawScreenQuad(void)
+{
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
+	glDrawArrays(GL_TRIANGLES, 0, 6);
+	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
+}
+
 internal void NativeRenderer_DrawVRAMRegion(int x, int y, int width, int height)
 {
 	glUseProgram(s_presentVramShader);
@@ -742,7 +752,7 @@ internal void NativeRenderer_DrawVRAMRegion(int x, int y, int width, int height)
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, s_vram.texture);
 	glBindVertexArray(s_vramQuadVAO);
-	NativeRenderer_DrawTriangles(0, 2);
+	NativeRenderer_DrawScreenQuad();
 }
 
 internal void NativeRenderer_LoadRenderTargetFromVRAM(struct NativeRenderTarget *target, int x, int y, int sourceWidth, int sourceHeight)
@@ -1732,7 +1742,7 @@ internal void NativeRenderer_DrawWorldEffect(GLuint shader, TextureID source, GL
 	glBindFramebuffer(GL_FRAMEBUFFER, destination);
 	glUseProgram(shader);
 	glBindTexture(GL_TEXTURE_2D, source);
-	NativeRenderer_DrawTriangles(0, 2);
+	NativeRenderer_DrawScreenQuad();
 }
 
 void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa)
@@ -1867,6 +1877,7 @@ int NativeRenderer_InitialisePSX(void)
 	// gen vertex buffer and index buffer
 	{
 		glGenBuffers(MAX_NUM_VERTEX_BUFFERS, s_glVertexBuffer);
+		glGenBuffers(MAX_NUM_VERTEX_BUFFERS, modelElements);
 		glGenVertexArrays(MAX_NUM_VERTEX_BUFFERS, s_glVertexArray);
 
 		for (int i = 0; i < MAX_NUM_VERTEX_BUFFERS; i++)
@@ -2733,7 +2744,7 @@ internal void NativeRenderer_GpuPackTextureToVRAM(TextureID sourceTexture, int x
 	glUniform1i(s_packFlipYLoc, flipY);
 
 	glBindVertexArray(s_vramQuadVAO);
-	NativeRenderer_DrawTriangles(0, 2);
+	NativeRenderer_DrawScreenQuad();
 	if (s_boundVertexBuffer >= 0)
 	{
 		glBindVertexArray(s_glVertexArray[s_boundVertexBuffer]);
@@ -3104,7 +3115,7 @@ void NativeRenderer_ClearWireframeBackground(void)
 	glClear(GL_COLOR_BUFFER_BIT);
 }
 
-void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertices)
+void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertices, const u16 *indices, int elements)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
 	if ((u32)num_vertices >= MAX_VERTEX_BUFFER_SIZE)
@@ -3121,6 +3132,12 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 	glBindVertexArray(s_glVertexArray[bufferIndex]);
 	glBindBuffer(GL_ARRAY_BUFFER, s_glVertexBuffer[bufferIndex]);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, num_vertices * sizeof(GrVertex), vertices);
+	indexedBatch = elements > 0;
+	if (indexedBatch)
+	{
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, modelElements[bufferIndex]);
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, elements * sizeof(*indices), indices, GL_STREAM_DRAW);
+	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
 	NativeProjection_Prepare(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);
 }
@@ -3128,7 +3145,14 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 void NativeRenderer_DrawTriangles(int start_vertex, int triangles)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
-	glDrawArrays(GL_TRIANGLES, start_vertex, triangles * 3);
+	if (indexedBatch)
+	{
+		glDrawElements(GL_TRIANGLES, triangles * 3, GL_UNSIGNED_SHORT, (const void *)(uintptr_t)(start_vertex * sizeof(u16)));
+	}
+	else
+	{
+		glDrawArrays(GL_TRIANGLES, start_vertex, triangles * 3);
+	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
 }
 

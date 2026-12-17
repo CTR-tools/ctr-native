@@ -65,9 +65,9 @@ b32 NativeTextVertices_Get(const void *primitive, float *left, float *right)
  static bool s_testingUi;
 static int s_updates;
 void NativeRenderer_UpdateVRAM(void) { s_updates++; }
-void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
+void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count, const u16 *indices, int elements)
 {
-	CTR_TEST_CHECK(s_testingUi && vertices == s_gpu.vertexBuffer && count == 12, "all world vertices upload before UI");
+	CTR_TEST_CHECK(indices && !elements && s_testingUi && vertices == s_gpu.vertexBuffer && count == 12, "all world vertices upload before UI");
 }
 static bool s_allowPrimitiveParsing;
 static enum NativeClutBlend s_clutBlend;
@@ -597,6 +597,22 @@ int main(void)
 	NativeModels_AddTransform(sampleStream, &matrix);
 	NativeModels_Begin(false);
 	CTR_TEST_CHECK(!sampleStream->transformCount && !confirmed->transformCount, "a confirmed frame retires both matrix ranges");
+	CTR_TEST_SECTION("Model indexing preserves all corner attributes and draw order");
+	GrVertex corners[] = {v[0], v[1], v[2], v[0], v[2], v[1], v[0], v[0], v[0], v[0]};
+	corners[5].u++;
+	corners[6].format++;
+	corners[7].r++;
+	corners[8].a = corners[9].a = 255;
+	GrVertex original[len(corners)];
+	memcpy(original, corners, sizeof(corners));
+	u16 order[len(corners)];
+	int unique = NativeGpu_IndexModels(corners, len(corners), order);
+	CTR_TEST_CHECK(unique == 8 && order[3] == 0 && order[4] == 2, "only identical model corners share indices");
+	for (size_t i = 0; i < len(corners); i++)
+	{
+		CTR_TEST_CHECK(order[i] < unique && !memcmp(&corners[order[i]], &original[i], sizeof(GrVertex)),
+		               "indexed draw reconstructs each original corner");
+	}
 	NativeModels_Release();
 	CTR_TEST_CHECK(!NativeModels_Get(&model.command), "release retires all model references");
 	g_config.renderer = PGXP_MODE_OFF;
