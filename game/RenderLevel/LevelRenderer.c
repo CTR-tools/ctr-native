@@ -135,6 +135,12 @@ static void RenderLevel_DrawClassic(const struct LevelView *view)
 
 static const struct LevelRenderer classicLevelRenderer = {.draw = RenderLevel_DrawClassic};
 
+enum { LEVEL_SECTOR_MIN_BLOCKS = 3072 };
+static struct NativeWorker *sectorWorker;
+static struct LevelSectorJob sectorJob;
+static unsigned sectorBatches;
+static bool sectorsReady;
+
 static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 {
 	struct LevelMesh mesh = {0};
@@ -166,10 +172,11 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 		}
 		Platform_Log("[LevelMesh] repeated layouts=%d\n", repeated);
 		residentMesh = mesh;
-		if (NativeBench_ParallelSectors() && source->numQuadBlock > 2 * LEVEL_SECTOR_LEAD)
+		if (NativeBench_ParallelSectors() && source->numQuadBlock > LEVEL_SECTOR_MIN_BLOCKS)
 		{
-			sectorResults = malloc(source->numQuadBlock * sizeof(*sectorResults));
-			if (sectorResults)
+			sectorJob.count = source->numQuadBlock;
+			sectorJob.results = malloc(source->numQuadBlock * sizeof(*sectorJob.results));
+			if (sectorJob.results)
 			{
 				sectorWorker = NativeWorker_Create();
 			}
@@ -184,44 +191,89 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 	return ready;
 }
 
+static void RenderLevel_Projection(const struct PushBuffer *camera, float rows[3][4], float lens[3])
+{
+	const struct CameraProjection *projection = CameraView_Projection(camera);
+	if (projection)
+	{
+		CameraProjection_Rows(rows, projection->rotation, projection->translation);
+	}
+	else
+	{
+		// Mesh diagnostics can also run with integer camera precision.
+		const MATRIX *matrix = &camera->matrix_ViewProj;
+		for (int row = 0; row < 3; row++)
+		{
+			for (int col = 0; col < 3; col++)
+			{
+				rows[row][col] = (float)matrix->m[row][col] / FP_ONE;
+			}
+			rows[row][3] = (float)matrix->t[row];
+		}
+	}
+	lens[0] = camera->rect.w * 0.5f;
+	lens[1] = camera->rect.h * 0.5f;
+	lens[2] = (u16)camera->distanceToScreen_PREV;
+}
+
+// Visibility lists and GTE state are not available during instance submission.
+// Read only the resident mesh and a snapshot of the camera for this tick.
+static bool RenderLevel_StartSectors(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
+{
+	sectorsReady = false;
+	if (!sectorWorker || !(game->renderFlags & RENDER_FLAG_DRAW_LEVEL) || !renderCapture.renderer.nativeLevel ||
+	    !LevelRenderRoute_CanSample(&levelRenderRoute, level, mesh, game->numPlyrCurrGame))
+	{
+		return false;
+	}
+	const struct PushBuffer *camera = &game->pushBuffer[0];
+	float rows[3][4], lens[3];
+	RenderLevel_Projection(camera, rows, lens);
+	LevelSurface_Begin(&sectorJob.view, rows, lens);
+	struct MainRenderLevelGeometryScratch lod;
+	RenderLevelLod_Init1P(&lod, game->levelID, game->gameMode1, camera->distanceToScreen_PREV,
+	                      g_config.increaseDrawDistance, RenderLevelLod_UsePerspective());
+	sectorJob.threshold = lod.depthScale;
+	sectorJob.matrix = camera->matrix_ViewProj;
+	sectorJob.vertices = residentVertices;
+	sectorJob.mesh = &residentMesh;
+	NativeWorker_Start(sectorWorker, LevelSectors_Prepare, &sectorJob);
+	return true;
+}
+
+static void RenderLevel_FinishSectors(void)
+{
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_SECTOR_WAIT);
+	NativeWorker_Finish(sectorWorker);
+	NativePerf_EndScope(NATIVE_PERF_BUCKET_SECTOR_WAIT);
+	sectorsReady = true;
+}
+
 static void RenderLevel_DrawMesh(const struct LevelView *view)
 {
 	subdivision.grid = NULL;
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
 	{
-		const struct PushBuffer *camera = &view->game->pushBuffer[0];
-		const struct CameraProjection *projection = CameraView_Projection(camera);
-		if (projection)
-		{
-			CameraProjection_Rows(nativeLevelFaces.viewRows, projection->rotation, projection->translation);
-		}
-		else
-		{
-			// Mesh diagnostics can also run with integer camera precision.
-			const MATRIX *matrix = &camera->matrix_ViewProj;
-			for (int row = 0; row < 3; row++)
-			{
-				for (int col = 0; col < 3; col++)
-				{
-					nativeLevelFaces.viewRows[row][col] = (float)matrix->m[row][col] / FP_ONE;
-				}
-				nativeLevelFaces.viewRows[row][3] = (float)matrix->t[row];
-			}
-		}
-		nativeLevelFaces.lens[0] = camera->rect.w * 0.5f;
-		nativeLevelFaces.lens[1] = camera->rect.h * 0.5f;
-		nativeLevelFaces.lens[2] = (u16)camera->distanceToScreen_PREV;
+		RenderLevel_Projection(&view->game->pushBuffer[0], nativeLevelFaces.viewRows, nativeLevelFaces.lens);
 		nativeLevelFaces.hasProjection = true;
 		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && (renderCapture.renderer.nativeModels || NATIVE_PGXP_TEXTURES_ACTIVE());
 		if (nativeLevelFaces.direct)
 		{
 			LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows, nativeLevelFaces.lens);
+			if (sectorsReady && LevelSectors_Matches(&sectorJob, &residentMesh.surfaceView, &view->game->pushBuffer[0].matrix_ViewProj,
+			                                          DrawLevelOvr1P_RenderScratch()->depthScale))
+			{
+				preparedSurfaces = sectorJob.results;
+				sectorBatches++;
+			}
 		}
 	}
 	drawingMesh = view->mesh;
 	RenderLevel_DrawClassic(view);
 	drawingMesh = NULL;
+	preparedSurfaces = NULL;
+	sectorsReady = false;
 }
 
 static void RenderLevel_ReleaseMesh(void)
@@ -234,8 +286,9 @@ static void RenderLevel_ReleaseMesh(void)
 	sectorBatches = 0;
 	NativeWorker_Destroy(sectorWorker);
 	sectorWorker = NULL;
-	free(sectorResults);
-	sectorResults = NULL;
+	free(sectorJob.results);
+	sectorJob = (struct LevelSectorJob){0};
+	sectorsReady = false;
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	free(residentVertices);
@@ -266,6 +319,7 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 	}
 	else
 	{
+		sectorsReady = false;
 		view.highDetail = levelRenderRoute.highDetail;
 	}
 

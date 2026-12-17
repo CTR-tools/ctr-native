@@ -7,13 +7,12 @@
 struct LevelSurfaceResult
 {
 	u16 farthest;
-	bool first, second;
+	bool first, second, outside;
 };
 
 struct LevelSectorJob
 {
-	const struct VisMemBspListNode *start;
-	const struct QuadBlock *blocks;
+	struct LevelSurfaceView view;
 	size_t count;
 	const struct LevelMesh *mesh;
 	const struct LevVertex *vertices;
@@ -25,10 +24,10 @@ struct LevelSectorJob
 static inline struct LevelSurfaceResult LevelSectors_Project(const struct LevelSectorJob *job, size_t number)
 {
 	const struct LevelSurface *surface = &job->mesh->surfaces[number];
-	const struct LevelSurfaceView *view = &job->mesh->surfaceView;
+	const struct LevelSurfaceView *view = &job->view;
 	if (LevelSurface_Outside(surface, view))
 	{
-		return (struct LevelSurfaceResult){.farthest = 1};
+		return (struct LevelSurfaceResult){.outside = true};
 	}
 
 	const u16 *indices = job->mesh->indices[number];
@@ -51,33 +50,31 @@ static inline struct LevelSurfaceResult LevelSectors_Project(const struct LevelS
 	}
 
 	const SVec3 *anchor = &job->vertices[indices[1]].pos;
-	const bool both = (s32)job->blocks[number].draw_order_low < 0;
+	const bool both = surface->doubleSided;
 	return (struct LevelSurfaceResult){
-		farthest, both || LevelSurface_Front(surface->normal[0], view->eye, anchor),
-		both || LevelSurface_Front(surface->normal[1], view->eye, anchor)};
+		.farthest = farthest,
+		.first = both || LevelSurface_Front(surface->normal[0], view->eye, anchor),
+		.second = both || LevelSurface_Front(surface->normal[1], view->eye, anchor)};
 }
 
 static void LevelSectors_Prepare(void *context)
 {
 	const struct LevelSectorJob *job = context;
-	for (const struct VisMemBspListNode *node = job->start; node; node = node->next)
+	for (size_t number = 0; number < job->count; number++)
 	{
-		const struct BSP *bsp = node->bsp;
-		const struct QuadBlock *block = bsp->data.leaf.ptrQuadBlockArray;
-		uintptr_t offset = (uintptr_t)block - (uintptr_t)job->blocks;
-		if (offset % sizeof(*block))
+		if (!job->mesh->animated[number])
 		{
-			continue;
-		}
-		size_t number = offset / sizeof(*block);
-		for (int i = 0; i < bsp->data.leaf.numQuads && number < job->count; i++, number++)
-		{
-			if (!job->mesh->animated[number])
-			{
-				job->results[number] = LevelSectors_Project(job, number);
-			}
+			job->results[number] = LevelSectors_Project(job, number);
 		}
 	}
+}
+
+static inline bool LevelSectors_Matches(const struct LevelSectorJob *job, const struct LevelSurfaceView *view,
+                                        const MATRIX *matrix, int threshold)
+{
+	return job->threshold == threshold && job->matrix.t[2] == matrix->t[2] &&
+	       !memcmp(job->matrix.m[2], matrix->m[2], sizeof(matrix->m[2])) &&
+	       !memcmp(&job->view, view, sizeof(*view));
 }
 
 #endif

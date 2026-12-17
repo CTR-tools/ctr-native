@@ -86,6 +86,7 @@ static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *l
 		result.animatedBlocks += result.animated[i];
 		if (valid && !result.animated[i])
 		{
+			result.surfaces[i].doubleSided = (s32)block->draw_order_low < 0;
 			LevelSurface_Build(&result.surfaces[i], source->ptrVertexArray, result.indices[i]);
 		}
 	}

@@ -70,6 +70,7 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
     {"sample_level_geometry_ms", 1},
     {"level_visibility_1p_ms", 1},
     {"level_draw_1p_ms", 1},
+    {"sector_wait_ms", 1},
     {"mainframe_post_level_ms", 1},
     {"mainframe_refreshcard_ms", 1},
     {"mainframe_clear_screen_ms", 1},

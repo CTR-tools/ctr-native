@@ -24,6 +24,9 @@
 volatile int gCtrDebugSkipLevelGeometry = 0;
 #endif
 
+static bool RenderLevel_StartSectors(struct GameTracker *game, struct Level *level, struct mesh_info *mesh);
+static void RenderLevel_FinishSectors(void);
+
 static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 {
 	static int lastAspectRatio = -1;
@@ -184,6 +187,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	RenderAllBoxSceneSplitLines(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
+	bool sectorsStarted = RenderLevel_StartSectors(gGT, lev, ptr_mesh_info);
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_QUEUE_INSTANCES);
 	RenderBucket_QueueAllInstances(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_QUEUE_INSTANCES);
@@ -231,6 +235,11 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	PushBuffer_DrawFades(gGT, &fades);
 	renderCapture.screen.fades.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
+
+	if (sectorsStarted)
+	{
+		RenderLevel_FinishSectors();
+	}
 
 	if (((gGT->renderFlags & RENDER_FLAG_DRAW_LEVEL) != 0) && (ptr_mesh_info != 0))
 	{

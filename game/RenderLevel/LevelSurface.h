@@ -53,6 +53,7 @@ struct LevelSurface
 	float normal[2][3];
 	s16 bounds[2][3];
 	enum LevelRepeat repeat;
+	bool doubleSided;
 };
 
 struct LevelSurfaceView

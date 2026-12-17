@@ -220,6 +220,10 @@ def measure(path, level=None, grid16=False):
     if level is not None:
         result["geometry_ms"] = stats.mean(float(r["mainframe_level_geometry_ms"]) for r in frames)
     if grid16:
+        if "sector_wait_ms" in frames[0]:
+            waits = [float(r["sector_wait_ms"]) for r in frames]
+            result["sector_wait_ms"] = stats.mean(waits)
+            result["sector_wait_p95_ms"] = percentile(waits, .95)
         result.update(grid_metrics(frames))
         result["parked"] = grid_metrics(parked, moving=False)
         result["parked"]["mean"] = stats.mean(float(r["total_ms"]) for r in parked)
@@ -287,6 +291,10 @@ def report_track(dest, builds, manifest, track, level):
             geometry += f"parked {parked:.2f} ms "
             if all(r["gpu"] is not None for r in runs):
                 geometry += f"GPU {stats.mean(r['gpu'] for r in runs):.2f} ms "
+            if all("sector_wait_ms" in r for r in runs):
+                wait = stats.mean(r["sector_wait_ms"] for r in runs)
+                tail = stats.mean(r["sector_wait_p95_ms"] for r in runs)
+                geometry += f"worker wait {wait:.3f} ms (avg p95 {tail:.3f} ms) "
             print("  stage (ms)                    parked   moving")
             for stage in GRID_STAGES:
                 idle = stats.mean(r["parked"][stage] for r in runs)

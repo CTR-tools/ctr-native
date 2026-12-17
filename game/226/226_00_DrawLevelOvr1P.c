@@ -7796,10 +7796,12 @@ static int Ovr226_800a1128_DispatchFullDynamicTransitionGrid(struct PushBuffer *
 	    pb, primMem, block, projected, DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_LIST), texture, 0);
 }
 
+static const struct LevelSurfaceResult *preparedSurfaces;
+
 // Native static surfaces need only depth for the mixed scene's ordering table.
 // The shader projects the resident corners. Transition grids still own near LOD.
 static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *memory, const struct QuadBlock *block,
-                                          const struct LevelSectorJob *job, bool prepared, enum LevelRepeat *transitionRepeat)
+                                          const struct LevelSectorJob *job, enum LevelRepeat *transitionRepeat)
 {
 	size_t number;
 	if (!LevelFaces_StaticBlock(block, &number) || number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
@@ -7807,9 +7809,9 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		return false;
 	}
 
-	const struct LevelSurfaceResult result = prepared ? job->results[number] : LevelSectors_Project(job, number);
+	const struct LevelSurfaceResult result = preparedSurfaces ? preparedSurfaces[number] : LevelSectors_Project(job, number);
 	const int farthest = result.farthest;
-	if (!farthest)
+	if (!farthest && !result.outside)
 	{
 		*transitionRepeat = residentMesh.surfaces[number].repeat;
 		return false;
@@ -7857,12 +7859,12 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 }
 
 static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
-                                                    struct LevVertex *vertices, const struct LevelSectorJob *job, bool prepared)
+                                                    struct LevVertex *vertices, const struct LevelSectorJob *job)
 {
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
 	enum LevelRepeat repeat = LEVEL_REPEAT_NONE;
-	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitSurface(pb, primMem, block, job, prepared, &repeat))
+	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitSurface(pb, primMem, block, job, &repeat))
 	{
 		return 1;
 	}
@@ -7913,17 +7915,20 @@ static int Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit(void)
 	return (s32)shifted < 0;
 }
 
-enum { LEVEL_SECTOR_LEAD = 1536 };
-static struct NativeWorker *sectorWorker;
-static struct LevelSurfaceResult *sectorResults;
-static unsigned sectorBatches;
-
-static int DrawLevelOvr1P_EmitSectorRange(const struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                  const int *visFaceList, const struct LevelSectorJob *job, bool prepared)
+static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                                  const int *visFaceList)
 {
 	struct LevVertex *vertices = mesh->ptrVertexArray;
-	const struct VisMemBspListNode *end = prepared ? NULL : job->start;
-	while (slot != end)
+	struct LevelSectorJob job = {0};
+	if (drawingMesh && nativeLevelFaces.direct)
+	{
+		job.mesh = &residentMesh;
+		job.vertices = residentVertices;
+		job.matrix = pb->matrix_ViewProj;
+		job.threshold = DrawLevelOvr1P_RenderScratch()->depthScale;
+		job.view = residentMesh.surfaceView;
+	}
+	while (slot)
 	{
 		struct BSP *bsp = slot->bsp;
 		struct QuadBlock *block = bsp->data.leaf.ptrQuadBlockArray;
@@ -7944,7 +7949,7 @@ static int DrawLevelOvr1P_EmitSectorRange(const struct VisMemBspListNode *slot, 
 
 			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit() && !Chaos_HideCameraQuadBlock(pb, block, mesh->ptrVertexArray))
 			{
-				if (!Ovr226_800a0f78_EmitFullDynamicQuadBlock(pb, primMem, block, vertices, job, prepared))
+				if (!Ovr226_800a0f78_EmitFullDynamicQuadBlock(pb, primMem, block, vertices, &job))
 				{
 					return 0;
 				}
@@ -7958,52 +7963,6 @@ static int DrawLevelOvr1P_EmitSectorRange(const struct VisMemBspListNode *slot, 
 		slot = slot->next;
 	}
 	return 1;
-}
-
-static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
-                                                  const int *visFaceList)
-{
-	struct LevelSectorJob job = {0};
-	if (drawingMesh && nativeLevelFaces.direct)
-	{
-		job.blocks = drawingMesh->ptrQuadBlockArray;
-		job.count = drawingMesh->numQuadBlock;
-		job.mesh = &residentMesh;
-		job.vertices = residentVertices;
-		job.matrix = pb->matrix_ViewProj;
-		job.threshold = DrawLevelOvr1P_RenderScratch()->depthScale;
-		if (sectorWorker)
-		{
-			// Emit a prefix while the worker projects the remaining BSP leaves.
-			int lead = 0;
-			for (const struct VisMemBspListNode *node = slot; node; node = node->next)
-			{
-				lead += node->bsp->data.leaf.numQuads;
-				if (lead >= LEVEL_SECTOR_LEAD)
-				{
-					job.start = node->next;
-					break;
-				}
-			}
-			if (job.start)
-			{
-				job.results = sectorResults;
-				NativeWorker_Start(sectorWorker, LevelSectors_Prepare, &job);
-				sectorBatches++;
-			}
-		}
-	}
-
-	int complete = DrawLevelOvr1P_EmitSectorRange(slot, pb, mesh, primMem, visFaceList, &job, false);
-	if (job.start)
-	{
-		NativeWorker_Finish(sectorWorker);
-		if (complete)
-		{
-			complete = DrawLevelOvr1P_EmitSectorRange(job.start, pb, mesh, primMem, visFaceList, &job, true);
-		}
-	}
-	return complete;
 }
 
 static void DrawLevelOvr1P_SetSplitGroundThresholdScratch(void)
@@ -8303,7 +8262,7 @@ static int DrawLevelOvr1P_EmitBspListQuadBlock(struct PushBuffer *pb, struct Pri
 {
 	size_t number;
 	if (drawingMesh && nativeLevelFaces.direct && LevelFaces_StaticBlock(block, &number) &&
-	    LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView))
+	    (preparedSurfaces ? preparedSurfaces[number].outside : LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView)))
 	{
 		residentMesh.surfaceCulls++;
 		return 1;

@@ -68,27 +68,34 @@ static void TestSurfaceVisibility(void)
 	    {.pos = {-20, 10, 100}}, {.pos = {20, 10, 100}},
 	};
 	LevelBlockIndices indices = {0, 1, 2, 3};
-	struct LevelSurface surface;
+	struct LevelSurface surface = {0};
 	LevelSurface_Build(&surface, vertices, indices);
 	struct LevelSurfaceView view;
 	float rows[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
 	const float lens[] = {50, 25, 100};
 	LevelSurface_Begin(&view, rows, lens);
-	struct QuadBlock blocks[2] = {0};
-	struct BSP bsp = {0};
-	bsp.data.leaf.ptrQuadBlockArray = blocks;
-	bsp.data.leaf.numQuads = 2;
-	struct VisMemBspListNode node = {.bsp = &bsp};
 	bool animated[] = {false, true};
 	struct LevelMesh mesh = {.indices = &indices, .animated = animated, .surfaces = &surface, .surfaceView = view};
 	struct LevelSurfaceResult results[2] = {0};
-	struct LevelSectorJob job = {.start = &node, .blocks = blocks, .count = len(blocks), .mesh = &mesh,
+	struct LevelSectorJob job = {.view = view, .count = len(animated), .mesh = &mesh,
 	                             .vertices = vertices, .threshold = 100, .results = results};
 	job.matrix.m[2][2] = FP_ONE;
+	CTR_TEST_CHECK(LevelSectors_Matches(&job, &view, &job.matrix, 100), "same camera and LOD");
+	MATRIX moved = job.matrix;
+	moved.t[2]++;
+	CTR_TEST_CHECK(!LevelSectors_Matches(&job, &view, &moved, 100), "changed depth translation");
+	CTR_TEST_CHECK(!LevelSectors_Matches(&job, &view, &job.matrix, 101), "changed LOD");
+	struct LevelSurfaceView rotated = view;
+	rotated.sides[0][0] += 1;
+	CTR_TEST_CHECK(!LevelSectors_Matches(&job, &rotated, &job.matrix, 100), "changed projection");
 	results[1].farthest = 42;
 	LevelSectors_Prepare(&job);
 	CTR_TEST_CHECK(results[0].farthest == 100 && results[0].first && results[0].second, "static sector at LOD boundary");
 	CTR_TEST_CHECK(results[1].farthest == 42, "animated block left to main thread");
+	job.view.sides[0][3] = -100000;
+	LevelSectors_Prepare(&job);
+	CTR_TEST_CHECK(results[0].outside, "worker marks a rejected surface for either draw list");
+	job.view = view;
 	job.threshold++;
 	LevelSectors_Prepare(&job);
 	CTR_TEST_CHECK(!results[0].farthest, "refresh near transition on the next view");
