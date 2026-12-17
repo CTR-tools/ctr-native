@@ -6,6 +6,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Only the link participates in the OT. The payload addresses a resident
+// block and its corners, in triangle-strip order, with the original UV words.
+enum { NATIVE_LEVEL_TRI = 0xd4, NATIVE_LEVEL_QUAD = 0xdc, NATIVE_LEVEL_BLEND = 2 };
+struct NativeLevelCommand
+{
+	u32 link;
+	u8 base[3], code;
+	u8 corners[4];
+	u32 uv[3];
+};
+enum { NATIVE_LEVEL_WORDS = sizeof(struct NativeLevelCommand) / sizeof(u32) - 1 };
+
 // Direct level packets are allocated in ascending address order but consumed
 // in OT order. Keep the references outside the game's packet memory.
 struct NativeLevelFace
@@ -22,6 +34,7 @@ struct NativeLevelFaces
 	float lens[3];
 	float offset[2];
 	bool hasProjection, hasOffset;
+	bool direct;
 	struct NativeLevelFace *items;
 	size_t capacity, used;
 	uintptr_t first;
@@ -51,6 +64,7 @@ static inline void NativeLevelFaces_Begin(struct NativeLevelFaces *faces)
 	faces->used = 0;
 	faces->hasProjection = false;
 	faces->hasOffset = false;
+	faces->direct = false;
 }
 
 static inline void NativeLevelFaces_Add(struct NativeLevelFaces *faces, const struct NativeLevelFace *face)
@@ -97,6 +111,18 @@ static inline void NativeLevelFaces_Add(struct NativeLevelFaces *faces, const st
 	faces->matched++;
 }
 
+static inline void NativeLevelFaces_CountDraw(struct NativeLevelFaces *faces)
+{
+	if (faces->replay)
+	{
+		faces->replayDraws++;
+	}
+	else
+	{
+		faces->draws++;
+	}
+}
+
 static inline void NativeLevelFaces_Apply(struct NativeLevelFaces *faces, const void *packet, GrVertex *vertices, int count)
 {
 	size_t index = ((uintptr_t)packet - faces->first) / sizeof(POLY_GT3);
@@ -126,14 +152,7 @@ static inline void NativeLevelFaces_Apply(struct NativeLevelFaces *faces, const 
 		vertices[i].b = (u8)(slot >> 16);
 		vertices[i].a = 0;
 	}
-	if (faces->replay)
-	{
-		faces->replayDraws++;
-	}
-	else
-	{
-		faces->draws++;
-	}
+	NativeLevelFaces_CountDraw(faces);
 }
 
 #endif

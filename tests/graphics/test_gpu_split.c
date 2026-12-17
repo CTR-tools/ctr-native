@@ -455,8 +455,33 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_offscreen, 0, "empty clips drop stale offscreen mode");
 	CTR_TEST_CHECK_EQ(s_debugDepth, 0, "empty-clip labels stay balanced");
 
-	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
 	s_allowPrimitiveParsing = true;
+	CTR_TEST_SECTION("Resident level commands bypass PGXP");
+	ClearSplits();
+	nativeLevelFaces.direct = true;
+	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	struct NativeLevelCommand cmd = {
+		.link = NATIVE_LEVEL_WORDS << 24, .code = NATIVE_LEVEL_QUAD, .base = {255, 1, 0}, .corners = {1, 2, 4, 3},
+		.uv = {0x40000201, 0x00000403, 0x08070605},
+	};
+	NativeGpu_DrawLevelCommand(&cmd);
+	const GrVertex *v = s_gpu.vertexBuffer;
+	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[0].r == 0 && v[0].g == 2 && !v[0].a && v[0].w < 0, "quad addresses resident slots across byte carry");
+	CTR_TEST_CHECK(v[0].clut == 0x4000 && v[5].u == 7 && v[5].v == 8 && v[4].u == 5 && v[4].v == 6, "UVs follow strip triangulation");
+	cmd.code = NATIVE_LEVEL_TRI;
+	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(s_gpu.vertexIndex == 9 && v[8].u == 5 && v[8].v == 6, "triangle keeps the third UV");
+	cmd.code |= NATIVE_LEVEL_BLEND;
+	s_clutBlend = NATIVE_CLUT_MIXED;
+	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(s_gpu.splits[s_gpu.splitIndex].psxTexturedSemiTrans, "mixed palettes retain both passes");
+	s_clutBlend = NATIVE_CLUT_OPAQUE;
+	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(s_gpu.splits[s_gpu.splitIndex].blendMode == BM_NONE, "opaque palettes still batch as opaque");
+	NativeLevelFaces_Begin(&nativeLevelFaces);
+	g_config.pgxpMode = PGXP_MODE_OFF;
+	ClearSplits();
+	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
 	activeDrawEnv.tpage = 0; // 4-bit
 	for (int blend = NATIVE_CLUT_OPAQUE; blend <= NATIVE_CLUT_BLENDED; blend++)
 	{

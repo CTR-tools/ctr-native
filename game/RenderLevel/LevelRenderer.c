@@ -187,6 +187,7 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 		nativeLevelFaces.lens[1] = camera->rect.h * 0.5f;
 		nativeLevelFaces.lens[2] = (u16)camera->distanceToScreen_PREV;
 		nativeLevelFaces.hasProjection = true;
+		nativeLevelFaces.direct = NativeBench_LevelRaster() && !NativeBench_LevelProjection() && NATIVE_PGXP_TEXTURES_ACTIVE();
 	}
 	drawingMesh = view->mesh;
 	RenderLevel_DrawClassic(view);

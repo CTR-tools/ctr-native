@@ -70,6 +70,20 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	CTR_TEST_CHECK(nativeLevelFaces.replayDraws == 1 && nativeLevelFaces.draws == 2, "frozen replays retain the confirmed map and separate counts");
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	CTR_TEST_CHECK(nativeLevelFaces.used == 0 && nativeLevelFaces.draws == 2, "fresh frame drops stale references");
+	struct NativeLevelCommand cmd = {0};
+	nativeLevelFaces.direct = true;
+	CTR_TEST_CHECK(!LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c), "near-plane vertices require clipping");
+	for (int i = 0; i < 4; i++)
+	{
+		grid[i].depth = 100;
+	}
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e) && (cmd.code & NATIVE_LEVEL_BLEND),
+	               "palette-dependent blend handling survives direct emission");
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block + 1, grid, corners, 4, 0x3c), "resident quad emits a native command");
+	CTR_TEST_CHECK(cmd.code == NATIVE_LEVEL_QUAD && cmd.base[0] == 9 && cmd.corners[2] == 2 && cmd.corners[3] == 3,
+	               "direct quad uses strip order and the resident block base");
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34) && cmd.code == NATIVE_LEVEL_TRI &&
+	               cmd.corners[2] == 3 && !nativeLevelFaces.used, "direct triangles need no packet side table");
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	LevelMesh_Free(&residentMesh);

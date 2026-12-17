@@ -88,17 +88,20 @@ coordinates. `over1/256` counts errors above 1/256 of a game pixel. Inspect
 `affine`, `invalid` and readback `failures` separately. A zero measured count
 cannot establish projection accuracy.
 
-Use `--bench-level-raster` with PGXP Perspective to draw eligible opaque
-faces with the GPU-projected screen coordinates and depth. This enables
-the resident mesh path and uses single-precision GLSL arithmetic. Projection
-also drives the dither coordinates. The current prototype still obtains the
-camera transform and vertex eligibility from the Classic pipeline. Affine
-vertices, nonpositive depth and batches with mixed display offsets retain
-the streamed positions.
+Use `--bench-level-raster` with PGXP Perspective to draw eligible resident
+faces with GPU-projected screen coordinates, depth and dithering. The 1P
+renderer links a 24-byte native command into the existing ordering table
+instead of writing a GT3 or GT4 and its PGXP shadow. The command carries
+the block base, corner indices, UVs, page, palette and blend flag. Each
+draw supplies its own display offset. Palette classification and split
+ordering remain shared with the regular renderer. The CPU still computes
+visibility, clipping, depth order and the camera transform. Animated,
+modified and nonpositive-depth corners keep the regular packet path.
 
-Combine it with `--bench-level-projection` to collect coordinate errors while
-drawing with GPU positions. Without the projection check, rasterization
-does not perform a transform feedback readback. For validation, compare the
+Combining it with `--bench-level-projection` deliberately retains the GT3/GT4
+and PGXP reference data for coordinate comparisons on opaque faces. This
+diagnostic path uses synchronous transform feedback and does not measure
+direct command throughput. For validation, compare the
 image and VRAM against Classic at the same tick, then compare the GPU run
 with and without intermediate redraws. Small rounding differences can change
 texture samples. Check spatial clusters, shared edges and stability in motion

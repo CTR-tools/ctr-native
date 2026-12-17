@@ -1126,7 +1126,9 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"        vec3 eye = vec3(dot(viewRows[0], p), dot(viewRows[1], p), dot(viewRows[2], p));\n" \
 	"        levelPoint = vec3(lens.xy + clamp(eye.xy, -32768.0, 32767.0) * (lens.z / max(eye.z, 0.00001)), eye.z);\n" \
 	"#ifdef LEVEL_RASTER\n" \
-	"        if (lens.z > 0.0 && a_position.z > 0.0 && eye.z > 0.0)\n" \
+	"        if (a_position.z < 0.0)\n" \
+	"            screen = vec3(levelPoint.xy + a_position.xy, levelPoint.z);\n" \
+	"        else if (lens.z > 0.0 && a_position.z > 0.0 && eye.z > 0.0)\n" \
 	"            screen = vec3(levelPoint.xy + levelOffset, levelPoint.z);\n" \
 	"#endif\n" \
 	"#endif\n" \

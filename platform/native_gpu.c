@@ -1401,7 +1401,7 @@ internal void NativeGpu_PrefetchPacket(const u8 *packet)
 
 	_mm_prefetch((const char *)packet, _MM_HINT_T0);
 	_mm_prefetch((const char *)packet + PACKET_CACHE_LINE, _MM_HINT_T0);
-	if (NATIVE_PGXP_ACTIVE())
+	if (NATIVE_PGXP_ACTIVE() && !(nativeLevelFaces.direct && getlen(packet) == NATIVE_LEVEL_WORDS))
 	{
 		NativePgxp_PrefetchShadow(packet);
 	}
@@ -1471,9 +1471,16 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 				NativeGpu_BeginUi();
 			}
 			NativeGpu_EnterViewAt(basePacket);
+			u8 *nextPacket = NULL;
+			bool validNext = false;
 			if (!packets && !isendprim(basePacket))
 			{
-				NativeGpu_PrefetchPacket(nextPrim(basePacket));
+				nextPacket = nextPrim(basePacket);
+				validNext = NativeGpu_IsValidOTLink((uintptr_t)nextPacket);
+				if (validNext)
+				{
+					NativeGpu_PrefetchPacket(nextPacket);
+				}
 			}
 			const int tagLength = getlen(basePacket);
 			if (tagLength > 0)
@@ -1539,8 +1546,7 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 				break;
 			}
 
-			u8 *nextPacket = nextPrim(basePacket);
-			if (!NativeGpu_IsValidOTLink((uintptr_t)nextPacket))
+			if (!validNext)
 			{
 				char packetRegion[64];
 				char nextRegion[64];
@@ -1885,6 +1891,38 @@ static void NativeGpu_ApplyLevelFace(const void *packet, GrVertex *vertices, int
 		nativeLevelFaces.offset[1] = y;
 		nativeLevelFaces.hasOffset = true;
 	}
+}
+
+static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
+{
+	const u16 page = cmd->uv[1] >> 16;
+	const u16 clut = cmd->uv[0] >> 16;
+	activeDrawEnv.tpage = page;
+	AddSplit(cmd->code & NATIVE_LEVEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(page), clut);
+	const int count = (cmd->code & ~NATIVE_LEVEL_BLEND) == NATIVE_LEVEL_QUAD ? 4 : 3;
+	const u32 base = cmd->base[0] | (cmd->base[1] << 8) | (cmd->base[2] << 16);
+	const u8 dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd;
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
+	for (int i = 0; i < count; i++)
+	{
+		const u32 slot = base + cmd->corners[i];
+		const u32 uv = i < 2 ? cmd->uv[i] : cmd->uv[2] >> (count == 4 && i == 2 ? 16 : 0);
+		vertices[i] = (GrVertex){
+			// Negative W marks per-draw offsets in XY. The shader supplies all three projected coordinates.
+			.x = x, .y = y, .w = -1,
+			.page = GetTPageBase(page), .clut = clut, .u = (u8)uv, .v = (u8)(uv >> 8), .bright = 2, .dither = dither,
+			.r = (u8)slot, .g = (u8)(slot >> 8), .b = (u8)(slot >> 16),
+		};
+	}
+	if (count == 4)
+	{
+		TriangulateQuad();
+	}
+	s_gpu.vertexIndex += count == 4 ? 6 : 3;
+	nativeLevelFaces.hasOffset = true;
+	NativeLevelFaces_CountDraw(&nativeLevelFaces);
 }
 
 internal int ProcessGouraudPoly(P_TAG *polyTag)
@@ -2411,6 +2449,17 @@ int ParsePrimitive(P_TAG *polyTag)
 		// [A] Psy-X custom primitives
 		primLength = ProcessPsyXPrims(polyTag);
 		break;
+	case 0xD0:
+	{
+		const int shape = polyTag->code & ~NATIVE_LEVEL_BLEND;
+		if (nativeLevelFaces.direct && polyTag->len == NATIVE_LEVEL_WORDS &&
+		    (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD))
+		{
+			NativeGpu_DrawLevelCommand((const struct NativeLevelCommand *)polyTag);
+			primLength = NATIVE_LEVEL_WORDS;
+		}
+		break;
+	}
 	case 0xE0:
 		// Draw Env setup
 		primLength = ProcessDrawEnv(polyTag);
