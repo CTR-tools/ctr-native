@@ -7,6 +7,7 @@ struct sData sdata_static;
 #include "platform/native_pgxp.c"
 #include "platform/native_gte_core.c"
 #include "platform/native_inline_c.c"
+#include "game/226/226_midpoint.h"
 
 static void LoadBank(int bank, int scale, int translation)
 {
@@ -261,8 +262,54 @@ static void TestTripleProjection(void)
 	}
 }
 
+static void TestSubdivisionMidpoint(void)
+{
+	CTR_TEST_SECTION("Subdivision preserves fractional endpoints and integer clipping");
+	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	{
+		NativePgxp_EndFrame();
+		g_config.pgxpMode = mode;
+		memset(&gteRegs, 0, sizeof(gteRegs));
+		LoadBank(0, 4096, 0);
+		C2_H = 256;
+		struct DrawLevelOvr1PScratchVertex a = {.pos = {-11, 6, 511}}, b = {.pos = {4, 1, 600}};
+		struct DrawLevelOvr1PScratchVertex mid = {0}, left = {0}, right = b;
+		const float exact[] = {-10.5f, 6.25f, 511.5f};
+		const s16 integerMid[] = {-4, 3, 555};
+		const float exactMid[] = {-3.25f, 3.625f, 555.75f};
+		const GTERegisters start = gteRegs;
+		CTR_GteLoadS16TripletV0(integerMid);
+		if (NATIVE_PGXP_ACTIVE())
+		{
+			NativePgxp_GteSetInput(0, integerMid, exactMid);
+		}
+		gte_rtps();
+		const GTERegisters expected = gteRegs;
+		const NativePgxpRegister screen = s_pgxpFifo[2];
+		gteRegs = start;
+		NativePgxp_EndFrame();
+		NativePgxp_SetPosition(a.pos, a.pos, exact);
+		NativePgxp_SetPosition(right.pos, right.pos, exact);
+		DrawLevelOvr1P_ProjectMidpoint(&mid, &a, &b, &left, &right);
+		CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)), "projection matches explicit RTPS");
+		CTR_TEST_CHECK(!memcmp(mid.pos, integerMid, sizeof(integerMid)), "negative odd sums round down");
+		CTR_TEST_CHECK(!memcmp(left.pos, a.pos, sizeof(a.pos)) && !memcmp(right.pos, b.pos, sizeof(b.pos)), "copied coordinates");
+		if (NATIVE_PGXP_ACTIVE())
+		{
+			float pos[3];
+			CTR_TEST_CHECK(!memcmp(&screen, &s_pgxpFifo[2], sizeof(screen)), "precise screen position");
+			CTR_TEST_CHECK(NativePgxp_GetPosition(left.pos, left.pos, pos) && !memcmp(pos, exact, sizeof(pos)), "exact endpoint retained");
+			CTR_TEST_CHECK(!NativePgxp_GetPosition(right.pos, right.pos, pos), "integer endpoint clears stale precision");
+			DrawLevelOvr1P_ProjectMidpoint(&right, &mid, &b, NULL, NULL);
+			CTR_TEST_CHECK(NativePgxp_GetPosition(right.pos, right.pos, pos) && pos[0] == 0.375f && pos[2] == 577.875f,
+			               "next subdivision uses exact midpoint");
+		}
+	}
+}
+
 int main(void)
 {
+	TestSubdivisionMidpoint();
 	TestTripleProjection();
 	TestSharedLevelVertices();
 	TestProjectedTriangle();

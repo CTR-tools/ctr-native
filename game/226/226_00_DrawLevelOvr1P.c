@@ -1,4 +1,5 @@
 #include <common.h>
+#include "226_midpoint.h"
 #include <platform/native_bench.h>
 #include "../RenderLevel/RenderLevelLod.h"
 #include "../RenderLevel/LevelFaces.h"
@@ -958,43 +959,6 @@ static void DrawLevelOvr1P_CopyColorWord(u8 *dst, const u8 *src)
 // PGXP CPU-side precision for the vertices retail builds itself: subdivision
 // midpoints, LOD fades and near-plane clip vertices (see native_pgxp.h).
 
-// Must run before the retail code overwrites dstMid->pos with the truncated
-// average. The recorded value is only trusted while the triplet still holds the
-// integers it was stored with.
-static void DrawLevelOvr1P_PgxpMidpointPos(const struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
-                                           const struct DrawLevelOvr1PScratchVertex *srcB)
-{
-	float a[3];
-	float b[3];
-	float mid[3];
-	s16 vector[3];
-
-	if (!NATIVE_PGXP_ACTIVE())
-	{
-		return;
-	}
-
-	NativePgxp_GetPosition(&srcA->pos[0], &srcA->pos[0], a);
-	NativePgxp_GetPosition(&srcB->pos[0], &srcB->pos[0], b);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		mid[axisIndex] = (a[axisIndex] + b[axisIndex]) * 0.5f;
-		vector[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	NativePgxp_SetPosition(&dstMid->pos[0], vector, mid);
-}
-
-// A midpoint that is also a copy of one endpoint keeps that endpoint's exact
-// position, which is what makes a shared edge stay shared.
-static void DrawLevelOvr1P_PgxpCopyPos(const struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src)
-{
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		NativePgxp_CopyPosition(&dst->pos[0], &src->pos[0], &src->pos[0]);
-	}
-}
-
 // Must run after the vector has been loaded into GTE V0, which drops V0's exact
 // value on the way in.
 static void DrawLevelOvr1P_PgxpLoadV0(const s16 *pos)
@@ -1484,45 +1448,9 @@ static void DrawLevelOvr1P_StoreProjectedDepthWord(struct DrawLevelOvr1PScratchV
 	projected->clipHalfNear = (u8)(depth >> 24);
 }
 
-static void DrawLevelOvr1P_ProjectCopiedGridListMidpoint(struct DrawLevelOvr1PScratchVertex *projected)
-{
-	u32 depth;
-
-	CTR_GteLoadS16TripletV0(&projected->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&projected->pos[0]);
-	gte_rtps();
-	CTR_GteStoreSXY(&projected->posScreen[0]);
-	gte_stsz(&depth);
-
-	// NOTE(aalhendi): Retail copied/default list helpers store full SZ3 at +0x10.
-	DrawLevelOvr1P_StoreProjectedDepthWord(projected, depth);
-}
-
-static void DrawLevelOvr1P_ProjectCopiedGridRenderedMidpoint(struct DrawLevelOvr1PScratchVertex *projected)
-{
-	u32 depth;
-	u32 threshold = (u32)DrawLevelOvr1P_GetDepthClipThreshold();
-
-	CTR_GteLoadS16TripletV0(&projected->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&projected->pos[0]);
-	gte_rtps();
-	CTR_GteStoreSXY(&projected->posScreen[0]);
-	gte_stsz(&depth);
-
-	DrawLevelOvr1P_StoreProjectedDepthWord(projected, depth);
-	projected->clipNear = DrawLevelOvr1P_MipsSubuSignBit(depth, threshold);
-	projected->clipHalfNear = DrawLevelOvr1P_MipsSubuSignBit(depth << 1, threshold);
-}
-
 static void DrawLevelOvr1P_BuildMidpointValue(struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
                                               const struct DrawLevelOvr1PScratchVertex *srcB, int writeClipBytes)
 {
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
 	u8 *dstUv = (u8 *)&dstMid->flags;
 	const u8 *srcAUv = (const u8 *)&srcA->flags;
 	const u8 *srcBUv = (const u8 *)&srcB->flags;
@@ -1537,13 +1465,17 @@ static void DrawLevelOvr1P_BuildMidpointValue(struct DrawLevelOvr1PScratchVertex
 	// NOTE(aalhendi): Retail midpoint helpers only write RGB at 0x8..0xa; model
 	// the pre-cleared code byte explicitly in native scratch.
 	dstMid->color_hi[3] = 0;
+	u32 depth;
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, NULL, NULL);
+	CTR_GteStoreSXY(dstMid->posScreen);
+	gte_stsz(&depth);
 	if (writeClipBytes)
 	{
-		DrawLevelOvr1P_ProjectCopiedGridRenderedMidpoint(dstMid);
+		DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, writeClipBytes);
 	}
 	else
 	{
-		DrawLevelOvr1P_ProjectCopiedGridListMidpoint(dstMid);
+		DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
 	}
 }
 
@@ -1558,19 +1490,7 @@ static void Ovr226_800a3a78_BuildGround4x1ListMidpointPair(struct DrawLevelOvr1P
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	DrawLevelOvr1P_PgxpCopyPos(dstB, srcB);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstB->pos[axisIndex] = srcB->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, dstB);
 
 	for (int offset = 8; offset <= 10; offset++)
 	{
@@ -1609,17 +1529,7 @@ static void Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(struct DrawLevelOvr1P
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, NULL);
 
 	for (int offset = 8; offset <= 10; offset++)
 	{
@@ -1650,19 +1560,7 @@ static void Ovr226_800a56f4_BuildGround4x2ListPairMidpoint(struct DrawLevelOvr1P
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	DrawLevelOvr1P_PgxpCopyPos(dstB, srcB);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstB->pos[axisIndex] = srcB->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, dstB);
 
 	for (int offset = 8; offset <= 10; offset++)
 	{
@@ -1710,17 +1608,7 @@ static void Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(struct DrawLevelO
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, NULL);
 
 	for (int offset = 8; offset <= 10; offset++)
 	{
@@ -1759,17 +1647,7 @@ static void Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(struct DrawLevelOv
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, NULL);
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
 	{
@@ -1819,17 +1697,7 @@ static void Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(struct DrawLev
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, NULL);
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
 	{
@@ -1880,19 +1748,7 @@ static void Ovr226_800a4594_BuildGround4x1RenderedMidpointPair(struct DrawLevelO
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	DrawLevelOvr1P_PgxpCopyPos(dstB, srcB);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstB->pos[axisIndex] = srcB->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, dstB);
 
 	for (int offset = 8; offset <= 10; offset++)
 	{
@@ -1940,17 +1796,7 @@ static void Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(struct DrawLevelOv
 	u8 *dstMidBytes = (u8 *)&dstMid->flags;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, NULL);
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
 	{
@@ -8373,17 +8219,7 @@ static void Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(struct DrawLevelOvr1
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, NULL);
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
 	{
@@ -8422,17 +8258,7 @@ static void Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(struct DrawLevel
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
-	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
-	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
-	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
-	{
-		dstA->pos[axisIndex] = srcA->pos[axisIndex];
-		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
-	}
-
-	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
-	gte_rtps();
+	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, dstA, NULL);
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
 	{
