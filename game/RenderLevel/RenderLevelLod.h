@@ -3,7 +3,14 @@
 
 #include <common.h>
 #include <platform/graphics/native_draw_distance.h>
+#include <platform/native_bench.h>
+#include <platform/native_pgxp.h>
 #include <platform/custom-tracks/native_track_registry.h>
+
+static inline bool RenderLevelLod_UsePerspective(void)
+{
+	return NATIVE_PGXP_TEXTURES_ACTIVE() && !NativeBench_FullDetail();
+}
 
 // Perspective correction removes the need to subdivide distant custom
 // geometry for affine mapping. Keep the texture and visibility ranges intact.

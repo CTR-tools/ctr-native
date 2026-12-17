@@ -3,6 +3,13 @@
 
 // common.h's resident sdata pointer needs storage even though LOD setup is pure.
 struct sData sdata_static;
+NativeConfig g_config;
+static bool fullDetail;
+
+bool NativeBench_FullDetail(void)
+{
+	return fullDetail;
+}
 
 struct TestLodValues
 {
@@ -145,10 +152,19 @@ static void TestSplitScreenScratch(void)
 int main(void)
 {
 	const int custom = NATIVE_TRACK_CUSTOM_ID_BASE;
+	g_config.renderer = RENDERER_PGXP_GEOMETRY;
+	CTR_TEST_CHECK(!RenderLevelLod_UsePerspective(), "geometry-only keeps affine subdivision");
+	g_config.renderer = RENDERER_PGXP_PERSPECTIVE;
+	CTR_TEST_CHECK(RenderLevelLod_UsePerspective(), "perspective limits distant subdivision");
+	g_config.renderer = RENDERER_NATIVE;
+	CTR_TEST_CHECK(RenderLevelLod_UsePerspective(), "native shares perspective subdivision");
+	fullDetail = true;
+	CTR_TEST_CHECK(!RenderLevelLod_UsePerspective(), "native full-detail reference remains available");
+	fullDetail = false;
 	struct MainRenderLevelGeometryScratch standard, extended, perspective;
 	RenderLevelLod_Init1P(&standard, custom, ARCADE_MODE, 256, false, true);
 	RenderLevelLod_Init1P(&extended, custom, ARCADE_MODE, 256, true, false);
-	RenderLevelLod_Init1P(&perspective, custom, ARCADE_MODE, 256, true, true);
+	RenderLevelLod_Init1P(&perspective, custom, ARCADE_MODE, 256, true, RenderLevelLod_UsePerspective());
 	CTR_TEST_CHECK(perspective.bspLodDistanceThreshold == standard.bspLodDistanceThreshold &&
 	               perspective.fullDynamicFadeDepthStart == extended.fullDynamicFadeDepthStart &&
 	               perspective.textureLodDepthThreshold0 == extended.textureLodDepthThreshold0,

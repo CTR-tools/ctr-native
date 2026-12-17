@@ -1394,7 +1394,7 @@ static u32 DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(const struct DrawL
 	if ((scratchOffset == TOP_NEAR || scratchOffset == RECURSIVE_NEAR) && GAME_TRACKER)
 	{
 		threshold = RenderLevelLod_SubdivisionDepth(threshold, GAME_TRACKER->levelID, g_config.increaseDrawDistance,
-		                                            g_config.renderer == RENDERER_PGXP_PERSPECTIVE && !NativeBench_FullDetail());
+		                                            RenderLevelLod_UsePerspective());
 	}
 	u32 mask = 0;
 
