@@ -54,9 +54,9 @@ static void TestOpaqueFaces(struct mesh_info *source)
 
 	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c, false);
 	LevelFaces_Record(packets + 3, block + 1, grid, corners, 3, 0x34, false);
-	NativeLevelFaces_SwapSample();
+	NativeLevelFaces_SwapSample(true);
 	LevelFaces_Record(packets, block + 1, grid, corners, 4, 0x3c, false);
-	NativeLevelFaces_SwapSample();
+	NativeLevelFaces_SwapSample(true);
 	CTR_TEST_CHECK(nativeSampleFaces.matched == 1 && nativeLevelFaces.matched == 2, "sample packets cannot overwrite the confirmed map");
 	GrVertex output[4] = {{.a = 255}, {.a = 255}, {.a = 255}, {.a = 255}};
 	NativeLevelFaces_Apply(&nativeLevelFaces, packets + 1, output, 4);
@@ -99,9 +99,13 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	               cmd.corners[0] == NATIVE_LEVEL_GENERATED && nativeLevelFaces.pointCount == 4, "generated quad uses a strip snapshot");
 	grid[2].pos[0] = 0;
 	grid[2].color_hi[0] = 0;
-	NativeLevelFaces_SwapSample();
+	NativeLevelFaces_SwapSample(false);
+	CTR_TEST_CHECK(nativeLevelFaces.direct && nativeLevelFaces.pointCount == 4 &&
+	               nativeLevelFaces.points[2].pos[0] == -11.5f, "pause UI replays confirmed native geometry");
+	NativeLevelFaces_SwapSample(false);
+	NativeLevelFaces_SwapSample(true);
 	NativeLevelFaces_Begin(&nativeLevelFaces);
-	NativeLevelFaces_SwapSample();
+	NativeLevelFaces_SwapSample(true);
 	CTR_TEST_CHECK(nativeLevelFaces.points[2].pos[0] == -11.5f && nativeLevelFaces.points[2].rgb[0] == 123,
 	               "fractional coordinates and colors survive scratch reuse and redraw");
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34, true) && cmd.base[0] == 4 &&

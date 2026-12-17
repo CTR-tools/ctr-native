@@ -349,9 +349,9 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		RenderAllHeatParticles(&buf->game);
 	}
 	uintptr_t modelEnd = (uintptr_t)buf->game.backBuffer->primMem.cursor;
-	NativeLevelFaces_SwapSample();
-	NativeLevelFaces_Begin(&nativeLevelFaces);
-	if (ok && mesh)
+	const bool redrawLevel = ok && mesh;
+	NativeLevelFaces_SwapSample(redrawLevel);
+	if (redrawLevel)
 	{
 		struct mesh_info sampled = WaterMotion_Sample(&renderHistory.water, mesh, phase);
 		SceneRedraw_Level(buf, &sampled);
@@ -371,7 +371,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		ok = NativeGpu_DrawSample(root, buf->packets.items, buf->packets.count);
 		NativeGpu_EndScreenMotion();
 	}
-	NativeLevelFaces_SwapSample();
+	NativeLevelFaces_SwapSample(redrawLevel);
 	NativePgxp_EndSample();
 	MainFrame_RegisterGpuLinkRanges(source);
 	buf->draws += ok;

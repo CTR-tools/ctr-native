@@ -58,8 +58,13 @@ static struct NativeLevelFaces nativeLevelFaces;
 static struct NativeLevelFaces nativeSampleFaces;
 
 // Validation redraws can run before the confirmed OT is consumed.
-static inline void NativeLevelFaces_SwapSample(void)
+static inline void NativeLevelFaces_SwapSample(bool redrawLevel)
 {
+	// HUD-only samples replay the confirmed track commands and their generated points.
+	if (!redrawLevel)
+	{
+		return;
+	}
 	struct NativeLevelFaces saved = nativeLevelFaces;
 	nativeLevelFaces = nativeSampleFaces;
 	nativeSampleFaces = saved;
