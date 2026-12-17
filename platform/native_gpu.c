@@ -8,6 +8,7 @@
 #include <platform/config/native_config.h>
 #include <platform/graphics/native_text_vertices.h>
 #include <platform/graphics/native_level_faces.h>
+#include <platform/graphics/native_model_stream.h>
 #include "platform/native_gpu.h"
 
 #include <platform.h>
@@ -1932,6 +1933,46 @@ static void NativeGpu_ApplyLevelFace(const void *packet, GrVertex *vertices, int
 	}
 }
 
+static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd)
+{
+	struct NativeModelTriangle *triangle = NativeModels_Get(cmd);
+	if (!triangle)
+	{
+		return;
+	}
+	const bool textured = (cmd->code & NATIVE_MODEL_TEXTURE) != 0;
+	if (textured)
+	{
+		activeDrawEnv.tpage = triangle->uv[1] >> 16;
+		AddSplit(cmd->code & NATIVE_MODEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage), triangle->uv[0] >> 16);
+	}
+	else
+	{
+		AddSplit(false, false, false, -1);
+	}
+
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
+	const NativePgxpVertex *p = triangle->position;
+	const bool perspective = p[0].w > 0 && p[1].w > 0 && p[2].w > 0;
+	for (int i = 0; i < 3; i++)
+	{
+		vertices[i] = (GrVertex){.x = p[i].x + x, .y = p[i].y + y, .w = perspective ? p[i].w : 0, .a = 255};
+		memcpy(&vertices[i].r, &triangle->color[i], 3);
+	}
+	if (textured)
+	{
+		MakeTexcoordTriangle(vertices, (u8 *)&triangle->uv[0], (u8 *)&triangle->uv[1], (u8 *)&triangle->uv[2],
+		                     activeDrawEnv.tpage, triangle->uv[0] >> 16, GET_TPAGE_DITHER(activeDrawEnv.tpage) || activeDrawEnv.dtd);
+	}
+	else
+	{
+		MakeTexcoordTriangleZero(vertices, 1);
+	}
+	s_gpu.vertexIndex += 3;
+}
+
 static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 {
 	const u16 page = cmd->uv[1] >> 16;
@@ -2519,6 +2560,12 @@ int ParsePrimitive(P_TAG *polyTag)
 		break;
 	case 0xD0:
 	{
+		if ((polyTag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI && polyTag->len == NATIVE_MODEL_WORDS)
+		{
+			NativeGpu_DrawModelCommand((const struct NativeModelCommand *)polyTag);
+			primLength = NATIVE_MODEL_WORDS;
+			break;
+		}
 		const int shape = polyTag->code & ~NATIVE_LEVEL_BLEND;
 		if (nativeLevelFaces.direct && polyTag->len == NATIVE_LEVEL_WORDS &&
 		    (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD))

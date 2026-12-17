@@ -1,5 +1,6 @@
 #include <common.h>
 #include <platform/native_perf.h>
+#include <platform/graphics/native_model_stream.h>
 #include <platform/config/native_config.h>
 #include <platform/graphics/native_draw_distance.h>
 #include <render_bucket_scratch.h>
@@ -338,6 +339,7 @@ struct RenderBucketProjectedRegs
 
 struct RenderBucketDrawContext
 {
+	struct NativeModelStream *models;
 	struct Instance *inst;
 	struct InstDrawPerPlayer *idpp;
 	struct PushBuffer *pb;
@@ -2608,6 +2610,40 @@ static u8 RenderBucket_SaturateU8(int value)
 	return (u8)value;
 }
 
+static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct TextureLayout *tex, u32 *otEntry)
+{
+	struct NativeModelCommand *cmd = ctx->primMem->cursor;
+	struct NativeModelTriangle *triangle = NativeModels_Append(ctx->models, cmd);
+	if (!triangle)
+	{
+		return false;
+	}
+	cmd->code = NATIVE_MODEL_TRI;
+	for (int i = 0; i < 3; i++)
+	{
+		triangle->color[i] = MFC2(20 + i);
+		const u32 xy = MFC2(12 + i);
+		NativePgxpVertex point = NativePgxp_GteProjection(i);
+		if (point.value != xy)
+		{
+			point = (NativePgxpVertex){(s16)xy, (s16)(xy >> 16), 0, xy};
+		}
+		triangle->position[i] = point;
+	}
+	if (tex)
+	{
+		memcpy(triangle->uv, tex, sizeof(triangle->uv));
+		cmd->code |= NATIVE_MODEL_TEXTURE;
+		if ((triangle->uv[1] & 0x00600000) != 0x00600000)
+		{
+			cmd->code |= NATIVE_MODEL_BLEND;
+		}
+	}
+	RenderBucket_LinkPrimRaw(otEntry, cmd, NATIVE_MODEL_WORDS << 24);
+	ctx->primMem->cursor = cmd + 1;
+	return true;
+}
+
 static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, u32 *otEntry)
 {
 	(void)command;
@@ -2622,6 +2658,10 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 	}
 
 	RenderBucket_LoadPrimColors(ctx, otEntry);
+	if (ctx->models && RenderBucket_EmitModel(ctx, tex, otEntry))
+	{
+		return 0;
+	}
 
 	if (tex == 0)
 	{
@@ -5041,15 +5081,17 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	return 1;
 }
 
-void RenderBucket_Execute(void *param_1, struct PrimMem *param_2, const struct GameTracker *benchmarkGrid)
+static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEntry *entry, bool sample, bool measureGrid)
 {
+	struct PrimMem *memory = &game->backBuffer->primMem;
+	const bool native = g_config.renderer == RENDERER_NATIVE && game->numPlyrCurrGame == 1 && (game->gameMode1 & ARCADE_MODE);
+	struct NativeModelStream *models = native ? NativeModels_Begin(sample) : NULL;
 	// Count a kart once even if multiple entries emit primitives for it.
 	bool submitted[RACE_FIELD_CONFIG_MAX_RACERS] = {false};
-	struct RenderBucketEntry *entry = (struct RenderBucketEntry *)param_1;
 	struct RenderBucketExecuteScratch *scratch = RenderBucket_Scratch();
 
 	// Native uses the explicit RenderBucketDrawContext scratch/register ABI.
-	scratch->primMemPtr32 = (u32)(u32)param_2;
+	scratch->primMemPtr32 = (u32)(u32)memory;
 	scratch->pushBufferPtr32 = 0;
 	for (; entry->inst != 0; entry++)
 	{
@@ -5057,18 +5099,19 @@ void RenderBucket_Execute(void *param_1, struct PrimMem *param_2, const struct G
 
 		scratch->nextEntryPtr32 = (u32)(u32)(entry + 1);
 
-		if (RenderBucket_PrepareDrawContext(&ctx, entry->inst, entry->instPlayerBase, param_2) == 0)
+		if (RenderBucket_PrepareDrawContext(&ctx, entry->inst, entry->instPlayerBase, memory) == 0)
 		{
 			continue;
 		}
 
-		void *start = param_2->cursor;
+		ctx.models = models;
+		void *start = memory->cursor;
 		RenderBucket_DispatchDrawFunc(&ctx);
-		if (benchmarkGrid && start != param_2->cursor)
+		if (measureGrid && start != memory->cursor)
 		{
 			for (int i = 0; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
 			{
-				struct Driver *driver = benchmarkGrid->drivers[i];
+				struct Driver *driver = game->drivers[i];
 				if (driver && driver->instSelf == ctx.inst)
 				{
 					submitted[i] = true;
@@ -5078,17 +5121,17 @@ void RenderBucket_Execute(void *param_1, struct PrimMem *param_2, const struct G
 		}
 		if (renderCapture.recording)
 		{
-			RenderCapture_MarkModel(ctx.inst, ctx.idpp, start, param_2->cursor);
+			RenderCapture_MarkModel(ctx.inst, ctx.idpp, start, memory->cursor);
 		}
 	}
-	if (benchmarkGrid)
+	if (measureGrid)
 	{
 		int spawned = 0, drawn = 0, moving = 0;
 		for (int i = 0; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
 		{
-			const struct Driver *driver = benchmarkGrid->drivers[i];
+			const struct Driver *driver = game->drivers[i];
 			spawned += driver != NULL;
-			moving += driver && driver->speedApprox != 0 && benchmarkGrid->trafficLightsTimer <= 0;
+			moving += driver && driver->speedApprox != 0 && game->trafficLightsTimer <= 0;
 			drawn += submitted[i];
 		}
 		NativePerf_RecordGrid(spawned, drawn, moving);

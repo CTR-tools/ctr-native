@@ -722,7 +722,7 @@ void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT)
 		return;
 	}
 
-	RenderBucket_Execute(gGT->ptrRenderBucketInstance, &gGT->backBuffer->primMem, MainFrame_GridBenchmark(gGT) ? gGT : NULL);
+	RenderBucket_Execute(gGT, gGT->ptrRenderBucketInstance, false, MainFrame_GridBenchmark(gGT));
 }
 
 void RenderAllTires(struct GameTracker *gGT)

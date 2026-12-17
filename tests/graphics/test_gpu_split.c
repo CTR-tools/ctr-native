@@ -541,6 +541,45 @@ int main(void)
 	NativeGpu_DrawLevelCommand(&cmd);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "expired strips cannot read the previous view");
 	NativeLevelFaces_Release(&nativeLevelFaces);
+	CTR_TEST_SECTION("Native models retain distinct confirmed and sampled triangles");
+	ClearSplits();
+	union ModelPacket
+	{
+		P_TAG tag;
+		struct NativeModelCommand command;
+	};
+	union ModelPacket model = {.command = {.link = NATIVE_MODEL_WORDS << 24, .code = NATIVE_MODEL_TRI | NATIVE_MODEL_TEXTURE}};
+	struct NativeModelStream *confirmed = NativeModels_Begin(false);
+	struct NativeModelTriangle *triangle = NativeModels_Append(confirmed, &model.command);
+	*triangle = (struct NativeModelTriangle){
+	    .position = {{1.25f, 4, 500, 0}, {8, 4, 600, 0}, {5, 12, 700, 0}},
+	    .color = {0x112233, 0x445566, 0x778899}, .uv = {0x40000201, 0x00000403, 0x0605},
+	};
+	union ModelPacket sampleModel = {.command = {.link = NATIVE_MODEL_WORDS << 24, .code = NATIVE_MODEL_TRI}};
+	struct NativeModelTriangle *sampleTriangle = NativeModels_Append(NativeModels_Begin(true), &sampleModel.command);
+	*sampleTriangle = *triangle;
+	sampleTriangle->position[0].x += 10;
+	sampleTriangle->position[2].w = 0;
+	struct NativeModelCommand extra;
+	const size_t initialCapacity = confirmed->capacity;
+	for (size_t i = 0; i < initialCapacity; i++)
+	{
+		NativeModels_Append(confirmed, &extra);
+	}
+	float offsetX, offsetY;
+	DrawEnvOffset(&offsetX, &offsetY);
+	CTR_TEST_CHECK(ParsePrimitive(&model.tag) == NATIVE_MODEL_WORDS && s_gpu.vertexIndex == 3 &&
+	               v[0].x == offsetX + 1.25f && v[1].y == offsetY + 4 && v[2].w == 700,
+	               "confirmed triangle survives buffer growth and preserves subpixel projection");
+	CTR_TEST_CHECK(v[0].clut == 0x4000 && v[2].u == 5 && v[2].v == 6 && v[0].r == 0x33 && v[2].b == 0x77,
+	               "model triangles preserve palette, UVs and vertex colors");
+	ParsePrimitive(&sampleModel.tag);
+	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[3].x == offsetX + 11.25f && !v[3].w && !v[4].w && !v[5].w &&
+	               !v[3].u && !v[3].v, "one missing depth keeps an untextured sample affine");
+	NativeModels_Begin(true);
+	CTR_TEST_CHECK(!NativeModels_Get(&sampleModel.command) && NativeModels_Get(&model.command), "new sample retains confirmed models");
+	NativeModels_Release();
+	CTR_TEST_CHECK(!NativeModels_Get(&model.command), "release retires all model references");
 	g_config.renderer = PGXP_MODE_OFF;
 	ClearSplits();
 	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");

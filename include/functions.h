@@ -448,7 +448,6 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *stars, u8 numPlyr);
 void *RenderBucket_QueueLevInstances(struct CameraDC *cDC, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
-void RenderBucket_Execute(void *param_1, struct PrimMem *param_2, const struct GameTracker *benchmarkGrid);
 void DrawTires_Solid(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
 void DrawTires_Reflection(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
 // Extra tire threads drawn with the drivers'; level initialization clears them.

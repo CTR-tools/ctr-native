@@ -214,7 +214,7 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	{
 		return false;
 	}
-	RenderBucket_Execute(buf->entries, &db->primMem, NULL);
+	RenderBucket_Execute(game, buf->entries, true, false);
 	if (renderCapture.layers.tires.first)
 	{
 		for (size_t i = 0; i < renderCapture.count; i++)
@@ -423,6 +423,7 @@ static void SceneRedraw_Shutdown(void)
 	}
 	free(screenElements.items);
 	screenElements = (struct ScreenElementCapture){0};
+	NativeModels_Release();
 	NativeGpu_ReleaseScreenMotion();
 	NativePgxp_ReleaseSample();
 	free(sceneBuffers.arena);
