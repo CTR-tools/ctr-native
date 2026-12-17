@@ -5,6 +5,7 @@
  */
 
 #include <macros.h>
+#include <stdlib.h>
 #include <ctr_gte.h>
 #pragma push_macro("memmove")
 #undef memmove
@@ -360,23 +361,13 @@ static inline void GTE_ShiftProjection(void)
 	C2_SXY1 = C2_SXY2;
 }
 
-CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm, bool triple)
+CTR_SSE_MATH internal int GTE_ProjectTransformed(s32 vx, s32 vy, s32 vz, int idx, int lm, bool triple, u16 depth)
 {
-	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
-	const s64 viewY = (s64)C2_TRY * 4096 + (s64)C2_R21 * vx + (s64)C2_R22 * vy + (s64)C2_R23 * vz;
-	const s64 viewZ = (s64)C2_TRZ * 4096 + (s64)C2_R31 * vx + (s64)C2_R32 * vy + (s64)C2_R33 * vz;
-	C2_MAC1 = A1(viewX);
-	C2_MAC2 = A2(viewY);
-	C2_MAC3 = A3(viewZ);
-	C2_IR1 = Lm_B1(C2_MAC1, lm);
-	C2_IR2 = Lm_B2(C2_MAC2, lm);
-	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
 	if (!triple)
 	{
 		GTE_ShiftProjection();
 	}
 	const int slot = triple ? idx : 2;
-	const u16 depth = Lm_D(m_mac3, 1);
 	gteRegs.CP2D.p[GTE_SZ1_REG + slot].w.l = depth;
 	int h_over_sz3 = Lm_E(gte_divide(C2_H, depth));
 	gteRegs.CP2D.p[GTE_SXY0_REG + slot].sw.l = Lm_G1(F((s64)C2_OFX + ((s64)C2_IR1 * h_over_sz3)) >> 16);
@@ -409,6 +400,20 @@ CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx,
 	}
 
 	return h_over_sz3;
+}
+
+CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm, bool triple)
+{
+	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
+	const s64 viewY = (s64)C2_TRY * 4096 + (s64)C2_R21 * vx + (s64)C2_R22 * vy + (s64)C2_R23 * vz;
+	const s64 viewZ = (s64)C2_TRZ * 4096 + (s64)C2_R31 * vx + (s64)C2_R32 * vy + (s64)C2_R33 * vz;
+	C2_MAC1 = A1(viewX);
+	C2_MAC2 = A2(viewY);
+	C2_MAC3 = A3(viewZ);
+	C2_IR1 = Lm_B1(C2_MAC1, lm);
+	C2_IR2 = Lm_B2(C2_MAC2, lm);
+	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
+	return GTE_ProjectTransformed(vx, vy, vz, idx, lm, triple, Lm_D(m_mac3, 1));
 }
 
 static void GTE_FinishProjection(int ratio)
@@ -450,8 +455,42 @@ static struct MidpointProjection
 } s_midpoints[1u << MIDPOINT_HASH_BITS];
 static u32 s_levelView = 1;
 
+// A level view keeps the same camera for all signed 16-bit grid points and midpoints.
+static bool s_levelFits32;
+
+static bool GTE_LevelRowFits32(s16 x, s16 y, s16 z, s32 translation)
+{
+	const s64 limit = (s64)(abs(x) + abs(y) + abs(z)) * 32768;
+	const s64 offset = (s64)translation * 4096;
+	return offset - limit >= INT32_MIN && offset + limit <= INT32_MAX;
+}
+
+static int GTE_ProjectLevelPoint(s16 x, s16 y, s16 z, int slot, bool triple)
+{
+	if (!s_levelFits32)
+	{
+		return GTE_RotTransPersInput(x, y, z, slot, 0, triple);
+	}
+
+	// Level projections always shift by 12, with signed IR saturation.
+	const s32 viewX = C2_TRX * 4096 + C2_R11 * x + C2_R12 * y + C2_R13 * z;
+	const s32 viewY = C2_TRY * 4096 + C2_R21 * x + C2_R22 * y + C2_R23 * z;
+	const s32 viewZ = C2_TRZ * 4096 + C2_R31 * x + C2_R32 * y + C2_R33 * z;
+	m_mac3 = viewZ;
+	C2_MAC1 = viewX >> 12;
+	C2_MAC2 = viewY >> 12;
+	C2_MAC3 = viewZ >> 12;
+	C2_IR1 = Lm_B1(C2_MAC1, 0);
+	C2_IR2 = Lm_B2(C2_MAC2, 0);
+	C2_IR3 = Lm_B3(C2_MAC3, 0);
+	return GTE_ProjectTransformed(x, y, z, slot, 0, triple, Lm_D(viewZ, 1));
+}
+
 void NativeGte_BeginLevelView(void)
 {
+	s_levelFits32 = GTE_LevelRowFits32(C2_R11, C2_R12, C2_R13, C2_TRX) &&
+	                GTE_LevelRowFits32(C2_R21, C2_R22, C2_R23, C2_TRY) &&
+	                GTE_LevelRowFits32(C2_R31, C2_R32, C2_R33, C2_TRZ);
 	if (++s_levelView == 0)
 	{
 		memset(s_levelProjections, 0, sizeof(s_levelProjections));
@@ -522,7 +561,7 @@ void NativeGte_ProjectLevelMidpoint(const s16 *vector, const float *position)
 	else
 	{
 		C2_FLAG = 0;
-		p->ratio = GTE_RotTransPersInput(vector[0], vector[1], z, 0, 0, false);
+		p->ratio = GTE_ProjectLevelPoint(vector[0], vector[1], z, 0, false);
 		GTE_SaveProjection(p, xy, z, 2);
 		if (position)
 		{
@@ -546,7 +585,7 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 		if (p->view != s_levelView || p->xy != xy || p->z != z)
 		{
 			C2_FLAG = 0;
-			p->ratio = GTE_RotTransPersInput(VX(i), VY(i), z, i, 0, true);
+			p->ratio = GTE_ProjectLevelPoint(VX(i), VY(i), z, i, true);
 			GTE_SaveProjection(p, xy, z, i);
 		}
 		else

@@ -219,6 +219,49 @@ static void TestSharedLevelVertices(void)
 	}
 }
 
+static void TestLevelProjectionBounds(void)
+{
+	CTR_TEST_SECTION("Level camera bounds preserve RTPT for extreme vertices and translations");
+	static const s16 points[][3] = {
+		{INT16_MIN, INT16_MAX, INT16_MIN}, {INT16_MAX, INT16_MIN, 0}, {-131, 57, INT16_MAX},
+	};
+	static const struct { s32 translation; bool fits; } cases[] = {
+		{0, true}, {491519, true}, {491520, false}, {-491520, true}, {-491521, false},
+		{INT32_MAX, false}, {INT32_MIN, false}, {0, true},
+	};
+	g_config.renderer = RENDERER_NATIVE;
+	for (size_t j = 0; j < len(cases); j++)
+	{
+		NativePgxp_EndFrame();
+		memset(&gteRegs, 0, sizeof(gteRegs));
+		LoadBank(0, 4096, 0);
+		C2_R12 = -2048;
+		C2_R13 = 1024;
+		C2_R21 = 2048;
+		C2_R23 = -1024;
+		C2_TRZ = cases[j].translation;
+		C2_H = 256;
+		NativeGte_BeginLevelView();
+		CTR_TEST_CHECK(s_levelFits32 == cases[j].fits, "view selects a safe accumulator width");
+		for (int i = 0; i < 3; i++)
+		{
+			MTC2(CTR_PackS16Pair(points[i][0], points[i][1]), i * 2);
+			MTC2((u32)(s32)points[i][2], i * 2 + 1);
+		}
+		const GTERegisters start = gteRegs;
+		gte_rtpt();
+		const GTERegisters expected = gteRegs;
+		const s64 expectedZ = m_mac3;
+		NativePgxpRegister precise[3];
+		memcpy(precise, s_pgxpFifo, sizeof(precise));
+		gteRegs = start;
+		memset(s_pgxpFifo, 0, sizeof(precise));
+		NativeGte_ProjectLevelTriple(0, 1, 2);
+		CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)) && m_mac3 == expectedZ, "RTPT registers and raw depth");
+		CTR_TEST_CHECK(!memcmp(precise, s_pgxpFifo, sizeof(precise)), "RTPT subpixel positions");
+	}
+}
+
 static void TestTripleProjection(void)
 {
 	CTR_TEST_SECTION("RTPT retains the final state of three successive projections");
@@ -371,6 +414,7 @@ int main(void)
 	TestSharedMidpointProjection();
 	TestSubdivisionMidpoint();
 	TestTripleProjection();
+	TestLevelProjectionBounds();
 	TestSharedLevelVertices();
 	TestProjectedTriangle();
 	TestSelectedBanks();
