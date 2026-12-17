@@ -125,6 +125,10 @@ static void TestEvictedClipTransform(void)
 
 static void TestProjectedTriangle(void)
 {
+	const s16 triangle[][2] = {{0, 0}, {0, 5}, {6, 0}};
+	NativePgxp_EndFrame();
+	g_config.pgxpMode = PGXP_MODE_PERSPECTIVE;
+	CTR_TEST_CHECK_EQ(NativeGte_NclipProjectedTriangle(triangle[0], triangle[1], triangle[2]), -30, "unbound triangle retains integer winding");
 	CTR_TEST_SECTION("projected triangle matches ordered register writes and address reloads");
 	const s16 points[3][2] = {{-2, 7}, {-2, 7}, {8, -4}};
 	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
@@ -157,10 +161,15 @@ static void TestProjectedTriangle(void)
 					NativePgxp_GteLoadSXY(12 + i, points[i], values[i]);
 				}
 			}
+			gte_nclip();
+			const s32 area = C2_MAC0;
 			memcpy(expected, s_pgxpFifo, sizeof(expected));
 			memcpy(s_pgxpFifo, initial, sizeof(initial));
 			C2_SXY0 = C2_SXY1 = C2_SXY2 = 0;
-			NativeGte_LoadProjectedTriangle(points[0], points[1], points[2]);
+			C2_FLAG = 1;
+			m_sf = 1;
+			const s32 direct = NativeGte_NclipProjectedTriangle(points[0], points[1], points[2]);
+			CTR_TEST_CHECK(direct == area && C2_MAC0 == area && !C2_FLAG && !m_sf, "direct winding matches NCLIP state");
 			CTR_TEST_CHECK(C2_SXY0 == values[0] && C2_SXY1 == values[1] && C2_SXY2 == values[2], "packed coordinates");
 			CTR_TEST_CHECK(memcmp(expected, s_pgxpFifo, sizeof(expected)) == 0, "exact FIFO including fallback");
 		}

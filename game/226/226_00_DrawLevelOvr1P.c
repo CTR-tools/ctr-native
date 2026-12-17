@@ -1361,13 +1361,7 @@ static int DrawLevelOvr1P_NclipProjected(const struct DrawLevelOvr1PScratchVerte
 	const struct DrawLevelOvr1PScratchVertex *vertex0 = &projected[indices[0]];
 	const struct DrawLevelOvr1PScratchVertex *vertex1 = &projected[indices[1]];
 	const struct DrawLevelOvr1PScratchVertex *vertex2 = &projected[indices[2]];
-	s32 nclip;
-
-	NativeGte_LoadProjectedTriangle(vertex0->posScreen, vertex1->posScreen, vertex2->posScreen);
-	gte_nclip();
-	gte_stopz(&nclip);
-
-	return nclip;
+	return NativeGte_NclipProjectedTriangle(vertex0->posScreen, vertex1->posScreen, vertex2->posScreen);
 }
 
 static u32 DrawLevelOvr1P_PackProjectedSxy(const struct DrawLevelOvr1PScratchVertex *projected)

@@ -5,6 +5,7 @@
  */
 
 #include <macros.h>
+#include <ctr_math.h>
 #include <platform/native_pgxp.h>
 #include <psx/gtereg.h>
 #include <psx/libgte.h>
@@ -520,6 +521,32 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 	}
 }
 
+static s32 GTE_Nclip(void)
+{
+	s64 nclip;
+	if (!NATIVE_PGXP_GEOMETRY_ACTIVE() || !NativePgxp_GteNclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip))
+	{
+		nclip = (s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) -
+		        (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1);
+	}
+	C2_MAC0 = (int)F(nclip);
+	C2_FLAG = 0;
+	return C2_MAC0;
+}
+
+s32 NativeGte_NclipProjectedTriangle(const s16 *a, const s16 *b, const s16 *c)
+{
+	C2_SXY0 = CTR_PackS16Pair(a[0], a[1]);
+	C2_SXY1 = CTR_PackS16Pair(b[0], b[1]);
+	C2_SXY2 = CTR_PackS16Pair(c[0], c[1]);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_LoadTriangle(a, b, c, C2_SXY0, C2_SXY1, C2_SXY2);
+	}
+	m_sf = 0;
+	return GTE_Nclip();
+}
+
 int GTE_operator(int op)
 {
 	int v;
@@ -544,17 +571,8 @@ int GTE_operator(int op)
 		return 1;
 
 	case 0x06:
-	{
-		s64 nclip = (s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) -
-		            (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1);
-		if (NATIVE_PGXP_GEOMETRY_ACTIVE())
-		{
-			NativePgxp_GteNclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip);
-		}
-		C2_MAC0 = (int)(F(nclip));
-		C2_FLAG = 0;
+		GTE_Nclip();
 		return 1;
-	}
 
 	case 0x0c:
 

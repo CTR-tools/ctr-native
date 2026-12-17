@@ -122,17 +122,6 @@ s32 MFC2_S(s32 reg)
 	return gteRegs.CP2D.p[reg].sd;
 }
 
-void NativeGte_LoadProjectedTriangle(const s16 *a, const s16 *b, const s16 *c)
-{
-	C2_SXY0 = CTR_PackS16Pair(a[0], a[1]);
-	C2_SXY1 = CTR_PackS16Pair(b[0], b[1]);
-	C2_SXY2 = CTR_PackS16Pair(c[0], c[1]);
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		NativePgxp_LoadTriangle(a, b, c, C2_SXY0, C2_SXY1, C2_SXY2);
-	}
-}
-
 void MTC2(u32 value, s32 reg)
 {
 	NativeGte_PgxpOnWrite(value, reg);
