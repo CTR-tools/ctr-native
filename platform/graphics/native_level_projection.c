@@ -95,25 +95,35 @@ static void NativeProjection_Check(const GrVertex *vertices, int count, const st
 	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, previousBuffer);
 }
 
-static void NativeProjection_Prepare(GLuint program, const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
+static bool projectionPending;
+
+static void NativeProjection_Apply(const struct NativeLevelFaces *faces)
 {
-	GLint previousProgram;
-	glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
-	glUseProgram(program);
+	projectionPending = false;
 	if (faces->hasProjection)
 	{
 		glUniform4fv(projectionRowsLoc, 3, faces->viewRows[0]);
 		glUniform3fv(projectionLensLoc, 1, faces->lens);
 		glUniform2fv(projectionOffsetLoc, 1, faces->offset);
-		if (NativeBench_LevelProjection())
-		{
-			NativeProjection_Check(vertices, count, faces);
-		}
 	}
 	else
 	{
 		// Mixed draw offsets cannot share one projection.
 		glUniform3f(projectionLensLoc, 0, 0, 0);
 	}
-	glUseProgram(previousProgram);
+}
+
+static void NativeProjection_Prepare(GLuint program, const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
+{
+	// Normal draws upload uniforms on the first PSX shader bind for this batch.
+	projectionPending = faces->hasOffset && count > 0;
+	if (projectionPending && faces->hasProjection && NativeBench_LevelProjection())
+	{
+		GLint previousProgram;
+		glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+		glUseProgram(program);
+		NativeProjection_Apply(faces);
+		NativeProjection_Check(vertices, count, faces);
+		glUseProgram(previousProgram);
+	}
 }

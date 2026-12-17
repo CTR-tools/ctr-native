@@ -2004,6 +2004,10 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat)
 	case TF_8_BIT:
 	case TF_16_BIT:
 		NativeRenderer_SetShader(s_gteShaderPsx.shader);
+		if (projectionPending)
+		{
+			NativeProjection_Apply(&nativeLevelFaces);
+		}
 		u_bilinearFilterLoc = s_gteShaderPsx.bilinearFilterLoc;
 		u_projectionLoc = s_gteShaderPsx.projectionLoc;
 		u_texelSizeLoc = -1;
@@ -3033,10 +3037,7 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 	glBindBuffer(GL_ARRAY_BUFFER, s_glVertexBuffer[bufferIndex]);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, num_vertices * sizeof(GrVertex), vertices);
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
-	if (nativeLevelFaces.hasOffset && num_vertices > 0)
-	{
-		NativeProjection_Prepare(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);
-	}
+	NativeProjection_Prepare(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);
 }
 
 void NativeRenderer_DrawTriangles(int start_vertex, int triangles)
