@@ -44,6 +44,7 @@ extern int doCOP2(int op);
 // Native RTPS with a full-width input position; preserves the usual GTE FIFOs.
 extern s32 NativeGte_NclipProjectedTriangle(const s16 *a, const s16 *b, const s16 *c);
 extern void NativeGte_BeginLevelView(void);
+extern void NativeGte_ProjectLevelMidpoint(const s16 *vector, const float *position);
 extern void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c);
 extern void NativeGte_ProjectWide(s32 x, s32 y, s32 z);
 

@@ -5,7 +5,7 @@
  */
 
 #include <macros.h>
-#include <ctr_math.h>
+#include <ctr_gte.h>
 #include <platform/native_pgxp.h>
 #include <psx/gtereg.h>
 #include <psx/libgte.h>
@@ -361,6 +361,15 @@ CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, doub
 	}
 }
 
+static inline void GTE_ShiftProjection(void)
+{
+	C2_SZ0 = C2_SZ1;
+	C2_SZ1 = C2_SZ2;
+	C2_SZ2 = C2_SZ3;
+	C2_SXY0 = C2_SXY1;
+	C2_SXY1 = C2_SXY2;
+}
+
 CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm, bool triple)
 {
 	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
@@ -374,11 +383,7 @@ CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx,
 	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
 	if (!triple)
 	{
-		C2_SZ0 = C2_SZ1;
-		C2_SZ1 = C2_SZ2;
-		C2_SZ2 = C2_SZ3;
-		C2_SXY0 = C2_SXY1;
-		C2_SXY1 = C2_SXY2;
+		GTE_ShiftProjection();
 	}
 	const int slot = triple ? idx : 2;
 	const u16 depth = Lm_D(m_mac3, 1);
@@ -416,6 +421,12 @@ CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx,
 	return h_over_sz3;
 }
 
+static void GTE_FinishProjection(int ratio)
+{
+	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * ratio);
+	C2_IR0 = Lm_H(m_mac0, 1);
+}
+
 void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
 {
 	// Native geometry can exceed V0's signed-16-bit range. Keep the full input
@@ -423,12 +434,11 @@ void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
 	m_sf = 1;
 	C2_FLAG = 0;
 	int h_over_sz3 = GTE_RotTransPersInput(x, y, z, -1, 0, false);
-	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * h_over_sz3);
-	C2_IR0 = Lm_H(m_mac0, 1);
+	GTE_FinishProjection(h_over_sz3);
 }
 
-// Each level view loads one matrix and screen calibration. Only the original
-// integer grid inputs participate, never generated clip points or precise inputs.
+// Grid and subdivision projections share the same view lifetime, but only
+// subdivision vertices need a fractional key. Clip points use ordinary RTPS.
 enum { LEVEL_PROJECTION_COUNT = 2048 };
 typedef struct
 {
@@ -442,21 +452,94 @@ typedef struct
 } LevelProjection;
 
 static LevelProjection s_levelProjections[LEVEL_PROJECTION_COUNT];
-static u32 s_levelView;
+enum { MIDPOINT_HASH_BITS = 9 };
+static struct MidpointProjection
+{
+	LevelProjection projection;
+	float position[3];
+} s_midpoints[1u << MIDPOINT_HASH_BITS];
+static u32 s_levelView = 1;
 
 void NativeGte_BeginLevelView(void)
 {
 	if (++s_levelView == 0)
 	{
 		memset(s_levelProjections, 0, sizeof(s_levelProjections));
+		memset(s_midpoints, 0, sizeof(s_midpoints));
 		s_levelView = 1;
 	}
 }
 
-static void GTE_FinishTriple(int ratio)
+static inline void GTE_SaveProjection(LevelProjection *p, u32 xy, s16 z, int slot)
 {
-	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * ratio);
-	C2_IR0 = Lm_H(m_mac0, 1);
+	p->view = s_levelView;
+	p->xy = xy;
+	p->z = z;
+	p->flags = C2_FLAG;
+	p->depth = gteRegs.CP2D.p[GTE_SZ1_REG + slot].w.l;
+	p->screen.value = gteRegs.CP2D.p[GTE_SXY0_REG + slot].d;
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		p->screen = NativePgxp_GteProjection(slot);
+	}
+	p->mac3 = m_mac3;
+	p->mac[0] = C2_MAC1;
+	p->mac[1] = C2_MAC2;
+	p->mac[2] = C2_MAC3;
+	p->ir[0] = C2_IR1;
+	p->ir[1] = C2_IR2;
+	p->ir[2] = C2_IR3;
+}
+
+static inline void GTE_RestoreAccumulators(const LevelProjection *p)
+{
+	m_mac3 = p->mac3;
+	C2_MAC1 = p->mac[0];
+	C2_MAC2 = p->mac[1];
+	C2_MAC3 = p->mac[2];
+	C2_IR1 = p->ir[0];
+	C2_IR2 = p->ir[1];
+	C2_IR3 = p->ir[2];
+}
+
+void NativeGte_ProjectLevelMidpoint(const s16 *vector, const float *position)
+{
+	CTR_GteLoadS16TripletV0(vector);
+	if (position)
+	{
+		NativePgxp_GteSetInput(0, vector, position);
+	}
+	const u32 xy = CTR_PackS16Pair(vector[0], vector[1]);
+	const s16 z = vector[2];
+	// Mix all three integer axes. Fractional differences are checked on a hit.
+	const u32 hash = (xy ^ (u32)z * 2246822519u) * 2654435761u;
+	struct MidpointProjection *entry = &s_midpoints[hash >> (32 - MIDPOINT_HASH_BITS)];
+	LevelProjection *p = &entry->projection;
+	m_sf = 1;
+	if (p->view == s_levelView && p->xy == xy && p->z == z &&
+	    (!position || !memcmp(entry->position, position, sizeof(entry->position))))
+	{
+		GTE_ShiftProjection();
+		C2_SXY2 = p->screen.value;
+		C2_SZ3 = p->depth;
+		if (position)
+		{
+			NativePgxp_GteProject(p->screen.x, p->screen.y, p->screen.w, p->screen.value);
+		}
+		GTE_RestoreAccumulators(p);
+		C2_FLAG = p->flags;
+	}
+	else
+	{
+		C2_FLAG = 0;
+		p->ratio = GTE_RotTransPersInput(vector[0], vector[1], z, 0, 0, false);
+		GTE_SaveProjection(p, xy, z, 2);
+		if (position)
+		{
+			memcpy(entry->position, position, sizeof(entry->position));
+		}
+	}
+	GTE_FinishProjection(p->ratio);
 }
 
 void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
@@ -474,23 +557,7 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 		{
 			C2_FLAG = 0;
 			p->ratio = GTE_RotTransPersInput(VX(i), VY(i), z, i, 0, true);
-			p->view = s_levelView;
-			p->xy = xy;
-			p->z = z;
-			p->flags = C2_FLAG;
-			p->depth = gteRegs.CP2D.p[GTE_SZ1_REG + i].w.l;
-			p->screen.value = gteRegs.CP2D.p[GTE_SXY0_REG + i].d;
-			if (NATIVE_PGXP_ACTIVE())
-			{
-				p->screen = NativePgxp_GteProjection(i);
-			}
-			p->mac3 = m_mac3;
-			p->mac[0] = C2_MAC1;
-			p->mac[1] = C2_MAC2;
-			p->mac[2] = C2_MAC3;
-			p->ir[0] = C2_IR1;
-			p->ir[1] = C2_IR2;
-			p->ir[2] = C2_IR3;
+			GTE_SaveProjection(p, xy, z, i);
 		}
 		else
 		{
@@ -503,20 +570,14 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 			// Only the final vertex leaves accumulator state visible after RTPT.
 			if (i == 2)
 			{
-				m_mac3 = p->mac3;
-				C2_MAC1 = p->mac[0];
-				C2_MAC2 = p->mac[1];
-				C2_MAC3 = p->mac[2];
-				C2_IR1 = p->ir[0];
-				C2_IR2 = p->ir[1];
-				C2_IR3 = p->ir[2];
+				GTE_RestoreAccumulators(p);
 			}
 		}
 		flags |= p->flags;
 		if (i == 2)
 		{
 			C2_FLAG = flags;
-			GTE_FinishTriple(p->ratio);
+			GTE_FinishProjection(p->ratio);
 		}
 	}
 }
@@ -565,8 +626,7 @@ int GTE_operator(int op)
 	case 0x01:
 		h_over_sz3 = GTE_RotTransPersInput(VX(0), VY(0), VZ(0), 0, lm, false);
 
-		C2_MAC0 = (int)(F((s64)C2_DQB + ((s64)C2_DQA * h_over_sz3)));
-		C2_IR0 = Lm_H(m_mac0, 1);
+		GTE_FinishProjection(h_over_sz3);
 
 		return 1;
 
@@ -913,7 +973,7 @@ int GTE_operator(int op)
 			h_over_sz3 = GTE_RotTransPersInput(VX(v), VY(v), VZ(v), v, lm, true);
 		}
 
-		GTE_FinishTriple(h_over_sz3);
+		GTE_FinishProjection(h_over_sz3);
 		return 1;
 
 	case 0x3d:

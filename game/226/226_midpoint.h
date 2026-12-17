@@ -43,13 +43,11 @@ static inline void DrawLevelOvr1P_ProjectMidpoint(struct DrawLevelOvr1PScratchVe
 	DrawLevelOvr1P_CopyEndpointPosition(dstA, srcA, a, exactA);
 	DrawLevelOvr1P_CopyEndpointPosition(dstB, srcB, b, exactB);
 	CTR_COPY_VEC3(dstMid->pos, vector);
-	CTR_GteLoadS16TripletV0(dstMid->pos);
 	if (precise)
 	{
 		NativePgxp_SetPosition(dstMid->pos, dstMid->pos, mid);
-		NativePgxp_GteSetInput(0, dstMid->pos, mid);
 	}
-	gte_rtps();
+	NativeGte_ProjectLevelMidpoint(dstMid->pos, precise ? mid : NULL);
 }
 
 #endif

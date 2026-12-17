@@ -262,6 +262,50 @@ static void TestTripleProjection(void)
 	}
 }
 
+static void TestSharedMidpointProjection(void)
+{
+	CTR_TEST_SECTION("Repeated midpoint projections match RTPS across views and fractional inputs");
+	const s16 points[][3] = {{13, -2, 401}, {201, 88, -12}, {13, -2, 401}, {13, -2, 401}, {13, -2, 401}};
+	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	{
+		NativePgxp_EndFrame();
+		g_config.pgxpMode = mode;
+		memset(&gteRegs, 0, sizeof(gteRegs));
+		LoadBank(0, 4096, 0);
+		C2_H = 256;
+		C2_DQA = 51;
+		NativeGte_BeginLevelView();
+		for (int i = 0; i < 5; i++)
+		{
+			if (i == 4)
+			{
+				C2_OFX = 50 << 16;
+				NativeGte_BeginLevelView();
+			}
+			const float exact[] = {points[i][0] + (i >= 3 ? 0.75f : 0.25f), points[i][1], points[i][2]};
+			CTR_GteLoadS16TripletV0(points[i]);
+			const GTERegisters start = gteRegs;
+			NativePgxpRegister fifo[3], expectedFifo[3];
+			memcpy(fifo, s_pgxpFifo, sizeof(fifo));
+			if (NATIVE_PGXP_ACTIVE())
+			{
+				NativePgxp_GteSetInput(0, points[i], exact);
+			}
+			gte_rtps();
+			const GTERegisters expected = gteRegs;
+			const s64 expectedMac3 = m_mac3;
+			memcpy(expectedFifo, s_pgxpFifo, sizeof(expectedFifo));
+			gteRegs = start;
+			m_mac3 = 0;
+			memcpy(s_pgxpFifo, fifo, sizeof(fifo));
+			NativeGte_ProjectLevelMidpoint(points[i], NATIVE_PGXP_ACTIVE() ? exact : NULL);
+			CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)) && m_mac3 == expectedMac3,
+			               "midpoint retains register state, depth queue and overflow flags");
+			CTR_TEST_CHECK(!memcmp(expectedFifo, s_pgxpFifo, sizeof(fifo)), "fractional changes invalidate the screen position");
+		}
+	}
+}
+
 static void TestSubdivisionMidpoint(void)
 {
 	CTR_TEST_SECTION("Subdivision preserves fractional endpoints and integer clipping");
@@ -271,6 +315,7 @@ static void TestSubdivisionMidpoint(void)
 		g_config.pgxpMode = mode;
 		memset(&gteRegs, 0, sizeof(gteRegs));
 		LoadBank(0, 4096, 0);
+		NativeGte_BeginLevelView();
 		C2_H = 256;
 		struct DrawLevelOvr1PScratchVertex a = {.pos = {-11, 6, 511}}, b = {.pos = {4, 1, 600}};
 		struct DrawLevelOvr1PScratchVertex mid = {0}, left = {0}, right = b;
@@ -309,6 +354,7 @@ static void TestSubdivisionMidpoint(void)
 
 int main(void)
 {
+	TestSharedMidpointProjection();
 	TestSubdivisionMidpoint();
 	TestTripleProjection();
 	TestSharedLevelVertices();
