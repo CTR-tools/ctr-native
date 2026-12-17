@@ -17,6 +17,7 @@ static enum NativePresentationMode s_presentation;
 static bool s_benchActive;
 static const char *s_benchLevel;
 static bool s_benchFullDetail;
+static bool s_benchLevelMesh;
 
 enum NativePresentationMode NativePresentation_Mode(void)
 {
@@ -87,6 +88,7 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	s_benchLevel = level;
 	s_benchActive = level != NULL;
 	s_benchFullDetail = false;
+	s_benchLevelMesh = false;
 	s_benchRedraws = 0;
 	s_presentation = NATIVE_PRESENT_ORIGINAL;
 	s_benchUnpaced = false;
@@ -117,6 +119,10 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 		if (strcmp(argv[i], "--bench-full-detail") == 0)
 		{
 			s_benchFullDetail = true;
+		}
+		if (strcmp(argv[i], "--bench-level-mesh") == 0)
+		{
+			s_benchLevelMesh = true;
 		}
 		if (strcmp(argv[i], "--bench-no-vsync") == 0)
 		{
@@ -152,6 +158,11 @@ bool NativeBench_ResolveLevel(const struct NativeTrackRegistry *registry)
 		return true;
 	}
 	return NativeTrackRegistry_Find(registry, s_benchLevel, &s_benchLevelID) != 0;
+}
+
+bool NativeBench_LevelMesh(void)
+{
+	return s_benchLevelMesh;
 }
 
 bool NativeBench_FullDetail(void)

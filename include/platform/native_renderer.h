@@ -10,6 +10,8 @@ void NativeRenderer_RequestHiddenWindow(void);
 int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int fullscreen);
 int NativeRenderer_InitialisePSX(void);
 void NativeRenderer_Shutdown(void);
+bool NativeRenderer_UploadLevelMesh(const void *vertices, int vertexBytes, const void *indices, int indexBytes);
+void NativeRenderer_ReleaseLevelMesh(void);
 void NativeRenderer_ResetDevice(void);
 void NativeRenderer_BeginScene(void);
 void NativeRenderer_EndScene(void);

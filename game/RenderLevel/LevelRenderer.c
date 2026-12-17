@@ -1,8 +1,11 @@
 #include "LevelRenderer.h"
+#include "LevelMesh.h"
 #include "RenderLevelLod.h"
 #include <platform/native_bench.h>
 #include <platform/native_perf.h>
 #include <platform/native_pgxp.h>
+#include <platform/native_renderer.h>
+#include <platform/native_log.h>
 
 static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 {
@@ -132,6 +135,31 @@ static void RenderLevel_DrawClassic(const struct LevelView *view)
 
 static const struct LevelRenderer classicLevelRenderer = {.draw = RenderLevel_DrawClassic};
 
+static bool RenderLevel_PrepareMesh(const struct LevelView *view)
+{
+	struct LevelMesh mesh = {0};
+	const struct mesh_info *source = view->mesh;
+	if (view->players != 1 || !LevelMesh_Build(&mesh, view->level, source))
+	{
+		Platform_Log("[LevelMesh] Unsupported geometry, using Classic\n");
+		return false;
+	}
+	int vertexBytes = source->numVertex * sizeof(*source->ptrVertexArray);
+	int indexBytes = source->numQuadBlock * sizeof(*mesh.indices);
+	bool ready = NativeRenderer_UploadLevelMesh(source->ptrVertexArray, vertexBytes, mesh.indices, indexBytes);
+	Platform_Log("[LevelMesh] %s vertices=%d blocks=%d animated=%d vertexBytes=%d indexBytes=%d\n",
+	             ready ? "verified" : "upload failed", source->numVertex, source->numQuadBlock, mesh.animatedBlocks, vertexBytes, indexBytes);
+	LevelMesh_Free(&mesh);
+	return ready;
+}
+
+// Exercise the real resource lifetime while Classic still produces the image.
+static const struct LevelRenderer meshProbeRenderer = {
+	.prepare = RenderLevel_PrepareMesh,
+	.draw = RenderLevel_DrawClassic,
+	.release = NativeRenderer_ReleaseLevelMesh,
+};
+
 static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level, struct mesh_info *mesh, bool confirmed)
 {
 	const int players = game->numPlyrCurrGame;
@@ -143,7 +171,8 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 	struct LevelView view = {game, level, mesh, players, players == 1 || sdata->highDetailSplitScreenLevel};
 	if (confirmed)
 	{
-		LevelRenderRoute_Begin(&levelRenderRoute, &view, NULL, &classicLevelRenderer);
+		const struct LevelRenderer *requested = NativeBench_LevelMesh() && game->levelID == NativeBench_LevelID() ? &meshProbeRenderer : NULL;
+		LevelRenderRoute_Begin(&levelRenderRoute, &view, requested, &classicLevelRenderer);
 	}
 	else
 	{

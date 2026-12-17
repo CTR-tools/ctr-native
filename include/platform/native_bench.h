@@ -13,6 +13,7 @@ struct NativeTrackRegistry;
 void NativeBench_ConfigureFromArgs(int argc, char **argv);
 bool NativeBench_ResolveLevel(const struct NativeTrackRegistry *registry);
 bool NativeBench_FullDetail(void);
+bool NativeBench_LevelMesh(void);
 bool NativeBench_Active(void);
 // --bench-unpaced removes wall-clock waits and keeps loading steps repeatable.
 bool NativeBench_Unpaced(void);

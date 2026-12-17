@@ -50,9 +50,10 @@ static void TestPlayableMode(void)
 	NativeBench_ConfigureFromArgs(3, demo);
 	CTR_TEST_CHECK(!NativePresentation_Enabled(), "baseline demo ignores the user's video mode");
 	CTR_TEST_CHECK(NativeBench_ResolveLevel(NULL) && NativeBench_LevelID() == 0, "numeric benchmark without a library");
-	char *custom[] = {"game", "--bench-level", "local:test", "--bench-full-detail", "--bench-no-vsync"};
+	char *custom[] = {"game", "--bench-level", "local:test", "--bench-full-detail", "--bench-no-vsync", "--bench-level-mesh"};
 	g_config.vsync = true;
-	NativeBench_ConfigureFromArgs(5, custom);
+	NativeBench_ConfigureFromArgs(6, custom);
+	CTR_TEST_CHECK(NativeBench_LevelMesh(), "level mesh probe enabled in benchmark");
 	CTR_TEST_CHECK(!NativeBench_ResolveLevel(NULL), "unknown identity must not run level zero");
 	CTR_TEST_CHECK(NativeBench_FullDetail() && !g_config.vsync && saveDisabled, "temporary reference settings");
 	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
@@ -62,7 +63,7 @@ static void TestPlayableMode(void)
 	               NativeBench_LevelID() == id, "resolve installed identity after scanning");
 	NativeTrackRegistry_Destroy(registry);
 	NativeBench_ConfigureFromArgs(1, normal);
-	CTR_TEST_CHECK(!NativeBench_FullDetail() && NativeBench_ResolveLevel(NULL), "normal launch needs no benchmark track");
+	CTR_TEST_CHECK(!NativeBench_LevelMesh() && !NativeBench_FullDetail() && NativeBench_ResolveLevel(NULL), "normal launch needs no benchmark track");
 }
 
 static void TestRate(uint32_t numerator, uint32_t denominator)

@@ -55,6 +55,15 @@ includes loading. Choose a completed race tick from a previous run, use
 a fresh output directory and check the log for confirmation. Capture forces
 GPU readback, so collect timing data in separate runs.
 
+Add `--bench-level-mesh` to exercise static buffer preparation for the
+selected single-player track. The probe uploads the source vertex array
+and nine indices per block, verifies both buffers by reading them back,
+and retains them until the level renderer releases the scene. The
+`[LevelMesh]` log reports the number of blocks referencing animated vertices
+and the buffer sizes. Check for one verified upload per scene, including
+with `--bench-redraws 2`. Classic still draws the scene, so this measures
+resource lifetime and compatibility only.
+
 The 1P visibility and level draw columns include confirmed and intermediate
 views. Within `draw_all_splits_ms`, compare format stamping, anisotropy
 preparation, vertex upload and split submission. Submission includes the

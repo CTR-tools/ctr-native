@@ -308,8 +308,11 @@ int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int
 
 internal void NativeFilter_Shutdown(void);
 
+#include "graphics/native_level_mesh.c"
+
 void NativeRenderer_Shutdown(void)
 {
+	NativeRenderer_ReleaseLevelMesh();
 	glDeleteVertexArrays(2, s_glVertexArray);
 	glDeleteBuffers(2, s_glVertexBuffer);
 
