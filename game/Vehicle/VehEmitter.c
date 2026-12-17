@@ -2350,7 +2350,7 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 
 			if (p != NULL)
 			{
-				register u32 packedVelocity;
+				u32 packedVelocity;
 				s32 velocityY;
 
 				p->axis[0].startVal += CTR_MipsSll(posX, 8);
@@ -2613,7 +2613,7 @@ static inline void VehEmitter_Skidmarks(struct Instance *instanceArg, struct Dri
 	u8 *currentMarkBase;
 	u8 *previousMarkBase;
 	register int halfWidthX CTR_PSX_REGISTER("$4");
-	register int halfWidthZ;
+	int halfWidthZ;
 
 	if ((inst->flags & SPLIT_LINE) == 0)
 	{
@@ -3433,8 +3433,8 @@ skidAudioDone:
 	int positionZ;
 	VECTOR *exhaustPosPtr;
 	VECTOR *exhaustVelPtr;
-	register struct Driver *exhaustDriverArg;
-	register VECTOR *exhaustPosArg;
+	struct Driver *exhaustDriverArg;
+	VECTOR *exhaustPosArg;
 
 	VEH_EMITTER_TIE_THREAD_ARGUMENT(exhaustThread, thread);
 	exhaustModelIndex = exhaustThread->modelIndex;

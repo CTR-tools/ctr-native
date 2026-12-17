@@ -321,7 +321,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							s16 starColorIndex;
 							register s32 starX CTR_PSX_REGISTER("$5");
 							struct GameTracker *gameTracker;
-							register u32 *orderingTable;
+							u32 *orderingTable;
 							struct IconGroup *iconGroup;
 							struct DB *backBuffer;
 							register u32 starColorAddr CTR_PSX_REGISTER("$2");

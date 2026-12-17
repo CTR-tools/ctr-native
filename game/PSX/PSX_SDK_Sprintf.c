@@ -76,8 +76,8 @@ int sprintf(char *buf, const char *fmt, ...)
 				// through $a1/$v0/$v1/$a0 instead of GCC 2.8.1's $t0-$t3
 				// block-move temporaries.
 				register const u32 *def CTR_PSX_REGISTER("$5") = psxFmtDefault;
-				register u32 w0 = def[0];
-				register u32 w1 = def[1];
+				u32 w0 = def[0];
+				u32 w1 = def[1];
 				u32 w2 = def[2];
 
 				specU.w[0] = w0;
@@ -361,12 +361,12 @@ int sprintf(char *buf, const char *fmt, ...)
 						if (psxFmtBit(flags, 3) != 0)
 						{
 							u32 hasAlt = psxFmtBit(flags, 2);
-							register s32 w = specU.s.width;
+							s32 w = specU.s.width;
 
 							specU.s.prec = w;
 							if (hasAlt != 0)
 							{
-								register s32 w2 = w - 2;
+								s32 w2 = w - 2;
 
 								specU.s.prec = w2;
 							}

@@ -8,7 +8,7 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	// The empty KEEP below retains the scratch pointer across the matrix conversion.
 	register u32 camera0 CTR_PSX_REGISTER("$13");
 	u32 camera4, camera8, cameraC;
-	register s32 cameraLast;
+	s32 cameraLast;
 	register u32 view0 CTR_PSX_REGISTER("$9");
 	u32 view4, view8;
 	u32 view4Low;

@@ -73,7 +73,7 @@ void CD_InterruptHandler(void)
 	// NOTE(aalhendi): Hoist the ready/sync state pointers into $s1/$s3 ahead of
 	// the poll loop matching retail libcd's register allocation and prologue.
 	volatile u8 *readySt = &psxCdBiosSyncState[1];
-	register volatile u8 *syncSt;
+	volatile u8 *syncSt;
 	u8 savedBank;
 	s32 ev;
 

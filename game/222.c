@@ -69,7 +69,7 @@ void AA_EndEvent_DrawMenu(void)
 	struct Instance *hudWork;
 	register struct Instance *hudToken CTR_PSX_REGISTER("$5");
 	struct UiElement3D *letter;
-	register char *driverRankString;
+	char *driverRankString;
 	SVec2 pos;
 	s16 timeOffsetFrames;
 	s16 driverIconFrame;
@@ -348,7 +348,7 @@ void AA_EndEvent_DrawMenu(void)
 		s32 totalRacers;
 		register s32 totalRacersPending CTR_PSX_REGISTER("$7");
 		s32 loopTotalRacers;
-		register s32 lastRacerIndex;
+		s32 lastRacerIndex;
 		s32 driverIconLerpFrame;
 
 		CTR_PSX_KEEP_VALUE(driverRankString);

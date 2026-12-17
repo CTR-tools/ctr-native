@@ -1081,7 +1081,7 @@ void CS_Thread_MoveOnPath(struct Thread *t)
 
 	SVec3 *nextPoint;
 	struct SpawnPosRot *posRot;
-	register u16 pathFrame32;
+	u16 pathFrame32;
 	s32 segmentIndex;
 	s32 segmentFrac32;
 	SVec3 rot;

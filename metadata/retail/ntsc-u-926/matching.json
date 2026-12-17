@@ -453,7 +453,7 @@
       {"source": "game/PSX/PSX_SDK_StreamConsumers.c", "profile": "psx_sdk", "extra_compiler_flags": ["-fno-loop-optimize", "-mframed-return-boundary=on", "-mprologue-static-alias=on"]},
       {"source": "game/PSX/PSX_SDK_StreamDma.c", "profile": "psx_sdk_gas", "extra_compiler_flags": ["-mframed-return-boundary=on"]},
       {"source": "game/PSX/PSX_SDK_StreamIntr_psx.s", "small_data_limit": 0},
-      {"source": "game/PSX/PSX_SDK_StreamRead.c", "profile": "g0", "extra_compiler_flags": ["-fno-loop-optimize", "-fdelay-slot-target-first"]},
+      {"source": "game/PSX/PSX_SDK_StreamRead.c", "profile": "g0", "extra_compiler_flags": ["-fno-loop-optimize", "-fdelay-slot-target-first", "-fno-reload-cse"]},
       {"source": "game/PSX/PSX_SDK_StreamReady.c", "profile": "psx_sdk", "extra_compiler_flags": ["-fno-loop-optimize", "-mframed-return-boundary=on"]},
       {"source": "game/PSX/PSX_SDK_StreamSetup.c", "profile": "psx_sdk", "extra_compiler_flags": ["-fno-loop-optimize", "-mprologue-static-alias=on"]},
       {"source": "game/PSX/PSX_SDK_StreamState.c", "profile": "psx_sdk", "extra_compiler_flags": ["-fno-loop-optimize", "-mframed-return-boundary=on", "-mprologue-static-alias=on"]},

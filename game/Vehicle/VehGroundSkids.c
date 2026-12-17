@@ -66,7 +66,7 @@ void VehGroundSkids_Subset1(u32 *currXY, u32 *prevXY, int depth, struct VehGroun
 	struct GameTracker *uvGameTracker;
 	register u32 tpage CTR_PSX_REGISTER("$2");
 	u32 colorNear;
-	register u32 packetAddress;
+	u32 packetAddress;
 	struct PushBuffer *pb;
 	u32 *ot;
 
@@ -144,7 +144,7 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 	register s32 *currDepth CTR_PSX_REGISTER("$17");
 	s32 *prevDepth;
 	u32 flags;
-	register u32 prevFlags;
+	u32 prevFlags;
 	int frameOffset;
 	register union VehEmitterSkidmark *frame CTR_PSX_REGISTER("$16");
 	register s32 value CTR_PSX_REGISTER("$4");

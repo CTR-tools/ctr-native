@@ -21,7 +21,7 @@ struct DIRENTRY *firstfile(char *name, struct DIRENTRY *dir)
 	struct PsxBiosDcb *dcb;
 	// NOTE(aalhendi): Compute the DCB table end pointer in $v1 before copying
 	// into $s1 inside each non-empty scan loop matching retail libapi.
-	register struct PsxBiosDcb *end0;
+	struct PsxBiosDcb *end0;
 	s32 found;
 
 	src = (const s8 *)name;
@@ -35,7 +35,7 @@ struct DIRENTRY *firstfile(char *name, struct DIRENTRY *dir)
 	{
 		// NOTE(aalhendi): Pin the divided DCB entry count in $v1 so the 80-byte
 		// stride multiply uses $v0/$v1 matching retail libapi.
-		register u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
+		u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
 
 		dcb = *(struct PsxBiosDcb **)0x150u;
 		end0 = &dcb[cnt];
@@ -69,7 +69,7 @@ check_found:
 	{
 		// NOTE(aalhendi): Pin the divided DCB entry count in $v1 matching the
 		// retail 80-byte stride sequence.
-		register u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
+		u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
 
 		dcb = *(struct PsxBiosDcb **)0x150u;
 		end0 = &dcb[cnt];
@@ -100,7 +100,7 @@ struct DIRENTRY *psxFirstFileHook(void *fcb, char *name, struct DIRENTRY *dir)
 	struct PsxBiosDcb *dcb;
 	// NOTE(aalhendi): Compute the DCB table end pointer in $v1 and hold the
 	// saved original callback in $s3 matching retail libapi.
-	register struct PsxBiosDcb *end0;
+	struct PsxBiosDcb *end0;
 	register struct DIRENTRY *(*orig)(void *, char *, struct DIRENTRY *)CTR_PSX_REGISTER("$19");
 
 	if (*(s32 *)fcb == 0)
@@ -110,7 +110,7 @@ struct DIRENTRY *psxFirstFileHook(void *fcb, char *name, struct DIRENTRY *dir)
 	{
 		// NOTE(aalhendi): Pin the divided DCB entry count in $v1 matching the
 		// retail 80-byte stride sequence.
-		register u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
+		u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
 
 		dcb = *(struct PsxBiosDcb **)0x150u;
 		orig = psxFirstFileOrigCb;

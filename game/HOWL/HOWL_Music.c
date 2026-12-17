@@ -22,7 +22,7 @@ void Music_SetIntro(void)
 {
 	struct Bank thisBank;
 	// NOTE(aalhendi): Retail prepares the bank ID before clearing the one-byte loading state.
-	register int bankID = 33;
+	int bankID = 33;
 
 	musicLoadInProgress = 0;
 
@@ -334,7 +334,7 @@ u32 Music_AsyncParseBanks(void)
 			level = gGT->levelID;
 			if (level < INTRO_RACE_TODAY)
 			{
-				register u8 *entry;
+				u8 *entry;
 				entry = (u8 *)levBank_Song;
 				// NOTE(aalhendi): The table contains unsigned IDs and retail adds the index before its base.
 				entry = (void *)((char *)(entry) + (level));

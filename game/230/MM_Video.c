@@ -319,7 +319,7 @@ LAB_Video_AfterEnd:
 				if (result == 0)
 				{
 					StHEADER *sectorHeader;
-					register s32 previousFrame;
+					s32 previousFrame;
 					s32 currentFrame;
 
 					sectorHeader = ring.sectorHeader[0];
@@ -478,7 +478,7 @@ void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s3
 	s32 bytesPerPixel;
 	s32 videoWidth;
 	s16 videoHeight;
-	register s32 pixelWidth;
+	s32 pixelWidth;
 	s32 pixelBytes;
 	s32 vlcRowSize;
 	s32 dctRowSize;

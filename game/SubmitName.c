@@ -148,7 +148,7 @@ s16 SubmitName_DrawMenu(u16 string)
 #endif
 	int tap;
 	register s32 rowGuard CTR_PSX_REGISTER("$8");
-	register b32 withinCancel;
+	b32 withinCancel;
 
 	selectionResult = 0;
 	nameLength = 0;
@@ -186,7 +186,7 @@ s16 SubmitName_DrawMenu(u16 string)
 			withinCancel = loadedCursor < SUBMIT_NAME_CURSOR_CANCEL;
 			if (withinCancel)
 			{
-				register s32 keyCount = SUBMIT_NAME_KEYBOARD_ROWS * SUBMIT_NAME_KEYBOARD_COLS;
+				s32 keyCount = SUBMIT_NAME_KEYBOARD_ROWS * SUBMIT_NAME_KEYBOARD_COLS;
 				CTR_PSX_BIND_VALUE_CLOBBER(keyCount, SUBMIT_NAME_KEYCOUNT_SCRATCHES);
 				cursorPosition = keyCount - 1;
 				CTR_PSX_OBSERVE_VALUE(keyCount);
@@ -213,7 +213,7 @@ s16 SubmitName_DrawMenu(u16 string)
 			register s32 highlightedCursor CTR_PSX_REGISTER("$23");
 			{
 				register s32 zero CTR_PSX_REGISTER("$0");
-				register b32 columnCondition;
+				b32 columnCondition;
 				CTR_PSX_CAPTURE_REGISTER(zero, 0);
 				columnCondition = columns > zero;
 
@@ -245,7 +245,7 @@ s16 SubmitName_DrawMenu(u16 string)
 							register s16 keyBlink CTR_PSX_REGISTER("$7");
 							{
 								register s32 keyColumns CTR_PSX_REGISTER("$8") = SUBMIT_NAME_KEYBOARD_COLS;
-								register s32 keyRow;
+								s32 keyRow;
 								s32 selectedIndex;
 								// NOTE(aalhendi): The retail inner loop re-enters this integer multiply pipeline delay.
 								CTR_PSX_GTE_READ_DELAY();
@@ -366,7 +366,7 @@ s16 SubmitName_DrawMenu(u16 string)
 		{
 			register s32 drawX CTR_PSX_REGISTER("$5") = SUBMIT_NAME_ACTION_X;
 			register s32 drawY CTR_PSX_REGISTER("$6") = SUBMIT_NAME_ACTION_Y;
-			register u32 languageIndex = stringCopy;
+			u32 languageIndex = stringCopy;
 			char **strings;
 			register s32 saveFlags CTR_PSX_REGISTER("$2");
 			// NOTE(aalhendi): X, Y and blink remain live; strings and flags are initialized after this binding.
@@ -595,7 +595,7 @@ s16 SubmitName_DrawMenu(u16 string)
 	else if (tap & (BTN_CIRCLE | BTN_CROSS_one))
 	{
 		register s32 rows CTR_PSX_REGISTER("$8") = SUBMIT_NAME_KEYBOARD_ROWS;
-		register s32 columns = SUBMIT_NAME_KEYBOARD_COLS;
+		s32 columns = SUBMIT_NAME_KEYBOARD_COLS;
 		register s32 keyCount CTR_PSX_REGISTER("$8");
 		register s32 lastKey CTR_PSX_REGISTER("$2");
 		// NOTE(aalhendi): Both action tests consume the same live keyboard bound.
@@ -623,10 +623,10 @@ s16 SubmitName_DrawMenu(u16 string)
 			{
 				s32 marker;
 				u32 rawCharacter;
-				register s32 asciiMarker;
+				s32 asciiMarker;
 				register s32 unicodeByteOffset CTR_PSX_REGISTER("$2") = SUBMIT_NAME_ACTION_CURSOR(cursorPosition, renderCursor) * (s32)sizeof(unicodeAscii[0]);
-				register u16 *table;
-				register u16 *entry;
+				u16 *table;
+				u16 *entry;
 				table = unicodeAscii;
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, table, unicodeByteOffset);
 				asciiMarker = SUBMIT_NAME_ASCII_BYTE_MARKER;
@@ -677,7 +677,7 @@ s16 SubmitName_DrawMenu(u16 string)
 			if (SUBMIT_NAME_ACTION_CURSOR(cursorPosition, renderCursor) == saveCursor)
 			{
 				register u32 copyLength CTR_PSX_REGISTER("$6") = SUBMIT_NAME_BUFFER_SIZE;
-				register struct GameTracker *nameTracker;
+				struct GameTracker *nameTracker;
 				CTR_PSX_KEEP_VALUE_RELAXED(copyLength);
 				soundID = 2;
 				// NOTE(aalhendi): Keep the tracker reload before committing the SAVE result.

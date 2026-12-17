@@ -92,10 +92,10 @@ void UI_DrawBattleScores(s32 posX, s32 posY, struct Driver *d)
 {
 	char string[UI_BATTLE_SCORE_STRING_BUFFER_SIZE];
 	// NOTE(aalhendi): The packed halfword palette uses offset-first address addition.
-	register s16 *colors = (s16 *)battleScoreColor;
+	s16 *colors = (s16 *)battleScoreColor;
 	struct GameTracker *gGT = GAME_TRACKER;
 	u32 colorOffset = d->driverID * sizeof(s16);
-	register s16 *colorEntry;
+	s16 *colorEntry;
 	register u32 color CTR_PSX_REGISTER("$18");
 	u32 mode;
 	colorOffset += (gGT->numPlyrCurrGame - 1) * sizeof(battleScoreColor[0]);

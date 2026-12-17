@@ -37,7 +37,7 @@ void VehFire_Audio(struct Driver *driver, int speed_cap)
 	register u32 volume CTR_PSX_REGISTER("$17");
 	u32 distortion;
 	register u32 volumeFlags CTR_PSX_REGISTER("$5");
-	register u32 distortionFlags;
+	u32 distortionFlags;
 	register u32 packedAudio CTR_PSX_REGISTER("$2");
 	u32 audioFlags;
 
@@ -99,7 +99,7 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 {
 	struct Driver *driver = driverArg;
 	int reserves = reservesArg;
-	register u32 type = typeArg;
+	u32 type = typeArg;
 	int fireLevel = fireLevelArg;
 	u8 kartState;
 	s8 count;

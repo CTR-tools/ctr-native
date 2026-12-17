@@ -87,7 +87,7 @@ void VehGroundShadow_Main(void)
 {
 	u8 *scratch;
 	u32 *prim;
-	register s32 playerIndex;
+	s32 playerIndex;
 	u8 *entryBase;
 	register u8 *pushBufferCursor CTR_PSX_REGISTER("$22");
 	u32 colorOrDistance;

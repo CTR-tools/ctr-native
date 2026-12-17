@@ -41,7 +41,7 @@ s32 IsIdleGPU(s32 maxCount)
 		// NOTE(aalhendi): Keep the polling pointer in $v1 and mask in $a2
 		// inside the wait loop, matching retail's loop preheader layout.
 		volatile u32 *loopStat;
-		register u32 mask;
+		u32 mask;
 
 		loopStat = stat;
 		mask = 0x04000000u;

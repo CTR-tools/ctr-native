@@ -185,7 +185,7 @@ void UI_DrawRankedDrivers(void)
 		rankByteOffset = driverIndex;
 		for (; driverIndex < UI_RANK_DRIVER_COUNT; rankCurrCursor++, rankDesiredCursor++, driverIndex++, rankByteOffset += sizeof(s16))
 		{
-			register struct Driver *driver = GAME_TRACKER->drivers[driverIndex];
+			struct Driver *driver = GAME_TRACKER->drivers[driverIndex];
 			ColorCode_SetPacked(&damageColors[0].color, 0);
 			if (driver != 0 && *rankDesiredCursor + 1 < UI_RANK_DRIVER_COUNT_PLUS_ONE)
 			{
@@ -274,7 +274,7 @@ void UI_DrawRankedDrivers(void)
 			do
 			{
 				u16 currentTrackX;
-				register s32 targetTrackX;
+				s32 targetTrackX;
 				s32 delta;
 				register s32 step CTR_PSX_REGISTER("$3");
 				s32 stepQuotient;
@@ -284,7 +284,7 @@ void UI_DrawRankedDrivers(void)
 				s32 iconX;
 				s32 iconY;
 				{
-					register struct Driver *driver = (*(struct Driver **)((u8 *)GAME_TRACKER + driverByteOffset + offsetof(struct GameTracker, drivers)));
+					struct Driver *driver = (*(struct Driver **)((u8 *)GAME_TRACKER + driverByteOffset + offsetof(struct GameTracker, drivers)));
 					initialTimer = driver->damageColorTimer;
 				}
 				ColorCode_SetPacked(&damageColors[1].color, 0);
@@ -301,7 +301,7 @@ void UI_DrawRankedDrivers(void)
 				else
 				{
 					s32 trackLength = GAME_TRACKER->level1->ptr_restart_points[0].distToFinish * UI_RANK_TRACK_DISTANCE_SCALE;
-					register s32 trackProjection =
+					s32 trackProjection =
 					    (s32)(trackLength -
 					          (*(struct Driver **)((u8 *)GAME_TRACKER + driverByteOffset + offsetof(struct GameTracker, drivers)))->distanceToFinish_curr);
 					trackProjection /= trackLength / UI_RANK_TRACK_SCREEN_DIVISOR;
@@ -366,19 +366,19 @@ void UI_DrawRankedDrivers(void)
 		{
 			struct CheckpointNode *cn;
 			struct CheckpointNode *currentNode;
-			register struct TrackerWeapon *tw;
+			struct TrackerWeapon *tw;
 			s16 checkpointIndex;
 			struct CheckpointNode *cn0;
 			struct CheckpointNode *cn1;
 			struct CheckpointNode *cn2;
-			register s32 projectedDistance;
+			s32 projectedDistance;
 			s32 trackLength;
 			s32 wrappedProgress;
 			s32 remainingProgress;
 			s32 trackScreenUnit;
 			s32 posX;
 			s32 posY;
-			register struct GameTracker *trackTracker;
+			struct GameTracker *trackTracker;
 			struct GameTracker *postTracker;
 			struct Thread *instanceThread;
 			// Get Instance from Thread

@@ -127,12 +127,12 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 				    (bot->clockReceive == 0))
 				{
 					register int playerX CTR_PSX_REGISTER("v1") = player->instSelf->matrix.t[0];
-					register int botX = bot->instSelf->matrix.t[0];
-					register int x = playerX - botX;
+					int botX = bot->instSelf->matrix.t[0];
+					int x = playerX - botX;
 					int xSquared = x * x;
 					register int playerZ CTR_PSX_REGISTER("v1") = player->instSelf->matrix.t[2];
 					int botZ = bot->instSelf->matrix.t[2];
-					register int z = playerZ - botZ;
+					int z = playerZ - botZ;
 					int zSquared = z * z;
 					u32 range = PICKUPBOTS_CLOSE_DIST_SQ_RANGE - 1;
 					register u32 negativeBias CTR_PSX_REGISTER("v1") = (u32)-PICKUPBOTS_CLOSE_DIST_SQ_BIAS;
@@ -235,12 +235,12 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 				     ((s32)player->distanceToFinish_curr > PICKUPBOTS_TRAILING_ATTACK_DISTANCE_TO_FINISH_MIN)))
 				{
 					register int playerX CTR_PSX_REGISTER("v1") = player->instSelf->matrix.t[0];
-					register int botX = bot->instSelf->matrix.t[0];
-					register int x = playerX - botX;
+					int botX = bot->instSelf->matrix.t[0];
+					int x = playerX - botX;
 					int xSquared = x * x;
 					register int playerZ CTR_PSX_REGISTER("v1") = player->instSelf->matrix.t[2];
 					int botZ = bot->instSelf->matrix.t[2];
-					register int z = playerZ - botZ;
+					int z = playerZ - botZ;
 					int zSquared = z * z;
 					register u32 range CTR_PSX_REGISTER("v0") = PICKUPBOTS_CLOSE_DIST_SQ_RANGE - 1;
 					register u32 negativeBias CTR_PSX_REGISTER("v1") = (u32)-PICKUPBOTS_CLOSE_DIST_SQ_BIAS;

@@ -147,7 +147,7 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 		struct mesh_info *mesh;
 		struct BoundingBox *bbox;
 		struct BSP *root;
-		register struct ScratchpadStruct *callSps;
+		struct ScratchpadStruct *callSps;
 
 		hitX = (u16)sps->Input1.pos.x;
 		hitY = (u16)sps->Input1.pos.y;
@@ -206,10 +206,10 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 		sps->Union.QuadBlockColl.quadFlagsIgnored = QUADBLOCK_FLAG_NO_CAMERA_RESPAWN_PROBE | QUADBLOCK_FLAG_NO_COLLISION_RESPONSE;
 		sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
 		{
-			register struct Level *level = gGT->level1;
-			register struct CheckpointNode *restartPoints;
+			struct Level *level = gGT->level1;
+			struct CheckpointNode *restartPoints;
 			u32 restartIndex = sourceQuad->checkpointIndex;
-			register size_t restartOffset;
+			size_t restartOffset;
 
 			restartPoints = level->ptr_restart_points;
 			restartOffset = CTR_MipsSll(CTR_MipsAddLo(CTR_MipsSll(restartIndex, 1), restartIndex), 2);
@@ -223,10 +223,10 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 			if (searchDirection != 0)
 			{
 				struct GameTracker *loopTracker = GAME_TRACKER;
-				register struct Level *loopLevel;
-				register struct CheckpointNode *restartPoints;
+				struct Level *loopLevel;
+				struct CheckpointNode *restartPoints;
 				u32 restartIndex = respawn->nextIndex_backward;
-				register size_t restartOffset;
+				size_t restartOffset;
 
 				restartOffset = CTR_MipsSll(restartIndex, 1);
 				loopLevel = loopTracker->level1;
@@ -733,7 +733,7 @@ void VehStuckProc_PlantEaten_Animate(struct Thread *t, struct Driver *d)
 	VECTOR camVec;
 	s32 gteFlags[2];
 	struct Driver *driver = d;
-	register struct Thread *plant = driver->plantEatingMe;
+	struct Thread *plant = driver->plantEatingMe;
 	register struct Thread *plantObjectThread CTR_PSX_REGISTER("$3");
 	register int camY CTR_PSX_REGISTER("$18");
 	s32 plantSide;
@@ -1064,13 +1064,13 @@ void VehStuckProc_RevEngine_Animate(struct Thread *t, struct Driver *d)
 
 	if (d->KartStates.RevEngine.chargeState != REV_ENGINE_CHARGE_IDLE)
 	{
-		register s32 accelSpeed;
+		s32 accelSpeed;
 
 		accelSpeed = d->const_AccelSpeed_ClassStat;
 		if (d->KartStates.RevEngine.fireLevel < accelSpeed)
 		{
 			s32 interpSpeed;
-			register s32 interpTarget;
+			s32 interpTarget;
 #ifndef CTR_NATIVE
 			register s32 divideMagicHigh CTR_PSX_REGISTER("$2") = 0x55550000;
 #endif
@@ -1945,7 +1945,7 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 	u8 *prim;
 	s32 offsetX;
 	register s32 offsetY CTR_PSX_REGISTER("$23");
-	register s32 offsetZ;
+	s32 offsetZ;
 	register u32 edgeColor CTR_PSX_REGISTER("$20");
 	s32 baseAngle;
 	struct GameTracker *gGT;

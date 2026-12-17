@@ -661,7 +661,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 				if (transitionState == IN_MENU)
 				{
 					s32 buttonTap;
-					register u32 inputMask;
+					u32 inputMask;
 					inputMask = MM_OVERLAY_PAGE_VALUE;
 					inputMask = MM_TRACK_SELECT_INPUT;
 					buttonTap = buttonTapPerPlayer[0];
@@ -738,7 +738,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 								}
 								else
 								{
-									register u32 backPressed;
+									u32 backPressed;
 									backPressed = buttonTap & MM_TRACK_SELECT_INPUT_BACK;
 									if (backPressed == 0)
 									{
@@ -794,7 +794,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 			s16 lapSelTransitionState;
 #ifndef CTR_NATIVE
 			{
-				register u32 lapMenuPage;
+				u32 lapMenuPage;
 				lapMenuPage = MM_OVERLAY_PAGE_VALUE;
 				asm volatile(".endif" : "+r"(lapMenuPage));
 			}
@@ -931,7 +931,7 @@ trackSelectionMenuDone:
 			register s32 rowPhaseTemp CTR_PSX_REGISTER("$3");
 			s32 changeFrames;
 			register s32 rowCalc CTR_PSX_REGISTER("$2");
-			register s32 rowBaseX;
+			s32 rowBaseX;
 			register struct TransitionMeta *rowTransition CTR_PSX_REGISTER("$13");
 			struct GameTracker *rowTracker;
 			struct GameTracker *rowDrawTracker;
@@ -996,7 +996,7 @@ trackSelectionMenuDone:
 			packedTrig = CTR_ReadU32AlignedLE((u32 *)(trigIndex + ((u32)trigTable)));
 			if ((rowAngle & ((0x1000 / 2) / 2)) != 0)
 			{
-				register u32 signTest;
+				u32 signTest;
 				rowCos = (s16)packedTrig;
 				rowSin = (s16)(packedTrig >> 16);
 				signTest = rowAngle & (0x1000 / 2);
@@ -1011,7 +1011,7 @@ trackSelectionMenuDone:
 			}
 			else
 			{
-				register u32 signTest;
+				u32 signTest;
 				rowCos = (s16)(packedTrig >> 16);
 				rowSin = (s16)packedTrig;
 				signTest = rowAngle & (0x1000 / 2);
@@ -1190,14 +1190,14 @@ trackSelectionMenuDone:
 							register s32 ghostTextX CTR_PSX_REGISTER("$5");
 							s32 ghostTextY;
 							s32 ghostTextFlags;
-							register char **ghostStrings;
+							char **ghostStrings;
 							{
 								register s32 ghostTextXCalc CTR_PSX_REGISTER("$2");
 								ghostTextXCalc = (rowX + MM_TRACK_SELECT_ROW_NAME_X_OFFSET) + MM_TRACK_SELECT_GHOST_TEXT_FROM_NAME_X;
 								ghostTextX = (s16)ghostTextXCalc;
 							}
 							{
-								register s32 ghostTextYCalc;
+								s32 ghostTextYCalc;
 								CTR_PSX_ADD_POINTER_IMMEDIATE(ghostTextYCalc, rowY, 22,
 								                              rowY + MM_TRACK_SELECT_GHOST_TEXT_Y_OFFSET - MM_TRACK_SELECT_ROW_Y_OFFSET);
 #ifdef CTR_NATIVE
@@ -1467,8 +1467,8 @@ trackSelectionMenuDone:
 #endif
 							do
 							{
-								register struct TrackSelectMapOffset *mapOffset;
-								register struct RectMenu *mapDrawMenu;
+								struct TrackSelectMapOffset *mapOffset;
+								struct RectMenu *mapDrawMenu;
 								register struct GameTracker *mapDrawTracker CTR_PSX_REGISTER("$8");
 								s32 mapLayerIndex;
 								mapDrawTracker = GAME_TRACKER;

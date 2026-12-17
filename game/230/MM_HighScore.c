@@ -117,12 +117,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 #endif
 	s32 rowIndexArg = rowIndex;
 	s32 posYArg = posY;
-	register s16 offsetY;
+	s16 offsetY;
 	struct MetaDataLEV *levelMetadata;
 	register struct MainMenu_LevelRow *displayData CTR_PSX_REGISTER("$20");
 	register u32 drawSlot CTR_PSX_REGISTER("$17") = 0;
-	register u32 rowWork;
-	register u32 layoutSlot;
+	u32 rowWork;
+	u32 layoutSlot;
 	struct TransitionMeta *rowTransitions;
 	s16 lineWidth;
 	s16 bestLapLabelY;
@@ -131,7 +131,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	s32 leftArrowY;
 	s32 titleOffsetX;
 	s32 titleOffsetY;
-	register s16 scoreRowIndex;
+	s16 scoreRowIndex;
 	struct TransitionMeta *bestLapTransitions;
 	register u16 scoreModeWork CTR_PSX_REGISTER("$10");
 	u16 videoTransitionY;
@@ -230,10 +230,10 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	{
 		register u32 gameTrackerPage CTR_PSX_REGISTER("$10");
 		u32 trackerValue;
-		register u32 *orderingTable;
-		register struct IconGroup *iconGroup;
+		u32 *orderingTable;
+		struct IconGroup *iconGroup;
 		struct DB *backBuffer;
-		register u32 posYShift;
+		u32 posYShift;
 
 #ifdef CTR_NATIVE
 		CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, "g_gameTrackerPtr");
@@ -487,12 +487,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		do
 		{
 			u32 timeTrialFlags;
-			register struct GameTracker *setTracker;
+			struct GameTracker *setTracker;
 			struct GameTracker *drawTracker;
 			s32 signedGhostStarIndex;
-			register u32 ghostStarIndexShift;
-			register s32 doubledGhostStarIndex;
-			register u16 currentGhostFlag;
+			u32 ghostStarIndexShift;
+			s32 doubledGhostStarIndex;
+			u16 currentGhostFlag;
 			s32 flagWordIndex;
 			u32 trackPage;
 
@@ -514,14 +514,14 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			                       .timeTrialFlags)[drawTracker->levelID * (sizeof(struct HighScoreTrack) / sizeof(u32)) + flagWordIndex];
 			if (((timeTrialFlags >> (currentGhostFlag & 0x1f)) & 1) != 0)
 			{
-				register s16 colorIndex;
-				register u32 colorTablePage;
-				register u32 **ghostColorPtr;
-				register struct IconGroup *ghostIconGroup;
-				register u32 *orderingTable;
-				register struct DB *backBuffer;
+				s16 colorIndex;
+				u32 colorTablePage;
+				u32 **ghostColorPtr;
+				struct IconGroup *ghostIconGroup;
+				u32 *orderingTable;
+				struct DB *backBuffer;
 				s32 ghostXBase;
-				register s32 ghostX;
+				s32 ghostX;
 				s32 ghostY;
 
 				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, "mm_highScoreGhostStarColors");
@@ -650,7 +650,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		}
 
 		{
-			register s16 nextScoreRowIndex;
+			s16 nextScoreRowIndex;
 			nextScoreRowIndex = scoreRowIndex + 1;
 			scoreRowIndex = nextScoreRowIndex;
 		}

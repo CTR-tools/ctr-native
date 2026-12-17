@@ -31,7 +31,7 @@ static s32 RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 	register const struct TextureLayout *texture CTR_PSX_REGISTER("$6");
 	register u32 otBase CTR_PSX_REGISTER("$5");
 #endif
-	register u32 word;
+	u32 word;
 	register u32 normalWork0 CTR_PSX_REGISTER("$8");
 	register u32 normalWork1 CTR_PSX_REGISTER("$9");
 	register s32 work2 CTR_PSX_REGISTER("$10");

@@ -123,7 +123,7 @@ s32 psxCdBiosIntr(void)
 	{
 		// NOTE(aalhendi): Materialize psxCdDataEndResult in $a0 ahead of
 		// CD_controllerState so the base+2/base+1 stores match retail order.
-		register u8 *dst = psxCdDataEndResult;
+		u8 *dst = psxCdDataEndResult;
 		volatile u8 *st;
 
 		st = CD_controllerState;

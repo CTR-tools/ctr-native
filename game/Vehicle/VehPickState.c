@@ -152,7 +152,7 @@ Blast:
 	}
 
 	{
-		register u32 tumblePage;
+		u32 tumblePage;
 		DriverFunc currentInit;
 		DriverFunc tumbleInit;
 

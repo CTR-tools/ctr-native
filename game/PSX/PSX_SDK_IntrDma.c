@@ -19,7 +19,7 @@ void _trapIntrDMA(void)
 	{
 		// NOTE(aalhendi): Keep the hoisted shift base in $s4 so GCC 2.8.1 matches
 		// the retail saved-register assignment ($s3=0x00ffffff, $s4=1, $s5=table).
-		register u32 one = 1;
+		u32 one = 1;
 		u32 lowMask = 0x00ffffffu;
 		void (**callbacks)(void) = psxDmaCallbacks;
 

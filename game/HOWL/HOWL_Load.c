@@ -247,7 +247,7 @@ int howl_LoadSong(void)
 {
 	int ret;
 	s32 numSectors;
-	register char *remaining;
+	char *remaining;
 	register CdlFILE *file CTR_PSX_REGISTER("$4");
 	int stageOne;
 	int stageDone = 3;

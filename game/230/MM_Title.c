@@ -321,7 +321,7 @@ void MM_Title_SetTrophyDPP(void)
 	u32 secondaryFlags;
 	struct Instance *secondary;
 	struct Instance *primary;
-	register u32 drawFlags;
+	u32 drawFlags;
 	u32 primaryFlags;
 
 	title = mm_titleObject;

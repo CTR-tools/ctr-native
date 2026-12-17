@@ -1830,7 +1830,7 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 		// decrease by 1/8
 		// val = val * 7/8
 		int axisAngleStepLimit;
-		register int scaledElapsedTime;
+		int scaledElapsedTime;
 
 		axisAngleDelta = CTR_MipsSra(axisAngleDelta, VEH_PHYS_PROC_DRIFT_ANGLE_LERP_SHIFT);
 		if (axisAngleDelta == 0)
@@ -1860,7 +1860,7 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 
 	if (driver->multDrift < 0)
 	{
-		register int cameraSpinRateMagnitude;
+		int cameraSpinRateMagnitude;
 
 		cameraSpinRateMagnitude = (int)driver->const_Drifting_CameraSpinRate;
 

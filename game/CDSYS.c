@@ -77,7 +77,7 @@ s32 XA_MaxSampleValArr[3];
 
 b32 CDSYS_Init(b32 useDisc)
 {
-	register b32 result;
+	b32 result;
 	boolUseDisc = useDisc;
 
 	unused400[0] = 0;
@@ -713,7 +713,7 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 {
 	CdlLOC loc;
 	s32 com;
-	register struct XaSize *xas;
+	struct XaSize *xas;
 	s32 sum;
 	s32 *cdPositions;
 	s32 prefix;
@@ -777,7 +777,7 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 
 int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 {
-	register struct XaSize *xas;
+	struct XaSize *xas;
 	s32 firstSong;
 	if (boolUseDisc == 0)
 	{

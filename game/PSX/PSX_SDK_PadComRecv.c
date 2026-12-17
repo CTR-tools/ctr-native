@@ -111,9 +111,9 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 			// NOTE(aalhendi): Materialize psxPadPortSubCount in $v1 before
 			// shifting otherPort into $v0, then sum as integer+base so addu
 			// keeps retail's $v0, $v1 operand order in $s1.
-			register s32 *subBase = psxPadPortSubCount;
-			register u32 byteOff;
-			register s32 *subPtr;
+			s32 *subBase = psxPadPortSubCount;
+			u32 byteOff;
+			s32 *subPtr;
 
 			byteOff = (u32)otherPort << 2;
 			subPtr = (s32 *)(byteOff + (unsigned long)subBase);
@@ -166,7 +166,7 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 		// matching retail libpad.
 		s32 baudFast = 0x22;
 		s32 lim60 = 60;
-		register volatile u16 *rcnt = (volatile u16 *)0x1f801120u;
+		volatile u16 *rcnt = (volatile u16 *)0x1f801120u;
 
 		do
 		{
@@ -221,8 +221,8 @@ s32 psxPadComRecvData(struct PsxPadSlot *slot)
 	{
 		// NOTE(aalhendi): Pin index ($v1), received byte ($v0), and rxBuf ($a0)
 		// and sum as index+base so addu matches retail's $v1, $a0 operand order.
-		register u32 idx = slot->recvBufLen;
-		register u32 val;
+		u32 idx = slot->recvBufLen;
+		u32 val;
 		u8 *buf;
 
 		slot->recvBufLen = (u8)(idx + 1);

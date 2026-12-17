@@ -14,7 +14,7 @@ struct LngFile
 // Language index: 0 ja, 1 en, 2 en2, 3 fr, 4 de, 5 it, 6 es, 7 ne.
 void LOAD_LangFile(s32 bigfilePtr, s32 lang)
 {
-	register struct LngFile *loadedLng;
+	struct LngFile *loadedLng;
 	u32 size;
 	s16 i;
 	s32 numStrings;
@@ -26,8 +26,8 @@ void LOAD_LangFile(s32 bigfilePtr, s32 lang)
 	}
 
 	{
-		register struct BigHeader *header = (struct BigHeader *)bigfilePtr;
-		register s32 loadType = LT_SETADDR;
+		struct BigHeader *header = (struct BigHeader *)bigfilePtr;
+		s32 loadType = LT_SETADDR;
 		u32 *sizeOut = &size;
 
 		// NOTE(aalhendi): Finish call-input lifetimes before a2 becomes the returned file pointer.

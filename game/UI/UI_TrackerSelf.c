@@ -7,9 +7,9 @@ s16 trackerAnim2[0xb * 2] = {
     0xd09, 0x199,  0x1a12, 0x199,  0x2000, 0x199,  0x2000, 0x199,  0x2000, 0x199, 0x2000,
     0x555, 0x2000, 0xc44,  0x2000, 0x1000, 0x2000, 0x1000, 0x1692, 0x13f8, 0xccc, 0x1666,
 };
-s16 trackerTimer[4] CTR_PSX_MATCH_SECTION(".data.trackerTimer") = {0};
-s16 trackerDist[4] CTR_PSX_MATCH_SECTION(".data.trackerDist") = {0};
-s16 trackerType[4] CTR_PSX_MATCH_SECTION(".data.trackerType") = {0};
+s16 trackerTimer[4] = {0};
+s16 trackerDist[4] = {0};
+s16 trackerType[4] = {0};
 
 #include <ctr_gte_matrix.h>
 #include <ctr_gte_transfer.h>

@@ -420,7 +420,7 @@ void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC
 {
 	struct QuadBlock *quad;
 	register u16 inputX CTR_PSX_REGISTER("$4");
-	register struct CameraDC *incomingCamera;
+	struct CameraDC *incomingCamera;
 	struct CameraDC *camera;
 	s16 minXResult;
 

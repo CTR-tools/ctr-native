@@ -1,7 +1,7 @@
 #include <common.h>
 
-s16 PlayerCommentBoxHeight[4] CTR_PSX_MATCH_SECTION(".data.PlayerCommentBoxHeight") = {0, 0x19, 0xD, 0x13};
-s16 PlayerCommentBoxY[4] CTR_PSX_MATCH_SECTION(".data.PlayerCommentBoxY") = {0, 0x5, 0x3, 0x2};
+s16 PlayerCommentBoxHeight[4] = {0, 0x19, 0xD, 0x13};
+s16 PlayerCommentBoxY[4] = {0, 0x5, 0x3, 0x2};
 int lngIndex_FinishOrLoser[4] = {0x13C, // FINISHED!
                                  0xFFFF, 0xFFFF, 0xFFFF};
 

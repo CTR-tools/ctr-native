@@ -324,7 +324,7 @@ updateSound:
 void Level_RandomFX(int *cooldown, u32 incomingSoundID, int baseCooldown, u32 randomRange, int volumeScale)
 {
 	// NOTE(aalhendi): The sound argument stays in t0 through the cooldown read.
-	register u32 soundID = incomingSoundID;
+	u32 soundID = incomingSoundID;
 	int cooldownValue;
 	cooldownValue = *cooldown;
 	if (cooldownValue > 0)

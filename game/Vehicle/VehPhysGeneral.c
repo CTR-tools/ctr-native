@@ -527,7 +527,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		int turnResistance;
 		register int lerpTarget CTR_PSX_REGISTER("$7");
 		int compareSpeed;
-		register b32 belowTurnResistance;
+		b32 belowTurnResistance;
 #if defined(CTR_NATIVE)
 		int resistanceMinArg = turnResistMinBitshift;
 		int resistanceMaxArg = turnResistMaxBitshift;
@@ -764,7 +764,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 		}
 	}
 	{
-		register int wobbleVelocity;
+		int wobbleVelocity;
 		register struct Terrain *wobbleTerrain CTR_PSX_REGISTER("$8");
 		int modelRotTwice;
 		int turnAssistThreshold;
@@ -852,14 +852,14 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			turnResistMaxBitshift = VehCalc_InterpBySpeed(wobbleAngleArg, wobbleStepAbs, 0);
 		}
 		{
-			register int mapSpeed;
+			int mapSpeed;
 			register int mapMinimum CTR_PSX_REGISTER("$5");
 			register int mapMaximum CTR_PSX_REGISTER("$6");
 			int mappedTurn;
 			register int rotationDelta CTR_PSX_REGISTER("$3");
 			int absRotationDelta;
 			register int frameTime CTR_PSX_REGISTER("$8");
-			register int integratedAngle;
+			int integratedAngle;
 
 			CTR_PSX_ZERO_VALUE(mapMinimum);
 			CTR_PSX_LOAD_IMMEDIATE(mapMaximum, VEH_PHYS_ANGULAR_AIR_TURN_SPEED_MAX);
@@ -928,7 +928,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 
 		LAB_VehPhysGeneral_TerrainLean:
 			{
-				register int neutralScale = VEH_PHYS_ANGULAR_TERRAIN_SCALE_NEUTRAL;
+				int neutralScale = VEH_PHYS_ANGULAR_TERRAIN_SCALE_NEUTRAL;
 				register struct Terrain *leanTerrain CTR_PSX_REGISTER("$8");
 
 				leanTerrain = terrain;
@@ -1130,10 +1130,10 @@ void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *driverArg)
 		register int rangeStart CTR_PSX_REGISTER("$5") = 0;
 		int mappedStart = rangeStart;
 		int rangeEnd;
-		register int mappedEnd;
+		int mappedEnd;
 		int mappedDecrease;
 		register int baseSpeed CTR_PSX_REGISTER("$6");
-		register int baseSpeedBits;
+		int baseSpeedBits;
 		int absBaseSpeed;
 		int turnDecrease;
 		int nextBaseSpeed;
@@ -1454,7 +1454,7 @@ PROCESS_JUMP:
 		do
 		{
 			int absoluteJumpVelY;
-			register int absoluteBestJumpVelY;
+			int absoluteBestJumpVelY;
 
 			jumpVelY = VehPhysGeneral_JumpGetVelY((s16 *)((u8 *)d + normalOffset), &movement);
 			absoluteJumpVelY = jumpVelY;

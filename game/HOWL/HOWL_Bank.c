@@ -26,7 +26,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 {
 	struct SampleBlockHeader *sampleBlock;
 	int bankOffset;
-	register int result;
+	int result;
 
 	if (boolAudioEnabled == 0)
 	{
@@ -79,7 +79,7 @@ int Bank_AssignSpuAddrs(void)
 	s32 ret;
 	s32 audioAllocPtr;
 	u32 numSectors;
-	register u32 roundedSize;
+	u32 roundedSize;
 	s32 spuAddrStart;
 	struct SampleBlockHeader *sampleBlock;
 	u32 sampleCount;
@@ -150,7 +150,7 @@ stage1:
 			u32 byteOffset = (u32)i << 1;
 			u16 *sampleEntry;
 			u16 sampleIndex;
-			register u32 sampleSize;
+			u32 sampleSize;
 			struct SpuAddrEntry *entry;
 			// NOTE(aalhendi): Keep the retail indexed lookup; GCC otherwise advances a pointer.
 			sampleEntry = (void *)((char *)(sampleBlock) + (byteOffset));

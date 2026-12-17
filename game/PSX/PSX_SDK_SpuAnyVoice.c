@@ -66,7 +66,7 @@ u32 _SpuSetAnyVoice(s32 onOffArg, u32 voiceBitArg, s32 regLo, s32 regHi)
 		{
 			// NOTE(aalhendi): Pin the 24-bit voice mask in $v0 so GCC preserves
 			// voiceBit in $t0 instead of overwriting it before the merge.
-			register u32 mask = voiceBit & 0xffffffu;
+			u32 mask = voiceBit & 0xffffffu;
 
 			cur |= mask;
 		}
@@ -78,7 +78,7 @@ u32 _SpuSetAnyVoice(s32 onOffArg, u32 voiceBitArg, s32 regLo, s32 regHi)
 			// the retail bit-clear register allocation.
 			volatile u16 *dst = psxSpuShadowRegs;
 			volatile u16 *pLo = &dst[regLo];
-			register u32 invLo;
+			u32 invLo;
 
 			invLo = ~voiceBit;
 			*pLo &= (u16)invLo;
@@ -95,7 +95,7 @@ u32 _SpuSetAnyVoice(s32 onOffArg, u32 voiceBitArg, s32 regLo, s32 regHi)
 		{
 			// NOTE(aalhendi): Pin the 24-bit voice mask in $v0 so GCC computes
 			// ~mask in $v0 without clobbering voiceBit in $t0.
-			register u32 mask = voiceBit & 0xffffffu;
+			u32 mask = voiceBit & 0xffffffu;
 
 			cur &= ~mask;
 		}
@@ -126,7 +126,7 @@ u32 _SpuSetAnyVoice(s32 onOffArg, u32 voiceBitArg, s32 regLo, s32 regHi)
 		{
 			// NOTE(aalhendi): Pin the 24-bit mask constant in $v0 matching the
 			// retail case-8 jump delay slot and final mask sequence.
-			register u32 mask = 0xffffffu;
+			u32 mask = 0xffffffu;
 
 			cur = voiceBit & mask;
 		}

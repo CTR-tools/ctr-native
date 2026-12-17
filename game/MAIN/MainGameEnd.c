@@ -28,23 +28,23 @@ extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 
 void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 {
-	register s32 subtractBonus = subtractTimeCrateBonus;
+	s32 subtractBonus = subtractTimeCrateBonus;
 	struct GameTracker *initialTracker;
-	register struct Driver *player;
+	struct Driver *player;
 	u32 gameModeEnd;
 	register struct GameProgress *progress CTR_PSX_REGISTER("$9");
 	register struct GameTracker *gGT CTR_PSX_REGISTER("$4");
 	struct HighScoreEntry *raceEntries;
-	register s32 timeBonus;
-	register s32 raceTime;
+	s32 timeBonus;
+	s32 raceTime;
 	s16 i;
 	u32 *trialFlags;
 	register u8 *trackBase CTR_PSX_REGISTER("$9");
 	register u32 trophyBit CTR_PSX_REGISTER("$4");
 	register u16 oxideBit CTR_PSX_REGISTER("$5");
-	register u32 levelByteOffset;
+	u32 levelByteOffset;
 	u32 levelStride;
-	register s32 levelID;
+	s32 levelID;
 	u32 trialMode;
 	u32 progressPage;
 	register u32 bitPage CTR_PSX_REGISTER("$2");
@@ -75,7 +75,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 	raceEntries = ptrActiveHighScoreEntry + 1;
 	for (i = 0; i < 5; i++)
 	{
-		register s32 entryIndex = i;
+		s32 entryIndex = i;
 		if (raceTime < (s32)raceEntries[entryIndex].time)
 		{
 			gGT->newHighScoreIndex = i;
@@ -164,13 +164,13 @@ CheckOxideAllTracks:
 void MainGameEnd_SoloRaceSaveHighScore(void)
 {
 	struct Driver *player = GAME_TRACKER->drivers[0];
-	register struct GameTracker *gGT;
+	struct GameTracker *gGT;
 	u32 gameModeEnd;
 	u32 savedMode;
 	s16 characterID;
 	struct HighScoreEntry *entry;
-	register int highScoreIndex;
-	register int shiftIndex;
+	int highScoreIndex;
+	int shiftIndex;
 
 	MainGameEnd_SoloRaceGetReward(0);
 	gGT = GAME_TRACKER;
@@ -187,7 +187,7 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 
 	if ((savedMode & NEW_BEST_LAP) != 0)
 	{
-		register struct HighScoreEntry *lapEntry = ptrActiveHighScoreEntry;
+		struct HighScoreEntry *lapEntry = ptrActiveHighScoreEntry;
 		lapEntry[0].time = gGT->bestLapTime;
 		characterID = g_characterIDs[(u8)player->driverID];
 		lapEntry[0].name[0] = 0;
@@ -258,7 +258,7 @@ void MainGameEnd_Initialize(void)
 		{
 			if (player->driverRank != 0)
 			{
-				register s8 *lossCounter;
+				s8 *lossCounter;
 				register s8 *lossBase CTR_PSX_REGISTER("v0");
 				s32 lossIndex;
 
@@ -324,8 +324,8 @@ void MainGameEnd_Initialize(void)
 		{
 			s16 bestScore = -400;
 			s16 numTies = 0;
-			register u8 usedTeams = 0;
-			register u32 teamMaskBit;
+			u8 usedTeams = 0;
+			u32 teamMaskBit;
 
 			i = 0;
 			{
@@ -428,7 +428,7 @@ void MainGameEnd_Initialize(void)
 
 			s16 numTies;
 			u8 usedSlots;
-			register s16 *tieBase;
+			s16 *tieBase;
 
 			battleTies = MainGameEnd_TieSeed;
 			numTies = 0;
@@ -562,7 +562,7 @@ void MainGameEnd_Initialize(void)
 #endif
 							{
 								u32 standingsOffset;
-								register void *standingsRow;
+								void *standingsRow;
 
 								standingsOffset = (u32)(rankByteOffset) + (u32)(team * 3 * sizeof(outputTracker->standingsPoints[0]));
 								standingsRow = (void *)((char *)(outputTracker) + (standingsOffset));
@@ -641,12 +641,12 @@ void MainGameEnd_Initialize(void)
 		{
 			s32 score;
 			register s32 nextScore CTR_PSX_REGISTER("v1");
-			register s16 bestScore;
+			s16 bestScore;
 			s16 bestTeam;
-			register u8 usedTeams;
+			u8 usedTeams;
 			s32 rowByteOffset;
-			register s32 maxWeight;
-			register struct GameTracker *standingsTracker;
+			s32 maxWeight;
+			struct GameTracker *standingsTracker;
 			register u32 teamBit CTR_PSX_REGISTER("t0");
 
 			score = 0;
@@ -719,7 +719,7 @@ void MainGameEnd_Initialize(void)
 		}
 
 		{
-			register struct Thread *thread = GAME_TRACKER->threadBuckets[PLAYER].thread;
+			struct Thread *thread = GAME_TRACKER->threadBuckets[PLAYER].thread;
 
 			while (thread != NULL)
 			{

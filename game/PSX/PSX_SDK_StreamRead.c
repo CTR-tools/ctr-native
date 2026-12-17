@@ -22,7 +22,6 @@ s32 CdRead2(s32 mode)
 	}
 	{
 		u8 *readParam = 0;
-		CTR_PSX_KEEP_VALUE_RELAXED(readParam);
 		return CdControl(CdlReadS, readParam, 0);
 	}
 }

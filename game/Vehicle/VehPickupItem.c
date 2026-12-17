@@ -1183,7 +1183,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 			mineProbeBottom.y = (s16)CTR_MipsAddLo((u16)weaponInst->matrix.t[1], MINE_COLL_PROBE_BOTTOM_Y_OFFSET);
 			{
 				struct GameTracker *gameTracker;
-				register s32 probeBottomZ;
+				s32 probeBottomZ;
 
 				gameTracker = GAME_TRACKER;
 				probeBottomZ = (u16)weaponInst->matrix.t[2];

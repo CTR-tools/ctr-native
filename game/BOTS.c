@@ -1092,12 +1092,12 @@ int BOTS_Adv_NumTimesLostEvent(int numLost)
 
 void BOTS_SetGlobalNavData(u16 index)
 {
-	register u8 *headers;
+	u8 *headers;
 	s32 indexOffset;
 	u8 *frames;
-	register struct NavHeader *header;
+	struct NavHeader *header;
 	struct NavFrame **frameSlot;
-	register u16 numPoints;
+	u16 numPoints;
 	struct NavFrame *firstPoint;
 
 	headers = (u8 *)&NavPath_ptrHeader;
@@ -1211,11 +1211,11 @@ static inline u16 BOTS_ReadDifficultyUnsignedHalf(const s16 *src)
 // preserve retail scheduling. Both blend the eight per-kart difficulty entries.
 static inline void BOTS_Adv_LerpDifficulty(s16 **dstSlot, s16 factor, s16 initialIndex)
 {
-	register s16 *lo;
+	s16 *lo;
 	s16 *hi;
 	s16 *loopDst;
-	register s32 shiftedFactor = CTR_MipsSll(factor, 16);
-	register s32 loopFactor;
+	s32 shiftedFactor = CTR_MipsSll(factor, 16);
+	s32 loopFactor;
 	s16 next;
 	register s16 i CTR_PSX_REGISTER("$17") = initialIndex;
 	loopFactor = CTR_MipsSra(shiftedFactor, 16);
@@ -1228,10 +1228,10 @@ static inline void BOTS_Adv_LerpDifficulty(s16 **dstSlot, s16 factor, s16 initia
 		register s16 *output CTR_PSX_REGISTER("$6");
 		const u8 *hiPointer;
 		register const u8 *loPointer CTR_PSX_REGISTER("$7");
-		register s32 hiValue;
+		s32 hiValue;
 		s32 loValue;
 		s32 blend;
-		register s32 quotient;
+		s32 quotient;
 		hiPointer = (void *)((char *)((const u8 *)hi) + (offset));
 		CTR_PSX_ADD_POINTER_OFFSET(loPointer, (const u8 *)lo, offset);
 		hiValue = BOTS_ReadDifficultyHalf((const s16 *)hiPointer);
@@ -1249,12 +1249,12 @@ static inline void BOTS_Adv_LerpDifficulty(s16 **dstSlot, s16 factor, s16 initia
 
 static inline void BOTS_Adv_LerpCupDifficulty(s16 factor, s16 *sourceHi, s16 *sourceLo)
 {
-	register s16 *boundSourceLo = sourceLo;
+	s16 *boundSourceLo = sourceLo;
 	s16 *lo;
 	register s16 *hi CTR_PSX_REGISTER("$9");
-	register s16 *loopDst;
+	s16 *loopDst;
 	s32 shiftedFactor;
-	register s32 loopFactor;
+	s32 loopFactor;
 	s16 next;
 	register s16 i CTR_PSX_REGISTER("$17") = 0;
 	loopDst = cup_difficultyParams;
@@ -1269,10 +1269,10 @@ static inline void BOTS_Adv_LerpCupDifficulty(s16 factor, s16 *sourceHi, s16 *so
 		register s16 *output CTR_PSX_REGISTER("$6");
 		const u8 *hiPointer;
 		register const u8 *loPointer CTR_PSX_REGISTER("$7");
-		register s32 hiValue;
+		s32 hiValue;
 		s32 loValue;
 		s32 blend;
-		register s32 quotient;
+		s32 quotient;
 		hiPointer = (void *)((char *)((const u8 *)hi) + (offset));
 		CTR_PSX_ADD_POINTER_OFFSET(loPointer, (const u8 *)lo, offset);
 		hiValue = BOTS_ReadDifficultyHalf((const s16 *)hiPointer);
@@ -1290,13 +1290,13 @@ static inline void BOTS_Adv_LerpCupDifficulty(s16 factor, s16 *sourceHi, s16 *so
 
 static inline struct GameTracker *BOTS_Adv_LerpRemainingDifficulty(s16 *dst, s32 shiftedFactor, s16 *hi, s16 *lo, b32 captureTracker)
 {
-	register s32 factor;
-	register struct GameTracker *nextTracker = 0;
+	s32 factor;
+	struct GameTracker *nextTracker = 0;
 
 	{
-		register s32 hiValue;
+		s32 hiValue;
 		register s32 loValue CTR_PSX_REGISTER("$2");
-		register s32 blend;
+		s32 blend;
 		hiValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)hi + 11 * sizeof(s16)));
 		CTR_PSX_OBSERVE_VALUE(hiValue);
 		loValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)lo + 11 * sizeof(s16)));
@@ -1308,25 +1308,25 @@ static inline struct GameTracker *BOTS_Adv_LerpRemainingDifficulty(s16 *dst, s32
 	{
 		s16 hiValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)hi + 12 * sizeof(s16)));
 		s16 loValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)lo + 12 * sizeof(s16)));
-		register s32 blend = factor * (hiValue - loValue);
+		s32 blend = factor * (hiValue - loValue);
 		dst[12] = BOTS_ReadDifficultyUnsignedHalf((const s16 *)((const u8 *)lo + 12 * sizeof(s16))) + blend / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 	}
 	{
 		s16 hiValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)hi + 13 * sizeof(s16)));
 		s16 loValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)lo + 13 * sizeof(s16)));
-		register s32 blend = factor * (hiValue - loValue);
+		s32 blend = factor * (hiValue - loValue);
 		dst[13] = BOTS_ReadDifficultyUnsignedHalf((const s16 *)((const u8 *)lo + 13 * sizeof(s16))) + blend / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 	}
 	{
 		s16 hiValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)hi + 9 * sizeof(s16)));
 		s16 loValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)lo + 9 * sizeof(s16)));
-		register s32 blend = factor * (hiValue - loValue);
+		s32 blend = factor * (hiValue - loValue);
 		dst[9] = BOTS_ReadDifficultyUnsignedHalf((const s16 *)((const u8 *)lo + 9 * sizeof(s16))) + blend / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 	}
 	{
 		s16 hiValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)hi + 8 * sizeof(s16)));
 		s16 loValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)lo + 8 * sizeof(s16)));
-		register s32 blend = factor * (hiValue - loValue);
+		s32 blend = factor * (hiValue - loValue);
 		dst[8] = BOTS_ReadDifficultyUnsignedHalf((const s16 *)((const u8 *)lo + 8 * sizeof(s16))) + blend / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 	}
 	{
@@ -1371,7 +1371,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 
 	{
 		register struct GameTracker *tracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
-		register u8 *rowBase;
+		u8 *rowBase;
 		s32 firstIndex;
 		s32 secondIndex;
 		register s32 firstOffset CTR_PSX_REGISTER("$2");
@@ -1414,7 +1414,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		s32 finalBase;
 		if ((modeTracker->gameMode1 & ARCADE_MODE) != 0)
 		{
-			register u32 cheatMask = CHEAT_SUPERHARD;
+			u32 cheatMask = CHEAT_SUPERHARD;
 			u32 cheats;
 			cheats = modeTracker->gameMode2;
 			currDifficulty = (u16)(modeTracker->arcadeDifficulty);
@@ -1427,14 +1427,14 @@ void BOTS_Adv_AdjustDifficulty(void)
 		{
 			register s32 lostModifier CTR_PSX_REGISTER("$2");
 			s32 cupCheatTrack;
-			register s32 cupCheatBase;
+			s32 cupCheatBase;
 			if (modeTracker->cup.cupID == 4)
 			{
 				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostCupRace[modeTracker->cup.trackIndex]);
 				{
 					struct GameTracker *phaseTracker = GAME_TRACKER;
 					s32 track;
-					register s32 difficultyBase;
+					s32 difficultyBase;
 					track = phaseTracker->cup.trackIndex;
 					lostModifier -= BOTS_ADV_HIGH_TIER_LOSS_BASE;
 					difficultyBase = track * BOTS_ADV_NORMAL_SCALE;
@@ -1443,7 +1443,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 					{
 						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostCupRace[phaseTracker->cup.trackIndex]);
 						{
-							register struct GameTracker *cheatTracker = GAME_TRACKER;
+							struct GameTracker *cheatTracker = GAME_TRACKER;
 							cupCheatTrack = cheatTracker->cup.trackIndex;
 							lostModifier -= BOTS_ADV_HIGH_TIER_CHEAT_LOSS_BASE;
 							goto cupCheatDifficulty;
@@ -1457,7 +1457,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 				{
 					struct GameTracker *phaseTracker = GAME_TRACKER;
 					s32 track;
-					register s32 difficultyBase;
+					s32 difficultyBase;
 					track = phaseTracker->cup.trackIndex;
 					lostModifier -= BOTS_ADV_CUP_LOSS_BASE;
 					difficultyBase = track * BOTS_ADV_NORMAL_SCALE;
@@ -1466,7 +1466,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 					{
 						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostCupRace[phaseTracker->cup.trackIndex]);
 						{
-							register struct GameTracker *cheatTracker = GAME_TRACKER;
+							struct GameTracker *cheatTracker = GAME_TRACKER;
 							cupCheatTrack = cheatTracker->cup.trackIndex;
 							CTR_PSX_DEPEND_VALUE(lostModifier, cupCheatTrack);
 							lostModifier -= BOTS_ADV_CUP_CHEAT_LOSS_BASE;
@@ -1485,12 +1485,12 @@ void BOTS_Adv_AdjustDifficulty(void)
 		}
 		else if ((modeTracker->gameMode1 & ADVENTURE_BOSS) != 0)
 		{
-			register s32 lostModifier;
+			s32 lostModifier;
 			lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostBossRace[modeTracker->bossID]);
 			{
 				struct GameTracker *phaseTracker = GAME_TRACKER;
 				s32 track;
-				register s32 difficultyBase;
+				s32 difficultyBase;
 				track = phaseTracker->bossID;
 				lostModifier -= BOTS_ADV_HIGH_TIER_LOSS_BASE;
 				difficultyBase = track * BOTS_ADV_NORMAL_SCALE;
@@ -1500,9 +1500,9 @@ void BOTS_Adv_AdjustDifficulty(void)
 				{
 					lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostBossRace[phaseTracker->bossID]);
 					{
-						register struct GameTracker *cheatTracker = GAME_TRACKER;
-						register s32 cheatTrack;
-						register s32 cheatDifficultyBase;
+						struct GameTracker *cheatTracker = GAME_TRACKER;
+						s32 cheatTrack;
+						s32 cheatDifficultyBase;
 
 						cheatTrack = cheatTracker->bossID;
 						lostModifier -= BOTS_ADV_HIGH_TIER_CHEAT_LOSS_BASE;
@@ -1519,9 +1519,9 @@ void BOTS_Adv_AdjustDifficulty(void)
 		else
 		{
 			u8 *lossRecordBase = (u8 *)&advProgress;
-			register s32 numTrophies;
+			s32 numTrophies;
 			register s32 lostModifier CTR_PSX_REGISTER("$2");
-			register s32 maxDifficulty;
+			s32 maxDifficulty;
 			s32 lossCount;
 			register u8 *lossAddress CTR_PSX_REGISTER("$2");
 			struct GameTracker *phaseTracker;
@@ -1556,7 +1556,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		}
 	finalCheatDifficulty:
 		{
-			register s32 sharedBase;
+			s32 sharedBase;
 			s32 sharedLost;
 			sharedBase = finalBase;
 			sharedLost = finalLost;
@@ -1570,13 +1570,13 @@ void BOTS_Adv_AdjustDifficulty(void)
 	}
 
 	{
-		register s16 initialIndex = 0;
+		s16 initialIndex = 0;
 		BOTS_Adv_LerpDifficulty(&arcade_difficultyParams, (s16)currDifficulty, initialIndex);
 	}
 	{
-		register s16 *tailDst;
-		register s16 *tailHi;
-		register s32 savedFactor;
+		s16 *tailDst;
+		s16 *tailHi;
+		s32 savedFactor;
 		s16 *tailLo;
 		struct GameTracker *cupTracker;
 		tailDst = arcade_difficultyParams;
@@ -1589,10 +1589,10 @@ void BOTS_Adv_AdjustDifficulty(void)
 		{
 			BOTS_Adv_LerpCupDifficulty(cupDifficulty, tailHi, tailLo);
 			{
-				register s16 *cupTailDst;
+				s16 *cupTailDst;
 				s16 *cupTailHi;
-				register s32 cupSavedFactor;
-				register s16 *cupTailLo;
+				s32 cupSavedFactor;
+				s16 *cupTailLo;
 				cupTailDst = cup_difficultyParams;
 				cupTailHi = difficultyParamsHi;
 				cupTailLo = difficultyParamsLo;
@@ -1695,7 +1695,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			s32 next;
 			do
 			{
-				register s32 offset = (s16)i;
+				s32 offset = (s16)i;
 				char *kartSlot;
 				char *driverSlot;
 				register u32 path CTR_PSX_REGISTER("$2");
@@ -1711,7 +1711,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 	}
 
 	{
-		register struct GameTracker *pathTracker = GAME_TRACKER;
+		struct GameTracker *pathTracker = GAME_TRACKER;
 		if ((pathTracker->gameMode1 & ADVENTURE_BOSS) != 0)
 		{
 			driver_pathIndexIDs[0] = 0;
@@ -1744,9 +1744,9 @@ void BOTS_Adv_AdjustDifficulty(void)
 			s32 next;
 			do
 			{
-				register s32 offset = (s16)gridIndex;
+				s32 offset = (s16)gridIndex;
 				u8 *frontSlot;
-				register u8 *rearSlot;
+				u8 *rearSlot;
 				u32 rearValue;
 				frontSlot = (void *)((char *)(orderBase) + (offset));
 				*frontSlot = accel;
@@ -1770,7 +1770,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			s32 next;
 			do
 			{
-				register s32 offset = (s16)i;
+				s32 offset = (s16)i;
 				char *kartSlot;
 				char *accelSlot;
 				register u32 accelValue CTR_PSX_REGISTER("$2");
@@ -1810,7 +1810,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 					{
 						s32 pointsOffset = (s16)i * (s32)sizeof(s32);
 						const u8 *pointsBase;
-						register s32 currentPoints;
+						s32 currentPoints;
 						s32 shiftedBest;
 						pointsBase = (void *)((char *)((const u8 *)cupTracker) + (pointsOffset));
 						CTR_PSX_DEPEND_VALUE(bestPoints, pointsBase);
@@ -1834,13 +1834,13 @@ void BOTS_Adv_AdjustDifficulty(void)
 				} while ((s16)next < BOTS_MAX_KARTS);
 			}
 			{
-				register s32 bestOffset = bestDriverIndex;
-				register s32 topOffset;
+				s32 bestOffset = bestDriverIndex;
+				s32 topOffset;
 				u8 *orderBase = accelerateOrder;
-				register u8 *bestSlot;
+				u8 *bestSlot;
 				u8 *topSlot;
-				register u32 topValue;
-				register u32 bestValue;
+				u32 topValue;
+				u32 bestValue;
 				bestSlot = (void *)((char *)(orderBase) + (bestOffset));
 				topOffset = topAccelIndex;
 				topSlot = (void *)((char *)(orderBase) + (topOffset));
@@ -1913,12 +1913,12 @@ void BOTS_SetRotation(struct Driver *bot, int useSpawnYaw)
 	s32 zSquared;
 	s32 ySquared;
 	int rot;
-	register int incomingSpawnYaw = useSpawnYaw;
+	int incomingSpawnYaw = useSpawnYaw;
 	register int spawnYaw CTR_PSX_REGISTER("$19");
 	int navY;
 	int estimateY;
 	s16 v;
-	register s32 posX = bot->posCurr.x;
+	s32 posX = bot->posCurr.x;
 	s32 posY = bot->posCurr.y;
 	register struct NavFrame *nf CTR_PSX_REGISTER("$22") = bot->botData.botNavFrame;
 
@@ -2073,7 +2073,7 @@ void BOTS_ThTick_RevEngine(struct Thread *botThread)
 	}
 	else
 	{
-		register s32 updatedY = CTR_MipsSubLo(currentY, CTR_MipsSra(CTR_MipsSll(GAME_TRACKER->elapsedTimeMS, 9), 5));
+		s32 updatedY = CTR_MipsSubLo(currentY, CTR_MipsSra(CTR_MipsSll(GAME_TRACKER->elapsedTimeMS, 9), 5));
 		botDriver->posCurr.y = updatedY;
 
 		if (mask != NULL)
@@ -2204,7 +2204,7 @@ void BOTS_Killplane(struct Thread *botThread)
 {
 	struct Thread *savedThread = botThread;
 	struct Driver *bot;
-	register b32 usingTinyArenaOverride;
+	b32 usingTinyArenaOverride;
 	register b32 overrideActive CTR_PSX_REGISTER("$2");
 	struct GameTracker *tracker;
 	register u32 arenaPage CTR_PSX_REGISTER("$5");
@@ -2253,7 +2253,7 @@ void BOTS_Killplane(struct Thread *botThread)
 				if (frame < NavPath_ptrNavFrameArray[i])
 				{
 					// go to last nav point
-					register struct NavFrame *last = NavPath_ptrHeader[i]->last;
+					struct NavFrame *last = NavPath_ptrHeader[i]->last;
 					frame = &last[-1];
 				}
 
@@ -2290,7 +2290,7 @@ void BOTS_Killplane(struct Thread *botThread)
 			if (frame < NavPath_ptrNavFrameArray[i])
 			{
 				// loop back to last navFrame
-				register struct NavFrame *last = NavPath_ptrHeader[i]->last;
+				struct NavFrame *last = NavPath_ptrHeader[i]->last;
 				frame = &last[-1];
 			}
 			backCount = frame->goBackCount;
@@ -4691,8 +4691,8 @@ void BOTS_CollideWithOtherAI(struct Driver *robot_1, struct Driver *robot_2)
 
 void BOTS_GotoStartingLine(struct Driver *d)
 {
-	register s32 teleportKind = VEH_BIRTH_SPAWN_RACE_START;
-	register struct Driver *rotationDriver;
+	s32 teleportKind = VEH_BIRTH_SPAWN_RACE_START;
+	struct Driver *rotationDriver;
 	struct NavFrame *navFrame;
 	u32 spawnPos;
 	s32 accelDuration;
@@ -4835,7 +4835,7 @@ void BOTS_Driver_Convert(struct Driver *driver)
 	s16 initialNavPathIndex;
 	int pathFound;
 	int points;
-	register u32 rawPath;
+	u32 rawPath;
 	char *pathSlot;
 	register char *paths CTR_PSX_REGISTER("$3");
 	struct NavHeader *header;

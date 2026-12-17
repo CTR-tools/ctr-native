@@ -34,7 +34,7 @@ void SpuSetKey(int on_off, unsigned int voice_bit)
 			if ((rq[3] & hi) != 0u)
 			{
 				// NOTE(aalhendi): Keep ~hi in $v1 so nor/and matches retail libspu.
-				register u32 invHi = ~hi;
+				u32 invHi = ~hi;
 
 				rq[3] &= (u16)invHi;
 			}
@@ -72,7 +72,7 @@ void SpuSetKey(int on_off, unsigned int voice_bit)
 		if ((rq[1] & hi) != 0u)
 		{
 			// NOTE(aalhendi): Keep ~hi in $v1 so nor/and matches retail libspu.
-			register u32 invHi = ~hi;
+			u32 invHi = ~hi;
 
 			rq[1] &= (u16)invHi;
 		}

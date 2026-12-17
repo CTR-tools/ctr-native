@@ -209,7 +209,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	struct MemcardState *card;
 	struct MemcardState *cardStart;
 	s32 numGhosts;
-	register u32 nextSlot;
+	u32 nextSlot;
 	register b32 loopUnique CTR_PSX_REGISTER("$2");
 	s32 descriptionLen;
 	char *descriptionPtr;
@@ -571,7 +571,7 @@ void RefreshCard_UpdateScreenState(void)
 				remaining = CTR_MipsSubLo(count - 1, row);
 				if (remaining != 0)
 				{
-					register char *nextProfiles;
+					char *nextProfiles;
 					char *destination = (char *)(row * sizeof(struct GhostProfile) + (u32)profiles);
 					nextProfiles = (char *)&card->ghostProfile_memcard[1];
 					memmove(destination, (char *)(row * sizeof(struct GhostProfile) + (u32)nextProfiles), remaining * sizeof(struct GhostProfile));
@@ -759,8 +759,8 @@ void RefreshCard_UpdateScreenState(void)
 
 				if (remaining != 0)
 				{
-					register char *destination = (char *)&card->ghostProfile_memcard[1];
-					register char *source;
+					char *destination = (char *)&card->ghostProfile_memcard[1];
+					char *source;
 					destination = (char *)(row * sizeof(struct GhostProfile) + (u32)destination);
 					source = (char *)card->ghostProfile_memcard;
 					memmove(destination, (char *)(row * sizeof(struct GhostProfile) + (u32)source), remaining * sizeof(struct GhostProfile));

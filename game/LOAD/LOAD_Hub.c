@@ -4,7 +4,7 @@ extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".data");
 // packID will always be 3-GAME_TRACKER->activeMempackIndex
 void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 {
-	register int levelToLoad = levID;
+	int levelToLoad = levID;
 
 	// if level is already loaded, quit
 	if (GAME_TRACKER->levID_in_each_mempack[packID] == levelToLoad)

@@ -1026,7 +1026,7 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 				s32 width, height, halfWidth, halfHeight;
 				u32 *caseTwoAddress;
 				s32 one;
-				register s32 two;
+				s32 two;
 				s32 three;
 
 				s32 zero;

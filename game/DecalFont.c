@@ -81,7 +81,7 @@ u32 *g_ptrColor[NUM_COLORS] = {
     &g_colors[LIME_GREEN][0],
     &g_colors[ORANGE_RED][0],
 };
-s16 font_IconGroupID[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_IconGroupID") = {
+s16 font_IconGroupID[FONT_NUM] = {
     0, // DEBUG (removed)
     4, // BIG
     5, // SMALL
@@ -99,7 +99,7 @@ s16 font_charPixHeight[FONT_NUM] = {
     8,  // SMALL
     17, // CREDITS
 };
-s16 font_puncPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_puncPixWidth") = {
+s16 font_puncPixWidth[FONT_NUM] = {
     0,  // DEBUG (removed)
     11, // BIG
     7,  // SMALL
@@ -342,25 +342,25 @@ u8 font_characterIconID[0xE0] = {
     0xFF,
 
 };
-s16 font_buttonScale[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonScale") = {
+s16 font_buttonScale[FONT_NUM] = {
     0,      // DEBUG (removed)
     0x1000, // BIG
     0x1000, // SMALL
     0,      // CREDITS
 };
-s16 font_buttonPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonPixWidth") = {
+s16 font_buttonPixWidth[FONT_NUM] = {
     0,    // DEBUG (removed)
     0x10, // BIG
     0x2,  // SMALL
     0,    // CREDITS
 };
-s16 font_buttonPixHeight[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonPixHeight") = {
+s16 font_buttonPixHeight[FONT_NUM] = {
     0,  // DEBUG (removed)
     0,  // BIG
     -1, // SMALL
     0,  // CREDITS
 };
-char font_indentIconID[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_indentIconID") = {
+char font_indentIconID[FONT_NUM * 2] = {
     0,
     0, // DEBUG (removed)
     0xF4,

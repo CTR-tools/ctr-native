@@ -351,7 +351,7 @@ void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex
 	void *originalDst = ptrDst;
 	int sectorSize;
 	// NOTE(aalhendi): The initial success state stays live across CD setup on GCC 2.8.
-	register b32 readComplete = 1;
+	b32 readComplete = 1;
 	struct BigEntry *entry;
 
 	(void)loadType;

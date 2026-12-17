@@ -59,7 +59,7 @@ void UI_VsWaitForPressX(void)
 				}
 				CTR_PSX_OBSERVE_VALUE(pressState);
 				{
-					register char *promptPressState = Battle_EndOfRace.boolPressX + playerIndex;
+					char *promptPressState = Battle_EndOfRace.boolPressX + playerIndex;
 					s32 promptLng;
 					if ((*promptPressState & 1) != 0)
 						promptLng = LNG_HIT_YOU;

@@ -24,7 +24,7 @@
 	do                                                                    \
 	{                                                                     \
 		s32 baryPastOne;                                                  \
-		register s32 baryQuotient;                                        \
+		s32 baryQuotient;                                        \
 		(factor) = 0;                                                     \
 		if ((denominator) != 0)                                           \
 		{                                                                 \
@@ -98,17 +98,17 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 	register s32 pointDot CTR_PSX_REGISTER("$3");
 	register s32 edgeDot CTR_PSX_REGISTER("$8");
 	// NOTE(aalhendi): Scale holds the bit shift, then the clamped 4.12 fraction.
-	register s32 scale;
+	s32 scale;
 	register s32 shiftPastTwelve CTR_PSX_REGISTER("$10");
 	register s32 negativeShift CTR_PSX_REGISTER("$10");
 
 	CTR_PSX_KEEP_VALUE(output);
 	{
 		register s32 pointX CTR_PSX_REGISTER("$1");
-		register s32 pointY;
+		s32 pointY;
 		register s32 pointZ CTR_PSX_REGISTER("$25");
 		register u32 edgeXY CTR_PSX_REGISTER("$3");
-		register u32 edgePoint;
+		u32 edgePoint;
 		register u32 pointYZ CTR_PSX_REGISTER("$9");
 		register u32 pointZHigh CTR_PSX_REGISTER("$10");
 
