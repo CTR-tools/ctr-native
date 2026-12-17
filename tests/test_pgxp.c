@@ -712,10 +712,11 @@ static void TestInstanceTranslationScaling(void)
 				// the near factor in [1024, 4095] and applying it twice for far DRAW_HUGE.
 				struct RenderPose pose = RenderPose_Capture(&inst);
 				pose.translationFraction[0] = FP_ONE / 2;
-				RenderBucket_StoreMvpTranslationPrecise(&pb, &pose, &idpp, cases[c].depth);
+				double queued[3];
+				RenderBucket_StoreMvpTranslationPrecise(&pb, &pose, &idpp, cases[c].depth, NULL, queued);
 				const double identity[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};
 				idpp.mvp.m[0][0] ^= 1;
-				RenderBucket_StoreMvpRotationPrecise(&idpp, identity);
+				RenderBucket_StoreMvpRotationPrecise(&idpp, identity, queued);
 				NativePgxp_LoadTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, 4);
 				double rotation[9], translation[3];
 				NativePgxp_GetTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, rotation, translation);

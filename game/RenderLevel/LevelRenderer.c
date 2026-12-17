@@ -173,22 +173,29 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 	if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
 	{
 		const struct PushBuffer *camera = &view->game->pushBuffer[0];
-		const MATRIX *matrix = &camera->matrix_ViewProj;
-		double rotation[9], translation[3];
-		NativePgxp_GetTransform(matrix, &matrix->m[0][0], matrix->t, rotation, translation);
-		for (int row = 0; row < 3; row++)
+		const struct CameraProjection *projection = CameraView_Projection(camera);
+		if (projection)
 		{
-			for (int column = 0; column < 3; column++)
+			CameraProjection_Rows(nativeLevelFaces.viewRows, projection->rotation, projection->translation);
+		}
+		else
+		{
+			// Mesh diagnostics can also run with integer camera precision.
+			const MATRIX *matrix = &camera->matrix_ViewProj;
+			for (int row = 0; row < 3; row++)
 			{
-				nativeLevelFaces.viewRows[row][column] = (float)(rotation[3 * row + column] / FP_ONE);
+				for (int col = 0; col < 3; col++)
+				{
+					nativeLevelFaces.viewRows[row][col] = (float)matrix->m[row][col] / FP_ONE;
+				}
+				nativeLevelFaces.viewRows[row][3] = (float)matrix->t[row];
 			}
-			nativeLevelFaces.viewRows[row][3] = (float)translation[row];
 		}
 		nativeLevelFaces.lens[0] = camera->rect.w * 0.5f;
 		nativeLevelFaces.lens[1] = camera->rect.h * 0.5f;
 		nativeLevelFaces.lens[2] = (u16)camera->distanceToScreen_PREV;
 		nativeLevelFaces.hasProjection = true;
-		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && NATIVE_PGXP_TEXTURES_ACTIVE();
+		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && (renderCapture.renderer.nativeModels || NATIVE_PGXP_TEXTURES_ACTIVE());
 		if (nativeLevelFaces.direct)
 		{
 			LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows, nativeLevelFaces.lens);

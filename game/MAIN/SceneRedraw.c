@@ -107,6 +107,10 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 {
 	struct GameTracker *game = &buf->game;
 	struct DB *db = game->backBuffer;
+	if (renderCapture.renderer.nativeModels)
+	{
+		NativeModels_Begin(true);
+	}
 	struct RenderBucketEntry *entry = buf->entries;
 	struct RenderBucketQueueState queue = {.otCurr = db->otMem.start, .otEndMinusOne = db->otMem.end - 1};
 	buf->packets.offscreen = (struct SceneOffscreen){0};

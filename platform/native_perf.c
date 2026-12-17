@@ -105,6 +105,8 @@ global_variable s32 s_frameOpen;
 global_variable s32 s_rowsSinceFlush;
 global_variable u32 s_frameIndex;
 global_variable int s_referenceFrame = -1;
+static bool captureSampleImages;
+static unsigned referenceSample;
 global_variable u32 s_framesOverBudget;
 global_variable u32 s_workFramesOverBudget;
 global_variable u32 s_framesOver40;
@@ -426,6 +428,7 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 			return 1;
 		}
 		s_referenceFrame = (int)value;
+		captureSampleImages = NativePerf_ArgPresent(argc, argv, "--perf-sample-images");
 	}
 	const char *outputDir = NativePerf_ArgValue(argc, argv, "--perf-dir");
 	const s32 perfEnabled = NativePerf_ArgPresent(argc, argv, "--perf") || outputDir != NULL || s_referenceFrame >= 0;
@@ -495,6 +498,25 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 int NativePerf_IsEnabled(void)
 {
 	return s_enabled;
+}
+
+// Opt in separately: synchronous readback affects the measured frame.
+void NativePerf_SaveSampleImage(void)
+{
+	if (!captureSampleImages || s_referenceFrame < 0 || s_frameIndex != (u32)s_referenceFrame)
+	{
+		return;
+	}
+	char path[NATIVE_PERF_PATH_MAX], name[48];
+	snprintf(name, sizeof(name), "sample-%02u.bmp", ++referenceSample);
+	SDL_Surface *image = NativeRenderer_ReadFrame(false);
+	bool saved = image && NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_outputDir), NativeStr8_FromCString(name)) &&
+	             SDL_SaveBMP(image, path);
+	SDL_DestroySurface(image);
+	if (!saved)
+	{
+		Platform_Log("[CTR Perf] failed to save %s\n", name);
+	}
 }
 
 internal void NativePerf_SaveReference(void)

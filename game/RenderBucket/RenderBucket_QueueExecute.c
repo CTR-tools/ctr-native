@@ -318,6 +318,9 @@ struct RenderBucketSplitState
 
 struct RenderBucketMatrixState
 {
+	const struct CameraProjection *projection;
+	double rotation[9], translation[3];
+	bool composed;
 	int scratch74;
 	int scratch76;
 	int scratch78;
@@ -342,7 +345,7 @@ struct RenderBucketDrawContext
 {
 	struct NativeModelStream *models;
 	bool transformWorld;
-	u32 transform;
+	u32 queueIndex, transform;
 	double eye[4];
 	s16 depthScale;
 	struct Instance *inst;
@@ -1310,7 +1313,8 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 	matrixState->m4 = m4;
 }
 
-static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlayer *idpp, MATRIX *projectionMvp)
+static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlayer *idpp, MATRIX *projectionMvp,
+                                  struct RenderBucketMatrixState *state)
 {
 	u32 m0;
 	u32 m1;
@@ -1327,14 +1331,17 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 	RenderBucket_GteMulLightMatrixColumns(&m0, &m1, &m2, &m3, &m4);
 	RenderBucket_StoreMatrixWords(&idpp->mvp, m0, m1, m2, m3, m4);
 
-	if (NATIVE_PGXP_ACTIVE())
+	if (state->projection || NATIVE_PGXP_ACTIVE())
 	{
-		// Exact counterpart of the view-by-model rotation the GTE just did in
-		// integers, so a model vertex's sub-pixel position is not re-rounded by
-		// the matrix that carries it. The translation shadow was bound by
-		// RenderBucket_StoreMvpTranslationPrecise and is left alone here.
-		double view[9], unused[3], result[9];
-		NativePgxp_GetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, unused);
+		// Keep the unrounded product for the queue. Legacy consumers still
+		// receive the same matrix through the GTE banks.
+		double legacy[9], unused[3];
+		const double *view = state->projection ? state->projection->rotation : legacy;
+		if (!state->projection)
+		{
+			NativePgxp_GetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, legacy, unused);
+		}
+		double *result = state->rotation;
 		for (int row = 0; row < 3; row++)
 		{
 			for (int col = 0; col < 3; col++)
@@ -1346,7 +1353,8 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 				}
 			}
 		}
-		RenderBucket_StoreMvpRotationPrecise(idpp, result);
+		state->composed = true;
+		RenderBucket_StoreMvpRotationPrecise(idpp, result, state->translation);
 	}
 
 	*projectionMvp = idpp->mvp;
@@ -1454,7 +1462,7 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 
 static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct RenderPose *pose, struct ModelHeader *mh, SVec3 origin,
                                                                   struct ModelFrame *nextFrame, struct PushBuffer *pb, struct InstDrawPerPlayer *idpp,
-                                                                  int viewDepth, u32 *instFlags, const struct RenderBucketMatrixState *matrixState,
+                                                                  int viewDepth, u32 *instFlags, struct RenderBucketMatrixState *matrixState,
                                                                   MATRIX *projectionMvp)
 {
 	struct RenderBucketSplitState split = RenderBucket_InitSplitState(nextFrame);
@@ -1472,7 +1480,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1493,7 +1501,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 			// NOTE(aalhendi): Source-backs the 0x80070edc-0x80070f48 special
 			// split producer: retail stores the live composed matrix in IDPP
 			// m3x3, but keeps bbox projection on the live GTE matrix.
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 			RenderBucket_LoadMatrixWords(projectionMvp, &m0, &m1, &m2, &m3, &m4);
 			RenderBucket_StoreMatrixWords(&idpp->m3x3, m0, m1, m2, m3, m4);
 			RenderBucket_StoreMatrixWords(&idpp->mvp, 0x1000, 0, 0x1000, 0, 0x1000);
@@ -1505,7 +1513,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 
 		return split;
@@ -1536,7 +1544,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1558,7 +1566,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1573,7 +1581,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1889,7 +1897,9 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 
 	RenderBucket_AdjustViewPositionForMvp(&pose, &viewPos);
 	RenderBucket_StoreMvpTranslation(idpp, &viewPos);
-	RenderBucket_StoreMvpTranslationPrecise(pb, &pose, idpp, viewDepth);
+	matrixState.composed = false;
+	matrixState.projection = renderCapture.renderer.transformWorld ? CameraView_Projection(pb) : NULL;
+	RenderBucket_StoreMvpTranslationPrecise(pb, &pose, idpp, viewDepth, matrixState.projection, matrixState.translation);
 	mh = RenderBucket_SelectModelHeader(inst, pb, &lodIndex, &lodExhausted, viewDepth);
 	if (mh == 0)
 	{
@@ -1942,6 +1952,19 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	RenderBucket_SelectRetailHandlers(&queuedFlags, &split, &drawFunc, &uncompressFunc);
 	rbi->inst = inst;
 	rbi->instPlayerBase = instPlayerBase;
+	if (renderCapture.renderer.transformWorld)
+	{
+		// One slot per admitted queue entry. The retail entry ABI is eight bytes.
+		struct NativeModelTransform transform = {0};
+		if (matrixState.projection && matrixState.composed && !(inst->flags & SCREENSPACE_INSTANCE))
+		{
+			CameraProjection_Rows(transform.rows, matrixState.rotation, matrixState.translation);
+			transform.lens[0] = pb->rect.w >> 1;
+			transform.lens[1] = pb->rect.h >> 1;
+			transform.lens[2] = (u16)pb->distanceToScreen_PREV;
+		}
+		NativeModels_AddTransform(&nativeModels[queueState->sample != NULL], &transform);
+	}
 	if (candidate)
 	{
 		candidate->queued = true;
@@ -4181,22 +4204,17 @@ static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx
 	{
 		return;
 	}
-	const MATRIX *m = &ctx->idpp->mvp;
-	double rotation[9], translation[3];
-	NativePgxp_GetTransform(m, &m->m[0][0], m->t, rotation, translation);
-	struct NativeModelTransform transform = {
-	    .lens = {ctx->pb->rect.w >> 1, ctx->pb->rect.h >> 1, (u16)ctx->pb->distanceToScreen_PREV, 0},
-	};
-	for (int i = 0; i < 3; i++)
+	if (ctx->queueIndex >= ctx->models->transformCount)
 	{
-		for (int j = 0; j < 3; j++)
-		{
-			transform.rows[i][j] = (float)(rotation[3 * i + j] / FP_ONE);
-		}
-		transform.rows[i][3] = (float)translation[i];
+		return;
 	}
-	ctx->transform = NativeModels_AddTransform(ctx->models, &transform);
-	ProjectionEye_FromRows(ctx->eye, transform.rows);
+	const struct NativeModelTransform *transform = &ctx->models->transforms[ctx->queueIndex];
+	if (!transform->lens[2])
+	{
+		return;
+	}
+	ctx->transform = ctx->queueIndex + 1;
+	ProjectionEye_FromRows(ctx->eye, transform->rows);
 	ctx->depthScale = (s16)CFC2(29);
 }
 
@@ -5194,7 +5212,8 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 {
 	struct PrimMem *memory = &game->backBuffer->primMem;
 	const struct SceneRenderer *renderer = &renderCapture.renderer;
-	struct NativeModelStream *models = renderer->nativeModels ? NativeModels_Begin(sample) : NULL;
+	struct NativeModelStream *models = renderer->nativeModels ? &nativeModels[sample] : NULL;
+	const struct RenderBucketEntry *first = entry;
 	// Count a kart once even if multiple entries emit primitives for it.
 	bool submitted[RACE_FIELD_CONFIG_MAX_RACERS] = {false};
 	struct RenderBucketExecuteScratch *scratch = RenderBucket_Scratch();
@@ -5214,6 +5233,7 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 		}
 
 		ctx.models = models;
+		ctx.queueIndex = entry - first;
 		ctx.transformWorld = SceneRenderer_TransformModel(renderer, game, ctx.pb, ctx.inst->flags);
 		void *start = memory->cursor;
 		RenderBucket_DispatchDrawFunc(&ctx);

@@ -62,6 +62,7 @@ struct NativePerfFrameInfo
 int NativePerf_ConfigureFromArgs(int argc, char **argv);
 int NativePerf_IsEnabled(void);
 void NativePerf_Shutdown(void);
+void NativePerf_SaveSampleImage(void);
 void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info);
 void NativePerf_EndFrame(const struct NativePerfFrameInfo *info);
 u32 NativePerf_CurrentFrameIndex(void);
@@ -73,6 +74,7 @@ void NativePerf_RecordGrid(u32 spawned, u32 submitted, u32 moving);
 void NativePerf_BeginScope(enum NativePerfBucket bucket);
 void NativePerf_EndScope(enum NativePerfBucket bucket);
 #else
+static inline void NativePerf_SaveSampleImage(void) {}
 static inline int NativePerf_ConfigureFromArgs(int argc, char **argv)
 {
 	(void)argc;

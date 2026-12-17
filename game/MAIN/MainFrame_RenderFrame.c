@@ -620,6 +620,10 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 		lod |= 4;
 	}
 
+	if (renderCapture.renderer.nativeModels)
+	{
+		NativeModels_Begin(false);
+	}
 	RBI = RenderBucket_QueueLevInstances(&gGT->cameraDC[0], &gGT->backBuffer->otMem, gGT->ptrRenderBucketInstance, (u8)sdata->LOD[lod], numPlyrCurrGame,
 	                                     gGT->gameMode1 & PAUSE_ALL);
 

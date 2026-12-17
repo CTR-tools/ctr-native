@@ -118,6 +118,7 @@ struct NativeVramState
 static struct NativeVramState s_canonicalVram;
 static struct NativeVramState *s_sampleVram;
 static struct NativeVramMirror s_sampleMirror;
+static RECT16 sampleGpuWrites;
 static struct NativeVramState *s_activeVram = &s_canonicalVram;
 #define s_vram (*s_activeVram)
 
@@ -1827,6 +1828,7 @@ int NativeRenderer_InitialisePSX(void)
 {
 	SDL_memset(s_vram.cpuPixels, 0, sizeof(s_vram.cpuPixels));
 	NativeVramMirror_Mark(&s_sampleMirror, 0, VRAM_HEIGHT);
+	sampleGpuWrites = (RECT16){0, 0, VRAM_WIDTH, VRAM_HEIGHT};
 	s_clutStpEpoch++;
 	s_vram.cpuDirtyRects[0].x = 0;
 	s_vram.cpuDirtyRects[0].y = 0;
@@ -2391,6 +2393,7 @@ internal void NativeRenderer_MarkGpuVRAMNewer(int x, int y, int w, int h)
 	}
 
 	NativeFilter_Invalidate(rect);
+	NativeVram_IncludeWrite(&sampleGpuWrites, rect);
 	const int tileX0 = rect.x / NATIVE_VRAM_TILE_SIZE;
 	const int tileY0 = rect.y / NATIVE_VRAM_TILE_SIZE;
 	const int tileX1 = (rect.x + rect.w - 1) / NATIVE_VRAM_TILE_SIZE;
@@ -2895,6 +2898,7 @@ void NativeRenderer_UpdateVRAM(void)
 	for (s32 i = 0; i < rectCount; i++)
 	{
 		const RECT16 r = s_vram.cpuDirtyRects[i];
+		NativeVram_IncludeWrite(&sampleGpuWrites, r);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, r.x, r.y, r.w, r.h, VRAM_FORMAT, GL_UNSIGNED_BYTE, s_vram.cpuPixels + (size_t)r.y * VRAM_WIDTH + r.x);
 	}
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
@@ -3203,6 +3207,7 @@ bool NativeRenderer_BeginSample(void)
 			return false;
 		}
 		NativeVramMirror_Mark(&s_sampleMirror, 0, VRAM_HEIGHT);
+		sampleGpuWrites = (RECT16){0, 0, VRAM_WIDTH, VRAM_HEIGHT};
 		NativeRenderer_InitRenderTarget(&s_sampleTarget);
 		NativeRenderer_InitVramTarget(&s_sampleVram->texture, &s_sampleFramebuffer);
 	}
@@ -3211,9 +3216,14 @@ bool NativeRenderer_BeginSample(void)
 	s_sampleVram->cpuDirtyRectCount = 0;
 	memcpy(s_sampleVram->gpuNewerTiles, s_canonicalVram.gpuNewerTiles, sizeof(s_sampleVram->gpuNewerTiles));
 	NativeRenderer_SetScissorState(0);
-	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_glVramFramebuffer);
-	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_sampleFramebuffer);
-	glBlitFramebuffer(0, 0, VRAM_WIDTH, VRAM_HEIGHT, 0, 0, VRAM_WIDTH, VRAM_HEIGHT, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	if (sampleGpuWrites.w)
+	{
+		const RECT16 r = sampleGpuWrites;
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, s_glVramFramebuffer);
+		glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_sampleFramebuffer);
+		glBlitFramebuffer(r.x, r.y, r.x + r.w, r.y + r.h, r.x, r.y, r.x + r.w, r.y + r.h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+		sampleGpuWrites = (RECT16){0};
+	}
 	// PrepareScene clears the letterbox bars before binding the main target.
 	// Leaving the copy bound here would erase those strips of texture VRAM.
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -3237,6 +3247,7 @@ void NativeRenderer_EndSample(void)
 		NativeRenderer_StoreFrameBuffer(rect.x, rect.y, rect.w, rect.h);
 		NativeRenderer_PresentVRAMRect(rect.x, rect.y, rect.w, rect.h);
 	}
+	NativePerf_SaveSampleImage();
 	s_activeVram = &s_canonicalVram;
 	NativeRenderer_SwapSampleTargets();
 }

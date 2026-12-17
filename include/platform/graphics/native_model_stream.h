@@ -40,6 +40,7 @@ struct NativeModelStream
 	size_t used, capacity;
 	struct NativeModelTransform *transforms;
 	size_t transformCount, transformCapacity;
+	bool transformsFull;
 };
 
 static struct NativeModelStream nativeModels[2];
@@ -56,6 +57,7 @@ static inline struct NativeModelStream *NativeModels_Begin(bool sample)
 	}
 	stream->used = 0;
 	stream->transformCount = 0;
+	stream->transformsFull = false;
 	return stream;
 }
 
@@ -74,7 +76,7 @@ static inline u32 NativeModels_AddTransform(struct NativeModelStream *stream, co
 {
 	// Four RGBA texels per matrix within the guaranteed texture buffer size.
 	enum { MAX_TRANSFORMS = 65536 / 4 };
-	if (nativeModels[0].transformCount + nativeModels[1].transformCount >= MAX_TRANSFORMS)
+	if (stream->transformsFull || nativeModels[0].transformCount + nativeModels[1].transformCount >= MAX_TRANSFORMS)
 	{
 		return 0;
 	}
@@ -85,6 +87,8 @@ static inline u32 NativeModels_AddTransform(struct NativeModelStream *stream, co
 		struct NativeModelTransform *data = realloc(stream->transforms, count * sizeof(*data));
 		if (!data)
 		{
+			// A later allocation must never shift the queue-to-matrix correspondence.
+			stream->transformsFull = true;
 			return 0;
 		}
 		stream->transforms = data;

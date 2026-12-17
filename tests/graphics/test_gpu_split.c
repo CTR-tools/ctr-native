@@ -379,6 +379,11 @@ static void TestScreenMotion(void)
 static void TestVramMirror(void)
 {
 	static u16 live[VRAM_WIDTH * VRAM_HEIGHT], sample[VRAM_WIDTH * VRAM_HEIGHT];
+	RECT16 writes = {0};
+	NativeVram_IncludeWrite(&writes, (RECT16){50, 20, 20, 40});
+	NativeVram_IncludeWrite(&writes, (RECT16){30, 40, 30, 30});
+	CTR_TEST_CHECK(writes.x == 30 && writes.y == 20 && writes.w == 40 && writes.h == 50,
+	               "sample synchronization includes CPU uploads and GPU feedback");
 	struct NativeVramMirror mirror = {0};
 	live[0] = 9;
 	live[len(live) - 1] = 13;

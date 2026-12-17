@@ -3,21 +3,26 @@
 
 #include <platform/native_pgxp.h>
 #include "RenderPose.h"
+#include "../CameraView.h"
 
 // Exact counterpart of GetViewPosition + AdjustViewPositionForMvp.
 // viewDepth must be the original depth, before the retail translation shifts.
-static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const struct RenderPose *pose, struct InstDrawPerPlayer *idpp, int viewDepth)
+static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const struct RenderPose *pose, struct InstDrawPerPlayer *idpp, int viewDepth,
+                                                     const struct CameraProjection *projection, double result[3])
 {
-	if (!NATIVE_PGXP_ACTIVE())
+	if (!projection && !NATIVE_PGXP_ACTIVE())
 	{
 		return;
 	}
 
-	double view[9], unused[3], result[3], rotation[9];
+	double view[9], unused[3], rotation[9];
 	float cameraPos[3];
 
-	NativePgxp_GetPosition(&pb->pos, &pb->pos.x, cameraPos);
-	NativePgxp_GetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, unused);
+	if (!projection)
+	{
+		NativePgxp_GetPosition(&pb->pos, &pb->pos.x, cameraPos);
+		NativePgxp_GetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, unused);
+	}
 
 	if (pose->flags & SCREENSPACE_INSTANCE)
 	{
@@ -28,7 +33,8 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 	}
 	else
 	{
-		NativePgxp_ModelViewTranslation(view, pose->matrix.t, pose->translationFraction, &pb->pos.x, cameraPos, result);
+		NativePgxp_ModelViewTranslation(projection ? projection->rotation : view, pose->matrix.t, pose->translationFraction,
+		                                &pb->pos.x, projection ? projection->position : cameraPos, result);
 	}
 
 	// Mirror RenderBucket_AdjustViewPositionForMvp: near instances are shifted up
@@ -56,11 +62,9 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 
 // Building the rotation replaces the transform cache entry. Retain the
 // fractional translation so Execute can reload it after queuing other models.
-static void RenderBucket_StoreMvpRotationPrecise(struct InstDrawPerPlayer *idpp, const double *rotation)
+static void RenderBucket_StoreMvpRotationPrecise(struct InstDrawPerPlayer *idpp, const double *rotation, const double *translation)
 {
-	double unused[9], translation[3];
 	MATRIX *mvp = &idpp->mvp;
-	NativePgxp_GetTransform(mvp, &mvp->m[0][0], mvp->t, unused, translation);
 	NativePgxp_SetTransform(mvp, &mvp->m[0][0], mvp->t, rotation, translation);
 	NativePgxp_LoadTransform(mvp, &mvp->m[0][0], mvp->t, 0);
 }

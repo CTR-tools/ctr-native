@@ -1,4 +1,5 @@
 #include "WindowFade.h"
+#include "CameraView.h"
 #include <platform/graphics/native_draw_distance.h>
 #include <platform/native_pgxp.h>
 
@@ -273,7 +274,14 @@ void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *ba
 	}
 }
 
-void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
+static struct CameraProjection worldProjection;
+
+const struct CameraProjection *CameraView_Projection(const struct PushBuffer *source)
+{
+	return worldProjection.source == source ? &worldProjection : NULL;
+}
+
+static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProjection *out)
 {
 	// CameraMatrix
 	u32 uVar3;
@@ -444,12 +452,24 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 			translation[0] *= (double)ws / r800;
 #undef r800
 		}
+		if (out)
+		{
+			out->source = pb;
+			memcpy(out->rotation, view, sizeof(view));
+			memcpy(out->translation, translation, sizeof(translation));
+			memcpy(out->position, pos, sizeof(pos));
+		}
 		NativePgxp_SetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, translation);
 	}
 
 	return;
 }
 
+
+void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
+{
+	PushBuffer_BuildMatrixVP(pb, NULL);
+}
 
 static void PushBuffer_SetFrustumPlane_LoadAxisVector(int x, int y, int z)
 {
@@ -590,7 +610,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 	int max_Z;
 
 	struct ScratchpadFrustum *spf = CTR_SCRATCHPAD_PTR(struct ScratchpadFrustum, 0);
-	PushBuffer_SetMatrixVP(pb);
+	worldProjection.source = NULL;
+	PushBuffer_BuildMatrixVP(pb, &worldProjection);
 
 	cameraPosX = pb->pos.x;
 	cameraPosY = pb->pos.y;

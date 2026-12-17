@@ -196,6 +196,9 @@ static void TestPreciseCamera(void)
 	CTR_TEST_CHECK_EQ(target.pos.x, 11, "integer interpolation keeps fixed-point rounding");
 	CTR_TEST_CHECK(fabs(translation[0] + 12.0) < 0.0001, "PGXP retains precise endpoints across generations");
 	NativePgxp_EndFrame();
+	const struct CameraProjection *projection = CameraView_Projection(&target);
+	CTR_TEST_CHECK(projection && !CameraView_Projection(&source) && fabs(projection->translation[0] + 12.0) < 0.0001,
+	               "the sampled view retains its projection after the shadow generation ends");
 }
 
 int main(void)
