@@ -620,8 +620,7 @@ void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 b32 RECTMENU_BoolHidden(struct RectMenu *m);
 void RECTMENU_ClearInput(void);
 void RECTMENU_ClearInputAndTaps(void);
-struct RectMenu *RECTMENU_RunTick(struct GameTracker *game);
-void RECTMENU_Redraw(struct RectMenu *menu);
+void RECTMENU_RunTick(struct GameTracker *game);
 s32 RECTMENU_ProcessInput(struct RectMenu *m);
 void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 param_3, u32 *otMem);
 void RECTMENU_DrawOuterRect_HighLevel(RECT *r, const Color *color, s16 param_3, u32 *otMem);

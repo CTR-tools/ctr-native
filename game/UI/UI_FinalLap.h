@@ -12,4 +12,4 @@ struct FinalLapFrame
 };
 
 struct FinalLapFrame UI_FinalLap_Advance(const struct GameTracker *game);
-size_t UI_FinalLap_Draw(const struct GameTracker *game, const struct FinalLapFrame *frame, int phase, struct NativeScreenGroup *groups);
+size_t UI_FinalLap_Draw(const struct GameTracker *game, const struct FinalLapFrame *frame, struct NativeScreenGroup *groups);

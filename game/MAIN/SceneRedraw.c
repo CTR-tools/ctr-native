@@ -292,18 +292,14 @@ static void SceneRedraw_Level(struct SceneBuffers *buf, struct mesh_info *mesh)
 static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 {
 	struct SceneBuffers *buf = &sceneBuffers;
-	if (!Platform_CanDrawSample())
-	{
-		return false;
-	}
 	// A pause or camera cut freezes world packets. The UI has independent
 	// history and can still animate over that exact ordering table.
 	u32 *root = source->pushBuffer[0].ptrOT + SCENE_VIEW_WORDS - 1;
-	if (phase >= FP_ONE || !renderCapture.valid || renderHistoryEpoch != renderCapture.epoch ||
+	if (!renderCapture.valid || renderHistoryEpoch != renderCapture.epoch ||
 	    renderHistory.views != source->numPlyrCurrGame || !renderHistory.consecutive ||
 	    (source->gameMode1 & LOADING) || renderCapture.hudOnly != ((source->gameMode1 & PAUSE_ALL) != 0))
 	{
-		bool animateMenu = phase < FP_ONE && renderCapture.screen.elementCount && !(source->gameMode1 & LOADING);
+		bool animateMenu = renderCapture.screen.elementCount && !(source->gameMode1 & LOADING);
 		if (animateMenu)
 		{
 			NativeGpu_BeginScreenMotion(&renderCapture.screen, phase);
@@ -395,6 +391,11 @@ static bool SceneRedraw_Present(struct GameTracker *game, int phase)
 static void SceneRedraw_Validate(struct GameTracker *game)
 {
 	const int count = NativeBench_Redraws();
+	if (count && !Platform_CanDrawSample())
+	{
+		renderCapture.valid = false;
+		return;
+	}
 	for (int i = 1; i <= count; i++)
 	{
 		if (!SceneRedraw_Draw(game, i * FP_ONE / (count + 1)))

@@ -39,7 +39,7 @@ static void TestTimeline(void)
 		for (int repeat = 0; repeat < 3; repeat++)
 		{
 			draws = 0;
-			size_t count = UI_FinalLap_Draw(&game, &frame, 0, groups);
+			size_t count = UI_FinalLap_Draw(&game, &frame, groups);
 			bool moving = tick > 0 && expectedX != previousX;
 			CTR_TEST_CHECK(count == (size_t)moving && (!moving || (groups[0].dx == expectedX - previousX && !groups[0].dy)),
 			               "only the active slide publishes its exact displacement");
@@ -51,33 +51,19 @@ static void TestTimeline(void)
 	}
 	const struct FinalLapFrame expired = UI_FinalLap_Advance(&game);
 	draws = 0;
-	UI_FinalLap_Draw(&game, &expired, 0, NULL);
+	UI_FinalLap_Draw(&game, &expired, NULL);
 	CTR_TEST_CHECK_EQ(draws, 0, "the banner disappears on the update after its last visible frame");
 }
 
-static void TestFractionalMotion(void)
+static void TestCapturedWidth(void)
 {
 	game.pushBuffer[0].rect = (RECT){0, 0, 512, 240};
 	sdata->finalLapTextTimer[0] = UI_FINAL_LAP_FRAMES;
 	const struct FinalLapFrame entry = UI_FinalLap_Advance(&game);
 	game.pushBuffer[0].rect.w = 256;
-	UI_FinalLap_Draw(&game, &entry, FP_ONE / 2, NULL);
-	CTR_TEST_CHECK_EQ(lastX, 595, "a half tick samples the captured width between the first two poses");
-	UI_FinalLap_Draw(&game, &entry, FP_ONE / 4, NULL);
-	CTR_TEST_CHECK_EQ(lastX, 604, "sampling out of order has no accumulated drift");
-	UI_FinalLap_Draw(&game, &entry, FP_ONE * 2, NULL);
-	CTR_TEST_CHECK_EQ(lastX, 577, "late samples stop at the next tick");
-	game.gameMode1 = PAUSE_ALL;
-	UI_FinalLap_Draw(&game, &entry, FP_ONE / 2, NULL);
-	CTR_TEST_CHECK_EQ(lastX, 612, "pause freezes fractional movement");
-	game.gameMode1 = 0;
-	CTR_TEST_CHECK_EQ(sdata->finalLapTextTimer[0], 89, "subframes never advance the logical animation");
-
-	game.pushBuffer[0].rect.w = 512;
-	sdata->finalLapTextTimer[0] = 10;
-	const struct FinalLapFrame exitFrame = UI_FinalLap_Advance(&game);
-	UI_FinalLap_Draw(&game, &exitFrame, FP_ONE / 2, NULL);
-	CTR_TEST_CHECK_EQ(lastX, 239, "the exit starts moving immediately after the hold");
+	UI_FinalLap_Draw(&game, &entry, NULL);
+	CTR_TEST_CHECK_EQ(lastX, 612, "the banner uses the captured viewport width");
+	CTR_TEST_CHECK_EQ(sdata->finalLapTextTimer[0], 89, "drawing never advances the timer");
 }
 
 static void TestSplitScreen(void)
@@ -92,7 +78,7 @@ static void TestSplitScreen(void)
 	const struct FinalLapFrame first = UI_FinalLap_Advance(&game);
 	(void)UI_FinalLap_Advance(&game);
 	draws = 0;
-	UI_FinalLap_Draw(&game, &first, 0, NULL);
+	UI_FinalLap_Draw(&game, &first, NULL);
 	CTR_TEST_CHECK_EQ(draws, 4, "all four banners survive a skipped presentation");
 	CTR_TEST_CHECK(lastTable == &tables[3] && lastX == 356 && lastY == 30, "the saved pose uses the fourth viewport's ordering table");
 	CTR_TEST_CHECK_EQ(sdata->finalLapTextTimer[3], 88, "drawing an older pose does not rewind the timer");
@@ -103,7 +89,7 @@ int main(void)
 	sdata->lngStrings = strings;
 	strings[LNG_FINAL_LAP] = "Final lap";
 	TestTimeline();
-	TestFractionalMotion();
+	TestCapturedWidth();
 	TestSplitScreen();
 	return CtrTest_Summary();
 }

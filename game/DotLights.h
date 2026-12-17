@@ -13,7 +13,7 @@ struct DotLightSequence
 
 struct DotLightSequence DotLights_Advance(const struct GameTracker *game, s32 timer, s32 previous, u32 players);
 struct DotLightSequence DotLights_AdvanceRace(const struct GameTracker *game);
-size_t DotLights_Draw(struct GameTracker *game, const struct DotLightSequence *sequence, int phase, struct NativeScreenGroup *groups);
+size_t DotLights_Draw(struct GameTracker *game, const struct DotLightSequence *sequence, struct NativeScreenGroup *groups);
 
 enum DotLightTimer
 {

@@ -1,6 +1,5 @@
 #include <common.h>
 #include "DotLights.h"
-#include "MAIN/PresentationPhase.h"
 #include <widescreen.h>
 
 enum
@@ -35,7 +34,7 @@ static int DotLights_Scale(const struct GameTracker *gGT)
 	return gGT->numPlyrCurrGame == 2 ? DOT_LIGHT_SCALE_2P : DOT_LIGHT_SCALE_3P4P;
 }
 
-size_t DotLights_Draw(struct GameTracker *gGT, const struct DotLightSequence *sequence, int phase, struct NativeScreenGroup *groups)
+size_t DotLights_Draw(struct GameTracker *gGT, const struct DotLightSequence *sequence, struct NativeScreenGroup *groups)
 {
 	if (gGT->numPlyrCurrGame == 0 || sequence->timer < DOT_LIGHT_TIMER_SHOW_MIN)
 	{
@@ -44,7 +43,7 @@ size_t DotLights_Draw(struct GameTracker *gGT, const struct DotLightSequence *se
 
 	size_t count = 0;
 	// Only the panel moves between ticks. Lamp changes stay on their audio cue.
-	const int timer = sequence->timer - FP_Mult(sequence->step, PresentationPhase_Bounded(gGT, phase));
+	const int timer = sequence->timer;
 	const int scale = DotLights_Scale(gGT);
 	for (s32 playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
 	{

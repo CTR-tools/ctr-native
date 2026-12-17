@@ -1,5 +1,4 @@
 #include "WindowFade.h"
-#include "MAIN/PresentationPhase.h"
 #include <platform/graphics/native_draw_distance.h>
 #include <platform/native_pgxp.h>
 
@@ -861,7 +860,7 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 }
 
 
-static struct WindowFade PushBuffer_AdvanceWindowFade(struct PushBuffer *pb)
+static s16 PushBuffer_AdvanceWindowFade(struct PushBuffer *pb)
 {
 	const s16 from = pb->fadeFromBlack_currentValue;
 	const s16 target = pb->fadeFromBlack_desiredResult;
@@ -871,7 +870,7 @@ static struct WindowFade PushBuffer_AdvanceWindowFade(struct PushBuffer *pb)
 		to = target;
 	}
 	pb->fadeFromBlack_currentValue = to;
-	return (struct WindowFade){from, to};
+	return from;
 }
 
 struct WindowFadeFrame PushBuffer_AdvanceFades(struct GameTracker *game)
@@ -892,9 +891,8 @@ struct WindowFadePacket
 	POLY_F4 f4;
 };
 
-static void PushBuffer_DrawWindowFade(const struct PushBuffer *pb, struct PrimMem *mem, struct WindowFade fade, int phase)
+static void PushBuffer_DrawWindowFade(const struct PushBuffer *pb, struct PrimMem *mem, s16 currValue)
 {
-	const int currValue = fade.from + (fade.to - fade.from) * phase / FP_ONE;
 	if (currValue != FP_ONE)
 	{
 		int fadeStrength;
@@ -945,13 +943,12 @@ static void PushBuffer_DrawWindowFade(const struct PushBuffer *pb, struct PrimMe
 	}
 }
 
-void PushBuffer_DrawFades(struct GameTracker *game, const struct WindowFadeFrame *frame, int phase)
+void PushBuffer_DrawFades(struct GameTracker *game, const struct WindowFadeFrame *frame)
 {
-	phase = PresentationPhase_Bounded(game, phase);
 	struct PrimMem *mem = &game->backBuffer->primMem;
 	for (int i = 0; i < frame->playerCount; i++)
 	{
-		PushBuffer_DrawWindowFade(&game->pushBuffer[i], mem, frame->players[i], phase);
+		PushBuffer_DrawWindowFade(&game->pushBuffer[i], mem, frame->players[i]);
 	}
-	PushBuffer_DrawWindowFade(&game->pushBuffer_UI, mem, frame->ui, phase);
+	PushBuffer_DrawWindowFade(&game->pushBuffer_UI, mem, frame->ui);
 }

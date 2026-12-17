@@ -305,6 +305,14 @@ static void TestScreenMotion(void)
 	struct NativeScreenGroup panel = {.packets = {50, 60}, .dy = 8};
 	layers.panels = &panel;
 	layers.panelCount = 1;
+	for (int step = 3; step > 0; step--)
+	{
+		NativeGpu_BeginScreenMotion(&layers, step * FP_ONE / 4);
+		memcpy(sample, current, sizeof(sample));
+		NativeGpu_ScreenPacket(50, sample, 3);
+		CTR_TEST_CHECK_EQ(sample[0].y, 2 * step - 8, "HUD panels replay the last tick displacement without drift");
+		NativeGpu_EndScreenMotion();
+	}
 	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
 	memcpy(sample, current, sizeof(sample));
 	NativeGpu_ScreenPacket(50, sample, 3);

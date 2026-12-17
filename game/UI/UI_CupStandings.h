@@ -16,5 +16,5 @@ struct CupStandingsFrame
 };
 
 bool UI_CupStandings_Prepare(struct CupStandingsFrame *frame);
-void UI_CupStandings_Draw(const struct CupStandingsFrame *frame, int phase);
+void UI_CupStandings_Draw(const struct CupStandingsFrame *frame);
 void UI_CupStandings_Finish(const struct CupStandingsFrame *frame);

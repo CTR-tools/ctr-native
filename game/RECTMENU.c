@@ -421,12 +421,11 @@ static void RECTMENU_PrepareLayout(struct RectMenu *menu, s16 width)
 
 // Custom draw callbacks may emit primitives between a parent and its child.
 // Keep that order on the tick and exclude those hierarchies from generic redraw.
-static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth, bool prepare)
+void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 {
 	uint64_t parent = screenElements.scope;
 	uint64_t owner = ScreenKey(parent, (uintptr_t)menu);
 	screenElements.scope = owner;
-	bool repeatable = true;
 	s16 baseFlags = 0;
 	s16 fontType;
 	s16 rowHeight;
@@ -447,19 +446,15 @@ static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s1
 	{
 		baseFlags = 0x1d;
 	}
-	if (prepare)
+	if ((menu->state & RECTMENU_DRAW_CALLBACK_FLAGS) == RECTMENU_DRAW_CALLBACK_FLAGS)
 	{
-		if ((menu->state & RECTMENU_DRAW_CALLBACK_FLAGS) == RECTMENU_DRAW_CALLBACK_FLAGS)
+		menu->funcState = RECTMENU_FUNC_STATE_DRAW;
+		if (menu->funcPtr)
 		{
-			repeatable = false;
-			menu->funcState = RECTMENU_FUNC_STATE_DRAW;
-			if (menu->funcPtr)
-			{
-				menu->funcPtr(menu);
-			}
+			menu->funcPtr(menu);
 		}
-		RECTMENU_PrepareLayout(menu, menuWidth);
 	}
+	RECTMENU_PrepareLayout(menu, menuWidth);
 	const s16 height = menu->height;
 	fontType = FONT_SMALL;
 	if (menu->state & USE_SMALL_FONT)
@@ -585,10 +580,7 @@ static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s1
 	{
 		const s16 childX = posX + menu->posX_prev;
 		const s16 childY = centerY + offsetY + menu->posY_prev + rowHeight + 12;
-		if (!RECTMENU_DrawHierarchy(menu->ptrNextBox_InHierarchy, childX, childY, menuWidth, prepare))
-		{
-			repeatable = false;
-		}
+		RECTMENU_DrawSelf(menu->ptrNextBox_InHierarchy, childX, childY, menuWidth);
 	}
 	if (menu->state & ONLY_DRAW_TITLE)
 	{
@@ -612,20 +604,6 @@ static bool RECTMENU_DrawHierarchy(struct RectMenu *menu, s16 posX, s16 posY, s1
 		RECTMENU_DrawFullRect(menu, &borders);
 	}
 	screenElements.scope = parent;
-	return repeatable;
-}
-
-void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 width)
-{
-	RECTMENU_DrawHierarchy(menu, posX, posY, width, true);
-}
-
-void RECTMENU_Redraw(struct RectMenu *menu)
-{
-	if (menu && menu == sdata->ptrActiveMenu)
-	{
-		RECTMENU_DrawHierarchy(menu, 0, 0, menu->width, false);
-	}
 }
 
 void RECTMENU_ClearInput(void)
@@ -811,8 +789,7 @@ static void RECTMENU_AdvanceState(void)
 	}
 }
 
-// The returned standard menu is borrowed until this scene or its menu state changes.
-struct RectMenu *RECTMENU_RunTick(struct GameTracker *game)
+void RECTMENU_RunTick(struct GameTracker *game)
 {
 	if (sdata->ptrActiveMenu || (game->gameMode1 & END_OF_RACE))
 	{
@@ -820,16 +797,15 @@ struct RectMenu *RECTMENU_RunTick(struct GameTracker *game)
 	}
 	if (!sdata->ptrActiveMenu || sdata->Loading.stage != LOAD_IDLE)
 	{
-		return NULL;
+		return;
 	}
 
 	RECTMENU_AdvanceState();
-	struct RectMenu *prepared = NULL;
 	// NOTE(aalhendi): Callbacks may replace the active menu; reload after each one.
 	struct RectMenu *currMenu = sdata->ptrActiveMenu;
 	if (!currMenu)
 	{
-		return NULL;
+		return;
 	}
 	if (!(currMenu->state & DISABLE_INPUT_ALLOW_FUNCPTRS))
 	{
@@ -839,16 +815,13 @@ struct RectMenu *RECTMENU_RunTick(struct GameTracker *game)
 		{
 			s16 width = 0;
 			RECTMENU_GetWidth(currMenu, &width, 1);
-			if (RECTMENU_DrawHierarchy(currMenu, 0, 0, width, true))
-			{
-				prepared = currMenu;
-			}
+			RECTMENU_DrawSelf(currMenu, 0, 0, width);
 		}
 	}
 	currMenu = sdata->ptrActiveMenu;
 	if (!currMenu)
 	{
-		return NULL;
+		return;
 	}
 	if (!(currMenu->state & RECTMENU_UNKNOWN_0x800))
 	{
@@ -861,9 +834,7 @@ struct RectMenu *RECTMENU_RunTick(struct GameTracker *game)
 	if (currMenu->state & NEEDS_TO_CLOSE)
 	{
 		sdata->ptrActiveMenu = NULL;
-		return NULL;
 	}
-	return prepared;
 }
 
 void RECTMENU_Show(struct RectMenu *m)

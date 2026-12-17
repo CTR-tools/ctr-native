@@ -671,7 +671,7 @@ int main(void)
 			s_buffer.primMem.cursor = lights;
 			s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
 			const struct DotLightSequence sequence = {.timer = 960, .players = 1};
-			DotLights_Draw(&s_tracker, &sequence, 0, NULL);
+			DotLights_Draw(&s_tracker, &sequence, NULL);
 			RECT bounds;
 			CTR_TEST_CHECK(DotLights_GetBounds(&s_tracker, 0, 960, &bounds), "visible lights provide bounds");
 			for (int i = 0; i < 3; i++)
@@ -702,13 +702,13 @@ int main(void)
 	DotLights_GetBounds(&s_tracker, 0, moving.timer, &current);
 	s_buffer.primMem.cursor = lights;
 	s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
-	CTR_TEST_CHECK(DotLights_Draw(&s_tracker, &moving, 0, &group) == 1 &&
+	CTR_TEST_CHECK(DotLights_Draw(&s_tracker, &moving, &group) == 1 &&
 	               group.dy == current.y - previous.y && !group.dx && group.packets.first == (uintptr_t)lights &&
 	               group.packets.end == (uintptr_t)s_buffer.primMem.cursor, "each panel moves only its own four lights");
 	const struct DotLightSequence beforeGreen = DotLights_AdvanceRace(&s_tracker);
 	s_buffer.primMem.cursor = lights;
 	s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
-	DotLights_Draw(&s_tracker, &beforeGreen, FP_ONE / 2, NULL);
+	DotLights_Draw(&s_tracker, &beforeGreen, NULL);
 	CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, s_icon.texLayout.u0, "prediction past zero cannot turn the lamp green early");
 	CTR_TEST_CHECK_EQ(lightSounds, 0, "prediction past zero cannot sound the green cue early");
 	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_GREEN;
@@ -720,11 +720,11 @@ int main(void)
 		s_buffer.primMem.cursor = lights;
 		s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
 		s_tracker.gameMode1 = i == 2 ? PAUSE_ALL : 0;
-		DotLights_Draw(&s_tracker, &green, i == 0 ? 0 : FP_ONE / 2, NULL);
+		DotLights_Draw(&s_tracker, &green, NULL);
 		CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, greenIcon.texLayout.u0, "the lamp stays green on every presentation after the cue");
 		RECT expected;
-		DotLights_GetBounds(&s_tracker, 0, i == 1 ? -16 : 0, &expected);
-		CTR_TEST_CHECK_EQ(lights[0].y0, expected.y, "the captured countdown moves between ticks and holds during pause");
+		DotLights_GetBounds(&s_tracker, 0, 0, &expected);
+		CTR_TEST_CHECK_EQ(lights[0].y0, expected.y, "drawing uses the captured countdown");
 	}
 	CTR_TEST_CHECK_EQ(lightSounds, 1, "drawing never repeats the cue");
 	CTR_TEST_CHECK_EQ(sdata->trafficLightsTimer_prevFrame, DOT_LIGHT_TIMER_GREEN, "drawing never commits a newer timer");

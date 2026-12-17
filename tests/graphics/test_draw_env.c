@@ -147,20 +147,20 @@ static void CheckFades(void)
 	{
 		db.primMem.cursor = packets;
 		memset(ot, 0, sizeof(ot));
-		PushBuffer_DrawFades(&game, &frame, 0);
+		PushBuffer_DrawFades(&game, &frame);
 		CTR_TEST_CHECK(db.primMem.cursor == packets + 2 && ot[0] && ot[1] && !ot[2], "neutral UI emits no packet");
 		CTR_TEST_CHECK_EQ(packets[0].f4.r0, 255, "black starts opaque");
 		CTR_TEST_CHECK_EQ(packets[1].tpage, 0xe1000e20u, "white uses additive blending");
 	}
 	db.primMem.cursor = packets;
-	PushBuffer_DrawFades(&game, &frame, FP_ONE / 2);
-	CTR_TEST_CHECK_EQ(packets[0].f4.r0, 191, "black fades at half phase");
-	CTR_TEST_CHECK_EQ(packets[2].f4.r0, 7, "UI interpolates from neutral");
 	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE / 2, "drawing never advances the fade");
+	const struct WindowFadeFrame next = PushBuffer_AdvanceFades(&game);
+	memset(ot, 0, sizeof(ot));
+	PushBuffer_DrawFades(&game, &next);
+	CTR_TEST_CHECK_EQ(packets[0].f4.r0, 127, "second tick draws the previously committed fade");
+	CTR_TEST_CHECK(ot[0] && !ot[1] && ot[2], "UI begins fading while the second player reaches neutral");
 	game.gameMode1 = PAUSE_ALL;
-	db.primMem.cursor = packets;
-	PushBuffer_DrawFades(&game, &frame, FP_ONE);
-	CTR_TEST_CHECK_EQ(packets[0].f4.r0, 255, "pause suppresses interpolation");
+	first->fadeFromBlack_currentValue = FP_ONE / 2;
 	first->fade_step = 0;
 	PushBuffer_AdvanceFades(&game);
 	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE, "zero step still clamps upward during pause");

@@ -1,5 +1,4 @@
 #include "UI_CupStandings.h"
-#include "../MAIN/PresentationPhase.h"
 #include <game/adventure-rules/AdventureSession.h>
 #include <character_icon.h>
 #include <level_info.h>
@@ -230,26 +229,23 @@ bool UI_CupStandings_Prepare(struct CupStandingsFrame *frame)
 	return true;
 }
 
-static SVec2 UI_CupStandings_Position(s16 x, s16 y, s16 endX, s16 endY, int tick, int phase)
+static SVec2 UI_CupStandings_Position(s16 x, s16 y, s16 endX, s16 endY, int tick)
 {
 	if (tick >= UI_CUP_STANDINGS_LERP_FRAMES)
 	{
 		return (SVec2){endX, endY};
 	}
 	// Quick skip can expose icons before their staggered start. Preserve negative time.
-	const int elapsed = tick * FP_ONE + phase;
-	const int duration = UI_CUP_STANDINGS_LERP_FRAMES * FP_ONE;
 	return (SVec2){
-		x + (int64_t)(endX - x) * elapsed / duration,
-		y + (int64_t)(endY - y) * elapsed / duration,
+		x + (int64_t)(endX - x) * tick / UI_CUP_STANDINGS_LERP_FRAMES,
+		y + (int64_t)(endY - y) * tick / UI_CUP_STANDINGS_LERP_FRAMES,
 	};
 }
 
-void UI_CupStandings_Draw(const struct CupStandingsFrame *frame, int phase)
+void UI_CupStandings_Draw(const struct CupStandingsFrame *frame)
 {
 	struct GameTracker *gGT = sdata->gGT;
 	const int numDrivers = frame->numDrivers;
-	phase = PresentationPhase_Bounded(gGT, phase);
 	s16 iconColumnOffset;
 	int i;
 	int animationFrame;
@@ -296,7 +292,7 @@ void UI_CupStandings_Draw(const struct CupStandingsFrame *frame, int phase)
 		animationFrame = frame->timer - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
 	}
 
-	drawPos = UI_CupStandings_Position(titleStartX, titleStartY, titleEndX, titleEndY, animationFrame, phase);
+	drawPos = UI_CupStandings_Position(titleStartX, titleStartY, titleEndX, titleEndY, animationFrame);
 
 	// "FINAL"
 	int titleString = LNG_FINAL;
@@ -446,7 +442,7 @@ void UI_CupStandings_Draw(const struct CupStandingsFrame *frame, int phase)
 		}
 
 		// Interpolate fly-in variables over 0x14 frames
-		drawPos = UI_CupStandings_Position(iconStartX, iconTargetY, iconEndX, iconTargetY, animationFrame, phase);
+		drawPos = UI_CupStandings_Position(iconStartX, iconTargetY, iconEndX, iconTargetY, animationFrame);
 
 		// %d
 		sprintf(text, (char *)&sdata->s_int, i + 1);
@@ -518,7 +514,7 @@ void UI_CupStandings_Draw(const struct CupStandingsFrame *frame, int phase)
 	if (!frame->totals)
 	{
 		drawPos = UI_CupStandings_Position(UI_CUP_STANDINGS_PANEL_X, pageEnterY, UI_CUP_STANDINGS_PANEL_X,
-		                                  UI_CUP_STANDINGS_PANEL_Y, frame->timer, phase);
+		                                  UI_CUP_STANDINGS_PANEL_Y, frame->timer);
 	}
 	else if (frame->timer <= UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
 	{
@@ -528,7 +524,7 @@ void UI_CupStandings_Draw(const struct CupStandingsFrame *frame, int phase)
 	else
 	{
 		drawPos = UI_CupStandings_Position(UI_CUP_STANDINGS_PANEL_X, UI_CUP_STANDINGS_PANEL_Y, UI_CUP_STANDINGS_PANEL_X,
-		                                  pageExitY, frame->timer - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME, phase);
+		                                  pageExitY, frame->timer - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME);
 	}
 
 	RECT r;

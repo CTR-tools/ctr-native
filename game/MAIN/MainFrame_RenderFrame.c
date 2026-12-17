@@ -131,7 +131,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		RenderAllHUD(gGT);
 		// HUD layout reserves the row before the timer advances.
 		const struct FinalLapFrame finalLap = UI_FinalLap_Advance(gGT);
-		renderCapture.screen.panelCount += UI_FinalLap_Draw(gGT, &finalLap, 0, renderCapture.panels + renderCapture.screen.panelCount);
+		renderCapture.screen.panelCount += UI_FinalLap_Draw(gGT, &finalLap, renderCapture.panels + renderCapture.screen.panelCount);
 	}
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 
@@ -189,7 +189,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	const struct WindowFadeFrame fades = PushBuffer_AdvanceFades(gGT);
 	renderCapture.screen.fades.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
-	PushBuffer_DrawFades(gGT, &fades, 0);
+	PushBuffer_DrawFades(gGT, &fades);
 	renderCapture.screen.fades.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
@@ -232,12 +232,12 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		    ((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0) && dotLightsLoadReady)
 		{
 			const struct DotLightSequence race = DotLights_AdvanceRace(gGT);
-			renderCapture.screen.panelCount += DotLights_Draw(gGT, &race, 0, renderCapture.panels + renderCapture.screen.panelCount);
+			renderCapture.screen.panelCount += DotLights_Draw(gGT, &race, renderCapture.panels + renderCapture.screen.panelCount);
 			struct DotLightSequence restarts[CHAOS_MAX_HUMAN_PLAYERS];
 			const int count = Chaos_AdvanceStartLights(gGT, restarts);
 			for (int i = 0; i < count; i++)
 			{
-				renderCapture.screen.panelCount += DotLights_Draw(gGT, &restarts[i], 0, renderCapture.panels + renderCapture.screen.panelCount);
+				renderCapture.screen.panelCount += DotLights_Draw(gGT, &restarts[i], renderCapture.panels + renderCapture.screen.panelCount);
 			}
 		}
 
@@ -409,7 +409,7 @@ void RenderAllHUD(struct GameTracker *gGT)
 				struct CupStandingsFrame standings;
 				if (UI_CupStandings_Prepare(&standings))
 				{
-					UI_CupStandings_Draw(&standings, 0);
+					UI_CupStandings_Draw(&standings);
 					UI_CupStandings_Finish(&standings);
 				}
 			}
