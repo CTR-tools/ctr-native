@@ -297,6 +297,8 @@ int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int
 	return 1;
 }
 
+internal void NativeFilter_Shutdown(void);
+
 void NativeRenderer_Shutdown(void)
 {
 	glDeleteVertexArrays(2, s_glVertexArray);
@@ -309,6 +311,7 @@ void NativeRenderer_Shutdown(void)
 	NativeAntialiasing_Shutdown();
 	glDeleteFramebuffers(1, &s_glVramFramebuffer);
 
+	NativeFilter_Shutdown();
 	NativeRenderer_DestroyTexture(s_vram.texture);
 
 	NativeRenderer_DestroyTexture(s_whiteTexture);
@@ -954,33 +957,32 @@ GLint u_viewPaletteLoc;
 	    "		t.w = 1.0 - t.w;\n"                                                                                                                        \
 	    "		return t;\n"                                                                                                                               \
 	    "	}\n"                                                                                                                                        \
-	    "	vec4 anisotropicTextureSample(vec2 P) {\n"                                                                                                   \
-	    "		vec2 dx = dFdx(P), dy = dFdy(P);\n"                                                                                                        \
-	    "		float lx = length(dx), ly = length(dy);\n"                                                                                                \
-	    "		vec2 major = lx >= ly ? dx : dy;\n"                                                                                                        \
-	    "		vec2 minor = lx >= ly ? dy : dx;\n"                                                                                                        \
-	    "		float majorLength = max(lx, ly);\n"                                                                                                        \
-	    "		float minorLength = min(lx, ly);\n"                                                                                                        \
-	    "		// Distribute the 16-tap budget across both pixel footprint axes.\n"                                                                      \
-	    "		float majorSamples = min(ceil(max(majorLength, 1.0)), ceil(sqrt(16.0 * max(majorLength, 1.0) / max(minorLength, 1.0))));\n"            \
-	    "		int majorCount = int(clamp(majorSamples, 1.0, 16.0));\n"                                                                                  \
-	    "		int minorCount = int(min(ceil(max(minorLength, 1.0)), floor(16.0 / float(majorCount))));\n"                                              \
-	    "		vec4 color = vec4(0.0);\n"                                                                                                                \
-	    "		float visible = 0.0, stp = 0.0, nonStp = 0.0;\n"                                                                                          \
-	    "		for (int i = 0; i < 16; ++i) {\n"                                                                                                          \
-	    "			if (i >= majorCount) break;\n"                                                                                                           \
-	    "			float majorOffset = (float(i) + 0.5) / float(majorCount) - 0.5;\n"                                                                      \
-	    "			for (int j = 0; j < 16; ++j) {\n"                                                                                                        \
-	    "				if (j >= minorCount) break;\n"                                                                                                          \
-	    "				float minorOffset = (float(j) + 0.5) / float(minorCount) - 0.5;\n"                                                                     \
-	    "				color += bilinearTextureSample(P + major * majorOffset + minor * minorOffset);\n"                                                        \
-	    "				visible += sampledVisible; stp += sampledStp; nonStp += sampledNonStp;\n"                                                               \
-	    "			}\n"                                                                                                                                     \
-	    "		}\n"                                                                                                                                      \
-	    "		float count = float(majorCount * minorCount);\n"                                                                                           \
-	    "		sampledVisible = visible / count; sampledStp = stp / count; sampledNonStp = nonStp / count;\n"                                          \
-	    "		return color / count;\n"                                                                                                                   \
-	    "	}\n"                                                                                                                                        \
+	    "	uniform sampler2DArray filtered[5];\n"                                                                   \
+	    "	vec4 sampleLayer(sampler2DArray atlas, vec2 P, float layer) {\n"                                                                          \
+	    "		vec2 size = vec2(textureSize(atlas, 0).xy);\n"                                                                                          \
+	    "		vec2 dx = dFdx(P), dy = dFdy(P);\n"                                                                                                     \
+	    "		vec4 color;\n"                                                                                                                          \
+	    "		if (bilinearFilter == 0 && max(dot(dx, dx), dot(dy, dy)) <= 1.0) {\n"                                                                   \
+	    "			// Match the packed VRAM path even on drivers that smooth magnification with AF.\n"                                                    \
+	    "			ivec2 pixel = ivec2(clamp(floor(P), vec2(0.0), size - 1.0));\n"                                                                        \
+	    "			color = texelFetch(atlas, ivec3(pixel, int(layer)), 0);\n"                                                                             \
+	    "			sampledStp = texelFetch(atlas, ivec3(pixel, int(layer) + 1), 0).r;\n"                                                                  \
+	    "		} else {\n"                                                                                                                             \
+	    "			vec2 uv = (P + (bilinearFilter != 0 ? 0.5 : 0.0)) / size;\n"                                                                           \
+	    "			color = textureGrad(atlas, vec3(uv, layer), dx / size, dy / size);\n"                                                                  \
+	    "			sampledStp = textureGrad(atlas, vec3(uv, layer + 1.0), dx / size, dy / size).r;\n"                                                     \
+	    "		}\n"                                                                                                                                    \
+	    "		sampledVisible = color.a;\n"                                                                                                            \
+	    "		sampledNonStp = max(0.0, sampledVisible - sampledStp);\n"                                                                                \
+	    "		return color;\n"                                                                                                                         \
+	    "	}\n"                                                                                                                                      \
+	    "	vec4 anisotropicTextureSample(vec2 P) {\n"                                                                                                \
+	    "		if (v_page_clut.y < 0.5) return sampleLayer(filtered[0], P, v_page_clut.x);\n"                                                           \
+	    "		if (v_page_clut.y < 1.5) return sampleLayer(filtered[1], P, v_page_clut.x);\n"                                                           \
+	    "		if (v_page_clut.y < 2.5) return sampleLayer(filtered[2], P, v_page_clut.x);\n"                                                           \
+	    "		if (v_page_clut.y < 3.5) return sampleLayer(filtered[3], P, v_page_clut.x);\n"                                                           \
+	    "		return sampleLayer(filtered[4], P, v_page_clut.x);\n"                                                                                    \
+	    "	}\n"                                                                                                                                      \
 	    "	vec4 nearestTextureSample(vec2 P) {\n"                                                                                                      \
 	    "		vec2 rg = samplePSX(P);\n"                                                                                                                 \
 	    "		float visible = texelVisible(rg);\n"                                                                                                       \
@@ -992,8 +994,8 @@ GLint u_viewPaletteLoc;
 	    "	}\n"                                                                                                                                        \
 	    "	void main() {\n"                                                                                                                            \
 	    "		vec4 color;\n"                                                                                                                             \
-	    "		if (bilinearFilter > 0) {\n"                                                                                                               \
-	    "			color = bilinearFilter > 1 ? anisotropicTextureSample(v_texcoord.xy) : bilinearTextureSample(v_texcoord.xy);\n"                           \
+	    "		if (bilinearFilter > 0 || v_format < 0.0) {\n"                                                                                           \
+	    "			color = v_format < 0.0 ? anisotropicTextureSample(v_texcoord.xy) : bilinearTextureSample(v_texcoord.xy);\n"                             \
 	    "			if(discardForSemiTransPass(sampledVisible, sampledStp, sampledNonStp)) { discard; }\n"                                                   \
 	    "		} else { color = nearestTextureSample(v_texcoord.xy); }\n"                                                                                 \
 	    "		fragColor = dither(tone(color * v_color));\n"                                                                                                    \
@@ -1063,7 +1065,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		v_page_clut.z = fract(a_page_clut.y / 64.0);\n"                                                            \
 	"		v_page_clut.w = floor(a_page_clut.y / 64.0) / 1024.0;\n"                                                    \
 	"		v_page_clut.xy += c_UVFudge;\n"                                                                             \
-	"		v_page_clut.zw += c_UVFudge;\n" GTE_PERSPECTIVE_CORRECTION \
+	"		v_page_clut.zw += c_UVFudge;\n" \
+	"		if (v_format < 0.0) v_page_clut.xy = a_page_clut;\n" GTE_PERSPECTIVE_CORRECTION \
 	"	}\n"
 
 internal int NativeRenderer_Shader_CheckShaderStatus(GLuint shader)
@@ -1586,6 +1589,8 @@ internal void NativeRenderer_InitRG8LUT(void)
 	}
 }
 
+#include "graphics/native_anisotropy.c"
+
 int NativeRenderer_InitialisePSX(void)
 {
 	SDL_memset(s_vram.cpuPixels, 0, sizeof(s_vram.cpuPixels));
@@ -1599,6 +1604,7 @@ int NativeRenderer_InitialisePSX(void)
 	NativeRenderer_InitRG8LUT();
 	NativeRenderer_GenerateCommonTextures();
 	NativeRenderer_InitialisePSXShaders();
+	NativeFilter_Init();
 	NativeRenderer_InitVRAMPipelines();
 
 #if defined(CTR_INTERNAL)
@@ -1868,7 +1874,7 @@ internal void NativeRenderer_SetShader(const ShaderID shader)
 }
 
 
-void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allowAnisotropic)
+void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat)
 {
 	switch (texFormat)
 	{
@@ -1911,7 +1917,7 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 	// churn. bilinearFilter stays here because it toggles at runtime (debug key).
 	if (u_bilinearFilterLoc >= 0)
 	{
-		NativeRenderer_SetUniform1i(UNIFORM_BILINEAR, u_bilinearFilterLoc, g_config.anisotropicFiltering && allowAnisotropic ? 2 : g_cfg_bilinearFiltering);
+		NativeRenderer_SetUniform1i(UNIFORM_BILINEAR, u_bilinearFilterLoc, g_cfg_bilinearFiltering);
 	}
 	if (u_disableDitherLoc >= 0)
 	{
@@ -2142,6 +2148,7 @@ internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
 		return;
 	}
 
+	NativeFilter_Invalidate(rect);
 	NativeRenderer_AppendCpuDirtyRect(&rect);
 }
 
@@ -2155,6 +2162,7 @@ internal void NativeRenderer_MarkGpuVRAMNewer(int x, int y, int w, int h)
 		return;
 	}
 
+	NativeFilter_Invalidate(rect);
 	const int tileX0 = rect.x / NATIVE_VRAM_TILE_SIZE;
 	const int tileY0 = rect.y / NATIVE_VRAM_TILE_SIZE;
 	const int tileX1 = (rect.x + rect.w - 1) / NATIVE_VRAM_TILE_SIZE;
@@ -2902,6 +2910,7 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 		num_vertices = MAX_VERTEX_BUFFER_SIZE;
 	}
 
+	NativeFilter_EndBatch();
 	const int bufferIndex = s_curVertexBuffer;
 	s_curVertexBuffer = (s_curVertexBuffer + 1) & 1;
 	s_boundVertexBuffer = bufferIndex;
