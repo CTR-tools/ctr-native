@@ -20,6 +20,23 @@ that level (an AI kart with the demo camera) and exits after the requested frame
 `frame_times.csv` gains `frame_vertices`, `frame_splits` and `frame_batches` columns,
 filled by `NativePerf_CountBatch` in `DrawAllSplits`.
 
+## Custom track reference runs
+
+`--bench-level` accepts a numeric level ID or an installed track identity
+such as `local:sunset-vista`. The game resolves identities after scanning
+the library and exits with an error if the identity is missing.
+
+```
+build-diag/crash_team_racing_expanded.exe --bench-level local:sunset-vista --bench-frames 480 --bench-unpaced --bench-no-vsync --bench-full-detail --perf-dir debug/perf/full
+```
+
+`--bench-full-detail` bypasses the distant geometry reductions for single-player
+custom tracks with extended draw distance and perspective correction. Enable
+both settings before comparing runs. Omit the flag for the standard geometry.
+`--bench-no-vsync` disables VSync and configuration saving for this run.
+Unpaced runs measure work per tick. Run separately with `--bench-present-60`
+in place of `--bench-unpaced` to evaluate presentation at 60 FPS.
+
 ## Comparing
 
 ```

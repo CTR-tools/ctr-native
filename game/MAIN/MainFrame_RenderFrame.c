@@ -1,4 +1,5 @@
 #include <common.h>
+#include <platform/native_bench.h>
 #include <platform/graphics/native_draw_distance.h>
 #include "../RenderLevel/RenderLevelLod.h"
 #include "../UI/UI_FinalLap.h"
@@ -757,7 +758,7 @@ static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
 	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
 	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance,
-	                      NATIVE_PGXP_TEXTURES_ACTIVE());
+	                      NATIVE_PGXP_TEXTURES_ACTIVE() && !NativeBench_FullDetail());
 
 	RenderLists_PreInit();
 }

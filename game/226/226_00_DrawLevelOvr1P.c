@@ -1,4 +1,5 @@
 #include <common.h>
+#include <platform/native_bench.h>
 #include "../RenderLevel/RenderLevelLod.h"
 
 struct DrawLevelOvr1PFaceSelector
@@ -1434,7 +1435,7 @@ static u32 DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(const struct DrawL
 	if ((scratchOffset == TOP_NEAR || scratchOffset == RECURSIVE_NEAR) && GAME_TRACKER)
 	{
 		threshold = RenderLevelLod_SubdivisionDepth(threshold, GAME_TRACKER->levelID, g_config.increaseDrawDistance,
-		                                            NATIVE_PGXP_TEXTURES_ACTIVE());
+		                                            NATIVE_PGXP_TEXTURES_ACTIVE() && !NativeBench_FullDetail());
 	}
 	u32 mask = 0;
 

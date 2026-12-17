@@ -4,11 +4,15 @@
 #include <stdbool.h>
 #include <platform/config/native_config.h>
 
-// Unattended benchmark for internal measurements: `--bench-level <levelID>
+struct NativeTrackRegistry;
+
+// Unattended benchmark for internal measurements: `--bench-level <levelID|identity>
 // [--bench-frames <n>]` starts the title's demo race (AI driver, camera following
 // it) on that level as soon as the title menu is up, and exits when the demo ends.
 // Combine it with --perf to record a repeatable lap without anyone at the pad.
 void NativeBench_ConfigureFromArgs(int argc, char **argv);
+bool NativeBench_ResolveLevel(const struct NativeTrackRegistry *registry);
+bool NativeBench_FullDetail(void);
 bool NativeBench_Active(void);
 // --bench-unpaced removes wall-clock waits and keeps loading steps repeatable.
 bool NativeBench_Unpaced(void);
