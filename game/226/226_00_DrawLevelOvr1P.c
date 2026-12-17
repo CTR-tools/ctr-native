@@ -1409,6 +1409,21 @@ static u32 DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(const struct DrawL
 	return mask;
 }
 
+static u32 DrawLevelOvr1P_GetFaceSubdivisionMask(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
+                                                  const int *indices, u32 scratchOffset)
+{
+	u32 mask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, scratchOffset);
+	if (mask && drawingMesh && nativeLevelFaces.direct)
+	{
+		const bool tiled = DrawLevelOvr1P_IsNativeLevelTexturePointer(DrawLevelOvr1P_Scratch()->mosaicTextureWord);
+		if (LevelFaces_CanDrawUnsplit(block, projected, indices, tiled))
+		{
+			return 0;
+		}
+	}
+	return mask;
+}
+
 static u32 DrawLevelOvr1P_GetProjectedNearMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices)
 {
 	return DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, 0x24);
@@ -4125,6 +4140,68 @@ static int DrawLevelOvr1P_DispatchCopiedGridNear(struct PushBuffer *pb, struct P
 	                                                  allowedMask, inheritedOtIndex);
 }
 
+// A complete 4x4 mosaic has a fixed layout. Its children inherit one OT
+// entry. The GPU projects the lattice without recursive GTE passes.
+static bool DrawLevelOvr1P_SubmitTiles(struct PrimMem *memory, u32 *ot, const struct QuadBlock *block,
+                                       const struct DrawLevelOvr1PScratchVertex *grid, const int *indices, u32 mask, bool wide)
+{
+	enum { ALL_CORNERS = 0x3c, TILE_BYTES = LEVEL_TILE_SIDE * LEVEL_TILE_SIDE * sizeof(struct TextureLayout) };
+	if (mask != ALL_CORNERS || DrawLevelOvr1P_Scratch()->directMask != DRAW_LEVEL_OVR1P_DIRECT_QUAD ||
+	    !LevelFaces_CanDrawUnsplit(block, grid, indices, false) ||
+	    DrawLevelOvr1P_GetProjectedRecursiveNearMask(grid, indices) != ALL_CORNERS)
+	{
+		return false;
+	}
+	for (int i = 0; i < 4; i++)
+	{
+		if (grid[indices[i]].depth < DrawLevelOvr1P_GetDepthClipThreshold())
+		{
+			return false;
+		}
+	}
+	const u32 helper = *CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_DIRECT_NEAR_HANDLER_TABLE_OFFSET + mask);
+	const u32 direct = DrawLevelOvr1P_GetDirectHandlerAddress(DRAW_LEVEL_OVR1P_DIRECT_QUAD);
+	u32 span;
+	if (!DrawLevelOvr1P_GetDeepestMosaicReloadGate(direct, helper, &span) || span != TILE_BYTES)
+	{
+		return false;
+	}
+	u32 address = DrawLevelOvr1P_Scratch()->mosaicTextureWord;
+	if ((s32)(DrawLevelOvr1P_Scratch()->selected4x1TableWord << 8) < 0)
+	{
+		address += span;
+	}
+	if (!DrawLevelOvr1P_IsNativeLevelSpan(address, span))
+	{
+		return false;
+	}
+
+	const u32 base = nativeLevelFaces.pointCount;
+	struct NativeLevelPoint *points = NativeLevelFaces_AppendPoints(&nativeLevelFaces, LEVEL_TILE_POINTS);
+	if (!points)
+	{
+		return false;
+	}
+	subdivision.grid = NULL;
+	LevelFaces_BuildTiles(points, grid, indices, wide);
+	residentMesh.tileGrids++;
+	struct NativeLevelCommand *cmd = memory->cursor;
+	for (int tile = 0; tile < LEVEL_TILE_SIDE * LEVEL_TILE_SIDE; tile++, cmd++)
+	{
+		const int corner = tile + tile / LEVEL_TILE_SIDE;
+		memcpy(cmd->uv, (const struct TextureLayout *)address + tile, sizeof(cmd->uv));
+		const u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(cmd->uv[1], NATIVE_LEVEL_BLEND, 0);
+		LevelFaces_SetCommand(cmd, base, 4, code);
+		cmd->corners[0] = NATIVE_LEVEL_GENERATED | corner;
+		cmd->corners[1] = corner + 1;
+		cmd->corners[2] = corner + LEVEL_TILE_STRIDE + 1;
+		cmd->corners[3] = corner + LEVEL_TILE_STRIDE;
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, ot);
+	}
+	memory->cursor = cmd;
+	return true;
+}
+
 static int Ovr226_800a3eb0_Ground4x1NearOrDirect(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                  const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                  const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, int inheritedOtIndex);
@@ -4330,7 +4407,7 @@ static int Ovr226_800a3eb0_Ground4x1NearOrDirect(struct PushBuffer *pb, struct P
                                                  const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                  const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, int inheritedOtIndex)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
@@ -4694,7 +4771,7 @@ static int Ovr226_800a4ad0_Ground4x1RenderedNearOrDirect(struct PushBuffer *pb, 
                                                          const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                          const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, u32 *inheritedOtEntry)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
@@ -5063,7 +5140,7 @@ static int Ovr226_800a5b2c_Ground4x2NearOrDirect(struct PushBuffer *pb, struct P
                                                  const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                  const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, int inheritedOtIndex)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
@@ -5400,11 +5477,17 @@ static int Ovr226_800a78a8_DynamicListNearOrDirect(struct PushBuffer *pb, struct
                                                    const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                    const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, int inheritedOtIndex)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
 		return Ovr226_800a7a58_DispatchDynamicListDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtIndex);
+	}
+
+	if (!depth && nativeLevelFaces.direct && inheritedOtIndex >= 0 &&
+	    DrawLevelOvr1P_SubmitTiles(primMem, &pb->ptrOT[inheritedOtIndex], block, projected, indices, nearMask, false))
+	{
+		return 1;
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
@@ -5698,11 +5781,17 @@ static int Ovr226_800a94c8_WideDynamicNearOrDirect(struct PushBuffer *pb, struct
                                                    const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                    const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, int inheritedOtIndex)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
 		return Ovr226_800a9678_DispatchWideDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtIndex);
+	}
+
+	if (!depth && nativeLevelFaces.direct && inheritedOtIndex >= 0 &&
+	    DrawLevelOvr1P_SubmitTiles(primMem, &pb->ptrOT[inheritedOtIndex], block, projected, indices, nearMask, true))
+	{
+		return 1;
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
@@ -5946,7 +6035,7 @@ static int Ovr226_800a69dc_Ground4x2RenderedNearOrDirect(struct PushBuffer *pb, 
                                                          const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                          const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, u32 *inheritedOtEntry)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
@@ -6373,11 +6462,17 @@ static int Ovr226_800a861c_DynamicRenderedNearOrDirect(struct PushBuffer *pb, st
                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                        const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, u32 *inheritedOtEntry)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
 		return Ovr226_800a87cc_DispatchDynamicRenderedDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtEntry);
+	}
+
+	if (!depth && nativeLevelFaces.direct && inheritedOtEntry &&
+	    DrawLevelOvr1P_SubmitTiles(primMem, inheritedOtEntry, block, projected, indices, nearMask, false))
+	{
+		return 1;
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
@@ -6767,11 +6862,17 @@ static int Ovr226_800aa23c_Quad4x4RenderedNearOrDirect(struct PushBuffer *pb, st
                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                        const struct TextureLayout *texture, int depth, u32 thresholdScratchOffset, u32 *inheritedOtEntry)
 {
-	u32 nearMask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 
 	if (nearMask == 0)
 	{
 		return Ovr226_800aa3ec_DispatchQuad4x4RenderedDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtEntry);
+	}
+
+	if (!depth && nativeLevelFaces.direct && inheritedOtEntry &&
+	    DrawLevelOvr1P_SubmitTiles(primMem, inheritedOtEntry, block, projected, indices, nearMask, true))
+	{
+		return 1;
 	}
 
 	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
@@ -7235,17 +7336,12 @@ static int Ovr226_800a1cc4_EmitFullDynamicDeepestDirectTail(struct PushBuffer *p
 	return result;
 }
 
-static u32 Ovr226_800a1be8_SelectFullDynamicNearMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 scratchOffset)
-{
-	return DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, scratchOffset);
-}
-
 static int Ovr226_800a1be8_DispatchFullDynamicNearSubdivision(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
                                                               struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex,
                                                               struct TextureLayout *texture, int depth, u32 directMask, u32 thresholdScratchOffset)
 {
 	(void)directMask;
-	u32 nearMask = Ovr226_800a1be8_SelectFullDynamicNearMask(projected, indices, thresholdScratchOffset);
+	u32 nearMask = DrawLevelOvr1P_GetFaceSubdivisionMask(block, projected, indices, thresholdScratchOffset);
 	if (nearMask == 0)
 	{
 		return Ovr226_800a1cc4_EmitFullDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture);

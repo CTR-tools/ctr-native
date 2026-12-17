@@ -85,6 +85,34 @@ static void TestSurfaceVisibility(void)
 	CTR_TEST_CHECK(LevelSurface_Front(surface.normal[1], view.eye, anchor), "folded quad selects the opposite triangle");
 }
 
+static void TestTileLattice(void)
+{
+	struct DrawLevelOvr1PScratchVertex grid[4] = {0};
+	const int indices[] = {0, 1, 2, 3};
+	struct NativeLevelPoint points[LEVEL_TILE_POINTS];
+	for (int i = 0; i < 4; i++)
+	{
+		grid[i].pos[0] = (i & 1) * 8;
+		grid[i].pos[1] = (i >> 1) * 12;
+		grid[i].color_hi[0] = i * 40;
+	}
+	grid[3].pos[2] = 16;
+	for (int wide = 0; wide <= 1; wide++)
+	{
+		LevelFaces_BuildTiles(points, grid, indices, wide);
+		for (int y = 0; y < LEVEL_TILE_STRIDE; y++)
+		{
+			for (int x = 0; x < LEVEL_TILE_STRIDE; x++)
+			{
+				struct NativeLevelPoint *p = points + y * LEVEL_TILE_STRIDE + x;
+				CTR_TEST_CHECK(p->pos[0] == 2 * x + 0.5f && p->pos[1] == 3 * y && p->rgb[0] == 10 * x + 20 * y,
+				               "tile coordinates preserve fractional edges and vertex shading");
+			}
+		}
+		CTR_TEST_CHECK(points[LEVEL_TILE_POINTS / 2].pos[2] == (wide ? 4 : 0), "wide and diagonal centers respect the surface shape");
+	}
+}
+
 static void TestOpaqueFaces(struct mesh_info *source)
 {
 	struct Level level = {0};
@@ -138,6 +166,16 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	{
 		grid[i].depth = 100;
 	}
+	CTR_TEST_CHECK(LevelFaces_CanDrawUnsplit(block, grid, corners, false), "perspective faces skip affine subdivision");
+	CTR_TEST_CHECK(!LevelFaces_CanDrawUnsplit(block, grid, corners, true), "tiled materials keep their child UVs");
+	const int crossing[] = {0, 1, 2, 8};
+	CTR_TEST_CHECK(!LevelFaces_CanDrawUnsplit(block, grid, crossing, false), "one clipped corner keeps the near-plane path");
+	residentMesh.animated[0] = true;
+	CTR_TEST_CHECK(!LevelFaces_CanDrawUnsplit(block, grid, corners, false), "animated blocks retain subdivision");
+	residentMesh.animated[0] = false;
+	nativeLevelFaces.direct = false;
+	CTR_TEST_CHECK(!LevelFaces_CanDrawUnsplit(block, grid, corners, false), "non-native views retain subdivision");
+	nativeLevelFaces.direct = true;
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, false) && (cmd.code & NATIVE_LEVEL_BLEND),
 	               "palette-dependent blend handling survives direct emission");
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block + 1, grid, corners, 4, 0x3c, false), "resident quad emits a native command");
@@ -186,6 +224,7 @@ int main(void)
 {
 	TestProjectionStats();
 	TestSurfaceVisibility();
+	TestTileLattice();
 	struct LevVertex vertices[10] = {0};
 	struct QuadBlock blocks[] = {
 	    {.index = {1, 0, 3, 2, 4, 5, 6, 7, 8}},

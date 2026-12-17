@@ -204,7 +204,7 @@ static void RenderLevel_ReleaseMesh(void)
 	Platform_Log("[LevelMesh] candidates=%u matched=%u indexed=%u sampleIndexed=%u replayIndexed=%u generated=%u\n",
 	             nativeLevelFaces.candidates, nativeLevelFaces.matched, nativeLevelFaces.draws, nativeSampleFaces.draws,
 	             nativeLevelFaces.replayDraws, nativeLevelFaces.generated);
-	Platform_Log("[LevelMesh] static draws=%u culled=%u\n", residentMesh.surfaceDraws, residentMesh.surfaceCulls);
+	Platform_Log("[LevelMesh] static draws=%u culled=%u tileGrids=%u\n", residentMesh.surfaceDraws, residentMesh.surfaceCulls, residentMesh.tileGrids);
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	free(residentVertices);

@@ -16,7 +16,7 @@ struct LevelMesh
 	bool *animated;
 	struct LevelSurface *surfaces;
 	struct LevelSurfaceView surfaceView;
-	unsigned surfaceDraws, surfaceCulls;
+	unsigned surfaceDraws, surfaceCulls, tileGrids;
 	int animatedBlocks;
 };
 

@@ -21,6 +21,77 @@ static inline bool LevelFaces_StaticBlock(const struct QuadBlock *block, size_t 
 	return true;
 }
 
+// Perspective interpolation on the GPU needs no affine subdivision. Keep
+// clipping across the eye plane and tiled high-resolution materials separate.
+static inline bool LevelFaces_CanDrawUnsplit(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *grid,
+                                              const int *indices, bool tiled)
+{
+	size_t number;
+	if (tiled || !drawingMesh || !nativeLevelFaces.direct || !LevelFaces_StaticBlock(block, &number))
+	{
+		return false;
+	}
+	for (int i = 0; i < 4; i++)
+	{
+		if (!grid[indices[i]].depth)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+enum
+{
+	LEVEL_TILE_SIDE = 4,
+	LEVEL_TILE_STRIDE = LEVEL_TILE_SIDE + 1,
+	LEVEL_TILE_POINTS = LEVEL_TILE_STRIDE * LEVEL_TILE_STRIDE,
+};
+
+static inline void LevelFaces_Average(struct NativeLevelPoint *out, const struct NativeLevelPoint *a, const struct NativeLevelPoint *b)
+{
+	for (int axis = 0; axis < 3; axis++)
+	{
+		out->pos[axis] = (a->pos[axis] + b->pos[axis]) * 0.5f;
+		out->rgb[axis] = (a->rgb[axis] + b->rgb[axis]) >> 1;
+	}
+}
+
+// A full material uses sixteen layouts on one shared 5x5 lattice. Fill each
+// edge once, preserving the two center rules and integer color rounding.
+static inline void LevelFaces_BuildTiles(struct NativeLevelPoint *points, const struct DrawLevelOvr1PScratchVertex *grid,
+                                         const int *indices, bool wide)
+{
+	for (int i = 0; i < 4; i++)
+	{
+		const struct DrawLevelOvr1PScratchVertex *v = &grid[indices[i]];
+		struct NativeLevelPoint *p = points + LEVEL_TILE_SIDE * ((i & 1) + (i >> 1) * LEVEL_TILE_STRIDE);
+		NativePgxp_GetPosition(v->pos, v->pos, p->pos);
+		memcpy(p->rgb, v->color_hi, sizeof(p->rgb));
+	}
+	for (int step = LEVEL_TILE_SIDE / 2; step; step /= 2)
+	{
+		const int row = step * LEVEL_TILE_STRIDE;
+		for (int y = 0; y <= LEVEL_TILE_SIDE; y += 2 * step)
+		{
+			for (int x = step; x < LEVEL_TILE_SIDE; x += 2 * step)
+			{
+				struct NativeLevelPoint *p = points + y * LEVEL_TILE_STRIDE + x;
+				LevelFaces_Average(p, p - step, p + step);
+			}
+		}
+		for (int y = step; y < LEVEL_TILE_SIDE; y += 2 * step)
+		{
+			for (int x = 0; x <= LEVEL_TILE_SIDE; x += step)
+			{
+				struct NativeLevelPoint *p = points + y * LEVEL_TILE_STRIDE + x;
+				const int delta = !wide && (x & step) ? row - step : row;
+				LevelFaces_Average(p, p - delta, p + delta);
+			}
+		}
+	}
+}
+
 static inline void LevelFaces_SetCommand(struct NativeLevelCommand *cmd, u32 base, int count, u32 code)
 {
 	cmd->code = (count == 4 ? NATIVE_LEVEL_QUAD : NATIVE_LEVEL_TRI) | (code & NATIVE_LEVEL_BLEND);
