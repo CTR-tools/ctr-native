@@ -20,8 +20,10 @@ that level (an AI kart with the demo camera) and exits after the requested frame
 `frame_times.csv` reports `frame_vertices`, `frame_splits` and `frame_batches`
 before submission. Compare `frame_draws` (triangle draw calls) with
 `frame_empty_passes` (mixed-palette splits where the decoded texture region
-rules out one pass). A split can issue two calls for mixed transparency or
-none when clipped. `renderer_draw_triangles_ms` measures CPU time inside
+rules out one pass). Consecutive compatible splits can share a draw after
+texture preparation, so `frame_splits` remains the parser count. A split
+can issue two calls for mixed transparency or none when clipped.
+`renderer_draw_triangles_ms` measures CPU time inside
 the draw calls, including any driver waits. It is part of `submit_splits_ms`.
 
 ## Custom track reference runs

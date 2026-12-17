@@ -1021,6 +1021,22 @@ internal enum NativeClutBlend NativeGpu_TextureBlend(TexFormat format, int clut)
 	return NativeRenderer_ClutBlend((u16)clut, format == TF_8_BIT);
 }
 
+// A mixed palette must finish both passes before the next primitive. Once
+// texture preparation rules out a pass, use the same test as the parser.
+static inline bool NativeGpu_CanAppend(const GPUDrawSplit *a, const GPUDrawSplit *b)
+{
+	return !a->psxTexturedSemiTrans && !b->psxTexturedSemiTrans && !b->clearBeforeDraw &&
+	       a->blendMode == b->blendMode && a->textureId == b->textureId && NativeGpu_SameShader(a->texFormat, b->texFormat) &&
+	       (a->texFormat != TF_32_BIT_RGBA || (a->drawenv.tw.w == b->drawenv.tw.w && a->drawenv.tw.h == b->drawenv.tw.h)) &&
+	       a->drawPrimMode == b->drawPrimMode && a->psxTextureOutputSTP == b->psxTextureOutputSTP &&
+	       a->psxDrawMaskSet == b->psxDrawMaskSet && a->allowAnisotropic == b->allowAnisotropic &&
+	       a->style.wireframe == b->style.wireframe && a->style.textureless == b->style.textureless &&
+	       a->style.tonePalette == b->style.tonePalette && a->debugText == b->debugText &&
+	       a->drawenv.dfe == b->drawenv.dfe && a->dispenv.isinter == b->dispenv.isinter &&
+	       !memcmp(&a->drawenv.clip, &b->drawenv.clip, sizeof(RECT16)) &&
+	       !memcmp(&a->dispenv.disp, &b->dispenv.disp, sizeof(RECT16));
+}
+
 internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, int clut)
 {
 	int tpage = activeDrawEnv.tpage;
@@ -1073,14 +1089,26 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, 
 	const struct NativeGpuViewStyle style = activeDrawEnv.dfe ? s_gpu.viewStyle : (struct NativeGpuViewStyle){0};
 	const bool clearBeforeDraw = style.wireframe && s_gpu.viewClearPending;
 
-	// FIXME: compare drawing environment too?
-	if (!psxTexturedSemiTrans && !clearBeforeDraw && curSplit->style.wireframe == style.wireframe && curSplit->style.textureless == style.textureless && curSplit->style.tonePalette == style.tonePalette && curSplit->blendMode == blendMode && NativeGpu_SameShader(curSplit->texFormat, texFormat) && curSplit->textureId == textureId &&
-	    curSplit->drawPrimMode == s_gpu.drawPrimMode && curSplit->psxTexturedSemiTrans == psxTexturedSemiTrans &&
-	    curSplit->psxTextureOutputSTP == psxTextureOutputSTP && curSplit->psxDrawMaskSet == s_gpu.psxDrawMaskSet &&
-	    curSplit->allowAnisotropic == allowAnisotropic &&
-	    curSplit->drawenv.clip.x == activeDrawEnv.clip.x && curSplit->drawenv.clip.y == activeDrawEnv.clip.y &&
-	    curSplit->drawenv.clip.w == activeDrawEnv.clip.w && curSplit->drawenv.clip.h == activeDrawEnv.clip.h && curSplit->drawenv.dfe == activeDrawEnv.dfe &&
-	    curSplit->debugText == s_gpu.currentSplitDebugText)
+	// Only materialize the full environments when starting a new split.
+	GPUDrawSplit next;
+	next.drawenv.clip = activeDrawEnv.clip;
+	next.drawenv.dfe = activeDrawEnv.dfe;
+	next.drawenv.tw.w = s_gpu.overrideTextureWidth;
+	next.drawenv.tw.h = s_gpu.overrideTextureHeight;
+	next.dispenv.disp = activeDispEnv.disp;
+	next.dispenv.isinter = activeDispEnv.isinter;
+	next.blendMode = blendMode;
+	next.texFormat = texFormat;
+	next.textureId = textureId;
+	next.drawPrimMode = s_gpu.drawPrimMode;
+	next.psxTexturedSemiTrans = psxTexturedSemiTrans;
+	next.psxTextureOutputSTP = psxTextureOutputSTP;
+	next.psxDrawMaskSet = s_gpu.psxDrawMaskSet;
+	next.allowAnisotropic = allowAnisotropic;
+	next.style = style;
+	next.clearBeforeDraw = clearBeforeDraw;
+	next.debugText = s_gpu.currentSplitDebugText;
+	if (s_gpu.splitIndex && NativeGpu_CanAppend(curSplit, &next))
 	{
 		return;
 	}
@@ -1092,30 +1120,17 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, 
 		NativeGpu_FlushFullBatch();
 	}
 
-	GPUDrawSplit *split = &s_gpu.splits[++s_gpu.splitIndex];
-	split->blendMode = blendMode;
-	split->texFormat = texFormat;
-	split->textureId = textureId;
-	split->drawPrimMode = s_gpu.drawPrimMode;
-	split->psxTexturedSemiTrans = psxTexturedSemiTrans;
-	split->psxTextureOutputSTP = psxTextureOutputSTP;
-	split->psxDrawMaskSet = s_gpu.psxDrawMaskSet;
-	split->allowAnisotropic = allowAnisotropic;
-	split->style = style;
-	split->clearBeforeDraw = clearBeforeDraw;
 	if (clearBeforeDraw)
 	{
 		s_gpu.viewClearPending = false;
 	}
-	split->drawenv = activeDrawEnv;
-	split->dispenv = activeDispEnv;
-	split->debugText = s_gpu.currentSplitDebugText;
-
-	split->drawenv.tw.w = s_gpu.overrideTextureWidth;
-	split->drawenv.tw.h = s_gpu.overrideTextureHeight;
-
-	split->startVertex = s_gpu.vertexIndex;
-	split->numVerts = 0;
+	next.drawenv = activeDrawEnv;
+	next.drawenv.tw.w = s_gpu.overrideTextureWidth;
+	next.drawenv.tw.h = s_gpu.overrideTextureHeight;
+	next.dispenv = activeDispEnv;
+	next.numVerts = 0;
+	next.startVertex = s_gpu.vertexIndex;
+	s_gpu.splits[++s_gpu.splitIndex] = next;
 }
 
 internal void AddSpriteSplit(bool semiTrans, bool framebufferFeedback)
@@ -1295,7 +1310,21 @@ void DrawAllSplits()
 	{
 		if (!s_skipScreenRaster || !s_gpu.splits[i].drawenv.dfe)
 		{
-			DrawSplit(&s_gpu.splits[i]);
+			GPUDrawSplit *split = &s_gpu.splits[i];
+			if (emptyPasses && split->allowAnisotropic)
+			{
+				while (i < s_gpu.splitIndex)
+				{
+					const GPUDrawSplit *next = &s_gpu.splits[i + 1];
+					if (split->startVertex + split->numVerts != next->startVertex || !NativeGpu_CanAppend(split, next))
+					{
+						break;
+					}
+					split->numVerts += next->numVerts;
+					i++;
+				}
+			}
+			DrawSplit(split);
 		}
 	}
 

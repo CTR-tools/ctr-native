@@ -198,6 +198,39 @@ static GPUDrawSplit MakeSplit(int width, int height, TextureID texture)
 	return split;
 }
 
+static void TestSplitCompatibility(void)
+{
+	CTR_TEST_SECTION("Ordered split compatibility");
+	GPUDrawSplit first = MakeSplit(512, 216, VRAM_TEXTURE);
+	GPUDrawSplit next = first;
+	next.texFormat = TF_4_BIT;
+	CTR_TEST_CHECK(NativeGpu_CanAppend(&first, &next), "per-vertex indexed formats share the PSX shader");
+	first.psxTexturedSemiTrans = true;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "the previous blended pass cannot move past another polygon");
+	first.psxTexturedSemiTrans = false;
+	next.psxTexturedSemiTrans = true;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "the next two-pass polygon stays separate");
+	next = first;
+	next.clearBeforeDraw = true;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "a view clear is a barrier");
+	next = first;
+	next.dispenv.disp.x++;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "display-relative clip origins stay separate");
+	next = first;
+	next.drawenv.clip.w--;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "distinct scissor rectangles stay separate");
+	next = first;
+	next.psxDrawMaskSet = true;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "VRAM mask changes stay separate");
+	next = first;
+	next.blendMode = BM_ADD;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "different blend equations stay separate");
+	next = first;
+	first.texFormat = next.texFormat = TF_32_BIT_RGBA;
+	next.drawenv.tw.w++;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "override texture dimensions affect sampling");
+}
+
 static void DrawOffscreen(int width, int height)
 {
 	GPUDrawSplit clear = MakeSplit(width, height, WHITE_TEXTURE);
@@ -393,6 +426,7 @@ static void TestPolygonPositions(void)
 int main(void)
 {
 	TestPolygonPositions();
+	TestSplitCompatibility();
 	TestVramMirror();
 	TestScreenMotion();
 	TestScreenElements();
@@ -543,6 +577,29 @@ int main(void)
 		DrawAllSplits();
 		CTR_TEST_CHECK_EQ(s_draws - before, blend == NATIVE_CLUT_MIXED ? 2 : 1, "only mixed regions draw twice");
 		CTR_TEST_CHECK_EQ(s_blend, blend == NATIVE_CLUT_OPAQUE ? BM_NONE : BM_ADD, "the remaining pass keeps its blend equation");
+	}
+	CTR_TEST_SECTION("neighboring triangles become compatible after texture preparation");
+	for (int blend = NATIVE_CLUT_OPAQUE; blend <= NATIVE_CLUT_BLENDED; blend += 2)
+	{
+		ClearSplits();
+		s_clutBlend = blend;
+		GPUDrawSplit *first = &s_gpu.splits[1];
+		*first = MakeSplit(512, 216, VRAM_TEXTURE);
+		first->drawenv.dfe = 1;
+		first->allowAnisotropic = true;
+		first->blendMode = blend == NATIVE_CLUT_OPAQUE ? BM_NONE : BM_ADD;
+		first->numVerts = 3;
+		GPUDrawSplit *next = &s_gpu.splits[2];
+		*next = *first;
+		next->startVertex += 3;
+		next->psxTexturedSemiTrans = true;
+		next->blendMode = BM_ADD;
+		s_gpu.splitIndex = 2;
+		s_gpu.vertexIndex = 12;
+		before = s_draws;
+		DrawAllSplits();
+		CTR_TEST_CHECK_EQ(s_draws - before, 1, "two contiguous triangles issue one draw after resolving the palette");
+		CTR_TEST_CHECK_EQ(s_blend, first->blendMode, "the combined draw keeps its original blend equation");
 	}
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();
