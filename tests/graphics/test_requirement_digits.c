@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/232/AH_RequirementDigits.h>
+#include <game/230/TitleTrophy.h>
 
 struct Glyph
 {
@@ -62,5 +63,21 @@ int main(void)
 	AH_Requirements_SelectDigits(&shown, SampleGlyph);
 	CTR_TEST_CHECK(sampled[0].view.ptrCommandList == 5 && sampled[1].view.ptrCommandList == 2,
 	               "standalone zero and nine models need no header substitution");
+	CTR_TEST_SECTION("Title trophy uses only the sampled owner's ranges");
+	hideTens = false;
+	struct InstDrawPerPlayer before = live[0].view;
+	sampled[0].view.instFlags = DRAW_SUCCESSFUL;
+	sampled[1].view = (struct InstDrawPerPlayer){.instFlags = DRAW_SUCCESSFUL, .otRangeNormal = 11,
+	                                             .otRangeSecondary = 12, .depthOffset = {13, 14}};
+	CTR_TEST_CHECK(TitleTrophy_Link(&live[0].instance, &live[1].instance, SampleGlyph) &&
+	               sampled[0].view.otRangeNormal == 11 && sampled[0].view.otRangeSecondary == 12 &&
+	               sampled[0].view.depthOffset[0] == 13 && sampled[0].view.depthOffset[1] == 14 &&
+	               (sampled[0].view.instFlags & DRAW_SUCCESSFUL), "both sampled ranges follow the owner");
+	sampled[1].view.instFlags = 0;
+	CTR_TEST_CHECK(TitleTrophy_Link(&live[0].instance, &live[1].instance, SampleGlyph) &&
+	               !(sampled[0].view.instFlags & DRAW_SUCCESSFUL), "a hidden owner suppresses the trophy");
+	hideTens = true;
+	CTR_TEST_CHECK(!TitleTrophy_Link(&live[0].instance, &live[1].instance, SampleGlyph) &&
+	               !memcmp(&live[0].view, &before, sizeof(before)), "a missing sampled owner cannot affect confirmed ranges");
 	return CtrTest_Summary();
 }

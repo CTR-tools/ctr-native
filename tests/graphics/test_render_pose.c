@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/RenderBucket/RenderPoseCache.h>
+#include <game/MAIN/SceneRenderer.h>
 
 #include <game/RenderBucket/RenderHistory.c>
 
@@ -27,6 +28,41 @@ static void TestWaterMotion(void)
 	WaterMotion_Begin(&motion, &mesh, 0);
 	CTR_TEST_CHECK(WaterMotion_Sample(&motion, &mesh, FP_ONE / 2).ptrVertexArray == vertices, "dry tracks reuse the mesh");
 	WaterMotion_Reset(&motion);
+}
+
+static void TestSceneRenderer(void)
+{
+	CTR_TEST_SECTION("One renderer selection covers confirmed and sampled models");
+	static struct GameTracker game;
+	game.numPlyrCurrGame = 1;
+	game.gameMode1 = ARCADE_MODE;
+	struct SceneRenderer route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
+	CTR_TEST_CHECK(route.nativeLevel && route.nativeModels && SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0),
+	               "single-player world models share the native route");
+	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
+	               !SceneRenderer_TransformModel(&route, &game, game.pushBuffer, SCREENSPACE_INSTANCE),
+	               "HUD and screen instances keep their own projection");
+	game.gameMode1 = MAIN_MENU;
+	game.numPlyrCurrGame = 4;
+	CTR_TEST_CHECK(route.transformWorld, "a transition cannot change an existing sample");
+	route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
+	CTR_TEST_CHECK(route.nativeModels && !route.transformWorld, "title trophy retains its title projection");
+	game.gameMode1 = ADVENTURE_ARENA;
+	game.numPlyrCurrGame = 1;
+	route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
+	CTR_TEST_CHECK(route.nativeModels && route.transformWorld, "hub world models use native transforms");
+	for (int players = 2; players <= 4; players++)
+	{
+		game.numPlyrCurrGame = players;
+		route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
+		CTR_TEST_CHECK(!route.nativeModels && !route.nativeLevel && !route.transformWorld, "split views keep their per-player routing");
+	}
+	game.numPlyrCurrGame = 1;
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP_PERSPECTIVE; mode++)
+	{
+		route = SceneRenderer_Select(&game, mode, true, game.levelID, false);
+		CTR_TEST_CHECK(route.nativeLevel && !route.nativeModels, "level diagnostics leave model settings unchanged");
+	}
 }
 
 static void TestPoseCache(void)
@@ -546,6 +582,7 @@ int main(void)
 	CTR_TEST_CHECK(shadow.posCurr.z == 100 && shadow.rotCurr.y == 10, "new kart never inherits a shadow");
 	TestFrameSelection();
 	TestVertexSampling();
+	TestSceneRenderer();
 	TestPoseCache();
 	TestAdvance();
 	TestPoseSampling();

@@ -91,7 +91,7 @@ int doCOP2(int op)
 static struct
 {
 	struct Instance inst;
-	struct InstDrawPerPlayer view;
+	struct InstDrawPerPlayer views[len(((struct GameTracker *)0)->pushBuffer)];
 } sampledKart;
 
 static struct Instance *ResolveKart(struct Instance *inst)
@@ -194,14 +194,35 @@ int main(void)
 	exhaust.owner.driverInst = &original;
 	struct Particle saved = exhaust;
 	u32 privateOT[2] = {0x00ffffff, 0x00ffffff};
-	sampledKart.view.instFlags = DRAW_SUCCESSFUL;
-	sampledKart.view.depthOffset[1] = 1;
-	sampledKart.view.otRangeNormal = (int)(uintptr_t)privateOT;
+	sampledKart.views[0].instFlags = DRAW_SUCCESSFUL;
+	sampledKart.views[0].depthOffset[1] = 1;
+	sampledKart.views[0].otRangeNormal = (int)(uintptr_t)privateOT;
 	backBuffer.primMem.guardEnd = prim + 128;
 	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
 	CHECK(privateOT[1] == NativeGpuLinks_FromHostPointer(prim));
 	CHECK(ot[4] == 0x00ffffff);
 	CHECK(memcmp(&saved, &exhaust, sizeof(saved)) == 0);
+
+	CTR_TEST_SECTION("each camera links exhaust only into its own sampled kart range");
+	for (size_t camera = 1; camera < len(sampledKart.views); camera++)
+	{
+		struct InstDrawPerPlayer *view = &sampledKart.views[camera];
+		u32 otherOT[2] = {0x00ffffff, 0x00ffffff};
+		view->instFlags = DRAW_SUCCESSFUL;
+		view->otRangeNormal = (int)(uintptr_t)otherOT;
+		view->depthOffset[0] = view->depthOffset[1] = 0;
+		pushBuffer.cameraID = (u16)camera;
+		privateOT[1] = 0x00ffffff;
+		backBuffer.primMem.cursor = prim;
+		Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+		CHECK(otherOT[0] == NativeGpuLinks_FromHostPointer(prim));
+		CHECK(privateOT[1] == 0x00ffffff && ot[4] == 0x00ffffff);
+		view->instFlags = 0;
+		backBuffer.primMem.cursor = prim;
+		Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+		CHECK(backBuffer.primMem.cursor == prim && memcmp(&saved, &exhaust, sizeof(saved)) == 0);
+	}
+	pushBuffer.cameraID = 0;
 
 	CTR_TEST_SECTION("oscillator configuration and fork particle update guards");
 	struct ParticleEmitter emitter = {0};

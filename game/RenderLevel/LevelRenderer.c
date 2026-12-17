@@ -230,9 +230,7 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 	struct LevelView view = {game, level, mesh, players, players == 1 || sdata->highDetailSplitScreenLevel};
 	if (confirmed)
 	{
-		const bool useNative = NativeBench_LevelMesh() ? game->levelID == NativeBench_LevelID()
-		                                               : players == 1 && g_config.renderer == RENDERER_NATIVE;
-		const struct LevelRenderer *requested = useNative ? &nativeLevelRenderer : NULL;
+		const struct LevelRenderer *requested = renderCapture.renderer.nativeLevel ? &nativeLevelRenderer : NULL;
 		LevelRenderRoute_Begin(&levelRenderRoute, &view, requested, &classicLevelRenderer);
 	}
 	else

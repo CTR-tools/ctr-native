@@ -7,7 +7,6 @@
 #include "RenderBucket_PgxpTranslation.h"
 #include "RenderPoseCache.h"
 #include "../ProjectionEye.h"
-#include <platform/native_bench.h>
 #include <widescreen.h>
 
 
@@ -342,6 +341,7 @@ struct RenderBucketProjectedRegs
 struct RenderBucketDrawContext
 {
 	struct NativeModelStream *models;
+	bool transformWorld;
 	u32 transform;
 	double eye[4];
 	s16 depthScale;
@@ -4176,7 +4176,7 @@ static struct RenderPoseSlot *RenderBucket_ModelPose(const struct RenderBucketDr
 static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx)
 {
 	const u32 prim = (u32)ctx->inst->funcPtr[1];
-	if (!ctx->models || !NativeBench_AllowLevelRaster() || (ctx->inst->flags & SCREENSPACE_INSTANCE) ||
+	if (!ctx->transformWorld ||
 	    (prim != RB_RETAIL_INST_PRIM_NORMAL && prim != RB_RETAIL_INST_PRIM_SELECT_RANGE && prim != RB_RETAIL_INST_PRIM_CLAMP_DEPTH))
 	{
 		return;
@@ -5193,8 +5193,8 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEntry *entry, bool sample, bool measureGrid)
 {
 	struct PrimMem *memory = &game->backBuffer->primMem;
-	const bool native = g_config.renderer == RENDERER_NATIVE && game->numPlyrCurrGame == 1 && (game->gameMode1 & ARCADE_MODE);
-	struct NativeModelStream *models = native ? NativeModels_Begin(sample) : NULL;
+	const struct SceneRenderer *renderer = &renderCapture.renderer;
+	struct NativeModelStream *models = renderer->nativeModels ? NativeModels_Begin(sample) : NULL;
 	// Count a kart once even if multiple entries emit primitives for it.
 	bool submitted[RACE_FIELD_CONFIG_MAX_RACERS] = {false};
 	struct RenderBucketExecuteScratch *scratch = RenderBucket_Scratch();
@@ -5214,6 +5214,7 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 		}
 
 		ctx.models = models;
+		ctx.transformWorld = SceneRenderer_TransformModel(renderer, game, ctx.pb, ctx.inst->flags);
 		void *start = memory->cursor;
 		RenderBucket_DispatchDrawFunc(&ctx);
 		if (measureGrid && start != memory->cursor)

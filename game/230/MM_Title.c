@@ -1,4 +1,5 @@
 #include <common.h>
+#include "TitleTrophy.h"
 #include <platform/native_bench.h>
 #include <platform/native_build_info.h>
 
@@ -351,46 +352,8 @@ struct Instance *MM_Title_Trophy(void)
 
 bool MM_Title_SetTrophyDPP(struct Instance *(*sample)(struct Instance *))
 {
-	struct Title *title;
-	register u32 secondaryFlags CTR_PSX_REGISTER("$6");
-	register struct Instance *secondary CTR_PSX_REGISTER("$5");
-	register struct Instance *primary CTR_PSX_REGISTER("$4");
-	register u32 drawFlags CTR_PSX_REGISTER("$2");
-	register u32 primaryFlags CTR_PSX_REGISTER("$3");
-
-	title = MM_TITLE_OBJECT;
-	if (!title)
-	{
-		return true;
-	}
-
-	primary = MM_Title_Trophy();
-	secondary = title->i[TITLE_TROPHY_OWNER_SLOT];
-	if (sample)
-	{
-		primary = sample(primary);
-		secondary = sample(secondary);
-		// Never link sampled primitives into the confirmed ordering table.
-		if (!primary || !secondary)
-		{
-			return !primary;
-		}
-	}
-	secondaryFlags = INST_GETIDPP(secondary)->instFlags;
-	if ((secondaryFlags & PUSHBUFFER_EXISTS) != 0)
-	{
-		return !sample;
-	}
-
-	drawFlags = secondaryFlags | ~DRAW_SUCCESSFUL;
-	primaryFlags = INST_GETIDPP(primary)->instFlags;
-	primaryFlags &= drawFlags;
-	INST_GETIDPP(primary)->instFlags = primaryFlags;
-	INST_GETIDPP(primary)->otRangeNormal = INST_GETIDPP(secondary)->otRangeNormal;
-	INST_GETIDPP(primary)->otRangeSecondary = INST_GETIDPP(secondary)->otRangeSecondary;
-	INST_GETIDPP(primary)->depthOffset[0] = INST_GETIDPP(secondary)->depthOffset[0];
-	INST_GETIDPP(primary)->depthOffset[1] = INST_GETIDPP(secondary)->depthOffset[1];
-	return true;
+	struct Title *title = MM_TITLE_OBJECT;
+	return !title || TitleTrophy_Link(title->i[TITLE_TROPHY_SLOT], title->i[TITLE_TROPHY_OWNER_SLOT], sample);
 }
 
 void MM_Title_CameraMove(struct Title *title, s16 frameIndex)

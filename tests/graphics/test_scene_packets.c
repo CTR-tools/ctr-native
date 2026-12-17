@@ -6,8 +6,51 @@ static void Link(u32 *packet, u32 *next, u32 words)
 	*packet = (words << 24) | (next ? NativeGpuLinks_FromHostPointer(next) : NATIVE_GPU_LINK_TERMINATOR);
 }
 
+static void TestPausedViews(void)
+{
+	CTR_TEST_SECTION("Paused views keep their world and HUD around a sampled 3D icon");
+	enum { VIEWS = len(((struct GameTracker *)0)->pushBuffer) };
+	u32 live[VIEWS], sample[VIEWS], icons[VIEWS][2];
+	struct
+	{
+		u32 world[VIEWS][2], icon[VIEWS][2], hud[VIEWS][2];
+	} packets;
+	struct RenderSpan spans[VIEWS];
+	u32 *items[4 * VIEWS];
+	struct ScenePacketList list = {.items = items, .capacity = len(items)};
+	NativeGpuLinks_Reset();
+	NativeGpuLinks_RegisterRangeChecked("views", live, sizeof(live));
+	NativeGpuLinks_RegisterRangeChecked("redraw", sample, sizeof(sample));
+	NativeGpuLinks_RegisterRangeChecked("paused", &packets, sizeof(packets));
+	NativeGpuLinks_RegisterRangeChecked("icons", icons, sizeof(icons));
+	for (int i = 0; i < VIEWS; i++)
+	{
+		u32 *world = packets.world[i], *icon = packets.icon[i], *hud = packets.hud[i];
+		Link(live + i, hud, 0);
+		Link(hud, icon, 1);
+		Link(icon, world, 1);
+		Link(world, i ? live + i - 1 : NULL, 1);
+		Link(sample + i, icons[i], 0);
+		Link(icons[i], i ? sample + i - 1 : NULL, 1);
+		spans[i] = (struct RenderSpan){(uintptr_t)icon, (uintptr_t)(icon + 2)};
+	}
+	for (int views = 1; views <= VIEWS; views++)
+	{
+		struct SceneLayers layers = {.models = spans, .spans = views};
+		CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, live, sample, views, views, (uintptr_t)(icons + VIEWS)) &&
+		               list.count == (size_t)views * 4, "every view retains exactly one icon");
+		for (int i = 0; i < views; i++)
+		{
+			u32 **draw = items + (views - 1 - i) * 4;
+			CTR_TEST_CHECK(draw[0] == live + i && draw[1] == packets.hud[i] &&
+			               draw[2] == icons[i] && draw[3] == packets.world[i], "each camera preserves its composition order");
+		}
+	}
+}
+
 int main(void)
 {
+	TestPausedViews();
 	u32 live[2] = {0}, sample[2] = {0};
 	u32 packets[10] = {0}, rebuilt[4] = {0};
 	NativeGpuLinks_Reset();
