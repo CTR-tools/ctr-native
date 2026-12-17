@@ -13,7 +13,6 @@ int PadSetActAlign(int port, unsigned char *table)
 
 		// NOTE(aalhendi): Keep the return value distinct from the cmdStage
 		// literal so GCC emits li $v1,1 instead of move $v1,$v0.
-		CTR_PSX_FORGET_VALUE(ret);
 		slot->cmdStage = 1;
 		slot->sendCb = _padSendActAlign;
 		slot->alignPtr = table;
@@ -36,7 +35,6 @@ s32 _padRecvActAlign(struct PsxPadSlot *slot)
 		// NOTE(aalhendi): Prevent CSE from initializing actOffs ($t2) from act
 		// ($t0) instead of $zero, and keep the 0xff constant and loop-end
 		// numAct load in retail order.
-		CTR_PSX_FORGET_VALUE(act);
 		empty = 0xff;
 		actOffs = 0;
 		do
@@ -100,7 +98,6 @@ int PadSetMainMode(int socket, int offs, int lock)
 	{
 		s32 ret = 1;
 
-		CTR_PSX_FORGET_VALUE(ret);
 		slot->cmdStage = 1;
 		slot->sendCb = _padSendMainMode;
 		slot->modeOffs = (u8)offs;
@@ -404,7 +401,7 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 		u8 *rx = slot->rxBuf;
 		struct PsxPadCombEntry *comb;
 		u8 *src;
-		register s32 count CTR_PSX_REGISTER("$7");
+		s32 count;
 		s32 firstStop;
 
 		if (rx[2] != 0)
@@ -422,7 +419,6 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 			slot->combRem = len;
 			comb->len = len;
 			count = 3;
-			CTR_PSX_FORGET_VALUE(count);
 			src = &slot->rxBuf[5];
 			if (slot->cmdSubIdx == 0)
 			{
@@ -442,13 +438,12 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 		}
 		count--;
 		firstStop = -1;
-		CTR_PSX_FORGET_VALUE(firstStop);
 		if (count != firstStop)
 		{
 			u8 *endPtr = &slot->numModes;
 			register u16 mismatch CTR_PSX_REGISTER("$10") = 0xffff;
 			u8 **cursorPtr = &psxPadCombCursor;
-			register s32 stop;
+			s32 stop;
 
 			CTR_PSX_KEEP_VALUE(endPtr);
 			CTR_PSX_KEEP_VALUE(mismatch);

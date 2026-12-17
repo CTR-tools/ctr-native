@@ -185,7 +185,6 @@ s32 SpuClearReverbWorkArea(s32 mode)
 	{
 		psxSpuTransferMode = SPU_TRANSFER_BY_DMA;
 		// NOTE(aalhendi): Prevent CSE from copying the comparison constant from $v0.
-		CTR_PSX_CLOBBER("$2");
 		restoreMode = 1;
 	}
 	more = 1;

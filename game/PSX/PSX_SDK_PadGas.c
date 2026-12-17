@@ -4,10 +4,10 @@ void PadInitMtap(unsigned char *buf1, unsigned char *buf2)
 {
 	// NOTE(aalhendi): Pin loop counters and the 0xff fill byte so GCC keeps
 	// the outer/inner induction variables and GIV bases matching retail libpad.
-	register s32 port;
-	register s32 sub;
+	s32 port;
+	s32 sub;
 	s32 j;
-	register u8 ff;
+	u8 ff;
 	struct PsxPadSlot *base;
 	struct PsxPadSlot *root;
 	struct PsxPadSlot *slot;
@@ -57,7 +57,6 @@ void PadInitMtap(unsigned char *buf1, unsigned char *buf2)
 				slot->recvBuf = root->recvBuf + rxOff;
 				// NOTE(aalhendi): Keep the recvBuf store ahead of the byte
 				// flag writes so GCC reloads slot->recvBuf for the 0xff/0 write.
-				CTR_PSX_MEMORY_BARRIER();
 				slot->flag56 = ff;
 				slot->cmdLen = 0;
 				slot->actLen = 0;

@@ -68,7 +68,6 @@ void _mtapRecvAuto(struct PsxPadSlot *slot)
 				slot->recvLen = slot->recvBufLen;
 				// NOTE(aalhendi): Retail reloads slot->recvLen for the copy
 				// bound while keeping i = 2 in the branch delay slot above.
-				CTR_PSX_MEMORY_BARRIER();
 				rx++;
 				for (; i < (s32)slot->recvLen; i++)
 				{

@@ -8,11 +8,8 @@ static inline s32 psxCdCwZero(s32 com)
 	u8 *p;
 	u8 *r;
 
-	CTR_PSX_KEEP_VALUE(c);
 	p = NULL;
-	CTR_PSX_KEEP_VALUE(p);
 	r = NULL;
-	CTR_PSX_KEEP_VALUE(r);
 	return CD_cw(c, p, r, 0);
 }
 
@@ -42,11 +39,9 @@ s32 CD_init(void)
 		u8 *p;
 		volatile u8 *st;
 		u8 *r;
-		register volatile u8 *r0;
+		volatile u8 *r0;
 
-		CTR_PSX_KEEP_VALUE(c1);
 		p = NULL;
-		CTR_PSX_KEEP_VALUE(p);
 		st = CD_controllerState;
 		st[2] = 0;
 		{
@@ -77,9 +72,8 @@ s32 CD_init(void)
 	{
 		// NOTE(aalhendi): Keep mode 0 materialized separately so move $a0, $zero
 		// fills the error branch and move $a1, $zero fills jal CD_sync.
-		register s32 m CTR_PSX_REGISTER("$4") = 0;
+		s32 m = 0;
 
-		CTR_PSX_KEEP_VALUE(m);
 		if (CD_sync(m, NULL) != CdlComplete)
 		{
 			return -1;
@@ -136,7 +130,7 @@ s32 CD_datasync(s32 mode)
 			// NOTE(aalhendi): Preserve retail printf argument evaluation and
 			// table indexing order matching PSX_SDK_CdBios.c.
 			u32 s0 = st[0];
-			register u32 s1;
+			u32 s1;
 			register const char *tag CTR_PSX_REGISTER("$5");
 			const char *const *rdyPtr;
 			u32 s0Off;

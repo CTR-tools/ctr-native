@@ -17,23 +17,11 @@ u32 *ClearOTagR(u32 *ot, int n)
 
 void DrawOTag(void *p)
 {
-	struct PsxGpuJumpTable *jtb;
-	// NOTE(aalhendi): Keep $a1 loaded before psxGpuJtb and prevent CSE from
-	// copying $a2 into $a3 instead of zeroing $a3 directly.
-	void *otArg;
-	s32 sizeArg;
-
 	if (psxGpuEnv.debug >= 2)
 	{
 		psxGpuPrintf("DrawOTag(%08x)...\n", p);
 	}
-	otArg = p;
-	CTR_PSX_KEEP_VALUE(otArg);
-	jtb = psxGpuJtb;
-	CTR_PSX_ORDER_VALUES(jtb, otArg);
-	sizeArg = 0;
-	CTR_PSX_FORGET_VALUE(sizeArg);
-	jtb->addque(jtb->otc, otArg, sizeArg, NULL);
+	psxGpuJtb->addque(psxGpuJtb->otc, p, 0, NULL);
 }
 
 DRAWENV *PutDrawEnv(DRAWENV *env)

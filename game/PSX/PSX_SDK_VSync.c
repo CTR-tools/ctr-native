@@ -56,18 +56,7 @@ int VSync(int modeArg)
 		psxVsyncWait(target, mode > 0 ? mode - 1 : 0);
 	}
 	gpuStat = *psxVsyncGpuStat;
-	// NOTE(aalhendi): Keep the GPUSTAT read ahead of loading psxVsyncTick and
-	// pinning the count argument 1 in $a1 so GCC places addiu a0,a0,1 in the
-	// jal delay slot instead of CSEing 1 into addu a0,a0,a1.
-	{
-		s32 tick = psxVsyncTick;
-		s32 one;
-
-		CTR_PSX_KEEP_VALUE(tick);
-		one = 1;
-		CTR_PSX_KEEP_VALUE(one);
-		psxVsyncWait(tick + 1, one);
-	}
+	psxVsyncWait(psxVsyncTick + 1, 1);
 	if ((gpuStat & 0x00400000u) != 0)
 	{
 		while (((gpuStat ^ *psxVsyncGpuStat) & 0x80000000u) == 0)

@@ -81,18 +81,16 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		// NOTE(aalhendi): Keep the block-count copy and initial GPU_STAT ready
 		// mask opaque to CSE so the timeout retry loop reloads 0x04000000 into
 		// $s3 matching retail libgpu.
-		register s32 tmp = rem;
-		register s32 sh;
+		s32 tmp = rem;
+		s32 sh;
 		u32 stat;
-		register u32 ready0 CTR_PSX_REGISTER("$3");
+		u32 ready0;
 
 		sh = tmp << 4;
 		rem = n - sh;
 		stat = *(volatile u32 *)psxGpuStatReg;
 		b = tmp;
-		CTR_PSX_ORDER_VALUES(stat, b);
 		ready0 = 0x04000000u;
-		CTR_PSX_KEEP_VALUE(ready0);
 		if ((stat & ready0) == 0)
 		{
 			u32 ready1 = 0x04000000u;
@@ -131,7 +129,6 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		s32 end0 = -1;
 		s32 end1;
 
-		CTR_PSX_KEEP_VALUE(end0);
 		if (rem != end0)
 		{
 			end1 = -1;
@@ -145,7 +142,7 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 	{
 		// NOTE(aalhendi): Split the GPU_STAT and DMA CHCR high constants and
 		// preserve $s4 across the BCR shift matching retail's DMA kick.
-		register u32 cmdHi = 0x04000000u;
+		u32 cmdHi = 0x04000000u;
 		volatile u32 *madr;
 		u32 chcrHi;
 
@@ -192,21 +189,19 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		// NOTE(aalhendi): Keep the block-count copy and initial GPU_STAT ready
 		// mask opaque to CSE so the timeout retry loop reloads 0x04000000 into
 		// $s3 matching retail libgpu.
-		register s32 tmp = rem;
-		register s32 sh;
+		s32 tmp = rem;
+		s32 sh;
 		u32 stat;
-		register u32 ready0 CTR_PSX_REGISTER("$3");
+		u32 ready0;
 
 		sh = tmp << 4;
 		rem = n - sh;
 		stat = *(volatile u32 *)psxGpuStatReg;
 		b = tmp;
-		CTR_PSX_ORDER_VALUES(stat, b);
 		ready0 = 0x04000000u;
-		CTR_PSX_KEEP_VALUE(ready0);
 		if ((stat & ready0) == 0)
 		{
-			register u32 ready1 = 0x04000000u;
+			u32 ready1 = 0x04000000u;
 
 			do
 			{
@@ -226,11 +221,9 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		// NOTE(aalhendi): Keep the VRAM-ready status value and initial mask
 		// opaque to CSE so the retry loop reloads 0x08000000 into $s1.
 		u32 stat = *(volatile u32 *)psxGpuStatReg;
-		register u32 vram0 CTR_PSX_REGISTER("$3");
+		u32 vram0;
 
-		CTR_PSX_KEEP_VALUE(stat);
 		vram0 = 0x08000000u;
-		CTR_PSX_KEEP_VALUE(vram0);
 		if ((stat & vram0) == 0)
 		{
 			register u32 vram1 CTR_PSX_REGISTER("$17") = 0x08000000u;
@@ -266,7 +259,7 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 	{
 		// NOTE(aalhendi): Split the GPU_STAT and DMA CHCR high constants and
 		// preserve $s4 across the BCR shift matching retail's DMA kick.
-		register u32 cmdHi = 0x04000000u;
+		u32 cmdHi = 0x04000000u;
 		volatile u32 *madr;
 		u32 chcrHi;
 

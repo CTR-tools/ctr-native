@@ -23,8 +23,8 @@ void psxCdReadReadyCb(u8 intr, u8 *result)
 	} header;
 	// NOTE(aalhendi): Anchor CD_readState in $v1 and evaluate the byte mask
 	// and CdlDataReady compare ahead of prologue saves matching retail libcd.
-	register struct PsxCdReadState *st = &CD_readState;
-	register u32 i = intr;
+	struct PsxCdReadState *st = &CD_readState;
+	u32 i = intr;
 	u32 readyVal = CdlDataReady;
 
 	st->lastResult = result;
@@ -64,7 +64,7 @@ void psxCdReadReadyCb(u8 intr, u8 *result)
 					posBase = (u8 *)&CD_readState + 32;
 					if (gotPos != *(volatile s32 *)(void *)posBase)
 					{
-						register struct PsxCdReadState *errSt;
+						struct PsxCdReadState *errSt;
 
 						psxCdPrintf("CdRead: sector error\n");
 						errSt = (struct PsxCdReadState *)(void *)(posBase - 32);
@@ -192,13 +192,12 @@ s32 CD_read_retry(s32 mode)
 	{
 		// NOTE(aalhendi): Prevent CSE from aliasing the third NULL arg to $a1
 		// matching retail's move $a1, $zero / move $a2, $zero.
-		register u32 cmd CTR_PSX_REGISTER("$4");
-		register u8 *nullParam CTR_PSX_REGISTER("$5");
+		u32 cmd;
+		u8 *nullParam;
 
 		psxCdPrintf("CdRead: retry...\n");
 		cmd = CdlPause;
 		nullParam = NULL;
-		CTR_PSX_FORGET_VALUE(nullParam);
 		CdControl(cmd, nullParam, NULL);
 		if (CdControl(CdlSetloc, (u8 *)CdLastPos(), NULL) == 0)
 		{
@@ -237,7 +236,7 @@ s32 CD_read_retry(s32 mode)
 		// NOTE(aalhendi): Order readyCb ($a0) ahead of CD_readState ($s0)
 		// matching retail libcd's callback hookup and read restart sequence.
 		s32 pos = CdPosToInt(CdLastPos());
-		register CdlCB readyCb = psxCdReadReadyCb;
+		CdlCB readyCb = psxCdReadReadyCb;
 		struct PsxCdReadState *st = &CD_readState;
 
 		st->sectorPos = pos;
