@@ -8,18 +8,17 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 	// change {1-4} -> {0-3}
 	u32 overlayIndex;
 	struct GameTracker *gGT;
-	register struct GameTracker *threadsTracker CTR_PSX_REGISTER("$3");
+	struct GameTracker *threadsTracker;
 #ifndef CTR_NATIVE
 	int loadType;
 	int packIndex;
 	struct BigHeader *bigfile;
-	register void *destination CTR_PSX_REGISTER("$7");
+	void *destination;
 	void (*callback)(struct LoadQueueSlot *);
 #endif
 
 	// NOTE(aalhendi): Keep the resident tracker reloads and queue arguments in retail instruction order.
-	CTR_PSX_LOAD_SYMBOL_PAGE(gGT, "g_gameTrackerPtr");
-	CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, "g_gameTrackerPtr", GAME_TRACKER);
+	gGT = GAME_TRACKER;
 	playerCount = numPlyrCurrGame;
 	overlayIndex = playerCount - 1;
 	// if new LOD overlay needs to load
@@ -34,18 +33,14 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 		CTR_PSX_DEPEND_VALUE(playerCount, loadType);
 		packIndex = BI_OVERLAYSECT2 + playerCount - 1;
 		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, packIndex);
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(destination, "OVR_Region2", bigfile);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(destination, "OVR_Region2", &OVR_Region2);
+		destination = &OVR_Region2;
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
 #endif
 
 		// save ID, and reload next overlay (sector read invalidation)
-		CTR_PSX_LOAD_SYMBOL_PAGE(gGT, "g_gameTrackerPtr");
-		CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, "g_gameTrackerPtr", GAME_TRACKER);
+		gGT = GAME_TRACKER;
 		gGT->overlayIndex_LOD = overlayIndex;
-		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_LOAD_SYMBOL_PAGE(threadsTracker, "g_gameTrackerPtr");
-		CTR_PSX_LOAD_WORD_FROM_PAGE(threadsTracker, threadsTracker, "g_gameTrackerPtr", GAME_TRACKER);
+		threadsTracker = GAME_TRACKER;
 		threadsTracker->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 	}
 	return;
@@ -55,12 +50,12 @@ void LOAD_OvrEndRace(u32 overlayIndex)
 {
 	register u32 endRaceIndex CTR_PSX_REGISTER("$16");
 	struct GameTracker *gGT;
-	register struct GameTracker *lodTracker CTR_PSX_REGISTER("$3");
+	struct GameTracker *lodTracker;
 #ifndef CTR_NATIVE
 	int loadType;
 	int packIndex;
 	struct BigHeader *bigfile;
-	register void *destination CTR_PSX_REGISTER("$7");
+	void *destination;
 	void (*callback)(struct LoadQueueSlot *);
 #endif
 
@@ -78,18 +73,14 @@ void LOAD_OvrEndRace(u32 overlayIndex)
 		CTR_PSX_DEPEND_VALUE(endRaceIndex, loadType);
 		packIndex = BI_OVERLAYSECT1 + endRaceIndex;
 		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, packIndex);
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(destination, "OVR_Region1", bigfile);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(destination, "OVR_Region1", &OVR_Region1);
+		destination = &OVR_Region1;
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
 #endif
 
 		// NOTE(aalhendi): Retail rereads the tracker after the queue call before resetting both overlay IDs.
-		CTR_PSX_LOAD_SYMBOL_PAGE(gGT, "g_gameTrackerPtr");
-		CTR_PSX_LOAD_WORD_FROM_PAGE(gGT, gGT, "g_gameTrackerPtr", GAME_TRACKER);
+		gGT = GAME_TRACKER;
 		gGT->overlayIndex_EndOfRace = endRaceIndex;
-		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_LOAD_SYMBOL_PAGE(lodTracker, "g_gameTrackerPtr");
-		CTR_PSX_LOAD_WORD_FROM_PAGE(lodTracker, lodTracker, "g_gameTrackerPtr", GAME_TRACKER);
+		lodTracker = GAME_TRACKER;
 		lodTracker->overlayIndex_LOD = OVERLAY_INDEX_NONE;
 	}
 	return;
@@ -126,7 +117,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 	int loadType;
 	int packIndex;
 	struct BigHeader *bigfile;
-	register void *destination CTR_PSX_REGISTER("$7");
+	void *destination;
 	void **callbackBase;
 	register u32 callbackOffset CTR_PSX_REGISTER("$2");
 	register void **callbackSlot CTR_PSX_REGISTER("$2");
@@ -153,8 +144,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 		packIndex = BI_OVERLAYSECT3 + threadIndex;
 		CTR_PSX_LOAD_WORD_AFTER(callback, *callbackSlot, packIndex);
 		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, callback);
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(destination, "OVR_Region3", bigfile);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(destination, "OVR_Region3", &OVR_Region3);
+		destination = &OVR_Region3;
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
 #else
 		// NOTE(aalhendi): Native overlays are already linked, so reset the

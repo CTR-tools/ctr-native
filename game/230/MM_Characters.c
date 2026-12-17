@@ -528,8 +528,7 @@ void MM_Characters_DrawWindows(b32 showDrivers)
 		goto LAB_Characters_DrawWindows_End;
 	}
 
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "MetaDataCharacters");
-	CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, dataPointer, "MetaDataCharacters", MetaDataCharacters);
+	characterMetadata = MetaDataCharacters;
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectDesiredIDs");
 	CTR_PSX_ADD_SYMBOL_LOW(desiredCharacterIDs, dataPointer, "mm_characterSelectDesiredIDs", mm_characterSelectDesiredIDs);
 
@@ -696,14 +695,11 @@ LAB_Characters_DrawWindows_Loop:
 	GAME_TRACKER->cameraDC[indexOrSlideFactor].cameraMode = CAMERA_MODE_FREECAM;
 
 	// Set position of player
-	CTR_PSX_CLOBBER("$3");
-	CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, "mm_characterSelectDriverPos");
-	dataPointer = CTR_PSX_PAGE_LVALUE(s16, transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_PAGE_OFFSET, mm_characterSelectDriverPos.x);
-	CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, "mm_characterSelectDriverPos", (u32)&mm_characterSelectDriverPos);
+	dataPointer = mm_characterSelectDriverPos.x;
 	driverInst->matrix.t[0] = dataPointer;
-	dataPointer = ((s16 *)transitionOffsetOrPointer)[1];
+	dataPointer = mm_characterSelectDriverPos.y;
 	driverInst->matrix.t[1] = dataPointer;
-	dataPointer = ((s16 *)transitionOffsetOrPointer)[2];
+	dataPointer = mm_characterSelectDriverPos.z;
 	driverInst->matrix.t[2] = dataPointer;
 
 	moveTimer = &mm_characterSelectMoveTimers[indexOrSlideFactor];
@@ -1698,7 +1694,7 @@ outerPlayerLoopComplete:
 				characterSelectWindowWidth = mm_characterSelectWindowWidth;
 				driverWindowTransition =
 				    (struct TransitionMeta *)((s16 *)transitionBase - -transitionWordOffset +
-				                              MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST * (sizeof(*driverWindowTransition) / sizeof(s16)));
+					                          MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST * (sizeof(*driverWindowTransition) / sizeof(s16)));
 				namePosX =
 				    (s16)((u16)driverWindowTransition->currX + (u16)mm_activeCharacterSelectWindowPos[menuPlayerIndex].x + (int)characterSelectWindowWidth / 2);
 				nameBaseY = driverWindowTransition->currY + mm_activeCharacterSelectWindowPos[menuPlayerIndex].y;

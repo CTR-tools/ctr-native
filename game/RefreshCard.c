@@ -211,7 +211,6 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	s32 numGhosts;
 	register u32 nextSlot;
 	register b32 loopUnique CTR_PSX_REGISTER("$2");
-	u32 cardPage;
 	s32 descriptionLen;
 	char *descriptionPtr;
 	char *descriptionArg;
@@ -247,8 +246,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 		question[16] = RefreshCard_GhostEncodeByte((packed >> 0x12) & 0x3f);
 		question[17] = RefreshCard_GhostEncodeByte((packed >> 0x18) & 0x3f);
 		encoded18 = RefreshCard_GhostEncodeByte(packed >> 0x1e);
-		CTR_PSX_LOAD_SYMBOL_PAGE(cardPage, "g_memcardState");
-		CTR_PSX_ADD_SYMBOL_LOW(cardStart, cardPage, "g_memcardState", &g_memcardState);
+		cardStart = &g_memcardState;
 		numGhosts = cardStart->numGhostProfilesSaved;
 		i = 0;
 		question[18] = encoded18;

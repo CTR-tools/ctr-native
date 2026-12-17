@@ -196,10 +196,8 @@ static __inline__ void SelectProfile_DrawAdvProfile_UpdateIcon(s16 index, int po
 		return;
 	}
 #endif
-	((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->icons[index].inst->matrix.t[0] =
-	    SelectProfile_UI_ConvertX(posX, SELECT_PROFILE_UI_SCALE);
-	((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->icons[index].inst->matrix.t[1] =
-	    SelectProfile_UI_ConvertY(posY, SELECT_PROFILE_UI_SCALE);
+	((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->icons[index].inst->matrix.t[0] = SelectProfile_UI_ConvertX(posX, SELECT_PROFILE_UI_SCALE);
+	((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->icons[index].inst->matrix.t[1] = SelectProfile_UI_ConvertY(posY, SELECT_PROFILE_UI_SCALE);
 	((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->icons[index].inst->matrix.t[2] = SELECT_PROFILE_UI_DEPTH;
 	((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->icons[index].inst->flags &= ~HIDE_MODEL;
 }
@@ -824,10 +822,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 
 	// NOTE(aalhendi): Retail tests the Adventure subtitle, then draws the Ghost subtitle.
 	{
-		u32 subtitlePage;
-		const s16 *subtitleTable;
-		CTR_PSX_LOAD_SYMBOL_PAGE(subtitlePage, "lngStringsSaveLoadDelete");
-		CTR_PSX_ADD_SYMBOL_LOW(subtitleTable, subtitlePage, "lngStringsSaveLoadDelete", lngStringsSaveLoadDelete);
+		const s16 *subtitleTable = lngStringsSaveLoadDelete;
 		subtitleVisible = strlen(lngStrings[subtitleTable[(memcardAction * 2) + 1]]) != 0;
 	}
 	if ((s16)rowsWithEmpty >= 7)
@@ -882,11 +877,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 		}
 	}
 
-	{
-		u32 profilePage;
-		CTR_PSX_LOAD_SYMBOL_PAGE(profilePage, "g_memcardState+48");
-		CTR_PSX_ADD_SYMBOL_LOW(profile, profilePage, "g_memcardState+48", &g_memcardState.ghostProfile_memcard[0]);
-	}
+	profile = &g_memcardState.ghostProfile_memcard[0];
 	rowsWithEmpty =
 	    (u16)CTR_PSX_PAGE_LVALUE(s16, profile, offsetof(struct MemcardState, numGhostProfilesSaved) - offsetof(struct MemcardState, ghostProfile_memcard),
 		                         g_memcardState.numGhostProfilesSaved) +
@@ -931,8 +922,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 
 			SelectProfile_DrawGhostProfile(profile, x, y, (s16)index == menu->rowSelected, (s16)index, ((s16)menu->drawStyle | (useLargeRows ? 0 : 0x40)),
 			                               memcardAction == SELECT_PROFILE_ACTION_LOAD,
-			                               (profile != NULL) && (profile->trackID != GAME_TRACKER->currLEV) &&
-			                                   (memcardAction != SELECT_PROFILE_ACTION_SAVE));
+			                               (profile != NULL) && (profile->trackID != GAME_TRACKER->currLEV) && (memcardAction != SELECT_PROFILE_ACTION_SAVE));
 			if ((s16)index++ == (s16)rowCount)
 			{
 				break;

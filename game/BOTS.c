@@ -4807,16 +4807,12 @@ struct Driver *BOTS_Driver_Init(int driverID)
 		memset(d, 0, DRIVER_NTSC_RETAIL_SIZE);
 		VehBirth_NonGhost(t, id);
 		{
-			register struct LinkedList *list CTR_PSX_REGISTER("$4") = &navBotList[(s16)navPathIndex];
-			register int driverOffset;
+			struct LinkedList *list = &navBotList[(s16)navPathIndex];
 			int frameOffset;
 			struct GameTracker *tracker;
 			struct Driver *object;
-			driverOffset = CTR_MipsSll(id, 2);
-			CTR_PSX_OBSERVE_VALUE(driverOffset);
 			frameOffset = CTR_MipsSll((s16)navPathIndex, 2);
-			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, "g_gameTrackerPtr", frameOffset);
-			CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, "g_gameTrackerPtr", GAME_TRACKER);
+			tracker = GAME_TRACKER;
 			object = t->object;
 			tracker->drivers[id] = object;
 			t->modelIndex = DYNAMIC_ROBOT_CAR;

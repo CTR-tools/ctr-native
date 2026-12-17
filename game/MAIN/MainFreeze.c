@@ -1750,10 +1750,7 @@ void MainFreeze_IfPressStart(void)
 		return;
 	}
 
-	// NOTE(aalhendi): These two fields use absolute pages in retail, unlike
-	// the nearby tracker and hint fields accessed relative to $gp.
-	CTR_PSX_LOAD_SYMBOL_PAGE(absolutePage, "ptrActiveMenu");
-	CTR_PSX_LOAD_WORD_FROM_PAGE(activeMenu, absolutePage, "ptrActiveMenu", ptrActiveMenu);
+	activeMenu = ptrActiveMenu;
 	if (activeMenu != NULL)
 	{
 		return;

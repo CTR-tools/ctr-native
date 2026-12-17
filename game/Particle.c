@@ -556,13 +556,7 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 	}
 	if (particle)
 	{
-		{
-			// NOTE(aalhendi): Form the retail table address once, before the
-			// loop. Native resolves the same table directly from game data.
-			u32 trigPage;
-			CTR_PSX_LOAD_SYMBOL_PAGE(trigPage, "g_trigApprox");
-			CTR_PSX_ADD_SYMBOL_LOW(trigTable, trigPage, "g_trigApprox", g_trigApprox);
-		}
+		trigTable = g_trigApprox;
 		// NOTE(aalhendi): These liveness hints retain retail's register
 		// allocation; they are inert in the native build.
 		payload = prim + 8;
@@ -585,7 +579,6 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			s32 cosX;
 			s32 sinY;
 
-			CTR_PSX_OBSERVE_VALUE(cameraID);
 			if ((s8)particle->driverID != -1 && (s8)particle->driverID != cameraID)
 				goto nextParticle;
 			iconGroup = particle->ptrIconGroup;
@@ -614,7 +607,6 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			idpp = NULL;
 			if (!icon)
 				goto nextParticle;
-			CTR_PSX_OBSERVE_VALUE(cameraID);
 			posX = particle->axis[PARTICLE_AXIS_POS_X].startVal >> 6;
 			posY = particle->axis[PARTICLE_AXIS_POS_Y].startVal >> 6;
 			posZ = particle->axis[PARTICLE_AXIS_POS_Z].startVal >> 6;
@@ -1022,14 +1014,14 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 		loadScaleY:
 			r22r23 = particle->axis[PARTICLE_AXIS_SCALE_Y_OR_LINE_PREV_Y].startVal;
 		matrixReady:
-		{
-			register s32 m4 CTR_PSX_REGISTER("$12") = r33;
-			CTC2(r11r12, 0);
-			CTC2(r13r21, 1);
-			CTC2(r22r23, 2);
-			CTC2(r31r32, 3);
-			CTC2(m4, 4);
-		}
+			{
+				register s32 m4 CTR_PSX_REGISTER("$12") = r33;
+				CTC2(r11r12, 0);
+				CTC2(r13r21, 1);
+				CTC2(r22r23, 2);
+				CTC2(r31r32, 3);
+				CTC2(m4, 4);
+			}
 			{
 				s32 width, height, halfWidth, halfHeight;
 				u32 *caseTwoAddress;
@@ -1119,44 +1111,44 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 				}
 			}
 		linkPrimitive:
-		{
-			u32 *ot, *otBase;
-			if (idpp)
 			{
-				sinX = scratch->depth >> 5;
-				if (sinX < (u16)idpp->depthOffset[0])
-					sinX = (u16)idpp->depthOffset[0];
-				if ((u16)idpp->depthOffset[1] < sinX)
-					sinX = (u16)idpp->depthOffset[1];
-				otBase = (u32 *)(u32)idpp->otRangeNormal;
+				u32 *ot, *otBase;
+				if (idpp)
+				{
+					sinX = scratch->depth >> 5;
+					if (sinX < (u16)idpp->depthOffset[0])
+						sinX = (u16)idpp->depthOffset[0];
+					if ((u16)idpp->depthOffset[1] < sinX)
+						sinX = (u16)idpp->depthOffset[1];
+					otBase = (u32 *)(u32)idpp->otRangeNormal;
+				}
+				else
+				{
+					sinX = (scratch->depth >> 8) + particle->otIndexOffset;
+					if (sinX < 0)
+						sinX = 0;
+					if (sinX >= 0x400)
+						sinX = 0x3ff;
+					otBase = scratch->ot;
+				}
+				ot = otBase + sinX;
+				if (flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE)
+				{
+					u32 link = CtrGpu_PrimToOTLink24(prim);
+					payload += 7;
+					*prim = *ot | PARTICLE_GPU_TAG_LENGTH_SPECIAL_LINE;
+					*ot = link;
+					prim += 7;
+				}
+				else
+				{
+					u32 link = CtrGpu_PrimToOTLink24(prim);
+					payload += 10;
+					*prim = *ot | PARTICLE_GPU_TAG_LENGTH_POLY_FT4;
+					*ot = link;
+					prim += 10;
+				}
 			}
-			else
-			{
-				sinX = (scratch->depth >> 8) + particle->otIndexOffset;
-				if (sinX < 0)
-					sinX = 0;
-				if (sinX >= 0x400)
-					sinX = 0x3ff;
-				otBase = scratch->ot;
-			}
-			ot = otBase + sinX;
-			if (flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE)
-			{
-				u32 link = CtrGpu_PrimToOTLink24(prim);
-				payload += 7;
-				*prim = *ot | PARTICLE_GPU_TAG_LENGTH_SPECIAL_LINE;
-				*ot = link;
-				prim += 7;
-			}
-			else
-			{
-				u32 link = CtrGpu_PrimToOTLink24(prim);
-				payload += 10;
-				*prim = *ot | PARTICLE_GPU_TAG_LENGTH_POLY_FT4;
-				*ot = link;
-				prim += 10;
-			}
-		}
 		nextParticle:
 			CTR_PSX_KEEP_VALUE(payload);
 			particle = particle->next;

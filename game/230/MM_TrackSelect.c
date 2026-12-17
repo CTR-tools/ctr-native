@@ -156,9 +156,6 @@ enum
 
 void MM_TrackSelect_Video_SetDefaults(void)
 {
-	u32 videoRectPage;
-	s16 *videoRect;
-
 	// track icon has been viewed for zero frames
 	mm_trackVideoPreviewFrames = 0;
 
@@ -173,12 +170,10 @@ void MM_TrackSelect_Video_SetDefaults(void)
 	videoSTR_dst_vramY = 0;
 
 	// clear RECT
-	CTR_PSX_LOAD_SYMBOL_PAGE(videoRectPage, "videoSTR_src_vramRect");
-	CTR_PSX_PAGE_LVALUE(s16, videoRectPage, MM_VIDEO_STR_SRC_RECT_PAGE_OFFSET, videoSTR_src_vramRect.x) = 0;
-	CTR_PSX_ADD_SYMBOL_LOW(videoRect, videoRectPage, "videoSTR_src_vramRect", &videoSTR_src_vramRect.x);
-	videoRect[1] = 0;
-	videoRect[2] = 0;
-	videoRect[3] = 0;
+	videoSTR_src_vramRect.x = 0;
+	videoSTR_src_vramRect.y = 0;
+	videoSTR_src_vramRect.w = 0;
+	videoSTR_src_vramRect.h = 0;
 }
 
 void MM_TrackSelect_Video_State(b32 resetPreview)
@@ -637,10 +632,8 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	}
 	else
 	{
-		u32 trackTablePage;
 		register s16 trackCountValue CTR_PSX_REGISTER("$13");
-		CTR_PSX_LOAD_SYMBOL_PAGE(trackTablePage, "mm_arcadeTracks");
-		CTR_PSX_ADD_SYMBOL_LOW(selectMenu, trackTablePage, "mm_arcadeTracks", mm_arcadeTracks);
+		selectMenu = mm_arcadeTracks;
 		currTrack = MM_TRACK_SELECT_ARCADE_TRACK_COUNT;
 		trackCountValue = currTrack;
 		numTracks = trackCountValue;
@@ -1398,12 +1391,10 @@ trackSelectionMenuDone:
 							RECT16 mapRect;
 							mapLayer = 0;
 							mapBoxHeight = MM_TRACK_SELECT_MAP_BOX_H;
-#ifdef CTR_NATIVE
 							mapTransitions = mm_trackTransitions;
+#ifdef CTR_NATIVE
 							mapRect = previewRect;
 #else
-							CTR_PSX_LOAD_SYMBOL_PAGE(mapTransitions, "mm_trackTransitions");
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(mapTransitions, "mm_trackTransitions", mm_trackTransitions);
 							{
 								register u32 mapRectWord0 CTR_PSX_REGISTER("$14");
 								register u32 mapRectWord1 CTR_PSX_REGISTER("$15");

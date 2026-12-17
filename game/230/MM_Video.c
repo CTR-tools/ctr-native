@@ -41,16 +41,14 @@ CdlLOC *mm_videoCdLocationPtr;
 void MM_Video_DecDCToutCallbackFunc(void)
 {
 	u32 *ot;
-	u32 stCdIntrPage;
 	RECT *slice;
 	if ((mm_videoFlags & MM_VIDEO_FLAG_RGB24) != 0)
 	{
-		CTR_PSX_LOAD_SYMBOL_PAGE(stCdIntrPage, "St_state8009ebf8");
-		if (CTR_PSX_PAGE_LVALUE(u32, stCdIntrPage, MM_VIDEO_ST_CD_INTERRUPT_PAGE_OFFSET, MM_VIDEO_ST_CD_INTERRUPT) != 0)
+		if (MM_VIDEO_ST_CD_INTERRUPT != 0)
 		{
 			StCdInterrupt();
 
-			CTR_PSX_PAGE_LVALUE(u32, stCdIntrPage, MM_VIDEO_ST_CD_INTERRUPT_PAGE_OFFSET, MM_VIDEO_ST_CD_INTERRUPT) = 0;
+			MM_VIDEO_ST_CD_INTERRUPT = 0;
 		}
 	}
 
@@ -163,10 +161,8 @@ void MM_Video_VLC_Decode(void)
 
 	{
 		u16 oldDecodeState;
-		u32 decodeStatePage;
 
-		CTR_PSX_LOAD_SYMBOL_PAGE(decodeStatePage, "mm_videoDecodeState");
-		oldDecodeState = CTR_PSX_PAGE_LVALUE(u16, decodeStatePage, MM_VIDEO_DECODE_STATE_PAGE_OFFSET, mm_videoDecodeState);
+		oldDecodeState = mm_videoDecodeState;
 		if ((oldDecodeState == 1) && ((mm_videoRingSectorCount - (mm_videoRingSectorCount >> 2)) <= ring.freeSectors))
 		{
 			mm_videoStallRecoveryFrames++;
@@ -183,7 +179,7 @@ void MM_Video_VLC_Decode(void)
 				mm_videoLoopEndBackloc = MM_VIDEO_BACKLOC_NONE;
 				mm_videoLoopWrapPending = 0;
 				mm_videoStalledBacklocFrames = 0;
-				CTR_PSX_PAGE_LVALUE(u16, decodeStatePage, MM_VIDEO_DECODE_STATE_PAGE_OFFSET, mm_videoDecodeState) = oldDecodeState;
+				mm_videoDecodeState = oldDecodeState;
 				mm_videoStallRecoveryFrames = 0;
 				mm_videoUnused0x38 = MM_VIDEO_BACKLOC_NONE;
 
@@ -297,122 +293,119 @@ void MM_Video_VLC_Decode(void)
 	}
 
 LAB_Video_AfterEnd:
-{
-	u32 loopStartPage;
-	register u32 loopWrapPage CTR_PSX_REGISTER("$18");
-	register CdlLOC *decodeLoc CTR_PSX_REGISTER("$20");
-	u32 symbolPage;
-
-	CTR_PSX_LOAD_SYMBOL_PAGE(loopStartPage, "mm_videoLoopStartBackloc");
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(loopWrapPage, "mm_videoLoopWrapPending", loopStartPage);
-	CTR_PSX_CLOBBER("$21");
-	backlocNone = 1;
-	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "mm_videoCdLocation3");
-	CTR_PSX_ADD_SYMBOL_LOW(decodeLoc, symbolPage, "mm_videoCdLocation3", &mm_videoCdLocation3);
-	CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "mm_videoInBuffers");
-	CTR_PSX_ADD_SYMBOL_LOW(inBuffers, symbolPage, "mm_videoInBuffers", mm_videoInBuffers);
-	do
 	{
-		mm_videoLastBackloc = backloc;
-		mm_videoLastSectorFrameCount = mm_videoSectorFrameCount;
+		u32 loopStartPage;
+		register u32 loopWrapPage CTR_PSX_REGISTER("$18");
+		register CdlLOC *decodeLoc CTR_PSX_REGISTER("$20");
+		u32 symbolPage;
 
-		// retrieve data with timeout (10 frames)
-	LAB_Video_GetNext:
+		CTR_PSX_LOAD_SYMBOL_PAGE(loopStartPage, "mm_videoLoopStartBackloc");
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(loopWrapPage, "mm_videoLoopWrapPending", loopStartPage);
+		CTR_PSX_CLOBBER("$21");
+		backlocNone = 1;
+		CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "mm_videoCdLocation3");
+		CTR_PSX_ADD_SYMBOL_LOW(decodeLoc, symbolPage, "mm_videoCdLocation3", &mm_videoCdLocation3);
+		inBuffers = mm_videoInBuffers;
 		do
 		{
-			result = StGetNext(&ring.sectorData, ring.sectorHeader);
-			if (result == 0)
+			mm_videoLastBackloc = backloc;
+			mm_videoLastSectorFrameCount = mm_videoSectorFrameCount;
+
+			// retrieve data with timeout (10 frames)
+		LAB_Video_GetNext:
+			do
 			{
-				StHEADER *sectorHeader;
-				register s32 previousFrame;
-				s32 currentFrame;
-				u32 sectorFramePage;
-
-				sectorHeader = ring.sectorHeader[0];
-				previousFrame = mm_videoLastSectorFrameCount;
-				currentFrame = sectorHeader->frameCount;
-				CTR_PSX_LOAD_SYMBOL_PAGE(sectorFramePage, "mm_videoSectorFrameCount");
-				CTR_PSX_PAGE_LVALUE(s32, sectorFramePage, MM_VIDEO_SECTOR_FRAME_COUNT_PAGE_OFFSET, mm_videoSectorFrameCount) = currentFrame;
-
-				if (currentFrame == previousFrame)
+				result = StGetNext(&ring.sectorData, ring.sectorHeader);
+				if (result == 0)
 				{
-					StFreeRing(ring.sectorData);
-					goto LAB_Video_GetNext;
-				}
+					StHEADER *sectorHeader;
+					register s32 previousFrame;
+					s32 currentFrame;
 
-				if (0 < CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc))
-				{
-					result = CdPosToInt(&sectorHeader->loc);
-					waitTime = MM_VIDEO_VLC_WAIT_FRAMES;
+					sectorHeader = ring.sectorHeader[0];
+					previousFrame = mm_videoLastSectorFrameCount;
+					currentFrame = sectorHeader->frameCount;
+					mm_videoSectorFrameCount = currentFrame;
 
-					if (CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc) <= result)
+					if (currentFrame == previousFrame)
 					{
-						u32 *sectorData;
-
-						sectorData = ring.sectorData;
-						CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) = backlocNone;
-						StFreeRing(sectorData);
+						StFreeRing(ring.sectorData);
 						goto LAB_Video_GetNext;
 					}
-					if (CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) == backlocNone)
+
+					if (0 < CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc))
 					{
-						CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc) = MM_VIDEO_BACKLOC_NONE;
-						CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) = 0;
-						mm_videoLastBackloc = backloc;
+						result = CdPosToInt(&sectorHeader->loc);
+						waitTime = MM_VIDEO_VLC_WAIT_FRAMES;
+
+						if (CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc) <= result)
+						{
+							u32 *sectorData;
+
+							sectorData = ring.sectorData;
+							CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) = backlocNone;
+							StFreeRing(sectorData);
+							goto LAB_Video_GetNext;
+						}
+						if (CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) == backlocNone)
+						{
+							CTR_PSX_PAGE_LVALUE(s32, loopStartPage, MM_VIDEO_LOOP_START_BACKLOC_PAGE_OFFSET, mm_videoLoopStartBackloc) = MM_VIDEO_BACKLOC_NONE;
+							CTR_PSX_PAGE_LVALUE(s32, loopWrapPage, MM_VIDEO_LOOP_WRAP_PENDING_PAGE_OFFSET, mm_videoLoopWrapPending) = 0;
+							mm_videoLastBackloc = backloc;
+						}
 					}
-				}
 
-				size = DecDCTBufSize(ring.sectorData);
+					size = DecDCTBufSize(ring.sectorData);
 
-				if (mm_videoVlcBufferSize < size)
-				{
-					mm_videoDrawNextFrame = 0;
+					if (mm_videoVlcBufferSize < size)
+					{
+						mm_videoDrawNextFrame = 0;
+						StFreeRing(ring.sectorData);
+						return;
+					}
+
+					{
+						u32 symbolPage;
+						register u32 *sectorData CTR_PSX_REGISTER("$4");
+						u32 a1Value;
+						register void *vlcTable CTR_PSX_REGISTER("$6");
+						register u32 v1Value CTR_PSX_REGISTER("$3");
+
+						sectorData = ring.sectorData;
+						a1Value = (u32)ring.sectorHeader[0];
+						vlcTable = ptrVlcTable;
+						v1Value = ((StHEADER *)a1Value)->loc.minute;
+						CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, "mm_videoCdLocation3", v1Value);
+						CTR_PSX_PAGE_LVALUE(u8, symbolPage, MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET, decodeLoc->minute) = v1Value;
+						decodeLoc->second = ((StHEADER *)a1Value)->loc.second;
+						v1Value = a1Value;
+						CTR_PSX_OBSERVE_VALUE(v1Value);
+						decodeLoc->sector = ((StHEADER *)v1Value)->loc.sector;
+						symbolPage = (u32)ring.sectorHeader[0];
+						CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(v1Value, "mm_videoVlcBufferIndex", symbolPage);
+						a1Value = ((StHEADER *)symbolPage)->loc.track;
+						symbolPage = CTR_PSX_PAGE_LVALUE(u16, v1Value, MM_VIDEO_VLC_BUFFER_INDEX_PAGE_OFFSET, mm_videoVlcBufferIndex);
+						symbolPage = (symbolPage << 2) + (u32)inBuffers;
+						decodeLoc->track = a1Value;
+						a1Value = *(u32 *)symbolPage;
+
+						// VLC Decode
+						// last parameter is "VLC Table"
+						DecDCTvlc2(sectorData, (u32 *)a1Value, vlcTable);
+					}
+
+					// ready to draw next frame
+					mm_videoDrawNextFrame = backlocNone;
+
 					StFreeRing(ring.sectorData);
 					return;
 				}
+				waitTime--;
+			} while (waitTime != 0);
 
-				{
-					u32 symbolPage;
-					register u32 *sectorData CTR_PSX_REGISTER("$4");
-					u32 a1Value;
-					register void *vlcTable CTR_PSX_REGISTER("$6");
-					register u32 v1Value CTR_PSX_REGISTER("$3");
-
-					sectorData = ring.sectorData;
-					a1Value = (u32)ring.sectorHeader[0];
-					vlcTable = ptrVlcTable;
-					v1Value = ((StHEADER *)a1Value)->loc.minute;
-					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, "mm_videoCdLocation3", v1Value);
-					CTR_PSX_PAGE_LVALUE(u8, symbolPage, MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET, decodeLoc->minute) = v1Value;
-					decodeLoc->second = ((StHEADER *)a1Value)->loc.second;
-					v1Value = a1Value;
-					CTR_PSX_OBSERVE_VALUE(v1Value);
-					decodeLoc->sector = ((StHEADER *)v1Value)->loc.sector;
-					symbolPage = (u32)ring.sectorHeader[0];
-					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(v1Value, "mm_videoVlcBufferIndex", symbolPage);
-					a1Value = ((StHEADER *)symbolPage)->loc.track;
-					symbolPage = CTR_PSX_PAGE_LVALUE(u16, v1Value, MM_VIDEO_VLC_BUFFER_INDEX_PAGE_OFFSET, mm_videoVlcBufferIndex);
-					symbolPage = (symbolPage << 2) + (u32)inBuffers;
-					decodeLoc->track = a1Value;
-					a1Value = *(u32 *)symbolPage;
-
-					// VLC Decode
-					// last parameter is "VLC Table"
-					DecDCTvlc2(sectorData, (u32 *)a1Value, vlcTable);
-				}
-
-				// ready to draw next frame
-				mm_videoDrawNextFrame = backlocNone;
-
-				StFreeRing(ring.sectorData);
-				return;
-			}
-			waitTime--;
-		} while (waitTime != 0);
-
-		mm_videoDrawNextFrame = 0;
-	} while (0);
-}
+			mm_videoDrawNextFrame = 0;
+		} while (0);
+	}
 }
 
 void MM_Video_StartStream(s32 cdStartSector, s32 streamFrameCount)
