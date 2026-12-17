@@ -134,11 +134,9 @@ u32 psxGpuGetTexWin(RECT16 *tw)
 	wp[0] = xv;
 	CTR_PSX_MEMORY_BARRIER();
 	wv = (-(s32)tw->w) & 0xff;
-	CTR_PSX_KEEP_VALUE(wv);
 	wv >>= 3;
 	wp[2] = (u32)wv;
 	yv = (u32)(u8)tw->y;
-	CTR_PSX_ORDER_VALUES(yv, xv);
 	xv <<= 10;
 	yv >>= 3;
 	wp[1] = yv;
@@ -188,7 +186,6 @@ s32 psxGpuOtc(u32 *ot, s32 n)
 		u32 stat = *psxGpuOtcChcr;
 		register u32 busy0;
 
-		CTR_PSX_KEEP_VALUE(stat);
 		busy0 = 0x01000000u;
 		if ((stat & busy0) == 0)
 		{
@@ -293,7 +290,6 @@ s32 psxGpuAddQue(void (*fn)(void *, s32), void *arg1, s32 size, s32 arg3)
 			register u32 *src;
 			u32 *base = psxGpuQue[0].data;
 
-			CTR_PSX_KEEP_VALUE(base);
 			src = (u32 *)arg1;
 			while (i < size / 4)
 			{
@@ -330,10 +326,9 @@ s32 psxGpuDmaIntr(void)
 	{
 		// NOTE(aalhendi): Hoist the GPU-ready and DMA-busy masks into $s1/$s0
 		// across the drain loop matching retail libgpu's loop invariants.
-		register u32 readyBit CTR_PSX_REGISTER("$17") = 0x04000000u;
+		u32 readyBit = 0x04000000u;
 		u32 busyBit = 0x01000000u;
 
-		CTR_PSX_KEEP_VALUE(busyBit);
 		do
 		{
 			if (((psxGpuQueTail + 1) & 0x3f) == psxGpuQueHead && psxGpuEnv.drawSyncCb == NULL)

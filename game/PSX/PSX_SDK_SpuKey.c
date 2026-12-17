@@ -59,7 +59,6 @@ void SpuSetKey(int on_off, unsigned int voice_bit)
 		rq[2] = (u16)voice_bit;
 		rq[3] = (u16)hi;
 		psxSpuRQMask |= 1u;
-		CTR_PSX_MEMORY_BARRIER();
 		{
 			u32 invLo = ~voice_bit;
 

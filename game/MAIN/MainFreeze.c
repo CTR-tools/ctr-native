@@ -1378,7 +1378,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	register u32 remMask CTR_PSX_REGISTER("$2");
 	u32 remBits0;
 	register u32 tokenBits CTR_PSX_REGISTER("$2");
-	register struct GameTracker *mapTracker CTR_PSX_REGISTER("$5");
+	struct GameTracker *mapTracker;
 	register u32 gameMode CTR_PSX_REGISTER("$2");
 	u32 pauseMask;
 	register u32 modeForBranch CTR_PSX_REGISTER("$4");
@@ -1609,7 +1609,6 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		// when loading is done
 		// remove bits for Relic Race or Crystal Challenge
 		remSource = g_loadingRemBitsConfig0;
-		CTR_PSX_KEEP_VALUE_RELAXED(remSource);
 		g_loadingAddBitsConfig0 = addBits0;
 		CTR_PSX_MEMORY_BARRIER();
 		remMask = RELIC_RACE | CRYSTAL_CHALLENGE;
@@ -1618,10 +1617,8 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		// when loading is done
 		// remove bit for CTR Token Challenge
 		tokenBits = g_loadingRemBitsConfig8;
-		CTR_PSX_KEEP_VALUE_RELAXED(tokenBits);
 
 		mapTracker = GAME_TRACKER;
-		CTR_PSX_KEEP_VALUE_RELAXED(mapTracker);
 		tokenBits |= TOKEN_RACE;
 		g_loadingRemBitsConfig8 = tokenBits;
 		gameMode = mapTracker->gameMode1;

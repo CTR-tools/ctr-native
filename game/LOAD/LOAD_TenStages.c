@@ -52,7 +52,7 @@ static void LOAD_NativeAudio_SetStateAfterBankReload(u32 state)
 
 int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, struct BigHeader *incomingBigfile)
 {
-	register struct BigHeader *bigfile CTR_PSX_REGISTER("$20") = incomingBigfile;
+	struct BigHeader *bigfile = incomingBigfile;
 
 	// NOTE(aalhendi): Retail receives a tracker in a0 but reloads the global
 	// tracker throughout this routine. The native caller passes that same pointer.

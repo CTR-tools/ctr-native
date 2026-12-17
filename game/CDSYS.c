@@ -817,7 +817,7 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	struct XaSize *xas;
 	s32 sum;
 	s32 *cdPositions;
-	register CdlLOC *loc CTR_PSX_REGISTER("$18");
+	CdlLOC *loc;
 	s32 prefix;
 	s32 *firstXa;
 	s32 *positionsBase;

@@ -8,7 +8,7 @@ void *memmove(void *dst, const void *src, u32 count)
 	// NOTE(aalhendi): Retail PsyQ memmove returns the post-loop d pointer,
 	// compares count as signed, and routes the backward-copy branch through
 	// the shared jr $ra epilogue.
-	void *ret CTR_PSX_LOCAL_REGISTER_HINT("$2");
+	void *ret;
 
 	if (d >= s)
 	{

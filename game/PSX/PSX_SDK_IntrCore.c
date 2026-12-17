@@ -85,10 +85,9 @@ void trapIntr(void)
 		{
 			// NOTE(aalhendi): Pin the shift base 1 in $s3 and callback table
 			// base in $s4 across the nested dispatch loop matching retail.
-			register s32 bit1 CTR_PSX_REGISTER("$19") = 1;
+			s32 bit1 = 1;
 			void (**cbBase)(void) = env->callbacks;
 
-			CTR_PSX_KEEP_VALUE(bit1);
 			do
 			{
 				s32 i = 0;

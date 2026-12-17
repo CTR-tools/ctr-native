@@ -849,7 +849,6 @@ s32 _mtapTxByte(struct PsxPadSlot *slotArg, s32 mtapActive)
 			}
 			else
 			{
-				CTR_PSX_FORGET_VALUE(cmd);
 				ret = cmd & 0xff;
 			}
 		}

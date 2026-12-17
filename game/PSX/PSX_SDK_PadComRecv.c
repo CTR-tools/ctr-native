@@ -12,7 +12,6 @@ s32 _padComRecvHeader(struct PsxPadSlot *slot)
 		s32 b0 = slot->rxBuf[0];
 		s32 eight;
 
-		CTR_PSX_KEEP_VALUE(b0);
 		eight = 8;
 		if ((b0 >> 4) == eight)
 		{

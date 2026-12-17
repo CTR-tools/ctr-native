@@ -60,12 +60,11 @@ int sprintf(char *buf, const char *fmt, ...)
 	{
 		// NOTE(aalhendi): Hoist ASCII character constants ('-', '+', ' ', '0')
 		// into $s7, $s6, $s5, and $s3 ahead of the format loop matching retail.
-		register s32 chMinus CTR_PSX_REGISTER("$23") = '-';
-		register s32 chPlus CTR_PSX_REGISTER("$22") = '+';
-		register s32 chSpace CTR_PSX_REGISTER("$21") = ' ';
+		s32 chMinus = '-';
+		s32 chPlus = '+';
+		s32 chSpace = ' ';
 		s32 chZero = '0';
 
-		CTR_PSX_KEEP_VALUE(chMinus);
 		do
 		{
 			if (ch != '%')
@@ -81,7 +80,6 @@ int sprintf(char *buf, const char *fmt, ...)
 				register u32 w1 = def[1];
 				u32 w2 = def[2];
 
-				CTR_PSX_ORDER_VALUES(w0, w1);
 				specU.w[0] = w0;
 				specU.w[1] = w1;
 				specU.w[2] = w2;
@@ -188,307 +186,307 @@ int sprintf(char *buf, const char *fmt, ...)
 				}
 			}
 		next_conv:
-		{
-			// NOTE(aalhendi): Pin the integer conversion value in $a0
-			// across %d/%i/%u/%o/%x/%X matching retail libapi.
-			u32 uval;
-
-			switch (ch)
 			{
-			case 'h':
-				specU.w[0] |= 0x20u;
-				ch = *(const s8 *)(++fmt);
-				goto next_conv;
-			case 'l':
-				specU.w[0] |= 0x40u;
-				ch = *(const s8 *)(++fmt);
-				goto next_conv;
-			case 'L':
-				specU.w[0] |= 0x80u;
-				ch = *(const s8 *)(++fmt);
-				goto next_conv;
-			case 'd':
-			case 'i':
-			{
-				register s32 val CTR_PSX_REGISTER("$4");
-				u32 flags;
+				// NOTE(aalhendi): Pin the integer conversion value in $a0
+				// across %d/%i/%u/%o/%x/%X matching retail libapi.
+				u32 uval;
 
-				PSX_VA_POP(ap, s32, val);
-				flags = specU.w[0];
-				if (psxFmtBit(flags, 5) != 0)
+				switch (ch)
 				{
-					// NOTE(aalhendi): Stage the 16-bit sign-extension shift
-					// in $v0 so sll fills the branch delay slot without
-					// clobbering $a0.
-					register s32 sh CTR_PSX_REGISTER("$2") = (s32)((u32)val << 16);
+				case 'h':
+					specU.w[0] |= 0x20u;
+					ch = *(const s8 *)(++fmt);
+					goto next_conv;
+				case 'l':
+					specU.w[0] |= 0x40u;
+					ch = *(const s8 *)(++fmt);
+					goto next_conv;
+				case 'L':
+					specU.w[0] |= 0x80u;
+					ch = *(const s8 *)(++fmt);
+					goto next_conv;
+				case 'd':
+				case 'i':
+				{
+					register s32 val CTR_PSX_REGISTER("$4");
+					u32 flags;
 
-					val = sh >> 16;
-				}
-				if (val < 0)
-				{
-					uval = 0u - (u32)val;
-					specU.s.sign = (s8)chMinus;
-				}
-				else
-				{
-					uval = (u32)val;
-					if (psxFmtBit(flags, 1) != 0)
+					PSX_VA_POP(ap, s32, val);
+					flags = specU.w[0];
+					if (psxFmtBit(flags, 5) != 0)
 					{
-						specU.s.sign = (s8)chPlus;
+						// NOTE(aalhendi): Stage the 16-bit sign-extension shift
+						// in $v0 so sll fills the branch delay slot without
+						// clobbering $a0.
+						register s32 sh CTR_PSX_REGISTER("$2") = (s32)((u32)val << 16);
+
+						val = sh >> 16;
 					}
-				}
-				goto format_dec;
-			}
-			case 'u':
-			{
-				PSX_VA_POP(ap, u32, uval);
-				if (psxFmtBit(specU.w[0], 5) != 0)
-				{
-					uval &= 0xffffu;
-				}
-				specU.s.sign = '\0';
-			format_dec:
-			{
-				u32 flags = specU.w[0];
-
-				if (psxFmtBit(flags, 4) == 0)
-				{
-					if (psxFmtBit(flags, 3) != 0)
+					if (val < 0)
 					{
-						s32 w = specU.s.width;
-
-						specU.s.prec = w;
-						if (specU.s.sign != '\0')
-						{
-							specU.s.prec = w - 1;
-						}
-					}
-					if (specU.s.prec <= 0)
-					{
-						specU.s.prec = 1;
-					}
-				}
-			}
-				len = 0;
-				while (uval != 0)
-				{
-					// NOTE(aalhendi): Pin quotient ($v1) and digit ($v0) so
-					// sb fills the loop-back delay slot matching retail.
-					u32 q = uval / 10u;
-					u32 rem;
-
-					--p;
-					len++;
-					rem = (uval - q * 10u) + '0';
-					CTR_PSX_KEEP_VALUE(rem);
-					uval = q;
-					*p = (s8)rem;
-				}
-				while (len < specU.s.prec)
-				{
-					*--p = (s8)chZero;
-					len++;
-				}
-				if (specU.s.sign != '\0')
-				{
-					*--p = specU.s.sign;
-					len++;
-				}
-				break;
-			}
-			case 'o':
-			{
-				u32 flags;
-
-				PSX_VA_POP(ap, u32, uval);
-				flags = specU.w[0];
-				if (psxFmtBit(flags, 5) != 0)
-				{
-					uval &= 0xffffu;
-				}
-				if (psxFmtBit(flags, 4) == 0)
-				{
-					if (psxFmtBit(flags, 3) != 0)
-					{
-						specU.s.prec = specU.s.width;
-					}
-					if (specU.s.prec <= 0)
-					{
-						specU.s.prec = 1;
-					}
-				}
-				len = 0;
-				while (uval != 0)
-				{
-					*--p = (s8)((uval & 7u) + '0');
-					uval >>= 3;
-					len++;
-				}
-				if (psxFmtBit(specU.w[0], 2) != 0 && len != 0 && *p != chZero)
-				{
-					*--p = (s8)chZero;
-					len++;
-				}
-				while (len < specU.s.prec)
-				{
-					*--p = (s8)chZero;
-					len++;
-				}
-				break;
-			}
-			case 'p':
-				specU.s.prec = 8;
-				specU.w[0] |= 0x50u;
-				/* fallthrough */
-			case 'X':
-			{
-				// NOTE(aalhendi): Pin the hex digit table in $a3, width in
-				// $a2, and the alt-prefix adjusted precision in $v0 ($2)
-				// matching retail libapi.
-				const char *digits = "0123456789ABCDEF";
-				u32 flags;
-
-				goto format_hex;
-			case 'x':
-				digits = "0123456789abcdef";
-			format_hex:
-				PSX_VA_POP(ap, u32, uval);
-				flags = specU.w[0];
-				if (psxFmtBit(flags, 5) != 0)
-				{
-					uval &= 0xffffu;
-				}
-				if (psxFmtBit(flags, 4) == 0)
-				{
-					if (psxFmtBit(flags, 3) != 0)
-					{
-						u32 hasAlt = psxFmtBit(flags, 2);
-						register s32 w = specU.s.width;
-
-						specU.s.prec = w;
-						if (hasAlt != 0)
-						{
-							register s32 w2 = w - 2;
-
-							specU.s.prec = w2;
-						}
-					}
-					if (specU.s.prec <= 0)
-					{
-						specU.s.prec = 1;
-					}
-				}
-				len = 0;
-				while (uval != 0)
-				{
-					*--p = (s8)digits[uval & 0xfu];
-					uval >>= 4;
-					len++;
-				}
-				while (len < specU.s.prec)
-				{
-					*--p = (s8)chZero;
-					len++;
-				}
-				if (psxFmtBit(specU.w[0], 2) != 0)
-				{
-					*--p = (s8)ch;
-					*--p = (s8)chZero;
-					len += 2;
-				}
-				break;
-			}
-			case 'c':
-			{
-				// NOTE(aalhendi): Load ap into $v0 and place li $s0, 1 in
-				// its load-delay slot matching retail; little-endian byte 0
-				// of the 4-byte promoted int slot holds the character.
-				psx_va_list vp;
-				u8 cval;
-
-				--p;
-				vp = ap;
-				CTR_PSX_KEEP_VALUE(vp);
-				len = 1;
-				CTR_PSX_ORDER_VALUES(vp, len);
-				cval = *(u8 *)vp;
-				*p = (s8)cval;
-				ap = vp + 4;
-				break;
-			}
-			case 's':
-			{
-				// NOTE(aalhendi): Interleave loading flags ($v1) into ap's
-				// ($v0) load-delay slot and advance ap before testing flags.
-				psx_va_list vp = ap;
-				u32 flags;
-
-				flags = specU.w[0];
-				p = *(s8 **)vp;
-				vp += 4;
-				ap = vp;
-				CTR_PSX_ORDER_VALUES(vp, flags);
-				if (psxFmtBit(flags, 2) != 0)
-				{
-					u32 hasP = psxFmtBit(flags, 4);
-
-					len = (u8)*p++;
-					if (hasP != 0 && specU.s.prec < len)
-					{
-						len = specU.s.prec;
-					}
-				}
-				else if (psxFmtBit(flags, 4) == 0)
-				{
-					len = (s32)strlen((const char *)p);
-				}
-				else
-				{
-					s8 *q = (s8 *)memchr(p, 0, (size_t)specU.s.prec);
-
-					if (q != NULL)
-					{
-						len = (s32)(q - p);
+						uval = 0u - (u32)val;
+						specU.s.sign = (s8)chMinus;
 					}
 					else
 					{
-						len = specU.s.prec;
+						uval = (u32)val;
+						if (psxFmtBit(flags, 1) != 0)
+						{
+							specU.s.sign = (s8)chPlus;
+						}
 					}
+					goto format_dec;
 				}
-				break;
-			}
-			case 'n':
-			{
-				// NOTE(aalhendi): Interleave loading flags ($v1) into ap's
-				// ($v0) load-delay slot and advance ap before testing flags.
-				psx_va_list vp = ap;
-				register u32 flags CTR_PSX_REGISTER("$3");
+				case 'u':
+				{
+					PSX_VA_POP(ap, u32, uval);
+					if (psxFmtBit(specU.w[0], 5) != 0)
+					{
+						uval &= 0xffffu;
+					}
+					specU.s.sign = '\0';
+				format_dec:
+					{
+						u32 flags = specU.w[0];
 
-				flags = specU.w[0];
-				p = *(s8 **)vp;
-				vp += 4;
-				ap = vp;
-				CTR_PSX_ORDER_VALUES(vp, flags);
-				if (psxFmtBit(flags, 5) != 0)
-				{
-					*(s16 *)(void *)p = (s16)outLen;
+						if (psxFmtBit(flags, 4) == 0)
+						{
+							if (psxFmtBit(flags, 3) != 0)
+							{
+								s32 w = specU.s.width;
+
+								specU.s.prec = w;
+								if (specU.s.sign != '\0')
+								{
+									specU.s.prec = w - 1;
+								}
+							}
+							if (specU.s.prec <= 0)
+							{
+								specU.s.prec = 1;
+							}
+						}
+					}
+					len = 0;
+					while (uval != 0)
+					{
+						// NOTE(aalhendi): Pin quotient ($v1) and digit ($v0) so
+						// sb fills the loop-back delay slot matching retail.
+						u32 q = uval / 10u;
+						u32 rem;
+
+						--p;
+						len++;
+						rem = (uval - q * 10u) + '0';
+						CTR_PSX_KEEP_VALUE(rem);
+						uval = q;
+						*p = (s8)rem;
+					}
+					while (len < specU.s.prec)
+					{
+						*--p = (s8)chZero;
+						len++;
+					}
+					if (specU.s.sign != '\0')
+					{
+						*--p = specU.s.sign;
+						len++;
+					}
+					break;
 				}
-				else
+				case 'o':
 				{
-					*(s32 *)(void *)p = outLen;
+					u32 flags;
+
+					PSX_VA_POP(ap, u32, uval);
+					flags = specU.w[0];
+					if (psxFmtBit(flags, 5) != 0)
+					{
+						uval &= 0xffffu;
+					}
+					if (psxFmtBit(flags, 4) == 0)
+					{
+						if (psxFmtBit(flags, 3) != 0)
+						{
+							specU.s.prec = specU.s.width;
+						}
+						if (specU.s.prec <= 0)
+						{
+							specU.s.prec = 1;
+						}
+					}
+					len = 0;
+					while (uval != 0)
+					{
+						*--p = (s8)((uval & 7u) + '0');
+						uval >>= 3;
+						len++;
+					}
+					if (psxFmtBit(specU.w[0], 2) != 0 && len != 0 && *p != chZero)
+					{
+						*--p = (s8)chZero;
+						len++;
+					}
+					while (len < specU.s.prec)
+					{
+						*--p = (s8)chZero;
+						len++;
+					}
+					break;
 				}
-				goto next_char;
+				case 'p':
+					specU.s.prec = 8;
+					specU.w[0] |= 0x50u;
+					/* fallthrough */
+				case 'X':
+				{
+					// NOTE(aalhendi): Pin the hex digit table in $a3, width in
+					// $a2, and the alt-prefix adjusted precision in $v0 ($2)
+					// matching retail libapi.
+					const char *digits = "0123456789ABCDEF";
+					u32 flags;
+
+					goto format_hex;
+				case 'x':
+					digits = "0123456789abcdef";
+				format_hex:
+					PSX_VA_POP(ap, u32, uval);
+					flags = specU.w[0];
+					if (psxFmtBit(flags, 5) != 0)
+					{
+						uval &= 0xffffu;
+					}
+					if (psxFmtBit(flags, 4) == 0)
+					{
+						if (psxFmtBit(flags, 3) != 0)
+						{
+							u32 hasAlt = psxFmtBit(flags, 2);
+							register s32 w = specU.s.width;
+
+							specU.s.prec = w;
+							if (hasAlt != 0)
+							{
+								register s32 w2 = w - 2;
+
+								specU.s.prec = w2;
+							}
+						}
+						if (specU.s.prec <= 0)
+						{
+							specU.s.prec = 1;
+						}
+					}
+					len = 0;
+					while (uval != 0)
+					{
+						*--p = (s8)digits[uval & 0xfu];
+						uval >>= 4;
+						len++;
+					}
+					while (len < specU.s.prec)
+					{
+						*--p = (s8)chZero;
+						len++;
+					}
+					if (psxFmtBit(specU.w[0], 2) != 0)
+					{
+						*--p = (s8)ch;
+						*--p = (s8)chZero;
+						len += 2;
+					}
+					break;
+				}
+				case 'c':
+				{
+					// NOTE(aalhendi): Load ap into $v0 and place li $s0, 1 in
+					// its load-delay slot matching retail; little-endian byte 0
+					// of the 4-byte promoted int slot holds the character.
+					psx_va_list vp;
+					u8 cval;
+
+					--p;
+					vp = ap;
+					CTR_PSX_KEEP_VALUE(vp);
+					len = 1;
+					CTR_PSX_ORDER_VALUES(vp, len);
+					cval = *(u8 *)vp;
+					*p = (s8)cval;
+					ap = vp + 4;
+					break;
+				}
+				case 's':
+				{
+					// NOTE(aalhendi): Interleave loading flags ($v1) into ap's
+					// ($v0) load-delay slot and advance ap before testing flags.
+					psx_va_list vp = ap;
+					u32 flags;
+
+					flags = specU.w[0];
+					p = *(s8 **)vp;
+					vp += 4;
+					ap = vp;
+					CTR_PSX_ORDER_VALUES(vp, flags);
+					if (psxFmtBit(flags, 2) != 0)
+					{
+						u32 hasP = psxFmtBit(flags, 4);
+
+						len = (u8)*p++;
+						if (hasP != 0 && specU.s.prec < len)
+						{
+							len = specU.s.prec;
+						}
+					}
+					else if (psxFmtBit(flags, 4) == 0)
+					{
+						len = (s32)strlen((const char *)p);
+					}
+					else
+					{
+						s8 *q = (s8 *)memchr(p, 0, (size_t)specU.s.prec);
+
+						if (q != NULL)
+						{
+							len = (s32)(q - p);
+						}
+						else
+						{
+							len = specU.s.prec;
+						}
+					}
+					break;
+				}
+				case 'n':
+				{
+					// NOTE(aalhendi): Interleave loading flags ($v1) into ap's
+					// ($v0) load-delay slot and advance ap before testing flags.
+					psx_va_list vp = ap;
+					register u32 flags CTR_PSX_REGISTER("$3");
+
+					flags = specU.w[0];
+					p = *(s8 **)vp;
+					vp += 4;
+					ap = vp;
+					CTR_PSX_ORDER_VALUES(vp, flags);
+					if (psxFmtBit(flags, 5) != 0)
+					{
+						*(s16 *)(void *)p = (s16)outLen;
+					}
+					else
+					{
+						*(s32 *)(void *)p = outLen;
+					}
+					goto next_char;
+				}
+				default:
+					if (ch != '%')
+					{
+						goto done;
+					}
+				emit_literal:
+					buf[outLen++] = (char)ch;
+					goto next_char;
+				}
 			}
-			default:
-				if (ch != '%')
-				{
-					goto done;
-				}
-			emit_literal:
-				buf[outLen++] = (char)ch;
-				goto next_char;
-			}
-		}
 			if (len < specU.s.width && (specU.w[0] & 1u) == 0)
 			{
 				while (len < specU.s.width)

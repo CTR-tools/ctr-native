@@ -114,7 +114,6 @@ void _SpuInit(s32 mode)
 		u16 *note;
 		s32 i;
 
-		CTR_PSX_KEEP_VALUE(centerNote);
 		i = 23;
 		note = &psxSpuVoiceCenterNote[23];
 		do
@@ -162,7 +161,7 @@ s32 SpuClearReverbWorkArea(s32 mode)
 		return -1;
 	}
 	{
-		u32 *table CTR_PSX_LOCAL_REGISTER_HINT("$3") = psxSpuRevStartAddr;
+		u32 *table = psxSpuRevStartAddr;
 		startPtr = (u32 *)((u32)(mode * 4) + (u32)table);
 	}
 	if (_SpuIsInAllocateArea_(*startPtr) != 0)

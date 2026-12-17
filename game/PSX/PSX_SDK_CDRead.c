@@ -41,7 +41,7 @@ int CdRead(int sectors, u32 *buf, int mode)
 			break;
 		default:
 		{
-			s32 words CTR_PSX_LOCAL_REGISTER_HINT("$2") = 582;
+			s32 words = 582;
 			struct PsxCdReadState *defSt CTR_PSX_LOCAL_REGISTER_HINT("$3") = &CD_readState;
 
 			CTR_PSX_KEEP_VALUE(defSt);

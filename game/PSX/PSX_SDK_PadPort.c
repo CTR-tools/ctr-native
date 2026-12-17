@@ -95,7 +95,6 @@ s32 psxPadStartPort(struct PsxPadSlot *slot)
 				s32 cur = psxPadPollCur;
 				s32 *sub1;
 
-				CTR_PSX_KEEP_VALUE(cur);
 				sub1 = psxPadPortSubCount;
 				if (sub1[cur] == 0)
 				{
@@ -198,12 +197,11 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 {
 	// NOTE(aalhendi): Pin slot ($s0), txByte ($s3), rx ($s1), and baud ($s2),
 	// ordering $s0 ahead of $s3 to match retail's prologue save sequence.
-	register struct PsxPadSlot *sl CTR_PSX_REGISTER("$16") = slot;
+	struct PsxPadSlot *sl = slot;
 	s32 tx = txByte;
 	s32 rx;
 	s32 baud;
 
-	CTR_PSX_KEEP_VALUE(sl);
 	if (tx < 0)
 	{
 		// NOTE(aalhendi): Hold the initial SIO data byte in $a0 across the
@@ -216,7 +214,6 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		{
 			struct PsxPadSioHw *sio = psxPadSioBase;
 
-			CTR_PSX_KEEP_VALUE(raw);
 			if ((sio->stat & 1u) == 0)
 			{
 				rx = raw & 0xffu;
@@ -245,7 +242,6 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		s32 b0 = sl->rxBuf[0];
 		s32 eight;
 
-		CTR_PSX_KEEP_VALUE(b0);
 		eight = 8;
 		baud = 0x88;
 		if ((b0 >> 4) == eight && sl->recvBufLen >= 9)
@@ -280,7 +276,6 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		irq = psxPadIrqRegs;
 		raw = sio->data;
 		*(volatile u16 *)&sio->baud = (u16)baud;
-		CTR_PSX_KEEP_VALUE(raw);
 		if ((*irq & 0x80u) == 0)
 		{
 			rx = raw & 0xffu;
@@ -332,7 +327,6 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 		s32 b0 = sl->rxBuf[0];
 		s32 eight;
 
-		CTR_PSX_KEEP_VALUE(b0);
 		eight = 8;
 		baud = 0x88;
 		if ((b0 >> 4) == eight && sl->recvBufLen >= 9)
@@ -375,12 +369,11 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 			volatile u16 *rcntMode = (volatile u16 *)0x1f801124u;
 			volatile u16 *rcntVal = (volatile u16 *)0x1f801120u;
 			volatile u16 *rcntTgt = (volatile u16 *)0x1f801128u;
-			register s32 wrap CTR_PSX_REGISTER("$10") = 0x10000;
+			s32 wrap = 0x10000;
 			register volatile u32 *irq CTR_PSX_REGISTER("$8") = irq0;
 			s32 start;
 			s32 limit;
 
-			CTR_PSX_KEEP_VALUE(wrap);
 			start = psxPadWaitStart;
 			limit = psxPadWaitLimit;
 			do

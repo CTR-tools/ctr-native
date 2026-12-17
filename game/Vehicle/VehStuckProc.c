@@ -141,11 +141,11 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 	}
 
 	{
-		register u16 hitX CTR_PSX_REGISTER("$2");
-		register u16 hitY CTR_PSX_REGISTER("$3");
-		register u16 hitZ CTR_PSX_REGISTER("$4");
-		register struct mesh_info *mesh CTR_PSX_REGISTER("$6");
-		register struct BoundingBox *bbox CTR_PSX_REGISTER("$5");
+		u16 hitX;
+		u16 hitY;
+		u16 hitZ;
+		struct mesh_info *mesh;
+		struct BoundingBox *bbox;
 		struct BSP *root;
 		register struct ScratchpadStruct *callSps;
 
@@ -219,123 +219,122 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 		nextRespawn = respawn;
 
 	searchRespawn:
-	{
-		if (searchDirection != 0)
 		{
-			register struct GameTracker *loopTracker CTR_PSX_REGISTER("$3") = GAME_TRACKER;
-			register struct Level *loopLevel;
-			register struct CheckpointNode *restartPoints;
-			u32 restartIndex = respawn->nextIndex_backward;
-			register size_t restartOffset;
-
-			restartOffset = CTR_MipsSll(restartIndex, 1);
-			loopLevel = loopTracker->level1;
-			restartOffset = CTR_MipsAddLo(restartOffset, restartIndex);
-			restartPoints = loopLevel->ptr_restart_points;
-			restartOffset = CTR_MipsSll(restartOffset, 2);
-			respawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
-		}
-		else
-		{
-			register struct GameTracker *loopTracker CTR_PSX_REGISTER("$3") = GAME_TRACKER;
-			register struct Level *loopLevel CTR_PSX_REGISTER("$3");
-			register struct CheckpointNode *restartPoints CTR_PSX_REGISTER("$3");
-			u32 restartIndex = respawn->nextIndex_forward;
-			size_t restartOffset;
-
-			restartOffset = CTR_MipsSll(restartIndex, 1);
-			loopLevel = loopTracker->level1;
-			restartOffset = CTR_MipsAddLo(restartOffset, restartIndex);
-			restartPoints = loopLevel->ptr_restart_points;
-			CTR_PSX_OBSERVE_VALUE(restartPoints);
-			restartOffset = CTR_MipsSll(restartOffset, 2);
-			nextRespawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
-		}
-
-		driver->posCurr.x = CTR_MipsSll(respawn->pos.x, FRACTIONAL_BITS_8);
-		driver->posCurr.y = CTR_MipsSll(CTR_MipsAddLo(respawn->pos.y, VEH_STUCK_RESPAWN_Y_OFFSET), FRACTIONAL_BITS_8);
-		driver->posCurr.z = CTR_MipsSll(respawn->pos.z, FRACTIONAL_BITS_8);
-
-		driver->rotCurr.x = 0;
-		driver->rotCurr.y = ratan2(CTR_MipsSubLo(nextRespawn->pos.x, respawn->pos.x), CTR_MipsSubLo(nextRespawn->pos.z, respawn->pos.z));
-		driver->rotCurr.z = 0;
-
-		VehStuckProc_MaskGrab_SearchBsp(driver, sps);
-		if ((sps->boolDidTouchQuadblock == 0) || ((sps->collision.stepFlags & COLL_STEP_FLAG_KILL_PLANE) != 0))
-		{
-			respawn = nextRespawn;
-			goto searchRespawn;
-		}
-
-		playerThread = GAME_TRACKER->threadBuckets[PLAYER].thread;
-		while (playerThread != NULL)
-		{
-			register struct Driver *other CTR_PSX_REGISTER("$5") = playerThread->object;
-
-			if (other != driver)
+			if (searchDirection != 0)
 			{
-				int diffX = driver->posCurr.x;
-				register int otherX CTR_PSX_REGISTER("$3") = other->posCurr.x;
-				int diffZ;
+				struct GameTracker *loopTracker = GAME_TRACKER;
+				register struct Level *loopLevel;
+				register struct CheckpointNode *restartPoints;
+				u32 restartIndex = respawn->nextIndex_backward;
+				register size_t restartOffset;
 
-				CTR_PSX_OBSERVE_VALUE(otherX);
-				diffX = CTR_MipsSubLo(diffX, otherX);
-				if (diffX < 0)
-				{
-					diffX = CTR_MipsNegLo(diffX);
-				}
+				restartOffset = CTR_MipsSll(restartIndex, 1);
+				loopLevel = loopTracker->level1;
+				restartOffset = CTR_MipsAddLo(restartOffset, restartIndex);
+				restartPoints = loopLevel->ptr_restart_points;
+				restartOffset = CTR_MipsSll(restartOffset, 2);
+				respawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
+			}
+			else
+			{
+				register struct GameTracker *loopTracker CTR_PSX_REGISTER("$3") = GAME_TRACKER;
+				register struct Level *loopLevel CTR_PSX_REGISTER("$3");
+				register struct CheckpointNode *restartPoints CTR_PSX_REGISTER("$3");
+				u32 restartIndex = respawn->nextIndex_forward;
+				size_t restartOffset;
 
-				if (diffX < VEH_STUCK_RESPAWN_PLAYER_CLEARANCE_XZ)
-				{
-					break;
-				}
-
-				{
-					register int driverZ CTR_PSX_REGISTER("$2") = driver->posCurr.z;
-					int otherZ = other->posCurr.z;
-
-					CTR_PSX_OBSERVE_VALUE(otherZ);
-					diffZ = CTR_MipsSubLo(driverZ, otherZ);
-				}
-				if (diffZ < 0)
-				{
-					diffZ = CTR_MipsNegLo(diffZ);
-				}
-
-				if (diffZ < VEH_STUCK_RESPAWN_PLAYER_CLEARANCE_XZ)
-				{
-					break;
-				}
+				restartOffset = CTR_MipsSll(restartIndex, 1);
+				loopLevel = loopTracker->level1;
+				restartOffset = CTR_MipsAddLo(restartOffset, restartIndex);
+				restartPoints = loopLevel->ptr_restart_points;
+				restartOffset = CTR_MipsSll(restartOffset, 2);
+				nextRespawn = (struct CheckpointNode *)((u8 *)restartPoints + restartOffset);
 			}
 
-			playerThread = playerThread->siblingThread;
-		}
+			driver->posCurr.x = CTR_MipsSll(respawn->pos.x, FRACTIONAL_BITS_8);
+			driver->posCurr.y = CTR_MipsSll(CTR_MipsAddLo(respawn->pos.y, VEH_STUCK_RESPAWN_Y_OFFSET), FRACTIONAL_BITS_8);
+			driver->posCurr.z = CTR_MipsSll(respawn->pos.z, FRACTIONAL_BITS_8);
 
-		if (playerThread != NULL)
-		{
-			respawn = nextRespawn;
-			goto searchRespawn;
+			driver->rotCurr.x = 0;
+			driver->rotCurr.y = ratan2(CTR_MipsSubLo(nextRespawn->pos.x, respawn->pos.x), CTR_MipsSubLo(nextRespawn->pos.z, respawn->pos.z));
+			driver->rotCurr.z = 0;
+
+			VehStuckProc_MaskGrab_SearchBsp(driver, sps);
+			if ((sps->boolDidTouchQuadblock == 0) || ((sps->collision.stepFlags & COLL_STEP_FLAG_KILL_PLANE) != 0))
+			{
+				respawn = nextRespawn;
+				goto searchRespawn;
+			}
+
+			playerThread = GAME_TRACKER->threadBuckets[PLAYER].thread;
+			while (playerThread != NULL)
+			{
+				register struct Driver *other CTR_PSX_REGISTER("$5") = playerThread->object;
+
+				if (other != driver)
+				{
+					int diffX = driver->posCurr.x;
+					register int otherX CTR_PSX_REGISTER("$3") = other->posCurr.x;
+					int diffZ;
+
+					CTR_PSX_OBSERVE_VALUE(otherX);
+					diffX = CTR_MipsSubLo(diffX, otherX);
+					if (diffX < 0)
+					{
+						diffX = CTR_MipsNegLo(diffX);
+					}
+
+					if (diffX < VEH_STUCK_RESPAWN_PLAYER_CLEARANCE_XZ)
+					{
+						break;
+					}
+
+					{
+						register int driverZ CTR_PSX_REGISTER("$2") = driver->posCurr.z;
+						int otherZ = other->posCurr.z;
+
+						CTR_PSX_OBSERVE_VALUE(otherZ);
+						diffZ = CTR_MipsSubLo(driverZ, otherZ);
+					}
+					if (diffZ < 0)
+					{
+						diffZ = CTR_MipsNegLo(diffZ);
+					}
+
+					if (diffZ < VEH_STUCK_RESPAWN_PLAYER_CLEARANCE_XZ)
+					{
+						break;
+					}
+				}
+
+				playerThread = playerThread->siblingThread;
+			}
+
+			if (playerThread != NULL)
+			{
+				respawn = nextRespawn;
+				goto searchRespawn;
+			}
 		}
-	}
 	}
 	goto finish;
 
 fallback:
-{
-	struct GameTracker *fallbackTracker;
+	{
+		struct GameTracker *fallbackTracker;
 
-	fallbackTracker = GAME_TRACKER;
-	driver->posCurr.x = CTR_MipsSll(CTR_MipsAddLo(fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[0]].pos.x,
-	                                              fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[3]].pos.x),
-	                                7);
-	driver->posCurr.y = CTR_MipsSll(CTR_MipsAddLo(CTR_MipsAddLo(fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[0]].pos.y,
-	                                                            fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[3]].pos.y),
-	                                              VEH_STUCK_RESPAWN_Y_OFFSET),
-	                                7);
-	driver->posCurr.z = CTR_MipsSll(CTR_MipsAddLo(fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[0]].pos.z,
-	                                              fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[3]].pos.z),
-	                                7);
-}
+		fallbackTracker = GAME_TRACKER;
+		driver->posCurr.x = CTR_MipsSll(CTR_MipsAddLo(fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[0]].pos.x,
+		                                              fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[3]].pos.x),
+		                                7);
+		driver->posCurr.y = CTR_MipsSll(CTR_MipsAddLo(CTR_MipsAddLo(fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[0]].pos.y,
+		                                                            fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[3]].pos.y),
+		                                              VEH_STUCK_RESPAWN_Y_OFFSET),
+		                                7);
+		driver->posCurr.z = CTR_MipsSll(CTR_MipsAddLo(fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[0]].pos.z,
+		                                              fallbackTracker->level1->ptr_mesh_info->ptrVertexArray[(s16)sourceQuad->index[3]].pos.z),
+		                                7);
+	}
 
 finish:
 	GAME_TRACKER->cameraDC[driver->driverID].flags |= 1;

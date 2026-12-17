@@ -44,7 +44,6 @@ s32 IsIdleGPU(s32 maxCount)
 		register u32 mask;
 
 		loopStat = stat;
-		CTR_PSX_KEEP_VALUE(loopStat);
 		mask = 0x04000000u;
 		do
 		{

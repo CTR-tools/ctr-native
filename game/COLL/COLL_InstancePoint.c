@@ -167,7 +167,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 
 	{
 		s32 projX = CTR_MipsSra(CTR_MipsMulLo(factor, diffX), 12);
-		register s32 projY CTR_PSX_REGISTER("$6") = 0;
+		s32 projY = 0;
 		s32 projZ;
 		register u32 relativeLow CTR_PSX_REGISTER("$3");
 		register u32 relativeHigh CTR_PSX_REGISTER("$2");

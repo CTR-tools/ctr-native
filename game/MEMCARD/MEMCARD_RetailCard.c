@@ -21,9 +21,9 @@ void MEMCARD_GetFreeBytes(int slotIdx)
 	if (found == &dirEntry)
 	{
 		s32 blockMask;
-		register struct DIRENTRY *expected CTR_PSX_REGISTER("$16");
+		struct DIRENTRY *expected;
 
-		CTR_PSX_LOAD_IMMEDIATE(blockMask, -8192);
+		blockMask = -8192;
 		CTR_PSX_COPY_VALUE(expected, found);
 		do
 		{

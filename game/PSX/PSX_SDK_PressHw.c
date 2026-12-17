@@ -117,7 +117,6 @@ s32 psxDctTimeoutHw(const char *msg)
 	*psxMdecCtrl = 0x80000000u;
 	*psxDma0Chcr = 0;
 	*psxDma1Chcr = 0;
-	CTR_PSX_MEMORY_BARRIER();
 	ret = 0;
 	CTR_PSX_KEEP_VALUE(ret);
 	(void)*psxDma1Chcr;

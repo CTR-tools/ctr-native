@@ -741,9 +741,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 				const struct Instance *copySource;
 
 				copySource = d->instSelf;
-				CTR_PSX_KEEP_VALUE(copySource);
 				matrixArgument = weaponMatrix;
-				CTR_PSX_KEEP_VALUE(matrixArgument);
 				weaponInst->matrix = copySource->matrix;
 				VehPhysForce_RotAxisAngle(matrixArgument, CTR_VECTOR_DATA(&d->AxisAngle1_normalVec), d->rotCurr.y);
 			}
@@ -1143,11 +1141,8 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 				const struct Instance *copySource;
 
 				soundID = SOUND_MINE_DROP;
-				CTR_PSX_KEEP_VALUE(soundID);
 				copySource = d->instSelf;
-				CTR_PSX_KEEP_VALUE(copySource);
 				soundInstance = weaponInst;
-				CTR_PSX_KEEP_VALUE(soundInstance);
 				weaponInst->matrix = copySource->matrix;
 			}
 
@@ -1321,9 +1316,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 			}
 
 			modelHeader = weaponInst->model->headers;
-			CTR_PSX_KEEP_VALUE(modelHeader);
 			soundID = SOUND_MINE_DROP;
-			CTR_PSX_KEEP_VALUE(soundID);
 			modelHeaderFlags = modelHeader->flags;
 			soundInstance = weaponInst;
 			modelHeader->flags = modelHeaderFlags | BEAKER_MODEL_HEADER_CAMERA_FLAG;

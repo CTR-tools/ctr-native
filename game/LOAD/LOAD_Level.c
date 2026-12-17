@@ -718,7 +718,7 @@ void LOAD_TalkingMask(int packID, int maskID)
 	requestType = LT_VRAM;
 	CTR_PSX_OBSERVE_VALUE(requestType);
 	packOffset = packID - 1;
-	CTR_PSX_SHIFT_LEFT_IN_PLACE(packOffset, 1);
+	packOffset <<= 1;
 	// NOTE(aalhendi): GCC 2.8.1 otherwise reassociates the two offsets.
 	subfileIndex = packOffset + BI_UKAHEAD;
 	CTR_PSX_ADD_U32(subfileIndex, maskOffset, subfileIndex);

@@ -48,7 +48,6 @@ s32 CD_init(void)
 		p = NULL;
 		CTR_PSX_KEEP_VALUE(p);
 		st = CD_controllerState;
-		CTR_PSX_KEEP_VALUE(st);
 		st[2] = 0;
 		{
 			u8 z = st[2];
@@ -136,7 +135,7 @@ s32 CD_datasync(s32 mode)
 		{
 			// NOTE(aalhendi): Preserve retail printf argument evaluation and
 			// table indexing order matching PSX_SDK_CdBios.c.
-			register u32 s0 CTR_PSX_REGISTER("$4") = st[0];
+			u32 s0 = st[0];
 			register u32 s1;
 			register const char *tag CTR_PSX_REGISTER("$5");
 			const char *const *rdyPtr;
@@ -149,7 +148,6 @@ s32 CD_datasync(s32 mode)
 			s1 = st[1];
 			tag = psxCdAlarmTag;
 			rdyPtr = (const char *const *)((s1 << 2) + (unsigned long)intStr);
-			CTR_PSX_KEEP_VALUE(rdyPtr);
 			s0Off = s0 << 2;
 			rdy = *rdyPtr;
 			CTR_PSX_KEEP_VALUE(rdy);

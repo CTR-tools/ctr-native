@@ -1859,17 +1859,17 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 				}
 
 			MUD_COMPUTE_DIFFERENCE:
-			{
-				int speedDifference;
-
-				speedDifference = CTR_MipsSubLo(localZ, baseSpeed);
-				if (speedDifference < 0)
 				{
-					speedDifference = CTR_MipsNegLo(speedDifference);
+					int speedDifference;
+
+					speedDifference = CTR_MipsSubLo(localZ, baseSpeed);
+					if (speedDifference < 0)
+					{
+						speedDifference = CTR_MipsNegLo(speedDifference);
+					}
+					CTR_PSX_KEEP_VALUE(speedDifference);
+					minForwardFriction = CTR_MipsSra(speedDifference, 1);
 				}
-				CTR_PSX_KEEP_VALUE(speedDifference);
-				minForwardFriction = CTR_MipsSra(speedDifference, 1);
-			}
 
 			MUD_COMPARE_FRICTION:
 				if (forwardFriction < minForwardFriction)
@@ -1880,26 +1880,26 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		}
 
 	APPLY_TERRAIN_FRICTION:
-	{
-		register TerrainFlags sideslipTerrainFlags CTR_PSX_REGISTER("$10");
-		int sideslipFrictionSet;
-
-		CTR_PSX_RELOAD(terrainFlags);
-		sideslipTerrainFlags = terrainFlags;
-		sideslipFrictionSet = sideslipTerrainFlags & TERRAIN_FLAG_SIDESLIP_FRICTION;
-		CTR_PSX_OBSERVE_VALUE(sideslipTerrainFlags);
-		if (sideslipFrictionSet != 0)
 		{
-			perpendicularFriction = CTR_MipsSra(perpendicularFriction * 3, 2);
-			if (perpendicularFriction < forwardFriction)
-			{
-				perpendicularFriction = forwardFriction;
-			}
-		}
+			register TerrainFlags sideslipTerrainFlags CTR_PSX_REGISTER("$10");
+			int sideslipFrictionSet;
 
-		localX = VehCalc_InterpBySpeed(localX, perpendicularFriction, 0);
-		localZ = VehCalc_InterpBySpeed(localZ, forwardFriction, 0);
-	}
+			CTR_PSX_RELOAD(terrainFlags);
+			sideslipTerrainFlags = terrainFlags;
+			sideslipFrictionSet = sideslipTerrainFlags & TERRAIN_FLAG_SIDESLIP_FRICTION;
+			CTR_PSX_OBSERVE_VALUE(sideslipTerrainFlags);
+			if (sideslipFrictionSet != 0)
+			{
+				perpendicularFriction = CTR_MipsSra(perpendicularFriction * 3, 2);
+				if (perpendicularFriction < forwardFriction)
+				{
+					perpendicularFriction = forwardFriction;
+				}
+			}
+
+			localX = VehCalc_InterpBySpeed(localX, perpendicularFriction, 0);
+			localZ = VehCalc_InterpBySpeed(localZ, forwardFriction, 0);
+		}
 	}
 
 	{
@@ -1961,15 +1961,15 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	}
 
 CHECK_ROLLBACK_FROM_PREVIOUS_DIRECTION:
-{
-	register int previousLocalZ CTR_PSX_REGISTER("$10");
-
-	previousLocalZ = originalLocalZ;
-	if (previousLocalZ >= 0)
 	{
-		goto CHECK_ROLLBACK_FROM_FORWARD;
+		register int previousLocalZ CTR_PSX_REGISTER("$10");
+
+		previousLocalZ = originalLocalZ;
+		if (previousLocalZ >= 0)
+		{
+			goto CHECK_ROLLBACK_FROM_FORWARD;
+		}
 	}
-}
 
 	if (localZ <= 0)
 	{
@@ -2203,7 +2203,7 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		hitX = driver->spsHitPos.x;
 		normalX = driver->spsNormalVec.x;
 		posX = CTR_MipsSra(posX, FRACTIONAL_BITS_8);
-		CTR_PSX_SUBTRACT(diffX, posX, hitX);
+		diffX = posX - hitX;
 		__asm__ volatile("mult %0,%1" : : "r"(normalX), "r"(diffX));
 		hitY = driver->spsHitPos.y;
 		CTR_PSX_MEMORY_BARRIER();
@@ -2245,8 +2245,7 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 			int velocityZ;
 
 			diffX = CTR_MipsSll(diffX, VEH_PHYS_FORCE_SURFACE_PUSHBACK_SHIFT);
-			CTR_PSX_CLOBBER("$11");
-			CTR_PSX_SHIFT_LEFT_IN_PLACE(diffZ, VEH_PHYS_FORCE_SURFACE_PUSHBACK_SHIFT);
+			diffZ = (s32)((u32)diffZ << VEH_PHYS_FORCE_SURFACE_PUSHBACK_SHIFT);
 			posZ = driver->posCurr.y;
 			velocityX = driver->velocity.x;
 
@@ -2836,14 +2835,14 @@ void VehPhysForce_TranslateMatrix(struct Thread *thread, struct Driver *driver)
 			inst->scale.x = VehCalc_InterpBySpeed(
 			    currentScaleX, VEH_PHYS_FORCE_SQUISH_SCALE_INTERP_SPEED,
 			    CTR_MipsSubLo(VEH_PHYS_FORCE_KART_SCALE_BASE,
-			                  VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_SQUISH_SCALE_XZ_FACTOR)));
+				              VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_SQUISH_SCALE_XZ_FACTOR)));
 		}
 		{
 			int currentScaleZ = inst->scale.z;
 			inst->scale.z = VehCalc_InterpBySpeed(
 			    currentScaleZ, VEH_PHYS_FORCE_SQUISH_SCALE_INTERP_SPEED,
 			    CTR_MipsSubLo(VEH_PHYS_FORCE_KART_SCALE_BASE,
-			                  VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_SQUISH_SCALE_XZ_FACTOR)));
+				              VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_SQUISH_SCALE_XZ_FACTOR)));
 		}
 	}
 
@@ -2945,178 +2944,178 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	packedTrig = (u32)CTR_MipsNegLo((s32)packedTrig);
 
 TrigReady:
-{
-	s32 normalXSq = VEH_ROT_MUL_LO(normalX, normalX);
-	s32 normalZSq = VEH_ROT_MUL_LO(normalZ, normalZ);
-	s32 crossXZ = VEH_ROT_MUL_LO(normalX, VEH_ROT_NEG_LO(normalZ));
-	s32 denom = VEH_ROT_ADD_LO(normalXSq, normalZSq);
-	s32 scaledSinY = VEH_ROT_SRA(VEH_ROT_MUL_LO((s32)packedTrig, normalY), 12);
-	s32 scaledCosY = VEH_ROT_SRA(VEH_ROT_MUL_LO(trigCos, normalY), 12);
-	register s32 outX CTR_PSX_REGISTER("$11");
-	register s32 outZ CTR_PSX_REGISTER("$10");
-#if defined(CTR_NATIVE)
-	s32 outY;
-#endif
-	int shift;
-	s16 generatedColumn[3];
-
-	MTC2((u32)denom, 30);
-	CTR_PSX_GTE_PIPELINE_DELAY();
-	shift = (s32)MFC2(31);
-
-	if (denom == 0)
 	{
+		s32 normalXSq = VEH_ROT_MUL_LO(normalX, normalX);
+		s32 normalZSq = VEH_ROT_MUL_LO(normalZ, normalZ);
+		s32 crossXZ = VEH_ROT_MUL_LO(normalX, VEH_ROT_NEG_LO(normalZ));
+		s32 denom = VEH_ROT_ADD_LO(normalXSq, normalZSq);
+		s32 scaledSinY = VEH_ROT_SRA(VEH_ROT_MUL_LO((s32)packedTrig, normalY), 12);
+		s32 scaledCosY = VEH_ROT_SRA(VEH_ROT_MUL_LO(trigCos, normalY), 12);
+		register s32 outX CTR_PSX_REGISTER("$11");
+		register s32 outZ CTR_PSX_REGISTER("$10");
 #if defined(CTR_NATIVE)
-		s32 dot;
-
-		dot = VEH_ROT_ADD_LO(VEH_ROT_MUL_LO((s32)packedTrig, normalX), VEH_ROT_MUL_LO(trigCos, normalZ));
-
-		if (normalVector[1] < 0)
-		{
-			scaledSinY = VEH_ROT_NEG_LO(scaledSinY);
-		}
-
-		outY = VEH_ROT_SRA(VEH_ROT_NEG_LO(dot), 12);
-#else
-		// NOTE(aalhendi): Explicit noreorder lets the shift occupy the branch
-		// delay slot instead of emitting a nop under reorder mode.
-		__asm__ volatile("mult %1,%2\n\t"
-			             "mflo $2\n\t"
-			             "nop\n\t"
-			             "nop\n\t"
-			             "mult %3,%4\n\t"
-			             "mflo $3\n\t"
-			             "addu $2,$2,$3\n\t"
-			             "subu $2,$0,$2\n\t"
-			             "lh $3,2(%5)\n\t"
-			             "nop\n\t"
-			             ".set\tnoreorder\n\t"
-			             "bgez $3,1f\n\t"
-			             "sra $5,$2,12\n\t"
-			             "subu %0,$0,%0\n"
-			             "1:\n\t"
-			             ".set\treorder"
-			             : "+r"(scaledSinY)
-			             : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(normalVector), "m"(normalVector[1])
-			             : "$2", "$3");
+		s32 outY;
 #endif
-		outX = scaledSinY;
-		outZ = scaledCosY;
-	}
-	else
-	{
-		s32 sinRemainder;
-		s32 cosRemainder;
-		s32 divX;
-		s32 divZ;
-		s32 dot;
+		int shift;
+		s16 generatedColumn[3];
 
-		shift = VEH_ROT_SUB_LO(0x14, shift);
-		if (shift > 0)
-		{
-			normalXSq = VEH_ROT_SRA(normalXSq, shift);
-			normalZSq = VEH_ROT_SRA(normalZSq, shift);
-			crossXZ = VEH_ROT_SRA(crossXZ, shift);
-			denom = VEH_ROT_SRA(denom, shift);
-		}
-
-		sinRemainder = VEH_ROT_SUB_LO((s32)packedTrig, scaledSinY);
-		cosRemainder = VEH_ROT_SUB_LO(trigCos, scaledCosY);
-		divX = VEH_ROT_DIV(VEH_ROT_ADD_LO(VEH_ROT_MUL_LO(sinRemainder, normalZSq), VEH_ROT_MUL_LO(cosRemainder, crossXZ)), denom);
-#if defined(CTR_NATIVE)
-		divZ = VEH_ROT_DIV(VEH_ROT_ADD_LO(VEH_ROT_MUL_LO(sinRemainder, crossXZ), VEH_ROT_MUL_LO(cosRemainder, normalXSq)), denom);
-#else
-		{
-			s32 sinZProduct = sinRemainder * crossXZ;
-
-			// NOTE(aalhendi): End the first HI/LO lifetime before precoloring the
-			// second product, matching retail without changing native arithmetic.
-			CTR_PSX_KEEP_VALUE(sinZProduct);
-			{
-				register s32 cosXProduct CTR_PSX_REGISTER("$2") = cosRemainder * normalXSq;
-
-				divZ = (sinZProduct + cosXProduct) / denom;
-			}
-		}
-#endif
-		CTR_PSX_CLOBBER("$12");
-		CTR_PSX_CLOBBER("$9");
-		dot = VEH_ROT_ADD_LO(VEH_ROT_MUL_LO((s32)packedTrig, normalX), VEH_ROT_MUL_LO(trigCos, normalZ));
-
-#if defined(CTR_NATIVE)
-		outX = VEH_ROT_ADD_LO(scaledSinY, divX);
-		outY = VEH_ROT_SRA(VEH_ROT_NEG_LO(dot), 12);
-		outZ = VEH_ROT_ADD_LO(scaledCosY, divZ);
-#else
-		(void)dot;
-		// NOTE(aalhendi): Preserve retail's final HI/LO issue order while the C
-		// operands and outputs remain the source of the calculation.
-		__asm__ volatile("nop\n\t"
-		                 "nop\n\t"
-		                 "mult %2,%3\n\t"
-		                 "mflo $2\n\t"
-		                 "nop\n\t"
-		                 "nop\n\t"
-		                 "mult %4,%5\n\t"
-		                 "addu %0,%6,%7\n\t"
-		                 "mflo $7\n\t"
-		                 "addu $2,$2,$7\n\t"
-		                 "subu $2,$0,$2\n\t"
-		                 "sra $5,$2,12\n\t"
-		                 "addu %1,%8,%9"
-		                 : "=r"(outX), "=r"(outZ)
-		                 : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(scaledSinY), "r"(divX), "r"(scaledCosY), "r"(divZ)
-		                 : "$2");
-#endif
-	}
-
-	generatedColumn[0] = (s16)outX;
-	matrix->m[0][2] = generatedColumn[0];
-#if defined(CTR_NATIVE)
-	generatedColumn[1] = (s16)outY;
-#else
-	{
-		register s32 outY CTR_PSX_REGISTER("$5");
-
-		__asm__ volatile("" : "=r"(outY));
-		generatedColumn[1] = (s16)outY;
-	}
-#endif
-	matrix->m[1][2] = generatedColumn[1];
-	generatedColumn[2] = (s16)outZ;
-	matrix->m[2][2] = generatedColumn[2];
-
-	// NOTE(aalhendi): Retail uses GTE OP(sf=12) with the normal and generated
-	// columns to derive the first matrix column.
-	{
-		register s32 gteX CTR_PSX_REGISTER("$12");
-		register s32 gteY CTR_PSX_REGISTER("$13");
-		register s32 gteZ CTR_PSX_REGISTER("$14");
-
-		gteX = normalVector[0];
-		gteY = normalVector[1];
-		CTC2((u32)gteX, 0);
-		gteZ = normalVector[2];
-		CTC2((u32)gteY, 2);
-		CTC2((u32)gteZ, 4);
-
-		CTR_PSX_LOAD_SIGNED_HALF(gteX, generatedColumn, 0, generatedColumn[0]);
-		CTR_PSX_LOAD_SIGNED_HALF(gteY, generatedColumn, 2, generatedColumn[1]);
-		CTR_PSX_LOAD_SIGNED_HALF(gteZ, generatedColumn, 4, generatedColumn[2]);
-		MTC2((u32)gteX, 9);
-		MTC2((u32)gteY, 10);
-		MTC2((u32)gteZ, 11);
+		MTC2((u32)denom, 30);
 		CTR_PSX_GTE_PIPELINE_DELAY();
-		gte_op12();
+		shift = (s32)MFC2(31);
 
-		gteX = MFC2_S(25);
-		gteY = MFC2_S(26);
-		gteZ = MFC2_S(27);
-		matrix->m[0][0] = (s16)gteX;
-		matrix->m[1][0] = (s16)gteY;
-		matrix->m[2][0] = (s16)gteZ;
+		if (denom == 0)
+		{
+#if defined(CTR_NATIVE)
+			s32 dot;
+
+			dot = VEH_ROT_ADD_LO(VEH_ROT_MUL_LO((s32)packedTrig, normalX), VEH_ROT_MUL_LO(trigCos, normalZ));
+
+			if (normalVector[1] < 0)
+			{
+				scaledSinY = VEH_ROT_NEG_LO(scaledSinY);
+			}
+
+			outY = VEH_ROT_SRA(VEH_ROT_NEG_LO(dot), 12);
+#else
+			// NOTE(aalhendi): Explicit noreorder lets the shift occupy the branch
+			// delay slot instead of emitting a nop under reorder mode.
+			__asm__ volatile("mult %1,%2\n\t"
+			                 "mflo $2\n\t"
+			                 "nop\n\t"
+			                 "nop\n\t"
+			                 "mult %3,%4\n\t"
+			                 "mflo $3\n\t"
+			                 "addu $2,$2,$3\n\t"
+			                 "subu $2,$0,$2\n\t"
+			                 "lh $3,2(%5)\n\t"
+			                 "nop\n\t"
+			                 ".set\tnoreorder\n\t"
+			                 "bgez $3,1f\n\t"
+			                 "sra $5,$2,12\n\t"
+			                 "subu %0,$0,%0\n"
+			                 "1:\n\t"
+			                 ".set\treorder"
+			                 : "+r"(scaledSinY)
+			                 : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(normalVector), "m"(normalVector[1])
+			                 : "$2", "$3");
+#endif
+			outX = scaledSinY;
+			outZ = scaledCosY;
+		}
+		else
+		{
+			s32 sinRemainder;
+			s32 cosRemainder;
+			s32 divX;
+			s32 divZ;
+			s32 dot;
+
+			shift = VEH_ROT_SUB_LO(0x14, shift);
+			if (shift > 0)
+			{
+				normalXSq = VEH_ROT_SRA(normalXSq, shift);
+				normalZSq = VEH_ROT_SRA(normalZSq, shift);
+				crossXZ = VEH_ROT_SRA(crossXZ, shift);
+				denom = VEH_ROT_SRA(denom, shift);
+			}
+
+			sinRemainder = VEH_ROT_SUB_LO((s32)packedTrig, scaledSinY);
+			cosRemainder = VEH_ROT_SUB_LO(trigCos, scaledCosY);
+			divX = VEH_ROT_DIV(VEH_ROT_ADD_LO(VEH_ROT_MUL_LO(sinRemainder, normalZSq), VEH_ROT_MUL_LO(cosRemainder, crossXZ)), denom);
+#if defined(CTR_NATIVE)
+			divZ = VEH_ROT_DIV(VEH_ROT_ADD_LO(VEH_ROT_MUL_LO(sinRemainder, crossXZ), VEH_ROT_MUL_LO(cosRemainder, normalXSq)), denom);
+#else
+			{
+				s32 sinZProduct = sinRemainder * crossXZ;
+
+				// NOTE(aalhendi): End the first HI/LO lifetime before precoloring the
+				// second product, matching retail without changing native arithmetic.
+				CTR_PSX_KEEP_VALUE(sinZProduct);
+				{
+					register s32 cosXProduct CTR_PSX_REGISTER("$2") = cosRemainder * normalXSq;
+
+					divZ = (sinZProduct + cosXProduct) / denom;
+				}
+			}
+#endif
+			CTR_PSX_CLOBBER("$12");
+			CTR_PSX_CLOBBER("$9");
+			dot = VEH_ROT_ADD_LO(VEH_ROT_MUL_LO((s32)packedTrig, normalX), VEH_ROT_MUL_LO(trigCos, normalZ));
+
+#if defined(CTR_NATIVE)
+			outX = VEH_ROT_ADD_LO(scaledSinY, divX);
+			outY = VEH_ROT_SRA(VEH_ROT_NEG_LO(dot), 12);
+			outZ = VEH_ROT_ADD_LO(scaledCosY, divZ);
+#else
+			(void)dot;
+			// NOTE(aalhendi): Preserve retail's final HI/LO issue order while the C
+			// operands and outputs remain the source of the calculation.
+			__asm__ volatile("nop\n\t"
+			                 "nop\n\t"
+			                 "mult %2,%3\n\t"
+			                 "mflo $2\n\t"
+			                 "nop\n\t"
+			                 "nop\n\t"
+			                 "mult %4,%5\n\t"
+			                 "addu %0,%6,%7\n\t"
+			                 "mflo $7\n\t"
+			                 "addu $2,$2,$7\n\t"
+			                 "subu $2,$0,$2\n\t"
+			                 "sra $5,$2,12\n\t"
+			                 "addu %1,%8,%9"
+			                 : "=r"(outX), "=r"(outZ)
+			                 : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(scaledSinY), "r"(divX), "r"(scaledCosY), "r"(divZ)
+			                 : "$2");
+#endif
+		}
+
+		generatedColumn[0] = (s16)outX;
+		matrix->m[0][2] = generatedColumn[0];
+#if defined(CTR_NATIVE)
+		generatedColumn[1] = (s16)outY;
+#else
+		{
+			register s32 outY CTR_PSX_REGISTER("$5");
+
+			__asm__ volatile("" : "=r"(outY));
+			generatedColumn[1] = (s16)outY;
+		}
+#endif
+		matrix->m[1][2] = generatedColumn[1];
+		generatedColumn[2] = (s16)outZ;
+		matrix->m[2][2] = generatedColumn[2];
+
+		// NOTE(aalhendi): Retail uses GTE OP(sf=12) with the normal and generated
+		// columns to derive the first matrix column.
+		{
+			register s32 gteX CTR_PSX_REGISTER("$12");
+			register s32 gteY CTR_PSX_REGISTER("$13");
+			register s32 gteZ CTR_PSX_REGISTER("$14");
+
+			gteX = normalVector[0];
+			gteY = normalVector[1];
+			CTC2((u32)gteX, 0);
+			gteZ = normalVector[2];
+			CTC2((u32)gteY, 2);
+			CTC2((u32)gteZ, 4);
+
+			CTR_PSX_LOAD_SIGNED_HALF(gteX, generatedColumn, 0, generatedColumn[0]);
+			CTR_PSX_LOAD_SIGNED_HALF(gteY, generatedColumn, 2, generatedColumn[1]);
+			CTR_PSX_LOAD_SIGNED_HALF(gteZ, generatedColumn, 4, generatedColumn[2]);
+			MTC2((u32)gteX, 9);
+			MTC2((u32)gteY, 10);
+			MTC2((u32)gteZ, 11);
+			CTR_PSX_GTE_PIPELINE_DELAY();
+			gte_op12();
+
+			gteX = MFC2_S(25);
+			gteY = MFC2_S(26);
+			gteZ = MFC2_S(27);
+			matrix->m[0][0] = (s16)gteX;
+			matrix->m[1][0] = (s16)gteY;
+			matrix->m[2][0] = (s16)gteZ;
+		}
 	}
-}
 }
 
 #undef VEH_ROT_DIV

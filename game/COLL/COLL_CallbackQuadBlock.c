@@ -5,7 +5,7 @@
 CTR_PSX_ADJACENT_TAIL("COLL_SearchBSP_CallbackPARAM")
 void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struct ScratchpadStruct *sps, s32 hitRadius)
 {
-	register struct ScratchpadStruct *context CTR_PSX_REGISTER("$6") = sps;
+	struct ScratchpadStruct *context = sps;
 	register struct ScratchpadStruct *queryOut CTR_PSX_REGISTER("$7");
 	register struct BoundingBox *boundsOut CTR_PSX_REGISTER("$5");
 	// NOTE(aalhendi): Reuse retail's caller-saved work bank across disjoint values.

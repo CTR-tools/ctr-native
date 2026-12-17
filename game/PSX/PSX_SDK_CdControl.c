@@ -188,7 +188,6 @@ int CdControlB(u8 com, u8 *param, u8 *result)
 	CD_cbsync = saved;
 	status = -1;
 loop_done:
-	CTR_PSX_KEEP_VALUE(status);
 	{
 		// NOTE(aalhendi): Initialize m0 to 0 ahead of the status branch so
 		// move $a0, $zero fills the bnez delay slot instead of copying $v0.

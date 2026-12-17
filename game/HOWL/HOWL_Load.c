@@ -214,7 +214,7 @@ headerLoaded:
 int howl_SetSong(int songID)
 {
 	// NOTE(aalhendi): The sector value remains in v1 until the return value is prepared.
-	register u32 offset CTR_PSX_REGISTER("$3");
+	u32 offset;
 
 	if (boolAudioEnabled == 0)
 	{

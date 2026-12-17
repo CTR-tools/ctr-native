@@ -124,9 +124,7 @@ s32 CD_sync(s32 mode, u8 *result)
 		st = CD_controllerState;
 		CTR_PSX_ORDER_VALUES(intStr, st);
 		st1 = st + 1;
-		CTR_PSX_KEEP_VALUE(st1);
 		cdlComplete = 2;
-		CTR_PSX_KEEP_VALUE(cdlComplete);
 		psxCdAlarmVSync = deadline + 960;
 		psxCdAlarmCount = 0;
 		psxCdAlarmTag = "CD_sync";
@@ -166,7 +164,6 @@ s32 CD_sync(s32 mode, u8 *result)
 			register u8 cur = *st;
 			register u32 cur32;
 
-			CTR_PSX_KEEP_VALUE(cur);
 			cur32 = cur & 0xffu;
 			if (cur32 == cdlComplete || cur32 == 5u)
 			{
@@ -205,9 +202,7 @@ int CD_ReadyController(int mode, u8 *result)
 		CTR_PSX_ORDER_VALUES(intStr, st);
 		CTR_PSX_KEEP_VALUE(st);
 		st1 = st + 1;
-		CTR_PSX_KEEP_VALUE(st1);
 		st2 = st + 2;
-		CTR_PSX_KEEP_VALUE(st2);
 		psxCdAlarmVSync = deadline + 960;
 		psxCdAlarmCount = 0;
 		psxCdAlarmTag = "CD_ready";
@@ -250,7 +245,6 @@ int CD_ReadyController(int mode, u8 *result)
 			register u8 cur = *st2;
 			register u32 cur32;
 
-			CTR_PSX_KEEP_VALUE(cur);
 			cur32 = cur & 0xffu;
 			if (cur32 != 0)
 			{
@@ -276,7 +270,6 @@ int CD_ReadyController(int mode, u8 *result)
 				return (s32)cur32;
 			}
 			cur = st2[-1];
-			CTR_PSX_KEEP_VALUE(cur);
 			cur32 = cur & 0xffu;
 			if (cur32 != 0)
 			{
@@ -290,7 +283,6 @@ int CD_ReadyController(int mode, u8 *result)
 			}
 			// NOTE(aalhendi): Prevent GCC from reusing $a2 as the 0 return value
 			// so move $v0, $zero fills the loop-exit branch delay slot.
-			CTR_PSX_KEEP_VALUE(cur32);
 		}
 	} while (mode == 0);
 	return 0;
@@ -316,11 +308,10 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 		// NOTE(aalhendi): Keep both zero arguments materialized separately so
 		// move $a0, $zero fills the guard branch and move $a1, $zero fills jal.
 		s32 mode0 = 0;
-		register u8 *nullRes CTR_PSX_REGISTER("$5");
+		u8 *nullRes;
 
 		CTR_PSX_KEEP_VALUE(mode0);
 		nullRes = NULL;
-		CTR_PSX_ORDER_VALUES(mode0, nullRes);
 		CD_sync(mode0, nullRes);
 	}
 	// NOTE(aalhendi): Keep param ($s0) ahead of com ($s1) in GCC's register
@@ -367,7 +358,7 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 			*psxCdReg0 = 0;
 			CTR_PSX_KEEP_VALUE(clearsReady);
 			{
-				register s32 *paramBase CTR_PSX_REGISTER("$2") = clearsReady + 64;
+				s32 *paramBase = clearsReady + 64;
 
 				paramCount = (s32 *)(off + (unsigned long)paramBase);
 			}

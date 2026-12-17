@@ -876,7 +876,7 @@ trackSelectionMenuDone:
 		register s16 trackCount CTR_PSX_REGISTER("$14");
 		register struct RectMenu *scanMenu CTR_PSX_REGISTER("$15");
 		struct GameTracker *scanTracker;
-		register s32 selectedTrack CTR_PSX_REGISTER("$4");
+		s32 selectedTrack;
 #ifdef CTR_NATIVE
 		scanTracker = GAME_TRACKER;
 #else

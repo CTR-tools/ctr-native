@@ -127,7 +127,6 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 	*psxGpuDataReg = *(const PsxGpuWord *)(const void *)&r->x;
 	rem--;
 	*psxGpuDataReg = *(const PsxGpuWord *)(const void *)&r->w;
-	CTR_PSX_MEMORY_BARRIER();
 	{
 		s32 end0 = -1;
 		s32 end1;
@@ -148,15 +147,13 @@ s32 psxGpuLoadImage(RECT16 *rect, u32 *p)
 		// preserve $s4 across the BCR shift matching retail's DMA kick.
 		register u32 cmdHi = 0x04000000u;
 		volatile u32 *madr;
-		register u32 chcrHi CTR_PSX_REGISTER("$4");
+		u32 chcrHi;
 
 		*psxGpuStatReg = cmdHi | 2u;
 		madr = psxGpuDmaMadr;
 		chcrHi = 0x01000000u;
 		*madr = (u32)src;
-		CTR_PSX_KEEP_VALUE(chcrHi);
 		*psxGpuDmaBcr = (b << 16) | 16;
-		CTR_PSX_KEEP_VALUE(b);
 		*psxGpuDmaChcr = chcrHi | 0x201u;
 	}
 	return 0;
@@ -173,7 +170,6 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 	s32 b;
 	s32 rem;
 
-	CTR_PSX_ORDER_VALUES(r, dst);
 	psxGpuResetTimeout();
 	r->w = (r->w < 0) ? 0 : (r->w > psxGpuEnv.vramW ? psxGpuEnv.vramW : r->w);
 	{
@@ -258,7 +254,6 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		end0 = -1;
 		CTR_PSX_KEEP_VALUE(end0);
 		end1 = -1;
-		CTR_PSX_KEEP_VALUE(end1);
 		if (rem != end0)
 		{
 			do
@@ -273,15 +268,13 @@ s32 psxGpuStoreImage(RECT16 *rect, u32 *p)
 		// preserve $s4 across the BCR shift matching retail's DMA kick.
 		register u32 cmdHi = 0x04000000u;
 		volatile u32 *madr;
-		register u32 chcrHi CTR_PSX_REGISTER("$4");
+		u32 chcrHi;
 
 		*psxGpuStatReg = cmdHi | 3u;
 		madr = psxGpuDmaMadr;
 		chcrHi = 0x01000000u;
 		*madr = (u32)dst;
-		CTR_PSX_KEEP_VALUE(chcrHi);
 		*psxGpuDmaBcr = (b << 16) | 16;
-		CTR_PSX_KEEP_VALUE(b);
 		*psxGpuDmaChcr = chcrHi | 0x200u;
 	}
 	return 0;

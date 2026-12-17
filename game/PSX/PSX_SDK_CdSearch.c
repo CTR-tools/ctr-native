@@ -55,8 +55,8 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name)
 	// NOTE(aalhendi): Pin the loop-invariant delimiter and sentinel loads into
 	// s5/s4 ahead of the loop rather than letting GCC rematerialize them inside
 	// each iteration.
-	CTR_PSX_LOAD_IMMEDIATE(slash, '\\');
-	CTR_PSX_LOAD_IMMEDIATE(notFound, -1);
+	slash = '\\';
+	notFound = -1;
 	for (; depth < 8; depth++)
 	{
 		s32 ch = *src;

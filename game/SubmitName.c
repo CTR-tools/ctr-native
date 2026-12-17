@@ -389,8 +389,8 @@ s16 SubmitName_DrawMenu(u16 string)
 
 	{
 		{
-			register s32 drawX CTR_PSX_REGISTER("$5") = SUBMIT_NAME_CANCEL_X;
-			register s32 drawY CTR_PSX_REGISTER("$6") = SUBMIT_NAME_ACTION_Y;
+			s32 drawX = SUBMIT_NAME_CANCEL_X;
+			s32 drawY = SUBMIT_NAME_ACTION_Y;
 			u32 shiftedFlags = strColorBlink << 16;
 			char **strings;
 			s32 cancelFlags;

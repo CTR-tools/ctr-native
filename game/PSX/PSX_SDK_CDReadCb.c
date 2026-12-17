@@ -215,22 +215,21 @@ s32 CD_read_retry(s32 mode)
 
 		mRaw = *modePtr;
 		param[0] = (u8)mRaw;
-		CTR_PSX_MEMORY_BARRIER();
 		m = (u8)mRaw;
 		if (m != CdMode() || mArg != 0)
 		{
 			if (CdControl(CdlSetmode, param, NULL) == 0)
 			{
 			fail:
-			{
-				// NOTE(aalhendi): Anchor CD_readState in $v0 on the shared
-				// error exit so the volatile reload uses 20($v0) rather than
-				// sharing the normal path's $s0 reload.
-				struct PsxCdReadState *errSt = &CD_readState;
+				{
+					// NOTE(aalhendi): Anchor CD_readState in $v0 on the shared
+					// error exit so the volatile reload uses 20($v0) rather than
+					// sharing the normal path's $s0 reload.
+					struct PsxCdReadState *errSt = &CD_readState;
 
-				errSt->leftSectors = -1;
-				return errSt->leftSectors;
-			}
+					errSt->leftSectors = -1;
+					return errSt->leftSectors;
+				}
 			}
 		}
 	}

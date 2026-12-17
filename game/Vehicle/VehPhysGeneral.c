@@ -179,7 +179,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			absRemaining = remainingRot;
 			if (remainingRot < 0)
 			{
-				CTR_PSX_NEGATE_IN_PLACE(absRemaining);
+				absRemaining = -absRemaining;
 			}
 			elapsedTimeMS = gGT->elapsedTimeMS;
 			lerpStep = CTR_MipsSra(absRemaining, 3);
@@ -438,7 +438,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 			register int mapMinimum CTR_PSX_REGISTER("$5");
 			register int mapMaximum CTR_PSX_REGISTER("$6");
 			register int rangeMinimum CTR_PSX_REGISTER("$7");
-			register int previousFrameDrift CTR_PSX_REGISTER("$2");
+			int previousFrameDrift;
 
 			mapValue = spinoutTime;
 			mapMinimum = 0;
@@ -614,7 +614,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 				lerpTarget = VehCalc_MapToRange(rotationRateAbs, turnResistance, driftAngleValue, 0, lerpTarget);
 				if (rotCurrW_original < 0)
 				{
-					CTR_PSX_NEGATE_IN_PLACE(lerpTarget);
+					lerpTarget = -lerpTarget;
 				}
 			}
 		}
@@ -936,7 +936,7 @@ void VehPhysGeneral_PhysAngular(struct Thread *thread, struct Driver *driverArg)
 				{
 					register int leanProduct CTR_PSX_REGISTER("$8") = CTR_MipsMulLo(rotCurrW_original, leanTerrain->turnLeanScale);
 
-					CTR_PSX_SHIFT_RIGHT_ARITHMETIC(rotCurrW_original, leanProduct, 8);
+					rotCurrW_original = leanProduct >> 8;
 				}
 			}
 		LAB_VehPhysGeneral_LeanDone:;
@@ -1129,7 +1129,7 @@ void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *driverArg)
 		int ampTurn;
 		register int rangeStart CTR_PSX_REGISTER("$5") = 0;
 		int mappedStart = rangeStart;
-		register int rangeEnd CTR_PSX_REGISTER("$6");
+		int rangeEnd;
 		register int mappedEnd;
 		int mappedDecrease;
 		register int baseSpeed CTR_PSX_REGISTER("$6");
@@ -1491,12 +1491,12 @@ PROCESS_JUMP:
 		absoluteJumpVelY = jumpVelY;
 		if (jumpVelY < 0)
 		{
-			CTR_PSX_NEGATE_IN_PLACE(absoluteJumpVelY);
+			absoluteJumpVelY = -absoluteJumpVelY;
 		}
 		absoluteBestJumpVelY = bestJumpVelY;
 		if (bestJumpVelY < 0)
 		{
-			CTR_PSX_NEGATE_IN_PLACE(absoluteBestJumpVelY);
+			absoluteBestJumpVelY = -absoluteBestJumpVelY;
 		}
 		if (absoluteBestJumpVelY < absoluteJumpVelY)
 		{

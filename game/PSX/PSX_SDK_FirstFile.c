@@ -38,7 +38,6 @@ struct DIRENTRY *firstfile(char *name, struct DIRENTRY *dir)
 		register u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
 
 		dcb = *(struct PsxBiosDcb **)0x150u;
-		CTR_PSX_KEEP_VALUE(cnt);
 		end0 = &dcb[cnt];
 	}
 	if (dcb < end0)
@@ -73,7 +72,6 @@ check_found:
 		register u32 cnt = *(u32 *)0x154u / sizeof(struct PsxBiosDcb);
 
 		dcb = *(struct PsxBiosDcb **)0x150u;
-		CTR_PSX_KEEP_VALUE(cnt);
 		end0 = &dcb[cnt];
 	}
 	if (dcb < end0)
@@ -116,7 +114,6 @@ struct DIRENTRY *psxFirstFileHook(void *fcb, char *name, struct DIRENTRY *dir)
 
 		dcb = *(struct PsxBiosDcb **)0x150u;
 		orig = psxFirstFileOrigCb;
-		CTR_PSX_KEEP_VALUE(cnt);
 		end0 = &dcb[cnt];
 	}
 	if (dcb < end0)

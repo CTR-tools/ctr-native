@@ -54,15 +54,14 @@ void *_setIntrDMA(s32 ch, void (*func)(void))
 	s32 chReg = ch;
 	// NOTE(aalhendi): Match retail leaf register homes ($v1=slot, $a0=func,
 	// $a2=ch, $a3=old) and offset-first pointer add order under GCC 2.8.1.
-	register void (**base)(void) CTR_PSX_REGISTER("$3");
+	void (**base)(void);
 	void (**slot)(void);
 	void (*old)(void);
-	register void (*funcReg)(void) CTR_PSX_REGISTER("$4");
+	void (*funcReg)(void);
 	void (*ret)(void);
 
-	CTR_PSX_KEEP_VALUE(chReg);
 	base = psxDmaCallbacks;
-	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(slot, base, (u32)chReg << 2);
+	slot = base + chReg;
 	old = *slot;
 	funcReg = func;
 	if (funcReg != old)
@@ -87,7 +86,6 @@ void *_setIntrDMA(s32 ch, void (*func)(void))
 			// NOTE(aalhendi): Non-volatile value reset prevents GCC 2.8.1 from
 			// reusing $a0 (known zero) for *slot = NULL while still letting the
 			// branch delay slot hoist the shared 0x00ff0000 mask upper half.
-			CTR_PSX_KEEP_VALUE_RELAXED(funcReg);
 			*slot = NULL;
 			*dicr = ((*dicr & 0x00ffffffu) | 0x00800000u) & ~(1u << (chReg + 16));
 		}

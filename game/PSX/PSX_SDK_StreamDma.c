@@ -63,8 +63,8 @@ void psxStStartDma(u32 ch, void *madr, u32 bcrHi, u32 bcrLo, u32 chcr, u32 irqEn
 		// BCR schedule match retail libcd.
 		register u32 shift CTR_PSX_REGISTER("$6") = ch << 2;
 		u32 dpcrBit;
-		register u32 dmaBase CTR_PSX_REGISTER("$5");
-		register volatile u32 *dpcr CTR_PSX_REGISTER("$4");
+		u32 dmaBase;
+		volatile u32 *dpcr;
 		register u32 dpcrVal CTR_PSX_REGISTER("$6");
 
 		CTR_PSX_KEEP_VALUE(shift);
@@ -73,7 +73,6 @@ void psxStStartDma(u32 ch, void *madr, u32 bcrHi, u32 bcrLo, u32 chcr, u32 irqEn
 		CTR_PSX_KEEP_VALUE(dpcrBit);
 		dmaBase = 0x1f801080u;
 		dmaReg = (volatile u32 *)((ch << 4) + dmaBase);
-		CTR_PSX_KEEP_VALUE(dmaReg);
 		dpcr = psxStDpcr;
 		dpcrVal = *dpcr;
 		dpcrVal |= dpcrBit;

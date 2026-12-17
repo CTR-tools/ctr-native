@@ -1241,7 +1241,7 @@ CheckJumpDone:
 			trigForce = (s16)(driver->speedApprox);
 			if (trigForce < 0)
 			{
-				CTR_PSX_NEGATE_IN_PLACE(trigForce);
+				trigForce = -trigForce;
 			}
 			if (trigForce > VEH_PHYS_PROC_BRAKE_HIGH_SPEED_THRESHOLD)
 			{
@@ -1464,7 +1464,7 @@ CheckJumpDone:
 		gasScratchValue = tireSpeedRaw;
 		if (tireSpeedRaw < 0)
 		{
-			CTR_PSX_NEGATE_IN_PLACE(gasScratchValue);
+			gasScratchValue = -gasScratchValue;
 		}
 
 		if ((trigForce & ACTION_TOUCH_GROUND) == 0)
@@ -1501,7 +1501,7 @@ CheckJumpDone:
 			// prevent Basic Speed from being negative
 			if (gasTargetSpeed < 0)
 			{
-				CTR_PSX_NEGATE_IN_PLACE(trigForce);
+				trigForce = -trigForce;
 			}
 
 			if (trigForce > DRIVER_TIRE_COLOR_LOW_SPEED_THRESHOLD)
