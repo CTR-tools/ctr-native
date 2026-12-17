@@ -17,8 +17,12 @@ that level (an AI kart with the demo camera) and exits after the requested frame
 `NativeBench_*` in `platform/native_bench.c` owns the option; the demo hooks are in
 `MM_MenuFlow.c`, `MM_Title.c` and `MainMain.c`.
 
-`frame_times.csv` gains `frame_vertices`, `frame_splits` and `frame_batches` columns,
-filled by `NativePerf_CountBatch` in `DrawAllSplits`.
+`frame_times.csv` reports `frame_vertices`, `frame_splits` and `frame_batches`
+before submission. Compare `frame_draws` (triangle draw calls) with
+`frame_empty_passes` (mixed-palette splits where the decoded texture region
+rules out one pass). A split can issue two calls for mixed transparency or
+none when clipped. `renderer_draw_triangles_ms` measures CPU time inside
+the draw calls, including any driver waits. It is part of `submit_splits_ms`.
 
 ## Custom track reference runs
 

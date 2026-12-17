@@ -162,9 +162,15 @@ void NativeRenderer_SetProjection(const RECT16 *rect, const DISPENV *display, in
 	(void)rect; (void)display;
 	CTR_TEST_CHECK_EQ(offscreen, s_offscreen, "projection uses the selected render target");
 }
-void NativeRenderer_SetBlendMode(BlendMode blend) { (void)blend; }
+static BlendMode s_blend;
+void NativeRenderer_SetBlendMode(BlendMode blend) { s_blend = blend; }
 void NativeRenderer_SetPSXTextureSemiTransPass(int pass) { s_semiTransPass = pass; }
-void NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count) { (void)vertices; (void)count; }
+enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
+{
+	(void)vertices;
+	(void)count;
+	return s_clutBlend;
+}
 void NativeRenderer_DrawTriangles(int first, int triangles)
 {
 	CTR_TEST_CHECK(first == 6 && triangles == 2, "the split retains its vertex range");
@@ -518,10 +524,28 @@ int main(void)
 	NativeGpu_SkipScreenRaster(false);
 	CTR_TEST_CHECK_EQ(s_updates, 1, "VRAM transfers still run");
 	CTR_TEST_CHECK(!NativeGpu_HasPendingSplits() && !s_gpu.vertexIndex, "dropped vertices cannot leak into the next frame");
-	CTR_TEST_SECTION("the world is filtered before the UI");
-	ClearSplits();
+	CTR_TEST_SECTION("decoded texture regions eliminate only empty passes");
 	s_testingUi = true;
 	s_expectedTexture = VRAM_TEXTURE;
+	for (int blend = NATIVE_CLUT_OPAQUE; blend <= NATIVE_CLUT_BLENDED; blend++)
+	{
+		ClearSplits();
+		s_clutBlend = blend;
+		GPUDrawSplit *split = &s_gpu.splits[1];
+		*split = MakeSplit(512, 216, VRAM_TEXTURE);
+		split->drawenv.dfe = 1;
+		split->allowAnisotropic = true;
+		split->psxTexturedSemiTrans = true;
+		split->blendMode = BM_ADD;
+		s_gpu.splitIndex = 1;
+		s_gpu.vertexIndex = 12;
+		before = s_draws;
+		DrawAllSplits();
+		CTR_TEST_CHECK_EQ(s_draws - before, blend == NATIVE_CLUT_MIXED ? 2 : 1, "only mixed regions draw twice");
+		CTR_TEST_CHECK_EQ(s_blend, blend == NATIVE_CLUT_OPAQUE ? BM_NONE : BM_ADD, "the remaining pass keeps its blend equation");
+	}
+	CTR_TEST_SECTION("the world is filtered before the UI");
+	ClearSplits();
 	s_gpu.splits[1] = MakeSplit(512, 216, VRAM_TEXTURE);
 	s_gpu.splits[1].drawenv.dfe = 1;
 	s_gpu.splitIndex = 1;

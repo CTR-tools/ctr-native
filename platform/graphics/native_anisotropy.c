@@ -1,5 +1,6 @@
 // Included by native_renderer.c. Cache decoded UV rectangles independently so
 // mip generation and edge filtering cannot reach neighbouring atlas entries.
+#include <platform/native_renderer.h>
 enum
 {
 	// Core 4.6 and ARB/EXT share these tokens. The GL loader targets 3.x.
@@ -21,6 +22,7 @@ typedef struct
 typedef struct
 {
 	FilterRegion region;
+	enum NativeClutBlend blend;
 	RECT16 source, palette;
 	u64 used;
 } FilterEntry;
@@ -231,6 +233,7 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 	// bit over exactly the same footprint, including transparent black.
 	static u8 pixels[2 * FILTER_PAGE_SIZE * FILTER_PAGE_SIZE][4];
 	const u16 *colors = s_vram.cpuPixels + palette.y * VRAM_WIDTH + palette.x;
+	bool opaque = false, blended = false;
 	int index = 0;
 	for (int v = 0; v < size; v++)
 	{
@@ -244,6 +247,8 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 			{
 				c = colors[(c >> ((x % perWord) * bits)) & (palette.w - 1)];
 			}
+			opaque |= c != 0 && c < 0x8000;
+			blended |= c >= 0x8000;
 			SDL_memcpy(pixels[index], &rgLUT[c * 4], 3);
 			pixels[index][3] = c ? 255 : 0;
 			pixels[size * size + index][0] = c & 0x8000 ? 255 : 0;
@@ -253,6 +258,7 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 	NativeFilter_UploadLevels(pixels, size, slot * 2);
 	s_filterUploads++;
 	entry->region = r;
+	entry->blend = !blended ? NATIVE_CLUT_OPAQUE : opaque ? NATIVE_CLUT_MIXED : NATIVE_CLUT_BLENDED;
 	entry->source = source;
 	entry->palette = palette;
 	return true;
@@ -300,12 +306,13 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 	return victim;
 }
 
-void NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
+enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
 {
 	if (!g_config.anisotropicFiltering || s_filterLevel <= 1 || g_dbg_texturelessMode)
 	{
-		return;
+		return NATIVE_CLUT_MIXED;
 	}
+	enum NativeClutBlend blend = NATIVE_CLUT_MIXED;
 	for (int i = 0; i + 2 < count; i += 3)
 	{
 		GrVertex *triangle = vertices + i;
@@ -319,7 +326,19 @@ void NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
 		const int slot = NativeFilter_Lookup(bank, r);
 		if (slot < 0)
 		{
+			blend = NATIVE_CLUT_MIXED;
 			continue;
+		}
+		// Filtered samples cannot cross the decoded rectangle. Only omit a
+		// pass when every triangle in this split proves it empty.
+		const enum NativeClutBlend current = s_atlases[bank].entries[slot].blend;
+		if (i == 0)
+		{
+			blend = current;
+		}
+		else if (current != blend)
+		{
+			blend = NATIVE_CLUT_MIXED;
 		}
 		// Once decoded, page/CLUT carry the layer and array instead. No
 		// extra vertex attributes or draw calls for mixed texture formats.
@@ -332,6 +351,7 @@ void NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
 			triangle[j].v -= r.top;
 		}
 	}
+	return blend;
 }
 
 internal void NativeFilter_EndBatch(void)

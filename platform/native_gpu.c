@@ -1261,21 +1261,31 @@ void DrawAllSplits()
 	NativeGpu_StampVertexFormats();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_VERTEX_FORMATS);
 
-	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex);
+	u32 emptyPasses = 0;
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_ANISOTROPY);
 	// Resolve palette colors before upload. The prepared vertices are consumed
 	// by both STP passes and discarded with the batch.
 	for (int i = 1; i <= s_gpu.splitIndex; i++)
 	{
-		const GPUDrawSplit *split = &s_gpu.splits[i];
+		GPUDrawSplit *split = &s_gpu.splits[i];
 		if (split->allowAnisotropic)
 		{
-			NativeRenderer_PrepareAnisotropy(s_gpu.vertexBuffer + split->startVertex, split->numVerts);
+			const enum NativeClutBlend blend = NativeRenderer_PrepareAnisotropy(s_gpu.vertexBuffer + split->startVertex, split->numVerts);
+			if (split->psxTexturedSemiTrans && blend != NATIVE_CLUT_MIXED)
+			{
+				split->psxTexturedSemiTrans = false;
+				emptyPasses++;
+				if (blend == NATIVE_CLUT_OPAQUE)
+				{
+					split->blendMode = BM_NONE;
+				}
+			}
 		}
 	}
 
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_ANISOTROPY);
+	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex, emptyPasses);
 
 	// next code ideally should be called before EndScene
 	NativeRenderer_UpdateVertexBuffer(s_gpu.vertexBuffer, s_gpu.vertexIndex);

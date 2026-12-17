@@ -96,12 +96,30 @@ int main(void)
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && uploads == 5, "shutdown retires cached textures");
 	g_config.anisotropicFiltering = true;
 	s_filterLevel = 1;
-	NativeRenderer_PrepareAnisotropy(triangle, 3);
+	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(triangle, 3) == NATIVE_CLUT_MIXED, "packed VRAM retains both passes");
 	CTR_TEST_CHECK(triangle[0].format == TF_4_BIT && triangle[0].clut == 1, "unsupported hardware keeps packed VRAM coordinates");
 	NativeFilter_Init();
-	NativeRenderer_PrepareAnisotropy(triangle, 3);
+	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(triangle, 3) == NATIVE_CLUT_BLENDED, "transparent black does not require the opaque pass");
 	CTR_TEST_CHECK(triangle[0].format == FILTER_DECODED && triangle[2].page == triangle[0].page,
 	               "prepared triangles carry a single decoded layer");
+	NativeFilter_EndBatch();
+	const GrVertex pair[6] = {{.clut = 1}, {.u = 3}, {.u = 1}, {.clut = 1, .u = 4}, {.u = 7}, {.u = 5}};
+	GrVertex batch[6];
+	s_vram.cpuPixels[1] = 0x1111;
+	s_vram.cpuPixels[17] = 1;
+	NativeFilter_Invalidate((RECT16){17, 0, 1, 1});
+	memcpy(batch, pair, sizeof(batch));
+	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(batch, 6) == NATIVE_CLUT_MIXED, "different triangle classes retain both passes");
+	NativeFilter_EndBatch();
+	s_vram.cpuPixels[19] = 1;
+	NativeFilter_Invalidate((RECT16){19, 0, 1, 1});
+	memcpy(batch, pair, sizeof(batch));
+	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(batch, 6) == NATIVE_CLUT_OPAQUE, "palette edits refresh cached pass eligibility");
+	NativeFilter_EndBatch();
+	s_vram.cpuPixels[0] = 0x3210;
+	NativeFilter_Invalidate((RECT16){0, 0, 1, 1});
+	memcpy(batch, pair, sizeof(batch));
+	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(batch, 3) == NATIVE_CLUT_MIXED, "one rectangle containing both classes needs both passes");
 	NativeFilter_EndBatch();
 	NativeFilter_Shutdown();
 	// Force every region into one set and exhaust all available layers.
