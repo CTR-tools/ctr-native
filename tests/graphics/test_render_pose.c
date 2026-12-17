@@ -1,5 +1,5 @@
 #include <shared/ctr_test.h>
-#include <game/RenderBucket/RenderVertex.h>
+#include <game/RenderBucket/RenderPoseCache.h>
 
 #include <game/RenderBucket/RenderHistory.c>
 
@@ -27,6 +27,36 @@ static void TestWaterMotion(void)
 	WaterMotion_Begin(&motion, &mesh, 0);
 	CTR_TEST_CHECK(WaterMotion_Sample(&motion, &mesh, FP_ONE / 2).ptrVertexArray == vertices, "dry tracks reuse the mesh");
 	WaterMotion_Reset(&motion);
+}
+
+static void TestPoseCache(void)
+{
+	CTR_TEST_SECTION("Decoded vertices belong to one tick and one animation pose");
+	struct RenderPoseCache cache = {0};
+	struct ModelFrame frames[2] = {0};
+	struct RenderPoseKey key = {.current = &frames[0], .next = &frames[1], .commands = 4, .deltas = 8, .blend = FP_ONE / 2};
+	struct RenderPoseSlot *slot = RenderPoseCache_Find(&cache, key);
+	for (u32 i = 0; i < 130; i++)
+	{
+		CTR_TEST_CHECK(RenderPoseCache_Store(slot, i, (struct RenderBucketPackedVertex){i, i + 1}), "grow pose storage");
+	}
+	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "an interrupted draw cannot publish a partial pose");
+	slot->ready = true;
+	struct RenderPoseSlot *same = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(same->ready && same->vertices[0].z == 1 && same->vertices[129].xy == 129, "another instance reuses the full pose");
+	key.blend++;
+	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "a different animation fraction needs new vertices");
+	slot->ready = true;
+	key.next = NULL;
+	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "a different frame pair needs new vertices");
+	slot->ready = true;
+	key.deltas++;
+	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "a different compression table needs new vertices");
+	slot->ready = true;
+	RenderPoseCache_BeginTick(&cache);
+	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "recycled model addresses cannot survive a tick boundary");
+	RenderPoseCache_Release(&cache);
+	CTR_TEST_CHECK(!slot->vertices && !slot->capacity, "release retires pose storage");
 }
 
 static void TestHistory(void)
@@ -516,6 +546,7 @@ int main(void)
 	CTR_TEST_CHECK(shadow.posCurr.z == 100 && shadow.rotCurr.y == 10, "new kart never inherits a shadow");
 	TestFrameSelection();
 	TestVertexSampling();
+	TestPoseCache();
 	TestAdvance();
 	TestPoseSampling();
 	TestRotations();

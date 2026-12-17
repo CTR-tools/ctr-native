@@ -423,6 +423,11 @@ static void SceneRedraw_Shutdown(void)
 	}
 	free(screenElements.items);
 	screenElements = (struct ScreenElementCapture){0};
+	if (NativeBench_Active())
+	{
+		printf("[ModelPose] decoded=%zu reused=%zu\n", renderPoseCache.decoded, renderPoseCache.reused);
+	}
+	RenderPoseCache_Release(&renderPoseCache);
 	NativeModels_Release();
 	NativeGpu_ReleaseScreenMotion();
 	NativePgxp_ReleaseSample();

@@ -5,7 +5,7 @@
 #include <platform/graphics/native_draw_distance.h>
 #include <render_bucket_scratch.h>
 #include "RenderBucket_PgxpTranslation.h"
-#include "RenderVertex.h"
+#include "RenderPoseCache.h"
 #include "../ProjectionEye.h"
 #include <platform/native_bench.h>
 #include <widescreen.h>
@@ -4158,6 +4158,21 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 	return RenderBucket_RestoreProjectedRegsAndReturn(&savedRegs, 0);
 }
 
+static struct RenderPoseSlot *RenderBucket_ModelPose(const struct RenderBucketDrawContext *ctx)
+{
+	const struct InstDrawPerPlayer *draw = ctx->idpp;
+	if (!ctx->transform || (!renderCapture.recording && !renderCapture.valid) ||
+	    (draw->unkF0 != RB_RETAIL_UNCOMPRESS_NORMAL && draw->unkF0 != RB_RETAIL_UNCOMPRESS_NEXTFRAME))
+	{
+		return NULL;
+	}
+	const bool blend = draw->unkF0 == RB_RETAIL_UNCOMPRESS_NEXTFRAME && draw->ptrNextFrame;
+	return RenderPoseCache_Find(&renderPoseCache, (struct RenderPoseKey){
+	    .current = ctx->mf, .next = blend ? draw->ptrNextFrame : NULL, .commands = draw->ptrCommandList,
+	    .deltas = draw->ptrDeltaArray, .blend = blend ? draw->vertexBlend : 0,
+	});
+}
+
 static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx)
 {
 	const u32 prim = (u32)ctx->inst->funcPtr[1];
@@ -4245,6 +4260,7 @@ static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u3
 void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 {
 	RenderBucket_BeginModelTransform(ctx);
+	struct RenderPoseSlot *pose = RenderBucket_ModelPose(ctx);
 	int depths[3] = {0};
 	u32 *pCmd;
 
@@ -4270,7 +4286,20 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			continue;
 		}
 
-		decoded = RenderBucket_DispatchUncompressAnimationFrame(ctx, command, stackIndex);
+		if (pose && pose->ready && !(flags & 4))
+		{
+			decoded.packed = pose->vertices[ctx->vertexIndex];
+			*RenderBucket_PackedVertexScratch(stackIndex) = decoded.packed;
+			decoded.color = RenderBucket_GetCommandColor(ctx, command);
+		}
+		else
+		{
+			decoded = RenderBucket_DispatchUncompressAnimationFrame(ctx, command, stackIndex);
+			if (pose && !(flags & 4) && !RenderPoseCache_Store(pose, ctx->vertexIndex, decoded.packed))
+			{
+				pose = NULL;
+			}
+		}
 		color = decoded.color;
 		if ((flags & 4) == 0)
 		{
@@ -4346,6 +4375,19 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 		}
 
 		ctx->stripLength++;
+	}
+	// Only a complete command stream can be replayed by another instance.
+	if (pose)
+	{
+		if (pose->ready)
+		{
+			renderPoseCache.reused += ctx->vertexIndex;
+		}
+		else
+		{
+			renderPoseCache.decoded += ctx->vertexIndex;
+			pose->ready = true;
+		}
 	}
 }
 
