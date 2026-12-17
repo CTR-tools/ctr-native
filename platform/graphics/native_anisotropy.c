@@ -75,7 +75,7 @@ internal void NativeFilter_Shutdown(void)
 {
 	if (s_filterClock)
 	{
-		NATIVE_RENDERER_LOG("Hardware anisotropy %.1fx: %u uploads for %llu triangles\n",
+		NATIVE_RENDERER_LOG("Hardware anisotropy %.1fx: %u uploads for %llu texture lookups\n",
 		                    (double)s_filterLevel, s_filterUploads, (unsigned long long)s_filterClock);
 	}
 	for (size_t i = 0; i < SDL_arraysize(s_atlases); i++)
@@ -313,10 +313,25 @@ enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int co
 		return NATIVE_CLUT_MIXED;
 	}
 	enum NativeClutBlend blend = NATIVE_CLUT_MIXED;
-	for (int i = 0; i + 2 < count; i += 3)
+	if (count < 3)
 	{
-		GrVertex *triangle = vertices + i;
-		const FilterRegion r = NativeFilter_Region(triangle);
+		return blend;
+	}
+	// Adjacent triangles often cover the same UV rectangle. Resolve the
+	// layer once per run, before remapping any of its texture coordinates.
+	FilterRegion next = NativeFilter_Region(vertices);
+	int end;
+	for (int i = 0; i + 2 < count; i = end)
+	{
+		const FilterRegion r = next;
+		for (end = i + 3; end + 2 < count; end += 3)
+		{
+			next = NativeFilter_Region(vertices + end);
+			if (!NativeFilter_Same(r, next))
+			{
+				break;
+			}
+		}
 		const int extent = SDL_max(r.right - r.left, r.bottom - r.top) + 1;
 		int bank = 0;
 		while (extent > s_atlases[bank].size)
@@ -342,13 +357,13 @@ enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int co
 		}
 		// Once decoded, page/CLUT carry the layer and array instead. No
 		// extra vertex attributes or draw calls for mixed texture formats.
-		for (int j = 0; j < 3; j++)
+		for (int j = i; j < end; j++)
 		{
-			triangle[j].format = FILTER_DECODED;
-			triangle[j].page = (u16)(slot * 2);
-			triangle[j].clut = (u16)bank;
-			triangle[j].u -= r.left;
-			triangle[j].v -= r.top;
+			vertices[j].format = FILTER_DECODED;
+			vertices[j].page = (u16)(slot * 2);
+			vertices[j].clut = (u16)bank;
+			vertices[j].u -= r.left;
+			vertices[j].v -= r.top;
 		}
 	}
 	return blend;

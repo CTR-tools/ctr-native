@@ -103,6 +103,17 @@ int main(void)
 	CTR_TEST_CHECK(triangle[0].format == FILTER_DECODED && triangle[2].page == triangle[0].page,
 	               "prepared triangles carry a single decoded layer");
 	NativeFilter_EndBatch();
+	GrVertex shared[9] = {
+	    {.clut = 1, .u = 1}, {.u = 3}, {.u = 2},
+	    {.clut = 1, .u = 3}, {.u = 2}, {.u = 1},
+	    {.clut = 1, .u = 1}, {.u = 4}, {.u = 2},
+	};
+	const u64 before = s_filterClock;
+	NativeRenderer_PrepareAnisotropy(shared, 9);
+	CTR_TEST_CHECK(s_filterClock == before + 2, "shared rectangle uses one lookup, changed bounds start another");
+	CTR_TEST_CHECK(shared[0].page == shared[5].page && shared[3].u == 2 && shared[5].u == 0 &&
+	               shared[8].format == FILTER_DECODED, "all corners retain their own UVs across runs");
+	NativeFilter_EndBatch();
 	const GrVertex pair[6] = {{.clut = 1}, {.u = 3}, {.u = 1}, {.clut = 1, .u = 4}, {.u = 7}, {.u = 5}};
 	GrVertex batch[6];
 	s_vram.cpuPixels[1] = 0x1111;
