@@ -709,6 +709,11 @@ void NativePgxp_GteInvalidateInput(int reg)
 	}
 }
 
+NativePgxpVertex NativePgxp_GteProjection(int slot)
+{
+	return s_pgxpFifo[slot].vertex;
+}
+
 void NativePgxp_GteProjectAt(int slot, float x, float y, float w, u32 value)
 {
 	s_pgxpFifo[slot].vertex = (NativePgxpVertex){x, y, w, value};

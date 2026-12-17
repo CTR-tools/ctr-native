@@ -426,6 +426,100 @@ void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
 	C2_IR0 = Lm_H(m_mac0, 1);
 }
 
+// Each level view loads one matrix and screen calibration. Only the original
+// integer grid inputs participate, never generated clip points or precise inputs.
+enum { LEVEL_PROJECTION_COUNT = 2048 };
+typedef struct
+{
+	s64 mac3;
+	NativePgxpVertex screen;
+	u32 view, xy, flags;
+	s32 mac[3];
+	int ratio;
+	s16 ir[3], z;
+	u16 depth;
+} LevelProjection;
+
+static LevelProjection s_levelProjections[LEVEL_PROJECTION_COUNT];
+static u32 s_levelView;
+
+void NativeGte_BeginLevelView(void)
+{
+	if (++s_levelView == 0)
+	{
+		memset(s_levelProjections, 0, sizeof(s_levelProjections));
+		s_levelView = 1;
+	}
+}
+
+static void GTE_FinishTriple(int ratio)
+{
+	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * ratio);
+	C2_IR0 = Lm_H(m_mac0, 1);
+}
+
+void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
+{
+	const u16 indices[] = {a, b, c};
+	u32 flags = 0;
+	m_sf = 1;
+	C2_SZ0 = C2_SZ3;
+	for (int i = 0; i < 3; i++)
+	{
+		LevelProjection *p = &s_levelProjections[indices[i] % LEVEL_PROJECTION_COUNT];
+		const u32 xy = gteRegs.CP2D.p[i * 2].d;
+		const s16 z = VZ(i);
+		if (p->view != s_levelView || p->xy != xy || p->z != z)
+		{
+			C2_FLAG = 0;
+			p->ratio = GTE_RotTransPersInput(VX(i), VY(i), z, i, 0, true);
+			p->view = s_levelView;
+			p->xy = xy;
+			p->z = z;
+			p->flags = C2_FLAG;
+			p->depth = gteRegs.CP2D.p[GTE_SZ1_REG + i].w.l;
+			p->screen.value = gteRegs.CP2D.p[GTE_SXY0_REG + i].d;
+			if (NATIVE_PGXP_ACTIVE())
+			{
+				p->screen = NativePgxp_GteProjection(i);
+			}
+			p->mac3 = m_mac3;
+			p->mac[0] = C2_MAC1;
+			p->mac[1] = C2_MAC2;
+			p->mac[2] = C2_MAC3;
+			p->ir[0] = C2_IR1;
+			p->ir[1] = C2_IR2;
+			p->ir[2] = C2_IR3;
+		}
+		else
+		{
+			gteRegs.CP2D.p[GTE_SZ1_REG + i].w.l = p->depth;
+			gteRegs.CP2D.p[GTE_SXY0_REG + i].d = p->screen.value;
+			if (NATIVE_PGXP_ACTIVE())
+			{
+				NativePgxp_GteProjectAt(i, p->screen.x, p->screen.y, p->screen.w, p->screen.value);
+			}
+			// Only the final vertex leaves accumulator state visible after RTPT.
+			if (i == 2)
+			{
+				m_mac3 = p->mac3;
+				C2_MAC1 = p->mac[0];
+				C2_MAC2 = p->mac[1];
+				C2_MAC3 = p->mac[2];
+				C2_IR1 = p->ir[0];
+				C2_IR2 = p->ir[1];
+				C2_IR3 = p->ir[2];
+			}
+		}
+		flags |= p->flags;
+		if (i == 2)
+		{
+			C2_FLAG = flags;
+			GTE_FinishTriple(p->ratio);
+		}
+	}
+}
+
 int GTE_operator(int op)
 {
 	int v;
@@ -801,8 +895,7 @@ int GTE_operator(int op)
 			h_over_sz3 = GTE_RotTransPersInput(VX(v), VY(v), VZ(v), v, lm, true);
 		}
 
-		C2_MAC0 = (int)(F((s64)C2_DQB + ((s64)C2_DQA * h_over_sz3)));
-		C2_IR0 = Lm_H(m_mac0, 1);
+		GTE_FinishTriple(h_over_sz3);
 		return 1;
 
 	case 0x3d:

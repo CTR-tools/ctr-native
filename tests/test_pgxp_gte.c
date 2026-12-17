@@ -167,6 +167,48 @@ static void TestProjectedTriangle(void)
 	}
 }
 
+static void TestSharedLevelVertices(void)
+{
+	CTR_TEST_SECTION("Shared level projections preserve RTPT state across slots and views");
+	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	{
+		NativePgxp_EndFrame();
+		g_config.pgxpMode = mode;
+		memset(&gteRegs, 0, sizeof(gteRegs));
+		LoadBank(0, 4096, 0);
+		C2_H = 256;
+		NativeGte_BeginLevelView();
+		for (int pass = 0; pass < 4; pass++)
+		{
+			if (pass == 3)
+			{
+				C2_OFX = 100 << 16;
+				NativeGte_BeginLevelView();
+			}
+			const int first = pass == 0 ? 0 : 1;
+			for (int i = 0; i < 3; i++)
+			{
+				const int id = (first + i) % 3;
+				MTC2(CTR_PackS16Pair(100 + id, -300), i * 2);
+				MTC2(id == 1 ? 0 : 500 + id + (pass >= 2 && id == 2), i * 2 + 1);
+			}
+			const GTERegisters start = gteRegs;
+			gte_rtpt();
+			const GTERegisters expected = gteRegs;
+			NativePgxpRegister precise[3];
+			memcpy(precise, s_pgxpFifo, sizeof(precise));
+			gteRegs = start;
+			if (mode != PGXP_MODE_OFF)
+			{
+				memset(s_pgxpFifo, 0, sizeof(precise));
+			}
+			NativeGte_ProjectLevelTriple(first, first + 1, (first + 2) % 3);
+			CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)), "registers and accumulated flags match RTPT");
+			CTR_TEST_CHECK(!memcmp(precise, s_pgxpFifo, sizeof(precise)), "shared edge precision matches RTPT");
+		}
+	}
+}
+
 static void TestTripleProjection(void)
 {
 	CTR_TEST_SECTION("RTPT retains the final state of three successive projections");
@@ -213,6 +255,7 @@ static void TestTripleProjection(void)
 int main(void)
 {
 	TestTripleProjection();
+	TestSharedLevelVertices();
 	TestProjectedTriangle();
 	TestSelectedBanks();
 	TestEvictedClipTransform();
