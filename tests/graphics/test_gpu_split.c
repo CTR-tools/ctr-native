@@ -548,6 +548,8 @@ int main(void)
 	const GrVertex *v = s_gpu.vertexBuffer;
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[0].r == 0 && v[0].g == 2 && !v[0].a && v[0].w < 0, "quad addresses resident slots across byte carry");
 	CTR_TEST_CHECK(v[0].clut == 0x4000 && v[5].u == 7 && v[5].v == 8 && v[4].u == 5 && v[4].v == 6, "UVs follow strip triangulation");
+	CTR_TEST_CHECK(!memcmp(v + 1, v + 3, sizeof(*v)) && !memcmp(v + 2, v + 4, sizeof(*v)) &&
+	               v[2].r == 2 && v[5].r == 3, "resident triangles preserve diagonal endpoints and winding");
 	CTR_TEST_CHECK_EQ(s_gpu.formatStampedVertex, 6, "resident quad needs no second format pass");
 	level.command.code = NATIVE_LEVEL_TRI;
 	level.command.uv[1] |= (u32)TF_8_BIT << 23;
@@ -577,6 +579,10 @@ int main(void)
 	CTR_TEST_CHECK(s_gpu.formatStampedVertex == start + 6 && v[start + 5].format == TF_8_BIT, "generated quad copies the format through triangulation");
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6 && v[start].x == 2.5f && v[start + 1].x == 0.5f && v[start].w == -13.25f &&
 	               v[start].r == 12 && v[start].b == 56 && !v[start].bright, "generated strip keeps signed world positions and RGB");
+	CTR_TEST_CHECK(v[start + 2].x == 1.5f && v[start + 5].x == 3.5f &&
+	               v[start + 2].u == 5 && v[start + 5].u == 7 &&
+	               !memcmp(v + start + 1, v + start + 3, sizeof(*v)) && !memcmp(v + start + 2, v + start + 4, sizeof(*v)),
+	               "generated triangles match the resident UV and diagonal order");
 	level.command.corners[3] = 4;
 	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "a missing last point rejects the whole quad");

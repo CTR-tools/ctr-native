@@ -2073,65 +2073,83 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd)
 	s_gpu.vertexIndex += 3;
 }
 
+// A zero brightness selects inline world coordinates in the mesh shader.
+// Otherwise RGB addresses a resident mesh slot.
+static inline GrVertex NativeGpu_LevelCorner(GrVertex face, u32 index, u16 uv, const struct NativeLevelPoint *points)
+{
+	face.u = (u8)uv;
+	face.v = (u8)(uv >> 8);
+	if (points)
+	{
+		const struct NativeLevelPoint *point = &points[index & ~NATIVE_LEVEL_GENERATED];
+		face.x = point->pos[0];
+		face.y = point->pos[1];
+		face.w = point->pos[2];
+		memcpy(&face.r, point->rgb, sizeof(point->rgb));
+	}
+	else
+	{
+		face.r = (u8)index;
+		face.g = (u8)(index >> 8);
+		face.b = (u8)(index >> 16);
+	}
+	return face;
+}
+
 static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 {
 	const u16 page = cmd->uv[1] >> 16;
 	const u16 clut = cmd->uv[0] >> 16;
 	activeDrawEnv.tpage = page;
-	const int count = (cmd->code & ~NATIVE_LEVEL_BLEND) == NATIVE_LEVEL_QUAD ? 4 : 3;
+	const bool quad = (cmd->code & ~NATIVE_LEVEL_BLEND) == NATIVE_LEVEL_QUAD;
 	const u32 base = cmd->base[0] | (cmd->base[1] << 8) | (cmd->base[2] << 16);
 	const bool generated = (cmd->corners[0] & NATIVE_LEVEL_GENERATED) != 0;
+	const struct NativeLevelPoint *points = NULL;
 	if (generated)
 	{
-		for (int i = 0; i < count; i++)
+		for (int i = 0; i < (quad ? 4 : 3); i++)
 		{
-			if (base + (cmd->corners[i] & ~NATIVE_LEVEL_GENERATED) >= nativeLevelFaces.pointCount)
+			const u32 index = base + (cmd->corners[i] & ~NATIVE_LEVEL_GENERATED);
+			if (index >= nativeLevelFaces.pointCount)
 			{
 				return;
 			}
 		}
+		points = nativeLevelFaces.points + base;
 	}
 	AddSplit(cmd->code & NATIVE_LEVEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(page), clut);
-	const GrVertex attrs = {
-		.page = GetTPageBase(page), .clut = clut, .bright = generated ? 0 : 2,
+	GrVertex face = {
+		.page = GetTPageBase(page), .clut = clut,
 		.dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd, .format = (s8)s_gpu.pendingFormat,
 	};
 	float x, y;
 	DrawEnvOffset(&x, &y);
+	if (generated)
+	{
+		face.levelOffset[0] = (s16)x;
+		face.levelOffset[1] = (s16)y;
+	}
+	else
+	{
+		face.bright = 2;
+		face.x = x;
+		face.y = y;
+		face.w = -1;
+	}
+
+	// Write the final triangle order directly (0,1,3 / 1,3,2).
+	const u32 first = generated ? 0 : base;
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
-	for (int i = 0; i < count; i++)
+	vertices[0] = NativeGpu_LevelCorner(face, first + cmd->corners[0], cmd->uv[0], points);
+	vertices[1] = NativeGpu_LevelCorner(face, first + cmd->corners[1], cmd->uv[1], points);
+	vertices[2] = NativeGpu_LevelCorner(face, first + cmd->corners[quad ? 3 : 2], cmd->uv[2], points);
+	if (quad)
 	{
-		const u32 uv = i < 2 ? cmd->uv[i] : cmd->uv[2] >> (count == 4 && i == 2 ? 16 : 0);
-		vertices[i] = attrs;
-		vertices[i].u = (u8)uv;
-		vertices[i].v = (u8)(uv >> 8);
-		if (generated)
-		{
-			const struct NativeLevelPoint *point = &nativeLevelFaces.points[base + (cmd->corners[i] & ~NATIVE_LEVEL_GENERATED)];
-			// Zero brightness on a mesh vertex selects inline world coordinates.
-			vertices[i].x = point->pos[0];
-			vertices[i].y = point->pos[1];
-			vertices[i].w = point->pos[2];
-			vertices[i].levelOffset[0] = (s16)x;
-			vertices[i].levelOffset[1] = (s16)y;
-			memcpy(&vertices[i].r, point->rgb, sizeof(point->rgb));
-		}
-		else
-		{
-			const u32 slot = base + cmd->corners[i];
-			vertices[i].x = x;
-			vertices[i].y = y;
-			vertices[i].w = -1;
-			vertices[i].r = (u8)slot;
-			vertices[i].g = (u8)(slot >> 8);
-			vertices[i].b = (u8)(slot >> 16);
-		}
+		vertices[3] = vertices[1];
+		vertices[4] = vertices[2];
+		vertices[5] = NativeGpu_LevelCorner(face, first + cmd->corners[2], cmd->uv[2] >> 16, points);
 	}
-	if (count == 4)
-	{
-		TriangulateQuad();
-	}
-	s_gpu.vertexIndex += count == 4 ? 6 : 3;
+	s_gpu.vertexIndex += quad ? 6 : 3;
 	s_gpu.formatStampedVertex = s_gpu.vertexIndex;
 	nativeLevelFaces.hasOffset = true;
 	NativeLevelFaces_CountDraw(&nativeLevelFaces);
