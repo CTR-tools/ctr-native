@@ -10,6 +10,7 @@ struct LevelView
 	struct mesh_info *mesh;
 	int players;
 	bool highDetail;
+	const int *extendedFaces;
 };
 
 struct LevelRenderer

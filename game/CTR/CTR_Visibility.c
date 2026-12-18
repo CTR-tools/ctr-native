@@ -93,3 +93,16 @@ void CTR_unknownMaybeThunk3(void *dst, void *src, int byteCount)
 		wordCount--;
 	}
 }
+
+void CTR_OrPackedVisList(int *dst, void *src, int byteCount)
+{
+	u32 srcWord = (u32)src;
+
+	if ((srcWord & 1) == 0)
+	{
+		CTR_unknownMaybeThunk3(dst, src, byteCount);
+		return;
+	}
+
+	CTR_unknownMaybeThunk2(dst, (void *)(srcWord & ~(u32)3));
+}

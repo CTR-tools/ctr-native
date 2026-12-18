@@ -640,19 +640,6 @@ static void MainFrame_ReplacePackedVisList(int *dst, void *src, int byteCount)
 	CTR_unknownMaybeThunk1(dst, (void *)(srcWord & ~(u32)3));
 }
 
-static void MainFrame_OrPackedVisList(int *dst, void *src, int byteCount)
-{
-	u32 srcWord = (u32)src;
-
-	if ((srcWord & 1) == 0)
-	{
-		CTR_unknownMaybeThunk3(dst, src, byteCount);
-		return;
-	}
-
-	CTR_unknownMaybeThunk2(dst, (void *)(srcWord & ~(u32)3));
-}
-
 static int MainFrame_VisMemHasQuad(const int *visFaceList, const struct QuadBlock *quad, const struct mesh_info *mesh)
 {
 	int quadIndex = (int)(quad - mesh->ptrQuadBlockArray);
@@ -680,12 +667,12 @@ static void MainFrame_VisMemAddDriverPVS(struct GameTracker *gGT, int playerInde
 
 	if (pvs->visLeafSrc != NULL)
 	{
-		MainFrame_OrPackedVisList(gGT->visMem1->visLeafList[playerIndex], pvs->visLeafSrc, ((mesh->numBspNodes + 0x1f) >> 5) << 2);
+		CTR_OrPackedVisList(gGT->visMem1->visLeafList[playerIndex], pvs->visLeafSrc, ((mesh->numBspNodes + 0x1f) >> 5) << 2);
 	}
 
 	if (pvs->visFaceSrc != NULL)
 	{
-		MainFrame_OrPackedVisList(gGT->visMem1->visFaceList[playerIndex], pvs->visFaceSrc, ((mesh->numQuadBlock + 0x1f) >> 5) << 2);
+		CTR_OrPackedVisList(gGT->visMem1->visFaceList[playerIndex], pvs->visFaceSrc, ((mesh->numQuadBlock + 0x1f) >> 5) << 2);
 	}
 }
 

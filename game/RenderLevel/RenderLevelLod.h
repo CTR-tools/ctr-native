@@ -12,8 +12,8 @@ static inline bool RenderLevelLod_UsePerspective(void)
 	return NATIVE_PGXP_TEXTURES_ACTIVE() && !NativeBench_FullDetail();
 }
 
-// Perspective correction removes the need to subdivide distant custom
-// geometry for affine mapping. Keep the texture and visibility ranges intact.
+// Perspective correction reduces recursive splits only. Changing the BSP
+// threshold also replaces the detailed grid and its textures with a coarse quad.
 static inline u32 RenderLevelLod_SubdivisionDepth(u32 depth, int level, bool extended, bool perspective)
 {
 	if (extended && perspective && level >= NATIVE_TRACK_CUSTOM_ID_BASE)
@@ -44,7 +44,7 @@ static inline s32 RenderLevelLod_ScaleDistanceShift8(s32 distToScreen, s32 scale
 }
 
 static inline void RenderLevelLod_Init1P(struct MainRenderLevelGeometryScratch *scratch, int levelID, u32 gameMode1,
-                                         s32 distToScreen, bool extended, bool perspective)
+                                         s32 distToScreen, bool extended)
 {
 	if (levelID == ADVENTURE_GARAGE || ((gameMode1 & GAME_CUTSCENE) != 0 && levelID != INTRO_CRASH))
 	{
@@ -67,8 +67,6 @@ static inline void RenderLevelLod_Init1P(struct MainRenderLevelGeometryScratch *
 		    NativeDrawDistance_TextureLodThreshold(RenderLevelLod_ScaleDistanceShift8(distToScreen, 0x380), extended);
 	}
 	scratch->fullDynamicFadeDepthStart = CTR_MipsAddLo(scratch->bspLodDistanceThreshold, MAIN_RENDER_LEVEL_GEOMETRY_FULL_DYNAMIC_FADE_OFFSET);
-	// Change the geometry crossover only after computing the extended fade distance.
-	scratch->bspLodDistanceThreshold = RenderLevelLod_SubdivisionDepth(scratch->bspLodDistanceThreshold, levelID, extended, perspective);
 }
 
 static inline void RenderLevelLod_Init2P(struct MainRenderLevelGeometryScratch *scratch, bool extended)

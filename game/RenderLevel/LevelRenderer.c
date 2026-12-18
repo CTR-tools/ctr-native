@@ -11,8 +11,7 @@ static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 {
 	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
 	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
-	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance,
-	                      RenderLevelLod_UsePerspective());
+	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance);
 
 	RenderLists_PreInit();
 }
@@ -82,7 +81,7 @@ static void RenderLevel_PrepareViews(const struct LevelView *view, bool confirme
 	{
 		if (detailedLists)
 		{
-			game->bspLeafsDrawn += RenderLists_Init1P2P(view->mesh->bspRoot, game->visMem1->visLeafList[i], &game->pushBuffer[i],
+			game->bspLeafsDrawn += RenderLists_Init1P2P(view->mesh->bspRoot, view->extendedFaces ? NULL : game->visMem1->visLeafList[i], &game->pushBuffer[i],
 			                                           (u32)&game->LevRenderLists[i], game->visMem1->bspList[i], view->highDetail ? 1 : view->players);
 		}
 		else
@@ -108,7 +107,7 @@ static void RenderLevel_DrawClassic(const struct LevelView *view)
 	const int *faces[len(game->visMem1->visFaceList)];
 	for (int i = 0; i < view->players; i++)
 	{
-		faces[i] = game->visMem1->visFaceList[i];
+		faces[i] = view->extendedFaces ? view->extendedFaces : game->visMem1->visFaceList[i];
 	}
 
 	if (view->players == 1)
@@ -141,6 +140,34 @@ static struct LevelSectorJob sectorJob;
 static unsigned sectorBatches;
 static bool sectorsReady;
 
+// Keep collision-only faces hidden even when looking beyond the camera PVS.
+// Build once per resident mesh without changing visibility for game objects.
+static int *RenderLevel_ExtendedFaces(const struct mesh_info *source)
+{
+	const int bytes = ((source->numQuadBlock + 31) / 32) * sizeof(int);
+	int *faces = calloc(1, bytes);
+	if (!faces)
+	{
+		return NULL;
+	}
+	const int *previous = NULL;
+	for (int i = 0; i < source->numQuadBlock; i++)
+	{
+		const struct PVS *pvs = source->ptrQuadBlockArray[i].pvs;
+		if (pvs && pvs->visFaceSrc && pvs->visFaceSrc != previous)
+		{
+			CTR_OrPackedVisList(faces, pvs->visFaceSrc, bytes);
+			previous = pvs->visFaceSrc;
+		}
+	}
+	if (!previous)
+	{
+		free(faces);
+		return NULL;
+	}
+	return faces;
+}
+
 static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 {
 	struct LevelMesh mesh = {0};
@@ -171,6 +198,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 			}
 		}
 		Platform_Log("[LevelMesh] repeated layouts=%d\n", repeated);
+		mesh.extendedFaces = RenderLevel_ExtendedFaces(source);
 		residentMesh = mesh;
 		if (NativeBench_ParallelSectors() && source->numQuadBlock > LEVEL_SECTOR_MIN_BLOCKS)
 		{
@@ -232,7 +260,7 @@ static bool RenderLevel_StartSectors(struct GameTracker *game, struct Level *lev
 	LevelSurface_Begin(&sectorJob.view, rows, lens);
 	struct MainRenderLevelGeometryScratch lod;
 	RenderLevelLod_Init1P(&lod, game->levelID, game->gameMode1, camera->distanceToScreen_PREV,
-	                      g_config.increaseDrawDistance, RenderLevelLod_UsePerspective());
+	                      g_config.increaseDrawDistance);
 	sectorJob.threshold = lod.depthScale;
 	sectorJob.matrix = camera->matrix_ViewProj;
 	sectorJob.vertices = residentVertices;
@@ -311,7 +339,7 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 		return;
 	}
 
-	struct LevelView view = {game, level, mesh, players, players == 1 || sdata->highDetailSplitScreenLevel};
+	struct LevelView view = {game, level, mesh, players, players == 1 || sdata->highDetailSplitScreenLevel, NULL};
 	if (confirmed)
 	{
 		const struct LevelRenderer *requested = renderCapture.renderer.nativeLevel ? &nativeLevelRenderer : NULL;
@@ -323,6 +351,10 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 		view.highDetail = levelRenderRoute.highDetail;
 	}
 
+	if (levelRenderRoute.active == &nativeLevelRenderer && g_config.increaseDrawDistance)
+	{
+		view.extendedFaces = residentMesh.extendedFaces;
+	}
 	RenderLevel_PrepareViews(&view, confirmed);
 	if (players == 1)
 	{

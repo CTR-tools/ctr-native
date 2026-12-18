@@ -13,6 +13,7 @@ typedef u16 LevelBlockIndices[len(((struct QuadBlock *)0)->index)];
 struct LevelMesh
 {
 	LevelBlockIndices *indices;
+	int *extendedFaces;
 	bool *animated;
 	struct LevelSurface *surfaces;
 	struct LevelSurfaceView surfaceView;
@@ -23,6 +24,7 @@ struct LevelMesh
 static inline void LevelMesh_Free(struct LevelMesh *mesh)
 {
 	free(mesh->indices);
+	free(mesh->extendedFaces);
 	free(mesh->animated);
 	free(mesh->surfaces);
 	*mesh = (struct LevelMesh){0};
