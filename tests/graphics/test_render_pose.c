@@ -234,6 +234,20 @@ static void TestHistory(void)
 	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(renderHistory.consecutive, "stable cutscene resumes interpolation");
+	RenderHistory_Record(inst, &pose);
+	RenderHistory_CameraCut();
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 900;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(!renderHistory.consecutive && RenderHistory_Sample(&game, inst, FP_ONE / 2, &result) && result.matrix.t[0] == 900,
+	               "skipping an animation cuts directly to the new pose without changing camera flags");
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 1000;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(renderHistory.consecutive && RenderHistory_Sample(&game, inst, FP_ONE / 2, &result) && result.matrix.t[0] == 950,
+	               "interpolation resumes from the post-skip pose on the next tick");
 	game.levelID++;
 	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);

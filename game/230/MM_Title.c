@@ -460,6 +460,15 @@ static inline void MM_Title_UpdateTrophySpecLight(struct Instance *titleInst)
 	INST_GETIDPP(titleInst)->halfVector.z = view.z;
 }
 
+void MM_Title_SkipIntro(void)
+{
+	if (MM_TITLE_INTRO_FRAME <= TITLE_INTRO_END_FRAME)
+	{
+		RenderHistory_CameraCut();
+	}
+	MM_TITLE_INTRO_FRAME = TITLE_INTRO_SKIP_FRAME;
+}
+
 u16 MM_Title_ThTick(struct Thread *title)
 {
 	struct Instance **titleInstances;
@@ -471,8 +480,6 @@ u16 MM_Title_ThTick(struct Thread *title)
 	s32 timerSigned;
 	s16 animFram;
 
-	// frame counters
-	timer = MM_TITLE_INTRO_FRAME;
 	ptrTitle = (struct Title *)title->object;
 
 	// If you press Cross, Circle, Triangle, or Square
@@ -481,11 +488,11 @@ u16 MM_Title_ThTick(struct Thread *title)
 		// clear gamepad input (for menus)
 		RECTMENU_ClearInput();
 
-		// set frame to 1000, skip the animation
-		MM_TITLE_INTRO_FRAME = TITLE_INTRO_SKIP_FRAME;
+		MM_Title_SkipIntro();
 	}
 
-	// cap at 230
+	// The camera path and all model poses must use the same post-skip frame.
+	timer = MM_TITLE_INTRO_FRAME;
 	if ((s16)timer > TITLE_INTRO_MENU_READY_FRAME)
 	{
 		timer = TITLE_INTRO_MENU_READY_FRAME;

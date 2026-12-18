@@ -104,13 +104,18 @@ static void RenderHistory_Forget(const struct Instance *inst)
 	}
 }
 
+void RenderHistory_CameraCut(void)
+{
+	renderHistory.cameraCut = true;
+}
+
 // The camera consumes its direction flag before the scene is queued.
 // A cut in any view invalidates the shared intermediate image for one tick.
 static void RenderHistory_ObserveCamera(const struct CameraDC *camera)
 {
 	if (camera->flags & CAMERA_FLAG_DIRECTION_CHANGED)
 	{
-		renderHistory.cameraCut = true;
+		RenderHistory_CameraCut();
 	}
 }
 

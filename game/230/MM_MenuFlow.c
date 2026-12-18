@@ -206,7 +206,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 	// if drawing ptrNextBox_InHierarchy
 	if ((mainMenu->state & DRAW_NEXT_MENU_IN_HIERARCHY) != 0)
 	{
-		MM_TITLE_INTRO_FRAME = TITLE_INTRO_SKIP_FRAME;
+		MM_Title_SkipIntro();
 	}
 
 	// if funcPtr is null
