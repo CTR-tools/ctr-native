@@ -131,19 +131,33 @@ static void TestPoseCache(void)
 	slot->ready = true;
 	struct RenderPoseSlot *same = RenderPoseCache_Find(&cache, key);
 	CTR_TEST_CHECK(same->ready && same->vertices[0].z == 1 && same->vertices[129].xy == 129, "another instance reuses the full pose");
+	const struct RenderPoseKey original = key;
 	key.blend++;
-	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "a different animation fraction needs new vertices");
+	slot = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!slot->ready && slot != same, "a different animation fraction needs its own vertices");
+	CTR_TEST_CHECK(RenderPoseCache_Store(slot, 0, (struct RenderBucketPackedVertex){7, 8}), "store a colliding pose");
 	slot->ready = true;
+	CTR_TEST_CHECK(RenderPoseCache_Find(&cache, original) == same && same->ready && same->vertices[0].z == 1,
+	               "a second view can still find the original pose after a collision");
+	CTR_TEST_CHECK(RenderPoseCache_Find(&cache, key) == slot && slot->ready && slot->vertices[0].z == 8,
+	               "a colliding pose is reusable with its own vertices");
 	key.next = NULL;
-	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "a different frame pair needs new vertices");
+	slot = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!slot->ready, "a different frame pair needs new vertices");
 	slot->ready = true;
 	key.deltas++;
-	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "a different compression table needs new vertices");
+	slot = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!slot->ready, "a different compression table needs new vertices");
 	slot->ready = true;
+	key.blend++;
+	struct RenderPoseSlot *replacement = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!replacement->ready && replacement == same, "a full probe range evicts the first entry without publishing stale vertices");
+	replacement->ready = true;
 	RenderPoseCache_BeginTick(&cache);
+	CTR_TEST_CHECK(!same->ready && !slot->ready, "tick boundaries retire all colliding poses");
 	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "recycled model addresses cannot survive a tick boundary");
 	RenderPoseCache_Release(&cache);
-	CTR_TEST_CHECK(!slot->vertices && !slot->capacity, "release retires pose storage");
+	CTR_TEST_CHECK(!same->vertices && !same->capacity, "release retires pose storage");
 }
 
 static void TestHistory(void)

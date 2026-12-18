@@ -23,7 +23,7 @@ struct RenderPoseSlot
 
 struct RenderPoseCache
 {
-	// Direct mapped. A collision replaces an entry and never limits geometry.
+	// Bounded probing keeps collisions from evicting other views immediately.
 	struct RenderPoseSlot slots[256];
 	size_t decoded, reused;
 };
@@ -39,14 +39,26 @@ static inline void RenderPoseCache_BeginTick(struct RenderPoseCache *cache)
 static inline struct RenderPoseSlot *RenderPoseCache_Find(struct RenderPoseCache *cache, struct RenderPoseKey key)
 {
 	u32 hash = ((uintptr_t)key.current >> 2) ^ (key.commands >> 2);
-	struct RenderPoseSlot *slot = &cache->slots[(hash * 2654435761u) >> 24];
-	const struct RenderPoseKey *old = &slot->key;
-	if (!slot->ready || old->current != key.current || old->next != key.next || old->commands != key.commands ||
-	    old->deltas != key.deltas || old->blend != key.blend)
+	enum { PROBES = 4 };
+	const size_t first = (hash * 2654435761u) >> 24;
+	struct RenderPoseSlot *slot = &cache->slots[first];
+	for (size_t i = 0; i < PROBES; i++)
 	{
-		slot->key = key;
-		slot->ready = false;
+		struct RenderPoseSlot *candidate = &cache->slots[(first + i) % len(cache->slots)];
+		if (!candidate->ready)
+		{
+			slot = candidate;
+			break;
+		}
+		const struct RenderPoseKey *old = &candidate->key;
+		if (old->current == key.current && old->next == key.next && old->commands == key.commands &&
+		    old->deltas == key.deltas && old->blend == key.blend)
+		{
+			return candidate;
+		}
 	}
+	slot->key = key;
+	slot->ready = false;
 	return slot;
 }
 
