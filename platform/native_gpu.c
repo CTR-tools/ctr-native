@@ -1024,8 +1024,7 @@ internal enum NativeClutBlend NativeGpu_TextureBlend(TexFormat format, int clut)
 	return NativeRenderer_ClutBlend((u16)clut, format == TF_8_BIT);
 }
 
-// A mixed palette must finish both passes before the next primitive. Once
-// texture preparation rules out a pass, use the same test as the parser.
+// Only single-pass primitives can share a draw without reordering STP texels.
 static inline bool NativeGpu_CanAppend(const GPUDrawSplit *a, const GPUDrawSplit *b)
 {
 	return !a->psxTexturedSemiTrans && !b->psxTexturedSemiTrans && !b->clearBeforeDraw &&
@@ -1198,19 +1197,19 @@ void DrawSplit(const GPUDrawSplit *split)
 		// set; non-STP texels remain opaque. Native split state is per draw,
 		// so draw this primitive-sized split twice with shader-side STP masks.
 		NativeRenderer_SetBlendMode(BM_NONE);
-		NativeRenderer_SetPSXTextureSemiTransPass(1);
+		NativeRenderer_SetPSXTextureSemiTransPass(NATIVE_STP_OPAQUE);
 		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3);
 
 		NativeRenderer_SetBlendMode(split->blendMode);
-		NativeRenderer_SetPSXTextureSemiTransPass(2);
+		NativeRenderer_SetPSXTextureSemiTransPass(NATIVE_STP_BLENDED);
 		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3);
 
-		NativeRenderer_SetPSXTextureSemiTransPass(0);
+		NativeRenderer_SetPSXTextureSemiTransPass(NATIVE_STP_ALL);
 	}
 	else
 	{
 		NativeRenderer_SetBlendMode(split->blendMode);
-		NativeRenderer_SetPSXTextureSemiTransPass(0);
+		NativeRenderer_SetPSXTextureSemiTransPass(split->blendMode == BM_AVERAGE_STP ? NATIVE_STP_COMBINED : NATIVE_STP_ALL);
 		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3);
 	}
 
@@ -1314,6 +1313,7 @@ void DrawAllSplits()
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_VERTEX_FORMATS);
 
 	u32 emptyPasses = 0;
+	bool combinedPasses = false;
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_ANISOTROPY);
 	// Resolve palette colors before upload. The prepared vertices are consumed
@@ -1324,7 +1324,14 @@ void DrawAllSplits()
 		if (split->allowAnisotropic)
 		{
 			const enum NativeClutBlend blend = NativeRenderer_PrepareAnisotropy(s_gpu.vertexBuffer + split->startVertex, split->numVerts);
-			if (split->psxTexturedSemiTrans && blend != NATIVE_CLUT_MIXED)
+			if (split->psxTexturedSemiTrans && blend == NATIVE_CLUT_MIXED &&
+			    split->blendMode == BM_AVERAGE && NativeRenderer_SupportsStpAverage())
+			{
+				split->psxTexturedSemiTrans = false;
+				split->blendMode = BM_AVERAGE_STP;
+				combinedPasses = true;
+			}
+			else if (split->psxTexturedSemiTrans && blend != NATIVE_CLUT_MIXED)
 			{
 				split->psxTexturedSemiTrans = false;
 				emptyPasses++;
@@ -1354,7 +1361,7 @@ void DrawAllSplits()
 		if (!s_skipScreenRaster || !s_gpu.splits[i].drawenv.dfe)
 		{
 			GPUDrawSplit *split = &s_gpu.splits[i];
-			if (emptyPasses && split->allowAnisotropic)
+			if ((emptyPasses || combinedPasses) && split->allowAnisotropic)
 			{
 				while (i < s_gpu.splitIndex)
 				{

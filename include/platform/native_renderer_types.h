@@ -66,8 +66,18 @@ typedef enum
 	BM_AVERAGE,
 	BM_ADD,
 	BM_SUBTRACT,
-	BM_ADD_QUATER_SOURCE
+	BM_ADD_QUATER_SOURCE,
+	BM_AVERAGE_STP
 } BlendMode;
+
+// Values shared with discardForSemiTransPass in the PSX fragment shader.
+enum NativeStpPass
+{
+	NATIVE_STP_ALL,
+	NATIVE_STP_OPAQUE,
+	NATIVE_STP_BLENDED,
+	NATIVE_STP_COMBINED
+};
 
 typedef enum
 {

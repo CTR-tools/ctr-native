@@ -163,6 +163,8 @@ void NativeRenderer_SetProjection(const RECT16 *rect, const DISPENV *display, in
 	CTR_TEST_CHECK_EQ(offscreen, s_offscreen, "projection uses the selected render target");
 }
 static BlendMode s_blend;
+static bool s_dualSource;
+bool NativeRenderer_SupportsStpAverage(void) { return s_dualSource; }
 void NativeRenderer_SetBlendMode(BlendMode blend) { s_blend = blend; }
 void NativeRenderer_SetPSXTextureSemiTransPass(int pass) { s_semiTransPass = pass; }
 enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
@@ -719,6 +721,33 @@ int main(void)
 		CTR_TEST_CHECK_EQ(s_draws - before, 1, "two contiguous triangles issue one draw after resolving the palette");
 		CTR_TEST_CHECK_EQ(s_blend, first->blendMode, "the combined draw keeps its original blend equation");
 	}
+	CTR_TEST_SECTION("mixed average draws combine only with dual-source blending");
+	s_clutBlend = NATIVE_CLUT_MIXED;
+	for (int enabled = 0; enabled <= 1; enabled++)
+	{
+		ClearSplits();
+		s_dualSource = enabled != 0;
+		GPUDrawSplit *first = &s_gpu.splits[1];
+		*first = MakeSplit(512, 216, VRAM_TEXTURE);
+		first->drawenv.dfe = 1;
+		first->allowAnisotropic = true;
+		first->psxTexturedSemiTrans = true;
+		first->blendMode = BM_AVERAGE;
+		if (enabled)
+		{
+			first->numVerts = 3;
+			s_gpu.splits[2] = *first;
+			s_gpu.splits[2].startVertex += 3;
+		}
+		s_gpu.splitIndex = enabled ? 2 : 1;
+		s_gpu.vertexIndex = 12;
+		before = s_draws;
+		DrawAllSplits();
+		CTR_TEST_CHECK_EQ(s_draws - before, enabled ? 1 : 2, "adjacent averages preserve the legacy path on older GL");
+		CTR_TEST_CHECK_EQ(s_blend, enabled ? BM_AVERAGE_STP : BM_AVERAGE, "only mixed averages use per-pixel weights");
+		CTR_TEST_CHECK_EQ(s_semiTransPass, enabled ? NATIVE_STP_COMBINED : NATIVE_STP_ALL, "combined pass preserves filtered coverage");
+	}
+	s_dualSource = false;
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();
 	s_gpu.splits[1] = MakeSplit(512, 216, VRAM_TEXTURE);
@@ -732,6 +761,7 @@ int main(void)
 	g_config.fxaa = true;
 	NativeGpu_SetUiBoundary(&before, false);
 	NativeGpu_BeginUi();
+	CTR_TEST_CHECK_EQ(s_semiTransPass, NATIVE_STP_ALL, "ordinary draws clear the combined pass");
 	CTR_TEST_CHECK(s_draws == before + 1 && s_effectPasses == 1 && s_fxaa && !s_timeStop, "FXAA follows the pending world draw");
 	CTR_TEST_CHECK(s_gpu.uiPhase && !s_uiBoundary, "HUD packets follow the consumed boundary");
 	NativeGpu_SetUiBoundary(&before, true);

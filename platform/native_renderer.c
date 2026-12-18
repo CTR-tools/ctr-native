@@ -78,6 +78,8 @@ global_variable b32 s_gpuTimerSupported;
 global_variable b32 s_gpuTimerActive;
 #endif
 
+global_variable bool s_dualSourceBlend;
+global_variable BlendMode s_configuredBlend = BM_NONE;
 global_variable BlendMode s_previousBlendMode = BM_NONE;
 global_variable int s_previousDepthMode = 0;
 global_variable int s_previousStencilMode = 0;
@@ -957,6 +959,7 @@ GLint u_viewPaletteLoc;
 	"		if(visible < 0.5) { return true; }\n"                                                  \
 	"		if(psxSemiTransPass == 1 && nonStpVisible < 0.5) { return true; }\n"                   \
 	"		if(psxSemiTransPass == 2 && stpVisible < 0.5) { return true; }\n"                      \
+	"		if(psxSemiTransPass == 3 && max(stpVisible, nonStpVisible) < 0.5) { return true; }\n" \
 	"		return false;\n"                                                                       \
 	"	}\n"
 
@@ -1094,6 +1097,9 @@ GLint u_viewPaletteLoc;
 	    "		} else { color = nearestTextureSample(v_texcoord.xy); }\n"                                                                                 \
 	    "		fragColor = dither(tone(color * v_color));\n"                                                                                                    \
 	    "		fragColor.a = (psxDrawMaskSet != 0 || (psxTextureOutputStp != 0 && sampledStp >= 0.5)) ? 1.0 : 0.0;\n"                                     \
+	    "#if __VERSION__ >= 330\n" \
+	    "		blendWeight = vec4(sampledStp >= 0.5 && sampledNonStp < 0.5 ? 0.5 : 1.0);\n" \
+	    "#endif\n" \
 	    "	}\n"
 
 // NOTE: A PGXP polygon carries a real W, which the vertex shader scales into clip
@@ -1276,20 +1282,23 @@ internal int NativeRenderer_Shader_CheckProgramStatus(GLuint program)
 
 internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxShader)
 {
-	// noperspective has no GLSL ES spelling; this is desktop GLSL 140 only.
-	const char *GLSL_HEADER_VERT = "	#version 140\n"
-	                               "	precision lowp  int;\n"
+	const char *version = s_dualSourceBlend && source == gte_shader_psx ? "#version 330 core\n" : "#version 140\n";
+	const char *GLSL_HEADER_VERT = "	precision lowp  int;\n"
 	                               "	precision highp float;\n"
 	                               "	#define varying   out\n"
 	                               "	#define attribute in\n"
 	                               "	#define texture2D texture\n";
 
-	const char *GLSL_HEADER_FRAG = "	#version 140\n"
-	                               "	precision lowp  int;\n"
+	const char *GLSL_HEADER_FRAG = "	precision lowp  int;\n"
 	                               "	precision highp float;\n"
 	                               "	#define varying     in\n"
 	                               "	#define texture2D   texture\n"
-	                               "	out vec4 fragColor;\n";
+	                               "#if __VERSION__ >= 330\n"
+	                               "layout(location=0, index=0) out vec4 fragColor;\n"
+	                               "layout(location=0, index=1) out vec4 blendWeight;\n"
+	                               "#else\n"
+	                               "out vec4 fragColor;\n"
+	                               "#endif\n";
 
 	char extra_vs_defines[1024];
 	char extra_fs_defines[1024];
@@ -1316,19 +1325,19 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 		}
 	}
 
-	const char *vs_list_psx[] = {GLSL_HEADER_VERT, extra_vs_defines, gpu_shader_common, GTE_VERTEX_SHADER};
-	const char *fs_list_psx[] = {GLSL_HEADER_FRAG, extra_fs_defines, gpu_shader_common, GPU_DITHERING, source};
+	const char *vs_list_psx[] = {version, GLSL_HEADER_VERT, extra_vs_defines, gpu_shader_common, GTE_VERTEX_SHADER};
+	const char *fs_list_psx[] = {version, GLSL_HEADER_FRAG, extra_fs_defines, gpu_shader_common, GPU_DITHERING, source};
 	const char *vs_list_src[] = {
-	    GLSL_HEADER_VERT,
+	    version, GLSL_HEADER_VERT,
 	    extra_vs_defines,
 	    source,
 	};
-	const char *fs_list_src[] = {GLSL_HEADER_FRAG, extra_fs_defines, source};
+	const char *fs_list_src[] = {version, GLSL_HEADER_FRAG, extra_fs_defines, source};
 
 	const char **vs_list = isPsxShader ? vs_list_psx : vs_list_src;
 	const char **fs_list = isPsxShader ? fs_list_psx : fs_list_src;
-	const int vs_list_cnt = isPsxShader ? 4 : 3;
-	const int fs_list_cnt = isPsxShader ? 5 : 3;
+	const int vs_list_cnt = isPsxShader ? len(vs_list_psx) : len(vs_list_src);
+	const int fs_list_cnt = isPsxShader ? len(fs_list_psx) : len(fs_list_src);
 
 	GLuint program = glCreateProgram();
 
@@ -1840,16 +1849,20 @@ int NativeRenderer_InitialisePSX(void)
 	SDL_memset(s_vram.gpuNewerTiles, 0, sizeof(s_vram.gpuNewerTiles));
 	NativeRenderer_InitRG8LUT();
 	NativeRenderer_GenerateCommonTextures();
+	GLint glMajor = 0;
+	GLint glMinor = 0;
+	glGetIntegerv(GL_MAJOR_VERSION, &glMajor);
+	glGetIntegerv(GL_MINOR_VERSION, &glMinor);
+	const bool hasGL33 = glMajor > 3 || (glMajor == 3 && glMinor >= 3);
+	s_dualSourceBlend = hasGL33;
+	s_previousBlendMode = BM_NONE;
+	s_configuredBlend = BM_NONE;
 	NativeRenderer_InitialisePSXShaders();
 	NativeFilter_Init();
 	NativeRenderer_InitVRAMPipelines();
 
 #if defined(CTR_INTERNAL)
-	GLint glMajor = 0;
-	GLint glMinor = 0;
-	glGetIntegerv(GL_MAJOR_VERSION, &glMajor);
-	glGetIntegerv(GL_MINOR_VERSION, &glMinor);
-	s_gpuTimerSupported = (glMajor > 3) || ((glMajor == 3) && (glMinor >= 3)) || SDL_GL_ExtensionSupported("GL_ARB_timer_query");
+	s_gpuTimerSupported = hasGL33 || SDL_GL_ExtensionSupported("GL_ARB_timer_query");
 	if (s_gpuTimerSupported)
 	{
 		GLuint queryIds[NATIVE_GPU_TIMER_QUERY_COUNT];
@@ -1863,7 +1876,7 @@ int NativeRenderer_InitialisePSX(void)
 
 	glDepthFunc(GL_LEQUAL);
 	glEnable(GL_STENCIL_TEST);
-	glBlendColor(0.5f, 0.5f, 0.5f, 0.25f);
+	glBlendColor(0.25f, 0.25f, 0.25f, 0.5f);
 
 	// Main and offscreen draws share one explicit render-target contract. The
 	// main target stays at CTR's logical display size; host scaling is deferred
@@ -2152,7 +2165,6 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat)
 	{
 		NativeRenderer_SetUniform1i(UNIFORM_DITHER, u_disableDitherLoc, g_config.dithering ? 0 : 1);
 	}
-	NativeRenderer_SetPSXTextureSemiTransPass(0);
 
 	if (s_lastBoundTexture == texture)
 	{
@@ -3028,35 +3040,23 @@ void NativeRenderer_SetStencilMode(int drawPrim)
 	}
 }
 
-void NativeRenderer_SetBlendMode(BlendMode blendMode)
+bool NativeRenderer_SupportsStpAverage(void)
 {
-	if (s_previousBlendMode == blendMode)
-	{
-		return;
-	}
+	return s_dualSourceBlend;
+}
 
-	const u64 detailStart = NativePerf_DetailStart();
-	if (blendMode != BM_NONE)
-	{
-		if (s_previousBlendMode == BM_NONE)
-		{
-			glBlendColor(0.25f, 0.25f, 0.25f, 0.5f);
-			glEnable(GL_BLEND);
-		}
-
-		NativeRenderer_EnableDepth(0);
-	}
-
+internal void NativeRenderer_ConfigureBlend(BlendMode blendMode)
+{
+	// Our GL 3.1 headers omit the GL 3.3 dual-source destination factor.
+	enum { NATIVE_GL_ONE_MINUS_SRC1_ALPHA = 0x88FB };
 	switch (blendMode)
 	{
 	case BM_NONE:
-		if (s_previousBlendMode != BM_NONE)
-		{
-			glBlendColor(1.f, 1.f, 1.f, 1.f);
-			glDisable(GL_BLEND);
-		}
-
-		NativeRenderer_EnableDepth(1);
+		break;
+	case BM_AVERAGE_STP:
+		// Source 0 keeps the PS1 mask. Source 1 selects overwrite or average per texel.
+		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+		glBlendFuncSeparate(GL_SRC1_ALPHA, NATIVE_GL_ONE_MINUS_SRC1_ALPHA, GL_ONE, GL_ZERO);
 		break;
 	case BM_AVERAGE:
 		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
@@ -3075,6 +3075,34 @@ void NativeRenderer_SetBlendMode(BlendMode blendMode)
 		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
 		glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_ONE, GL_ONE, GL_ZERO);
 		break;
+	}
+}
+
+void NativeRenderer_SetBlendMode(BlendMode blendMode)
+{
+	if (s_previousBlendMode == blendMode)
+	{
+		return;
+	}
+
+	const u64 detailStart = NativePerf_DetailStart();
+	if (blendMode == BM_NONE)
+	{
+		glDisable(GL_BLEND);
+		NativeRenderer_EnableDepth(1);
+	}
+	else
+	{
+		if (s_previousBlendMode == BM_NONE)
+		{
+			glEnable(GL_BLEND);
+		}
+		NativeRenderer_EnableDepth(0);
+		if (blendMode != s_configuredBlend)
+		{
+			NativeRenderer_ConfigureBlend(blendMode);
+			s_configuredBlend = blendMode;
+		}
 	}
 
 	s_previousBlendMode = blendMode;
