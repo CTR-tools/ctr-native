@@ -9,16 +9,21 @@ static struct LevelMesh residentMesh;
 static struct LevVertex *residentVertices;
 static const struct mesh_info *drawingMesh;
 
-static inline bool LevelFaces_StaticBlock(const struct QuadBlock *block, size_t *index)
+static inline bool LevelFaces_Block(const struct QuadBlock *block, size_t *index)
 {
 	uintptr_t offset = (uintptr_t)block - (uintptr_t)drawingMesh->ptrQuadBlockArray;
 	size_t number = offset / sizeof(*block);
-	if (offset % sizeof(*block) || number >= (size_t)drawingMesh->numQuadBlock || residentMesh.animated[number])
+	if (offset % sizeof(*block) || number >= (size_t)drawingMesh->numQuadBlock)
 	{
 		return false;
 	}
 	*index = number;
 	return true;
+}
+
+static inline bool LevelFaces_StaticBlock(const struct QuadBlock *block, size_t *index)
+{
+	return LevelFaces_Block(block, index) && !residentMesh.animated[*index];
 }
 
 // Perspective interpolation on the GPU needs no affine subdivision. Keep
@@ -98,6 +103,67 @@ static inline void LevelFaces_SetCommand(struct NativeLevelCommand *cmd, u32 bas
 	cmd->base[0] = (u8)base;
 	cmd->base[1] = (u8)(base >> 8);
 	cmd->base[2] = (u8)(base >> 16);
+}
+
+// A sampled view can outlive its temporary mesh. Store the nine points once
+// in the command stream owned by this view, shared by all four faces.
+static inline struct NativeLevelPoint *LevelFaces_GridPoints(const struct LevVertex *vertices, const u16 *indices)
+{
+	const size_t count = len(((struct QuadBlock *)0)->index);
+	struct NativeLevelPoint *points = NativeLevelFaces_AppendPoints(&nativeLevelFaces, count);
+	if (!points)
+	{
+		return NULL;
+	}
+	for (size_t i = 0; i < count; i++)
+	{
+		const struct LevVertex *v = &vertices[indices[i]];
+		points[i].pos[0] = v->pos.x;
+		points[i].pos[1] = v->pos.y;
+		points[i].pos[2] = v->pos.z;
+		memcpy(points[i].rgb, v->color_hi, sizeof(points[i].rgb));
+	}
+	return points;
+}
+
+// The eight full-face selectors preserve the shared diagonal. Reordering
+// endpoints can exchange the two visible triangles. UV reflection is separate.
+static inline void LevelFaces_OrientGrid(u32 word, const int *corners, int ordered[4], bool *first, bool *second)
+{
+	for (int i = 0; i < 4; i++)
+	{
+		const u32 shift = (word >> (8 * (3 - i))) & 0x1f;
+		ordered[i] = corners[3 - shift / 8];
+	}
+	if (ordered[0] == corners[3])
+	{
+		bool swap = *first;
+		*first = *second;
+		*second = swap;
+	}
+}
+
+static inline void LevelFaces_GridCommand(struct NativeLevelCommand *cmd, u32 base, const int corners[4],
+                                          const struct TextureLayout *texture, bool first, bool second, bool mirror, u32 code)
+{
+	memcpy(cmd->uv, texture, sizeof(cmd->uv));
+	if (mirror)
+	{
+		const u16 uv0 = (u16)cmd->uv[0];
+		cmd->uv[0] = (cmd->uv[0] & 0xffff0000) | (u16)cmd->uv[1];
+		cmd->uv[1] = (cmd->uv[1] & 0xffff0000) | uv0;
+		cmd->uv[2] = (cmd->uv[2] << 16) | (cmd->uv[2] >> 16);
+	}
+	LevelFaces_SetCommand(cmd, base, first && second ? 4 : 3, code);
+	cmd->corners[0] = corners[first ? 0 : 1];
+	cmd->corners[1] = corners[first ? 1 : 3];
+	cmd->corners[2] = corners[first && second ? 3 : 2];
+	cmd->corners[3] = corners[2];
+	if (!first)
+	{
+		cmd->uv[0] = (cmd->uv[0] & 0xffff0000) | (u16)cmd->uv[1];
+		cmd->uv[1] = (cmd->uv[1] & 0xffff0000) | (cmd->uv[2] >> 16);
+	}
 }
 
 // Only adjacent faces of the same subdivision share scratch vertices. A new

@@ -18,6 +18,7 @@ struct LevelMesh
 	struct LevelSurface *surfaces;
 	struct LevelSurfaceView surfaceView;
 	unsigned surfaceDraws, gridDraws, surfaceCulls, tileGrids;
+	unsigned orientedGrids, animatedGrids, animatedTextures, waterGrids;
 	int animatedBlocks;
 };
 
@@ -86,9 +87,9 @@ static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *l
 			result.animated[i] |= animated[index];
 		}
 		result.animatedBlocks += result.animated[i];
+		result.surfaces[i].doubleSided = (s32)block->draw_order_low < 0;
 		if (valid && !result.animated[i])
 		{
-			result.surfaces[i].doubleSided = (s32)block->draw_order_low < 0;
 			LevelSurface_Build(&result.surfaces[i], source->ptrVertexArray, result.indices[i]);
 		}
 	}

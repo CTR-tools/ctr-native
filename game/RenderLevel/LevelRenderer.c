@@ -191,11 +191,11 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 		int repeated = 0;
 		for (int i = 0; i < source->numQuadBlock; i++)
 		{
+			const struct QuadBlock *block = &source->ptrQuadBlockArray[i];
+			mesh.surfaces[i].directGrid = DrawLevelOvr1P_CanSubmitGrid(block, i, &mesh.surfaces[i]);
 			if (!mesh.animated[i])
 			{
-				const struct QuadBlock *block = &source->ptrQuadBlockArray[i];
 				mesh.surfaces[i].repeat = DrawLevelOvr1P_SurfaceRepeat(block);
-				mesh.surfaces[i].directGrid = DrawLevelOvr1P_CanSubmitGrid(block, i);
 				repeated += mesh.surfaces[i].repeat != LEVEL_REPEAT_NONE;
 			}
 		}
@@ -312,6 +312,8 @@ static void RenderLevel_ReleaseMesh(void)
 	             nativeLevelFaces.candidates, nativeLevelFaces.matched, nativeLevelFaces.draws, nativeSampleFaces.draws,
 	             nativeLevelFaces.replayDraws, nativeLevelFaces.generated);
 	Platform_Log("[LevelMesh] static draws=%u culled=%u tileGrids=%u gridDraws=%u\n", residentMesh.surfaceDraws, residentMesh.surfaceCulls, residentMesh.tileGrids, residentMesh.gridDraws);
+	Platform_Log("[LevelMesh] oriented=%u animated=%u animatedTextures=%u water=%u\n", residentMesh.orientedGrids,
+	             residentMesh.animatedGrids, residentMesh.animatedTextures, residentMesh.waterGrids);
 	Platform_Log("[LevelMesh] parallel batches=%u\n", sectorBatches);
 	sectorBatches = 0;
 	NativeWorker_Destroy(sectorWorker);

@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/RenderLevel/LevelSectors.h>
+#include <game/226/R226.c>
 #include <platform/graphics/native_projection_stats.h>
 
 struct sData sdata_static;
@@ -203,6 +204,57 @@ static void TestDetailedGrid(void)
 	               !LevelSurface_Front(surface.gridNormal[0][1], eye, &vertices[4].pos), "a folded center reverses only the second triangle");
 }
 
+static void TestGridOrientation(void)
+{
+	const struct TextureLayout texture = {.u0 = 1, .u1 = 2, .u2 = 3, .u3 = 4, .clut = 77, .tpage = 99};
+	const int *corners = sDrawLevelOvr1PGridFaceIndices[0];
+	for (int mode = 0; mode < 8; mode++)
+	{
+		const u32 word = R226.scratchInitTable[mode];
+		int ordered[4];
+		bool first = true, second = false;
+		LevelFaces_OrientGrid(word, corners, ordered, &first, &second);
+		const bool exchange = mode == 1 || mode == 2 || mode == 5 || mode == 6;
+		CTR_TEST_CHECK(first != exchange && second == exchange, "orientation keeps the same visible half");
+		for (int i = 0; i < 4; i++)
+		{
+			const int shift = (word >> (8 * (3 - i))) & 31;
+			const int offset = (0x00506478 >> shift) & 255;
+			CTR_TEST_CHECK_EQ(ordered[i], (int)(offset / sizeof(struct DrawLevelOvr1PScratchVertex)), "overlay selector order");
+		}
+		struct NativeLevelCommand cmd;
+		const bool mirror = (word & (1u << 23)) != 0;
+		LevelFaces_GridCommand(&cmd, 27, ordered, &texture, true, true, mirror, NATIVE_LEVEL_BLEND);
+		CTR_TEST_CHECK(cmd.corners[0] == ordered[0] && cmd.corners[1] == ordered[1] &&
+		               cmd.corners[2] == ordered[3] && cmd.corners[3] == ordered[2], "quad uses perimeter order");
+		CTR_TEST_CHECK((cmd.uv[0] >> 16) == texture.clut && (cmd.uv[1] >> 16) == texture.tpage, "UV swaps preserve palette and page");
+		CTR_TEST_CHECK((u16)cmd.uv[0] == (mirror ? 2 : 1) && (u16)cmd.uv[1] == (mirror ? 1 : 2) &&
+		               (u16)cmd.uv[2] == (mirror ? 4 : 3) && (cmd.uv[2] >> 16) == (mirror ? 3 : 4), "both UV rows reflect together");
+		LevelFaces_GridCommand(&cmd, 27, ordered, &texture, false, true, mirror, 0);
+		CTR_TEST_CHECK(cmd.code == NATIVE_LEVEL_TRI && cmd.corners[0] == ordered[1] && cmd.corners[1] == ordered[3] &&
+		               cmd.corners[2] == ordered[2] && (u16)cmd.uv[0] == (mirror ? 1 : 2) && (u16)cmd.uv[1] == (mirror ? 3 : 4),
+		               "secondary triangle follows the reflected UVs");
+	}
+}
+
+static void TestAnimatedGrid(void)
+{
+	struct LevVertex vertices[9] = {0};
+	LevelBlockIndices indices = {8, 7, 6, 5, 4, 3, 2, 1, 0};
+	vertices[8].pos.x = -123;
+	vertices[2].color_hi[0] = 77;
+	NativeLevelFaces_Begin(&nativeLevelFaces);
+	CTR_TEST_CHECK(LevelFaces_GridPoints(vertices, indices) != NULL, "allocate the confirmed pose");
+	vertices[8].pos.x = -456;
+	vertices[2].color_hi[0] = 42;
+	CTR_TEST_CHECK(LevelFaces_GridPoints(vertices, indices) != NULL, "allocate another pose");
+	CTR_TEST_CHECK_EQ(nativeLevelFaces.pointCount, 18, "two poses share nine points each");
+	CTR_TEST_CHECK(nativeLevelFaces.points[0].pos[0] == -123 && nativeLevelFaces.points[6].rgb[0] == 77 &&
+	               nativeLevelFaces.points[9].pos[0] == -456 && nativeLevelFaces.points[15].rgb[0] == 42,
+	               "later poses preserve the earlier position and color");
+	NativeLevelFaces_Release(&nativeLevelFaces);
+}
+
 static void TestTileLattice(void)
 {
 	struct DrawLevelOvr1PScratchVertex grid[4] = {0};
@@ -345,6 +397,8 @@ int main(void)
 	TestSurfaceRepeat();
 	TestSurfaceVisibility();
 	TestDetailedGrid();
+	TestGridOrientation();
+	TestAnimatedGrid();
 	TestTileLattice();
 	struct LevVertex vertices[10] = {0};
 	struct QuadBlock blocks[] = {

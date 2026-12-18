@@ -1109,7 +1109,7 @@ static void Ovr226_800a0dc4_ClearProjectedScratch(void)
 	}
 }
 
-static void DrawLevelOvr1P_CopyProjectedSource(struct LevVertex *vertex, struct DrawLevelOvr1PScratchVertex *projected,
+static void DrawLevelOvr1P_CopyProjectedSource(const struct LevVertex *vertex, struct DrawLevelOvr1PScratchVertex *projected,
                                                enum DrawLevelOvr1PProjectedSource source, int copyColorHi)
 {
 	switch (source)
@@ -1406,9 +1406,8 @@ static int DrawLevelOvr1P_IsProjectedFaceFullyNear(const struct DrawLevelOvr1PSc
 	return projected[indices[0]].clipHalfNear && projected[indices[1]].clipHalfNear && projected[indices[2]].clipHalfNear && projected[indices[3]].clipHalfNear;
 }
 
-static u32 DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 scratchOffset)
+static u32 DrawLevelOvr1P_SubdivisionThreshold(u32 scratchOffset)
 {
-	static const u32 bits[4] = {0x4, 0x8, 0x10, 0x20};
 	u32 threshold = *CTR_SCRATCHPAD_PTR(u32, scratchOffset);
 	enum
 	{
@@ -1420,6 +1419,13 @@ static u32 DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(const struct DrawL
 		threshold = RenderLevelLod_SubdivisionDepth(threshold, GAME_TRACKER->levelID, g_config.increaseDrawDistance,
 		                                            RenderLevelLod_UsePerspective());
 	}
+	return threshold;
+}
+
+static u32 DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 scratchOffset)
+{
+	static const u32 bits[4] = {0x4, 0x8, 0x10, 0x20};
+	const u32 threshold = DrawLevelOvr1P_SubdivisionThreshold(scratchOffset);
 	u32 mask = 0;
 
 	for (s32 bitIndex = 0; bitIndex < 4; bitIndex++)
@@ -7798,23 +7804,9 @@ static int Ovr226_800a1128_DispatchFullDynamicTransitionGrid(struct PushBuffer *
 
 static const struct LevelSurfaceResult *preparedSurfaces;
 
-static struct NativeLevelCommand *DrawLevelOvr1P_SurfaceCommand(struct PrimMem *memory, size_t number, const int corners[4],
-                                                               const struct TextureLayout *texture, bool first, bool second)
+static u32 DrawLevelOvr1P_SurfaceBlend(const struct TextureLayout *texture)
 {
-	struct NativeLevelCommand *cmd = memory->cursor;
-	memcpy(cmd->uv, texture, sizeof(cmd->uv));
-	const u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(cmd->uv[1], NATIVE_LEVEL_BLEND, 0);
-	LevelFaces_SetCommand(cmd, number * len(residentMesh.indices[number]), first && second ? 4 : 3, code);
-	cmd->corners[0] = corners[first ? 0 : 1];
-	cmd->corners[1] = corners[first ? 1 : 3];
-	cmd->corners[2] = corners[first && second ? 3 : 2];
-	cmd->corners[3] = corners[2];
-	if (!first)
-	{
-		cmd->uv[0] = (cmd->uv[0] & 0xffff0000) | (u16)cmd->uv[1];
-		cmd->uv[1] = (cmd->uv[1] & 0xffff0000) | (cmd->uv[2] >> 16);
-	}
-	return cmd;
+	return DrawLevelOvr1P_SelectRawPrimitiveCode((u32)texture->tpage << 16, NATIVE_LEVEL_BLEND, 0);
 }
 
 // Native static surfaces need only depth for the mixed scene's ordering table.
@@ -7846,7 +7838,9 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 	}
 
 	static const int outer[] = {0, 1, 2, 3};
-	struct NativeLevelCommand *cmd = DrawLevelOvr1P_SurfaceCommand(memory, number, outer, block->ptr_texture_low, first, second);
+	struct NativeLevelCommand *cmd = memory->cursor;
+	LevelFaces_GridCommand(cmd, number * len(block->index), outer, block->ptr_texture_low, first, second, false,
+	                       DrawLevelOvr1P_SurfaceBlend(block->ptr_texture_low));
 	const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, -1);
 	if (first && second && repeat != LEVEL_REPEAT_NONE)
 	{
@@ -8267,20 +8261,31 @@ static int Ovr226_800a8bf0_EmitWideDynamicQuadBlock(struct PushBuffer *pb, struc
 	return 1;
 }
 
-static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t number)
+static u32 DrawLevelOvr1P_GridMode(const struct QuadBlock *block, int face)
 {
-	// Rotated or partial faces use the overlay's selector table. Animated
-	// layouts must follow the live texture pointer on every draw.
-	const u32 faceModes = 0x000fffff << 8;
-	if ((block->draw_order_low & faceModes) || number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
+	return (block->draw_order_low >> sDrawLevelOvr1P4x1FaceSelectors[face].drawOrderShift) & 0x1f;
+}
+
+static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t number, struct LevelSurface *surface)
+{
+	if (number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
 	{
 		return false;
 	}
 	for (size_t face = 0; face < len(block->ptr_texture_mid); face++)
 	{
+		// Modes above seven are partial triangles with different topology.
+		if (DrawLevelOvr1P_GridMode(block, face) > 7)
+		{
+			return false;
+		}
 		const u32 mid = (u32)block->ptr_texture_mid[face];
-		if ((mid & 3) || !DrawLevelOvr1P_IsNativeLevelSpan(mid, 3 * sizeof(struct TextureLayout)) ||
-		    !DrawLevelOvr1P_IsPlausibleTextureLayout(block->ptr_texture_mid[face]))
+		if (mid & 1)
+		{
+			surface->animatedTexture = true;
+		}
+		else if ((mid & 3) || !DrawLevelOvr1P_IsNativeLevelSpan(mid, 3 * sizeof(struct TextureLayout)) ||
+		         !DrawLevelOvr1P_IsPlausibleTextureLayout(block->ptr_texture_mid[face]))
 		{
 			return false;
 		}
@@ -8288,31 +8293,76 @@ static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t n
 	return true;
 }
 
-// The four detailed faces share nine resident vertices. Keep only the depth
-// needed for texture selection and ordering on the CPU. The shader projects XY.
-static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *memory, const struct QuadBlock *block, size_t number)
+// Resolve every animated slot before issuing the first command. A missing
+// frame must leave the entire block available to the overlay.
+static bool DrawLevelOvr1P_GridTextures(const struct QuadBlock *block, struct TextureLayout **textures)
 {
-	const struct LevelSurface *surface = &residentMesh.surfaces[number];
-	const u16 *indices = residentMesh.indices[number];
-	const int nearDepth = DrawLevelOvr1P_RenderScratch()->topLevelNearDepthThreshold;
-	u16 depth[len(block->index)];
-	for (size_t i = 0; i < len(depth); i++)
+	for (size_t face = 0; face < len(block->ptr_texture_mid); face++)
 	{
-		const s64 z = LevelSectors_Depth(&pb->matrix_ViewProj, &residentVertices[indices[i]].pos);
+		const u32 mid = (u32)block->ptr_texture_mid[face];
+		textures[face] = DrawLevelOvr1P_ResolveTexturePointerChecked(mid);
+		if (!textures[face] || !DrawLevelOvr1P_IsNativeLevelSpan((u32)textures[face], 3 * sizeof(struct TextureLayout)))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool DrawLevelOvr1P_GridDepths(const struct PushBuffer *pb, const struct LevVertex *vertices, const u16 *indices,
+                                      int nearDepth, u16 *depth)
+{
+	for (size_t i = 0; i < len(((struct QuadBlock *)0)->index); i++)
+	{
+		const s64 z = LevelSectors_Depth(&pb->matrix_ViewProj, &vertices[indices[i]].pos);
 		if (z < nearDepth || z <= 0 || z > UINT16_MAX)
 		{
 			return false;
 		}
 		depth[i] = (u16)z;
 	}
+	return true;
+}
 
+static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *memory, const struct QuadBlock *block, size_t number)
+{
+	struct LevelSurface *surface = &residentMesh.surfaces[number];
+	const u16 *indices = residentMesh.indices[number];
+	const bool animated = residentMesh.animated[number];
+	const struct LevVertex *vertices = animated ? drawingMesh->ptrVertexArray : residentVertices;
+	u16 depth[len(block->index)];
+	if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, DrawLevelOvr1P_RenderScratch()->topLevelNearDepthThreshold, depth))
+	{
+		return false;
+	}
+	struct TextureLayout *textures[4];
+	if (surface->animatedTexture && !DrawLevelOvr1P_GridTextures(block, textures))
+	{
+		return false;
+	}
+	u32 base = number * len(block->index);
+	if (animated)
+	{
+		LevelSurface_Build(surface, vertices, indices);
+		if (LevelSurface_Outside(surface, &residentMesh.surfaceView))
+		{
+			return true;
+		}
+		base = nativeLevelFaces.pointCount;
+		if (!LevelFaces_GridPoints(vertices, indices))
+		{
+			return false;
+		}
+		residentMesh.animatedGrids++;
+	}
+	residentMesh.animatedTextures += surface->animatedTexture;
 	for (int face = 0; face < 4; face++)
 	{
 		const int *corners = sDrawLevelOvr1PGridFaceIndices[face];
-		const SVec3 *anchor = &residentVertices[indices[corners[1]]].pos;
+		const SVec3 *anchor = &vertices[indices[corners[1]]].pos;
 		const double *eye = residentMesh.surfaceView.eye;
-		const bool first = surface->doubleSided || LevelSurface_Front(surface->gridNormal[face][0], eye, anchor);
-		const bool second = surface->doubleSided || LevelSurface_Front(surface->gridNormal[face][1], eye, anchor);
+		bool first = surface->doubleSided || LevelSurface_Front(surface->gridNormal[face][0], eye, anchor);
+		bool second = surface->doubleSided || LevelSurface_Front(surface->gridNormal[face][1], eye, anchor);
 		if (!first && !second)
 		{
 			continue;
@@ -8325,8 +8375,25 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 				farthest = depth[corners[i]];
 			}
 		}
-		const struct TextureLayout *texture = DrawLevelOvr1P_SelectMidLod(block->ptr_texture_mid[face], farthest);
-		struct NativeLevelCommand *cmd = DrawLevelOvr1P_SurfaceCommand(memory, number, corners, texture, first, second);
+		const u32 mode = DrawLevelOvr1P_GridMode(block, face);
+		int ordered[4];
+		bool mirror = false;
+		if (mode)
+		{
+			const u32 word = R226.scratchInitTable[mode];
+			LevelFaces_OrientGrid(word, corners, ordered, &first, &second);
+			corners = ordered;
+			mirror = (word & (1u << 23)) != 0;
+			residentMesh.orientedGrids++;
+		}
+		struct TextureLayout *mid = surface->animatedTexture ? textures[face] : block->ptr_texture_mid[face];
+		const struct TextureLayout *texture = DrawLevelOvr1P_SelectMidLod(mid, farthest);
+		struct NativeLevelCommand *cmd = memory->cursor;
+		LevelFaces_GridCommand(cmd, base, corners, texture, first, second, mirror, DrawLevelOvr1P_SurfaceBlend(texture));
+		if (animated)
+		{
+			cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
+		}
 		const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, face);
 		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, &pb->ptrOT[slot]);
 		memory->cursor = cmd + 1;
@@ -8338,9 +8405,10 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 static int DrawLevelOvr1P_EmitBspListQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block, int role)
 {
 	size_t number;
-	if (drawingMesh && nativeLevelFaces.direct && LevelFaces_StaticBlock(block, &number))
+	if (drawingMesh && nativeLevelFaces.direct && LevelFaces_Block(block, &number))
 	{
-		if (preparedSurfaces ? preparedSurfaces[number].outside : LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView))
+		if (!residentMesh.animated[number] &&
+		    (preparedSurfaces ? preparedSurfaces[number].outside : LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView)))
 		{
 			residentMesh.surfaceCulls++;
 			return 1;
@@ -9021,11 +9089,73 @@ static int Ovr226_800a1eb0_ConsumeWaterVisibilityBit(void)
 	return Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit();
 }
 
+// Water uses animated UVs, per-vertex fading and its own OT depth rule.
+// Only draw a complete unsplit grid here. Near faces still use the water wrappers.
+static bool DrawLevelOvr1P_SubmitWaterGrid(struct PushBuffer *pb, struct PrimMem *memory, const struct QuadBlock *block,
+                                            const struct LevVertex *vertices, struct DrawLevelOvr1PScratchVertex *grid)
+{
+	u16 depth[len(block->index)];
+	const int nearDepth = DrawLevelOvr1P_SubdivisionThreshold(0x24);
+	if (!DrawLevelOvr1P_GridDepths(pb, vertices, block->index, nearDepth, depth))
+	{
+		return false;
+	}
+	for (size_t i = 0; i < len(block->index); i++)
+	{
+		DrawLevelOvr1P_CopyProjectedSource(&vertices[block->index[i]], &grid[i], DRAW_LEVEL_OVR1P_PROJECTED_SOURCE_WATER_COLOR_LO_FLAGS, 1);
+		grid[i].depth = depth[i];
+	}
+	Ovr226_800a211c_ApplyWaterListColorFades(grid);
+	const struct TextureLayout *env = (const struct TextureLayout *)(uintptr_t)DrawLevelOvr1P_Scratch()->waterEnvMapPtr32;
+	const u32 base = nativeLevelFaces.pointCount;
+	struct NativeLevelPoint *points = NULL;
+	for (int face = 0; face < 4; face++)
+	{
+		const int *corners = sDrawLevelOvr1PGridFaceIndices[face];
+		const u32 mask = Ovr226_800a262c_SelectWaterDirectMask(grid, corners, DRAW_LEVEL_OVR1P_DIRECT_QUAD);
+		if (!mask)
+		{
+			continue;
+		}
+		if (!points)
+		{
+			points = LevelFaces_GridPoints(vertices, block->index);
+			if (!points)
+			{
+				return false;
+			}
+			for (size_t i = 0; i < len(block->index); i++)
+			{
+				memcpy(points[i].rgb, grid[i].color_hi, sizeof(points[i].rgb));
+			}
+			residentMesh.waterGrids++;
+		}
+		DrawLevelOvr1P_SetGridFaceSlot(grid, face);
+		u32 *ot = Ovr226_800a2690_ResolveWaterListInheritedOtEntry(pb, block, grid, corners, face, NULL);
+		struct TextureLayout texture = {.clut = env->clut, .tpage = env->tpage};
+		CTR_WriteU16LE(&texture.u0, grid[corners[0]].flags);
+		CTR_WriteU16LE(&texture.u1, grid[corners[1]].flags);
+		CTR_WriteU16LE(&texture.u2, grid[corners[2]].flags);
+		CTR_WriteU16LE(&texture.u3, grid[corners[3]].flags);
+		struct NativeLevelCommand *cmd = memory->cursor;
+		LevelFaces_GridCommand(cmd, base, corners, &texture, mask & DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY,
+		                       mask & DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, false, NATIVE_LEVEL_BLEND);
+		cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, ot);
+		memory->cursor = cmd + 1;
+	}
+	return true;
+}
+
 static int Ovr226_800a1ee0_EmitWaterListQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block)
 {
 	struct LevVertex *vertices = mesh->ptrVertexArray;
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
+	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitWaterGrid(pb, primMem, block, vertices, projected))
+	{
+		return 1;
+	}
 	if (DrawLevelOvr1P_ProjectListGrid(vertices, block, projected, DRAW_LEVEL_OVR1P_PROJECTED_SOURCE_WATER_COLOR_LO_FLAGS, DRAW_LEVEL_OVR1P_GRID_SLOT_FACE))
 	{
 		DrawLevelOvr1P_AppendRenderedQuadBlock(block);
