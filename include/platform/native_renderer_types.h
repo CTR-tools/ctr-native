@@ -50,6 +50,19 @@ typedef struct
 
 CTR_STATIC_ASSERT(sizeof(GrVertex) == 32);
 
+// Three RG32UI texels per triangle, in shader fetch order.
+struct NativeLevelTriangle
+{
+	u32 base;
+	u8 corners[3];
+	s8 format;
+	u16 page, clut;
+	s16 offsetX, offsetY;
+	u16 uv[3];
+	u8 dither, generated;
+};
+CTR_STATIC_ASSERT(sizeof(struct NativeLevelTriangle) == 24);
+
 typedef enum
 {
 	a_position,

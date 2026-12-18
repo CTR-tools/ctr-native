@@ -65,8 +65,10 @@ b32 NativeTextVertices_Get(const void *primitive, float *left, float *right)
  static bool s_testingUi;
 static int s_updates;
 void NativeRenderer_UpdateVRAM(void) { s_updates++; }
-void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count, const u16 *indices, int elements)
+void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count, const u16 *indices, int elements,
+                                       const struct NativeLevelTriangle *commands, int commandCount)
 {
+	CTR_TEST_CHECK(commands && !commandCount, "UI batch has no level commands");
 	CTR_TEST_CHECK(indices && !elements && s_testingUi && vertices == s_gpu.vertexBuffer && count == 12, "all world vertices upload before UI");
 }
 static bool s_allowPrimitiveParsing;
@@ -173,8 +175,15 @@ enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int co
 	(void)count;
 	return s_clutBlend;
 }
-void NativeRenderer_DrawTriangles(int first, int triangles)
+enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTriangle *commands, int count)
 {
+	(void)commands;
+	(void)count;
+	return s_clutBlend;
+}
+void NativeRenderer_DrawTriangles(int first, int triangles, bool level)
+{
+	CTR_TEST_CHECK(!level, "UI uses regular vertices");
 	CTR_TEST_CHECK(first == 6 && triangles == 2, "the split retains its vertex range");
 	CTR_TEST_CHECK_EQ(s_boundTexture, s_expectedTexture,
 	                  "target resizing cannot discard the sampler needed by the clear or model");
@@ -546,16 +555,18 @@ int main(void)
 	nativeLevelFaces.direct = true;
 	CTR_TEST_CHECK(NativeGpu_TryNativePacket(tag, tag->len), "a complete native quad bypasses legacy parsing");
 	const GrVertex *v = s_gpu.vertexBuffer;
-	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[0].r == 0 && v[0].g == 2 && !v[0].a && v[0].w < 0, "quad addresses resident slots across byte carry");
-	CTR_TEST_CHECK(v[0].clut == 0x4000 && v[5].u == 7 && v[5].v == 8 && v[4].u == 5 && v[4].v == 6, "UVs follow strip triangulation");
-	CTR_TEST_CHECK(!memcmp(v + 1, v + 3, sizeof(*v)) && !memcmp(v + 2, v + 4, sizeof(*v)) &&
-	               v[2].r == 2 && v[5].r == 3, "resident triangles preserve diagonal endpoints and winding");
-	CTR_TEST_CHECK_EQ(s_gpu.formatStampedVertex, 6, "resident quad needs no second format pass");
+	const struct NativeLevelTriangle *t = s_gpu.levelTriangles;
+	CTR_TEST_CHECK(!s_gpu.vertexIndex && s_gpu.levelCount == 2 && t->base + t->corners[0] == 512, "quad addresses resident slots across byte carry");
+	CTR_TEST_CHECK(t->clut == 0x4000 && t[1].uv[2] == 0x0807 && t[1].uv[1] == 0x0605, "UVs follow strip triangulation");
+	CTR_TEST_CHECK(!memcmp(t->corners, (u8[]){1,2,3}, 3) && !memcmp(t[1].corners, (u8[]){2,3,4}, 3), "resident triangle order");
+	GPUDrawSplit regular = s_gpu.splits[s_gpu.splitIndex];
+	regular.levelTriangles = false;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&regular, &s_gpu.splits[s_gpu.splitIndex]), "streams cannot merge");
 	level.command.code = NATIVE_LEVEL_TRI;
 	level.command.uv[1] |= (u32)TF_8_BIT << 23;
 	NativeGpu_TryNativePacket(tag, tag->len);
-	CTR_TEST_CHECK(v[5].format == TF_4_BIT && v[6].format == TF_8_BIT && v[8].format == TF_8_BIT, "level triangles carry their own page format");
-	CTR_TEST_CHECK(s_gpu.vertexIndex == 9 && v[8].u == 5 && v[8].v == 6, "triangle keeps the third UV");
+	CTR_TEST_CHECK(t[1].format == TF_4_BIT && t[2].format == TF_8_BIT, "level triangles carry their own page format");
+	CTR_TEST_CHECK(s_gpu.levelCount == 3 && t[2].uv[2] == 0x0605, "triangle keeps the third UV");
 	level.command.code |= NATIVE_LEVEL_BLEND;
 	s_clutBlend = NATIVE_CLUT_MIXED;
 	NativeGpu_TryNativePacket(tag, tag->len);
@@ -574,22 +585,18 @@ int main(void)
 	level.command.corners[1] = 0;
 	level.command.corners[2] = 3;
 	level.command.corners[3] = 1;
-	int start = s_gpu.vertexIndex;
+	int start = s_gpu.levelCount;
 	NativeGpu_TryNativePacket(tag, tag->len);
-	CTR_TEST_CHECK(s_gpu.formatStampedVertex == start + 6 && v[start + 5].format == TF_8_BIT, "generated quad copies the format through triangulation");
-	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6 && v[start].x == 2.5f && v[start + 1].x == 0.5f && v[start].w == -13.25f &&
-	               v[start].r == 12 && v[start].b == 56 && !v[start].bright, "generated strip keeps signed world positions and RGB");
-	CTR_TEST_CHECK(v[start + 2].x == 1.5f && v[start + 5].x == 3.5f &&
-	               v[start + 2].u == 5 && v[start + 5].u == 7 &&
-	               !memcmp(v + start + 1, v + start + 3, sizeof(*v)) && !memcmp(v + start + 2, v + start + 4, sizeof(*v)),
-	               "generated triangles match the resident UV and diagonal order");
+	CTR_TEST_CHECK(t[start].generated && t[start + 1].generated && t[start + 1].format == TF_8_BIT, "generated quad copies format and source");
+	CTR_TEST_CHECK(!memcmp(t[start].corners, (u8[]){2,0,1}, 3) && !memcmp(t[start+1].corners, (u8[]){0,1,3}, 3),
+	               "generated triangles retain point indices and winding");
 	level.command.corners[3] = 4;
 	NativeGpu_TryNativePacket(tag, tag->len);
-	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "a missing last point rejects the whole quad");
+	CTR_TEST_CHECK(s_gpu.levelCount == start + 2, "a missing last point rejects the whole quad");
 	level.command.corners[3] = 1;
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	NativeGpu_TryNativePacket(tag, tag->len);
-	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "expired strips cannot read the previous view");
+	CTR_TEST_CHECK(s_gpu.levelCount == start + 2, "expired strips cannot read the previous view");
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	CTR_TEST_SECTION("Native models retain distinct confirmed and sampled triangles");
 	ClearSplits();

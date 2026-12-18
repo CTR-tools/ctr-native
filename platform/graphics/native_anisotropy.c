@@ -93,17 +93,22 @@ internal void NativeFilter_Shutdown(void)
 	s_filterUploads = 0;
 }
 
+internal FilterRegion NativeFilter_Triangle(u16 page, u16 clut, s8 format, u8 x, u8 y, u8 x1, u8 y1, u8 x2, u8 y2)
+{
+	return (FilterRegion){page, format == TF_16_BIT ? 0 : clut, format,
+	                      SDL_min(x, SDL_min(x1, x2)), SDL_min(y, SDL_min(y1, y2)),
+	                      SDL_max(x, SDL_max(x1, x2)), SDL_max(y, SDL_max(y1, y2))};
+}
+
 internal FilterRegion NativeFilter_Region(const GrVertex *v)
 {
-	FilterRegion r = {v->page, v->format == TF_16_BIT ? 0 : v->clut, v->format, v->u, v->v, v->u, v->v};
-	for (int i = 1; i < 3; i++)
-	{
-		r.left = SDL_min(r.left, v[i].u);
-		r.top = SDL_min(r.top, v[i].v);
-		r.right = SDL_max(r.right, v[i].u);
-		r.bottom = SDL_max(r.bottom, v[i].v);
-	}
-	return r;
+	return NativeFilter_Triangle(v->page, v->clut, v->format, v->u, v->v, v[1].u, v[1].v, v[2].u, v[2].v);
+}
+
+internal FilterRegion NativeFilter_CommandRegion(const struct NativeLevelTriangle *t)
+{
+	return NativeFilter_Triangle(t->page, t->clut, t->format, (u8)t->uv[0], t->uv[0] >> 8,
+	                             (u8)t->uv[1], t->uv[1] >> 8, (u8)t->uv[2], t->uv[2] >> 8);
 }
 
 internal bool NativeFilter_Same(FilterRegion a, FilterRegion b)
@@ -353,27 +358,28 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 	return victim;
 }
 
-enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
+internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct NativeLevelTriangle *commands, int count)
 {
 	if (!g_config.anisotropicFiltering || s_filterLevel <= 1 || g_dbg_texturelessMode)
 	{
 		return NATIVE_CLUT_MIXED;
 	}
 	enum NativeClutBlend blend = NATIVE_CLUT_MIXED;
-	if (count < 3)
+	const int stride = commands ? 1 : 3;
+	if (count < stride)
 	{
 		return blend;
 	}
 	// Adjacent triangles often cover the same UV rectangle. Resolve the
 	// layer once per run, before remapping any of its texture coordinates.
-	FilterRegion next = NativeFilter_Region(vertices);
+	FilterRegion next = commands ? NativeFilter_CommandRegion(commands) : NativeFilter_Region(vertices);
 	int end;
-	for (int i = 0; i + 2 < count; i = end)
+	for (int i = 0; i + stride <= count; i = end)
 	{
 		const FilterRegion r = next;
-		for (end = i + 3; end + 2 < count; end += 3)
+		for (end = i + stride; end + stride <= count; end += stride)
 		{
-			next = NativeFilter_Region(vertices + end);
+			next = commands ? NativeFilter_CommandRegion(commands + end) : NativeFilter_Region(vertices + end);
 			if (!NativeFilter_Same(r, next))
 			{
 				break;
@@ -406,6 +412,18 @@ enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int co
 		// extra vertex attributes or draw calls for mixed texture formats.
 		for (int j = i; j < end; j++)
 		{
+			if (commands)
+			{
+				struct NativeLevelTriangle *t = &commands[j];
+				t->format = FILTER_DECODED;
+				t->page = (u16)(slot * 2);
+				t->clut = (u16)bank;
+				for (int k = 0; k < 3; k++)
+				{
+					t->uv[k] -= r.left + (r.top << 8);
+				}
+				continue;
+			}
 			vertices[j].format = FILTER_DECODED;
 			vertices[j].page = (u16)(slot * 2);
 			vertices[j].clut = (u16)bank;
@@ -414,6 +432,16 @@ enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int co
 		}
 	}
 	return blend;
+}
+
+enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
+{
+	return NativeFilter_Prepare(vertices, NULL, count);
+}
+
+enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTriangle *commands, int count)
+{
+	return NativeFilter_Prepare(NULL, commands, count);
 }
 
 internal void NativeFilter_EndBatch(void)

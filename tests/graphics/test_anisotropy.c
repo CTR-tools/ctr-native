@@ -176,6 +176,17 @@ int main(void)
 	CTR_TEST_CHECK(shared[0].page == shared[5].page && shared[3].u == 2 && shared[5].u == 0 &&
 	               shared[8].format == FILTER_DECODED, "all corners retain their own UVs across runs");
 	NativeFilter_EndBatch();
+	struct NativeLevelTriangle compact[] = {
+	    {.clut = 1, .uv = {1, 3, 2}}, {.clut = 1, .uv = {3, 2, 1}}, {.clut = 1, .uv = {1, 4, 2}},
+	};
+	NativeRenderer_PrepareLevelAnisotropy(compact, 3);
+	for (int i = 0; i < 9; i++)
+	{
+		const struct NativeLevelTriangle *t = &compact[i / 3];
+		CTR_TEST_CHECK(t->format == shared[i].format && t->page == shared[i].page && t->clut == shared[i].clut &&
+		               t->uv[i % 3] == shared[i].u + (shared[i].v << 8), "compact UVs match expanded triangles");
+	}
+	NativeFilter_EndBatch();
 	const GrVertex pair[6] = {{.clut = 1}, {.u = 3}, {.u = 1}, {.clut = 1, .u = 4}, {.u = 7}, {.u = 5}};
 	GrVertex batch[6];
 	s_vram.cpuPixels[1] = 0x1111;

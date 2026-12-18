@@ -321,6 +321,7 @@ internal void NativeFilter_Shutdown(void);
 #include "graphics/native_level_projection.c"
 
 enum { MODEL_TRANSFORM_UNIT = LEVEL_INDEX_UNIT + 1 };
+#include "graphics/native_level_commands.c"
 static GLuint modelBuffer, modelTexture;
 
 static void NativeRenderer_UploadModels(void)
@@ -359,6 +360,7 @@ static void NativeRenderer_UploadModels(void)
 
 void NativeRenderer_Shutdown(void)
 {
+	NativeCommands_Shutdown();
 	NativeProjection_Shutdown();
 	glDeleteTextures(1, &modelTexture);
 	glDeleteBuffers(1, &modelBuffer);
@@ -792,7 +794,7 @@ internal void NativeRenderer_LoadRenderTargetFromVRAM(struct NativeRenderTarget 
 
 	if (s_boundVertexBuffer >= 0)
 	{
-		glBindVertexArray(s_glVertexArray[s_boundVertexBuffer]);
+		glBindVertexArray(commandBound ? commandArray : s_glVertexArray[s_boundVertexBuffer]);
 	}
 	else
 	{
@@ -1160,6 +1162,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"uniform vec2 levelOffset;\n" \
 	"#ifdef LEVEL_RASTER\n" \
 	"uniform samplerBuffer modelTransforms;\n" \
+	"uniform usamplerBuffer levelCommands;\n" \
+	"uniform samplerBuffer levelPoints, levelColors;\n" \
 	"attribute vec2 a_levelOffset;\n" \
 	"#endif\n" \
 	"out vec3 levelPoint;\n" \
@@ -1174,38 +1178,69 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"	uniform mat4 Projection;\n"                                                                                  \
 	"	const vec2 c_UVFudge = vec2(0.00025, 0.00025);\n"                                                            \
 	"	void main() {\n"                                                                                             \
-	"		vec3 screen = a_position.xyz;\n" \
+	"    vec3 position = a_position.xyz;\n" \
+	"    vec2 pageClut = a_page_clut;\n" \
+	"    vec4 color = a_color;\n" \
+	"    float formatCode = a_extra.z;\n" \
 	"		v_texcoord = a_texcoord;\n"                                                                                 \
 	"		v_texcoord.xy += a_extra.xy * 0.5;\n"                                                                       \
-	"		v_mixedStp = int(a_extra.z >= STP_FORMAT_OFFSET - 1.0);\n" \
-	"		v_format = a_extra.z - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
-	"		v_color = a_color;\n"                                                                                       \
+	"#ifdef LEVEL_RASTER\n" \
+	"    vec2 drawOffset = a_levelOffset;\n" \
+	"    int commandSlot = -1;\n" \
+	"    if (gl_VertexID >= COMMAND_FIRST) {\n" \
+	"        int corner = (gl_VertexID - COMMAND_FIRST) % 3;\n" \
+	"        int id = gl_VertexID - COMMAND_FIRST - corner;\n" \
+	"        uvec2 a = texelFetch(levelCommands, id).xy;\n" \
+	"        uvec2 b = texelFetch(levelCommands, id + 1).xy;\n" \
+	"        uvec2 c = texelFetch(levelCommands, id + 2).xy;\n" \
+	"        commandSlot = int(a.x + ((a.y >> (8 * corner)) & 255u));\n" \
+	"        formatCode = float(int(a.y) >> 24);\n" \
+	"        pageClut = vec2(b.x & 65535u, b.x >> 16);\n" \
+	"        drawOffset = vec2(ivec2(int(b.y << 16), int(b.y)) >> 16);\n" \
+	"        uint uv = corner == 2 ? c.y : c.x >> (16 * corner);\n" \
+	"        v_texcoord = vec4(uv & 255u, (uv >> 8) & 255u, 2.0, (c.y >> 16) & 255u);\n" \
+	"        color = vec4(0.0);\n" \
+	"        position = vec3(drawOffset, -1.0);\n" \
+	"        if ((c.y >> 24) != 0u) {\n" \
+	"            position = texelFetch(levelPoints, commandSlot).xyz;\n" \
+	"            color.rgb = texelFetch(levelColors, commandSlot * 4 + 3).rgb;\n" \
+	"            v_texcoord.z = 0.0;\n" \
+	"        }\n" \
+	"    }\n" \
+	"#endif\n" \
+	"    vec3 screen = position;\n" \
+	"		v_mixedStp = int(formatCode >= STP_FORMAT_OFFSET - 1.0);\n" \
+	"		v_format = formatCode - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
+	"		v_color = color;\n"                                                                                       \
 	"#ifdef LEVEL_MESH\n" \
 	"#ifdef LEVEL_RASTER\n" \
-	"    if (a_color.a > 0.0 && a_color.a < 1.0) {\n" \
-	"        int base = ((int(a_color.a * 255.0 + 0.5) - 1) * 256 + (int(a_extra.w) & 255)) * 4;\n" \
-	"        vec4 p = vec4(a_position.xyz, 1.0);\n" \
+	"    if (color.a > 0.0 && color.a < 1.0) {\n" \
+	"        int base = ((int(color.a * 255.0 + 0.5) - 1) * 256 + (int(a_extra.w) & 255)) * 4;\n" \
+	"        vec4 p = vec4(position, 1.0);\n" \
 	"        vec3 eye = vec3(dot(texelFetch(modelTransforms, base), p),\n" \
 	"                        dot(texelFetch(modelTransforms, base + 1), p),\n" \
 	"                        dot(texelFetch(modelTransforms, base + 2), p));\n" \
 	"        vec3 camera = texelFetch(modelTransforms, base + 3).xyz;\n" \
-	"        screen = vec3(camera.xy + a_levelOffset + clamp(eye.xy, -32768.0, 32767.0) * (camera.z / max(eye.z, 0.00001)), eye.z);\n" \
+	"        screen = vec3(camera.xy + drawOffset + clamp(eye.xy, -32768.0, 32767.0) * (camera.z / max(eye.z, 0.00001)), eye.z);\n" \
 	"        v_color.a = 1.0;\n" \
 	"    } else\n" \
 	"#endif\n" \
-	"    if (a_color.a == 0.0) {\n" \
+	"    if (color.a == 0.0) {\n" \
 	"        vec4 p;\n" \
 	"#ifdef LEVEL_RASTER\n" \
-	"        bool generated = a_texcoord.z == 0.0;\n" \
+	"        bool generated = v_texcoord.z == 0.0;\n" \
 	"        if (generated) {\n" \
-	"            p = vec4(a_position.xyz, 1.0);\n" \
-	"            v_color = vec4(a_color.rgb, 1.0);\n" \
+	"            p = vec4(position, 1.0);\n" \
+	"            v_color = vec4(color.rgb, 1.0);\n" \
 	"            v_texcoord.z = 2.0;\n" \
 	"        } else\n" \
 	"#endif\n" \
 	"        {\n" \
-	"            ivec3 bytes = ivec3(a_color.rgb * 255.0 + 0.5);\n" \
+	"            ivec3 bytes = ivec3(color.rgb * 255.0 + 0.5);\n" \
 	"            int slot = bytes.r + bytes.g * 256 + bytes.b * 65536;\n" \
+	"#ifdef LEVEL_RASTER\n" \
+	"            if (commandSlot >= 0) slot = commandSlot;\n" \
+	"#endif\n" \
 	"            int vertex = int(texelFetch(levelIndices, slot).r);\n" \
 	"            v_color = vec4(texelFetch(levelVertices, vertex * 4 + 2).rgb, 1.0);\n" \
 	"#ifdef LEVEL_PROJECTION\n" \
@@ -1218,10 +1253,10 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"        levelPoint = vec3(lens.xy + clamp(eye.xy, -32768.0, 32767.0) * (lens.z / max(eye.z, 0.00001)), eye.z);\n" \
 	"#ifdef LEVEL_RASTER\n" \
 	"        if (generated)\n" \
-	"            screen = vec3(levelPoint.xy + a_levelOffset, levelPoint.z);\n" \
-	"        else if (a_position.z < 0.0)\n" \
-	"            screen = vec3(levelPoint.xy + a_position.xy, levelPoint.z);\n" \
-	"        else if (lens.z > 0.0 && a_position.z > 0.0 && eye.z > 0.0)\n" \
+	"            screen = vec3(levelPoint.xy + drawOffset, levelPoint.z);\n" \
+	"        else if (position.z < 0.0)\n" \
+	"            screen = vec3(levelPoint.xy + position.xy, levelPoint.z);\n" \
+	"        else if (lens.z > 0.0 && position.z > 0.0 && eye.z > 0.0)\n" \
 	"            screen = vec3(levelPoint.xy + levelOffset, levelPoint.z);\n" \
 	"#endif\n" \
 	"#endif\n" \
@@ -1229,13 +1264,13 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"#endif\n" \
 	"		v_ditherCoord = screen.xy;\n" \
 	"		v_color.xyz *= v_texcoord.z;\n"                                                                             \
-	"		v_page_clut.x = fract(a_page_clut.x / 16.0) * 1024.0;\n"                                                   \
-	"		v_page_clut.y = floor(a_page_clut.x / 16.0) * 256.0;\n"                                                    \
-	"		v_page_clut.z = fract(a_page_clut.y / 64.0);\n"                                                            \
-	"		v_page_clut.w = floor(a_page_clut.y / 64.0) / 1024.0;\n"                                                    \
+	"		v_page_clut.x = fract(pageClut.x / 16.0) * 1024.0;\n"                                                   \
+	"		v_page_clut.y = floor(pageClut.x / 16.0) * 256.0;\n"                                                    \
+	"		v_page_clut.z = fract(pageClut.y / 64.0);\n"                                                            \
+	"		v_page_clut.w = floor(pageClut.y / 64.0) / 1024.0;\n"                                                    \
 	"		v_page_clut.xy += c_UVFudge;\n"                                                                             \
 	"		v_page_clut.zw += c_UVFudge;\n" \
-	"		if (v_format < 0.0) v_page_clut.xy = a_page_clut;\n" GTE_PERSPECTIVE_CORRECTION \
+	"		if (v_format < 0.0) v_page_clut.xy = pageClut;\n" GTE_PERSPECTIVE_CORRECTION \
 	"	}\n"
 
 internal int NativeRenderer_Shader_CheckShaderStatus(GLuint shader)
@@ -1328,7 +1363,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 		}
 		if (NativeBench_AllowLevelRaster())
 		{
-			strcat(extra_vs_defines, "#define LEVEL_RASTER\n");
+			snprintf(extra_vs_defines + strlen(extra_vs_defines), sizeof(extra_vs_defines) - strlen(extra_vs_defines),
+			         "#define LEVEL_RASTER\n#define COMMAND_FIRST %d\n", (int)MAX_VERTEX_BUFFER_SIZE);
 		}
 	}
 
@@ -1406,6 +1442,9 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	if (isPsxShader)
 	{
 		glUniform1i(glGetUniformLocation(program, "modelTransforms"), MODEL_TRANSFORM_UNIT);
+		glUniform1i(glGetUniformLocation(program, "levelCommands"), COMMAND_UNIT);
+		glUniform1i(glGetUniformLocation(program, "levelPoints"), POINT_UNIT);
+		glUniform1i(glGetUniformLocation(program, "levelColors"), COLOR_UNIT);
 		glUniform1i(glGetUniformLocation(program, "levelVertices"), LEVEL_VERTEX_UNIT);
 		glUniform1i(glGetUniformLocation(program, "levelIndices"), LEVEL_INDEX_UNIT);
 	}
@@ -2777,7 +2816,7 @@ internal void NativeRenderer_GpuPackTextureToVRAM(TextureID sourceTexture, int x
 	NativeRenderer_DrawScreenQuad();
 	if (s_boundVertexBuffer >= 0)
 	{
-		glBindVertexArray(s_glVertexArray[s_boundVertexBuffer]);
+		glBindVertexArray(commandBound ? commandArray : s_glVertexArray[s_boundVertexBuffer]);
 	}
 	else
 	{
@@ -3166,7 +3205,8 @@ void NativeRenderer_ClearWireframeBackground(void)
 	glClear(GL_COLOR_BUFFER_BIT);
 }
 
-void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertices, const u16 *indices, int elements)
+void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertices, const u16 *indices, int elements,
+                                       const struct NativeLevelTriangle *commands, int commandCount)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
 	if ((u32)num_vertices >= MAX_VERTEX_BUFFER_SIZE)
@@ -3177,6 +3217,8 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 
 	NativeFilter_EndBatch();
 	NativeRenderer_UploadModels();
+	NativeCommands_Upload(commands, commandCount);
+	commandBound = false;
 	const int bufferIndex = s_curVertexBuffer;
 	s_curVertexBuffer = (s_curVertexBuffer + 1) & 1;
 	s_boundVertexBuffer = bufferIndex;
@@ -3197,10 +3239,21 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 	NativeProjection_Prepare(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);
 }
 
-void NativeRenderer_DrawTriangles(int start_vertex, int triangles)
+void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
-	if (indexedBatch)
+	if (commandBound != level)
+	{
+		glBindVertexArray(level ? commandArray : s_glVertexArray[s_boundVertexBuffer]);
+		commandBound = level;
+	}
+	// The empty VAO has no attribute reads. Its disjoint ID range selects
+	// command decoding without a uniform change at each stream boundary.
+	if (level)
+	{
+		start_vertex += MAX_VERTEX_BUFFER_SIZE;
+	}
+	if (indexedBatch && !level)
 	{
 		glDrawElements(GL_TRIANGLES, triangles * 3, GL_UNSIGNED_SHORT, (const void *)(uintptr_t)(start_vertex * sizeof(u16)));
 	}

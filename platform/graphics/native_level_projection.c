@@ -116,7 +116,7 @@ static void NativeProjection_Apply(const struct NativeLevelFaces *faces)
 static void NativeProjection_Prepare(GLuint program, const GrVertex *vertices, int count, const struct NativeLevelFaces *faces)
 {
 	// Normal draws upload uniforms on the first PSX shader bind for this batch.
-	projectionPending = faces->hasOffset && count > 0;
+	projectionPending = faces->hasOffset && (faces->direct || count > 0);
 	if (projectionPending && faces->hasProjection && NativeBench_LevelProjection())
 	{
 		GLint previousProgram;
