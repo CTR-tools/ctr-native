@@ -86,6 +86,7 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count, cons
                                        const struct NativeLevelTriangle *commands, int commandCount);
 enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count);
 enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTriangle *commands, int count);
+void NativeRenderer_EndSubmission(void);
 void NativeRenderer_DrawTriangles(int startVertex, int triangles, bool level);
 void NativeRenderer_PushDebugLabel(const char *label);
 void NativeRenderer_PopDebugLabel(void);

@@ -181,6 +181,7 @@ enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTri
 	(void)count;
 	return s_clutBlend;
 }
+void NativeRenderer_EndSubmission(void) {}
 void NativeRenderer_DrawTriangles(int first, int triangles, bool level)
 {
 	CTR_TEST_CHECK(!level, "UI uses regular vertices");

@@ -180,6 +180,12 @@ static const char *const detailNames[] = {
 	[NATIVE_DETAIL_GL_UNIFORM] = "gl_uniform",
 	[NATIVE_DETAIL_GL_BLEND] = "gl_blend",
 	[NATIVE_DETAIL_GL_VRAM] = "gl_vram",
+	[NATIVE_DETAIL_GL_READBACK] = "gl_readback",
+	[NATIVE_DETAIL_GL_PRESENT_BLIT] = "gl_present_blit",
+	[NATIVE_DETAIL_GL_QUERY_POLL] = "gl_query_poll",
+	[NATIVE_DETAIL_GL_BARS] = "gl_bars",
+	[NATIVE_DETAIL_GL_TARGET] = "gl_target",
+	[NATIVE_DETAIL_GL_SEED] = "gl_seed",
 	[NATIVE_DETAIL_MODEL_INDEX] = "model_index",
 };
 CTR_STATIC_ASSERT(len(detailNames) == NATIVE_DETAIL_COUNT);
@@ -191,6 +197,16 @@ struct NativePerfTiming
 };
 
 static bool detailEnabled;
+static bool gpuPhasesEnabled;
+static const char *const phaseNames[NATIVE_PHASE_COUNT] = {
+	"prepare", "feed", "upload", "submit", "present",
+};
+
+bool NativePerf_GpuPhasesEnabled(void)
+{
+	return gpuPhasesEnabled;
+}
+
 static struct NativePerfTiming detailTimings[NATIVE_DETAIL_COUNT];
 
 u64 NativePerf_DetailStart(void)
@@ -496,7 +512,8 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 		captureSampleImages = NativePerf_ArgPresent(argc, argv, "--perf-sample-images");
 	}
 	const char *outputDir = NativePerf_ArgValue(argc, argv, "--perf-dir");
-	detailEnabled = NativePerf_ArgPresent(argc, argv, "--perf-detail");
+	gpuPhasesEnabled = NativePerf_ArgPresent(argc, argv, "--perf-gpu-phases");
+	detailEnabled = gpuPhasesEnabled || NativePerf_ArgPresent(argc, argv, "--perf-detail");
 	const s32 perfEnabled = detailEnabled || NativePerf_ArgPresent(argc, argv, "--perf") || outputDir != NULL || s_referenceFrame >= 0;
 
 	if (!perfEnabled)
@@ -552,7 +569,16 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 	}
 	s_lastPresent = 0;
 	fprintf(s_presentCsvFile, "frame_index,phase,interval_ms,width,height\n");
-	fprintf(s_gpuCsvFile, "renderer_frame_index,gpu_ms,frame_index\n");
+	fprintf(s_gpuCsvFile, "renderer_frame_index,gpu_ms,frame_index");
+	if (gpuPhasesEnabled)
+	{
+		fprintf(s_gpuCsvFile, ",unready_polls,phases_valid");
+		for (int i = 0; i < NATIVE_PHASE_COUNT; i++)
+		{
+			fprintf(s_gpuCsvFile, ",gpu_%s_ms,cpu_%s_ms", phaseNames[i], phaseNames[i]);
+		}
+	}
+	fputc('\n', s_gpuCsvFile);
 	fflush(s_gpuCsvFile);
 	s_enabled = 1;
 
@@ -658,14 +684,23 @@ u32 NativePerf_CurrentFrameIndex(void)
 	return s_frameIndex;
 }
 
-void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick)
+void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick, const struct NativeGpuPhases *phases)
 {
 	if (!s_enabled || (s_gpuCsvFile == NULL))
 	{
 		return;
 	}
 
-	fprintf(s_gpuCsvFile, "%u,%.3f,%u\n", frameIndex, gpuMs, tick);
+	fprintf(s_gpuCsvFile, "%u,%.3f,%u", frameIndex, gpuMs, tick);
+	if (gpuPhasesEnabled)
+	{
+		fprintf(s_gpuCsvFile, ",%u,%d", phases->polls, phases->valid);
+		for (int i = 0; i < NATIVE_PHASE_COUNT; i++)
+		{
+			fprintf(s_gpuCsvFile, ",%.6f,%.6f", phases->gpuMs[i], phases->cpuMs[i]);
+		}
+	}
+	fputc('\n', s_gpuCsvFile);
 	s_gpuFrameCount++;
 	s_totalGpuFrameMs += gpuMs;
 	if (gpuMs > s_maxGpuFrameMs)

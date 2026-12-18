@@ -1416,6 +1416,7 @@ void DrawAllSplits()
 		}
 	}
 
+	NativeRenderer_EndSubmission();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_SUBMIT_SPLITS);
 
 	// Sampled before the counters are rewound: this frame has now submitted

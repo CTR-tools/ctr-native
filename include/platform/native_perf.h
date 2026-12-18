@@ -64,8 +64,31 @@ enum NativePerfDetail
 	NATIVE_DETAIL_GL_UNIFORM,
 	NATIVE_DETAIL_GL_BLEND,
 	NATIVE_DETAIL_GL_VRAM,
+	NATIVE_DETAIL_GL_READBACK,
+	NATIVE_DETAIL_GL_PRESENT_BLIT,
+	NATIVE_DETAIL_GL_QUERY_POLL,
+	NATIVE_DETAIL_GL_BARS,
+	NATIVE_DETAIL_GL_TARGET,
+	NATIVE_DETAIL_GL_SEED,
 	NATIVE_DETAIL_MODEL_INDEX,
 	NATIVE_DETAIL_COUNT
+};
+
+enum NativeGpuPhase
+{
+	NATIVE_PHASE_PREPARE,
+	NATIVE_PHASE_FEED,
+	NATIVE_PHASE_UPLOAD,
+	NATIVE_PHASE_SUBMIT,
+	NATIVE_PHASE_PRESENT,
+	NATIVE_PHASE_COUNT
+};
+
+struct NativeGpuPhases
+{
+	double gpuMs[NATIVE_PHASE_COUNT], cpuMs[NATIVE_PHASE_COUNT];
+	u32 polls;
+	bool valid;
 };
 
 struct NativePerfFrameInfo
@@ -86,12 +109,13 @@ struct NativePerfFrameInfo
 #if defined(CTR_INTERNAL)
 int NativePerf_ConfigureFromArgs(int argc, char **argv);
 int NativePerf_IsEnabled(void);
+bool NativePerf_GpuPhasesEnabled(void);
 void NativePerf_Shutdown(void);
 void NativePerf_SaveSampleImage(void);
 void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info);
 void NativePerf_EndFrame(const struct NativePerfFrameInfo *info);
 u32 NativePerf_CurrentFrameIndex(void);
-void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick);
+void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick, const struct NativeGpuPhases *phases);
 // Adds what one batch handed to the renderer to the current frame's row.
 void NativePerf_CountBatch(u32 vertices, u32 splits, u32 emptyPasses);
 void NativePerf_CountPresent(int phase, int width, int height);
@@ -149,8 +173,9 @@ static inline void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 	(void)info;
 }
 
-static inline void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick)
+static inline void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick, const struct NativeGpuPhases *phases)
 {
+	(void)phases;
 	(void)tick;
 	(void)frameIndex;
 	(void)gpuMs;

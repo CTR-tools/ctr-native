@@ -63,12 +63,22 @@ enum
 #endif
 #define NATIVE_GPU_TIMER_QUERY_COUNT 8
 
+// Timestamp counter queries are independent of the enclosing TIME_ELAPSED query.
+enum { NATIVE_GPU_MARKS = 64, NATIVE_GL_TIMESTAMP = 0x8E28 };
+static void (APIENTRY *gpuTimestamp)(GLuint, GLenum);
+static void (APIENTRY *gpuQuery64)(GLuint, GLenum, u64 *);
+
 struct NativeGpuTimerQuery
 {
 	GLuint id;
 	u32 frameIndex;
 	u32 tick;
 	b32 pending;
+	GLuint marks[NATIVE_GPU_MARKS];
+	u64 cpu[NATIVE_GPU_MARKS];
+	enum NativeGpuPhase phase[NATIVE_GPU_MARKS];
+	int count;
+	struct NativeGpuPhases result;
 };
 
 global_variable struct NativeGpuTimerQuery s_gpuTimerQueries[NATIVE_GPU_TIMER_QUERY_COUNT];
@@ -76,6 +86,52 @@ global_variable u32 s_gpuTimerFrameIndex;
 global_variable s32 s_gpuTimerNextQuery;
 global_variable b32 s_gpuTimerSupported;
 global_variable b32 s_gpuTimerActive;
+static struct NativeGpuTimerQuery *activePhases;
+
+static void NativeRenderer_MarkPhase(enum NativeGpuPhase elapsed)
+{
+	struct NativeGpuTimerQuery *q = activePhases;
+	if (!q)
+	{
+		return;
+	}
+	if (q->count == NATIVE_GPU_MARKS)
+	{
+		q->result.valid = false;
+		activePhases = NULL;
+		return;
+	}
+	int i = q->count++;
+	q->cpu[i] = SDL_GetPerformanceCounter();
+	q->phase[i] = elapsed;
+	gpuTimestamp(q->marks[i], NATIVE_GL_TIMESTAMP);
+}
+
+// Only called once the last timestamp is available, or during shutdown.
+static void NativeRenderer_ReadPhases(struct NativeGpuTimerQuery *q)
+{
+	if (!q->result.valid)
+	{
+		return;
+	}
+	const double ms = 1000.0 / SDL_GetPerformanceFrequency();
+	u64 previous;
+	gpuQuery64(q->marks[0], GL_QUERY_RESULT, &previous);
+	for (int i = 1; i < q->count; i++)
+	{
+		u64 now;
+		gpuQuery64(q->marks[i], GL_QUERY_RESULT, &now);
+		if (now < previous)
+		{
+			q->result.valid = false;
+			return;
+		}
+		enum NativeGpuPhase phase = q->phase[i];
+		q->result.gpuMs[phase] += (now - previous) / 1000000.0;
+		q->result.cpuMs[phase] += (q->cpu[i] - q->cpu[i - 1]) * ms;
+		previous = now;
+	}
+}
 #endif
 
 global_variable bool s_dualSourceBlend;
@@ -415,15 +471,21 @@ internal void NativeRenderer_ResolveGpuMeasurements(b32 waitForResults)
 		if (!waitForResults)
 		{
 			glGetQueryObjectiv(query->id, GL_QUERY_RESULT_AVAILABLE, &available);
+			if (available && query->count)
+			{
+				glGetQueryObjectiv(query->marks[query->count - 1], GL_QUERY_RESULT_AVAILABLE, &available);
+			}
 			if (!available)
 			{
+				query->result.polls++;
 				continue;
 			}
 		}
 
 		GLuint elapsedNanoseconds;
 		glGetQueryObjectuiv(query->id, GL_QUERY_RESULT, &elapsedNanoseconds);
-		NativePerf_RecordGpuFrame(query->frameIndex, (f64)elapsedNanoseconds / 1000000.0, query->tick);
+		NativeRenderer_ReadPhases(query);
+		NativePerf_RecordGpuFrame(query->frameIndex, (f64)elapsedNanoseconds / 1000000.0, query->tick, &query->result);
 		query->pending = false;
 	}
 }
@@ -449,10 +511,15 @@ static void NativeRenderer_PrepareScene(void)
 	s_lastBoundTexture = 0;
 
 	NativeRenderer_UpdatePresentationViewport();
+	const u64 barsStart = NativePerf_DetailStart();
 	NativeRenderer_ClearPresentationBars();
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_BARS, barsStart);
+	const u64 targetStart = NativePerf_DetailStart();
 	NativeRenderer_PrepareMainRenderTarget();
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_TARGET, targetStart);
 
 	NativeRenderer_UpdateVRAM();
+	const u64 seedStart = NativePerf_DetailStart();
 	if (!activeDrawEnv.isbg)
 	{
 		// The VRAM seed samples the PSX-sized display rect regardless of the
@@ -467,6 +534,7 @@ static void NativeRenderer_PrepareScene(void)
 	{
 		glClear(GL_STENCIL_BUFFER_BIT);
 	}
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_SEED, seedStart);
 	NativeRenderer_SetViewPort(0, 0, s_mainRenderTarget.width, s_mainRenderTarget.height);
 
 	if (g_dbg_wireframeMode)
@@ -481,7 +549,9 @@ static void NativeRenderer_PrepareScene(void)
 void NativeRenderer_BeginScene(void)
 {
 #if defined(CTR_INTERNAL)
+	const u64 pollStart = NativePerf_DetailStart();
 	NativeRenderer_ResolveGpuMeasurements(false);
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_QUERY_POLL, pollStart);
 	const u32 gpuFrameIndex = s_gpuTimerFrameIndex++;
 	if (s_gpuTimerSupported && NativePerf_IsEnabled())
 	{
@@ -491,7 +561,19 @@ void NativeRenderer_BeginScene(void)
 			query->frameIndex = gpuFrameIndex;
 			query->tick = NativePerf_CurrentFrameIndex();
 			query->pending = true;
+			// Performance flags are parsed after the GL context is initialized.
+			if (NativePerf_GpuPhasesEnabled() && gpuTimestamp && gpuQuery64 && !query->marks[0])
+			{
+				glGenQueries(NATIVE_GPU_MARKS, query->marks);
+			}
+			query->count = 0;
+			query->result = (struct NativeGpuPhases){.valid = query->marks[0] != 0};
 			glBeginQuery(GL_TIME_ELAPSED, query->id);
+			if (query->result.valid)
+			{
+				activePhases = query;
+				NativeRenderer_MarkPhase(NATIVE_PHASE_PREPARE);
+			}
 			s_gpuTimerActive = true;
 			s_gpuTimerNextQuery = (s_gpuTimerNextQuery + 1) % NATIVE_GPU_TIMER_QUERY_COUNT;
 		}
@@ -500,6 +582,7 @@ void NativeRenderer_BeginScene(void)
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_BEGIN_SCENE);
 	NativeRenderer_PrepareScene();
+	NativeRenderer_MarkPhase(NATIVE_PHASE_PREPARE);
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_BEGIN_SCENE);
 }
 
@@ -508,6 +591,8 @@ void NativeRenderer_EndGpuFrame(void)
 #if defined(CTR_INTERNAL)
 	if (s_gpuTimerActive)
 	{
+		NativeRenderer_MarkPhase(NATIVE_PHASE_PRESENT);
+		activePhases = NULL;
 		glEndQuery(GL_TIME_ELAPSED);
 		s_gpuTimerActive = false;
 	}
@@ -527,6 +612,10 @@ void NativeRenderer_FinishGpuMeasurements(void)
 	for (s32 i = 0; i < NATIVE_GPU_TIMER_QUERY_COUNT; i++)
 	{
 		glDeleteQueries(1, &s_gpuTimerQueries[i].id);
+		if (s_gpuTimerQueries[i].marks[0])
+		{
+			glDeleteQueries(NATIVE_GPU_MARKS, s_gpuTimerQueries[i].marks);
+		}
 	}
 	SDL_memset(s_gpuTimerQueries, 0, sizeof(s_gpuTimerQueries));
 	s_gpuTimerSupported = false;
@@ -824,12 +913,6 @@ internal void NativeRenderer_ClearHostRect(int x, int y, int width, int height)
 
 internal void NativeRenderer_ClearPresentationBars(void)
 {
-	GLint previousScissorBox[4];
-	GLfloat previousClearColor[4];
-	const GLboolean previousScissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
-	const int viewportRight = s_presentViewport.x + s_presentViewport.w;
-	const int viewportTop = s_presentViewport.y + s_presentViewport.h;
-
 	if ((g_windowWidth <= 0) || (g_windowHeight <= 0))
 	{
 		return;
@@ -839,6 +922,12 @@ internal void NativeRenderer_ClearPresentationBars(void)
 	{
 		return;
 	}
+
+	GLint previousScissorBox[4];
+	GLfloat previousClearColor[4];
+	const GLboolean previousScissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
+	const int viewportRight = s_presentViewport.x + s_presentViewport.w;
+	const int viewportTop = s_presentViewport.y + s_presentViewport.h;
 
 	glGetIntegerv(GL_SCISSOR_BOX, previousScissorBox);
 	glGetFloatv(GL_COLOR_CLEAR_VALUE, previousClearColor);
@@ -1908,6 +1997,8 @@ int NativeRenderer_InitialisePSX(void)
 	s_gpuTimerSupported = hasGL33 || SDL_GL_ExtensionSupported("GL_ARB_timer_query");
 	if (s_gpuTimerSupported)
 	{
+		gpuTimestamp = (void (APIENTRY *)(GLuint, GLenum))SDL_GL_GetProcAddress("glQueryCounter");
+		gpuQuery64 = (void (APIENTRY *)(GLuint, GLenum, u64 *))SDL_GL_GetProcAddress("glGetQueryObjectui64v");
 		GLuint queryIds[NATIVE_GPU_TIMER_QUERY_COUNT];
 		glGenQueries(NATIVE_GPU_TIMER_QUERY_COUNT, queryIds);
 		for (s32 i = 0; i < NATIVE_GPU_TIMER_QUERY_COUNT; i++)
@@ -2564,25 +2655,24 @@ void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b)
 	}
 
 	GLint previousScissorBox[4];
-	const GLboolean previousScissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
-	glGetIntegerv(GL_SCISSOR_BOX, previousScissorBox);
-
-	glEnable(GL_SCISSOR_TEST);
+	const bool previousScissorEnabled = s_previousScissorState != 0;
+	if (previousScissorEnabled)
+	{
+		glGetIntegerv(GL_SCISSOR_BOX, previousScissorBox);
+	}
+	NativeRenderer_SetScissorState(1);
 	glScissor(scissorX, scissorY, scissorW, scissorH);
 	glClearColor(NativeRenderer_PSXColorComponentFloat(r), NativeRenderer_PSXColorComponentFloat(g), NativeRenderer_PSXColorComponentFloat(b), 0.0f);
 	glClear(GL_COLOR_BUFFER_BIT);
 
 	if (previousScissorEnabled)
 	{
-		glEnable(GL_SCISSOR_TEST);
 		glScissor(previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3]);
 	}
 	else
 	{
-		glDisable(GL_SCISSOR_TEST);
+		NativeRenderer_SetScissorState(0);
 	}
-
-	s_previousScissorState = previousScissorEnabled ? 1 : 0;
 }
 
 void NativeRenderer_SaveVRAM(const char *outputFileName, int x, int y, int width, int height, int bReadFromFrameBuffer)
@@ -2677,8 +2767,10 @@ internal void NativeRenderer_SyncGpuVRAMToCPU(int x, int y, int w, int h)
 	glPixelStorei(GL_PACK_ROW_LENGTH, VRAM_WIDTH);
 	glPixelStorei(GL_PACK_ALIGNMENT, sizeof(u16));
 	NativeVramMirror_Mark(&s_sampleMirror, readRect.y, readRect.h);
+	const u64 readStart = NativePerf_DetailStart();
 	glReadPixels(readRect.x, readRect.y, readRect.w, readRect.h, VRAM_FORMAT, GL_UNSIGNED_BYTE,
 	             s_vram.cpuPixels + (size_t)readRect.y * VRAM_WIDTH + readRect.x);
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_READBACK, readStart);
 
 	for (int tileY = tileY0; tileY <= tileY1; tileY++)
 	{
@@ -3031,10 +3123,12 @@ bool NativeRenderer_TryPresentMainRenderTarget(void)
 	const GLenum filter = g_config.smoothScaling ? GL_LINEAR : GL_NEAREST;
 	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_mainRenderTarget.framebuffer);
 	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+	const u64 blitStart = NativePerf_DetailStart();
 	glBlitFramebuffer(0, 0, s_mainRenderTarget.width, s_mainRenderTarget.height,
 	                  s_presentViewport.x, s_presentViewport.y,
 	                  s_presentViewport.x + s_presentViewport.w, s_presentViewport.y + s_presentViewport.h,
 	                  GL_COLOR_BUFFER_BIT, filter);
+	NativePerf_DetailEnd(NATIVE_DETAIL_GL_PRESENT_BLIT, blitStart);
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	return true;
 }
@@ -3205,6 +3299,7 @@ void NativeRenderer_ClearWireframeBackground(void)
 void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertices, const u16 *indices, int elements,
                                        const struct NativeLevelTriangle *commands, int commandCount)
 {
+	NativeRenderer_MarkPhase(NATIVE_PHASE_FEED);
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
 	if ((u32)num_vertices >= MAX_VERTEX_BUFFER_SIZE)
 	{
@@ -3234,6 +3329,12 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);
 	NativeProjection_Prepare(s_gteShaderPsx.shader, vertices, num_vertices, &nativeLevelFaces);
+	NativeRenderer_MarkPhase(NATIVE_PHASE_UPLOAD);
+}
+
+void NativeRenderer_EndSubmission(void)
+{
+	NativeRenderer_MarkPhase(NATIVE_PHASE_SUBMIT);
 }
 
 void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
