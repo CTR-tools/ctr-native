@@ -293,6 +293,37 @@ static void TestHistory(void)
 	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!renderHistory.consecutive, "unpause starts fresh world history");
+	CTR_TEST_SECTION("exhaust animation follows the kart across a model change");
+	models[0].id = STATIC_TURBO_EFFECT7;
+	models[1].id = STATIC_TURBO_EFFECT;
+	effect->model = &models[0];
+	effect->idpp[0].otRangeSecondary = 10;
+	inst->idpp[0].otRangeSecondary = 20;
+	inst->idpp[1].instFlags = PUSHBUFFER_EXISTS;
+	effect->idpp[1].instFlags = DRAW_SUCCESSFUL;
+	effect->idpp[1].otRangeNormal = 789;
+	RenderHistory_CopyRange(effect, inst, 2);
+	CTR_TEST_CHECK_EQ(effect->idpp[0].otRangeSecondary, 20, "flame inherits the second kart range");
+	CTR_TEST_CHECK(effect->idpp[1].otRangeNormal == 789 && (effect->idpp[1].instFlags & DRAW_SUCCESSFUL),
+	               "a detached kart view leaves the flame range and visibility alone");
+	pose = RenderPose_Capture(effect);
+	RenderHistory_Record(effect, &pose);
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	effect->model = &models[1];
+	pose.matrix.t[0] = 80;
+	pose.animFrame = 1;
+	RenderHistory_Record(effect, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, effect, FP_ONE / 2, &result) && result.matrix.t[0] == 40 &&
+	               result.animFrame == 1 && !result.animPhase, "wrap from flame seven to zero interpolates position on the new mesh");
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	models[0].id = STATIC_BIG1;
+	effect->model = &models[0];
+	pose.matrix.t[0] = 120;
+	RenderHistory_Record(effect, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, effect, FP_ONE / 2, &result) && result.matrix.t[0] == 120,
+	               "unrelated replacement models cannot inherit an exhaust pose");
 	struct InstDrawPerPlayer views[2] = {{.instFlags = DRAW_SUCCESSFUL}, {0}};
 	CTR_TEST_CHECK(!RenderHistory_Suppressed(true, &views[0]) && RenderHistory_Suppressed(true, &views[1]),
 	               "invisible kart or follower stays visible only to its owner");

@@ -13,6 +13,7 @@ struct RenderHistorySlot
 	u32 tick;
 	size_t candidate;
 	bool consecutive;
+	bool turboFrame;
 };
 
 struct RenderGroundPose
@@ -163,6 +164,11 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 	}
 }
 
+static bool RenderHistory_IsTurboFrame(const struct Instance *inst)
+{
+	return inst->model && inst->model->id >= STATIC_TURBO_EFFECT && inst->model->id <= STATIC_TURBO_EFFECT7;
+}
+
 static void RenderHistory_Record(const struct Instance *inst, const struct RenderPose *pose)
 {
 	struct RenderHistorySlot *slot = RenderHistory_Find(inst);
@@ -170,10 +176,20 @@ static void RenderHistory_Record(const struct Instance *inst, const struct Rende
 	{
 		return;
 	}
-	slot->consecutive = renderHistory.consecutive && slot->model == (uintptr_t)inst->model && slot->tick + 1 == renderHistory.tick;
+	// Each exhaust cycles through eight models while remaining the same attachment.
+	const bool turboFrame = RenderHistory_IsTurboFrame(inst);
+	slot->consecutive = renderHistory.consecutive && slot->model && slot->tick + 1 == renderHistory.tick &&
+	                    (slot->model == (uintptr_t)inst->model || (slot->turboFrame && turboFrame));
+	slot->turboFrame = turboFrame;
 	if (slot->consecutive)
 	{
 		slot->previous = slot->current;
+		if (slot->model != (uintptr_t)inst->model)
+		{
+			// Only the transform crosses a mesh change.
+			slot->previous.animIndex = pose->animIndex;
+			slot->previous.animFrame = pose->animFrame;
+		}
 	}
 	slot->candidate = SIZE_MAX;
 	slot->current = *pose;
@@ -185,12 +201,21 @@ static void RenderHistory_Record(const struct Instance *inst, const struct Rende
 // owner's OT addresses must always come from the destination frame.
 static inline void RenderHistory_CopyRange(struct Instance *child, const struct Instance *owner, int views)
 {
+	const bool turbo = RenderHistory_IsTurboFrame(child);
 	for (int i = 0; i < views; i++)
 	{
 		struct InstDrawPerPlayer *dst = &child->idpp[i];
 		const struct InstDrawPerPlayer *src = &owner->idpp[i];
+		if (turbo && (src->instFlags & PUSHBUFFER_EXISTS))
+		{
+			continue;
+		}
 		dst->instFlags &= src->instFlags | ~DRAW_SUCCESSFUL;
 		dst->otRangeNormal = src->otRangeNormal;
+		if (turbo)
+		{
+			dst->otRangeSecondary = src->otRangeSecondary;
+		}
 		dst->depthOffset[0] = src->depthOffset[0];
 		dst->depthOffset[1] = src->depthOffset[1];
 	}
