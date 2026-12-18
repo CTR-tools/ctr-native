@@ -1403,16 +1403,6 @@ void DrawAllSplits()
 int ParsePrimitive(P_TAG *polyTag);
 int ParseTaglessPrimitive(u32 *command);
 
-internal bool NativeGpu_IsValidOTLink(uintptr_t link)
-{
-	if (NativeGpuLinks_IsRegisteredHostPointer((const void *)link))
-	{
-		return (link & (sizeof(u32) - 1)) == 0;
-	}
-
-	return false;
-}
-
 internal u32 NativeGpu_ReadPacketWordForLog(uintptr_t packet, int wordIndex)
 {
 	const struct PlatformMempackArena *arena = Platform_GetMempackArena();
@@ -1570,10 +1560,12 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 			NativeGpu_EnterViewAt(basePacket);
 			u8 *nextPacket = NULL;
 			bool validNext = false;
-			if (!packets && !isendprim(basePacket))
+			const bool endOfList = !packets && isendprim(basePacket);
+			if (!packets && !endOfList)
 			{
 				nextPacket = nextPrim(basePacket);
-				validNext = NativeGpu_IsValidOTLink((uintptr_t)nextPacket);
+				// The link bridge already checked the registered range.
+				validNext = nextPacket && ((uintptr_t)nextPacket & (sizeof(u32) - 1)) == 0;
 				if (validNext)
 				{
 					NativeGpu_PrefetchPacket(nextPacket);
@@ -1638,7 +1630,7 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 				basePacket = (u8 *)packets[index];
 				continue;
 			}
-			if (isendprim(basePacket))
+			if (endOfList)
 			{
 				break;
 			}

@@ -48,8 +48,31 @@ static void TestPausedViews(void)
 	}
 }
 
+static void TestTokenRanges(void)
+{
+	CTR_TEST_SECTION("OT decoding respects registered bytes across range changes");
+	u32 first[2], second[2];
+	u32 a, b;
+	NativeGpuLinks_Reset();
+	NativeGpuLinks_RegisterRangeChecked("first", first, sizeof(first));
+	NativeGpuLinks_RegisterRangeChecked("partial", second, sizeof(second) - 1);
+	a = NativeGpuLinks_FromHostPointer(first);
+	b = NativeGpuLinks_FromHostPointer(second);
+	CTR_TEST_CHECK(NativeGpuLinks_ToHostPointer(b) == second, "decode a different arena");
+	CTR_TEST_CHECK(NativeGpuLinks_ToHostPointer((5u << 24) | (b + sizeof(u32))) == second + 1, "length bits do not affect a cached link");
+	CTR_TEST_CHECK(!NativeGpuLinks_ToHostPointer(b + sizeof(second) - 1), "alignment padding is outside the cached range");
+	CTR_TEST_CHECK(NativeGpuLinks_ToHostPointer(a) == first, "switch back at the adjacent boundary");
+	CTR_TEST_CHECK(!NativeGpuLinks_ToHostPointer(b + sizeof(second) - 1), "a full search also rejects padding");
+	NativeGpuLinks_Reset();
+	CTR_TEST_CHECK(!NativeGpuLinks_ToHostPointer(a), "reset drops cached links");
+	NativeGpuLinks_RegisterRangeChecked("replacement", second, sizeof(second));
+	CTR_TEST_CHECK(NativeGpuLinks_ToHostPointer(a) == second, "reused tokens point to the replacement arena");
+	NativeGpuLinks_Reset();
+}
+
 int main(void)
 {
+	TestTokenRanges();
 	TestPausedViews();
 	u32 live[2] = {0}, sample[2] = {0};
 	u32 packets[10] = {0}, rebuilt[4] = {0};
