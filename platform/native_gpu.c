@@ -1028,7 +1028,10 @@ internal enum NativeClutBlend NativeGpu_TextureBlend(TexFormat format, int clut)
 static inline bool NativeGpu_CanAppend(const GPUDrawSplit *a, const GPUDrawSplit *b)
 {
 	return !a->psxTexturedSemiTrans && !b->psxTexturedSemiTrans && !b->clearBeforeDraw &&
-	       a->blendMode == b->blendMode && a->textureId == b->textureId && NativeGpu_SameShader(a->texFormat, b->texFormat) &&
+	       (a->blendMode == b->blendMode ||
+	        (a->blendMode == BM_NONE && b->blendMode == BM_AVERAGE_STP) ||
+	        (a->blendMode == BM_AVERAGE_STP && b->blendMode == BM_NONE)) &&
+	       a->textureId == b->textureId && NativeGpu_SameShader(a->texFormat, b->texFormat) &&
 	       (a->texFormat != TF_32_BIT_RGBA || (a->drawenv.tw.w == b->drawenv.tw.w && a->drawenv.tw.h == b->drawenv.tw.h)) &&
 	       a->drawPrimMode == b->drawPrimMode && a->psxTextureOutputSTP == b->psxTextureOutputSTP &&
 	       a->psxDrawMaskSet == b->psxDrawMaskSet && a->allowAnisotropic == b->allowAnisotropic &&
@@ -1329,6 +1332,11 @@ void DrawAllSplits()
 			{
 				split->psxTexturedSemiTrans = false;
 				split->blendMode = BM_AVERAGE_STP;
+				// Tag the final format after anisotropy and before vertex deduplication.
+				for (int j = 0; j < split->numVerts; j++)
+				{
+					s_gpu.vertexBuffer[split->startVertex + j].format += NATIVE_STP_FORMAT_OFFSET;
+				}
 				combinedPasses = true;
 			}
 			else if (split->psxTexturedSemiTrans && blend != NATIVE_CLUT_MIXED)
@@ -1369,6 +1377,10 @@ void DrawAllSplits()
 					if (split->startVertex + split->numVerts != next->startVertex || !NativeGpu_CanAppend(split, next))
 					{
 						break;
+					}
+					if (next->blendMode == BM_AVERAGE_STP)
+					{
+						split->blendMode = BM_AVERAGE_STP;
 					}
 					split->numVerts += next->numVerts;
 					i++;

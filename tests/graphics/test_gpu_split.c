@@ -747,6 +747,34 @@ int main(void)
 		CTR_TEST_CHECK_EQ(s_blend, enabled ? BM_AVERAGE_STP : BM_AVERAGE, "only mixed averages use per-pixel weights");
 		CTR_TEST_CHECK_EQ(s_semiTransPass, enabled ? NATIVE_STP_COMBINED : NATIVE_STP_ALL, "combined pass preserves filtered coverage");
 	}
+	CTR_TEST_SECTION("opaque and mixed STP triangles share a draw in either order");
+	for (int mixed = 1; mixed <= 2; mixed++)
+	{
+		ClearSplits();
+		for (int i = 1; i <= 2; i++)
+		{
+			GPUDrawSplit *split = &s_gpu.splits[i];
+			*split = MakeSplit(512, 216, VRAM_TEXTURE);
+			split->drawenv.dfe = 1;
+			split->allowAnisotropic = true;
+			split->numVerts = 3;
+			split->startVertex += (i - 1) * 3;
+			split->psxTexturedSemiTrans = i == mixed;
+			split->blendMode = i == mixed ? BM_AVERAGE : BM_NONE;
+		}
+		s_gpu.splitIndex = 2;
+		s_gpu.vertexIndex = 12;
+		s_gpu.pendingFormat = TF_8_BIT;
+		before = s_draws;
+		DrawAllSplits();
+		CTR_TEST_CHECK_EQ(s_draws - before, 1, "opaque neighbors preserve submission order in one draw");
+		CTR_TEST_CHECK_EQ(s_blend, BM_AVERAGE_STP, "mixed triangles enable dual-source blending");
+		for (int j = 6; j < 12; j++)
+		{
+			int offset = j / 3 - 1 == mixed ? NATIVE_STP_FORMAT_OFFSET : 0;
+			CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[j].format, TF_8_BIT + offset, "only mixed vertices select STP coverage");
+		}
+	}
 	s_dualSource = false;
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();

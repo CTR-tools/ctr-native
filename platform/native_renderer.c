@@ -959,7 +959,7 @@ GLint u_viewPaletteLoc;
 	"		if(visible < 0.5) { return true; }\n"                                                  \
 	"		if(psxSemiTransPass == 1 && nonStpVisible < 0.5) { return true; }\n"                   \
 	"		if(psxSemiTransPass == 2 && stpVisible < 0.5) { return true; }\n"                      \
-	"		if(psxSemiTransPass == 3 && max(stpVisible, nonStpVisible) < 0.5) { return true; }\n" \
+	"		if(psxSemiTransPass == 3 && v_mixedStp != 0 && max(stpVisible, nonStpVisible) < 0.5) { return true; }\n" \
 	"		return false;\n"                                                                       \
 	"	}\n"
 
@@ -1098,7 +1098,7 @@ GLint u_viewPaletteLoc;
 	    "		fragColor = dither(tone(color * v_color));\n"                                                                                                    \
 	    "		fragColor.a = (psxDrawMaskSet != 0 || (psxTextureOutputStp != 0 && sampledStp >= 0.5)) ? 1.0 : 0.0;\n"                                     \
 	    "#if __VERSION__ >= 330\n" \
-	    "		blendWeight = vec4(sampledStp >= 0.5 && sampledNonStp < 0.5 ? 0.5 : 1.0);\n" \
+	    "		blendWeight = vec4(v_mixedStp != 0 && sampledStp >= 0.5 && sampledNonStp < 0.5 ? 0.5 : 1.0);\n" \
 	    "#endif\n" \
 	    "	}\n"
 
@@ -1117,6 +1117,7 @@ global_variable const char *gpu_shader_common = "	varying vec4 v_texcoord;\n"
                                                 "	noperspective varying vec4 v_color;\n"
                                                 "	noperspective varying vec2 v_ditherCoord;\n"
                                                 "	flat varying vec4 v_page_clut;\n"
+                                                "	flat varying int v_mixedStp;\n"
                                                 "	flat varying float v_format;\n";
 
 const char *gte_shader_psx = GPU_FRAGMENT_SAMPLE_SHADER(ALL);
@@ -1176,7 +1177,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		vec3 screen = a_position.xyz;\n" \
 	"		v_texcoord = a_texcoord;\n"                                                                                 \
 	"		v_texcoord.xy += a_extra.xy * 0.5;\n"                                                                       \
-	"		v_format = a_extra.z;\n"                                                                                    \
+	"		v_mixedStp = int(a_extra.z >= STP_FORMAT_OFFSET - 1.0);\n" \
+	"		v_format = a_extra.z - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
 	"		v_color = a_color;\n"                                                                                       \
 	"#ifdef LEVEL_MESH\n" \
 	"#ifdef LEVEL_RASTER\n" \
@@ -1283,12 +1285,17 @@ internal int NativeRenderer_Shader_CheckProgramStatus(GLuint program)
 internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxShader)
 {
 	const char *version = s_dualSourceBlend && source == gte_shader_psx ? "#version 330 core\n" : "#version 140\n";
-	const char *GLSL_HEADER_VERT = "	precision lowp  int;\n"
+#define GLSL_FLOAT_LITERAL(value) #value ".0"
+#define GLSL_FLOAT(value) GLSL_FLOAT_LITERAL(value)
+	const char *GLSL_HEADER_VERT = "#define STP_FORMAT_OFFSET " GLSL_FLOAT(NATIVE_STP_FORMAT_OFFSET) "\n"
+	                               "	precision lowp  int;\n"
 	                               "	precision highp float;\n"
 	                               "	#define varying   out\n"
 	                               "	#define attribute in\n"
 	                               "	#define texture2D texture\n";
 
+#undef GLSL_FLOAT
+#undef GLSL_FLOAT_LITERAL
 	const char *GLSL_HEADER_FRAG = "	precision lowp  int;\n"
 	                               "	precision highp float;\n"
 	                               "	#define varying     in\n"
