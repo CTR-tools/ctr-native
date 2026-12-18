@@ -89,14 +89,21 @@ static inline enum LevelRepeat LevelSurface_Repeat(const struct QuadBlock *block
 	return LEVEL_REPEAT_NONE;
 }
 
-// The low-detail surface is two triangles sharing the diagonal from 1 to 2.
-// Their plane normals and bounds are independent of the camera.
+static const int sDrawLevelOvr1PGridFaceIndices[4][4] = {
+    {0, 4, 5, 6},
+    {4, 1, 6, 7},
+    {5, 6, 2, 8},
+    {6, 7, 8, 3},
+};
+
+// Both the outer rectangle and the four grid faces share the 1-to-2 diagonal.
 struct LevelSurface
 {
 	float normal[2][3];
+	float gridNormal[4][2][3];
 	s16 bounds[2][3];
 	enum LevelRepeat repeat;
-	bool doubleSided;
+	bool doubleSided, directGrid;
 };
 
 struct LevelSurfaceView
@@ -105,9 +112,21 @@ struct LevelSurfaceView
 	float sides[4][4];
 };
 
+static inline void LevelSurface_Normals(float normal[2][3], const double points[9][3], const int corners[4])
+{
+	const double *point[4] = {points[corners[0]], points[corners[1]], points[corners[2]], points[corners[3]]};
+	for (int i = 0; i < 3; i++)
+	{
+		const int j = (i + 1) % 3, k = (i + 2) % 3;
+		const double dy = point[2][j] - point[1][j], dz = point[2][k] - point[1][k];
+		normal[0][i] = (float)(dy * (point[0][k] - point[1][k]) - dz * (point[0][j] - point[1][j]));
+		normal[1][i] = (float)(dz * (point[3][j] - point[1][j]) - dy * (point[3][k] - point[1][k]));
+	}
+}
+
 static inline void LevelSurface_Build(struct LevelSurface *surface, const struct LevVertex *vertices, const u16 *indices)
 {
-	double point[4][3];
+	double point[9][3];
 	// Include edge and center vertices for curved, subdivided grids.
 	for (size_t i = 0; i < len(((struct QuadBlock *)0)->index); i++)
 	{
@@ -115,10 +134,7 @@ static inline void LevelSurface_Build(struct LevelSurface *surface, const struct
 		const s16 p[] = {v->x, v->y, v->z};
 		for (int axis = 0; axis < 3; axis++)
 		{
-			if (i < len(point))
-			{
-				point[i][axis] = p[axis];
-			}
+			point[i][axis] = p[axis];
 			if (!i || p[axis] < surface->bounds[0][axis])
 			{
 				surface->bounds[0][axis] = p[axis];
@@ -129,12 +145,11 @@ static inline void LevelSurface_Build(struct LevelSurface *surface, const struct
 			}
 		}
 	}
-	for (int i = 0; i < 3; i++)
+	static const int outer[] = {0, 1, 2, 3};
+	LevelSurface_Normals(surface->normal, point, outer);
+	for (int face = 0; face < 4; face++)
 	{
-		const int j = (i + 1) % 3, k = (i + 2) % 3;
-		const double dy = point[2][j] - point[1][j], dz = point[2][k] - point[1][k];
-		surface->normal[0][i] = (float)(dy * (point[0][k] - point[1][k]) - dz * (point[0][j] - point[1][j]));
-		surface->normal[1][i] = (float)(dz * (point[3][j] - point[1][j]) - dy * (point[3][k] - point[1][k]));
+		LevelSurface_Normals(surface->gridNormal[face], point, sDrawLevelOvr1PGridFaceIndices[face]);
 	}
 }
 

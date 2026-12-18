@@ -180,6 +180,29 @@ static void TestSurfaceVisibility(void)
 	CTR_TEST_CHECK(LevelSurface_Front(surface.normal[1], view.eye, anchor), "folded quad selects the opposite triangle");
 }
 
+static void TestDetailedGrid(void)
+{
+	struct LevVertex vertices[] = {
+	    {.pos = {-20, -10, 100}}, {.pos = {20, -10, 100}}, {.pos = {-20, 10, 100}}, {.pos = {20, 10, 100}},
+	    {.pos = {0, -10, 100}}, {.pos = {-20, 0, 100}}, {.pos = {0, 0, 100}}, {.pos = {20, 0, 100}}, {.pos = {0, 10, 100}},
+	};
+	LevelBlockIndices indices = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+	struct LevelSurface surface = {0};
+	LevelSurface_Build(&surface, vertices, indices);
+	const double eye[] = {0, 0, 0, 1};
+	for (int face = 0; face < 4; face++)
+	{
+		const int *corners = sDrawLevelOvr1PGridFaceIndices[face];
+		const SVec3 *anchor = &vertices[corners[1]].pos;
+		CTR_TEST_CHECK(LevelSurface_Front(surface.gridNormal[face][0], eye, anchor) &&
+		               LevelSurface_Front(surface.gridNormal[face][1], eye, anchor), "both grid triangles face the viewer");
+	}
+	vertices[6].pos.x = -30;
+	LevelSurface_Build(&surface, vertices, indices);
+	CTR_TEST_CHECK(LevelSurface_Front(surface.gridNormal[0][0], eye, &vertices[4].pos) &&
+	               !LevelSurface_Front(surface.gridNormal[0][1], eye, &vertices[4].pos), "a folded center reverses only the second triangle");
+}
+
 static void TestTileLattice(void)
 {
 	struct DrawLevelOvr1PScratchVertex grid[4] = {0};
@@ -321,6 +344,7 @@ int main(void)
 	TestSurfaceUvSeams();
 	TestSurfaceRepeat();
 	TestSurfaceVisibility();
+	TestDetailedGrid();
 	TestTileLattice();
 	struct LevVertex vertices[10] = {0};
 	struct QuadBlock blocks[] = {

@@ -21,6 +21,13 @@ struct LevelSectorJob
 	struct LevelSurfaceResult *results;
 };
 
+static inline s64 LevelSectors_Depth(const MATRIX *matrix, const SVec3 *v)
+{
+	const s16 *row = matrix->m[2];
+	const s64 z = (s64)row[0] * v->x + (s64)row[1] * v->y + (s64)row[2] * v->z;
+	return matrix->t[2] + (z >> 12);
+}
+
 static inline struct LevelSurfaceResult LevelSectors_Project(const struct LevelSectorJob *job, size_t number)
 {
 	const struct LevelSurface *surface = &job->mesh->surfaces[number];
@@ -31,13 +38,11 @@ static inline struct LevelSurfaceResult LevelSectors_Project(const struct LevelS
 	}
 
 	const u16 *indices = job->mesh->indices[number];
-	const s16 *row = job->matrix.m[2];
 	int farthest = 0;
 	for (int i = 0; i < 4; i++)
 	{
 		const SVec3 *v = &job->vertices[indices[i]].pos;
-		const s64 z = (s64)row[0] * v->x + (s64)row[1] * v->y + (s64)row[2] * v->z;
-		const s64 depth = job->matrix.t[2] + (z >> 12);
+		const s64 depth = LevelSectors_Depth(&job->matrix, v);
 		if (depth < job->threshold || depth <= 0)
 		{
 			// A zero depth leaves the transition grid to the main thread.
