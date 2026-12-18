@@ -428,8 +428,25 @@ static void TestPolygonPositions(void)
 	activeDrawEnv.ofs[0] = activeDrawEnv.ofs[1] = 0;
 }
 
+static void TestModelIndexEquality(void)
+{
+	CTR_TEST_SECTION("Model indexing compares every byte of both vertex halves");
+	const GrVertex base = {.a = 1};
+	for (size_t byte = 0; byte < sizeof(base); byte++)
+	{
+		GrVertex changed = base;
+		((u8 *)&changed)[byte] ^= 2;
+		GrVertex input[] = {base, changed, changed};
+		u16 indices[len(input)];
+		const int used = NativeGpu_IndexModels(input, len(input), indices);
+		CTR_TEST_CHECK(used == 2 && indices[0] == 0 && indices[1] == 1 && indices[2] == 1,
+		               "a one-byte difference survives compaction and an exact duplicate reuses it");
+	}
+}
+
 int main(void)
 {
+	TestModelIndexEquality();
 	TestPolygonPositions();
 	TestSplitCompatibility();
 	TestVramMirror();

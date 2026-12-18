@@ -24,7 +24,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <xmmintrin.h>
+#include <emmintrin.h>
 #include <string.h>
 
 void Platform_PollHostEvents(void);
@@ -1230,7 +1230,7 @@ internal void SetPSXMaskState(u32 code)
 
 // Compact after palette resolution. Splits keep their original element ranges,
 // including repeated STP passes. A collision only loses a reuse opportunity.
-static int NativeGpu_IndexModels(GrVertex *vertices, int count, u16 *indices)
+CTR_SSE_MATH static int NativeGpu_IndexModels(GrVertex *vertices, int count, u16 *indices)
 {
 	enum { SLOTS = 2048 };
 	u16 recent[SLOTS] = {0};
@@ -1245,9 +1245,16 @@ static int NativeGpu_IndexModels(GrVertex *vertices, int count, u16 *indices)
 			memcpy(xyz, v, sizeof(xyz));
 			const u32 key = xyz[0] * 31u + xyz[1] * 239u + xyz[2];
 			u16 *slot = &recent[((key >> 12) ^ (key >> 21) ^ (u8)v->_p1) & (SLOTS - 1)];
-			if (*slot < used && !memcmp(&vertices[*slot], v, sizeof(*v)))
+			const u16 candidate = *slot;
+			// Compare both halves byte-for-byte, including packed attributes
+			// and the exact floating-point representation of the position.
+			const __m128i *src = (const __m128i *)v;
+			const __m128i *prev = (const __m128i *)&vertices[candidate];
+			const __m128i lo = _mm_cmpeq_epi8(_mm_loadu_si128(src), _mm_loadu_si128(prev));
+			const __m128i hi = _mm_cmpeq_epi8(_mm_loadu_si128(src + 1), _mm_loadu_si128(prev + 1));
+			if (candidate < used && _mm_movemask_epi8(_mm_and_si128(lo, hi)) == 0xffff)
 			{
-				indices[i] = *slot;
+				indices[i] = candidate;
 				continue;
 			}
 			*slot = (u16)used;
