@@ -532,8 +532,11 @@ int main(void)
 	const GrVertex *v = s_gpu.vertexBuffer;
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[0].r == 0 && v[0].g == 2 && !v[0].a && v[0].w < 0, "quad addresses resident slots across byte carry");
 	CTR_TEST_CHECK(v[0].clut == 0x4000 && v[5].u == 7 && v[5].v == 8 && v[4].u == 5 && v[4].v == 6, "UVs follow strip triangulation");
+	CTR_TEST_CHECK_EQ(s_gpu.formatStampedVertex, 6, "resident quad needs no second format pass");
 	cmd.code = NATIVE_LEVEL_TRI;
+	cmd.uv[1] |= (u32)TF_8_BIT << 23;
 	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(v[5].format == TF_4_BIT && v[6].format == TF_8_BIT && v[8].format == TF_8_BIT, "level triangles carry their own page format");
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 9 && v[8].u == 5 && v[8].v == 6, "triangle keeps the third UV");
 	cmd.code |= NATIVE_LEVEL_BLEND;
 	s_clutBlend = NATIVE_CLUT_MIXED;
@@ -555,6 +558,7 @@ int main(void)
 	cmd.corners[3] = 1;
 	int start = s_gpu.vertexIndex;
 	NativeGpu_DrawLevelCommand(&cmd);
+	CTR_TEST_CHECK(s_gpu.formatStampedVertex == start + 6 && v[start + 5].format == TF_8_BIT, "generated quad copies the format through triangulation");
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6 && v[start].x == 2.5f && v[start + 1].x == 0.5f && v[start].w == -13.25f &&
 	               v[start].r == 12 && v[start].b == 56 && !v[start].bright, "generated strip keeps signed world positions and RGB");
 	cmd.corners[3] = 4;

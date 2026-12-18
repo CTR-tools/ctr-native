@@ -2077,21 +2077,23 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 		}
 	}
 	AddSplit(cmd->code & NATIVE_LEVEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(page), clut);
-	const u8 dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd;
+	const GrVertex attrs = {
+		.page = GetTPageBase(page), .clut = clut, .bright = generated ? 0 : 2,
+		.dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd, .format = (s8)s_gpu.pendingFormat,
+	};
 	float x, y;
 	DrawEnvOffset(&x, &y);
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
 	for (int i = 0; i < count; i++)
 	{
 		const u32 uv = i < 2 ? cmd->uv[i] : cmd->uv[2] >> (count == 4 && i == 2 ? 16 : 0);
-		vertices[i] = (GrVertex){
-			.page = GetTPageBase(page), .clut = clut, .u = (u8)uv, .v = (u8)(uv >> 8), .bright = 2, .dither = dither,
-		};
+		vertices[i] = attrs;
+		vertices[i].u = (u8)uv;
+		vertices[i].v = (u8)(uv >> 8);
 		if (generated)
 		{
 			const struct NativeLevelPoint *point = &nativeLevelFaces.points[base + (cmd->corners[i] & ~NATIVE_LEVEL_GENERATED)];
 			// Zero brightness on a mesh vertex selects inline world coordinates.
-			vertices[i].bright = 0;
 			vertices[i].x = point->pos[0];
 			vertices[i].y = point->pos[1];
 			vertices[i].w = point->pos[2];
@@ -2115,6 +2117,7 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 		TriangulateQuad();
 	}
 	s_gpu.vertexIndex += count == 4 ? 6 : 3;
+	s_gpu.formatStampedVertex = s_gpu.vertexIndex;
 	nativeLevelFaces.hasOffset = true;
 	NativeLevelFaces_CountDraw(&nativeLevelFaces);
 }

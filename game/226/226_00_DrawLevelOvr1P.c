@@ -441,19 +441,8 @@ static int DrawLevelOvr1P_IsNativeLevelSpan(u32 ptr, u32 size)
 		return 0;
 	}
 
-	u32 end = ptr + size;
-	if (end < ptr)
-	{
-		return 0;
-	}
-
-	u32 span;
-	if (!DrawLevelOvr1P_MempackContains(pack, ptr, &span))
-	{
-		return 0;
-	}
-
-	return end <= (u32)pack->start + span;
+	// FindMempackContaining already checked the start and ruled out pack overflow.
+	return size <= (u32)pack->packSize - (ptr - (u32)pack->start);
 }
 
 
@@ -542,7 +531,7 @@ static int DrawLevelOvr1P_TryConvertNativeMempackPointerToPsxWord(u32 hostWord, 
 	return 1;
 }
 
-static struct TextureLayout *DrawLevelOvr1P_ResolveTexturePointerChecked(u32 texturePtr)
+static struct TextureLayout *DrawLevelOvr1P_ResolveTexturePointerChecked(u32 texturePtr, u32 layoutCount)
 {
 	struct TextureLayout *texture;
 
@@ -567,7 +556,7 @@ static struct TextureLayout *DrawLevelOvr1P_ResolveTexturePointerChecked(u32 tex
 		texture = (struct TextureLayout *)texturePtr;
 	}
 
-	if (!DrawLevelOvr1P_IsNativeLevelSpan((u32)texture, sizeof(*texture)))
+	if (!DrawLevelOvr1P_IsNativeLevelSpan((u32)texture, layoutCount * sizeof(*texture)))
 	{
 		return NULL;
 	}
@@ -609,7 +598,7 @@ static struct TextureLayout *DrawLevelOvr1P_ResolveProjectedMidTexture(const str
 
 	// NOTE(aalhendi): Retail selector bodies load raw `quad+0x1c+slot`.
 	// Native validates the host-rebased word before following it.
-	return DrawLevelOvr1P_ResolveTexturePointerChecked((u32) * (void *const *)((const u8 *)block + 0x1c + slotWord));
+	return DrawLevelOvr1P_ResolveTexturePointerChecked((u32) * (void *const *)((const u8 *)block + 0x1c + slotWord), 1);
 }
 
 static struct TextureLayout *DrawLevelOvr1P_SelectMidLod(struct TextureLayout *texture, u32 maxDepth)
@@ -8300,8 +8289,21 @@ static bool DrawLevelOvr1P_GridTextures(const struct QuadBlock *block, struct Te
 	for (size_t face = 0; face < len(block->ptr_texture_mid); face++)
 	{
 		const u32 mid = (u32)block->ptr_texture_mid[face];
-		textures[face] = DrawLevelOvr1P_ResolveTexturePointerChecked(mid);
-		if (!textures[face] || !DrawLevelOvr1P_IsNativeLevelSpan((u32)textures[face], 3 * sizeof(struct TextureLayout)))
+		// Static slots were validated by CanSubmitGrid. Reuse repeated animation
+		// slots only within this block so the next draw sees the current frame.
+		if (!(mid & 1))
+		{
+			textures[face] = block->ptr_texture_mid[face];
+		}
+		else if (face && block->ptr_texture_mid[face] == block->ptr_texture_mid[face - 1])
+		{
+			textures[face] = textures[face - 1];
+		}
+		else
+		{
+			textures[face] = DrawLevelOvr1P_ResolveTexturePointerChecked(mid, 3);
+		}
+		if (!textures[face])
 		{
 			return false;
 		}
