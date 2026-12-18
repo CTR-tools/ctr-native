@@ -225,7 +225,7 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 		return false;
 	}
 	const bool direct = nativeLevelFaces.direct;
-	const bool generated = direct && subdivided;
+	bool generated = direct && subdivided;
 	if (direct && !generated && number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
 	{
 		return false;
@@ -249,7 +249,11 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 		if (memcmp(&vertex->pos, projected[corner].pos, sizeof(vertex->pos)) ||
 		    memcmp(vertex->color_hi, projected[corner].color_hi, sizeof(face.rgb[i])))
 		{
-			return false;
+			if (!direct)
+			{
+				return false;
+			}
+			generated = true;
 		}
 		if (!direct)
 		{
@@ -265,6 +269,12 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 	struct NativeLevelCommand *cmd = packet;
 	if (generated)
 	{
+		// The top-level scratch address is reused across blocks. Only subdivision
+		// grids have a lifetime that allows sharing points between faces.
+		if (!subdivided)
+		{
+			subdivision.grid = NULL;
+		}
 		if (!LevelFaces_RecordGrid(cmd, projected, face.slot, count, code))
 		{
 			return false;

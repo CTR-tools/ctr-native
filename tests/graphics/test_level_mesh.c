@@ -383,6 +383,19 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	               nativeLevelFaces.points[2].pos[0] == -11.5f, "a rebuilt grid preserves the previous snapshot");
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	CTR_TEST_CHECK(!nativeLevelFaces.pointCount, "next view drops generated references");
+	nativeLevelFaces.direct = true;
+	grid[2].pos[2] = 1;
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, false) &&
+	               cmd.code == (NATIVE_LEVEL_QUAD | NATIVE_LEVEL_BLEND) && cmd.corners[0] == NATIVE_LEVEL_GENERATED &&
+	               nativeLevelFaces.points[2].pos[2] == 1, "displaced top-level quad preserves its position and blend");
+	grid[2].pos[2] = 0;
+	grid[2].color_hi[1] = 93;
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block + 1, grid, corners, 4, 0x3c, false) &&
+	               cmd.base[0] == 4 && nativeLevelFaces.points[6].rgb[1] == 93 && nativeLevelFaces.points[2].pos[2] == 1,
+	               "reused top-level scratch captures fresh colors without changing an earlier face");
+	grid[3].depth = 0;
+	CTR_TEST_CHECK(!LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c, false) && nativeLevelFaces.pointCount == 8,
+	               "a later clipped corner rejects the entire displaced face before allocating points");
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	LevelMesh_Free(&residentMesh);
