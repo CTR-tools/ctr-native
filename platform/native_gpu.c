@@ -1400,7 +1400,7 @@ void DrawAllSplits()
 }
 
 // forward declarations
-int ParsePrimitive(P_TAG *polyTag);
+static int NativeGpu_ParseLegacyPrimitive(P_TAG *polyTag);
 int ParseTaglessPrimitive(u32 *command);
 
 internal u32 NativeGpu_ReadPacketWordForLog(uintptr_t packet, int wordIndex)
@@ -1512,6 +1512,50 @@ internal void NativeGpu_BeginUi(void)
 	}
 }
 
+static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd);
+static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd);
+
+// Native commands always occupy the entire tag. Only legacy packets can
+// contain additional untagged commands after the first primitive.
+static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
+{
+	if (words == NATIVE_MODEL_WORDS && (tag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
+	{
+		NativeGpu_DrawModelCommand((const struct NativeModelCommand *)tag);
+		return true;
+	}
+	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.direct)
+	{
+		const int shape = tag->code & ~NATIVE_LEVEL_BLEND;
+		if (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD)
+		{
+			NativeGpu_DrawLevelCommand((const struct NativeLevelCommand *)tag);
+			return true;
+		}
+	}
+	return false;
+}
+
+static void NativeGpu_ParseLegacyPacket(u8 *basePacket, int tagLength)
+{
+	const int firstWords = NativeGpu_ParseLegacyPrimitive((P_TAG *)basePacket);
+	u8 *currentPacket = basePacket + (firstWords + P_LEN) * sizeof(u32);
+	u8 *endPacket = basePacket + (tagLength + P_LEN) * sizeof(u32);
+	while (currentPacket < endPacket)
+	{
+		currentPacket += ParseTaglessPrimitive((u32 *)currentPacket) * sizeof(u32);
+	}
+	if (currentPacket != endPacket)
+	{
+		char packetRegion[64];
+		NativeGpu_FormatPointerRegion(packetRegion, sizeof(packetRegion), (uintptr_t)basePacket);
+		NATIVE_GPU_ERROR("did not output valid primitive or ptag length is not valid (diff=%d packet=%p region=%s words=%08x %08x %08x %08x)\n",
+		                 endPacket - currentPacket, (void *)basePacket, packetRegion, NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 0),
+		                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 1), NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 2),
+		                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 3));
+	}
+}
+
 static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *packets, size_t count)
 {
 	if (!p)
@@ -1541,7 +1585,10 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 	if (singlePrimitive)
 	{
 		P_TAG *polyTag = (P_TAG *)p;
-		ParsePrimitive(polyTag);
+		if (!NativeGpu_TryNativePacket(polyTag, polyTag->len))
+		{
+			NativeGpu_ParseLegacyPrimitive(polyTag);
+		}
 
 		GPUDrawSplit *lastSplit = &s_gpu.splits[s_gpu.splitIndex];
 		lastSplit->numVerts = s_gpu.vertexIndex - lastSplit->startVertex;
@@ -1586,35 +1633,15 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 				}
 
 				const int firstVertex = s_gpu.vertexIndex;
-				u8 *currentPacket = basePacket;
-				u8 *endPacket = basePacket + (tagLength + P_LEN) * sizeof(u32);
-				int primLength = 0;
-				if (currentPacket < endPacket)
+				if (!NativeGpu_TryNativePacket((P_TAG *)basePacket, tagLength))
 				{
-					primLength = ParsePrimitive((P_TAG *)currentPacket);
-					currentPacket += (primLength + P_LEN) * sizeof(u32);
-				}
-
-				while (currentPacket < endPacket)
-				{
-					primLength = ParseTaglessPrimitive((u32 *)currentPacket);
-					currentPacket += primLength * sizeof(u32);
+					NativeGpu_ParseLegacyPacket(basePacket, tagLength);
 				}
 
 				if (s_screenMotion.layers && s_gpu.vertexIndex > firstVertex)
 				{
 					NativeGpu_ScreenPacket((uintptr_t)basePacket, s_gpu.vertexBuffer + firstVertex,
 					                       s_gpu.vertexIndex - firstVertex);
-				}
-
-				if (currentPacket != endPacket)
-				{
-					char packetRegion[64];
-					NativeGpu_FormatPointerRegion(packetRegion, sizeof(packetRegion), (uintptr_t)basePacket);
-					NATIVE_GPU_ERROR("did not output valid primitive or ptag length is not valid (diff=%d packet=%p region=%s words=%08x %08x %08x %08x)\n",
-					                 endPacket - currentPacket, (void *)basePacket, packetRegion, NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 0),
-					                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 1), NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 2),
-					                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 3));
 				}
 			}
 
@@ -2513,7 +2540,7 @@ internal int ProcessPsyXPrims(P_TAG *polyTag)
 
 // Processes primitive
 // returns processed primitive primLength in longs
-int ParsePrimitive(P_TAG *polyTag)
+static int NativeGpu_ParseLegacyPrimitive(P_TAG *polyTag)
 {
 	const int primType = polyTag->code & 0xF0;
 
@@ -2634,23 +2661,6 @@ int ParsePrimitive(P_TAG *polyTag)
 		// [A] Psy-X custom primitives
 		primLength = ProcessPsyXPrims(polyTag);
 		break;
-	case 0xD0:
-	{
-		if ((polyTag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI && polyTag->len == NATIVE_MODEL_WORDS)
-		{
-			NativeGpu_DrawModelCommand((const struct NativeModelCommand *)polyTag);
-			primLength = NATIVE_MODEL_WORDS;
-			break;
-		}
-		const int shape = polyTag->code & ~NATIVE_LEVEL_BLEND;
-		if (nativeLevelFaces.direct && polyTag->len == NATIVE_LEVEL_WORDS &&
-		    (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD))
-		{
-			NativeGpu_DrawLevelCommand((const struct NativeLevelCommand *)polyTag);
-			primLength = NATIVE_LEVEL_WORDS;
-		}
-		break;
-	}
 	case 0xE0:
 		// Draw Env setup
 		primLength = ProcessDrawEnv(polyTag);
@@ -2684,7 +2694,7 @@ int ParseTaglessPrimitive(u32 *command)
 	}
 
 	P_TAG *polyTag = (P_TAG *)(command - P_LEN);
-	int primLength = ParsePrimitive(polyTag);
+	int primLength = NativeGpu_ParseLegacyPrimitive(polyTag);
 
 	if (primLength == 0)
 	{

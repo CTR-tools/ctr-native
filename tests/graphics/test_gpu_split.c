@@ -531,49 +531,58 @@ int main(void)
 	ClearSplits();
 	nativeLevelFaces.direct = true;
 	g_config.renderer = PGXP_MODE_PERSPECTIVE;
-	struct NativeLevelCommand cmd = {
+	union
+	{
+		P_TAG tag;
+		struct NativeLevelCommand command;
+	} level = {.command = {
 		.link = NATIVE_LEVEL_WORDS << 24, .code = NATIVE_LEVEL_QUAD, .base = {255, 1, 0}, .corners = {1, 2, 4, 3},
 		.uv = {0x40000201, 0x00000403, 0x08070605},
-	};
-	NativeGpu_DrawLevelCommand(&cmd);
+	}};
+	const P_TAG *tag = &level.tag;
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(tag, NATIVE_LEVEL_WORDS + 1), "a longer packet is not a standalone native command");
+	nativeLevelFaces.direct = false;
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(tag, tag->len), "level decoding requires the direct mesh path");
+	nativeLevelFaces.direct = true;
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(tag, tag->len), "a complete native quad bypasses legacy parsing");
 	const GrVertex *v = s_gpu.vertexBuffer;
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[0].r == 0 && v[0].g == 2 && !v[0].a && v[0].w < 0, "quad addresses resident slots across byte carry");
 	CTR_TEST_CHECK(v[0].clut == 0x4000 && v[5].u == 7 && v[5].v == 8 && v[4].u == 5 && v[4].v == 6, "UVs follow strip triangulation");
 	CTR_TEST_CHECK_EQ(s_gpu.formatStampedVertex, 6, "resident quad needs no second format pass");
-	cmd.code = NATIVE_LEVEL_TRI;
-	cmd.uv[1] |= (u32)TF_8_BIT << 23;
-	NativeGpu_DrawLevelCommand(&cmd);
+	level.command.code = NATIVE_LEVEL_TRI;
+	level.command.uv[1] |= (u32)TF_8_BIT << 23;
+	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(v[5].format == TF_4_BIT && v[6].format == TF_8_BIT && v[8].format == TF_8_BIT, "level triangles carry their own page format");
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 9 && v[8].u == 5 && v[8].v == 6, "triangle keeps the third UV");
-	cmd.code |= NATIVE_LEVEL_BLEND;
+	level.command.code |= NATIVE_LEVEL_BLEND;
 	s_clutBlend = NATIVE_CLUT_MIXED;
-	NativeGpu_DrawLevelCommand(&cmd);
+	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.splits[s_gpu.splitIndex].psxTexturedSemiTrans, "mixed palettes retain both passes");
 	s_clutBlend = NATIVE_CLUT_OPAQUE;
-	NativeGpu_DrawLevelCommand(&cmd);
+	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.splits[s_gpu.splitIndex].blendMode == BM_NONE, "opaque palettes still batch as opaque");
 	struct NativeLevelPoint *points = NativeLevelFaces_AppendPoints(&nativeLevelFaces, 4);
 	for (int i = 0; i < 4; i++)
 	{
 		points[i] = (struct NativeLevelPoint){{i + 0.5f, -2.0f, -13.25f}, {12, 34, 56}};
 	}
-	cmd.code = NATIVE_LEVEL_QUAD;
-	memset(cmd.base, 0, sizeof(cmd.base));
-	cmd.corners[0] = NATIVE_LEVEL_GENERATED | 2;
-	cmd.corners[1] = 0;
-	cmd.corners[2] = 3;
-	cmd.corners[3] = 1;
+	level.command.code = NATIVE_LEVEL_QUAD;
+	memset(level.command.base, 0, sizeof(level.command.base));
+	level.command.corners[0] = NATIVE_LEVEL_GENERATED | 2;
+	level.command.corners[1] = 0;
+	level.command.corners[2] = 3;
+	level.command.corners[3] = 1;
 	int start = s_gpu.vertexIndex;
-	NativeGpu_DrawLevelCommand(&cmd);
+	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.formatStampedVertex == start + 6 && v[start + 5].format == TF_8_BIT, "generated quad copies the format through triangulation");
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6 && v[start].x == 2.5f && v[start + 1].x == 0.5f && v[start].w == -13.25f &&
 	               v[start].r == 12 && v[start].b == 56 && !v[start].bright, "generated strip keeps signed world positions and RGB");
-	cmd.corners[3] = 4;
-	NativeGpu_DrawLevelCommand(&cmd);
+	level.command.corners[3] = 4;
+	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "a missing last point rejects the whole quad");
-	cmd.corners[3] = 1;
+	level.command.corners[3] = 1;
 	NativeLevelFaces_Begin(&nativeLevelFaces);
-	NativeGpu_DrawLevelCommand(&cmd);
+	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == start + 6, "expired strips cannot read the previous view");
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	CTR_TEST_SECTION("Native models retain distinct confirmed and sampled triangles");
@@ -603,12 +612,12 @@ int main(void)
 	}
 	float offsetX, offsetY;
 	DrawEnvOffset(&offsetX, &offsetY);
-	CTR_TEST_CHECK(ParsePrimitive(&model.tag) == NATIVE_MODEL_WORDS && s_gpu.vertexIndex == 3 &&
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&model.tag, model.tag.len) && s_gpu.vertexIndex == 3 &&
 	               v[0].x == offsetX + 1.25f && v[1].y == offsetY + 4 && v[2].w == 700,
 	               "confirmed triangle survives buffer growth and preserves subpixel projection");
 	CTR_TEST_CHECK(v[0].clut == 0x4000 && v[2].u == 5 && v[2].v == 6 && v[0].r == 0x33 && v[2].b == 0x77,
 	               "model triangles preserve palette, UVs and vertex colors");
-	ParsePrimitive(&sampleModel.tag);
+	NativeGpu_TryNativePacket(&sampleModel.tag, sampleModel.tag.len);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[3].x == offsetX + 11.25f && !v[3].w && !v[4].w && !v[5].w &&
 	               !v[3].u && !v[3].v, "one missing depth keeps an untextured sample affine");
 	struct NativeModelStream *sampleStream = NativeModels_Begin(true);
@@ -623,7 +632,7 @@ int main(void)
 	*sampleTriangle = *NativeModels_Get(&model.command);
 	sampleTriangle->transform = NativeModels_AddTransform(sampleStream, &matrix);
 	ClearSplits();
-	ParsePrimitive(&sampleModel.tag);
+	NativeGpu_TryNativePacket(&sampleModel.tag, sampleModel.tag.len);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 3 && v[0].x == 1.25f && v[0].y == 4 && v[0].w == 500 &&
 	               v[0].a == 2 && v[0]._p1 == 0 && v[0].levelOffset[0] == offsetX && v[0].levelOffset[1] == offsetY,
 	               "local coordinates retain the draw offset and carry the matrix index across bytes");
