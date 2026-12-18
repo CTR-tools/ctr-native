@@ -190,8 +190,8 @@ void NativeRenderer_PopDebugLabel(void) { s_debugDepth--; }
 static GPUDrawSplit MakeSplit(int width, int height, TextureID texture)
 {
 	GPUDrawSplit split = {0};
-	split.drawenv.clip = (RECT16){512, 256, width, height};
-	split.dispenv.disp = (RECT16){0, 0, 512, 216};
+	split.clip = (RECT16){512, 256, width, height};
+	split.display = (RECT16){0, 0, 512, 216};
 	split.textureId = texture;
 	split.texFormat = TF_16_BIT;
 	split.blendMode = BM_NONE;
@@ -203,6 +203,7 @@ static GPUDrawSplit MakeSplit(int width, int height, TextureID texture)
 static void TestSplitCompatibility(void)
 {
 	CTR_TEST_SECTION("Ordered split compatibility");
+	CTR_TEST_CHECK(sizeof(GPUDrawSplit) <= 64, "a draw split fits in one 64-byte cache line when aligned");
 	GPUDrawSplit first = MakeSplit(512, 216, VRAM_TEXTURE);
 	GPUDrawSplit next = first;
 	next.texFormat = TF_4_BIT;
@@ -216,10 +217,16 @@ static void TestSplitCompatibility(void)
 	next.clearBeforeDraw = true;
 	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "a view clear is a barrier");
 	next = first;
-	next.dispenv.disp.x++;
+	next.display.x++;
 	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "display-relative clip origins stay separate");
 	next = first;
-	next.drawenv.clip.w--;
+	next.interlaced = true;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "interlaced clipping stays separate");
+	next = first;
+	next.drawOnScreen = true;
+	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "offscreen and screen draws stay separate");
+	next = first;
+	next.clip.w--;
 	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "distinct scissor rectangles stay separate");
 	next = first;
 	next.psxDrawMaskSet = true;
@@ -229,7 +236,7 @@ static void TestSplitCompatibility(void)
 	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "different blend equations stay separate");
 	next = first;
 	first.texFormat = next.texFormat = TF_32_BIT_RGBA;
-	next.drawenv.tw.w++;
+	next.overrideWidth++;
 	CTR_TEST_CHECK(!NativeGpu_CanAppend(&first, &next), "override texture dimensions affect sampling");
 }
 
@@ -471,8 +478,8 @@ int main(void)
 	CTR_TEST_SECTION("RGBA overrides and two-pass transparency keep their state");
 	GPUDrawSplit override = MakeSplit(128, 64, 3);
 	override.texFormat = TF_32_BIT_RGBA;
-	override.drawenv.tw.w = 128;
-	override.drawenv.tw.h = 64;
+	override.overrideWidth = 128;
+	override.overrideHeight = 64;
 	override.debugText = "override";
 	s_expectedTexture = 3;
 	DrawSplit(&override);
@@ -511,7 +518,7 @@ int main(void)
 	CTR_TEST_CHECK(s_viewTone == palette, "the split's palette is applied");
 
 	CTR_TEST_SECTION("empty clips leave offscreen mode without drawing");
-	transparent.drawenv.clip.w = 0;
+	transparent.clip.w = 0;
 	transparent.debugText = "empty";
 	before = s_draws;
 	DrawSplit(&transparent);
@@ -676,7 +683,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[3].format, TF_8_BIT, "the second polygon keeps its own");
 	s_allowPrimitiveParsing = false;
 	CTR_TEST_SECTION("overdue screen batches keep VRAM updates and skip vertex upload");
-	s_gpu.splits[1].drawenv.dfe = 1;
+	s_gpu.splits[1].drawOnScreen = 1;
 	NativeGpu_SkipScreenRaster(true);
 	DrawAllSplits();
 	NativeGpu_SkipScreenRaster(false);
@@ -691,7 +698,7 @@ int main(void)
 		s_clutBlend = blend;
 		GPUDrawSplit *split = &s_gpu.splits[1];
 		*split = MakeSplit(512, 216, VRAM_TEXTURE);
-		split->drawenv.dfe = 1;
+		split->drawOnScreen = 1;
 		split->allowAnisotropic = true;
 		split->psxTexturedSemiTrans = true;
 		split->blendMode = BM_ADD;
@@ -709,7 +716,7 @@ int main(void)
 		s_clutBlend = blend;
 		GPUDrawSplit *first = &s_gpu.splits[1];
 		*first = MakeSplit(512, 216, VRAM_TEXTURE);
-		first->drawenv.dfe = 1;
+		first->drawOnScreen = 1;
 		first->allowAnisotropic = true;
 		first->blendMode = blend == NATIVE_CLUT_OPAQUE ? BM_NONE : BM_ADD;
 		first->numVerts = 3;
@@ -733,7 +740,7 @@ int main(void)
 		s_dualSource = enabled != 0;
 		GPUDrawSplit *first = &s_gpu.splits[1];
 		*first = MakeSplit(512, 216, VRAM_TEXTURE);
-		first->drawenv.dfe = 1;
+		first->drawOnScreen = 1;
 		first->allowAnisotropic = true;
 		first->psxTexturedSemiTrans = true;
 		first->blendMode = BM_AVERAGE;
@@ -759,7 +766,7 @@ int main(void)
 		{
 			GPUDrawSplit *split = &s_gpu.splits[i];
 			*split = MakeSplit(512, 216, VRAM_TEXTURE);
-			split->drawenv.dfe = 1;
+			split->drawOnScreen = 1;
 			split->allowAnisotropic = true;
 			split->numVerts = 3;
 			split->startVertex += (i - 1) * 3;
@@ -783,7 +790,7 @@ int main(void)
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();
 	s_gpu.splits[1] = MakeSplit(512, 216, VRAM_TEXTURE);
-	s_gpu.splits[1].drawenv.dfe = 1;
+	s_gpu.splits[1].drawOnScreen = 1;
 	s_gpu.splitIndex = 1;
 	s_gpu.vertexIndex = 12;
 	before = s_draws;
