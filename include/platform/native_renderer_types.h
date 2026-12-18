@@ -50,7 +50,7 @@ typedef struct
 
 CTR_STATIC_ASSERT(sizeof(GrVertex) == 32);
 
-// Three RG32UI texels per triangle, in shader fetch order.
+// Three pairs of 32-bit words per triangle, in shader fetch order.
 struct NativeLevelTriangle
 {
 	u32 base;

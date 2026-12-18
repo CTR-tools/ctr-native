@@ -1172,96 +1172,93 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"    vec2 v = b.xz + b.yw * 256.0;\n" \
 	"    return v - step(vec2(32768.0), v) * 65536.0;\n" \
 	"}\n" \
+	"vec3 projectPoint(vec4 p) {\n" \
+	"    vec3 eye = vec3(dot(viewRows[0], p), dot(viewRows[1], p), dot(viewRows[2], p));\n" \
+	"    return vec3(lens.xy + clamp(eye.xy, -32768.0, 32767.0) * (lens.z / max(eye.z, 0.00001)), eye.z);\n" \
+	"}\n" \
 	"#endif\n" \
+	"vec4 residentPoint(int slot, out vec4 color) {\n" \
+	"    int base = int(texelFetch(levelIndices, slot).r) * 4;\n" \
+	"    color = vec4(texelFetch(levelVertices, base + 2).rgb, 1.0);\n" \
+	"#ifdef LEVEL_PROJECTION\n" \
+	"    return vec4(unpackShorts(texelFetch(levelVertices, base)),\n" \
+	"                unpackShorts(texelFetch(levelVertices, base + 1)).x, 1.0);\n" \
+	"#else\n" \
+	"    return vec4(0.0);\n" \
+	"#endif\n" \
+	"}\n" \
 	"#endif\n" \
 	"	attribute vec4 a_extra; // texcoord.xy ofs, unused.xy\n"                                                     \
 	"	uniform mat4 Projection;\n"                                                                                  \
 	"	const vec2 c_UVFudge = vec2(0.00025, 0.00025);\n"                                                            \
 	"	void main() {\n"                                                                                             \
-	"    vec3 position = a_position.xyz;\n" \
-	"    vec2 pageClut = a_page_clut;\n" \
-	"    vec4 color = a_color;\n" \
-	"    float formatCode = a_extra.z;\n" \
-	"		v_texcoord = a_texcoord;\n"                                                                                 \
-	"		v_texcoord.xy += a_extra.xy * 0.5;\n"                                                                       \
+	"    vec3 screen;\n" \
+	"    vec2 pageClut;\n" \
+	"    float formatCode;\n" \
 	"#ifdef LEVEL_RASTER\n" \
-	"    vec2 drawOffset = a_levelOffset;\n" \
-	"    int commandSlot = -1;\n" \
 	"    if (gl_VertexID >= COMMAND_FIRST) {\n" \
-	"        int corner = (gl_VertexID - COMMAND_FIRST) % 3;\n" \
-	"        int id = gl_VertexID - COMMAND_FIRST - corner;\n" \
-	"        uvec2 a = texelFetch(levelCommands, id).xy;\n" \
-	"        uvec2 b = texelFetch(levelCommands, id + 1).xy;\n" \
-	"        uvec2 c = texelFetch(levelCommands, id + 2).xy;\n" \
-	"        commandSlot = int(a.x + ((a.y >> (8 * corner)) & 255u));\n" \
+	"        int relative = gl_VertexID - COMMAND_FIRST;\n" \
+	"        int corner = relative % 3;\n" \
+	"        int id = relative - corner;\n" \
+	"        uvec4 first = texelFetch(levelCommands, id / 2);\n" \
+	"        uvec4 last = texelFetch(levelCommands, id / 2 + 1);\n" \
+	"        bool odd = (id & 1) != 0;\n" \
+	"        uvec2 a = odd ? first.zw : first.xy;\n" \
+	"        uvec2 b = odd ? last.xy : first.zw;\n" \
+	"        uvec2 c = odd ? last.zw : last.xy;\n" \
+	"        int slot = int(a.x + ((a.y >> (8 * corner)) & 255u));\n" \
 	"        formatCode = float(int(a.y) >> 24);\n" \
 	"        pageClut = vec2(b.x & 65535u, b.x >> 16);\n" \
-	"        drawOffset = vec2(ivec2(int(b.y << 16), int(b.y)) >> 16);\n" \
+	"        vec2 offset = vec2(ivec2(int(b.y << 16), int(b.y)) >> 16);\n" \
 	"        uint uv = corner == 2 ? c.y : c.x >> (16 * corner);\n" \
 	"        v_texcoord = vec4(uv & 255u, (uv >> 8) & 255u, 2.0, (c.y >> 16) & 255u);\n" \
-	"        color = vec4(0.0);\n" \
-	"        position = vec3(drawOffset, -1.0);\n" \
+	"        vec4 p;\n" \
 	"        if ((c.y >> 24) != 0u) {\n" \
-	"            position = texelFetch(levelPoints, commandSlot).xyz;\n" \
-	"            color.rgb = texelFetch(levelColors, commandSlot * 4 + 3).rgb;\n" \
-	"            v_texcoord.z = 0.0;\n" \
+	"            p = vec4(texelFetch(levelPoints, slot).xyz, 1.0);\n" \
+	"            v_color = vec4(texelFetch(levelColors, slot * 4 + 3).rgb, 1.0);\n" \
+	"        } else {\n" \
+	"            p = residentPoint(slot, v_color);\n" \
 	"        }\n" \
-	"    }\n" \
-	"#endif\n" \
-	"    vec3 screen = position;\n" \
-	"		v_mixedStp = int(formatCode >= STP_FORMAT_OFFSET - 1.0);\n" \
-	"		v_format = formatCode - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
-	"		v_color = color;\n"                                                                                       \
-	"#ifdef LEVEL_MESH\n" \
-	"#ifdef LEVEL_RASTER\n" \
-	"    if (color.a > 0.0 && color.a < 1.0) {\n" \
-	"        int base = ((int(color.a * 255.0 + 0.5) - 1) * 256 + (int(a_extra.w) & 255)) * 4;\n" \
-	"        vec4 p = vec4(position, 1.0);\n" \
-	"        vec3 eye = vec3(dot(texelFetch(modelTransforms, base), p),\n" \
-	"                        dot(texelFetch(modelTransforms, base + 1), p),\n" \
-	"                        dot(texelFetch(modelTransforms, base + 2), p));\n" \
-	"        vec3 camera = texelFetch(modelTransforms, base + 3).xyz;\n" \
-	"        screen = vec3(camera.xy + drawOffset + clamp(eye.xy, -32768.0, 32767.0) * (camera.z / max(eye.z, 0.00001)), eye.z);\n" \
-	"        v_color.a = 1.0;\n" \
+	"        levelPoint = projectPoint(p);\n" \
+	"        screen = vec3(levelPoint.xy + offset, levelPoint.z);\n" \
 	"    } else\n" \
 	"#endif\n" \
-	"    if (color.a == 0.0) {\n" \
-	"        vec4 p;\n" \
+	"    {\n" \
+	"        screen = a_position.xyz;\n" \
+	"        pageClut = a_page_clut;\n" \
+	"        formatCode = a_extra.z;\n" \
+	"        v_texcoord = a_texcoord;\n" \
+	"        v_texcoord.xy += a_extra.xy * 0.5;\n" \
+	"        v_color = a_color;\n" \
+	"#ifdef LEVEL_MESH\n" \
 	"#ifdef LEVEL_RASTER\n" \
-	"        bool generated = v_texcoord.z == 0.0;\n" \
-	"        if (generated) {\n" \
-	"            p = vec4(position, 1.0);\n" \
-	"            v_color = vec4(color.rgb, 1.0);\n" \
-	"            v_texcoord.z = 2.0;\n" \
+	"        if (a_color.a > 0.0 && a_color.a < 1.0) {\n" \
+	"            int base = ((int(a_color.a * 255.0 + 0.5) - 1) * 256 + (int(a_extra.w) & 255)) * 4;\n" \
+	"            vec4 p = vec4(a_position.xyz, 1.0);\n" \
+	"            vec3 eye = vec3(dot(texelFetch(modelTransforms, base), p),\n" \
+	"                            dot(texelFetch(modelTransforms, base + 1), p),\n" \
+	"                            dot(texelFetch(modelTransforms, base + 2), p));\n" \
+	"            vec3 camera = texelFetch(modelTransforms, base + 3).xyz;\n" \
+	"            screen = vec3(camera.xy + a_levelOffset + clamp(eye.xy, -32768.0, 32767.0) * (camera.z / max(eye.z, 0.00001)), eye.z);\n" \
+	"            v_color.a = 1.0;\n" \
 	"        } else\n" \
 	"#endif\n" \
-	"        {\n" \
-	"            ivec3 bytes = ivec3(color.rgb * 255.0 + 0.5);\n" \
+	"        if (a_color.a == 0.0) {\n" \
+	"            ivec3 bytes = ivec3(a_color.rgb * 255.0 + 0.5);\n" \
 	"            int slot = bytes.r + bytes.g * 256 + bytes.b * 65536;\n" \
-	"#ifdef LEVEL_RASTER\n" \
-	"            if (commandSlot >= 0) slot = commandSlot;\n" \
-	"#endif\n" \
-	"            int vertex = int(texelFetch(levelIndices, slot).r);\n" \
-	"            v_color = vec4(texelFetch(levelVertices, vertex * 4 + 2).rgb, 1.0);\n" \
+	"            vec4 p = residentPoint(slot, v_color);\n" \
 	"#ifdef LEVEL_PROJECTION\n" \
-	"            p = vec4(unpackShorts(texelFetch(levelVertices, vertex * 4)),\n" \
-	"                     unpackShorts(texelFetch(levelVertices, vertex * 4 + 1)).x, 1.0);\n" \
+	"            levelPoint = projectPoint(p);\n" \
+	"#ifdef LEVEL_RASTER\n" \
+	"            if (lens.z > 0.0 && a_position.z > 0.0 && levelPoint.z > 0.0)\n" \
+	"                screen = vec3(levelPoint.xy + levelOffset, levelPoint.z);\n" \
+	"#endif\n" \
 	"#endif\n" \
 	"        }\n" \
-	"#ifdef LEVEL_PROJECTION\n" \
-	"        vec3 eye = vec3(dot(viewRows[0], p), dot(viewRows[1], p), dot(viewRows[2], p));\n" \
-	"        levelPoint = vec3(lens.xy + clamp(eye.xy, -32768.0, 32767.0) * (lens.z / max(eye.z, 0.00001)), eye.z);\n" \
-	"#ifdef LEVEL_RASTER\n" \
-	"        if (generated)\n" \
-	"            screen = vec3(levelPoint.xy + drawOffset, levelPoint.z);\n" \
-	"        else if (position.z < 0.0)\n" \
-	"            screen = vec3(levelPoint.xy + position.xy, levelPoint.z);\n" \
-	"        else if (lens.z > 0.0 && position.z > 0.0 && eye.z > 0.0)\n" \
-	"            screen = vec3(levelPoint.xy + levelOffset, levelPoint.z);\n" \
-	"#endif\n" \
 	"#endif\n" \
 	"    }\n" \
-	"#endif\n" \
+	"    v_mixedStp = int(formatCode >= STP_FORMAT_OFFSET - 1.0);\n" \
+	"    v_format = formatCode - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
 	"		v_ditherCoord = screen.xy;\n" \
 	"		v_color.xyz *= v_texcoord.z;\n"                                                                             \
 	"		v_page_clut.x = fract(pageClut.x / 16.0) * 1024.0;\n"                                                   \
