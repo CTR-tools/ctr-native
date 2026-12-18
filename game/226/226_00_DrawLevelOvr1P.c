@@ -480,18 +480,27 @@ static int DrawLevelOvr1P_IsNativeLevelTexturePointer(u32 value)
 
 static enum LevelRepeat DrawLevelOvr1P_SurfaceRepeat(const struct QuadBlock *block)
 {
-	const u32 a = (u32)block->ptr_texture_mid[0];
-	const u32 b = (u32)block->ptr_texture_mid[3];
+	if (LevelSurface_NeedsGrid(block))
+	{
+		return LEVEL_REPEAT_GRID;
+	}
 	const u32 low = (u32)block->ptr_texture_low;
-	// Tagged animated layouts and rotated or partial faces need their own UV selection.
+	// Only unrotated full faces can share a pair of low rectangles.
 	const u32 faceModes = 0x000fffff << 8;
-	if (((a | b | low) & 3) || (block->draw_order_low & faceModes) ||
-	    !DrawLevelOvr1P_IsNativeLevelTexturePointer(a) || !DrawLevelOvr1P_IsNativeLevelTexturePointer(b) ||
-	    !DrawLevelOvr1P_IsNativeLevelTexturePointer(low))
+	if ((low & 3) || (block->draw_order_low & faceModes) || !DrawLevelOvr1P_IsNativeLevelTexturePointer(low))
 	{
 		return LEVEL_REPEAT_NONE;
 	}
-	return LevelSurface_Repeat(block);
+	for (size_t i = 0; i < len(block->ptr_texture_mid); i++)
+	{
+		const u32 mid = (u32)block->ptr_texture_mid[i];
+		if ((mid & 3) || !DrawLevelOvr1P_IsNativeLevelTexturePointer(mid))
+		{
+			return LEVEL_REPEAT_NONE;
+		}
+	}
+	const enum LevelRepeat repeat = LevelSurface_Repeat(block);
+	return repeat == LEVEL_REPEAT_NONE && LevelSurface_HasUvSeam(block) ? LEVEL_REPEAT_GRID : repeat;
 }
 
 static int DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(u32 value)
@@ -7811,9 +7820,11 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 
 	const struct LevelSurfaceResult result = preparedSurfaces ? preparedSurfaces[number] : LevelSectors_Project(job, number);
 	const int farthest = result.farthest;
-	if (!farthest && !result.outside)
+	const enum LevelRepeat repeat = residentMesh.surfaces[number].repeat;
+	if (!result.outside && (!farthest || repeat == LEVEL_REPEAT_GRID ||
+	                        (repeat != LEVEL_REPEAT_NONE && result.first != result.second)))
 	{
-		*transitionRepeat = residentMesh.surfaces[number].repeat;
+		*transitionRepeat = repeat;
 		return false;
 	}
 	const bool first = result.first;
@@ -7838,7 +7849,6 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		cmd->uv[1] = (cmd->uv[1] & 0xffff0000) | (cmd->uv[2] >> 16);
 	}
 	const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, -1);
-	const enum LevelRepeat repeat = residentMesh.surfaces[number].repeat;
 	if (first && second && repeat != LEVEL_REPEAT_NONE)
 	{
 		// Native quad order is perimeter order. Share the authored middle edge.

@@ -33,6 +33,32 @@ static void TestProjectionStats(void)
 	CTR_TEST_CHECK(stats.measured == 3 && stats.invalid == 1 && stats.affine == 1, "invalid and affine samples excluded from mean");
 }
 
+static void TestSurfaceUvSeams(void)
+{
+	struct TextureLayout low = {.u1 = 63, .v2 = 63, .u3 = 63, .v3 = 63};
+	struct TextureLayout a = {.u1 = 32, .v2 = 32, .u3 = 32, .v3 = 32};
+	struct TextureLayout b = {.u0 = 32, .u1 = 63, .u2 = 32, .v2 = 32, .u3 = 63, .v3 = 32};
+	struct TextureLayout c = {.v0 = 32, .u1 = 32, .v1 = 32, .v2 = 63, .u3 = 32, .v3 = 63};
+	struct TextureLayout d = {.u0 = 32, .v0 = 32, .u1 = 63, .v1 = 32, .u2 = 32, .v2 = 63, .u3 = 63, .v3 = 63};
+	struct QuadBlock block = {.ptr_texture_low = &low, .ptr_texture_mid = {&a, &b, &c, &d}};
+	CTR_TEST_CHECK(!LevelSurface_HasUvSeam(&block), "continuous quarters share a single low rectangle");
+	c.u1++;
+	CTR_TEST_CHECK(LevelSurface_HasUvSeam(&block), "a discontinuity at the centre needs independent UVs");
+	c.u1--;
+	d.v1++;
+	CTR_TEST_CHECK(LevelSurface_HasUvSeam(&block), "a discontinuity at the perimeter needs independent UVs");
+	d = (struct TextureLayout){0};
+	CTR_TEST_CHECK(!LevelSurface_HasUvSeam(&block), "ignore collapsed triangle padding");
+
+	// Each row spans the entire texture. The second row runs right to left.
+	a.v2 = a.v3 = b.v2 = b.v3 = 63;
+	c = (struct TextureLayout){.u0 = 63, .u1 = 32, .u2 = 63, .v2 = 63, .u3 = 32, .v3 = 63};
+	d = (struct TextureLayout){.u0 = 32, .u2 = 32, .v2 = 63, .v3 = 63};
+	CTR_TEST_CHECK(LevelSurface_HasUvSeam(&block), "mirrored rows with four distinct layouts preserve both repeats");
+	low.tpage++;
+	CTR_TEST_CHECK(!LevelSurface_HasUvSeam(&block), "separate low artwork uses unrelated coordinates");
+}
+
 static void TestSurfaceRepeat(void)
 {
 	struct TextureLayout low = {.u0 = 31, .v0 = 31, .u1 = 31, .v1 = 0, .u2 = 0, .v2 = 31, .u3 = 0, .v3 = 0};
@@ -55,10 +81,23 @@ static void TestSurfaceRepeat(void)
 	{
 		CTR_TEST_CHECK(LevelSurface_TransitionMask(LEVEL_REPEAT_ROWS, mask) == 0x3c, "preserve row seam throughout transition");
 		CTR_TEST_CHECK(LevelSurface_TransitionMask(LEVEL_REPEAT_COLUMNS, mask) == 0x3c, "preserve column seam throughout transition");
+		CTR_TEST_CHECK(LevelSurface_TransitionMask(LEVEL_REPEAT_GRID, mask) == 0x3c, "resolve all animated slots even beyond the near range");
 		CTR_TEST_CHECK(LevelSurface_TransitionMask(LEVEL_REPEAT_NONE, mask) == mask, "retain single layout transition");
 	}
 	low.u3++;
 	CTR_TEST_CHECK(LevelSurface_Repeat(&block) == LEVEL_REPEAT_NONE, "distinct distant artwork");
+	CTR_TEST_CHECK(!LevelSurface_NeedsGrid(&block), "separate low artwork can use a single rectangle");
+	for (size_t i = 0; i < len(block.ptr_texture_mid); i++)
+	{
+		void *saved = block.ptr_texture_mid[i];
+		block.ptr_texture_mid[i] = (void *)((uintptr_t)saved | 1);
+		CTR_TEST_CHECK(LevelSurface_NeedsGrid(&block), "any animated slot requires live texture selection");
+		block.ptr_texture_mid[i] = saved;
+	}
+	block = (struct QuadBlock){.ptr_texture_low = &low, .ptr_texture_mid = {&low, &low, &low, &low}};
+	CTR_TEST_CHECK(LevelSurface_NeedsGrid(&block), "four identical tiles must not stretch across the whole block");
+	block.ptr_texture_mid[3] = NULL;
+	CTR_TEST_CHECK(!LevelSurface_NeedsGrid(&block), "an incomplete grid cannot replace the low layout");
 }
 
 static void TestSurfaceVisibility(void)
@@ -279,6 +318,7 @@ static void TestOpaqueFaces(struct mesh_info *source)
 int main(void)
 {
 	TestProjectionStats();
+	TestSurfaceUvSeams();
 	TestSurfaceRepeat();
 	TestSurfaceVisibility();
 	TestTileLattice();

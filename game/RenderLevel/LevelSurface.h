@@ -9,7 +9,50 @@ enum LevelRepeat
 	LEVEL_REPEAT_NONE,
 	LEVEL_REPEAT_ROWS,
 	LEVEL_REPEAT_COLUMNS,
+	LEVEL_REPEAT_GRID,
 };
+
+// A static low rectangle cannot follow animated slots or represent a tile
+// that is also used verbatim on just one of the four faces.
+static inline bool LevelSurface_NeedsGrid(const struct QuadBlock *block)
+{
+	bool needsGrid = false;
+	for (size_t i = 0; i < len(block->ptr_texture_mid); i++)
+	{
+		const void *mid = block->ptr_texture_mid[i];
+		if (!mid)
+		{
+			return false;
+		}
+		needsGrid |= ((uintptr_t)mid & 1) || mid == block->ptr_texture_low;
+	}
+	return needsGrid;
+}
+
+// Compare the two endpoints of every internal edge. Mirrored tiles can
+// agree at the centre but disagree at the perimeter (or vice versa).
+static inline bool LevelSurface_HasUvSeam(const struct QuadBlock *block)
+{
+	const struct TextureLayout *low = block->ptr_texture_low;
+	for (size_t i = 0; i < len(block->ptr_texture_mid); i++)
+	{
+		const struct TextureLayout *tile = block->ptr_texture_mid[i];
+		// Separate mip artwork has its own UV space. A collapsed slot is
+		// padding on triangular blocks and has no edge to compare.
+		if (tile->tpage != low->tpage || tile->clut != low->clut ||
+		    (tile->u0 == tile->u1 && tile->u0 == tile->u2 && tile->u0 == tile->u3 &&
+		     tile->v0 == tile->v1 && tile->v0 == tile->v2 && tile->v0 == tile->v3))
+		{
+			return false;
+		}
+	}
+	const struct TextureLayout *a = block->ptr_texture_mid[0], *b = block->ptr_texture_mid[1];
+	const struct TextureLayout *c = block->ptr_texture_mid[2], *d = block->ptr_texture_mid[3];
+	return a->u1 != b->u0 || a->v1 != b->v0 || a->u3 != b->u2 || a->v3 != b->v2 ||
+	       c->u1 != d->u0 || c->v1 != d->v0 || c->u3 != d->u2 || c->v3 != d->v2 ||
+	       a->u2 != c->u0 || a->v2 != c->v0 || a->u3 != c->u1 || a->v3 != c->v1 ||
+	       b->u2 != d->u0 || b->v2 != d->v0 || b->u3 != d->u1 || b->v3 != d->v1;
+}
 
 // Partial transition helpers interpolate the single low UV rectangle.
 // Repeated materials need independent UV selection on all four grid faces.
