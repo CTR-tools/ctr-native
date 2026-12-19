@@ -580,7 +580,7 @@ int main(void)
 	{
 		points[i] = (struct NativeLevelPoint){{i + 0.5f, -2.0f, -13.25f}, {12, 34, 56}};
 	}
-	level.command.code = NATIVE_LEVEL_QUAD;
+	level.command.code = NATIVE_LEVEL_QUAD | NativeLevel_ViewBits(3);
 	memset(level.command.base, 0, sizeof(level.command.base));
 	level.command.corners[0] = NATIVE_LEVEL_GENERATED | 2;
 	level.command.corners[1] = 0;
@@ -588,7 +588,7 @@ int main(void)
 	level.command.corners[3] = 1;
 	int start = s_gpu.levelCount;
 	NativeGpu_TryNativePacket(tag, tag->len);
-	CTR_TEST_CHECK(t[start].generated && t[start + 1].generated && t[start + 1].format == TF_8_BIT, "generated quad copies format and source");
+	CTR_TEST_CHECK(t[start].source == 7 && t[start + 1].source == 7 && t[start + 1].format == TF_8_BIT, "generated quad copies format and source");
 	CTR_TEST_CHECK(!memcmp(t[start].corners, (u8[]){2,0,1}, 3) && !memcmp(t[start+1].corners, (u8[]){0,1,3}, 3),
 	               "generated triangles retain point indices and winding");
 	level.command.corners[3] = 4;

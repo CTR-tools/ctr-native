@@ -1246,8 +1246,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"uniform samplerBuffer levelVertices;\n" \
 	"uniform usamplerBuffer levelIndices;\n" \
 	"#ifdef LEVEL_PROJECTION\n" \
-	"uniform vec4 viewRows[3];\n" \
-	"uniform vec3 lens;\n" \
+	"uniform vec4 viewRows[12];\n" \
+	"uniform vec3 lens[4];\n" \
 	"uniform vec2 levelOffset;\n" \
 	"#ifdef LEVEL_RASTER\n" \
 	"uniform samplerBuffer modelTransforms;\n" \
@@ -1261,9 +1261,9 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"    vec2 v = b.xz + b.yw * 256.0;\n" \
 	"    return v - step(vec2(32768.0), v) * 65536.0;\n" \
 	"}\n" \
-	"vec3 projectPoint(vec4 p) {\n" \
-	"    vec3 eye = vec3(dot(viewRows[0], p), dot(viewRows[1], p), dot(viewRows[2], p));\n" \
-	"    return vec3(lens.xy + clamp(eye.xy, -32768.0, 32767.0) * (lens.z / max(eye.z, 0.00001)), eye.z);\n" \
+	"vec3 projectPoint(vec4 p, int view) {\n" \
+	"    vec3 eye = vec3(dot(viewRows[3 * view + 0], p), dot(viewRows[3 * view + 1], p), dot(viewRows[3 * view + 2], p));\n" \
+	"    return vec3(lens[view].xy + clamp(eye.xy, -32768.0, 32767.0) * (lens[view].z / max(eye.z, 0.00001)), eye.z);\n" \
 	"}\n" \
 	"#endif\n" \
 	"vec4 residentPoint(int slot, out vec4 color) {\n" \
@@ -1302,13 +1302,13 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"        uint uv = corner == 2 ? c.y : c.x >> (16 * corner);\n" \
 	"        v_texcoord = vec4(uv & 255u, (uv >> 8) & 255u, 2.0, (c.y >> 16) & 255u);\n" \
 	"        vec4 p;\n" \
-	"        if ((c.y >> 24) != 0u) {\n" \
+	"        if ((c.y & 0x01000000u) != 0u) {\n" \
 	"            p = vec4(texelFetch(levelPoints, slot).xyz, 1.0);\n" \
 	"            v_color = vec4(texelFetch(levelColors, slot * 4 + 3).rgb, 1.0);\n" \
 	"        } else {\n" \
 	"            p = residentPoint(slot, v_color);\n" \
 	"        }\n" \
-	"        levelPoint = projectPoint(p);\n" \
+	"        levelPoint = projectPoint(p, int(c.y >> 25));\n" \
 	"        screen = vec3(levelPoint.xy + offset, levelPoint.z);\n" \
 	"    } else\n" \
 	"#endif\n" \
@@ -1337,9 +1337,9 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"            int slot = bytes.r + bytes.g * 256 + bytes.b * 65536;\n" \
 	"            vec4 p = residentPoint(slot, v_color);\n" \
 	"#ifdef LEVEL_PROJECTION\n" \
-	"            levelPoint = projectPoint(p);\n" \
+	"            levelPoint = projectPoint(p, 0);\n" \
 	"#ifdef LEVEL_RASTER\n" \
-	"            if (lens.z > 0.0 && a_position.z > 0.0 && levelPoint.z > 0.0)\n" \
+	"            if (lens[0].z > 0.0 && a_position.z > 0.0 && levelPoint.z > 0.0)\n" \
 	"                screen = vec3(levelPoint.xy + levelOffset, levelPoint.z);\n" \
 	"#endif\n" \
 	"#endif\n" \

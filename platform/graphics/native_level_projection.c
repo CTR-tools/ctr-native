@@ -12,7 +12,7 @@ static void NativeProjection_SetProgram(GLuint program)
 		Platform_Log("[Projection] raster=GPU fp32\n");
 	}
 	projectionRowsLoc = glGetUniformLocation(program, "viewRows[0]");
-	projectionLensLoc = glGetUniformLocation(program, "lens");
+	projectionLensLoc = glGetUniformLocation(program, "lens[0]");
 	projectionOffsetLoc = glGetUniformLocation(program, "levelOffset");
 }
 
@@ -102,8 +102,8 @@ static void NativeProjection_Apply(const struct NativeLevelFaces *faces)
 	projectionPending = false;
 	if (faces->hasProjection)
 	{
-		glUniform4fv(projectionRowsLoc, 3, faces->viewRows[0]);
-		glUniform3fv(projectionLensLoc, 1, faces->lens);
+		glUniform4fv(projectionRowsLoc, 3 * faces->viewCount, faces->viewRows[0][0]);
+		glUniform3fv(projectionLensLoc, faces->viewCount, faces->lens[0]);
 		glUniform2fv(projectionOffsetLoc, 1, faces->offset);
 	}
 	else

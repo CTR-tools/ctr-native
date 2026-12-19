@@ -172,7 +172,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 {
 	struct LevelMesh mesh = {0};
 	const struct mesh_info *source = view->mesh;
-	if (view->players != 1 || !LevelMesh_Build(&mesh, view->level, source))
+	if (!LevelMesh_Build(&mesh, view->level, source))
 	{
 		Platform_Log("[LevelMesh] Unsupported geometry, using Classic\n");
 		return false;
@@ -202,7 +202,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 		Platform_Log("[LevelMesh] repeated layouts=%d\n", repeated);
 		mesh.extendedFaces = RenderLevel_ExtendedFaces(source);
 		residentMesh = mesh;
-		if (NativeBench_ParallelSectors() && source->numQuadBlock > LEVEL_SECTOR_MIN_BLOCKS)
+		if (view->players == 1 && NativeBench_ParallelSectors() && source->numQuadBlock > LEVEL_SECTOR_MIN_BLOCKS)
 		{
 			sectorJob.count = source->numQuadBlock;
 			sectorJob.results = malloc(source->numQuadBlock * sizeof(*sectorJob.results));
@@ -285,12 +285,16 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
 	{
-		RenderLevel_Projection(&view->game->pushBuffer[0], nativeLevelFaces.viewRows, nativeLevelFaces.lens);
+		nativeLevelFaces.viewCount = view->players;
+		for (int i = 0; i < view->players; i++)
+		{
+			RenderLevel_Projection(&view->game->pushBuffer[i], nativeLevelFaces.viewRows[i], nativeLevelFaces.lens[i]);
+		}
 		nativeLevelFaces.hasProjection = true;
 		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && (renderCapture.renderer.nativeModels || NATIVE_PGXP_TEXTURES_ACTIVE());
-		if (nativeLevelFaces.direct)
+		if (nativeLevelFaces.direct && view->players == 1)
 		{
-			LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows, nativeLevelFaces.lens);
+			LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows[0], nativeLevelFaces.lens[0]);
 			if (sectorsReady && LevelSectors_Matches(&sectorJob, &residentMesh.surfaceView, &view->game->pushBuffer[0].matrix_ViewProj,
 			                                          DrawLevelOvr1P_RenderScratch()->depthScale))
 			{
@@ -355,9 +359,14 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 		view.highDetail = levelRenderRoute.highDetail;
 	}
 
-	if (levelRenderRoute.active == &nativeLevelRenderer && g_config.increaseDrawDistance)
+	if (levelRenderRoute.active == &nativeLevelRenderer)
 	{
-		view.extendedFaces = residentMesh.extendedFaces;
+		// Native packets use the multiview bucket handlers with either asset bundle.
+		view.highDetail = true;
+		if (g_config.increaseDrawDistance)
+		{
+			view.extendedFaces = residentMesh.extendedFaces;
+		}
 	}
 	RenderLevel_PrepareViews(&view, confirmed);
 	if (players == 1)

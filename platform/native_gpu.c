@@ -1557,7 +1557,7 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 	}
 	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.direct)
 	{
-		const int shape = tag->code & ~NATIVE_LEVEL_BLEND;
+		const int shape = tag->code & ~(NATIVE_LEVEL_BLEND | NATIVE_LEVEL_VIEW_MASK);
 		if (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD)
 		{
 			NativeGpu_DrawLevelCommand((const struct NativeLevelCommand *)tag);
@@ -2109,7 +2109,7 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 	const u16 page = cmd->uv[1] >> 16;
 	const u16 clut = cmd->uv[0] >> 16;
 	activeDrawEnv.tpage = page;
-	const bool quad = (cmd->code & ~NATIVE_LEVEL_BLEND) == NATIVE_LEVEL_QUAD;
+	const bool quad = (cmd->code & ~(NATIVE_LEVEL_BLEND | NATIVE_LEVEL_VIEW_MASK)) == NATIVE_LEVEL_QUAD;
 	const u32 base = cmd->base[0] | (cmd->base[1] << 8) | (cmd->base[2] << 16);
 	const bool generated = (cmd->corners[0] & NATIVE_LEVEL_GENERATED) != 0;
 	if (generated)
@@ -2128,7 +2128,7 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 	DrawEnvOffset(&x, &y);
 	struct NativeLevelTriangle *first = &s_gpu.levelTriangles[s_gpu.levelCount++];
 	*first = (struct NativeLevelTriangle){
-		.base = base, .generated = generated,
+		.base = base, .source = (NativeLevel_ViewIndex(cmd->code) << 1) | generated,
 		.corners = {cmd->corners[0] & ~NATIVE_LEVEL_GENERATED, cmd->corners[1], cmd->corners[quad ? 3 : 2]},
 		.page = GetTPageBase(page), .clut = clut, .format = (s8)s_gpu.pendingFormat,
 		.offsetX = (s16)x, .offsetY = (s16)y, .dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd,

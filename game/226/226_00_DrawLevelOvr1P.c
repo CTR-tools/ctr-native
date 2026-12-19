@@ -9909,6 +9909,7 @@ void DrawLevelOvr1P_DrawMultiViewport(void *LevRenderList, struct PushBuffer *pb
 				setupApplied = 1;
 			}
 
+			LevelFaces_SelectView(playerIndex);
 			DrawLevelOvr1P_SetViewportScratchContext(&pb[playerIndex], visFaceLists[playerIndex], data.PtrClipBuffer[playerIndex], clipCursors[playerIndex], overflowBase);
 			if (!Ovr226_800a0e78_DispatchBucketHandler(R226.bucketHandlerAddresses[bucketIndex], bucketValue, &pb[playerIndex], mesh, primMem,
 			                                          visFaceLists[playerIndex]))
@@ -9924,6 +9925,7 @@ void DrawLevelOvr1P_DrawMultiViewport(void *LevRenderList, struct PushBuffer *pb
 	Ovr226_800ab3dc_CopyClipRecordJumpTable();
 	for (int playerIndex = 0; playerIndex < numViewports; playerIndex++)
 	{
+		LevelFaces_SelectView(playerIndex);
 		DrawLevelOvr1P_SetClipRecordStart(data.PtrClipBuffer[playerIndex]);
 		DrawLevelOvr1P_SetClipRecordCursor(clipCursors[playerIndex]);
 		if (!DrawLevelOvr1P_ConsumeClipRecords(&pb[playerIndex], primMem))

@@ -20,7 +20,7 @@ static inline struct SceneRenderer SceneRenderer_Select(const struct GameTracker
 	const bool native = mode == RENDERER_NATIVE;
 	const bool world = native && game->numPlyrCurrGame > 0 && game->numPlyrCurrGame <= len(game->pushBuffer);
 	return (struct SceneRenderer){
-	    .nativeLevel = meshDiagnostic ? game->levelID == targetLevel : world && game->numPlyrCurrGame == 1,
+	    .nativeLevel = meshDiagnostic ? game->levelID == targetLevel && game->numPlyrCurrGame == 1 : world && !title,
 	    .nativeModels = world || (native && title),
 	    .transformWorld = world && raster && !title,
 	};

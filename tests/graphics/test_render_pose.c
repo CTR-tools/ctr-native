@@ -68,7 +68,7 @@ static void TestSceneRenderer(void)
 	{
 		game.numPlyrCurrGame = players;
 		route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
-		CTR_TEST_CHECK(route.nativeModels && !route.nativeLevel && route.transformWorld, "split models are independent of level routing");
+		CTR_TEST_CHECK(route.nativeModels && route.nativeLevel && route.transformWorld, "split models and tracks use the native world route");
 		for (int i = 0; i < (int)len(game.pushBuffer); i++)
 		{
 			CTR_TEST_CHECK(SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),

@@ -348,7 +348,15 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	nativeLevelFaces.direct = true;
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, false) && (cmd.code & NATIVE_LEVEL_BLEND),
 	               "palette-dependent blend handling survives direct emission");
-	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block + 1, grid, corners, 4, 0x3c, false), "resident quad emits a native command");
+	for (int i = 3; i >= 0; i--)
+	{
+		nativeLevelFaces.lens[i][2] = 100 + i;
+		nativeLevelFaces.viewRows[i][0][0] = 1;
+		LevelFaces_SelectView(i);
+		CTR_TEST_CHECK(residentMesh.surfaceView.sides[0][0] == 100 + i, "visibility follows the active camera");
+		CTR_TEST_CHECK(LevelFaces_Record(&cmd, block + 1, grid, corners, 4, 0x3c, false) &&
+		               NativeLevel_ViewIndex(cmd.code) == (unsigned)i, "resident quad retains its camera across bucket switches");
+	}
 	CTR_TEST_CHECK(cmd.code == NATIVE_LEVEL_QUAD && cmd.base[0] == 9 && cmd.corners[2] == 2 && cmd.corners[3] == 3,
 	               "direct quad uses strip order and the resident block base");
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34, false) && cmd.code == NATIVE_LEVEL_TRI &&

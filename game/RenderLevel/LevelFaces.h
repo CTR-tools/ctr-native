@@ -9,6 +9,15 @@ static struct LevelMesh residentMesh;
 static struct LevVertex *residentVertices;
 static const struct mesh_info *drawingMesh;
 
+static inline void LevelFaces_SelectView(unsigned index)
+{
+	if (drawingMesh && nativeLevelFaces.direct)
+	{
+		nativeLevelFaces.currentView = index;
+		LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows[index], nativeLevelFaces.lens[index]);
+	}
+}
+
 static inline bool LevelFaces_Block(const struct QuadBlock *block, size_t *index)
 {
 	uintptr_t offset = (uintptr_t)block - (uintptr_t)drawingMesh->ptrQuadBlockArray;
@@ -99,7 +108,8 @@ static inline void LevelFaces_BuildTiles(struct NativeLevelPoint *points, const 
 
 static inline void LevelFaces_SetCommand(struct NativeLevelCommand *cmd, u32 base, int count, u32 code)
 {
-	cmd->code = (count == 4 ? NATIVE_LEVEL_QUAD : NATIVE_LEVEL_TRI) | (code & NATIVE_LEVEL_BLEND);
+	cmd->code = (count == 4 ? NATIVE_LEVEL_QUAD : NATIVE_LEVEL_TRI) | (code & NATIVE_LEVEL_BLEND) |
+	            NativeLevel_ViewBits(nativeLevelFaces.currentView);
 	cmd->base[0] = (u8)base;
 	cmd->base[1] = (u8)(base >> 8);
 	cmd->base[2] = (u8)(base >> 16);

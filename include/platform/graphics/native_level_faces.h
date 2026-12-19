@@ -8,7 +8,19 @@
 
 // Only the link participates in the OT. The payload addresses a resident
 // block and its corners, in triangle-strip order, with the original UV words.
-enum { NATIVE_LEVEL_TRI = 0xd4, NATIVE_LEVEL_QUAD = 0xdc, NATIVE_LEVEL_BLEND = 2 };
+// Bits 0 and 4 identify the camera even when buckets interleave players.
+enum { NATIVE_LEVEL_TRI = 0xc4, NATIVE_LEVEL_QUAD = 0xcc, NATIVE_LEVEL_BLEND = 2, NATIVE_LEVEL_VIEW_MASK = 0x11 };
+
+static inline u8 NativeLevel_ViewBits(unsigned view)
+{
+	return (view & 1) | ((view & 2) << 3);
+}
+
+static inline unsigned NativeLevel_ViewIndex(u8 code)
+{
+	return (code & 1) | ((code >> 3) & 2);
+}
+
 struct NativeLevelCommand
 {
 	u32 link;
@@ -39,8 +51,9 @@ struct NativeLevelFace
 
 struct NativeLevelFaces
 {
-	float viewRows[3][4];
-	float lens[3];
+	float viewRows[4][3][4];
+	float lens[4][3];
+	unsigned viewCount, currentView;
 	float offset[2];
 	bool hasProjection, hasOffset;
 	bool direct;
@@ -80,6 +93,8 @@ static inline void NativeLevelFaces_Release(struct NativeLevelFaces *faces)
 static inline void NativeLevelFaces_Begin(struct NativeLevelFaces *faces)
 {
 	faces->used = 0;
+	faces->viewCount = 0;
+	faces->currentView = 0;
 	faces->pointCount = 0;
 	faces->hasProjection = false;
 	faces->hasOffset = false;
