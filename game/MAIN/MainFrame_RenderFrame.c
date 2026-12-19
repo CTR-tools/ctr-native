@@ -1001,6 +1001,7 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	bool captureScreen = !(gGT->gameMode1 & LOADING) &&
 	                     (renderCapture.screen.elementCount || (renderCapture.valid && renderCapture.epoch == renderHistoryEpoch));
+	SceneOrder_Prepare(gGT->backBuffer);
 	SceneRedraw_Validate(gGT);
 	NativeGpu_BeginScreenMotion(captureScreen ? &renderCapture.screen : NULL, FP_ONE);
 	DrawOTag(ot);

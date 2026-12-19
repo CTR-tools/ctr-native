@@ -80,8 +80,7 @@ void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, stru
 		const u32 rgb[] = {ColorCode_GetPacked(color), ColorCode_GetPacked(color + 1),
 		                   ColorCode_GetPacked(color + 2), ColorCode_GetPacked(color + 3)};
 		ScreenPanel_Write(p, points, rgb);
-		p->tag = CtrGpu_PackOTTag(*ot, p->tag & 0xff000000u);
-		*ot = CtrGpu_PrimToOTLink24(p);
+		AddPrim(ot, p);
 	}
 }
 

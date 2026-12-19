@@ -1,4 +1,5 @@
 #include <platform/graphics/native_effects.h>
+#include <platform/graphics/native_order.h>
 #include <platform/graphics/native_screen_draw.h>
 /*
  * Derived from REDRIVER2/PsyCross MIT source:
@@ -1871,7 +1872,11 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 	}
 	else
 	{
-		// walk OT_TAG linked list
+		if (!packets && sceneOrder.root && p == sceneOrder.root + sceneOrder.words - 1)
+		{
+			packets = sceneOrder.confirmed.items;
+			count = sceneOrder.confirmed.count;
+		}
 		size_t index = 0;
 		u8 *basePacket = (u8 *)p;
 		while (true)

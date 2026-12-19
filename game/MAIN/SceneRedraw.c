@@ -37,7 +37,7 @@ struct SceneBuffers
 
 static struct SceneBuffers sceneBuffers;
 
-enum { SCENE_VIEW_WORDS = 0x400, SCENE_UI_WORDS = 6 };
+
 
 static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 {
@@ -89,7 +89,14 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	{
 		return false;
 	}
-	ClearOTagR(buf->root, roots);
+	if (sceneOrder.root)
+	{
+		SceneOrder_Clear(buf->root, roots);
+	}
+	else
+	{
+		ClearOTagR(buf->root, roots);
+	}
 	for (size_t i = 0; i < views; i++)
 	{
 		game->pushBuffer[i].ptrOT = buf->root + SCENE_UI_WORDS + (views - 1 - i) * SCENE_VIEW_WORDS;
@@ -421,6 +428,7 @@ static void SceneRedraw_Validate(struct GameTracker *game)
 
 static void SceneRedraw_Shutdown(void)
 {
+	SceneOrder_Shutdown();
 	if (NativeBench_Redraws() || NativePresentation_Enabled())
 	{
 		printf("[Redraw] passes=%zu movedViews=%zu arenaBytes=%zu historyBytes=%zu\n", sceneBuffers.draws, sceneBuffers.changed,

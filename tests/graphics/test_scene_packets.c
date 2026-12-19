@@ -70,8 +70,51 @@ static void TestTokenRanges(void)
 	NativeGpuLinks_Reset();
 }
 
+static void TestNativeOrder(void)
+{
+	CTR_TEST_SECTION("Direct commands retain their order around linked geometry");
+	u32 root[2], sample[2], rebuilt;
+	struct { u32 geometry[3], hud, front, back; } commands = {.hud = 0x01000000, .front = 0x01000000, .back = 0x01000000};
+	// These commands deliberately have no registered link tokens.
+	u32 *items[8];
+	struct ScenePacketList list = {.items = items, .capacity = len(items)};
+	struct SceneLayers layers = {0};
+	NativeGpuLinks_Reset();
+	NativeGpuLinks_RegisterRangeChecked("geometry", commands.geometry, sizeof(commands.geometry));
+	NativeGpuLinks_RegisterRangeChecked("replacement", &rebuilt, sizeof(rebuilt));
+	SceneOrder_Begin(root, len(root));
+	SceneOrder_Clear(sample, len(sample));
+	CTR_TEST_CHECK(!SceneOrder_Push(sample, &commands.hud), "private roots are independent");
+	CTR_TEST_CHECK(SceneOrder_Push(root, &commands.hud), "direct HUD");
+	for (size_t i = 0; i < len(commands.geometry); i++)
+	{
+		Link(commands.geometry + i, NULL, 1);
+		Link(root + 1, commands.geometry + i, 0);
+		if (i < 2)
+		{
+			CTR_TEST_CHECK(SceneOrder_Push(root + 1, i ? &commands.front : &commands.back), "mixed layer");
+		}
+	}
+	u32 *expected[] = {root + 1, commands.geometry + 2, &commands.front, commands.geometry + 1, &commands.back, commands.geometry, root, &commands.hud};
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, NULL, 2, 0, 0) &&
+	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)), "confirmed order");
+	Link(&rebuilt, NULL, 1);
+	Link(sample + 1, &rebuilt, 0);
+	layers.level = (struct RenderSpan){(uintptr_t)commands.geometry, (uintptr_t)(commands.geometry + 1)};
+	expected[5] = &rebuilt;
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, sample, 2, 0, 0) &&
+	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)), "sample order");
+	CTR_TEST_CHECK(commands.hud == 0x01000000 && commands.front == commands.hud && commands.back == commands.hud, "direct commands remain untouched");
+	SceneOrder_Begin(root, len(root));
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, NULL, 2, 0, 0) && list.count == 2, "reset layers");
+	SceneOrder_Begin(NULL, 0);
+	CTR_TEST_CHECK(!SceneOrder_Push(root, &commands.hud), "classic submission bypasses direct commands");
+	SceneOrder_Shutdown();
+}
+
 int main(void)
 {
+	TestNativeOrder();
 	TestTokenRanges();
 	TestPausedViews();
 	u32 live[2] = {0}, sample[2] = {0};

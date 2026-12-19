@@ -853,7 +853,11 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 						packedRight = colors[1] * 0x010101u;
 						const u32 rgb[] = {packedLeft, packedRight, packedLeft, packedRight};
 						ScreenPanel_Write(poly, points, rgb);
-						// NOTE(aalhendi): Preserve both tag length bytes while linking through native GPU tokens.
+						if (g_config.renderer == RENDERER_NATIVE)
+						{
+							AddPrim(ot, poly);
+						}
+						else
 						{
 							u32 addressMask = 0xffffffu;
 							register u32 lengthMask CTR_PSX_REGISTER("$4") = 0xff000000u;

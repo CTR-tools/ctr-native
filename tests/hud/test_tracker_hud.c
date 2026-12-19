@@ -65,6 +65,11 @@ u32 NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file, int 
 	return 1;
 }
 
+void AddPrim(void *ot, void *p)
+{
+	CtrGpu_LinkPacket24(ot, p, p, CTR_GPU_ReadTagWord(p) & 0xff000000u);
+}
+
 void DecalFont_DrawLine(char *str, s16 posX, s16 posY, s16 fontType, s16 flags)
 {
 	(void)str; (void)posX; (void)posY; (void)fontType; (void)flags;

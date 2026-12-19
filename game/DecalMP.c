@@ -203,8 +203,8 @@ void DecalMP_03(struct GameTracker *gGT)
 			poly->tpage = (u16)getTPage(TEXPAGE_COLOR_15BIT, TRANS_50, (u32)texX, (u32)texY);
 		}
 		u32 *ot = gGT->pushBuffer[cameraID].ptrOT + (entry->pb.renderBucketOTByteOffset >> 2);
-		poly->tag = CtrGpu_PackOTTag(*ot, 0x09000000);
-		CtrGpu_LinkPrimToOT(ot, poly);
+		poly->tag = 0x09000000;
+		AddPrim(ot, poly);
 		gGT->backBuffer->primMem.cursor = poly + 1;
 	}
 }

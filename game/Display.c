@@ -86,7 +86,7 @@ u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
 		struct NativeScreenFlat *flat = (void *)prim;
 		ScreenImage_Rect(flat, (Point){dstX, dstY}, (Point){dstX + dstW, dstY + dstH}, tpage, true, 0x808080,
 		                 u0, v0 >> 8, u1, v1 >> 8);
-		flat->image.link = CtrGpu_PackOTTag(CtrGpu_PrimToOTLink24(flat + 1), NATIVE_SCREEN_FLAT_WORDS << 24);
+		flat->image.link = NATIVE_SCREEN_FLAT_WORDS << 24;
 		return (u32 *)(flat + 1);
 	}
 	POLY_FT4 *poly = (POLY_FT4 *)prim;
@@ -99,7 +99,7 @@ u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
 	CtrGpu_WritePackedUV(&poly->u2, (u16)(u0 | v1));
 	CtrGpu_WritePackedUV(&poly->u3, (u16)(u1 | v1));
 	poly->code = 0x2f;
-	poly->tag = CtrGpu_PackOTTag(CtrGpu_PrimToOTLink24(poly + 1), 0x09000000);
+	poly->tag = 0x09000000;
 	CtrGpu_WritePackedUVWord(&poly->u1, u1 | v0 | (tpage << 16));
 
 	return (u32 *)(poly + 1);
@@ -132,7 +132,8 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 			struct NativeScreenBox *mask = (void *)packet;
 			*mask = (struct NativeScreenBox){.code = NATIVE_SCREEN_MASK, .rgb = {value, value, value},
 			                                 .from = {x, y}, .to = {x + w, y + h}, .blend = 1};
-			CtrGpu_LinkPacket24(ot, &mask->link, mask, NATIVE_SCREEN_BOX_WORDS << 24);
+			mask->link = NATIVE_SCREEN_BOX_WORDS << 24;
+			AddPrim(ot, mask);
 		}
 		else
 		{
@@ -155,7 +156,6 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		int wave = CTR_MipsAddLo(gGT->timer, cameraID);
 		struct DisplayBlurTile *scratch = CTR_SCRATCHPAD_PTR(struct DisplayBlurTile, 0);
 		struct DisplayBlurTile *tile = &scratch[0];
-		u32 oldTag;
 		int blur;
 		int insetX;
 		int insetY;
@@ -178,8 +178,6 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		}
 
 		ot = gGT->otSwapchainDB[gGT->swapchainIndex];
-		oldTag = *ot;
-		*ot = (u32)CtrGpu_PrimToOTLink24(prim);
 
 		tile->dstX = pb->rect.x;
 		tile->dstY = pb->rect.y;
@@ -195,7 +193,10 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		tile->srcH = pb->rect.h - (insetY * 2);
 
 		nextPrim = DISPLAY_Blur_SubFunc(prim, tile);
-		((POLY_FT4 *)nextPrim - 1)->tag = CtrGpu_PackOTTag(oldTag, 0x09000000);
+		for (POLY_FT4 *end = (POLY_FT4 *)nextPrim; end > (POLY_FT4 *)prim;)
+		{
+			AddPrim(ot, --end);
+		}
 	}
 
 	backBuffer->primMem.cursor = nextPrim;

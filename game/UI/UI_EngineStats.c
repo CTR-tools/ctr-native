@@ -87,8 +87,7 @@ static void UI_EngineStats_DrawBar(int x, int y, int length, int scale)
 		const int x1 = x + Widescreen_ScaleWidth(end * scale / ENGINE_STATS_SCALE_ONE);
 		const Point points[] = {{x0, y}, {x1, y}, {x0, y + height}, {x1, y + height}};
 		ScreenPanel_Write(p, points, (u32[]){left, right, left, right});
-		p->tag = CtrGpu_PackOTTag(*ot, p->tag & 0xff000000u);
-		*ot = CtrGpu_PrimToOTLink24(p);
+		AddPrim(ot, p);
 	}
 }
 

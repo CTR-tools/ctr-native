@@ -201,7 +201,8 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 			                        {arrowCenterX, arrowTipY - UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET},
 			                        {arrowCenterX + halfArrowWidth, arrowTipY - halfArrowHeight}};
 			ScreenPanel_Triangle(arrow, points, gradient, NATIVE_SCREEN_ARROW);
-			CtrGpu_LinkPacket24(gGT->pushBuffer[playerID].ptrOT, &arrow->tag, arrow, NATIVE_SCREEN_TRIANGLE_WORDS << 24);
+			arrow->tag = NATIVE_SCREEN_TRIANGLE_WORDS << 24;
+			AddPrim(gGT->pushBuffer[playerID].ptrOT, arrow);
 			continue;
 		}
 		arrow->tpage = UI_BATTLE_HEAD_ARROW_DRAW_MODE;
@@ -479,7 +480,8 @@ UpdateTrackerState:
 			const Point edge[] = {{edgeX, tipY - sideHalfHeight}, {tipX, tipY}, {edgeX, tipY}};
 			ScreenPanel_Triangle(poly, edge, (u32[]){color0, UI_TRACKER_BORDER_CENTER_COLOR, color2}, NATIVE_SCREEN_TRIANGLE);
 			ot = gGT->pushBuffer[driverID].ptrOT;
-			CtrGpu_LinkPacket24(ot, &poly->tag, poly, UI_TRACKER_POLY_G3_OT_TAG);
+			poly->tag = UI_TRACKER_POLY_G3_OT_TAG;
+			AddPrim(ot, poly);
 
 			poly = primMem->cursor;
 			if (poly > (POLY_G3 *)primMem->guardEnd)
@@ -511,7 +513,8 @@ UpdateTrackerState:
 
 			const Point fill[] = {{edgeX, tipY}, {tipX, tipY}, {edgeX, tipY + sideHalfHeight}};
 			ScreenPanel_Triangle(poly, fill, (u32[]){color0, color1, color2}, NATIVE_SCREEN_TRIANGLE);
-			CtrGpu_LinkPacket24(ot, &poly->tag, poly, UI_TRACKER_POLY_G3_OT_TAG);
+			poly->tag = UI_TRACKER_POLY_G3_OT_TAG;
+			AddPrim(ot, poly);
 		}
 	}
 

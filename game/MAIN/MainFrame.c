@@ -1,5 +1,6 @@
 #include <common.h>
 #include <water_visibility.h>
+#include "ScenePackets.h"
 
 static void MainFrame_RegisterGpuLinkRanges(struct GameTracker *gGT)
 {
@@ -91,7 +92,12 @@ void MainFrame_ResetDB(struct GameTracker *gGT)
 	CTR_EmptyFunc_MainFrame_ResetDB();
 	DecalGlobal_EmptyFunc_MainFrame_ResetDB(gGT);
 
-	ClearOTagR((u32 *)otSwapchainDB, sdata->gGT->numPlyrCurrGame << 10 | 6);
+	size_t words = SCENE_VIEW_WORDS * gGT->numPlyrCurrGame + SCENE_UI_WORDS;
+	SceneOrder_Begin(g_config.renderer == RENDERER_NATIVE ? (u32 *)otSwapchainDB : NULL, words);
+	if (!sceneOrder.root)
+	{
+		ClearOTagR((u32 *)otSwapchainDB, words);
+	}
 
 	for (iVar4 = 0; iVar4 < sdata->gGT->numPlyrCurrGame; iVar4++)
 	{

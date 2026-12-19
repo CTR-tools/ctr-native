@@ -14,23 +14,8 @@ struct SceneLayers
 	size_t spans;
 };
 
-// An offscreen model is drawn between a live draw environment and the
-// continuation of its OT chain. Only its private geometry is substituted.
-struct SceneOffscreen
-{
-	u32 *environment, *liveStart, *sampleEnd, *sampleStart;
-};
+#include <platform/graphics/native_order.h>
 
-struct ScenePacketList
-{
-	struct SceneOffscreen offscreen;
-	u32 **items;
-	size_t count, capacity;
-};
-
-// Both ordering tables descend through the same depth slots. Keep the original
-// slot markers for viewport styles and HUD boundaries. Merge commands in reverse
-// allocation order, without touching links or copying address-bound text.
 static bool ScenePackets_Replaced(const struct SceneLayers *layers, uintptr_t address)
 {
 	if ((address >= layers->particles.first && address < layers->particles.end) ||
@@ -70,6 +55,7 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
                                         u32 *sampleRoot, size_t words, size_t extraWords, uintptr_t modelEnd)
 {
 	buf->count = 0;
+	bool native = original == sceneOrder.root;
 	size_t budget = buf->capacity + 2 * extraWords;
 	while (words)
 	{
@@ -78,17 +64,24 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 		{
 			return false;
 		}
-		u32 *live = nextPrim(original + i), *sample = nextPrim(sampleRoot + i);
-		u32 *liveEnd = i ? original + i - 1 : NULL;
-		u32 *sampleEnd = i ? sampleRoot + i - 1 : NULL;
-		while (live != liveEnd || sample != sampleEnd)
+		size_t head = native ? sceneOrder.heads[i] : 0;
+		bool direct = false;
+		u32 *live = nextPrim(original + i), *sample = sampleRoot ? nextPrim(sampleRoot + i) : NULL;
+		u32 *liveEnd = !native && i ? original + i - 1 : NULL;
+		u32 *sampleEnd = sampleRoot && !native && i ? sampleRoot + i - 1 : NULL;
+		while (head || live != liveEnd || sample != sampleEnd)
 		{
+			if (!live && head)
+			{
+				live = sceneOrder.entries[head - 1].command;
+				direct = true;
+			}
 			if (!budget || (!live && live != liveEnd) || (!sample && sample != sampleEnd))
 			{
 				return false;
 			}
 			budget--;
-			if (live != liveEnd && (!getlen(live) || ScenePackets_Replaced(layers, (uintptr_t)live)))
+			if (!direct && live != liveEnd && (!getlen(live) || ScenePackets_Replaced(layers, (uintptr_t)live)))
 			{
 				live = nextPrim(live);
 				continue;
@@ -107,7 +100,7 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 				return false;
 			}
 			const struct SceneOffscreen *pass = &buf->offscreen;
-			if (!takeSample && live == pass->environment)
+			if (!takeSample && !direct && live == pass->environment)
 			{
 				for (u32 *part = pass->sampleEnd; part != pass->sampleStart; part = nextPrim(part))
 				{
@@ -120,8 +113,44 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 				live = nextPrim(pass->liveStart);
 				continue;
 			}
-			*cursor = nextPrim(*cursor);
+			if (!takeSample && direct)
+			{
+				const struct SceneEntry *entry = &sceneOrder.entries[head - 1];
+				live = nextPrim(&entry->preceding);
+				head = entry->previous;
+				direct = false;
+			}
+			else
+			{
+				*cursor = nextPrim(*cursor);
+			}
 		}
 	}
 	return true;
+}
+
+static inline void SceneOrder_Prepare(const struct DB *db)
+{
+	if (!sceneOrder.root)
+	{
+		return;
+	}
+	struct ScenePacketList *list = &sceneOrder.confirmed;
+	size_t extra = db->otMem.capacityBytes / sizeof(u32);
+	size_t capacity = sceneOrder.words + db->primMem.capacityBytes / sizeof(u32) + extra;
+	if (capacity > list->capacity)
+	{
+		u32 **items = realloc(list->items, capacity * sizeof(*items));
+		if (!items)
+		{
+			abort();
+		}
+		list->capacity = capacity;
+		list->items = items;
+	}
+	const struct SceneLayers layers = {0};
+	if (!ScenePackets_Collect(list, &layers, sceneOrder.root, NULL, sceneOrder.words, extra, 0))
+	{
+		abort();
+	}
 }

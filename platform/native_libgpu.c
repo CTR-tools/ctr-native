@@ -1,3 +1,4 @@
+#include <platform/graphics/native_order.h>
 /*
  * Derived from REDRIVER2/PsyCross MIT source:
  * externals/PsyCross/src/psx/LIBGPU.C
@@ -355,6 +356,10 @@ void DrawPrim(void *p)
 
 void AddPrim(void *ot, void *p)
 {
+	if (SceneOrder_Push(ot, p))
+	{
+		return;
+	}
 	u32 otTag = CTR_GPU_ReadTagWord(ot);
 	u32 primTag = CTR_GPU_ReadTagWord(p);
 

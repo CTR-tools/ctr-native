@@ -88,12 +88,10 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 {
 	u32 *prim;
 	u32 *ot;
-	u32 oldTag;
 	u32 *nextPrim;
 	struct GameTracker *gGT = sdata_static.gGT;
 	prim = (u32 *)gGT->backBuffer->primMem.cursor;
 	ot = gGT->pushBuffer_UI.ptrOT;
-	oldTag = (u32)*ot;
 	struct DisplayBlurTile tile[2] = {
 	    {
 	        .srcX = (s16)srcX,
@@ -110,7 +108,6 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 	// NOTE(aalhendi): Retail copies decoded MDEC output with MoveImage. Native
 	// presents menus from queued primitives, so draw the same VRAM rectangle as
 	// a 16-bit textured quad instead of relying on a CPU-side VRAM copy.
-	*ot = (u32)CtrGpu_PrimToOTLink24(prim);
 	nextPrim = DISPLAY_Blur_SubFunc(prim, &tile[0]);
 	for (POLY_FT4 *poly = (POLY_FT4 *)prim; poly < (POLY_FT4 *)nextPrim; poly++)
 	{
@@ -130,7 +127,10 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 		poly->x2 = centerX + Widescreen_ScaleWidth(poly->x2 - centerX);
 		poly->x3 = centerX + Widescreen_ScaleWidth(poly->x3 - centerX);
 	}
-	((POLY_FT4 *)nextPrim - 1)->tag = CtrGpu_PackOTTag(oldTag, 0x09000000);
+	for (POLY_FT4 *end = (POLY_FT4 *)nextPrim; end > (POLY_FT4 *)prim;)
+	{
+		AddPrim(ot, --end);
+	}
 	gGT->backBuffer->primMem.cursor = nextPrim;
 }
 
