@@ -83,7 +83,7 @@ static double CircleRatio(int aspectRatio)
 	pb.rect.w = 0x200;
 	pb.rect.h = 0xf0;
 	g_config.aspectRatio = aspectRatio;
-	PushBuffer_SetMatrixVP(&pb);
+	PushBuffer_SetUIProjection(&pb);
 
 	double frameWidth;
 	double frameHeight;
@@ -201,6 +201,35 @@ static void TestPreciseCamera(void)
 	               "the sampled view retains its projection after the shadow generation ends");
 }
 
+static void TestNativeUIProjection(void)
+{
+	static struct GameTracker game;
+	struct PushBuffer *ui = &game.pushBuffer_UI;
+	game.numPlyrCurrGame = 1;
+	PushBuffer_Init(ui, 0, 1);
+	PushBuffer_Init(&game.pushBuffer[0], 0, 1);
+	ui->rot.x = ANG_PI;
+	g_config.renderer = RENDERER_NATIVE;
+	g_config.aspectRatio = 0;
+	PushBuffer_SetUIProjection(ui);
+	const struct CameraProjection *projection = CameraView_UIProjection();
+	CTR_TEST_CHECK(projection && projection->source == ui && projection->pose.rotation.x == ANG_PI,
+	               "native HUD keeps its own inverted camera");
+	const double scale = projection->rotation[0];
+	NativePgxp_EndFrame();
+	CameraView_PrepareTick(&game);
+	CTR_TEST_CHECK(CameraView_UIProjection() == projection && projection->rotation[0] == scale &&
+	               CameraView_Projection(&game.pushBuffer[0]) != projection,
+	               "rebuilding the world camera preserves the HUD lens");
+	g_config.aspectRatio = 1;
+	PushBuffer_SetUIProjection(ui);
+	CTR_TEST_CHECK(CameraView_UIProjection()->rotation[0] != scale, "aspect changes refresh the native HUD lens");
+	g_config.renderer = RENDERER_CLASSIC;
+	PushBuffer_SetUIProjection(ui);
+	CTR_TEST_CHECK(!CameraView_UIProjection(), "classic UI retires the native projection");
+	g_config.aspectRatio = 0;
+}
+
 static void TestNativeDriverTransition(void)
 {
 	static struct GameTracker game;
@@ -274,6 +303,7 @@ int main(void)
 	TestCameraViews();
 	TestMovingFrustum();
 	TestPreciseCamera();
+	TestNativeUIProjection();
 	TestNativeDriverTransition();
 	TestSplitProjections();
 	return CtrTest_Summary();

@@ -169,6 +169,7 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 			view->pushBuffer = &game->pushBuffer[candidate->player];
 		}
 		queue.sample = &model->pose;
+		queue.sampleUI = view->pushBuffer == &game->pushBuffer_UI || view->pushBuffer == &buf->fruit;
 		struct RenderBucketEntry *next = RenderBucket_QueueDraw(&model->instance, entry, candidate->player, candidate->mask, 0, &queue);
 		if (next == entry)
 		{

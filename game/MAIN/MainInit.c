@@ -499,7 +499,7 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 
 	pb->rot.x = 0x800;
 	PushBuffer_SetPsyqGeom(pb);
-	PushBuffer_SetMatrixVP(pb);
+	PushBuffer_SetUIProjection(pb);
 
 	if ((gGT->hudFlags & HUD_FLAG_INIT_UI_INSTANCES) != 0)
 	{

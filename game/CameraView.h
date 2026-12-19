@@ -10,6 +10,16 @@ struct CameraPose
 	float preciseRotation[3];
 };
 
+static inline struct CameraPose CameraPose_FromVectors(const SVec3 *position, const SVec3 *rotation)
+{
+	return (struct CameraPose){
+	    .position = *position,
+	    .rotation = *rotation,
+	    .precisePosition = {position->x, position->y, position->z},
+	    .preciseRotation = {rotation->x, rotation->y, rotation->z},
+	};
+}
+
 // The active world view is rebuilt before queueing each confirmed or sampled
 // scene. Preserve its unrounded Q12 rotation independently of GTE registers.
 struct CameraProjection
@@ -42,6 +52,7 @@ struct CameraView
 };
 
 const struct CameraProjection *CameraView_Projection(const struct PushBuffer *source);
+const struct CameraProjection *CameraView_UIProjection(void);
 void CameraView_TransitionDriver(struct GameTracker *game, struct PushBuffer *pb, const SVec3 *start, const SVec3 *angles, int phase);
 void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct CameraPose *pose);
 void CameraView_PrepareTick(struct GameTracker *game);

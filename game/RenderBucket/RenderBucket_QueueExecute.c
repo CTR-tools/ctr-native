@@ -20,6 +20,7 @@ struct RenderBucketEntry
 struct RenderBucketQueueState
 {
 	const struct RenderPose *sample;
+	bool sampleUI;
 	struct PushBuffer *lastPushBuffer;
 	u32 *otBase;
 	u32 *otCurr;
@@ -1902,7 +1903,13 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	RenderBucket_AdjustViewPositionForMvp(&pose, &viewPos);
 	RenderBucket_StoreMvpTranslation(idpp, &viewPos);
 	matrixState.composed = false;
-	matrixState.projection = renderCapture.renderer.nativeModels && g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL;
+	matrixState.projection = NULL;
+	if (renderCapture.renderer.nativeModels)
+	{
+		const bool ui = queueState->sample ? queueState->sampleUI :
+		    pb == &renderCapture.game->pushBuffer_UI || pb == &sdata->pushBuffer_DecalMP;
+		matrixState.projection = ui ? CameraView_UIProjection() : CameraView_Projection(pb);
+	}
 	RenderBucket_StoreMvpTranslationPrecise(pb, &pose, idpp, viewDepth, matrixState.projection, matrixState.translation);
 	mh = RenderBucket_SelectModelHeader(inst, pb, &lodIndex, &lodExhausted, viewDepth);
 	if (mh == 0)

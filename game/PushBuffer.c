@@ -487,9 +487,27 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 }
 
 
-void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
+// The HUD, its offscreen fruit and their redraw copies share one lens.
+// Unlike world views it survives successive frames and camera rebuilds.
+static struct CameraProjection uiProjection;
+
+const struct CameraProjection *CameraView_UIProjection(void)
 {
-	PushBuffer_BuildMatrixVP(pb, NULL, NULL);
+	return uiProjection.source ? &uiProjection : NULL;
+}
+
+void PushBuffer_SetUIProjection(struct PushBuffer *pb)
+{
+	uiProjection.source = NULL;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const struct CameraPose pose = CameraPose_FromVectors(&pb->pos, &pb->rot);
+		PushBuffer_BuildMatrixVP(pb, &uiProjection, &pose);
+	}
+	else
+	{
+		PushBuffer_BuildMatrixVP(pb, NULL, NULL);
+	}
 }
 
 static void PushBuffer_SetFrustumPlane_LoadAxisVector(int x, int y, int z)
@@ -684,7 +702,7 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct
 		gte_llv0();
 
 		// this is ViewProj matrix, loaded into GTE
-		// from end of PushBuffer_SetMatrixVP (called earlier)
+		// from end of PushBuffer_SetUIProjection (called earlier)
 		PushBuffer_UpdateFrustum_ReadMAC(&tx, &ty, &tz);
 
 		// far clip: pos + dir*farClip

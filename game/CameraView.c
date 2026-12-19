@@ -12,20 +12,11 @@ s32 PushBuffer_GetFrustumSavedCameraZ(void)
 
 static struct CameraPose CameraView_ReadPose(const SVec3 *position, const SVec3 *rotation)
 {
-	struct CameraPose pose = {.position = *position, .rotation = *rotation};
+	struct CameraPose pose = CameraPose_FromVectors(position, rotation);
 	if (g_config.renderer != RENDERER_NATIVE && NATIVE_PGXP_ACTIVE())
 	{
 		NativePgxp_GetPosition(position, &position->x, pose.precisePosition);
 		NativePgxp_GetPosition(rotation, &rotation->x, pose.preciseRotation);
-	}
-	else
-	{
-		pose.precisePosition[0] = position->x;
-		pose.precisePosition[1] = position->y;
-		pose.precisePosition[2] = position->z;
-		pose.preciseRotation[0] = rotation->x;
-		pose.preciseRotation[1] = rotation->y;
-		pose.preciseRotation[2] = rotation->z;
 	}
 	return pose;
 }

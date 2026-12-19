@@ -30,15 +30,17 @@ static void RenderLevel_FinishSectors(void);
 static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 {
 	static int lastAspectRatio = -1;
-	if (lastAspectRatio != g_config.aspectRatio)
+	static int lastRenderer = -1;
+	if (lastAspectRatio != g_config.aspectRatio || lastRenderer != g_config.renderer)
 	{
-		PushBuffer_SetMatrixVP(&gGT->pushBuffer_UI);
+		PushBuffer_SetUIProjection(&gGT->pushBuffer_UI);
 		if (sdata->ptrPushBufferUI != 0)
 		{
 			struct PushBuffer *wumpa = (struct PushBuffer *)(u32)sdata->ptrPushBufferUI;
 			wumpa->matrix_ViewProj = gGT->pushBuffer_UI.matrix_ViewProj;
 		}
 		lastAspectRatio = g_config.aspectRatio;
+		lastRenderer = g_config.renderer;
 	}
 }
 
