@@ -73,7 +73,7 @@ static void DrawSky_EmitPrimitive(u32 **primCursor, u32 *ot)
 	CtrGpu_WritePackedXY(&poly->x1, MFC2(13));
 	CtrGpu_WriteColorCode(&poly->r2, MFC2(22));
 	CtrGpu_WritePackedXY(&poly->x2, MFC2(14));
-	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x06000000);
+	CtrGpu_SubmitPacket(ot, poly, 0x06000000);
 
 	*primCursor = (u32 *)(poly + 1);
 }

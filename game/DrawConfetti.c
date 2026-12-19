@@ -135,7 +135,7 @@ static int DrawConfetti_BoundsVisible(u32 sxy0, u32 sxy1, u32 sxy2, u32 sxy3, u3
 
 static void DrawConfetti_LinkPrimitive(POLY_F4 *poly, u32 *ot)
 {
-	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x05000000);
+	CtrGpu_SubmitPacket(ot, poly, 0x05000000);
 }
 
 void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCount, u32 timer, s32 velocityY)
@@ -323,7 +323,7 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 						*face = (struct NativeEffectQuad){.code = NATIVE_EFFECT_QUAD,
 						    .points = {first, ProjectedEffects_Point(0, sxy1), ProjectedEffects_Point(2, sxy3), ProjectedEffects_Point(1, sxy2)}};
 						memcpy(face->rgb, &scratch->color, 3);
-						CtrGpu_LinkPacket24(ot, &face->link, face, NATIVE_EFFECT_QUAD_WORDS << 24);
+						CtrGpu_SubmitPacket(ot, face, NATIVE_EFFECT_QUAD_WORDS << 24);
 						prim = (POLY_F4 *)(face + 1);
 						particleCount = scratch->remainingParticles;
 						continue;

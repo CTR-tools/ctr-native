@@ -121,7 +121,6 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 	s32 depthIndex;
 	register s32 localZ0 CTR_PSX_REGISTER("$10");
 	register s32 localZ1 CTR_PSX_REGISTER("$9");
-	s32 packetAddress;
 	s32 geomX;
 	s32 geomY;
 	u32 retailCallState[3];
@@ -528,11 +527,9 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 					depthIndex = 0;
 				if (depthIndex > VEH_GROUND_SHADOW_OT_MAX)
 					depthIndex = VEH_GROUND_SHADOW_OT_MAX;
-				packetAddress = (s32)CtrGpu_PrimToOTLink24(prim);
 				ot = (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c) + depthIndex;
-				prim[0] = *ot | ProjectedQuad_Tag();
+				CtrGpu_SubmitPacket(ot, prim, ProjectedQuad_Tag());
 				prim += quadBytes / sizeof(*prim);
-				*ot = (u32)packetAddress;
 				y += quadBytes;
 				quadIndex++;
 			} while (quadIndex < VEH_GROUND_SHADOW_NUM_QUADS);

@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/MAIN/ScenePackets.h>
+#include <platform/native_prim.c>
 
 static void Link(u32 *packet, u32 *next, u32 words)
 {
@@ -70,43 +71,72 @@ static void TestTokenRanges(void)
 	NativeGpuLinks_Reset();
 }
 
+static void TestOffscreenRange(void)
+{
+	CTR_TEST_SECTION("Native offscreen pass reuses its environment and resumes the parent");
+	u32 root, sample = 0, depths[3] = {0}, replacement[3] = {0};
+	u32 env, world, model, rebuilt;
+	u32 *items[5];
+	struct ScenePacketList list = {.items = items, .capacity = len(items)};
+	struct SceneLayers layers = {0};
+	NativeGpuLinks_Reset();
+	SceneOrder_Begin(&root, 1);
+	CtrGpu_SubmitPacket(&root, &world, 1u << 24);
+	SceneOrder_AttachRange(&root, depths, depths + 2);
+	CtrGpu_SubmitPacket(depths + 1, &model, 1u << 24);
+	CtrGpu_SubmitPacket(depths + 2, &env, 1u << 24);
+	CtrGpu_SubmitPacket(replacement + 1, &rebuilt, 1u << 24);
+	list.offscreen = (struct SceneOffscreen){
+		.environment = SceneOrder_Command(depths + 2), .liveStart = depths,
+		.sampleEnd = replacement + 2, .sampleStart = replacement,
+	};
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, &root, &sample, 1, 3, 0) &&
+	               list.count == 4 && items[1] == &env && items[2] == &rebuilt && items[3] == &world,
+	               "replace private geometry only");
+	root = sceneOrder.count + 1;
+	CTR_TEST_CHECK(!ScenePackets_Collect(&list, &layers, &root, NULL, 1, 3, 0), "reject an invalid index");
+	SceneOrder_Shutdown();
+
+	NativeGpuLinks_RegisterRangeChecked("classic command", &world, sizeof(world));
+	root = NATIVE_GPU_LINK_TERMINATOR;
+	CtrGpu_SubmitPacket(&root, &world, 1u << 24);
+	CTR_TEST_CHECK(nextPrim(&root) == &world && !nextPrim(&world), "classic submission restores tagged links");
+}
+
 static void TestNativeOrder(void)
 {
-	CTR_TEST_SECTION("Direct commands retain their order around linked geometry");
-	u32 root[2], sample[2], rebuilt;
-	struct { u32 geometry[3], hud, front, back; } commands = {.hud = 0x01000000, .front = 0x01000000, .back = 0x01000000};
-	// These commands deliberately have no registered link tokens.
+	CTR_TEST_SECTION("Native geometry and effects use no registered links");
+	u32 root[2], sample[2], depths[3], rebuilt = 0x01000000;
+	struct
+	{
+		u32 back, geometry, effect, hud, front;
+	} commands = {0x01000000, 0x01000000, 0x01000000, 0x01000000, 0x01000000};
 	u32 *items[8];
 	struct ScenePacketList list = {.items = items, .capacity = len(items)};
 	struct SceneLayers layers = {0};
 	NativeGpuLinks_Reset();
-	NativeGpuLinks_RegisterRangeChecked("geometry", commands.geometry, sizeof(commands.geometry));
-	NativeGpuLinks_RegisterRangeChecked("replacement", &rebuilt, sizeof(rebuilt));
 	SceneOrder_Begin(root, len(root));
 	SceneOrder_Clear(sample, len(sample));
-	CTR_TEST_CHECK(!SceneOrder_Push(sample, &commands.hud), "private roots are independent");
-	CTR_TEST_CHECK(SceneOrder_Push(root, &commands.hud), "direct HUD");
-	for (size_t i = 0; i < len(commands.geometry); i++)
-	{
-		Link(commands.geometry + i, NULL, 1);
-		Link(root + 1, commands.geometry + i, 0);
-		if (i < 2)
-		{
-			CTR_TEST_CHECK(SceneOrder_Push(root + 1, i ? &commands.front : &commands.back), "mixed layer");
-		}
-	}
-	u32 *expected[] = {root + 1, commands.geometry + 2, &commands.front, commands.geometry + 1, &commands.back, commands.geometry, root, &commands.hud};
-	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, NULL, 2, 0, 0) &&
-	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)), "confirmed order");
-	Link(&rebuilt, NULL, 1);
-	Link(sample + 1, &rebuilt, 0);
-	layers.level = (struct RenderSpan){(uintptr_t)commands.geometry, (uintptr_t)(commands.geometry + 1)};
-	expected[5] = &rebuilt;
-	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, sample, 2, 0, 0) &&
+	SceneOrder_Clear(depths, len(depths));
+	SceneOrder_Push(root, &commands.hud);
+	SceneOrder_Push(root + 1, &commands.back);
+	SceneOrder_Insert(root + 1, depths, depths + 2);
+	SceneOrder_Push(root + 1, &commands.front);
+	SceneOrder_Push(depths, &commands.geometry);
+	SceneOrder_Push(depths + 2, &commands.effect);
+	u32 *expected[] = {root + 1, &commands.front, &commands.effect, &commands.geometry, &commands.back, root, &commands.hud};
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, NULL, 2, 3, 0) &&
+	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)), "private depths and empty slots");
+	SceneOrder_Push(sample + 1, &rebuilt);
+	layers.level = (struct RenderSpan){(uintptr_t)&commands.geometry, (uintptr_t)&commands.effect};
+	expected[3] = &rebuilt;
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, sample, 2, 3, 0) &&
 	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)), "sample order");
-	CTR_TEST_CHECK(commands.hud == 0x01000000 && commands.front == commands.hud && commands.back == commands.hud, "direct commands remain untouched");
+	CTR_TEST_CHECK(commands.hud == 0x01000000 && commands.geometry == commands.hud &&
+	               commands.effect == commands.hud, "no command contains a link");
 	struct DB db = {0};
 	db.primMem.capacityBytes = sizeof(commands);
+	db.otMem.capacityBytes = sizeof(depths);
 	SceneOrder_Prepare(&db);
 	CTR_TEST_CHECK(sceneOrder.confirmed.count == len(expected), "first frame ready for replay");
 	SceneOrder_Begin(root, len(root));
@@ -123,6 +153,7 @@ static void TestNativeOrder(void)
 int main(void)
 {
 	TestNativeOrder();
+	TestOffscreenRange();
 	TestTokenRanges();
 	TestPausedViews();
 	u32 live[2] = {0}, sample[2] = {0};

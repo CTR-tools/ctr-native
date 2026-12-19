@@ -136,8 +136,8 @@ static u32 *VehGroundShadow_EmitFootprintTriangle(u32 *prim, u32 *ot, u32 texel,
 			memcpy(face->geometry.uv[i], &texel, 2);
 			memcpy(i ? face->colors[i - 1] : face->geometry.rgb, &corners[i].color, 3);
 		}
-		face->geometry.link = *ot | (NATIVE_CLIPPED_WORDS << 24);
-		*ot = CtrGpu_PrimToOTLink24(prim);
+		face->geometry.link = NATIVE_CLIPPED_WORDS << 24;
+		AddPrim(ot, prim);
 		return (u32 *)(face + 1);
 	}
 	prim[1] = corners[0].color | VEH_GROUND_SHADOW_FOOTPRINT_CODE_GT3_SEMI;
@@ -149,8 +149,7 @@ static u32 *VehGroundShadow_EmitFootprintTriangle(u32 *prim, u32 *ot, u32 texel,
 	prim[7] = corners[2].color;
 	prim[8] = corners[2].screen;
 	prim[9] = texel;
-	prim[0] = *ot | VEH_GROUND_SHADOW_FOOTPRINT_GPU_TAG_POLY_GT3;
-	*ot = (u32)CtrGpu_PrimToOTLink24(prim);
+	CtrGpu_SubmitPacket(ot, prim, VEH_GROUND_SHADOW_FOOTPRINT_GPU_TAG_POLY_GT3);
 	return prim + VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLE_WORDS;
 }
 

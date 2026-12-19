@@ -2009,10 +2009,7 @@ static u32 *Ovr226_800a2690_ResolveWaterListInheritedOtEntry(struct PushBuffer *
 
 static void DrawLevelOvr1P_AddRawPrimToOt(struct PrimMem *primMem, void *packet, u32 wordCount, u32 *otEntry)
 {
-	u32 *packetTag = packet;
-
-	*packetTag = CtrGpu_PackOTTag(*otEntry, wordCount << 24);
-	*otEntry = CtrGpu_PrimToOTLink24(packet);
+	CtrGpu_SubmitPacket(otEntry, packet, wordCount << 24);
 	// NOTE(aalhendi): Retail keeps the overlay primitive count in `sp`, seeded
 	// from PrimMem+0x14 and stored back at the epilogue.
 	primMem->primitiveCount++;

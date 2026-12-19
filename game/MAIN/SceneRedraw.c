@@ -37,8 +37,6 @@ struct SceneBuffers
 
 static struct SceneBuffers sceneBuffers;
 
-
-
 static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 {
 	struct SceneBuffers *buf = &sceneBuffers;
@@ -85,7 +83,7 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	game->otSwapchainDB[game->swapchainIndex] = buf->root;
 	game->pushBuffer_UI.ptrOT = draw->otMem.uiOT = buf->root + 1;
 	game->ptrRenderBucketInstance = buf->entries;
-	if (!NativeGpuLinks_RegisterRange(buf->arena, primBytes + otBytes + roots * sizeof(u32), NULL))
+	if (!sceneOrder.root && !NativeGpuLinks_RegisterRange(buf->arena, primBytes + otBytes + roots * sizeof(u32), NULL))
 	{
 		return false;
 	}
@@ -192,7 +190,8 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 			if (CtrGpu_IsCurrentOTRange(renderCapture.game->backBuffer, live->ptrOT, live->renderBucketOTRangeEnd))
 			{
 				buf->packets.offscreen = (struct SceneOffscreen){
-					.environment = nextPrim(live->renderBucketOTRangeEnd), .liveStart = live->ptrOT,
+					.environment = sceneOrder.root ? SceneOrder_Command(live->renderBucketOTRangeEnd) : nextPrim(live->renderBucketOTRangeEnd),
+					.liveStart = live->ptrOT,
 					.sampleEnd = buf->fruit.renderBucketOTRangeEnd, .sampleStart = buf->fruit.ptrOT,
 				};
 			}
@@ -339,6 +338,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		MainFrame_RegisterGpuLinkRanges(source);
 		return false;
 	}
+	size_t confirmedEntries = sceneOrder.count;
 	GTERegisters saved = gteRegs;
 	u8 *scratch = gCTRNativeScratchpadBase;
 	memcpy(buf->scratch, scratch, sizeof(buf->scratch));
@@ -383,6 +383,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		ok = NativeGpu_DrawSample(root, buf->packets.items, buf->packets.count);
 		NativeGpu_EndScreenMotion();
 	}
+	sceneOrder.count = confirmedEntries;
 	NativeLevelFaces_SwapSample(redrawLevel);
 	NativePgxp_EndSample();
 	MainFrame_RegisterGpuLinkRanges(source);

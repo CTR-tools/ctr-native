@@ -100,8 +100,7 @@ void DecalMP_02(struct GameTracker *gGT)
 				if ((entry->pb.ptrOT != NULL) && (entry->pb.renderBucketOTRangeEnd != NULL))
 				{
 					u32 *cameraOT = gGT->pushBuffer[cameraID].ptrOT;
-					*entry->pb.ptrOT = cameraOT[0x3ff];
-					cameraOT[0x3ff] = CtrGpu_PrimToOTLink24(entry->pb.renderBucketOTRangeEnd);
+					SceneOrder_AttachRange(cameraOT + 0x3ff, entry->pb.ptrOT, entry->pb.renderBucketOTRangeEnd);
 				}
 			}
 

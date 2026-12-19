@@ -86,7 +86,7 @@ static void RedBeaker_EmitDrawMode(u32 **primCursor, u32 *ot, u32 drawMode)
 
 	packet->drawMode = drawMode;
 	packet->terminator = 0;
-	CtrGpu_LinkPacket24(ot, &packet->tag, packet, 0x02000000);
+	CtrGpu_SubmitPacket(ot, packet, 0x02000000);
 	*primCursor = (u32 *)(packet + 1);
 }
 

@@ -1643,7 +1643,7 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 		VEH_WARP_DUST_WORD((output), 12) = MFC2(17); \
 	} while (0)
 #define VehWarpDust_StoreInitialProjection(output, scratch) VehWarpDust_StoreProjection(output)
-#define VehWarpDust_LinkPacket(ot, prim)                    CtrGpu_LinkPacket24((ot), (u32 *)(prim), (prim), VEH_WARP_DUST_PACKET_TAG)
+#define VehWarpDust_LinkPacket(ot, prim)                    CtrGpu_SubmitPacket((ot), (prim), VEH_WARP_DUST_PACKET_TAG)
 #define VehWarpDust_SetupCameraOffsets(pb, scratch, cameraZ, offsetX, offsetY)                                                       \
 	do                                                                                                                               \
 	{                                                                                                                                \

@@ -147,7 +147,7 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 			packet->xy3 = CTR_PackS16Pair(x + w, y + h);
 			packet->colorAndCode = (strength < 0) ? 0x2affffff : 0x2a000000;
 
-			CtrGpu_LinkPacket24(ot, &packet->tag, packet, 0x09000000);
+			CtrGpu_SubmitPacket(ot, packet, 0x09000000);
 		}
 		nextPrim = (u32 *)(packet + 1);
 	}

@@ -1362,10 +1362,8 @@ void CS_Thread_InterpolateFramesMS(struct Thread *t)
 			depth = CS_INTERPOLATE_LINE_MAX_OT_INDEX;
 		}
 
-		// OT entries already contain a 24-bit link, including on native.
 		ot = (u32 *)&pb->ptrOT[depth];
-		packet->tag = *ot | CS_INTERPOLATE_LINE_OT_TAG;
-		*ot = CtrGpu_PrimToOTLink24(packet);
+		CtrGpu_SubmitPacket(ot, packet, CS_INTERPOLATE_LINE_OT_TAG);
 		packet++;
 	}
 

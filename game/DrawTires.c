@@ -454,8 +454,7 @@ static void DrawTires_LinkPrimitive(struct DrawTiresScratch *scratch, POLY_FT4 *
 	}
 
 	u32 *otSlot = (u32 *)(u32)selectedOTSlot;
-	p->tag = CtrGpu_PackOTTag(*otSlot, ProjectedQuad_Tag());
-	*otSlot = (u32)CtrGpu_PrimToOTLink24(p);
+	CtrGpu_SubmitPacket(otSlot, p, ProjectedQuad_Tag());
 }
 
 static int DrawTiresSolid_EmitProjectedWheel(struct DrawTiresScratch *scratch, struct DrawTiresSolidProjectedWheel *selected, struct PrimMem *primMem,

@@ -26,7 +26,7 @@ static inline void ProjectedEffects_Rain(u32 **cursor, u32 *ot, u32 first, u32 s
 	{
 		struct NativeEffectLine *line = (void *)*cursor;
 		ProjectedEffects_Line(line, first, second, 0, a, b);
-		CtrGpu_LinkPacket24(ot, &line->link, line, NATIVE_EFFECT_LINE_WORDS << 24);
+		CtrGpu_SubmitPacket(ot, line, NATIVE_EFFECT_LINE_WORDS << 24);
 		*cursor = (u32 *)(line + 1);
 		return;
 	}
@@ -35,7 +35,7 @@ static inline void ProjectedEffects_Rain(u32 **cursor, u32 *ot, u32 first, u32 s
 	CtrGpu_WritePackedXY(&line->x0, a);
 	CtrGpu_WriteColorCode(&line->r1, second);
 	CtrGpu_WritePackedXY(&line->x1, b);
-	CtrGpu_LinkPacket24(ot, &line->tag, line, 0x04000000);
+	CtrGpu_SubmitPacket(ot, line, 0x04000000);
 	*cursor = (u32 *)(line + 1);
 }
 

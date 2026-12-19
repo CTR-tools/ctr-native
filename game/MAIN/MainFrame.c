@@ -9,6 +9,10 @@ static void MainFrame_RegisterGpuLinkRanges(struct GameTracker *gGT)
 	static const char *const swapchainLabels[2] = {"swapchain OT0", "swapchain OT1"};
 
 	NativeGpuLinks_Reset();
+	if (sceneOrder.root)
+	{
+		return;
+	}
 
 	// NOTE(aalhendi): Retail links PS1 RAM addresses directly in 24-bit GPU
 	// tags. Native keeps the same packet shape, but maps the double-buffered
@@ -87,13 +91,12 @@ void MainFrame_ResetDB(struct GameTracker *gGT)
 	db->primMem.primitiveCount = 0;
 	db->otMem.cursor = db->otMem.start;
 
-	MainFrame_RegisterGpuLinkRanges(gGT);
-
 	CTR_EmptyFunc_MainFrame_ResetDB();
 	DecalGlobal_EmptyFunc_MainFrame_ResetDB(gGT);
 
 	size_t words = SCENE_VIEW_WORDS * gGT->numPlyrCurrGame + SCENE_UI_WORDS;
 	SceneOrder_Begin(g_config.renderer == RENDERER_NATIVE ? (u32 *)otSwapchainDB : NULL, words);
+	MainFrame_RegisterGpuLinkRanges(gGT);
 	if (!sceneOrder.root)
 	{
 		ClearOTagR((u32 *)otSwapchainDB, words);

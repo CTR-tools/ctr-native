@@ -518,3 +518,5 @@ int main(void)
 	CTR_TEST_CHECK(AxesAndProjectionStayBounded(1), "reflected wheel axes and unfiltered projections stay bounded");
 	return CtrTest_Summary();
 }
+
+#include <platform/native_prim.c>

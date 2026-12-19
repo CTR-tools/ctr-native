@@ -726,11 +726,6 @@ static struct ParticleRenderListTrig Particle_RenderList_ReadTrig(s32 angle)
 	return trig;
 }
 
-static void Particle_RenderList_LinkPrimitive(u32 *tagWord, const void *packet, u32 *ot, u32 tag)
-{
-	CtrGpu_LinkPacket24(ot, tagWord, packet, tag);
-}
-
 static void Particle_RenderList_LinkAndAdvance(u32 **primCursor, struct Particle *particle, struct InstDrawPerPlayer *idpp,
                                                u16 flagsSetColor, s32 depth, u32 *defaultOT)
 {
@@ -775,7 +770,7 @@ static void Particle_RenderList_LinkAndAdvance(u32 **primCursor, struct Particle
 	const bool native = g_config.renderer == RENDERER_NATIVE;
 	const size_t bytes = line ? (native ? sizeof(struct NativeEffectLine) : sizeof(struct ParticleSpecialPacket)) : ProjectedQuad_Size();
 	const u32 words = bytes / sizeof(u32);
-	Particle_RenderList_LinkPrimitive(prim, prim, &otBase[otIndex], (words - 1) << 24);
+	CtrGpu_SubmitPacket(&otBase[otIndex], prim, (words - 1) << 24);
 	*primCursor += words;
 }
 

@@ -283,3 +283,5 @@ int main(void)
 
 	return CtrTest_Summary();
 }
+
+#include <platform/native_prim.c>

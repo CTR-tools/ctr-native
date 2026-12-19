@@ -290,11 +290,6 @@ static void Torch_WriteUvPair(enum TorchUvSlot slot, struct TorchPointSource sou
 	}
 }
 
-static void Torch_LinkPrimitive(u32 *tagWord, const void *packet, u32 *ot, u32 tag)
-{
-	CtrGpu_LinkPacket24(ot, tagWord, packet, tag);
-}
-
 static u32 *Torch_EmitFT3(u32 *prim, u32 *ot, struct TorchPointSource uv0, struct TorchPointSource uv1, struct TorchPointSource uv2,
                           struct TorchPointSource xy0, struct TorchPointSource xy1, struct TorchPointSource xy2)
 {
@@ -312,7 +307,7 @@ static u32 *Torch_EmitFT3(u32 *prim, u32 *ot, struct TorchPointSource uv0, struc
 	CtrGpu_WritePackedUVWord(&poly->u1, scratch->uv1.word);
 	CtrGpu_WritePackedXY(&poly->x2, Torch_ReadRingPointWord(xy2));
 	CtrGpu_WritePackedUVWord(&poly->u2, scratch->uv23.word);
-	Torch_LinkPrimitive(&poly->tag, poly, ot, 0x07000000);
+	CtrGpu_SubmitPacket(ot, poly, 0x07000000);
 
 	return (u32 *)(poly + 1);
 }
@@ -340,7 +335,7 @@ static u32 *Torch_EmitFT4(u32 *prim, u32 *ot, struct TorchPointSource uv0, struc
 	CtrGpu_WritePackedUVWord(&poly->u2, uv23);
 	CtrGpu_WritePackedXY(&poly->x3, Torch_ReadRingPointWord(xy3));
 	CtrGpu_WritePackedUVWord(&poly->u3, uv23 >> 16);
-	Torch_LinkPrimitive(&poly->tag, poly, ot, 0x09000000);
+	CtrGpu_SubmitPacket(ot, poly, 0x09000000);
 
 	return (u32 *)(poly + 1);
 }

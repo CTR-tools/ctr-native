@@ -1,3 +1,4 @@
+#include <platform/graphics/native_order.h>
 #include <common.h>
 
 // NOTE(aalhendi): Index from the AnimTex base so GCC preserves retail's signed 16-bit frame index and pointer-add order.
@@ -118,8 +119,5 @@ void CTR_CycleTex_AllModels(u32 numModels, struct Model **pModelArray, int timer
 
 void CTR_CycleTex_2p3p4pWumpaHUD(u32 *ptrActiveTex, u32 *ptrArray, int numFrames)
 {
-	ptrArray[0] = ptrActiveTex[0];
-	ptrArray += numFrames;
-	ptrArray--;
-	ptrActiveTex[0] = CtrGpu_PrimToOTLink24(ptrArray);
+	SceneOrder_AttachRange(ptrActiveTex, ptrArray, ptrArray + numFrames - 1);
 }

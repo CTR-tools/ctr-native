@@ -10,11 +10,6 @@ enum
 };
 
 
-static u32 CAM_SkyboxGlow_PrimAddr(const void *prim)
-{
-	return CtrGpu_PrimToOTLink24(prim);
-}
-
 static u32 CAM_SkyboxGlow_PackXY(s32 x, s32 y)
 {
 	return ((u32)(u16)x) | ((u32)(u16)y << 16);
@@ -83,8 +78,7 @@ static void CAM_SkyboxGlow_EmitG3(struct PrimMem *primMem, u32 *ot, u32 color0, 
 	CtrGpu_WritePackedXY(&poly->x1, xy1);
 	CtrGpu_WriteColorCode(&poly->r2, color2 & 0xffffff);
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x06000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x06000000);
 
 	primMem->cursor = poly + 1;
 }
@@ -101,8 +95,7 @@ static void CAM_SkyboxGlow_EmitG4(struct PrimMem *primMem, u32 *ot, u32 color0, 
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
 	CtrGpu_WriteColorCode(&poly->r3, color3 & 0xffffff);
 	CtrGpu_WritePackedXY(&poly->x3, xy3);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x08000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x08000000);
 
 	primMem->cursor = poly + 1;
 }
@@ -115,8 +108,7 @@ static void CAM_SkyboxGlow_EmitF3(struct PrimMem *primMem, u32 *ot, u32 color, u
 	CtrGpu_WritePackedXY(&poly->x0, xy0);
 	CtrGpu_WritePackedXY(&poly->x1, xy1);
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x04000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x04000000);
 
 	primMem->cursor = poly + 1;
 }
@@ -130,8 +122,7 @@ static void CAM_SkyboxGlow_EmitF4(struct PrimMem *primMem, u32 *ot, u32 color, u
 	CtrGpu_WritePackedXY(&poly->x1, xy1);
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
 	CtrGpu_WritePackedXY(&poly->x3, xy3);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x05000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x05000000);
 
 	primMem->cursor = poly + 1;
 }
@@ -342,8 +333,7 @@ void CAM_ClearScreen(struct GameTracker *gGT)
 			*(s32 *)&tile->r0 = *(s32 *)&level1->clearColor[0].rgb[0];
 			tile->code = 0x2;
 
-			tile->tag = CtrGpu_PackOTTag(*(u32 *)endOT, 0x3000000);
-			*(u32 *)endOT = CtrGpu_PrimToOTLink24(tile);
+			CtrGpu_SubmitPacket(endOT, tile, 0x03000000);
 
 			tile++;
 		}
@@ -359,8 +349,7 @@ void CAM_ClearScreen(struct GameTracker *gGT)
 			*(s32 *)&tile->r0 = *(s32 *)&level1->clearColor[1].rgb[0];
 			tile->code = 0x2;
 
-			tile->tag = CtrGpu_PackOTTag(*(u32 *)endOT, 0x3000000);
-			*(u32 *)endOT = CtrGpu_PrimToOTLink24(tile);
+			CtrGpu_SubmitPacket(endOT, tile, 0x03000000);
 
 			tile++;
 		}

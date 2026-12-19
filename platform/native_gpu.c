@@ -1842,7 +1842,17 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
 
-	if (!singlePrimitive && !NativeGpuLinks_IsRegisteredHostPointer(p) && !isendprim(p))
+	if (!singlePrimitive && !packets && sceneOrder.root && p == sceneOrder.root + sceneOrder.words - 1)
+	{
+		packets = sceneOrder.confirmed.items;
+		count = sceneOrder.confirmed.count;
+		if (!count)
+		{
+			NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
+			return;
+		}
+	}
+	if (!singlePrimitive && !packets && !NativeGpuLinks_IsRegisteredHostPointer(p) && !isendprim(p))
 	{
 		char packetRegion[64];
 		NativeGpu_FormatPointerRegion(packetRegion, sizeof(packetRegion), (uintptr_t)p);
@@ -1872,16 +1882,6 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 	}
 	else
 	{
-		if (!packets && sceneOrder.root && p == sceneOrder.root + sceneOrder.words - 1)
-		{
-			packets = sceneOrder.confirmed.items;
-			count = sceneOrder.confirmed.count;
-		}
-		if (packets && !count)
-		{
-			NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
-			return;
-		}
 		size_t index = 0;
 		u8 *basePacket = (u8 *)p;
 		while (true)

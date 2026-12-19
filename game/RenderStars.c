@@ -194,7 +194,7 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 					const struct NativeEffectPoint xy = ProjectedEffects_Point(2, sxy);
 					*point = (struct NativeEffectLine){.rgb = {colorByte, colorByte, colorByte}, .code = NATIVE_EFFECT_LINE,
 					                                   .endColor = color, .points = {xy, xy}};
-					CtrGpu_LinkPacket24(ot, &point->link, point, NATIVE_EFFECT_LINE_WORDS << 24);
+					CtrGpu_SubmitPacket(ot, point, NATIVE_EFFECT_LINE_WORDS << 24);
 					prim = (u32 *)(point + 1);
 					starIndex--;
 					continue;
@@ -203,7 +203,7 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 
 				CtrGpu_WriteColorCode(&star->r0, color);
 				CtrGpu_WritePackedXY(&star->x0, sxy);
-				CtrGpu_LinkPacket24(ot, &star->tag, star, 0x02000000);
+				CtrGpu_SubmitPacket(ot, star, 0x02000000);
 				prim = (u32 *)(star + 1);
 			}
 
@@ -215,7 +215,7 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 		struct CtrGpuDrawModePacket *drawMode = (struct CtrGpuDrawModePacket *)prim;
 		drawMode->drawMode = 0xe1000a20;
 		drawMode->terminator = 0;
-		CtrGpu_LinkPacket24(ot, &drawMode->tag, drawMode, 0x02000000);
+		CtrGpu_SubmitPacket(ot, drawMode, 0x02000000);
 		prim = (u32 *)(drawMode + 1);
 	}
 

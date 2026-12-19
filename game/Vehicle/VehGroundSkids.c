@@ -66,7 +66,7 @@ static void VehGroundSkids_Subset1(struct GameTracker *gGT, u32 *currXY, u32 *pr
 	{
 		struct NativeClippedFace *face = (void *)poly;
 		*face = (struct NativeClippedFace){.geometry = {
-		    .link = *ot | (NATIVE_CLIPPED_WORDS << 24),
+		    .link = NATIVE_CLIPPED_WORDS << 24,
 		    .code = NATIVE_CLIPPED_FACE | NATIVE_QUAD_BLEND,
 		    .page = page >> 16, .clut = CTR_ReadU32LE(&tex->u0) >> 16,
 		    .uv = {{tex->u0, tex->v0}, {tex->u1, tex->v1}, {tex->u3, tex->v3}, {tex->u2, tex->v2}},
@@ -79,7 +79,7 @@ static void VehGroundSkids_Subset1(struct GameTracker *gGT, u32 *currXY, u32 *pr
 	}
 	else
 	{
-		poly[0] = *ot | VEH_GROUND_SKIDS_GPU_TAG_POLY_GT4;
+		poly[0] = VEH_GROUND_SKIDS_GPU_TAG_POLY_GT4;
 		poly[1] = poly[4] = scratch->colorNear;
 		poly[7] = poly[10] = scratch->colorFar;
 		poly[2] = currXY[0];
@@ -91,7 +91,7 @@ static void VehGroundSkids_Subset1(struct GameTracker *gGT, u32 *currXY, u32 *pr
 		CtrGpu_WritePackedUV((u8 *)&poly[9], CTR_ReadU16LE(&tex->u2));
 		CtrGpu_WritePackedUV((u8 *)&poly[12], CTR_ReadU16LE(&tex->u3));
 	}
-	*ot = CtrGpu_PrimToOTLink24(poly);
+	AddPrim(ot, poly);
 	memory->cursor = (u8 *)poly + bytes;
 }
 

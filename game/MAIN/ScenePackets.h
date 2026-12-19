@@ -1,6 +1,7 @@
 #pragma once
 
 #include <common.h>
+#include <platform/graphics/native_order.h>
 
 struct RenderSpan
 {
@@ -13,8 +14,6 @@ struct SceneLayers
 	struct RenderSpan *models;
 	size_t spans;
 };
-
-#include <platform/graphics/native_order.h>
 
 static bool ScenePackets_Replaced(const struct SceneLayers *layers, uintptr_t address)
 {
@@ -51,12 +50,62 @@ static bool ScenePackets_Append(struct ScenePacketList *buf, u32 *packet)
 	return true;
 }
 
+struct SceneCursor
+{
+	size_t head, resume;
+	u32 *first, *slot;
+};
+
+// Private ranges contain only commands. Resume the parent layer once all
+// depths of the model have been consumed.
+static inline u32 *SceneCursor_Next(struct SceneCursor *cursor, size_t *budget)
+{
+	while (cursor->head || cursor->slot)
+	{
+		if (!*budget || cursor->head > sceneOrder.count)
+		{
+			*budget = 0;
+			return NULL;
+		}
+		--*budget;
+		if (!cursor->head)
+		{
+			if (cursor->slot == cursor->first)
+			{
+				cursor->slot = NULL;
+				cursor->head = cursor->resume;
+			}
+			else
+			{
+				cursor->head = *--cursor->slot;
+			}
+			continue;
+		}
+		const struct SceneEntry *entry = &sceneOrder.entries[cursor->head - 1];
+		cursor->head = entry->previous;
+		if (!entry->rangeEnd)
+		{
+			return entry->command;
+		}
+		cursor->first = entry->command;
+		cursor->slot = entry->rangeEnd;
+		cursor->resume = cursor->head;
+		cursor->head = *cursor->slot;
+	}
+	return NULL;
+}
+
+static inline u32 *ScenePackets_Next(struct SceneCursor *cursor, u32 *packet, size_t *budget)
+{
+	return cursor ? SceneCursor_Next(cursor, budget) : nextPrim(packet);
+}
+
 static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struct SceneLayers *layers, u32 *original,
                                         u32 *sampleRoot, size_t words, size_t extraWords, uintptr_t modelEnd)
 {
 	buf->count = 0;
 	bool native = original == sceneOrder.root;
-	size_t budget = buf->capacity + 2 * extraWords;
+	size_t budget = buf->capacity + 2 * extraWords + (native ? sceneOrder.count : 0);
 	while (words)
 	{
 		size_t i = --words;
@@ -64,69 +113,69 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 		{
 			return false;
 		}
-		size_t head = native ? sceneOrder.heads[i] : 0;
-		bool direct = false;
-		u32 *live = nextPrim(original + i), *sample = sampleRoot ? nextPrim(sampleRoot + i) : NULL;
+		struct SceneCursor liveOrder = {.head = original[i]};
+		struct SceneCursor sampleOrder = {.head = sampleRoot ? sampleRoot[i] : 0};
+		struct SceneCursor *source = native ? &liveOrder : NULL;
+		struct SceneCursor *replacement = native ? &sampleOrder : NULL;
+		u32 *live = ScenePackets_Next(source, original + i, &budget);
+		u32 *sample = sampleRoot ? ScenePackets_Next(replacement, sampleRoot + i, &budget) : NULL;
 		u32 *liveEnd = !native && i ? original + i - 1 : NULL;
 		u32 *sampleEnd = sampleRoot && !native && i ? sampleRoot + i - 1 : NULL;
-		while (head || live != liveEnd || sample != sampleEnd)
+		while (live != liveEnd || sample != sampleEnd)
 		{
-			if (!live && head)
-			{
-				live = sceneOrder.entries[head - 1].command;
-				direct = true;
-			}
 			if (!budget || (!live && live != liveEnd) || (!sample && sample != sampleEnd))
 			{
 				return false;
 			}
 			budget--;
-			if (!direct && live != liveEnd && (!getlen(live) || ScenePackets_Replaced(layers, (uintptr_t)live)))
+			if (live != liveEnd && (!getlen(live) || (sampleRoot && ScenePackets_Replaced(layers, (uintptr_t)live))))
 			{
-				live = nextPrim(live);
+				live = ScenePackets_Next(source, live, &budget);
 				continue;
 			}
 			if (sample != sampleEnd && !getlen(sample))
 			{
-				sample = nextPrim(sample);
+				sample = ScenePackets_Next(replacement, sample, &budget);
 				continue;
 			}
 			uintptr_t boundary = (uintptr_t)sample >= modelEnd ? layers->level.first :
 			                     (layers->spans ? layers->models[0].first : layers->level.first);
 			bool takeSample = live == liveEnd || (sample != sampleEnd && (uintptr_t)live < boundary);
-			u32 **cursor = takeSample ? &sample : &live;
-			if (!ScenePackets_Append(buf, *cursor))
+			if (!ScenePackets_Append(buf, takeSample ? sample : live))
 			{
 				return false;
 			}
-			const struct SceneOffscreen *pass = &buf->offscreen;
-			if (!takeSample && !direct && live == pass->environment)
+			if (takeSample)
 			{
-				for (u32 *part = pass->sampleEnd; part != pass->sampleStart; part = nextPrim(part))
-				{
-					if (!part || !budget || (getlen(part) && !ScenePackets_Append(buf, part)))
-					{
-						return false;
-					}
-					budget--;
-				}
-				live = nextPrim(pass->liveStart);
+				sample = ScenePackets_Next(replacement, sample, &budget);
 				continue;
 			}
-			if (!takeSample && direct)
+			const struct SceneOffscreen *pass = &buf->offscreen;
+			if (live == pass->environment)
 			{
-				const struct SceneEntry *entry = &sceneOrder.entries[head - 1];
-				live = nextPrim(&entry->preceding);
-				head = entry->previous;
-				direct = false;
+				if (native)
+				{
+					liveOrder.first = pass->sampleStart;
+					liveOrder.slot = pass->sampleEnd;
+					liveOrder.head = *pass->sampleEnd;
+				}
+				else
+				{
+					for (u32 *part = pass->sampleEnd; part != pass->sampleStart; part = nextPrim(part))
+					{
+						if (!part || !budget || (getlen(part) && !ScenePackets_Append(buf, part)))
+						{
+							return false;
+						}
+						budget--;
+					}
+					live = pass->liveStart;
+				}
 			}
-			else
-			{
-				*cursor = nextPrim(*cursor);
-			}
+			live = ScenePackets_Next(source, live, &budget);
 		}
 	}
-	return true;
+	return budget != 0;
 }
 
 static inline void SceneOrder_Prepare(const struct DB *db)

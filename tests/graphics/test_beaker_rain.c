@@ -105,3 +105,5 @@ int main(void)
 	CTR_TEST_CHECK(db.primMem.cursor == packets[0], "no room for rain mode");
 	return CtrTest_Summary();
 }
+
+#include <platform/native_prim.c>

@@ -116,8 +116,7 @@ void RB_Spider_DrawWebs(struct Thread *t, struct PushBuffer *pb)
 				ot += depth;
 
 				// The OT already holds a 24-bit link; the packet adds five command words.
-				p->tag = *ot | 0x5000000;
-				*ot = CtrGpu_PrimToOTLink24(p);
+				CtrGpu_SubmitPacket(ot, p, 0x05000000);
 				p++;
 			}
 

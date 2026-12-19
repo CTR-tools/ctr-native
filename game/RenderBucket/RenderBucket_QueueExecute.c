@@ -631,8 +631,8 @@ static void RenderBucket_LinkPrimRaw(u32 *otEntry, void *prim, u32 lenWord)
 {
 	// NOTE(aalhendi): Source-backs DrawInstPrim_Normal's retail OT tag write at
 	// 0x8006ae50-0x8006ae64.
-	RenderBucket_WritePackedWord(prim, CtrGpu_PackOTTag(*otEntry, lenWord));
-	*otEntry = RenderBucket_OTAddress(prim);
+	RenderBucket_WritePackedWord(prim, lenWord);
+	AddPrim(otEntry, prim);
 }
 
 static const u32 sRenderBucketDispatchTable8008a428[8] = {
@@ -1613,7 +1613,6 @@ static int RenderBucket_AllocateOTRange(struct RenderBucketQueueState *queueStat
 	u32 *rangeEnd;
 	u32 *newCurr;
 	u32 *otSlot;
-	u32 prevOtSlotHead;
 	int range;
 	int byteOffset;
 
@@ -1653,13 +1652,14 @@ static int RenderBucket_AllocateOTRange(struct RenderBucketQueueState *queueStat
 		return 0;
 	}
 
-	// NOTE(aalhendi): Retail 0x80071218-0x800712f4 links per-instance OT ranges
-	// by writing raw 24-bit primitive tags. Native uses the same tag-chain shape
-	// with explicit C pointer masking.
 	queueState->otCurr = newCurr;
 
 	byteOffset = RenderBucket_ClampOTByteOffset(RenderBucket_MipsAdd(viewDepth >> 6, depthBias));
 
+	if (sceneOrder.root)
+	{
+		SceneOrder_Clear(rangeStart, range + 1);
+	}
 	if (usePushBuffer != 0)
 	{
 		// NOTE(aalhendi): Source-backs QueueDraw 0x800712bc-0x800712c8.
@@ -1673,15 +1673,15 @@ static int RenderBucket_AllocateOTRange(struct RenderBucketQueueState *queueStat
 	else
 	{
 		otSlot = RenderBucket_OTSlotAtByteOffset(queueState->otBase, byteOffset);
-		prevOtSlotHead = otSlot[0];
-		// NOTE(aalhendi): Retail stores the OT slot before rangeStart[0].
-		otSlot[0] = RenderBucket_OTAddress(rangeEnd);
-		rangeStart[0] = prevOtSlotHead;
+		SceneOrder_AttachRange(otSlot, rangeStart, rangeEnd);
 	}
 
-	for (u32 *entry = rangeStart; entry != rangeEnd; entry++)
+	if (!sceneOrder.root)
 	{
-		entry[1] = RenderBucket_OTAddress(entry);
+		for (u32 *entry = rangeStart; entry != rangeEnd; entry++)
+		{
+			entry[1] = RenderBucket_OTAddress(entry);
+		}
 	}
 
 	return RenderBucket_AddressSubOffset(rangeStart, RenderBucket_MipsSll(minDepth, 2));
@@ -2613,6 +2613,10 @@ static struct TextureLayout *RenderBucket_GetCommandTexture(struct RenderBucketD
 
 static int RenderBucket_OTEntryPassesDpctGate(const u32 *otEntry)
 {
+	if (sceneOrder.root)
+	{
+		return 1;
+	}
 	u32 addr = RenderBucket_OTAddress((void *)otEntry);
 
 	// NOTE(aalhendi): Retail tests the post-depth-bin OT entry register with
@@ -3070,7 +3074,7 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
 	if ((texWord1 & 0x00600000U) != 0)
 	{
-		u32 otSide = RenderBucket_OTAddress(otEntry) << 3;
+		u32 otSide = sceneOrder.root ? 0 : RenderBucket_OTAddress(otEntry) << 3;
 
 		// NOTE(aalhendi): Retail tests raw OT pointer bits here. Native uses the
 		// 24-bit OT/tag address domain so host pointer high bits cannot affect
@@ -3696,7 +3700,7 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 
 	if ((texWord1 & 0x00600000U) != 0)
 	{
-		u32 otSide = RenderBucket_OTAddress(otEntry) << 3;
+		u32 otSide = sceneOrder.root ? 0 : RenderBucket_OTAddress(otEntry) << 3;
 
 		if ((s32)(otSide & (u32)signedTest) < 0)
 		{
