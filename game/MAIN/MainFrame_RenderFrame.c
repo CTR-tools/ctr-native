@@ -937,6 +937,8 @@ void RenderVSYNC(struct GameTracker *gGT)
 	context = ScreenKey(context, gGT->gameMode1 & (PAUSE_ALL | MAIN_MENU | GAME_CUTSCENE | LOADING | END_OF_RACE));
 	screen->context = ScreenKey(context, (uintptr_t)sdata->ptrActiveMenu);
 	NativeGpu_PrepareScreenMotion(screen);
+	// The first wait can already replay this frame before RenderSubmit.
+	SceneOrder_Prepare(gGT->backBuffer);
 	gGT->clockDurationStall = Timer_GetTime_Total();
 
 	// render checkered flag
@@ -1001,7 +1003,6 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	bool captureScreen = !(gGT->gameMode1 & LOADING) &&
 	                     (renderCapture.screen.elementCount || (renderCapture.valid && renderCapture.epoch == renderHistoryEpoch));
-	SceneOrder_Prepare(gGT->backBuffer);
 	SceneRedraw_Validate(gGT);
 	NativeGpu_BeginScreenMotion(captureScreen ? &renderCapture.screen : NULL, FP_ONE);
 	DrawOTag(ot);

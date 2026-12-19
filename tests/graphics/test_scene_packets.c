@@ -105,8 +105,16 @@ static void TestNativeOrder(void)
 	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, sample, 2, 0, 0) &&
 	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)), "sample order");
 	CTR_TEST_CHECK(commands.hud == 0x01000000 && commands.front == commands.hud && commands.back == commands.hud, "direct commands remain untouched");
+	struct DB db = {0};
+	db.primMem.capacityBytes = sizeof(commands);
+	SceneOrder_Prepare(&db);
+	CTR_TEST_CHECK(sceneOrder.confirmed.count == len(expected), "first frame ready for replay");
 	SceneOrder_Begin(root, len(root));
-	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, NULL, 2, 0, 0) && list.count == 2, "reset layers");
+	CTR_TEST_CHECK(sceneOrder.confirmed.items && !sceneOrder.confirmed.count, "retained storage has no current commands");
+	CTR_TEST_CHECK(SceneOrder_Push(root, &commands.hud), "HUD-only frame");
+	SceneOrder_Prepare(&db);
+	CTR_TEST_CHECK(sceneOrder.confirmed.count == 3 && sceneOrder.confirmed.items[2] == &commands.hud,
+	               "replay only uses the current frame");
 	SceneOrder_Begin(NULL, 0);
 	CTR_TEST_CHECK(!SceneOrder_Push(root, &commands.hud), "classic submission bypasses direct commands");
 	SceneOrder_Shutdown();

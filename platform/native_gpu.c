@@ -1877,6 +1877,11 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 			packets = sceneOrder.confirmed.items;
 			count = sceneOrder.confirmed.count;
 		}
+		if (packets && !count)
+		{
+			NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
+			return;
+		}
 		size_t index = 0;
 		u8 *basePacket = (u8 *)p;
 		while (true)
