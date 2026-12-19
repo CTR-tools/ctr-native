@@ -15,7 +15,7 @@ void CameraView_PrepareTick(struct GameTracker *game)
 	for (int i = 0; i < game->numPlyrCurrGame; i++)
 	{
 		struct PushBuffer *view = &game->pushBuffer[i];
-		PushBuffer_UpdateFrustum(view);
+		PushBuffer_UpdateFrustum(view, i);
 		// Crystal Challenge rewards read the last logical view's camera Z.
 		s_pushBufferFrustumSavedCameraZ = view->pos.z;
 	}
@@ -100,7 +100,7 @@ struct CameraView CameraView_Capture(const struct PushBuffer *source)
 
 // The caller owns a separate draw buffer and supplies consecutive views of one camera.
 // On a cut or a layout change, use the new view directly.
-void CameraView_Rebuild(struct PushBuffer *target, const struct CameraView *from, const struct CameraView *to,
+void CameraView_Rebuild(struct PushBuffer *target, int viewIndex, const struct CameraView *from, const struct CameraView *to,
                         const struct GameTracker *game, int phase)
 {
 	phase = PresentationPhase_Bounded(game, phase);
@@ -131,5 +131,5 @@ void CameraView_Rebuild(struct PushBuffer *target, const struct CameraView *from
 		CameraView_Interpolate(&target->pos, &target->rot, &from->pose, &to->pose, phase);
 	}
 	target->distanceToScreen_CURR = target->distanceToScreen_PREV;
-	PushBuffer_UpdateFrustum(target);
+	PushBuffer_UpdateFrustum(target, viewIndex);
 }

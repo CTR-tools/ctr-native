@@ -17,16 +17,28 @@ static inline struct SceneRenderer SceneRenderer_Select(const struct GameTracker
 {
 	// The title keeps four player slots even when it only draws the logo.
 	const bool title = (game->gameMode1 & MAIN_MENU) != 0;
-	const bool native = mode == RENDERER_NATIVE && game->numPlyrCurrGame == 1;
+	const bool native = mode == RENDERER_NATIVE;
+	const bool world = native && game->numPlyrCurrGame > 0 && game->numPlyrCurrGame <= len(game->pushBuffer);
 	return (struct SceneRenderer){
-	    .nativeLevel = meshDiagnostic ? game->levelID == targetLevel : native,
-	    .nativeModels = native || (mode == RENDERER_NATIVE && title),
-	    .transformWorld = native && raster && !title,
+	    .nativeLevel = meshDiagnostic ? game->levelID == targetLevel : world && game->numPlyrCurrGame == 1,
+	    .nativeModels = world || (native && title),
+	    .transformWorld = world && raster && !title,
 	};
 }
 
 static inline bool SceneRenderer_TransformModel(const struct SceneRenderer *renderer, const struct GameTracker *game,
                                                 const struct PushBuffer *view, u32 flags)
 {
-	return renderer->transformWorld && view == &game->pushBuffer[0] && !(flags & SCREENSPACE_INSTANCE);
+	if (!renderer->transformWorld || (flags & SCREENSPACE_INSTANCE))
+	{
+		return false;
+	}
+	for (int i = 0; i < game->numPlyrCurrGame; i++)
+	{
+		if (view == &game->pushBuffer[i])
+		{
+			return true;
+		}
+	}
+	return false;
 }

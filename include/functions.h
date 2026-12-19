@@ -668,7 +668,7 @@ void PROC_StartSearch_Self(struct ScratchpadStruct *sps);
 void ThTick_SetAndExec(struct Thread *thread, void (*funcThTick)(struct Thread *));
 
 void PushBuffer_Init(struct PushBuffer *pb, int id, int total);
-void PushBuffer_UpdateFrustum(struct PushBuffer *pb);
+void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex);
 s32 PushBuffer_GetFrustumSavedCameraZ(void);
 void PushBuffer_SetPsyqGeom(struct PushBuffer *pb);
 void PushBuffer_SetMatrixVP(struct PushBuffer *pb);

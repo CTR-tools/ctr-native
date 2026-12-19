@@ -44,5 +44,5 @@ struct CameraView
 const struct CameraProjection *CameraView_Projection(const struct PushBuffer *source);
 void CameraView_PrepareTick(struct GameTracker *game);
 struct CameraView CameraView_Capture(const struct PushBuffer *source);
-void CameraView_Rebuild(struct PushBuffer *target, const struct CameraView *from, const struct CameraView *to,
+void CameraView_Rebuild(struct PushBuffer *target, int viewIndex, const struct CameraView *from, const struct CameraView *to,
                         const struct GameTracker *game, int phase);

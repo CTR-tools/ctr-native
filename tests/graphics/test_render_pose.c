@@ -68,7 +68,20 @@ static void TestSceneRenderer(void)
 	{
 		game.numPlyrCurrGame = players;
 		route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
-		CTR_TEST_CHECK(!route.nativeModels && !route.nativeLevel && !route.transformWorld, "split views keep their per-player routing");
+		CTR_TEST_CHECK(route.nativeModels && !route.nativeLevel && route.transformWorld, "split models are independent of level routing");
+		for (int i = 0; i < (int)len(game.pushBuffer); i++)
+		{
+			CTR_TEST_CHECK(SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),
+			               "each active player owns a world view");
+		}
+		CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
+		               !SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[players - 1], SCREENSPACE_INSTANCE),
+		               "split HUD retains its own projection");
+		for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP_PERSPECTIVE; mode++)
+		{
+			route = SceneRenderer_Select(&game, mode, false, 0, true);
+			CTR_TEST_CHECK(!route.nativeModels && !route.nativeLevel && !route.transformWorld, "compatibility split routes stay independent");
+		}
 	}
 	game.numPlyrCurrGame = 1;
 	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP_PERSPECTIVE; mode++)

@@ -339,7 +339,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	for (int i = 0; !renderCapture.hudOnly && i < renderHistory.views; i++)
 	{
 		struct PushBuffer *pb = &buf->game.pushBuffer[i];
-		CameraView_Rebuild(pb, &renderHistory.previous[i], &renderHistory.current[i], source, phase);
+		CameraView_Rebuild(pb, i, &renderHistory.previous[i], &renderHistory.current[i], source, phase);
 		changed |= memcmp(&pb->matrix_ViewProj, &source->pushBuffer[i].matrix_ViewProj, sizeof(MATRIX)) != 0;
 	}
 	bool ok = SceneRedraw_Models(buf, phase);

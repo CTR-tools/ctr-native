@@ -132,7 +132,7 @@ static void TestCameraViews(void)
 	CameraView_PrepareTick(&game);
 	const struct CameraView to = CameraView_Capture(source);
 	const struct PushBuffer saved = *source;
-	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE / 2);
+	CameraView_Rebuild(&target, 0, &from, &to, &game, FP_ONE / 2);
 	CTR_TEST_CHECK(target.pos.x == 60 && target.pos.y == 10 && target.pos.z == 200, "midpoint in world coordinates");
 	CTR_TEST_CHECK_EQ(target.rot.y, 0, "heading crosses zero on the short arc");
 	CTR_TEST_CHECK_EQ(target.distanceToScreen_PREV, 224, "zoom uses the same phase");
@@ -142,17 +142,17 @@ static void TestCameraViews(void)
 	CTR_TEST_CHECK(target.ptrOT == &ot, "target retains its own ordering table");
 	CTR_TEST_CHECK_EQ(PushBuffer_GetFrustumSavedCameraZ(), -321, "presentation preserves the last logical viewport Z");
 	CTR_TEST_CHECK(memcmp(source, &saved, sizeof(saved)) == 0, "sampling leaves the original push buffer intact");
-	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE + 1);
+	CameraView_Rebuild(&target, 0, &from, &to, &game, FP_ONE + 1);
 	CTR_TEST_CHECK(memcmp(&source->matrix_ViewProj, &target.matrix_ViewProj, sizeof(MATRIX)) == 0, "endpoint reproduces the projection");
 	CTR_TEST_CHECK(memcmp(source->frustumPlanes, target.frustumPlanes, sizeof(target.frustumPlanes)) == 0, "endpoint reproduces culling planes");
 	game.gameMode1 = PAUSE_ALL;
-	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE / 2);
+	CameraView_Rebuild(&target, 0, &from, &to, &game, FP_ONE / 2);
 	CTR_TEST_CHECK_EQ(target.pos.z, 100, "pause holds the starting pose");
 	game.gameMode1 = 0;
-	CameraView_Rebuild(&target, NULL, &to, &game, 0);
+	CameraView_Rebuild(&target, 0, NULL, &to, &game, 0);
 	CTR_TEST_CHECK_EQ(target.pos.z, 300, "a camera cut takes the new pose");
 	const struct CameraView second = CameraView_Capture(&game.pushBuffer[1]);
-	CameraView_Rebuild(&target, &to, &second, &game, FP_ONE / 2);
+	CameraView_Rebuild(&target, 0, &to, &second, &game, FP_ONE / 2);
 	CTR_TEST_CHECK_EQ(target.pos.z, -321, "different viewports never blend");
 }
 
@@ -166,11 +166,11 @@ static void TestMovingFrustum(void)
 	const struct CameraView left = CameraView_Capture(&source);
 	source.pos.x = 1200;
 	const struct CameraView right = CameraView_Capture(&source);
-	CameraView_Rebuild(&view, &left, &right, &game, 0);
+	CameraView_Rebuild(&view, 0, &left, &right, &game, 0);
 	CTR_TEST_CHECK(!RenderLists_BoxPassesFrustum(&view, &box), "level box starts outside the view");
-	CameraView_Rebuild(&view, &left, &right, &game, FP_ONE / 2);
+	CameraView_Rebuild(&view, 0, &left, &right, &game, FP_ONE / 2);
 	CTR_TEST_CHECK(RenderLists_BoxPassesFrustum(&view, &box), "intermediate view finds geometry absent at both endpoints");
-	CameraView_Rebuild(&view, &left, &right, &game, FP_ONE);
+	CameraView_Rebuild(&view, 0, &left, &right, &game, FP_ONE);
 	CTR_TEST_CHECK(!RenderLists_BoxPassesFrustum(&view, &box), "level box exits the moving view");
 }
 
@@ -189,7 +189,7 @@ static void TestPreciseCamera(void)
 	NativePgxp_SetPosition(&source.pos, &source.pos.x, end);
 	const struct CameraView to = CameraView_Capture(&source);
 	NativePgxp_EndFrame();
-	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE / 2);
+	CameraView_Rebuild(&target, 0, &from, &to, &game, FP_ONE / 2);
 	double rotation[9], translation[3];
 	const MATRIX *vp = &target.matrix_ViewProj;
 	NativePgxp_GetTransform(vp, &vp->m[0][0], vp->t, rotation, translation);
@@ -199,6 +199,46 @@ static void TestPreciseCamera(void)
 	const struct CameraProjection *projection = CameraView_Projection(&target);
 	CTR_TEST_CHECK(projection && !CameraView_Projection(&source) && fabs(projection->translation[0] + 12.0) < 0.0001,
 	               "the sampled view retains its projection after the shadow generation ends");
+}
+
+static void TestSplitProjections(void)
+{
+	static struct GameTracker game;
+	struct PushBuffer sample[len(game.pushBuffer)] = {0};
+	g_config.renderer = RENDERER_NATIVE;
+	for (int players = (int)len(game.pushBuffer); players > 0; players--)
+	{
+		game.numPlyrCurrGame = players;
+		for (int i = 0; i < players; i++)
+		{
+			PushBuffer_Init(&game.pushBuffer[i], i, players);
+			game.pushBuffer[i].pos.z = 100 * (i + 1);
+		}
+		CameraView_PrepareTick(&game);
+		for (int i = 0; i < players; i++)
+		{
+			struct PushBuffer *view = &game.pushBuffer[i];
+			const struct CameraProjection *projection = CameraView_Projection(view);
+			CTR_TEST_CHECK(projection && projection->position[2] == view->pos.z, "every confirmed camera retains its own position");
+			CTR_TEST_CHECK(!CameraView_Projection(&sample[i]), "new tick retires sampled projections");
+		}
+		for (int i = 0; i < players; i++)
+		{
+			struct CameraView from = CameraView_Capture(&game.pushBuffer[i]);
+			struct CameraView to = from;
+			to.pose.position.z += 20;
+			to.pose.precisePosition[2] += 20;
+			CameraView_Rebuild(&sample[i], i, &from, &to, &game, FP_ONE / 2);
+		}
+		for (int i = 0; i < (int)len(sample); i++)
+		{
+			const struct CameraProjection *projection = CameraView_Projection(&sample[i]);
+			CTR_TEST_CHECK(i < players ? projection && projection->position[2] == game.pushBuffer[i].pos.z + 10 : !projection,
+			               "only active interpolated cameras have a current projection");
+			CTR_TEST_CHECK(!CameraView_Projection(&game.pushBuffer[i]), "sampling retires the confirmed camera set");
+		}
+	}
+	NativePgxp_EndFrame();
 }
 
 int main(void)
@@ -211,5 +251,6 @@ int main(void)
 	TestCameraViews();
 	TestMovingFrustum();
 	TestPreciseCamera();
+	TestSplitProjections();
 	return CtrTest_Summary();
 }

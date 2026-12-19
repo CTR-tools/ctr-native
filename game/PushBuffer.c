@@ -274,11 +274,20 @@ void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *ba
 	}
 }
 
-static struct CameraProjection worldProjection;
+// Confirmed and sampled scenes each build their active views in slot order.
+static struct CameraProjection worldProjections[len(((struct GameTracker *)0)->pushBuffer)];
+static int worldProjectionCount;
 
 const struct CameraProjection *CameraView_Projection(const struct PushBuffer *source)
 {
-	return worldProjection.source == source ? &worldProjection : NULL;
+	for (int i = 0; i < worldProjectionCount; i++)
+	{
+		if (worldProjections[i].source == source && source)
+		{
+			return &worldProjections[i];
+		}
+	}
+	return NULL;
 }
 
 static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProjection *out)
@@ -580,7 +589,7 @@ static void PushBuffer_UpdateFrustum_ReadMAC(s32 *x, s32 *y, s32 *z)
 	*z = MFC2_S(27);
 }
 
-void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
+void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex)
 {
 	int cameraPosX;
 	int cameraPosY;
@@ -610,8 +619,10 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 	int max_Z;
 
 	struct ScratchpadFrustum *spf = CTR_SCRATCHPAD_PTR(struct ScratchpadFrustum, 0);
-	worldProjection.source = NULL;
-	PushBuffer_BuildMatrixVP(pb, &worldProjection);
+	worldProjectionCount = viewIndex + 1;
+	struct CameraProjection *projection = &worldProjections[viewIndex];
+	projection->source = NULL;
+	PushBuffer_BuildMatrixVP(pb, projection);
 
 	cameraPosX = pb->pos.x;
 	cameraPosY = pb->pos.y;
