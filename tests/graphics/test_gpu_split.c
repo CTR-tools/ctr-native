@@ -463,8 +463,34 @@ static void TestModelIndexEquality(void)
 	}
 }
 
+static void TestPolygonShadowPrefetch(void)
+{
+	CTR_TEST_SECTION("Only legacy polygons prefetch PGXP coordinates");
+	u32 link = 0;
+	CTR_TEST_CHECK(!NativeGpu_HasPolygonShadow((const u8 *)&link, 0), "empty link has no opcode");
+	P_TAG tag = {0};
+	const u8 *packet = (const u8 *)&tag;
+	tag.code = NATIVE_MODEL_TRI | NATIVE_MODEL_TEXTURE;
+	CTR_TEST_CHECK(!NativeGpu_HasPolygonShadow(packet, NATIVE_MODEL_WORDS), "native model owns its vertices");
+	for (unsigned i = 0; i < 4; i++)
+	{
+		tag.code = NATIVE_LEVEL_QUAD | NativeLevel_ViewBits(i) | NATIVE_LEVEL_BLEND;
+		CTR_TEST_CHECK(!NativeGpu_HasPolygonShadow(packet, NATIVE_LEVEL_WORDS), "native view uses the resident mesh");
+	}
+	setSprt(&tag);
+	CTR_TEST_CHECK(!NativeGpu_HasPolygonShadow(packet, tag.len), "sprites use rectangle coordinates");
+	setPolyF3(&tag);
+	CTR_TEST_CHECK(NativeGpu_HasPolygonShadow(packet, tag.len), "smallest flat triangle");
+	setPolyF4(&tag);
+	CTR_TEST_CHECK(NativeGpu_HasPolygonShadow(packet, tag.len), "flat quad shares the native command length");
+	setPolyGT4(&tag);
+	setSemiTrans(&tag, 1);
+	CTR_TEST_CHECK(NativeGpu_HasPolygonShadow(packet, tag.len), "blended textured Gouraud quad");
+}
+
 int main(void)
 {
+	TestPolygonShadowPrefetch();
 	TestModelIndexEquality();
 	TestPolygonPositions();
 	TestSplitCompatibility();

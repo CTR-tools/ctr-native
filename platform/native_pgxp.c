@@ -106,7 +106,7 @@ enum
 	NATIVE_PGXP_CACHE_LINE = 64,
 };
 
-void NativePgxp_PrefetchShadow(const void *packet)
+void NativePgxp_PrefetchShadow(const void *packet, unsigned words)
 {
 	const NativePgxpPrimSlot *slot = NativePgxp_PrimSlot(packet, NULL);
 
@@ -116,7 +116,11 @@ void NativePgxp_PrefetchShadow(const void *packet)
 	}
 
 	const char *bytes = (const char *)slot;
-	for (size_t offset = 0; offset < NATIVE_PGXP_PREFETCH_WORDS * sizeof(NativePgxpPrimSlot); offset += NATIVE_PGXP_CACHE_LINE)
+	if (words > NATIVE_PGXP_PREFETCH_WORDS)
+	{
+		words = NATIVE_PGXP_PREFETCH_WORDS;
+	}
+	for (size_t offset = 0; offset < words * sizeof(*slot); offset += NATIVE_PGXP_CACHE_LINE)
 	{
 		_mm_prefetch(bytes + offset, _MM_HINT_T0);
 	}

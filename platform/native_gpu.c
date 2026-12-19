@@ -1507,21 +1507,26 @@ internal void NativeGpu_FormatPointerRegion(char *dst, size_t dstSize, uintptr_t
 	snprintf(dst, dstSize, "unknown");
 }
 
-// The ordering table visits packets in depth order, not memory order, so each one
-// starts out of cache. Asking for the next packet and its PGXP shadow while the
-// current one is parsed overlaps those misses with useful work.
+// Only legacy flat and Gouraud polygons look up projected vertices. An
+// empty ordering-table link has no opcode, so check the payload size first.
+static inline bool NativeGpu_HasPolygonShadow(const u8 *packet, unsigned words)
+{
+	enum { MIN_POLYGON_WORDS = sizeof(POLY_F3) / sizeof(u32) - P_LEN, FAMILY_MASK = 0xe0, POLYGON = 0x20 };
+	return words >= MIN_POLYGON_WORDS && (getcode(packet) & FAMILY_MASK) == POLYGON;
+}
+
 internal void NativeGpu_PrefetchPacket(const u8 *packet)
 {
-	enum
-	{
-		PACKET_CACHE_LINE = 64,
-	};
-
+	enum { PACKET_CACHE_LINE = 64 };
 	_mm_prefetch((const char *)packet, _MM_HINT_T0);
 	_mm_prefetch((const char *)packet + PACKET_CACHE_LINE, _MM_HINT_T0);
-	if (NATIVE_PGXP_ACTIVE() && !(nativeLevelFaces.direct && getlen(packet) == NATIVE_LEVEL_WORDS))
+	if (NATIVE_PGXP_ACTIVE())
 	{
-		NativePgxp_PrefetchShadow(packet);
+		const unsigned words = getlen(packet);
+		if (NativeGpu_HasPolygonShadow(packet, words))
+		{
+			NativePgxp_PrefetchShadow(packet, words + P_LEN);
+		}
 	}
 }
 
