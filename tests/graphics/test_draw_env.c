@@ -33,7 +33,7 @@ int NativePgxp_GetPosition(const void *key, const s16 *vector, float *out)
 {
 	(void)key; (void)vector; (void)out; CtrTest_Bail("unexpected PGXP position"); return 0;
 }
-void NativePgxp_CameraRotation(const float *angles, double *rotation)
+void NativeProjection_CameraRotation(const float *angles, double *rotation)
 {
 	(void)angles; (void)rotation; CtrTest_Bail("unexpected PGXP rotation");
 }

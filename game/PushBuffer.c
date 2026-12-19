@@ -290,7 +290,7 @@ const struct CameraProjection *CameraView_Projection(const struct PushBuffer *so
 	return NULL;
 }
 
-static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProjection *out)
+static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProjection *out, const struct CameraPose *pose)
 {
 	// CameraMatrix
 	u32 uVar3;
@@ -419,11 +419,17 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 		// GTE transforms every level vertex through these matrices, so keeping
 		// the unrounded values is what lets a sub-pixel position and a retail
 		// integer describe the same edge.
-		float pos[3], rot[3];
-		NativePgxp_GetPosition(&pb->pos, &pb->pos.x, pos);
-		NativePgxp_GetPosition(&pb->rot, &pb->rot.x, rot);
+		const bool native = g_config.renderer == RENDERER_NATIVE && pose;
+		float legacyPos[3], legacyRot[3];
+		if (!native)
+		{
+			NativePgxp_GetPosition(&pb->pos, &pb->pos.x, legacyPos);
+			NativePgxp_GetPosition(&pb->rot, &pb->rot.x, legacyRot);
+		}
+		const float *pos = native ? pose->precisePosition : legacyPos;
+		const float *rot = native ? pose->preciseRotation : legacyRot;
 		double camera[9];
-		NativePgxp_CameraRotation(rot, camera);
+		NativeProjection_CameraRotation(rot, camera);
 		double view[9], translation[3];
 		const double cameraPos[3] = {pos[0], pos[1], pos[2]};
 
@@ -436,13 +442,16 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 				translation[row] -= camera[col * 3 + row] * pos[col];
 			}
 		}
-		for (int i = 0; i < 9; i++)
+		if (!native)
 		{
-			camera[i] *= 4096.0;
+			for (int i = 0; i < 9; i++)
+			{
+				camera[i] *= 4096.0;
+			}
+			NativePgxp_SetTransform(&pb->matrix_Camera, &pb->matrix_Camera.m[0][0], pb->matrix_Camera.t, camera, cameraPos);
+			NativePgxp_SetTransform(&pb->matrix_CameraTranspose, &pb->matrix_CameraTranspose.m[0][0], pb->matrix_CameraTranspose.t, view,
+			                        translation);
 		}
-		NativePgxp_SetTransform(&pb->matrix_Camera, &pb->matrix_Camera.m[0][0], pb->matrix_Camera.t, camera, cameraPos);
-		NativePgxp_SetTransform(&pb->matrix_CameraTranspose, &pb->matrix_CameraTranspose.m[0][0], pb->matrix_CameraTranspose.t, view,
-		                        translation);
 
 		// The retail code above scales the same axes; mirror those factors.
 		for (int col = 0; col < 3; col++)
@@ -466,9 +475,12 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 			out->source = pb;
 			memcpy(out->rotation, view, sizeof(view));
 			memcpy(out->translation, translation, sizeof(translation));
-			memcpy(out->position, pos, sizeof(pos));
+			out->pose = *pose;
 		}
-		NativePgxp_SetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, translation);
+		if (!native)
+		{
+			NativePgxp_SetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, translation);
+		}
 	}
 
 	return;
@@ -477,7 +489,7 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 
 void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 {
-	PushBuffer_BuildMatrixVP(pb, NULL);
+	PushBuffer_BuildMatrixVP(pb, NULL, NULL);
 }
 
 static void PushBuffer_SetFrustumPlane_LoadAxisVector(int x, int y, int z)
@@ -589,7 +601,7 @@ static void PushBuffer_UpdateFrustum_ReadMAC(s32 *x, s32 *y, s32 *z)
 	*z = MFC2_S(27);
 }
 
-void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex)
+void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct CameraPose *pose)
 {
 	int cameraPosX;
 	int cameraPosY;
@@ -622,7 +634,7 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex)
 	worldProjectionCount = viewIndex + 1;
 	struct CameraProjection *projection = &worldProjections[viewIndex];
 	projection->source = NULL;
-	PushBuffer_BuildMatrixVP(pb, projection);
+	PushBuffer_BuildMatrixVP(pb, projection, pose);
 
 	cameraPosX = pb->pos.x;
 	cameraPosY = pb->pos.y;

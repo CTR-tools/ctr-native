@@ -45,3 +45,10 @@ void NativeProjection_InvalidateTransform(int reg);
 // the result untouched, when the retail registers have to be passed instead.
 int NativeProjection_TransformPrecise(int mx, int cv, const double *input, double *result);
 void NativeProjection_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result);
+
+// Camera rotation matrix in Q12 from float angles, before ConvertRotToMatrix
+// rounds it.
+void NativeProjection_CameraRotation(const float *angles, double *rotation);
+// Matrix->view translation, following the GTE's signed input and IR saturation.
+void NativeProjection_ModelViewTranslation(const double *view, const s32 *position, const s16 *fraction,
+                                     const s16 *camera, const float *preciseCamera, double *translation);

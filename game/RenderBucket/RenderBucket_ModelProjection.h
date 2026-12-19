@@ -1,5 +1,5 @@
-#ifndef RENDERBUCKET_PGXP_TRANSLATION_H
-#define RENDERBUCKET_PGXP_TRANSLATION_H
+#ifndef RENDERBUCKET_MODEL_PROJECTION_H
+#define RENDERBUCKET_MODEL_PROJECTION_H
 
 #include <platform/native_pgxp.h>
 #include "RenderPose.h"
@@ -33,8 +33,8 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 	}
 	else
 	{
-		NativePgxp_ModelViewTranslation(projection ? projection->rotation : view, pose->matrix.t, pose->translationFraction,
-		                                &pb->pos.x, projection ? projection->position : cameraPos, result);
+		NativeProjection_ModelViewTranslation(projection ? projection->rotation : view, pose->matrix.t, pose->translationFraction,
+		                                &pb->pos.x, projection ? projection->pose.precisePosition : cameraPos, result);
 	}
 
 	// Mirror RenderBucket_AdjustViewPositionForMvp: near instances are shifted up
@@ -50,6 +50,12 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 		result[0] *= 0.25;
 		result[1] *= 0.25;
 		result[2] *= 0.25;
+	}
+
+	if (projection)
+	{
+		NativeProjection_LoadBank(4, NULL, result);
+		return;
 	}
 
 	for (int i = 0; i < 9; i++)

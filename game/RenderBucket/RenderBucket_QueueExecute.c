@@ -4,7 +4,7 @@
 #include <platform/config/native_config.h>
 #include <platform/graphics/native_draw_distance.h>
 #include <render_bucket_scratch.h>
-#include "RenderBucket_PgxpTranslation.h"
+#include "RenderBucket_ModelProjection.h"
 #include "RenderPoseCache.h"
 #include "RenderFace.h"
 #include "../ProjectionEye.h"
@@ -1355,7 +1355,10 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 			}
 		}
 		state->composed = true;
-		RenderBucket_StoreMvpRotationPrecise(idpp, result, state->translation);
+		if (!state->projection)
+		{
+			RenderBucket_StoreMvpRotationPrecise(idpp, result, state->translation);
+		}
 	}
 
 	*projectionMvp = idpp->mvp;
@@ -1899,7 +1902,7 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	RenderBucket_AdjustViewPositionForMvp(&pose, &viewPos);
 	RenderBucket_StoreMvpTranslation(idpp, &viewPos);
 	matrixState.composed = false;
-	matrixState.projection = renderCapture.renderer.transformWorld ? CameraView_Projection(pb) : NULL;
+	matrixState.projection = renderCapture.renderer.nativeModels && g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL;
 	RenderBucket_StoreMvpTranslationPrecise(pb, &pose, idpp, viewDepth, matrixState.projection, matrixState.translation);
 	mh = RenderBucket_SelectModelHeader(inst, pb, &lodIndex, &lodExhausted, viewDepth);
 	if (mh == 0)
@@ -1953,18 +1956,37 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	RenderBucket_SelectRetailHandlers(&queuedFlags, &split, &drawFunc, &uncompressFunc);
 	rbi->inst = inst;
 	rbi->instPlayerBase = instPlayerBase;
-	if (renderCapture.renderer.transformWorld)
+	if (renderCapture.renderer.nativeModels)
 	{
 		// One slot per admitted queue entry. The retail entry ABI is eight bytes.
 		struct NativeModelTransform transform = {0};
-		if (matrixState.projection && matrixState.composed && !(inst->flags & SCREENSPACE_INSTANCE))
+		if (renderCapture.renderer.transformWorld && matrixState.projection && matrixState.composed && !(inst->flags & SCREENSPACE_INSTANCE))
 		{
 			CameraProjection_Rows(transform.rows, matrixState.rotation, matrixState.translation);
 			transform.lens[0] = pb->rect.w >> 1;
 			transform.lens[1] = pb->rect.h >> 1;
 			transform.lens[2] = (u16)pb->distanceToScreen_PREV;
 		}
-		NativeModels_AddTransform(&nativeModels[queueState->sample != NULL], &transform);
+		struct NativeModelStream *stream = &nativeModels[queueState->sample != NULL];
+		const u32 index = NativeModels_AddTransform(stream, &transform);
+		if (matrixState.projection && index)
+		{
+			struct NativeModelProjection *queued = &stream->projections[index - 1];
+			queued->active = true;
+			memcpy(queued->translation, matrixState.translation, sizeof(queued->translation));
+			// A split can replace the composed rotation with identity for Execute.
+			if (matrixState.composed && !memcmp(projectionMvp.m, idpp->mvp.m, sizeof(projectionMvp.m)))
+			{
+				memcpy(queued->rotation, matrixState.rotation, sizeof(queued->rotation));
+			}
+			else
+			{
+				for (int i = 0; i < 9; i++)
+				{
+					queued->rotation[i] = idpp->mvp.m[i / 3][i % 3];
+				}
+			}
+		}
 	}
 	if (candidate)
 	{
@@ -5162,8 +5184,17 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		scratch->frameOrigin.z = mf->pos.z;
 	}
 
-	gte_SetRotMatrix(&idpp->mvp);
-	gte_SetTransMatrix(&idpp->mvp);
+	const struct NativeModelProjection *projection = ctx->models && ctx->queueIndex < ctx->models->transformCount
+	    ? &ctx->models->projections[ctx->queueIndex] : NULL;
+	if (projection && projection->active)
+	{
+		CameraProjection_Load(&idpp->mvp, 0, projection->rotation, projection->translation);
+	}
+	else
+	{
+		gte_SetRotMatrix(&idpp->mvp);
+		gte_SetTransMatrix(&idpp->mvp);
+	}
 	scratch->instFlags = idpp->instFlags;
 	scratch->split.alphaScale = idpp->alphaScale;
 	if ((idpp->instFlags & SPLIT_STATE_MASK) != 0)
@@ -5215,7 +5246,7 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 	scratch->pushBufferPtr32 = 0;
 	for (; entry->inst != 0; entry++)
 	{
-		struct RenderBucketDrawContext ctx = {0};
+		struct RenderBucketDrawContext ctx = {.models = models, .queueIndex = entry - first};
 
 		scratch->nextEntryPtr32 = (u32)(u32)(entry + 1);
 
@@ -5227,8 +5258,6 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 			continue;
 		}
 
-		ctx.models = models;
-		ctx.queueIndex = entry - first;
 		ctx.transformWorld = SceneRenderer_TransformModel(renderer, game, ctx.pb, ctx.inst->flags);
 		void *start = memory->cursor;
 		int kart = -1;

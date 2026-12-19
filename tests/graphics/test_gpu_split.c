@@ -724,9 +724,11 @@ int main(void)
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 3 && v[0].x == 1.25f && v[0].y == 4 && v[0].w == 500 &&
 	               v[0].a == 2 && v[0]._p1 == 0 && v[0].levelOffset[0] == offsetX && v[0].levelOffset[1] == offsetY,
 	               "local coordinates retain the draw offset and carry the matrix index across bytes");
+	sampleStream->projections[0].active = true;
 	NativeModels_Begin(true);
 	CTR_TEST_CHECK(!sampleStream->transformCount && confirmed->transformCount == 256, "resampling preserves confirmed matrices");
 	NativeModels_AddTransform(sampleStream, &matrix);
+	CTR_TEST_CHECK(!sampleStream->projections[0].active, "reused slots discard the previous sample projection");
 	NativeModels_Begin(false);
 	CTR_TEST_CHECK(!sampleStream->transformCount && !confirmed->transformCount, "a confirmed frame retires both matrix ranges");
 	CTR_TEST_SECTION("Model indexing preserves all corner attributes and draw order");

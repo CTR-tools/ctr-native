@@ -201,6 +201,29 @@ static void TestPreciseCamera(void)
 	               "the sampled view retains its projection after the shadow generation ends");
 }
 
+static void TestNativeDriverTransition(void)
+{
+	static struct GameTracker game;
+	struct PushBuffer *view = &game.pushBuffer[0], sample = {0};
+	const SVec3 start = {.x = 10}, angles = {0};
+	g_config.renderer = RENDERER_NATIVE;
+	game.numPlyrCurrGame = 1;
+	PushBuffer_Init(view, 0, 1);
+	view->pos.x = 13;
+	CameraView_TransitionDriver(&game, view, &start, &angles, FP_ONE / 2);
+	NativePgxp_EndFrame();
+	CameraView_PrepareTick(&game);
+	const struct CameraView from = CameraView_Capture(view);
+	CTR_TEST_CHECK(from.pose.position.x == 11 && from.pose.precisePosition[0] == 11.5f,
+	               "native transition retains the fractional camera position without PGXP");
+	CameraView_PrepareTick(&game);
+	const struct CameraView to = CameraView_Capture(view);
+	CTR_TEST_CHECK(to.pose.precisePosition[0] == 11, "transition precision expires after one tick");
+	CameraView_Rebuild(&sample, 0, &from, &to, &game, FP_ONE / 2);
+	CTR_TEST_CHECK(CameraView_Capture(&sample).pose.precisePosition[0] == 11.25f,
+	               "native sampling uses the captured fractional endpoint");
+}
+
 static void TestSplitProjections(void)
 {
 	static struct GameTracker game;
@@ -219,7 +242,7 @@ static void TestSplitProjections(void)
 		{
 			struct PushBuffer *view = &game.pushBuffer[i];
 			const struct CameraProjection *projection = CameraView_Projection(view);
-			CTR_TEST_CHECK(projection && projection->position[2] == view->pos.z, "every confirmed camera retains its own position");
+			CTR_TEST_CHECK(projection && projection->pose.precisePosition[2] == view->pos.z, "every confirmed camera retains its own position");
 			CTR_TEST_CHECK(!CameraView_Projection(&sample[i]), "new tick retires sampled projections");
 		}
 		for (int i = 0; i < players; i++)
@@ -233,7 +256,7 @@ static void TestSplitProjections(void)
 		for (int i = 0; i < (int)len(sample); i++)
 		{
 			const struct CameraProjection *projection = CameraView_Projection(&sample[i]);
-			CTR_TEST_CHECK(i < players ? projection && projection->position[2] == game.pushBuffer[i].pos.z + 10 : !projection,
+			CTR_TEST_CHECK(i < players ? projection && projection->pose.precisePosition[2] == game.pushBuffer[i].pos.z + 10 : !projection,
 			               "only active interpolated cameras have a current projection");
 			CTR_TEST_CHECK(!CameraView_Projection(&game.pushBuffer[i]), "sampling retires the confirmed camera set");
 		}
@@ -251,6 +274,7 @@ int main(void)
 	TestCameraViews();
 	TestMovingFrustum();
 	TestPreciseCamera();
+	TestNativeDriverTransition();
 	TestSplitProjections();
 	return CtrTest_Summary();
 }

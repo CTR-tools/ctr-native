@@ -1,3 +1,4 @@
+#include "CameraView.h"
 #include <common.h>
 
 static inline u32 FLARE_PackXY(s16 x, s16 y)
@@ -53,7 +54,15 @@ void FLARE_ThTick(struct Thread *th)
 	}
 
 	PushBuffer_SetPsyqGeom(pb);
-	gte_SetLightMatrix(&pb->matrix_ViewProj);
+	const struct CameraProjection *projection = g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL;
+	if (projection)
+	{
+		CameraProjection_Load(&pb->matrix_ViewProj, 1, projection->rotation, NULL);
+	}
+	else
+	{
+		gte_SetLightMatrix(&pb->matrix_ViewProj);
+	}
 
 	s32 relX = ((s32) * (s16 *)&flare[1] - pb->matrix_Camera.t[0]) << 2;
 	s32 relY = ((s32) * (s16 *)((u8 *)flare + 6) - pb->matrix_Camera.t[1]) << 2;

@@ -421,46 +421,6 @@ void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *t
 	NativeProjection_LoadBank(bank, rotationValid ? slot->preciseRotation : NULL, translationValid ? slot->preciseTranslation : NULL);
 }
 
-void NativePgxp_CameraRotation(const float *angles, double *rotation)
-{
-	const double radians = 6.28318530717958647692 / 4096.0;
-	const double sx = sin(angles[0] * radians), cx = cos(angles[0] * radians);
-	const double sy = sin(angles[1] * radians), cy = cos(angles[1] * radians);
-	const double sz = sin(angles[2] * radians), cz = cos(angles[2] * radians);
-	// ConvertRotToMatrix composes Ry * Rx * Rz.
-	const double camera[9] = {cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx, cx * sz, cx * cz, -sx,
-	                          -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx};
-
-	memcpy(rotation, camera, sizeof(camera));
-}
-
-void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, const s16 *fraction,
-                                     const s16 *camera, const float *preciseCamera, double *translation)
-{
-	double relative[3];
-
-	for (int col = 0; col < 3; col++)
-	{
-		// QueueDraw writes the integer camera-relative position to IR1..IR3,
-		// which sign-extend only the low 16 bits, so the integer input has to be
-		// wrapped before the camera's residual is added back.
-		relative[col] = (s16)((u32)position[col] - (u32)(s32)camera[col]);
-		relative[col] += (double)fraction[col] / 4096.0;
-		relative[col] -= (double)preciseCamera[col] - camera[col];
-	}
-
-	for (int row = 0; row < 3; row++)
-	{
-		translation[row] = 0.0;
-		for (int col = 0; col < 3; col++)
-		{
-			translation[row] += view[row * 3 + col] * relative[col] / 4096.0;
-		}
-		// The view-position MVMVA saturates IR before the near/DRAW_HUGE scaling.
-		translation[row] = translation[row] < -32768.0 ? -32768.0 : (translation[row] > 32767.0 ? 32767.0 : translation[row]);
-	}
-}
-
 internal NativePgxpPositionSlot *NativePgxp_PositionSlot(const void *key, bool write)
 {
 	const u32 hash = (u32)((uintptr_t)key >> 1) * 2654435761u;

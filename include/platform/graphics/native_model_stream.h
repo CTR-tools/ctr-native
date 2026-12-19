@@ -26,6 +26,14 @@ struct NativeModelTransform
 	float lens[4];
 };
 
+// CPU projection still drives culling and special model passes. Keep Q12
+// products in double alongside the float rows uploaded to the GPU.
+struct NativeModelProjection
+{
+	double rotation[9], translation[3];
+	bool active;
+};
+
 struct NativeModelTriangle
 {
 	// Zero keeps projected vertices for effects with their own projection.
@@ -39,6 +47,7 @@ struct NativeModelStream
 	struct NativeModelTriangle *triangles;
 	size_t used, capacity;
 	struct NativeModelTransform *transforms;
+	struct NativeModelProjection *projections;
 	size_t transformCount, transformCapacity;
 	bool transformsFull;
 };
@@ -68,6 +77,7 @@ static inline void NativeModels_Release(void)
 	{
 		free(nativeModels[i].triangles);
 		free(nativeModels[i].transforms);
+		free(nativeModels[i].projections);
 		nativeModels[i] = (struct NativeModelStream){0};
 	}
 }
@@ -92,8 +102,16 @@ static inline u32 NativeModels_AddTransform(struct NativeModelStream *stream, co
 			return 0;
 		}
 		stream->transforms = data;
+		struct NativeModelProjection *projections = realloc(stream->projections, count * sizeof(*projections));
+		if (!projections)
+		{
+			stream->transformsFull = true;
+			return 0;
+		}
+		stream->projections = projections;
 		stream->transformCapacity = count;
 	}
+	stream->projections[stream->transformCount].active = false;
 	stream->transforms[stream->transformCount++] = *transform;
 	nativeModelUploadPending = true;
 	return stream->transformCount;

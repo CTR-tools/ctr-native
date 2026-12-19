@@ -82,12 +82,7 @@ void NativePgxp_GetTransform(const void *key, const s16 *rotation, const s32 *tr
 // Bind the shadow a matrix-load macro just wrote into a GTE matrix bank. Banks
 // 0..2 take rotation, 4..6 translation; 3 and 7 are the unused halves.
 void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank);
-// Camera rotation matrix in Q12 from float angles, before ConvertRotToMatrix
-// rounds it.
-void NativePgxp_CameraRotation(const float *angles, double *rotation);
-// Matrix->view translation, following the GTE's signed input and IR saturation.
-void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, const s16 *fraction,
-                                     const s16 *camera, const float *preciseCamera, double *translation);
+
 void NativePgxp_GteWriteSXY(int reg, u32 value);
 void NativePgxp_GteReadSXY(int reg, u32 value);
 // Restores a FIFO register from the precise vertex at `src`. MTC2 can only match

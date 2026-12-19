@@ -1,3 +1,4 @@
+#include "../CameraView.h"
 #include <common.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include "RenderLevelLod.h"
@@ -51,8 +52,16 @@ static void RenderLists_Load1P2PGteState(struct PushBuffer *pb)
 	}
 
 	// NOTE(aalhendi): Retail 0x8006fecc loads RT/TR/OFX/OFY/H once before traversal; frustum helpers only touch the light-matrix/RBK controls.
-	gte_SetRotMatrix(&pb->matrix_ViewProj);
-	gte_SetTransMatrix(&pb->matrix_ViewProj);
+	const struct CameraProjection *view = g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL;
+	if (view)
+	{
+		CameraProjection_Load(&pb->matrix_ViewProj, 0, view->rotation, view->translation);
+	}
+	else
+	{
+		gte_SetRotMatrix(&pb->matrix_ViewProj);
+		gte_SetTransMatrix(&pb->matrix_ViewProj);
+	}
 	// Retain the half-pixel origin of odd-sized split-screen viewports.
 	CTC2((u32)(s32)pb->rect.w << 15, 24);
 	CTC2((u32)(s32)pb->rect.h << 15, 25);

@@ -1,4 +1,5 @@
 #include <common.h>
+#include "CameraView.h"
 #include <platform/config/native_config.h>
 #include <platform/config/native_camera_preferences.h>
 
@@ -1591,7 +1592,7 @@ LAB_8001ab04:
 	}
 
 	// use camera pos+rot, TransitionTo pos+rot, camera pos+rot, and interpolation
-	CAM_ProcessTransition(&pb->pos, &pb->rot, &local_40, &local_38, &pb->pos, &pb->rot, x);
+	CameraView_TransitionDriver(gGT, pb, &local_40, &local_38, x);
 
 	cam->pos.x = (s32)pb->pos.x;
 	cam->pos.y = (s32)pb->pos.y;
