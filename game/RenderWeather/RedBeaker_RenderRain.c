@@ -80,16 +80,6 @@ static int RedBeaker_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBounds
 	return (s32)(bounds << 16) >= 0;
 }
 
-static void RedBeaker_EmitDrawMode(u32 **primCursor, u32 *ot, u32 drawMode)
-{
-	struct CtrGpuDrawModePacket *packet = (struct CtrGpuDrawModePacket *)*primCursor;
-
-	packet->drawMode = drawMode;
-	packet->terminator = 0;
-	CtrGpu_SubmitPacket(ot, packet, 0x02000000);
-	*primCursor = (u32 *)(packet + 1);
-}
-
 static void RedBeaker_RenderPass(u32 **primCursor, const void *end, u32 *ot, u32 color, u32 drawMode, s32 frameCount, u32 scrollXY, u32 nextScrollXY, s32 scrollZ,
                                  s32 nextScrollZ, u32 spanXY, s32 spanZ, u32 screenBounds)
 {
@@ -161,7 +151,7 @@ static void RedBeaker_RenderPass(u32 **primCursor, const void *end, u32 *ot, u32
 		rng = RedBeaker_NextRng(&state0, &state1);
 	}
 
-	RedBeaker_EmitDrawMode(primCursor, ot, drawMode);
+	ProjectedEffects_Mode(primCursor, ot, drawMode);
 }
 
 struct RedBeakerRainScratch

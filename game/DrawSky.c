@@ -1,4 +1,5 @@
 #include <common.h>
+#include "RenderLevel/ProjectedEffects.h"
 
 struct DrawSkyContext
 {
@@ -63,8 +64,16 @@ static void DrawSky_LoadFaceVertices(struct DrawSkyContext *ctx, const struct Sk
 	MTC2(DrawSky_ReadWord(&c->Color, 0x0), 22);
 }
 
-static void DrawSky_EmitPrimitive(u32 **primCursor, u32 *ot)
+static void DrawSky_EmitPrimitive(u32 **primCursor, const void *end, u32 *ot)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const u32 xy[] = {MFC2(12), MFC2(13), MFC2(14)};
+		const u32 colors[] = {MFC2(20), MFC2(21), MFC2(22)};
+		unsigned flags = NATIVE_SKY_GRADIENT | ((colors[0] >> 24) & NATIVE_SKY_BLEND);
+		*primCursor = ProjectedEffects_Sky(*primCursor, end, ot, xy, colors, flags, true);
+		return;
+	}
 	POLY_G3 *poly = (POLY_G3 *)*primCursor;
 
 	CtrGpu_WriteColorCode(&poly->r0, MFC2(20));
@@ -92,7 +101,8 @@ static u32 *DrawSky_Piece(struct Skybox *skybox, struct DrawSkyContext *ctx, int
 	{
 		// Custom skies can exceed retail's per-level primitive budget. Stop before
 		// projecting more faces once no complete packet fits (CTR Archipelago).
-		if ((u8 *)prim > ctx->primGuardEnd || (size_t)(ctx->primGuardEnd - (u8 *)prim) < sizeof(POLY_G3))
+		size_t bytes = g_config.renderer == RENDERER_NATIVE ? (NATIVE_SKY_TRI_WORDS + 1) * sizeof(u32) : sizeof(POLY_G3);
+		if (!ProjectedEffects_HasRoom(prim, ctx->primGuardEnd, bytes))
 		{
 			break;
 		}
@@ -112,7 +122,7 @@ static u32 *DrawSky_Piece(struct Skybox *skybox, struct DrawSkyContext *ctx, int
 
 		if (DrawSky_IsVisible(gteFlag, sxy0, sxy1, sxy2, ctx->screenBounds))
 		{
-			DrawSky_EmitPrimitive(&prim, ot);
+			DrawSky_EmitPrimitive(&prim, ctx->primGuardEnd, ot);
 		}
 	}
 

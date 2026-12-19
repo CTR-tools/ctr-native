@@ -1,4 +1,6 @@
 #include <common.h>
+#include "RenderLevel/ProjectedEffects.h"
+#include <platform/graphics/native_screen_draw.h>
 
 enum
 {
@@ -290,6 +292,26 @@ static void Torch_WriteUvPair(enum TorchUvSlot slot, struct TorchPointSource sou
 	}
 }
 
+static u32 *Torch_EmitNative(u32 *prim, u32 *ot, const struct TorchPointSource *points, int count)
+{
+	const struct TorchScratch *scratch = Torch_Scratch();
+	struct NativeScreenFlat *flat = (void *)prim;
+	*flat = (struct NativeScreenFlat){
+	    .image = {.code = count == 3 ? NATIVE_SCREEN_FLAT_TRIANGLE : NATIVE_SCREEN_FLAT,
+	              .clut = scratch->uv0.clut, .page = scratch->uv1.tpage,
+	              .uv = {{scratch->uv0.u, scratch->uv0.v}, {scratch->uv1.u, scratch->uv1.v},
+	                     {scratch->uv23.u0, scratch->uv23.v0}, {scratch->uv23.u1, scratch->uv23.v1}}},
+	    .color = scratch->color,
+	};
+	for (int i = 0; i < count; i++)
+	{
+		u32 xy = Torch_ReadRingPointWord(points[i]);
+		flat->image.points[i] = (Point){(s16)xy, (s16)(xy >> 16)};
+	}
+	CtrGpu_SubmitPacket(ot, flat, NATIVE_SCREEN_FLAT_WORDS << 24);
+	return (u32 *)(flat + 1);
+}
+
 static u32 *Torch_EmitFT3(u32 *prim, u32 *ot, struct TorchPointSource uv0, struct TorchPointSource uv1, struct TorchPointSource uv2,
                           struct TorchPointSource xy0, struct TorchPointSource xy1, struct TorchPointSource xy2)
 {
@@ -299,6 +321,11 @@ static u32 *Torch_EmitFT3(u32 *prim, u32 *ot, struct TorchPointSource uv0, struc
 	Torch_WriteUvPair(TORCH_UV_SLOT_0, uv0);
 	Torch_WriteUvPair(TORCH_UV_SLOT_1, uv1);
 	Torch_WriteUvPair(TORCH_UV_SLOT_2, uv2);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const struct TorchPointSource points[] = {xy0, xy1, xy2};
+		return Torch_EmitNative(prim, ot, points, len(points));
+	}
 
 	CtrGpu_WriteColorCode(&poly->r0, scratch->color | 0x24000000);
 	CtrGpu_WritePackedXY(&poly->x0, Torch_ReadRingPointWord(xy0));
@@ -324,6 +351,11 @@ static u32 *Torch_EmitFT4(u32 *prim, u32 *ot, struct TorchPointSource uv0, struc
 	Torch_WriteUvPair(TORCH_UV_SLOT_1, uv1);
 	Torch_WriteUvPair(TORCH_UV_SLOT_2, uv2);
 	Torch_WriteUvPair(TORCH_UV_SLOT_3, uv3);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const struct TorchPointSource points[] = {xy0, xy1, xy2, xy3};
+		return Torch_EmitNative(prim, ot, points, len(points));
+	}
 	uv23 = scratch->uv23.word;
 
 	CtrGpu_WriteColorCode(&poly->r0, scratch->color | 0x2c000000);
@@ -615,7 +647,13 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 							sxy1 = MFC2(13);
 							card = Torch_Subset1_BuildCard(centerX, centerY, sxy0, sxy1);
 							Torch_Subset2_StoreCard(&card, centerX, centerY, TORCH_RING_2);
-							prim = Torch_EmitParticle(prim, ot);
+							enum { TORCH_SECTORS = 8 };
+							size_t pairBytes = g_config.renderer == RENDERER_NATIVE ? 2 * sizeof(struct NativeScreenFlat) :
+							                   sizeof(POLY_FT3) + sizeof(POLY_FT4);
+							if (ProjectedEffects_HasRoom(prim, primMem->guardEnd, TORCH_SECTORS * pairBytes))
+							{
+								prim = Torch_EmitParticle(prim, ot);
+							}
 						}
 					}
 				}

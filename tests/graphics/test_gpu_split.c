@@ -18,9 +18,15 @@ static VERTTYPE s_points[4][2] = {{-3, 5}, {6, 8}, {4, -2}, {7, 9}};
 static const void *s_missing;
 static float s_lastDepth;
 static unsigned s_lookups;
+static const POLY_GT4 *s_textGlyph;
 int NativePgxp_Lookup(const void *addr, u32 value, NativePgxpVertex *out)
 {
 	s_lookups++;
+	if (s_textGlyph && (addr == &s_textGlyph->x0 || addr == &s_textGlyph->x1 ||
+	                    addr == &s_textGlyph->x2 || addr == &s_textGlyph->x3))
+	{
+		return 0;
+	}
 	for (int i = 0; i < 4; i++)
 	{
 		if (addr == s_points[i])
@@ -56,15 +62,8 @@ int NativeRenderer_RestoreVRAMState(const void *src, int size)
 {
 	return src && size == NativeRenderer_GetVRAMStateSize();
 }
-b32 NativeTextVertices_Set(const void *primitive, float left, float right)
-{
-	(void)primitive; (void)left; (void)right; CtrTest_Bail("unexpected text emission"); return 0;
-}
-b32 NativeTextVertices_Get(const void *primitive, float *left, float *right)
-{
-	(void)primitive; (void)left; (void)right; CtrTest_Bail("unexpected text parsing"); return 0;
-}
- static bool s_testingUi;
+#include <platform/graphics/native_text_vertices.c>
+static bool s_testingUi;
 static int s_updates;
 void NativeRenderer_UpdateVRAM(void) { s_updates++; }
 void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count, const u16 *indices, int elements,
@@ -644,6 +643,54 @@ int main(void)
 	}};
 	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&paper.tag, NATIVE_EFFECT_QUAD_WORDS) && s_gpu.vertexIndex == 12 &&
 	               quad[8].y == y + 8.25f && quad[11].b == 56, "confetti preserves winding and solid colour");
+	CTR_TEST_SECTION("Precise UI text remains distinct from native sky commands");
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP_PERSPECTIVE; mode++)
+	{
+		g_config.renderer = mode;
+		ClearSplits();
+		union { P_TAG tag; POLY_GT4 poly; } text = {0};
+		setPolyGT4(&text.poly);
+		text.poly.clut = 0x4000;
+		text.poly.u1 = text.poly.u3 = 8;
+		text.poly.y2 = text.poly.y3 = 12;
+		s_textGlyph = &text.poly;
+		NativeGpu_SetTextX(&text.poly, 1.25f, 9.5f);
+		CTR_TEST_CHECK(text.poly.code == NATIVE_GPU_TEXT_COMMAND &&
+		               !NativeGpu_TryNativePacket(&text.tag, text.tag.len), "precise glyph reaches the text decoder");
+		CTR_TEST_CHECK(ProcessPsyXPrims(&text.tag) == text.tag.len && s_gpu.vertexIndex == 6 &&
+		               quad[0].x == x + 1.25f && quad[5].x == x + 9.5f && quad[5].y == y + 12 && quad[5].u == 8,
+		               "text retains fractional bounds and texture coordinates");
+		s_textGlyph = NULL;
+		NativeTextVertices_EndFrame();
+	}
+	g_config.renderer = RENDERER_NATIVE;
+	CTR_TEST_SECTION("Sky, heat distortion and warp effects");
+	ClearSplits();
+	union { P_TAG tag; struct NativeSkyFace cmd; } sky = {.cmd = {
+	    .code = NATIVE_SKY_FACE | NATIVE_SKY_GRADIENT, .rgb = {11}, .colors = {22, 33, 44},
+	    .points = {{1.25f, 2}, {3, 4}, {5, 6}, {7, 8}},
+	}};
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&sky.tag, NATIVE_SKY_TRI_WORDS - 1), "short sky face rejected");
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&sky.tag, NATIVE_SKY_TRI_WORDS) && s_gpu.vertexIndex == 3 &&
+	               quad[0].x == x + 1.25f && quad[2].r == 33, "sky triangle retains projection and gradient");
+	sky.cmd.code |= NATIVE_SKY_QUAD;
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&sky.tag, NATIVE_SKY_TRI_WORDS), "quad requires fourth corner");
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&sky.tag, NATIVE_SKY_QUAD_WORDS) && s_gpu.vertexIndex == 9 &&
+	               quad[5].r == 33 && quad[8].r == 44, "glow follows the source strip");
+	union { P_TAG tag; struct NativeScreenFlat cmd; } heat = {.cmd = {
+	    .image = {.code = NATIVE_SCREEN_FLAT_TRIANGLE, .clut = 0x4000, .points = {{1,2},{3,4},{5,6}},
+	              .uv = {{3,4},{5,6},{7,8}}}, .color = 42,
+	}};
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&heat.tag, NATIVE_SCREEN_FLAT_WORDS) && s_gpu.vertexIndex == 12 &&
+	               quad[11].u == 7 && quad[11].x == x + 5 && quad[11].r == 42, "torch triangles keep UV and tint");
+	union { P_TAG tag; struct NativeEffectMode cmd; } mode = {.cmd = {.code = NATIVE_EFFECT_MODE, .page = 0x40}};
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&mode.tag, NATIVE_EFFECT_MODE_WORDS) &&
+	               activeDrawEnv.tpage == 0x40 && !activeDrawEnv.dtd && s_gpu.vertexIndex == 12, "weather state emits no vertices");
+	union { P_TAG tag; struct NativeScreenPanel cmd; } dust = {.cmd = {
+	    .code = NATIVE_SCREEN_ADDITIVE_PANEL, .colors = {63, 0, 63},
+	}};
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&dust.tag, NATIVE_SCREEN_PANEL_WORDS) && s_gpu.vertexIndex == 18 &&
+	               activeDrawEnv.tpage == 0x20 && activeDrawEnv.dtd && quad[17].r == 63, "additive warp strip");
 	CTR_TEST_SECTION("Resident level commands bypass PGXP");
 	ClearSplits();
 	nativeLevelFaces.direct = true;

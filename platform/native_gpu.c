@@ -1581,6 +1581,45 @@ static void NativeGpu_DrawProjectedFace(const struct NativeProjectedQuad *cmd, c
 	s_gpu.vertexIndex += 6;
 }
 
+static void NativeGpu_DrawSky(const struct NativeSkyFace *face)
+{
+	const bool quad = face->code & NATIVE_SKY_QUAD;
+	const bool dither = face->code & NATIVE_SKY_GRADIENT;
+	AddSplit(face->code & NATIVE_SKY_BLEND, false, false, -1);
+	GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	const int order[] = {0, 1, 3, 2};
+	for (int i = 0; i < (quad ? 4 : 3); i++)
+	{
+		struct NativeEffectPoint p = face->points[quad ? order[i] : i];
+		v[i] = (GrVertex){.x = x + p.x, .y = y + p.y};
+	}
+	const u8 *second = (const u8 *)&face->colors[0], *third = (const u8 *)&face->colors[1];
+	if (quad)
+	{
+		MakeTexcoordQuadZero(v, dither);
+		MakeColourQuad(v, true, face->rgb, second, (const u8 *)&face->colors[2], third);
+		TriangulateQuad();
+		s_gpu.vertexIndex += 6;
+	}
+	else
+	{
+		MakeTexcoordTriangleZero(v, dither);
+		MakeColourTriangle(v, true, face->rgb, second, third);
+		s_gpu.vertexIndex += 3;
+	}
+}
+
+static void NativeGpu_Fill(RECT16 rect, const u8 *rgb)
+{
+	if (NativeGpu_HasPendingSplits())
+	{
+		DrawAllSplits();
+	}
+	ClearImage(&rect, rgb[0], rgb[1], rgb[2]);
+}
+
 static void NativeGpu_DrawEffectLine(const struct NativeEffectLine *line)
 {
 	if (line->drawMode)
@@ -1685,6 +1724,20 @@ static void NativeGpu_DrawScreenImage(const struct NativeScreenImage *image)
 	GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
 	float x, y;
 	DrawEnvOffset(&x, &y);
+	if (image->code == NATIVE_SCREEN_FLAT_TRIANGLE)
+	{
+		const struct NativeScreenFlat *flat = (const void *)image;
+		const u8 *rgb = (const u8 *)&flat->color;
+		for (int i = 0; i < 3; i++)
+		{
+			v[i] = (GrVertex){.x = x + image->points[i].x, .y = y + image->points[i].y};
+		}
+		MakeTexcoordTriangle(v, image->uv[0], image->uv[1], image->uv[2], image->page, image->clut,
+		                     GET_TPAGE_DITHER(image->page) || activeDrawEnv.dtd);
+		MakeColourTriangle(v, true, rgb, rgb, rgb);
+		s_gpu.vertexIndex += 3;
+		return;
+	}
 	const bool glyph = image->code == NATIVE_SCREEN_GLYPH;
 	const int order[] = {0, 1, 3, 2};
 	for (int i = 0; i < 4; i++)
@@ -1741,10 +1794,16 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 		s_gpu.vertexIndex += 3;
 		return true;
 	}
-	if (words == NATIVE_SCREEN_PANEL_WORDS && tag->code == NATIVE_SCREEN_PANEL)
+	if (words == NATIVE_SCREEN_PANEL_WORDS && (tag->code == NATIVE_SCREEN_PANEL || tag->code == NATIVE_SCREEN_ADDITIVE_PANEL))
 	{
 		const struct NativeScreenPanel *panel = (const void *)tag;
-		AddSplit(false, false, false, -1);
+		const bool additive = panel->code == NATIVE_SCREEN_ADDITIVE_PANEL;
+		if (additive)
+		{
+			activeDrawEnv.tpage = 0x20;
+			activeDrawEnv.dtd = 1;
+		}
+		AddSplit(additive, false, false, -1);
 		GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
 		float x, y;
 		DrawEnvOffset(&x, &y);
@@ -1754,7 +1813,7 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 			const Point p = panel->points[order[i]];
 			v[i] = (GrVertex){.x = x + p.x, .y = y + p.y};
 		}
-		MakeTexcoordQuadZero(v, 0);
+		MakeTexcoordQuadZero(v, additive);
 		MakeColourQuad(v, true, panel->rgb, (const u8 *)&panel->colors[0], (const u8 *)&panel->colors[2],
 		               (const u8 *)&panel->colors[1]);
 		TriangulateQuad();
@@ -1768,7 +1827,7 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 		NativeGpu_DrawScreenBox((const void *)tag);
 		return true;
 	}
-	if ((words == NATIVE_SCREEN_FLAT_WORDS && tag->code == NATIVE_SCREEN_FLAT) ||
+	if ((words == NATIVE_SCREEN_FLAT_WORDS && (tag->code == NATIVE_SCREEN_FLAT || tag->code == NATIVE_SCREEN_FLAT_TRIANGLE)) ||
 	    (words == NATIVE_SCREEN_IMAGE_WORDS && tag->code == NATIVE_SCREEN_IMAGE) ||
 	    (words == NATIVE_SCREEN_TINTED_WORDS && (tag->code == NATIVE_SCREEN_TINTED || tag->code == NATIVE_SCREEN_GLYPH)))
 	{
@@ -1789,6 +1848,25 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 	{
 		const struct NativeClippedFace *face = (const struct NativeClippedFace *)tag;
 		NativeGpu_DrawProjectedFace(&face->geometry, face->colors);
+		return true;
+	}
+	if ((tag->code & ~(NATIVE_SKY_QUAD | NATIVE_SKY_BLEND | NATIVE_SKY_GRADIENT)) == NATIVE_SKY_FACE &&
+	    words == ((tag->code & NATIVE_SKY_QUAD) ? NATIVE_SKY_QUAD_WORDS : NATIVE_SKY_TRI_WORDS))
+	{
+		NativeGpu_DrawSky((const void *)tag);
+		return true;
+	}
+	if (tag->code == NATIVE_EFFECT_MODE && words == NATIVE_EFFECT_MODE_WORDS)
+	{
+		const struct NativeEffectMode *state = (const void *)tag;
+		activeDrawEnv.tpage = state->page;
+		activeDrawEnv.dtd = state->dither;
+		return true;
+	}
+	if (tag->code == NATIVE_SKY_CLEAR && words == NATIVE_SKY_CLEAR_WORDS)
+	{
+		const struct NativeSkyClear *clear = (const void *)tag;
+		NativeGpu_Fill(clear->rect, clear->rgb);
 		return true;
 	}
 	if (words == NATIVE_EFFECT_LINE_WORDS && (tag->code & ~NATIVE_EFFECT_BLEND) == NATIVE_EFFECT_LINE)
@@ -2866,19 +2944,8 @@ static int NativeGpu_ParseLegacyPrimitive(P_TAG *polyTag)
 			// NOTE(aalhendi): ctr-native local divergence. CTR emits retail
 			// FILL packets in OTs; the old PsyCross parser did not consume them, which caused
 			// zero-length primitive spam.
-			TILE *fill = (TILE *)polyTag;
-			RECT16 rect;
-
-			rect.x = fill->x0;
-			rect.y = fill->y0;
-			rect.w = fill->w;
-			rect.h = fill->h;
-
-			if (NativeGpu_HasPendingSplits())
-			{
-				DrawAllSplits();
-			}
-			ClearImage(&rect, fill->r0, fill->g0, fill->b0);
+			const TILE *fill = (const void *)polyTag;
+			NativeGpu_Fill((RECT16){fill->x0, fill->y0, fill->w, fill->h}, &fill->r0);
 			primLength = 3;
 		}
 		break;

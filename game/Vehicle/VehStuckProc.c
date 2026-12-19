@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "VehCommon.h"
 
 enum
@@ -1726,6 +1727,23 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 		(previous) = swapProjection;                                                                         \
 	} while (0)
 #define VehWarpDust_LoadNextV3(scratch, point) VehWarpDust_LoadV3((scratch) + 0x88, (point), (scratch) + 0x90)
+static void VehWarpDust_DrawNative(u8 *prim, const u8 *previous, const u8 *current, u32 edge, struct PushBuffer *pb)
+{
+	struct NativeScreenPanel *panels = (void *)prim;
+	const u32 colors[] = {0, edge, 0, edge};
+	u32 *ot = pb->ptrOT + CTR_MipsSra((s32)CTR_ReadU32LE(previous + 12), VEH_WARP_DUST_OT_DEPTH_SHIFT);
+	for (int side = 1; side >= 0; side--)
+	{
+		const u32 xy[] = {CTR_ReadU32LE(previous + side * 8), CTR_ReadU32LE(previous + 4),
+		                  CTR_ReadU32LE(current + side * 8), CTR_ReadU32LE(current + 4)};
+		Point points[4];
+		memcpy(points, xy, sizeof(points));
+		ScreenPanel_Write(&panels[side], points, colors);
+		panels[side].code = NATIVE_SCREEN_ADDITIVE_PANEL;
+		AddPrim(ot, &panels[side]);
+	}
+}
+
 #define VehWarpDust_EmitNextSegment(packetEnd, previous, current, edgeColor, pb, prim, segment)                \
 	do                                                                                                         \
 	{                                                                                                          \
@@ -1869,8 +1887,17 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 			gte_rtpt_b();
 			VehWarpDust_StoreProjection(previousProjection);
 
-			VehWarpDust_EmitNextSegment(packetEnd, previousProjection, currentProjection, edgeColor, pb, prim, segment);
-			prim += 72;
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				VehWarpDust_DrawNative(prim, previousProjection, currentProjection, edgeColor, pb);
+				segment++;
+			}
+			else
+			{
+				VehWarpDust_EmitNextSegment(packetEnd, previousProjection, currentProjection, edgeColor, pb, prim, segment);
+			}
+			CTR_STATIC_ASSERT(2 * sizeof(struct NativeScreenPanel) == 72);
+			prim += 2 * sizeof(struct NativeScreenPanel);
 		} while (segment < VEH_WARP_DUST_SEGMENTS);
 
 		{

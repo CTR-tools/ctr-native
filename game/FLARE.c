@@ -1,4 +1,6 @@
 #include "CameraView.h"
+#include "RenderLevel/ProjectedQuad.h"
+#include "RenderLevel/ProjectedEffects.h"
 #include <common.h>
 
 static inline u32 FLARE_PackXY(s16 x, s16 y)
@@ -32,6 +34,61 @@ static inline void FLARE_WriteColors(POLY_GT4 *poly)
 	CtrGpu_WriteColorCode(&poly->r3, 0x007f7f7f);
 }
 
+static u32 *FLARE_DepthSlot(struct PushBuffer *pb, s32 depth)
+{
+	depth = (depth >> 8) - 2;
+	if (depth < 0)
+	{
+		depth = 0;
+	}
+	if (depth > 0x3ff)
+	{
+		depth = 0x3ff;
+	}
+	return pb->ptrOT + depth;
+}
+
+static void FLARE_DrawNative(struct PrimMem *memory, struct PushBuffer *pb, const struct Icon *icon, u32 texWord1)
+{
+	// Mirror each quadrant around the bright centre. The native quad order
+	// follows the perimeter rather than the two rows of the source grid.
+	static const u8 corners[4][4] = {{0, 1, 4, 3}, {2, 1, 4, 5}, {6, 7, 4, 3}, {8, 7, 4, 5}};
+	struct NativeQuadPoint points[9];
+	s32 depth = 0;
+	for (int row = 0; row < 3; row++)
+	{
+		FLARE_LoadGridRow((row - 1) * 409);
+		gte_rtpt();
+		for (int i = 0; i < 3; i++)
+		{
+			points[row * 3 + i] = ProjectedQuad_Point(i, MFC2(12 + i));
+		}
+		if (row == 1)
+		{
+			depth = MFC2(18);
+		}
+	}
+	u32 *ot = FLARE_DepthSlot(pb, depth);
+	struct NativeClippedFace *faces = memory->cursor;
+	for (int i = 3; i >= 0; i--)
+	{
+		struct NativeClippedFace *face = faces + i;
+		*face = (struct NativeClippedFace){
+		    .geometry = {.code = NATIVE_CLIPPED_FACE | NATIVE_QUAD_BLEND,
+		                 .page = texWord1 >> 16, .clut = CTR_ReadU32LE(&icon->texLayout.u0) >> 16,
+		                 .uv = {{icon->texLayout.u0, icon->texLayout.v0}, {icon->texLayout.u1, icon->texLayout.v1},
+		                        {icon->texLayout.u3, icon->texLayout.v3}, {icon->texLayout.u2, icon->texLayout.v2}}},
+		    .colors = {[1] = {127, 127, 127}},
+		};
+		for (int j = 0; j < 4; j++)
+		{
+			face->geometry.points[j] = points[corners[i][j]];
+		}
+		CtrGpu_SubmitPacket(ot, face, NATIVE_CLIPPED_WORDS << 24);
+	}
+	memory->cursor = faces + 4;
+}
+
 void FLARE_ThTick(struct Thread *th)
 {
 	struct GameTracker *gGT = sdata->gGT;
@@ -48,7 +105,9 @@ void FLARE_ThTick(struct Thread *th)
 	}
 
 	POLY_GT4 *prim = gGT->backBuffer->primMem.cursor;
-	if ((char *)(prim + 4) >= (char *)gGT->backBuffer->primMem.guardEnd)
+	const bool native = g_config.renderer == RENDERER_NATIVE;
+	size_t faceBytes = native ? sizeof(struct NativeClippedFace) : sizeof(*prim);
+	if (!ProjectedEffects_HasRoom((u32 *)prim, gGT->backBuffer->primMem.guardEnd, 4 * faceBytes))
 	{
 		return;
 	}
@@ -129,6 +188,11 @@ void FLARE_ThTick(struct Thread *th)
 	}
 
 	u32 texWord1 = (CTR_ReadU32LE(&icon->texLayout.u1) & 0xff9fffff) | 0x00200000;
+	if (native)
+	{
+		FLARE_DrawNative(&gGT->backBuffer->primMem, pb, icon, texWord1);
+		return;
+	}
 	POLY_GT4 *p0 = prim;
 	POLY_GT4 *p1 = prim + 1;
 	POLY_GT4 *p2 = prim + 2;
@@ -168,17 +232,7 @@ void FLARE_ThTick(struct Thread *th)
 	CtrGpu_WritePackedXY(&p3->x1, MFC2(13));
 	CtrGpu_WritePackedXY(&p3->x0, MFC2(14));
 
-	depth = (depth >> 8) - 2;
-	if (depth < 0)
-	{
-		depth = 0;
-	}
-	if (depth > 0x3ff)
-	{
-		depth = 0x3ff;
-	}
-
-	u32 *ot = &pb->ptrOT[depth];
+	u32 *ot = FLARE_DepthSlot(pb, depth);
 	CtrGpu_SubmitPacket(ot, p3, 0x0c000000);
 	CtrGpu_SubmitPacket(ot, p2, 0x0c000000);
 	CtrGpu_SubmitPacket(ot, p1, 0x0c000000);

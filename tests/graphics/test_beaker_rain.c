@@ -103,6 +103,17 @@ int main(void)
 	db.primMem.guardEnd = packets[0] + 1;
 	RedBeaker_DrawRain(&game, &frame);
 	CTR_TEST_CHECK(db.primMem.cursor == packets[0], "no room for rain mode");
+	u32 depthSlots[1024] = {0};
+	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0x1200) == &line, "far webs are culled");
+	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0xe00) == &line + 1 &&
+	               line.rgb[0] == 31 && line.points[1].y == 1.5f && depthSlots[0xe00 >> 6], "web depth fade and subpixel projection");
+	struct NativeSkyFace face;
+	const u32 xy[] = {0, 0, 0}, colors[] = {11, 22, 33};
+	u8 *stop = (u8 *)&face + NATIVE_SKY_TRI_WORDS * sizeof(u32);
+	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop, depthSlots, xy, colors, NATIVE_SKY_GRADIENT, true) == &face &&
+	               !depthSlots[0], "no partial sky command");
+	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop + sizeof(u32), depthSlots, xy, colors, NATIVE_SKY_GRADIENT, true) == stop + sizeof(u32) &&
+	               face.points[2].y == 2.5f && face.colors[1] == 33, "exact sky buffer fit");
 	return CtrTest_Summary();
 }
 

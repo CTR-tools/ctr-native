@@ -256,11 +256,7 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 		RenderWeather_NextRng(&state0, &state1, &rngXY, &rngZ);
 	}
 
-	struct CtrGpuDrawModePacket *drawMode = (struct CtrGpuDrawModePacket *)prim;
-	drawMode->drawMode = fillMode;
-	drawMode->terminator = 0;
-	CtrGpu_SubmitPacket(ot, drawMode, 0x02000000);
-	prim = (u32 *)(drawMode + 1);
+	ProjectedEffects_Mode(&prim, ot, fillMode);
 
 	primMem->cursor = prim;
 }

@@ -210,13 +210,7 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 			starIndex--;
 		}
 
-		// Retail emits a length-2 draw-env packet: E1 tpage followed by a
-		// zero terminator word.
-		struct CtrGpuDrawModePacket *drawMode = (struct CtrGpuDrawModePacket *)prim;
-		drawMode->drawMode = 0xe1000a20;
-		drawMode->terminator = 0;
-		CtrGpu_SubmitPacket(ot, drawMode, 0x02000000);
-		prim = (u32 *)(drawMode + 1);
+		ProjectedEffects_Mode(&prim, ot, 0xe1000a20);
 	}
 
 	primMem->cursor = prim;
