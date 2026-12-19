@@ -1,5 +1,7 @@
 #include <common.h>
 #include "226_midpoint.h"
+#include "../CameraView.h"
+#include "../RenderLevel/ProjectedQuad.h"
 #include <platform/native_bench.h>
 #include "../RenderLevel/RenderLevelLod.h"
 #include "../RenderLevel/LevelSectors.h"
@@ -944,6 +946,10 @@ static u8 *DrawLevelOvr1P_GetClipRecordStart(void)
 static void DrawLevelOvr1P_SetClipRecordStart(u8 *start)
 {
 	sDrawLevelOvr1P_ClipRecordStart = start;
+	if (levelPositions.stride)
+	{
+		LevelPositions_Select(start);
+	}
 }
 
 static u8 *DrawLevelOvr1P_GetClipRecordEnd(void)
@@ -974,13 +980,13 @@ static void DrawLevelOvr1P_CopyColorWord(u8 *dst, const u8 *src)
 
 // Must run after the vector has been loaded into GTE V0, which drops V0's exact
 // value on the way in.
-static void DrawLevelOvr1P_PgxpLoadV0(const s16 *pos)
+static void DrawLevelOvr1P_LoadPreciseV0(const s16 *pos)
 {
 	float precise[3];
 
-	if (NATIVE_PGXP_ACTIVE() && NativePgxp_GetPosition(pos, pos, precise))
+	if (NATIVE_PGXP_ACTIVE() && LevelPositions_Get(pos, pos, precise))
 	{
-		NativePgxp_GteSetInput(0, pos, precise);
+		NativeProjection_SetInput(0, pos, precise);
 	}
 }
 
@@ -991,7 +997,7 @@ static void DrawLevelOvr1P_CopySourcePosFlags(struct DrawLevelOvr1PScratchVertex
 	if (NATIVE_PGXP_ACTIVE())
 	{
 		// The slot now holds a fresh retail vertex, not a subdivision result.
-		NativePgxp_ClearPosition(&projected->pos[0]);
+		LevelPositions_Clear(&projected->pos[0]);
 	}
 }
 
@@ -2258,16 +2264,16 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 		float a[3];
 		float b[3];
 
-		NativePgxp_GetPosition(&mid->pos[0], &mid->pos[0], midPrecise);
-		NativePgxp_GetPosition(&endpointA->pos[0], &endpointA->pos[0], a);
-		NativePgxp_GetPosition(&endpointB->pos[0], &endpointB->pos[0], b);
+		LevelPositions_Get(&mid->pos[0], &mid->pos[0], midPrecise);
+		LevelPositions_Get(&endpointA->pos[0], &endpointA->pos[0], a);
+		LevelPositions_Get(&endpointB->pos[0], &endpointB->pos[0], b);
 		for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 		{
 			const float edgeMid = (a[axisIndex] + b[axisIndex]) * 0.5f;
 			midPrecise[axisIndex] =
 			    (factor < 0x1000) ? midPrecise[axisIndex] + (edgeMid - midPrecise[axisIndex]) * ((float)factor / 4096.0f) : edgeMid;
 		}
-		NativePgxp_SetPosition(&mid->pos[0], midpoint, midPrecise);
+		LevelPositions_Set(&mid->pos[0], midpoint, midPrecise);
 	}
 
 	mid->pos[0] = midpoint[0];
@@ -2278,7 +2284,7 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 	u32 depth;
 	MTC2(DrawLevelOvr1P_ReadWord(&mid->pos[0], 0), 0);
 	MTC2((u32)(s32)mid->pos[2], 1);
-	DrawLevelOvr1P_PgxpLoadV0(&mid->pos[0]);
+	DrawLevelOvr1P_LoadPreciseV0(&mid->pos[0]);
 	gte_rtps();
 	CTR_GteStoreSXY(&mid->posScreen[0]);
 	gte_stsz(&depth);
@@ -2418,7 +2424,7 @@ static void DrawLevelOvr1P_GetClipRecordSourceVector(const struct DrawLevelOvr1P
 // projection is scale invariant for SX/SY but not for the depth PGXP uses as W,
 // so one polygon would otherwise mix 1x and 2x depths and warp its perspective
 // mapping. Feed the true view-space position.
-static void DrawLevelOvr1P_PgxpLoadClipSource(int slot, const struct DrawLevelOvr1PScratchVertex *projected, const SVECTOR *source)
+static void DrawLevelOvr1P_LoadPreciseClipSource(int slot, const struct DrawLevelOvr1PScratchVertex *projected, const SVECTOR *source)
 {
 	const s16 vector[3] = {source->vx, source->vy, source->vz};
 	const b32 fromScreen = DrawLevelOvr1P_GetClipRecordSourceDelta(projected) < 0;
@@ -2435,7 +2441,7 @@ static void DrawLevelOvr1P_PgxpLoadClipSource(int slot, const struct DrawLevelOv
 
 	// A doubled vertex has no exact position of its own; halve whatever was
 	// found so one polygon never mixes 1x and 2x depths.
-	if (NativePgxp_GetPosition(key, vector, precise) || doubled)
+	if (LevelPositions_Get(key, vector, precise) || doubled)
 	{
 		if (doubled)
 		{
@@ -2443,54 +2449,70 @@ static void DrawLevelOvr1P_PgxpLoadClipSource(int slot, const struct DrawLevelOv
 			precise[1] *= 0.5f;
 			precise[2] *= 0.5f;
 		}
-		NativePgxp_GteSetInput(slot, vector, precise);
+		NativeProjection_SetInput(slot, vector, precise);
 	}
 }
 
-static s32 DrawLevelOvr1P_ProjectClipRecordEmitVertices(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                        const int *indices, int count)
+static void DrawLevelOvr1P_ProjectClipCorner(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src,
+                                             struct NativeQuadPoint *point)
 {
-	SVECTOR source[4];
-	s32 nclip;
+	SVECTOR source;
+	*dst = *src;
+	DrawLevelOvr1P_GetClipRecordSourceVector(src, &source);
+	CTR_GteLoadSV0(&source);
+	DrawLevelOvr1P_LoadPreciseClipSource(0, src, &source);
+	gte_rtps();
+	ProjectedQuad_Capture(dst->posScreen, point, 2);
+}
 
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
+static s32 DrawLevelOvr1P_ProjectClipTriangle(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *projected,
+                                             const int *indices, struct NativeQuadPoint *points)
+{
+	SVECTOR source[3];
+	for (int i = 0; i < 3; i++)
 	{
-		dst[vertexIndex] = projected[indices[vertexIndex]];
-		DrawLevelOvr1P_GetClipRecordSourceVector(&projected[indices[vertexIndex]], &source[vertexIndex]);
+		dst[i] = projected[indices[i]];
+		DrawLevelOvr1P_GetClipRecordSourceVector(&projected[indices[i]], &source[i]);
 	}
-
 	CTR_GteLoadSV3(&source[0], &source[1], &source[2]);
-	for (s32 vertexIndex = 0; vertexIndex < 3; vertexIndex++)
+	for (int i = 0; i < 3; i++)
 	{
-		DrawLevelOvr1P_PgxpLoadClipSource(vertexIndex, &projected[indices[vertexIndex]], &source[vertexIndex]);
+		DrawLevelOvr1P_LoadPreciseClipSource(i, &projected[indices[i]], &source[i]);
 	}
 	gte_rtpt();
-	CTR_GteStoreSXY3(&dst[0].posScreen[0], &dst[1].posScreen[0], &dst[2].posScreen[0]);
+	for (int i = 0; i < 3; i++)
+	{
+		ProjectedQuad_Capture(dst[i].posScreen, &points[i], i);
+	}
+	s32 nclip;
 	gte_nclip();
 	gte_stopz(&nclip);
-
-	if (count == 4)
-	{
-		CTR_GteLoadSV0(&source[3]);
-		DrawLevelOvr1P_PgxpLoadClipSource(0, &projected[indices[3]], &source[3]);
-		gte_rtps();
-		CTR_GteStoreSXY(&dst[3].posScreen[0]);
-	}
-
 	return nclip;
 }
 
-static void DrawLevelOvr1P_ProjectClipRecordEmitVertex(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *projected)
+static int DrawLevelOvr1P_EmitNativeClip(struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *emit,
+                                        const struct NativeQuadPoint *points, int count, u32 code, u32 uv0, u32 uv1)
 {
-	SVECTOR source;
-
-	*dst = *projected;
-	DrawLevelOvr1P_GetClipRecordSourceVector(projected, &source);
-
-	CTR_GteLoadSV0(&source);
-	DrawLevelOvr1P_PgxpLoadClipSource(0, projected, &source);
-	gte_rtps();
-	CTR_GteStoreSXY(&dst->posScreen[0]);
+	struct NativeClippedFace *cmd = primMem->cursor;
+	if ((u8 *)(cmd + 1) > (u8 *)primMem->end)
+	{
+		return 0;
+	}
+	*cmd = (struct NativeClippedFace){.geometry = {
+	    .code = NATIVE_CLIPPED_FACE | (code & NATIVE_QUAD_BLEND) | (count == 3 ? NATIVE_CLIPPED_TRIANGLE : 0),
+	    .page = uv1 >> 16, .clut = uv0 >> 16,
+	}};
+	for (int i = 0; i < count; i++)
+	{
+		const int corner = count == 4 && i >= 2 ? 5 - i : i;
+		cmd->geometry.points[i] = points[corner];
+		cmd->geometry.uv[i][0] = (u8)emit[corner].flags;
+		cmd->geometry.uv[i][1] = (u8)(emit[corner].flags >> 8);
+		memcpy(i ? cmd->colors[i - 1] : cmd->geometry.rgb, emit[corner].color_hi, 3);
+	}
+	DrawLevelOvr1P_AddRawPrimToOt(primMem, cmd, NATIVE_CLIPPED_WORDS, otEntry);
+	primMem->cursor = cmd + 1;
+	return 1;
 }
 
 static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
@@ -2505,7 +2527,8 @@ static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimM
 
 	// NOTE(aalhendi): Retail 0x800aad44 projects the fourth vertex only after
 	// the first triangle survives the NCLIP/header fold.
-	s32 nclip = DrawLevelOvr1P_ProjectClipRecordEmitVertices(emit, projected, indices, 3);
+	struct NativeQuadPoint points[len(emit)];
+	s32 nclip = DrawLevelOvr1P_ProjectClipTriangle(emit, projected, indices, points);
 
 	// NOTE(aalhendi): Retail GT4 helper 0x800aad44 falls back to the GT3 helper
 	// with vertices 1/3/2 when the first triangle fails its NCLIP fold.
@@ -2514,7 +2537,7 @@ static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimM
 		return Ovr226_800aac00_EmitClipRecordGT3(pb, primMem, otEntry, projected, fallbackIndices, record);
 	}
 
-	DrawLevelOvr1P_ProjectClipRecordEmitVertex(&emit[3], &projected[indices[3]]);
+	DrawLevelOvr1P_ProjectClipCorner(&emit[3], &projected[indices[3]], &points[3]);
 
 	if (DrawLevelOvr1P_IsProjectedFaceOffscreen(pb, emit, emitIndices))
 	{
@@ -2529,6 +2552,10 @@ static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimM
 	u32 uv2 = DrawLevelOvr1P_StoreClipRecordUvScratch(&emit[2], DRAW_LEVEL_OVR1P_UV_SCRATCH_SLOT_2);
 	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x3e, 0x3c);
 
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		return DrawLevelOvr1P_EmitNativeClip(primMem, otEntry, emit, points, len(emit), code, uv0, uv1);
+	}
 	DrawLevelOvr1P_WriteClipRecordGT4(prim, emit, code, uv0, uv1, uv2);
 	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 12, otEntry);
 	primMem->cursor = nextPrim;
@@ -2541,7 +2568,8 @@ static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimM
 	struct DrawLevelOvr1PScratchVertex emit[3];
 	int emitIndices[3] = {0, 1, 2};
 
-	s32 nclip = DrawLevelOvr1P_ProjectClipRecordEmitVertices(emit, projected, indices, 3);
+	struct NativeQuadPoint points[len(emit)];
+	s32 nclip = DrawLevelOvr1P_ProjectClipTriangle(emit, projected, indices, points);
 
 	if (!DrawLevelOvr1P_ShouldEmitClipRecordNclip(nclip, record))
 	{
@@ -2561,6 +2589,10 @@ static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimM
 	u32 uv2 = DrawLevelOvr1P_StoreClipRecordUvScratch(&emit[2], DRAW_LEVEL_OVR1P_UV_SCRATCH_SLOT_2);
 	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x36, 0x34);
 
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		return DrawLevelOvr1P_EmitNativeClip(primMem, otEntry, emit, points, len(emit), code, uv0, uv1);
+	}
 	DrawLevelOvr1P_WriteClipRecordGT3(prim, emit, code, uv0, uv1, uv2);
 	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 9, otEntry);
 	primMem->cursor = nextPrim;
@@ -2598,16 +2630,16 @@ static void Ovr226_800aaad0_PrepareClipRecordDepthScratch(struct DrawLevelOvr1PS
 			wrapped |= (s32)doubled[axisIndex] != (s32)projected->pos[axisIndex] * 2;
 		}
 
-		if (!wrapped && NativePgxp_GetPosition(&projected->pos[0], &projected->pos[0], view))
+		if (!wrapped && LevelPositions_Get(&projected->pos[0], &projected->pos[0], view))
 		{
 			view[0] *= 2.0f;
 			view[1] *= 2.0f;
 			view[2] *= 2.0f;
-			NativePgxp_SetPosition(&projected->posScreen[0], doubled, view);
+			LevelPositions_Set(&projected->posScreen[0], doubled, view);
 		}
 		else
 		{
-			NativePgxp_ClearPosition(&projected->posScreen[0]);
+			LevelPositions_Clear(&projected->posScreen[0]);
 		}
 	}
 }
@@ -2620,7 +2652,7 @@ static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScra
 	DrawLevelOvr1P_CopyColorWord(projected->color_hi, src->color_hi);
 	// The output position is overwritten by the transform. Load the source directly.
 	CTR_GteLoadS16TripletV0(src->pos);
-	DrawLevelOvr1P_PgxpLoadV0(src->pos);
+	DrawLevelOvr1P_LoadPreciseV0(src->pos);
 	// NOTE(aalhendi): Retail 0x800aa86c/0x800aa8b0/0x800aa8e8/0x800aaee4
 	// uses LLV0BK for this source-vector transform.
 	gte_llv0bk_b();
@@ -2636,13 +2668,13 @@ static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScra
 		// still meet the unclipped polygons around it.
 		float view[3];
 
-		if (NativePgxp_GteGetMvmvaResult(ir, view))
+		if (NativeProjection_GetMvmvaResult(ir, view))
 		{
-			NativePgxp_SetPosition(&projected->pos[0], ir, view);
+			LevelPositions_Set(&projected->pos[0], ir, view);
 		}
 		else
 		{
-			NativePgxp_ClearPosition(&projected->pos[0]);
+			LevelPositions_Clear(&projected->pos[0]);
 		}
 	}
 }
@@ -2713,18 +2745,18 @@ static void Ovr226_800aab00_InterpolateClipRecordVertex(struct DrawLevelOvr1PScr
 		float in[3];
 		float out[3];
 
-		NativePgxp_GetPosition(&inside->posScreen[0], insideDoubled, in);
-		NativePgxp_GetPosition(&outside->posScreen[0], outsideDoubled, out);
+		LevelPositions_Get(&inside->posScreen[0], insideDoubled, in);
+		LevelPositions_Get(&outside->posScreen[0], outsideDoubled, out);
 		if (out[2] != in[2])
 		{
 			const float t = ((float)threshold - in[2]) / (out[2] - in[2]);
 			const float clipped[3] = {in[0] + (out[0] - in[0]) * t, in[1] + (out[1] - in[1]) * t, (float)dst->pos[2]};
 
-			NativePgxp_SetPosition(&dst->pos[0], &dst->pos[0], clipped);
+			LevelPositions_Set(&dst->pos[0], &dst->pos[0], clipped);
 		}
 		else
 		{
-			NativePgxp_ClearPosition(&dst->pos[0]);
+			LevelPositions_Clear(&dst->pos[0]);
 		}
 	}
 }
@@ -3038,6 +3070,20 @@ static int Ovr226_800aa848_ProjectFirstThreeClipRecordsAndDispatch(struct PushBu
 	return DrawLevelOvr1P_EmitClipRecordGT3Table(pb, primMem, (u32 *)(u32)record->otEntry, projected, record);
 }
 
+static void DrawLevelOvr1P_LoadView(const struct PushBuffer *pb, int bank)
+{
+	const struct CameraProjection *view = g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL;
+	if (view)
+	{
+		NativeProjection_LoadBank(bank, view->rotation, NULL);
+		NativeProjection_LoadBank(bank + 4, NULL, view->translation);
+		return;
+	}
+	const MATRIX *matrix = &pb->matrix_ViewProj;
+	NativePgxp_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank);
+	NativePgxp_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank + 4);
+}
+
 static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cursor, const u8 *end)
 {
 	s16 threshold = (s16)(((u32)pb->distanceToScreen_PREV >> 1) + 1);
@@ -3057,8 +3103,7 @@ static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cur
 		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, controlWordIndex * 4), 8 + controlWordIndex);
 	}
 
-	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 1);
-	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 5);
+	DrawLevelOvr1P_LoadView(pb, 1);
 
 	CTC2((u32)(s32)pb->rect.w << 15, 24);
 	CTC2((u32)(s32)pb->rect.h << 15, 25);
@@ -9745,8 +9790,7 @@ static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
 		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, (u32)(controlWordIndex * 4)), controlWordIndex);
 	}
 
-	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 0);
-	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 4);
+	DrawLevelOvr1P_LoadView(pb, 0);
 
 	DrawLevelOvr1P_Scratch()->projectedCenter = pb->frustumReferencePoint;
 

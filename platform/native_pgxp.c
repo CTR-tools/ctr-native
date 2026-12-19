@@ -7,6 +7,7 @@
 #include <xmmintrin.h>
 
 #include "platform/native_log.h"
+#include "graphics/native_projection.h"
 
 // Recently read or stored GTE results, for CPU code that copies SXY words around
 // by value before writing them into a packet.
@@ -16,12 +17,6 @@
 // enough; a collision only costs the evicted vertex its precision.
 #define NATIVE_PGXP_CACHE_BITS  12
 #define NATIVE_PGXP_CACHE_COUNT (1u << NATIVE_PGXP_CACHE_BITS)
-
-typedef struct
-{
-	NativePgxpVertex vertex;
-	b32 valid;
-} NativePgxpRegister;
 
 typedef struct
 {
@@ -44,7 +39,6 @@ typedef struct
 	u32 generation;
 } NativePgxpPrimRegion;
 
-global_variable NativePgxpRegister s_pgxpFifo[3];
 global_variable NativePgxpVertex s_pgxpRecent[NATIVE_PGXP_RECENT_COUNT];
 global_variable u32 s_pgxpRecentGeneration[NATIVE_PGXP_RECENT_COUNT];
 global_variable u32 s_pgxpRecentHead;
@@ -229,16 +223,7 @@ typedef struct
 	u32 generation;
 } NativePgxpPositionSlot;
 
-typedef struct
-{
-	s16 vector[3];
-	b32 valid;
-	float precise[3];
-} NativePgxpInput;
-
 global_variable NativePgxpPositionSlot s_pgxpPositions[NATIVE_PGXP_POSITION_COUNT];
-global_variable NativePgxpInput s_pgxpInputs[3];
-global_variable NativePgxpInput s_pgxpMvmvaResult;
 
 // Transform shadows. Address plus a full integer snapshot keep a stale
 // scratch/stack matrix from applying to another one; register writes retire the
@@ -256,9 +241,6 @@ typedef struct
 } NativePgxpTransform;
 
 static NativePgxpTransform s_pgxpTransforms[NATIVE_PGXP_TRANSFORM_COUNT];
-static NativePgxpTransform s_pgxpTransformBanks[3];
-static b32 s_pgxpRotationValid[3];
-static b32 s_pgxpTranslationValid[3];
 
 // A sample overlays the live direct-mapped tables. Track writes by slot,
 // not key: a hash collision must hide the old entry until the sample ends.
@@ -272,19 +254,14 @@ struct NativePgxpSampleWrites
 struct NativePgxpSampleBackup
 {
 	struct NativePgxpSampleWrites writes;
-	NativePgxpRegister fifo[3];
+	NativeProjectionState projection;
 	NativePgxpVertex recent[NATIVE_PGXP_RECENT_COUNT];
 	u32 recentGeneration[NATIVE_PGXP_RECENT_COUNT];
 	u32 recentHead;
 	NativePgxpCacheSlot cache[NATIVE_PGXP_CACHE_COUNT];
 	b32 worldPhase;
 	NativePgxpPositionSlot positions[NATIVE_PGXP_POSITION_COUNT];
-	NativePgxpInput inputs[3];
-	NativePgxpInput mvmvaResult;
 	NativePgxpTransform transforms[NATIVE_PGXP_TRANSFORM_COUNT];
-	NativePgxpTransform transformBanks[3];
-	b32 rotationValid[3];
-	b32 translationValid[3];
 };
 
 static struct NativePgxpSampleBackup *s_sampleBackup;
@@ -309,16 +286,11 @@ static void NativePgxp_CopyScratch(void *live, void *saved, size_t size, bool sa
 
 static void NativePgxp_TransferScratch(bool save)
 {
-	NativePgxp_CopyScratch(&s_pgxpFifo, &s_sampleBackup->fifo, sizeof(s_pgxpFifo), save);
+	NativePgxp_CopyScratch(&s_projection, &s_sampleBackup->projection, sizeof(s_projection), save);
 	NativePgxp_CopyScratch(&s_pgxpRecent, &s_sampleBackup->recent, sizeof(s_pgxpRecent), save);
 	NativePgxp_CopyScratch(&s_pgxpRecentGeneration, &s_sampleBackup->recentGeneration, sizeof(s_pgxpRecentGeneration), save);
 	NativePgxp_CopyScratch(&s_pgxpRecentHead, &s_sampleBackup->recentHead, sizeof(s_pgxpRecentHead), save);
 	NativePgxp_CopyScratch(&s_pgxpWorldPhase, &s_sampleBackup->worldPhase, sizeof(s_pgxpWorldPhase), save);
-	NativePgxp_CopyScratch(&s_pgxpInputs, &s_sampleBackup->inputs, sizeof(s_pgxpInputs), save);
-	NativePgxp_CopyScratch(&s_pgxpMvmvaResult, &s_sampleBackup->mvmvaResult, sizeof(s_pgxpMvmvaResult), save);
-	NativePgxp_CopyScratch(&s_pgxpTransformBanks, &s_sampleBackup->transformBanks, sizeof(s_pgxpTransformBanks), save);
-	NativePgxp_CopyScratch(&s_pgxpRotationValid, &s_sampleBackup->rotationValid, sizeof(s_pgxpRotationValid), save);
-	NativePgxp_CopyScratch(&s_pgxpTranslationValid, &s_sampleBackup->translationValid, sizeof(s_pgxpTranslationValid), save);
 }
 
 bool NativePgxp_BeginSample(const void *start, size_t size)
@@ -446,70 +418,7 @@ void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *t
 
 	slot = NativePgxp_TrustedTransform(key, rotation, translation, &rotationValid, &translationValid);
 
-	// Bank 0..2 loads rotation; bank 4..6 loads translation only.
-	if (bank < 4)
-	{
-		s_pgxpRotationValid[index] = slot != NULL && rotationValid;
-		if (s_pgxpRotationValid[index])
-		{
-			memcpy(s_pgxpTransformBanks[index].preciseRotation, slot->preciseRotation, sizeof(slot->preciseRotation));
-		}
-	}
-	else
-	{
-		s_pgxpTranslationValid[index] = slot != NULL && translationValid;
-		if (s_pgxpTranslationValid[index])
-		{
-			memcpy(s_pgxpTransformBanks[index].preciseTranslation, slot->preciseTranslation, sizeof(slot->preciseTranslation));
-		}
-	}
-}
-
-void NativePgxp_InvalidateTransform(int reg)
-{
-	for (int i = 0; i < 3; i++)
-	{
-		if (reg >= i * 8 && reg < i * 8 + 5)
-		{
-			s_pgxpRotationValid[i] = 0;
-		}
-		if (reg >= i * 8 + 5 && reg < i * 8 + 8)
-		{
-			s_pgxpTranslationValid[i] = 0;
-		}
-	}
-}
-
-CTR_SSE_MATH int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result)
-{
-	if ((mx >= 3) || (cv >= 3) || !s_pgxpRotationValid[mx] || !s_pgxpTranslationValid[cv])
-	{
-		return 0;
-	}
-
-	const double *rotation = s_pgxpTransformBanks[mx].preciseRotation;
-	const double *translation = s_pgxpTransformBanks[cv].preciseTranslation;
-	for (int row = 0; row < 3; row++)
-	{
-		const double *r = &rotation[row * 3];
-
-		result[row] = r[0] * input[0] + r[1] * input[1] + r[2] * input[2] + translation[row] * 4096.0;
-	}
-
-	return 1;
-}
-
-CTR_SSE_MATH void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result)
-{
-	for (int row = 0; row < 3; row++)
-	{
-		// Fall back to the retail matrix whenever the game has overwritten the
-		// bank since the shadow was taken.
-		const double *r = (mx < 3 && s_pgxpRotationValid[mx]) ? &s_pgxpTransformBanks[mx].preciseRotation[row * 3] : &rotation[row * 3];
-		const double t = (cv < 3 && s_pgxpTranslationValid[cv]) ? s_pgxpTransformBanks[cv].preciseTranslation[row] : translation[row];
-
-		result[row] = r[0] * input[0] + r[1] * input[1] + r[2] * input[2] + t * 4096.0;
-	}
+	NativeProjection_LoadBank(bank, rotationValid ? slot->preciseRotation : NULL, translationValid ? slot->preciseTranslation : NULL);
 }
 
 void NativePgxp_CameraRotation(const float *angles, double *rotation)
@@ -550,31 +459,6 @@ void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, co
 		// The view-position MVMVA saturates IR before the near/DRAW_HUGE scaling.
 		translation[row] = translation[row] < -32768.0 ? -32768.0 : (translation[row] > 32767.0 ? 32767.0 : translation[row]);
 	}
-}
-
-void NativePgxp_GteSetMvmvaResult(const double *precise, s16 ir1, s16 ir2, s16 ir3)
-{
-	s_pgxpMvmvaResult.vector[0] = ir1;
-	s_pgxpMvmvaResult.vector[1] = ir2;
-	s_pgxpMvmvaResult.vector[2] = ir3;
-	s_pgxpMvmvaResult.precise[0] = (float)precise[0];
-	s_pgxpMvmvaResult.precise[1] = (float)precise[1];
-	s_pgxpMvmvaResult.precise[2] = (float)precise[2];
-	s_pgxpMvmvaResult.valid = 1;
-}
-
-int NativePgxp_GteGetMvmvaResult(const s16 *ir, float *out)
-{
-	if (!s_pgxpMvmvaResult.valid || (s_pgxpMvmvaResult.vector[0] != ir[0]) || (s_pgxpMvmvaResult.vector[1] != ir[1]) ||
-	    (s_pgxpMvmvaResult.vector[2] != ir[2]))
-	{
-		return 0;
-	}
-
-	out[0] = s_pgxpMvmvaResult.precise[0];
-	out[1] = s_pgxpMvmvaResult.precise[1];
-	out[2] = s_pgxpMvmvaResult.precise[2];
-	return 1;
 }
 
 internal NativePgxpPositionSlot *NativePgxp_PositionSlot(const void *key, bool write)
@@ -652,97 +536,18 @@ void NativePgxp_CopyPosition(const void *dstKey, const void *srcKey, const s16 *
 	}
 }
 
-void NativePgxp_GteSetInput(int slot, const s16 *vector, const float *precise)
-{
-	if ((slot < 0) || (slot >= 3))
-	{
-		return;
-	}
-
-	NativePgxpInput *input = &s_pgxpInputs[slot];
-
-	input->vector[0] = vector[0];
-	input->vector[1] = vector[1];
-	input->vector[2] = vector[2];
-	input->precise[0] = precise[0];
-	input->precise[1] = precise[1];
-	input->precise[2] = precise[2];
-	input->valid = 1;
-}
-
-int NativePgxp_GteGetInput(int slot, s16 vx, s16 vy, s16 vz, double *out)
-{
-	if ((slot < 0) || (slot >= 3))
-	{
-		return 0;
-	}
-
-	const NativePgxpInput *input = &s_pgxpInputs[slot];
-
-	// The integers are the check: any MTC2 that overwrote the register, and so
-	// dropped its exact value, makes these disagree.
-	if (!input->valid || (input->vector[0] != vx) || (input->vector[1] != vy) || (input->vector[2] != vz))
-	{
-		return 0;
-	}
-
-	out[0] = input->precise[0];
-	out[1] = input->precise[1];
-	out[2] = input->precise[2];
-	return 1;
-}
-
-internal NativePgxpRegister *NativePgxp_FifoRegister(int reg)
-{
-	// SXYP (15) reads back as SXY2.
-	return &s_pgxpFifo[(reg >= 14) ? 2 : (reg - 12)];
-}
-
-internal const NativePgxpVertex *NativePgxp_FifoMatch(int reg, u32 value)
-{
-	const NativePgxpRegister *fifoReg = NativePgxp_FifoRegister(reg);
-
-	return (fifoReg->valid && (fifoReg->vertex.value == value)) ? &fifoReg->vertex : NULL;
-}
-
-void NativePgxp_GteInvalidateInput(int reg)
-{
-	if ((reg >= 0) && (reg <= 5))
-	{
-		s_pgxpInputs[reg >> 1].valid = 0;
-	}
-}
-
-NativePgxpVertex NativePgxp_GteProjection(int slot)
-{
-	return s_pgxpFifo[slot].vertex;
-}
-
-void NativePgxp_GteProjectAt(int slot, float x, float y, float w, u32 value)
-{
-	s_pgxpFifo[slot].vertex = (NativePgxpVertex){x, y, w, value};
-	s_pgxpFifo[slot].valid = 1;
-}
-
-void NativePgxp_GteProject(float x, float y, float w, u32 value)
-{
-	s_pgxpFifo[0] = s_pgxpFifo[1];
-	s_pgxpFifo[1] = s_pgxpFifo[2];
-	NativePgxp_GteProjectAt(2, x, y, w, value);
-}
-
 void NativePgxp_GteWriteSXY(int reg, u32 value)
 {
-	NativePgxpRegister written = {0};
+	NativeProjectionRegister written = {0};
 	const NativePgxpVertex *source = NULL;
 
 	// Game code saves and restores SXY registers around helper calls, or shuffles
 	// them to continue a strip; recover the precise vertex the value came from.
 	for (int i = 2; (i >= 0) && (source == NULL); i--)
 	{
-		if (s_pgxpFifo[i].valid && (s_pgxpFifo[i].vertex.value == value))
+		if (s_projection.fifo[i].valid && (s_projection.fifo[i].vertex.value == value))
 		{
-			source = &s_pgxpFifo[i].vertex;
+			source = &s_projection.fifo[i].vertex;
 		}
 	}
 
@@ -759,19 +564,19 @@ void NativePgxp_GteWriteSXY(int reg, u32 value)
 
 	if (reg == 15)
 	{
-		s_pgxpFifo[0] = s_pgxpFifo[1];
-		s_pgxpFifo[1] = s_pgxpFifo[2];
-		s_pgxpFifo[2] = written;
+		s_projection.fifo[0] = s_projection.fifo[1];
+		s_projection.fifo[1] = s_projection.fifo[2];
+		s_projection.fifo[2] = written;
 	}
 	else
 	{
-		s_pgxpFifo[reg - 12] = written;
+		s_projection.fifo[reg - 12] = written;
 	}
 }
 
 void NativePgxp_GteReadSXY(int reg, u32 value)
 {
-	const NativePgxpVertex *vertex = NativePgxp_FifoMatch(reg, value);
+	const NativePgxpVertex *vertex = NativeProjection_FifoMatch(reg, value);
 
 	if (vertex != NULL)
 	{
@@ -782,7 +587,7 @@ void NativePgxp_GteReadSXY(int reg, u32 value)
 void NativePgxp_GteLoadSXY(int reg, const void *src, u32 value)
 {
 	const NativePgxpVertex *vertex = NativePgxp_FindShadow(src, value);
-	NativePgxpRegister *fifoReg = NativePgxp_FifoRegister(reg);
+	NativeProjectionRegister *fifoReg = NativeProjection_FifoRegister(reg);
 
 	if (vertex != NULL)
 	{
@@ -810,45 +615,15 @@ void NativePgxp_LoadTriangle(const void *a, const void *b, const void *c, u32 sx
 	{
 		if (vertices[i])
 		{
-			s_pgxpFifo[i].vertex = *vertices[i];
-			s_pgxpFifo[i].valid = 1;
+			s_projection.fifo[i].vertex = *vertices[i];
+			s_projection.fifo[i].valid = 1;
 		}
 	}
 }
 
-CTR_SSE_MATH int NativePgxp_GteNclip(u32 sxy0, u32 sxy1, u32 sxy2, s64 *out)
-{
-	const NativePgxpVertex *v0 = NativePgxp_FifoMatch(12, sxy0);
-	const NativePgxpVertex *v1 = NativePgxp_FifoMatch(13, sxy1);
-	const NativePgxpVertex *v2 = NativePgxp_FifoMatch(14, sxy2);
-
-	if ((v0 == NULL) || (v1 == NULL) || (v2 == NULL))
-	{
-		return 0;
-	}
-
-	// Same winding test as NCLIP, on the positions the GPU will draw. A sliver
-	// that rounds to zero or negative area on the integer grid can still cover
-	// pixels at its precise position, and culling it leaves a hole.
-	double nclip = ((double)v0->x * v1->y) + ((double)v1->x * v2->y) + ((double)v2->x * v0->y) - ((double)v0->x * v2->y) - ((double)v1->x * v0->y) -
-	               ((double)v2->x * v1->y);
-
-	// Keep small fractional areas from truncating to zero, as DuckStation does.
-	const double nclipAbs = (nclip < 0.0) ? -nclip : nclip;
-	if ((nclipAbs > 0.1) && (nclipAbs < 1.0))
-	{
-		nclip += (nclip < 0.0) ? -1.0 : 1.0;
-	}
-
-	// The guarded screen normally fits a signed 32-bit area. Avoid an x87
-	// conversion to 64 bits on that path, retaining wide MAC0 input at the edges.
-	*out = nclip >= INT32_MIN && nclip <= INT32_MAX ? (s32)nclip : (s64)nclip;
-	return 1;
-}
-
 void NativePgxp_StoreGteSXY(const void *dst, int reg, u32 value)
 {
-	const NativePgxpVertex *vertex = NativePgxp_FifoMatch(reg, value);
+	const NativePgxpVertex *vertex = NativeProjection_FifoMatch(reg, value);
 
 	if (vertex != NULL)
 	{
@@ -914,9 +689,5 @@ void NativePgxp_EndFrame(void)
 		s_pgxpGeneration = 1;
 	}
 	s_pgxpWorldPhase = 0;
-	memset(s_pgxpFifo, 0, sizeof(s_pgxpFifo));
-	memset(s_pgxpInputs, 0, sizeof(s_pgxpInputs));
-	s_pgxpMvmvaResult.valid = 0;
-	memset(s_pgxpRotationValid, 0, sizeof(s_pgxpRotationValid));
-	memset(s_pgxpTranslationValid, 0, sizeof(s_pgxpTranslationValid));
+	memset(&s_projection, 0, sizeof(s_projection));
 }

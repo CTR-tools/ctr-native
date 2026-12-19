@@ -581,6 +581,21 @@ int main(void)
 	projected.cmd.points[1].w = 0;
 	NativeGpu_TryNativePacket(&projected.tag, projected.tag.len);
 	CTR_TEST_CHECK(!quad[6].w && !quad[11].w, "invalid depth keeps the full quad affine");
+	CTR_TEST_SECTION("Clipped native faces preserve per-corner attributes");
+	ClearSplits();
+	union { P_TAG tag; struct NativeClippedFace cmd; } clipped = {.cmd = {
+	    .geometry = projected.cmd, .colors = {{11}, {22}, {33}},
+	}};
+	clipped.cmd.geometry.code = NATIVE_CLIPPED_FACE | NATIVE_CLIPPED_TRIANGLE;
+	clipped.cmd.geometry.points[1].w = 101;
+	clipped.cmd.geometry.points[3].w = 0;
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&clipped.tag, NATIVE_CLIPPED_WORDS - 1), "reject incomplete clipped face");
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&clipped.tag, NATIVE_CLIPPED_WORDS) && s_gpu.vertexIndex == 3 &&
+	               quad[0].x == x + 1.25f && quad[1].r == 11 && quad[2].r == 22 && quad[2].w == 103, "triangle ignores unused depth");
+	clipped.cmd.geometry.code = NATIVE_CLIPPED_FACE | NATIVE_QUAD_BLEND;
+	clipped.cmd.geometry.points[3].w = 102;
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&clipped.tag, NATIVE_CLIPPED_WORDS) && s_gpu.vertexIndex == 9 &&
+	               quad[5].r == 33 && quad[5].w == 102 && quad[8].r == 22 && quad[8].u == 7, "quad respects strip winding");
 	CTR_TEST_SECTION("Resident level commands bypass PGXP");
 	ClearSplits();
 	nativeLevelFaces.direct = true;

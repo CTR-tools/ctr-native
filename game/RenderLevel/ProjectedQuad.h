@@ -21,7 +21,7 @@ static inline void ProjectedQuad_Capture(void *packed, struct NativeQuadPoint *p
 		CTR_GteStoreSXYReg(packed, 12 + slot);
 		return;
 	}
-	const NativePgxpVertex v = NativePgxp_GteProjection(slot);
+	const NativeProjectionVertex v = NativeProjection_Read(slot);
 	const u32 xy = MFC2(12 + slot);
 	CTR_GteStoreU32(packed, xy);
 	*point = v.value == xy ? (struct NativeQuadPoint){v.x, v.y, v.w}

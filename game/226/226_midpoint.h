@@ -1,7 +1,7 @@
 #ifndef CTR_226_MIDPOINT_H
 #define CTR_226_MIDPOINT_H
 
-#include <common.h>
+#include "../RenderLevel/LevelPositions.h"
 
 static inline void DrawLevelOvr1P_CopyEndpointPosition(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src,
                                                        const float *position, bool exact)
@@ -13,11 +13,11 @@ static inline void DrawLevelOvr1P_CopyEndpointPosition(struct DrawLevelOvr1PScra
 	CTR_COPY_VEC3(dst->pos, src->pos);
 	if (exact)
 	{
-		NativePgxp_SetPosition(dst->pos, dst->pos, position);
+		LevelPositions_Set(dst->pos, dst->pos, position);
 	}
 	else if (NATIVE_PGXP_ACTIVE())
 	{
-		NativePgxp_ClearPosition(dst->pos);
+		LevelPositions_Clear(dst->pos);
 	}
 }
 
@@ -30,8 +30,8 @@ static inline void DrawLevelOvr1P_ProjectMidpoint(struct DrawLevelOvr1PScratchVe
 	const bool precise = NATIVE_PGXP_ACTIVE();
 	s16 vector[3];
 	float a[3], b[3], mid[3];
-	const bool exactA = precise && NativePgxp_GetPosition(srcA->pos, srcA->pos, a);
-	const bool exactB = precise && NativePgxp_GetPosition(srcB->pos, srcB->pos, b);
+	const bool exactA = precise && LevelPositions_Get(srcA->pos, srcA->pos, a);
+	const bool exactB = precise && LevelPositions_Get(srcB->pos, srcB->pos, b);
 	for (int axis = 0; axis < 3; axis++)
 	{
 		vector[axis] = (s16)(((s32)srcA->pos[axis] + srcB->pos[axis]) >> 1);
@@ -45,7 +45,7 @@ static inline void DrawLevelOvr1P_ProjectMidpoint(struct DrawLevelOvr1PScratchVe
 	CTR_COPY_VEC3(dstMid->pos, vector);
 	if (precise)
 	{
-		NativePgxp_SetPosition(dstMid->pos, dstMid->pos, mid);
+		LevelPositions_Set(dstMid->pos, dstMid->pos, mid);
 	}
 	NativeGte_ProjectLevelMidpoint(dstMid->pos, precise ? mid : NULL);
 }

@@ -18,3 +18,17 @@ struct NativeProjectedQuad
 };
 
 enum { NATIVE_QUAD_WORDS = sizeof(struct NativeProjectedQuad) / sizeof(u32) - 1 };
+
+// Clipped level faces have independent corner colours and always shade the texture.
+struct NativeClippedFace
+{
+	struct NativeProjectedQuad geometry;
+	u8 colors[3][4];
+};
+
+enum
+{
+	NATIVE_CLIPPED_FACE = 0xd4,
+	NATIVE_CLIPPED_TRIANGLE = 1,
+	NATIVE_CLIPPED_WORDS = sizeof(struct NativeClippedFace) / sizeof(u32) - 1
+};

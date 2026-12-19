@@ -38,7 +38,7 @@ static void NativeGte_PgxpOnWrite(u32 value, s32 reg)
 	// after the overwrite it was meant to guard against.
 	if (reg <= 5)
 	{
-		NativePgxp_GteInvalidateInput(reg);
+		NativeProjection_InvalidateInput(reg);
 	}
 	else if ((reg >= 12) && (reg <= 15))
 	{
@@ -184,7 +184,7 @@ void CTC2(u32 value, s32 reg)
 {
 	// A control-register write can land in any matrix bank, so the transform
 	// shadows it might have overwritten are retired here.
-	NativePgxp_InvalidateTransform(reg);
+	NativeProjection_InvalidateTransform(reg);
 
 	switch (reg)
 	{
@@ -212,7 +212,7 @@ void CTC2(u32 value, s32 reg)
 
 void CTC2_S(s32 value, s32 reg)
 {
-	NativePgxp_InvalidateTransform(reg);
+	NativeProjection_InvalidateTransform(reg);
 
 	switch (reg)
 	{

@@ -304,7 +304,12 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 		}
 	}
 	drawingMesh = view->mesh;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelPositions_Begin(MainDB_GetClipSize(view->game->levelID, view->players) * sizeof(u32), view->players);
+	}
 	RenderLevel_DrawClassic(view);
+	LevelPositions_End();
 	drawingMesh = NULL;
 	preparedSurfaces = NULL;
 	sectorsReady = false;
@@ -325,6 +330,7 @@ static void RenderLevel_ReleaseMesh(void)
 	free(sectorJob.results);
 	sectorJob = (struct LevelSectorJob){0};
 	sectorsReady = false;
+	LevelPositions_Release();
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	free(residentVertices);

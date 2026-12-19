@@ -1,6 +1,8 @@
 #ifndef DRAW_LEVEL_OVR1P_CLIP_RECORDS_H
 #define DRAW_LEVEL_OVR1P_CLIP_RECORDS_H
 
+#include "../RenderLevel/LevelPositions.h"
+
 // Private unity-build implementation, also included by the clip-record tests.
 enum DrawLevelOvr1PClipRecordSize
 {
@@ -42,7 +44,19 @@ static void DrawLevelOvr1P_CopyClipRecordVertex(struct DrawLevelOvr1PClipRecordV
 	CTR_COPY_VEC3(dst->pos, src->pos);
 	dst->flags = src->flags;
 	DrawLevelOvr1P_CopyColorWord(dst->color_hi, src->color_hi);
-	if (NATIVE_PGXP_ACTIVE())
+	if (levelPositions.stride)
+	{
+		float value[3];
+		if (LevelPositions_Get(src->pos, src->pos, value))
+		{
+			LevelPositions_Set(dst->pos, dst->pos, value);
+		}
+		else
+		{
+			LevelPositions_Clear(dst->pos);
+		}
+	}
+	else if (NATIVE_PGXP_ACTIVE())
 	{
 		NativePgxp_CopyPosition(&dst->pos[0], &src->pos[0], &src->pos[0]);
 	}

@@ -398,7 +398,7 @@ static void TestWideProjectionCompatibility(void)
 			NativePgxp_EndFrame();
 			// A wide input is explicit: unrelated V0 precision must not replace it.
 			const float stale[] = {5000, 6000, 7000};
-			NativePgxp_GteSetInput(0, &positions[i].x, stale);
+			NativeProjection_SetInput(0, &positions[i].x, stale);
 			NativeGte_ProjectWide(positions[i].x, positions[i].y, positions[i].z);
 			for (int reg = 8; reg <= 27; reg++)
 			{
@@ -435,7 +435,7 @@ static void TestCoincidentCorners(void)
 	for (int i = 0; i < 4; i++)
 	{
 		MTC2(xy, 14);
-		NativePgxp_GteProjectAt(2, 80.25f, 95.25f, 100 + i, xy);
+		NativeProjection_ProjectAt(2, 80.25f, 95.25f, 100 + i, xy);
 		ProjectedQuad_Capture(&scratch.projectedSxy[i], &precise[i], 2);
 	}
 	const u8 expected[][4] = {{3, 1, 2, 0}, {2, 0, 3, 1}, {1, 3, 0, 2}, {0, 2, 1, 3}};

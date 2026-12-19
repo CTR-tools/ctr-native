@@ -107,7 +107,7 @@ static void TestShadowRoundTrip(void)
 	// Address is inside no registered region, so this exercises the cache path.
 	word[0] = (VERTTYPE)100;
 	word[1] = (VERTTYPE)200;
-	NativePgxp_GteProject(100.4f, 200.6f, 900.0f, sxy);
+	NativeProjection_Project(100.4f, 200.6f, 900.0f, sxy);
 	NativePgxp_StoreGteSXY(word, 14, sxy);
 
 	CTR_TEST_CHECK(NativePgxp_Lookup(word, sxy, &found) == 1, "a bound address resolves");
@@ -141,7 +141,7 @@ static void TestShadowGeneration(void)
 	word[0] = (VERTTYPE)50;
 	word[1] = (VERTTYPE)60;
 
-	NativePgxp_GteProject(50.5f, 60.5f, 800.0f, sxy);
+	NativeProjection_Project(50.5f, 60.5f, 800.0f, sxy);
 	NativePgxp_StoreGteSXY(word, 14, sxy);
 	CTR_TEST_CHECK(NativePgxp_Lookup(word, sxy, &found) == 1, "bound within the frame");
 
@@ -163,7 +163,7 @@ static void TestSampleIsolation(void)
 	Reset();
 	g_config.renderer = PGXP_MODE_GEOMETRY;
 	NativePgxp_SetPrimRegion(0, live, sizeof(live));
-	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
+	NativeProjection_Project(11.5f, 22.5f, 700.0f, sxy);
 	NativePgxp_StoreGteSXY(live, 14, sxy);
 	static u32 keys[32768];
 	u32 *collision = NULL;
@@ -198,7 +198,7 @@ static void TestSampleIsolation(void)
 		NativePgxp_ClearShadow(collision);
 		CTR_TEST_CHECK(!NativePgxp_FindShadow(collision, sxy), "clearing a sample entry leaves it invalid");
 		CTR_TEST_CHECK(!NativePgxp_Lookup(sample, sxy, &found), "reused sample arena has no stale binding");
-		NativePgxp_GteProject(11.25f, 22.25f, 500.0f, sxy);
+		NativeProjection_Project(11.25f, 22.25f, 500.0f, sxy);
 		NativePgxp_StoreGteSXY(sample, 14, sxy);
 		CTR_TEST_CHECK(NativePgxp_Lookup(sample, sxy, &found) && found.x == 11.25f, "sample uses independent precision");
 		NativePgxp_EndSample();
@@ -226,21 +226,21 @@ static void TestPrimRegions(void)
 	// Without registration the packet word falls to the cache path, which still
 	// works; registration only avoids hashing on the hot path.
 	NativePgxp_EndFrame();
-	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
+	NativeProjection_Project(11.5f, 22.5f, 700.0f, sxy);
 	NativePgxp_StoreGteSXY(&region0[4], 14, sxy);
 	CTR_TEST_CHECK(NativePgxp_Lookup(&region0[4], sxy, &found) == 1, "an unregistered range still resolves via the cache");
 
 	// Registering must not lose the binding.
 	NativePgxp_SetPrimRegion(0, region0, sizeof(region0));
 	NativePgxp_SetPrimRegion(1, region1, sizeof(region1));
-	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
+	NativeProjection_Project(11.5f, 22.5f, 700.0f, sxy);
 	NativePgxp_StoreGteSXY(&region0[8], 14, sxy);
 	CTR_TEST_CHECK(NativePgxp_Lookup(&region0[8], sxy, &found) == 1, "a registered range resolves");
 	CTR_TEST_CHECK_NEAR(found.x, 11.5, "the registered range returns the right vertex");
 
 	// Re-registering the same range is a no-op and must not drop live entries.
 	NativePgxp_SetPrimRegion(0, region0, sizeof(region0));
-	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
+	NativeProjection_Project(11.5f, 22.5f, 700.0f, sxy);
 	NativePgxp_StoreGteSXY(&region0[12], 14, sxy);
 	NativePgxp_SetPrimRegion(0, region0, sizeof(region0));
 	CTR_TEST_CHECK(NativePgxp_Lookup(&region0[12], sxy, &found) == 1, "re-registering the same range keeps the binding");
@@ -250,7 +250,7 @@ static void TestPrimRegions(void)
 	static u32 moved[64];
 	NativePgxp_SetPrimRegion(0, moved, sizeof(moved));
 	NativePgxp_EndFrame();
-	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
+	NativeProjection_Project(11.5f, 22.5f, 700.0f, sxy);
 	NativePgxp_StoreGteSXY(&moved[4], 14, sxy);
 	CTR_TEST_CHECK(NativePgxp_Lookup(&moved[4], sxy, &found) == 1, "the re-registered range resolves");
 
@@ -281,7 +281,7 @@ static void TestCopyXY(void)
 	to[0] = 70;
 	to[1] = 80;
 
-	NativePgxp_GteProject(70.25f, 80.75f, 640.0f, sxy);
+	NativeProjection_Project(70.25f, 80.75f, 640.0f, sxy);
 	NativePgxp_StoreGteSXY(from, 14, sxy);
 	NativePgxp_CopyXY(to, from, sxy);
 
@@ -309,7 +309,7 @@ static void TestWorldPhaseGate(void)
 	hud[0] = (VERTTYPE)120;
 	hud[1] = (VERTTYPE)140;
 
-	NativePgxp_GteProject(120.3f, 140.9f, 500.0f, sxy);
+	NativeProjection_Project(120.3f, 140.9f, 500.0f, sxy);
 
 	// Outside the world phase the HUD writes its own screen coordinates, which
 	// must not be mistaken for the world vertex that shares their integer.
@@ -320,13 +320,13 @@ static void TestWorldPhaseGate(void)
 	// EndFrame resets the phase, which is what stops a stale world-phase from
 	// leaking into the next frame's menu drawing.
 	NativePgxp_SetWorldPhase(1);
-	NativePgxp_GteProject(120.3f, 140.9f, 500.0f, sxy);
+	NativeProjection_Project(120.3f, 140.9f, 500.0f, sxy);
 	NativePgxp_GteReadSXY(14, sxy);
 	NativePgxp_BindWrittenXY(hud, sxy);
 	CTR_TEST_CHECK(NativePgxp_Lookup(hud, sxy, &found) == 1, "inside the world phase it binds");
 
 	NativePgxp_EndFrame();
-	NativePgxp_GteProject(120.3f, 140.9f, 500.0f, sxy);
+	NativeProjection_Project(120.3f, 140.9f, 500.0f, sxy);
 	NativePgxp_GteReadSXY(14, sxy);
 	NativePgxp_BindWrittenXY(hud, sxy);
 	CTR_TEST_CHECK(NativePgxp_Lookup(hud, sxy, &found) == 0, "the next frame starts outside the world phase");
@@ -351,26 +351,26 @@ static void TestFifo(void)
 	// Game code saves and restores SXY registers around helper calls and reloads
 	// them from memory to continue a strip, so a projected vertex has to survive
 	// an MTC2 of the same integer.
-	NativePgxp_GteProject(1.5f, 2.5f, 100.0f, a);
-	NativePgxp_GteProject(3.5f, 4.5f, 200.0f, b);
-	NativePgxp_GteProject(5.5f, 6.5f, 300.0f, c);
+	NativeProjection_Project(1.5f, 2.5f, 100.0f, a);
+	NativeProjection_Project(3.5f, 4.5f, 200.0f, b);
+	NativeProjection_Project(5.5f, 6.5f, 300.0f, c);
 
-	v = NativePgxp_FifoMatch(12, a);
+	v = NativeProjection_FifoMatch(12, a);
 	CTR_TEST_CHECK(v != NULL, "the first vertex is in SXY0");
 	CTR_TEST_CHECK_NEAR(v != NULL ? v->x : 0.0, 1.5, "SXY0 holds the first projection");
 
-	v = NativePgxp_FifoMatch(14, c);
+	v = NativeProjection_FifoMatch(14, c);
 	CTR_TEST_CHECK(v != NULL, "the third vertex is in SXY2");
 	CTR_TEST_CHECK_NEAR(v != NULL ? v->w : 0.0, 300.0, "SXY2 carries the newest depth");
 
 	// A reload with the matching integer recovers the vertex.
 	NativePgxp_GteWriteSXY(12, a);
-	v = NativePgxp_FifoMatch(12, a);
+	v = NativeProjection_FifoMatch(12, a);
 	CTR_TEST_CHECK(v != NULL, "MTC2 of a known SXY recovers it");
 
 	// A different integer must not.
 	NativePgxp_GteWriteSXY(13, PackSxy(99, 99));
-	CTR_TEST_CHECK(NativePgxp_FifoMatch(13, PackSxy(99, 99)) == NULL, "MTC2 of an unknown SXY binds nothing");
+	CTR_TEST_CHECK(NativeProjection_FifoMatch(13, PackSxy(99, 99)) == NULL, "MTC2 of an unknown SXY binds nothing");
 
 	// GteLoadSXY is the reverse direction: a register loaded from a bound
 	// address picks the precise vertex up again, which is what the clip record
@@ -378,18 +378,18 @@ static void TestFifo(void)
 	VERTTYPE word[2];
 	word[0] = (VERTTYPE)1;
 	word[1] = (VERTTYPE)2;
-	NativePgxp_GteProject(1.5f, 2.5f, 100.0f, a);
+	NativeProjection_Project(1.5f, 2.5f, 100.0f, a);
 	NativePgxp_StoreGteSXY(word, 14, a);
 	// Shift the FIFO off the projection without retiring the binding.
-	NativePgxp_GteProject(7.0f, 7.0f, 1.0f, PackSxy(7, 7));
-	NativePgxp_GteProject(8.0f, 8.0f, 1.0f, PackSxy(8, 8));
-	NativePgxp_GteProject(9.0f, 9.0f, 1.0f, PackSxy(9, 9));
-	CTR_TEST_CHECK(NativePgxp_FifoMatch(12, a) == NULL, "the projection has left the FIFO");
+	NativeProjection_Project(7.0f, 7.0f, 1.0f, PackSxy(7, 7));
+	NativeProjection_Project(8.0f, 8.0f, 1.0f, PackSxy(8, 8));
+	NativeProjection_Project(9.0f, 9.0f, 1.0f, PackSxy(9, 9));
+	CTR_TEST_CHECK(NativeProjection_FifoMatch(12, a) == NULL, "the projection has left the FIFO");
 	NativePgxp_GteLoadSXY(12, word, a);
-	CTR_TEST_CHECK(NativePgxp_FifoMatch(12, a) != NULL, "GteLoadSXY rebinds from the packet address");
+	CTR_TEST_CHECK(NativeProjection_FifoMatch(12, a) != NULL, "GteLoadSXY rebinds from the packet address");
 	// Reloading an address that holds nothing must not bind anything.
 	NativePgxp_GteLoadSXY(13, word, PackSxy(55, 66));
-	CTR_TEST_CHECK(NativePgxp_FifoMatch(13, PackSxy(55, 66)) == NULL, "GteLoadSXY of an unknown integer binds nothing");
+	CTR_TEST_CHECK(NativeProjection_FifoMatch(13, PackSxy(55, 66)) == NULL, "GteLoadSXY of an unknown integer binds nothing");
 
 	Reset();
 }
@@ -483,47 +483,47 @@ static void TestGteInput(void)
 	Reset();
 	g_config.renderer = PGXP_MODE_GEOMETRY;
 
-	NativePgxp_GteSetInput(0, vector, exact);
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(0, 100, 200, 300, out) == 1, "a matching vector resolves");
+	NativeProjection_SetInput(0, vector, exact);
+	CTR_TEST_CHECK(NativeProjection_GetInput(0, 100, 200, 300, out) == 1, "a matching vector resolves");
 	CTR_TEST_CHECK_NEAR(out[2], 300.25, "z survives");
 
 	// Loading a vector register drops whatever exact value it held, so an
 	// invalidation on write is what stops a scratch slot reused for a different
 	// vertex from inheriting the previous one's position.
-	NativePgxp_GteInvalidateInput(0);
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(0, 100, 200, 300, out) == 0, "an invalidated slot does not resolve");
+	NativeProjection_InvalidateInput(0);
+	CTR_TEST_CHECK(NativeProjection_GetInput(0, 100, 200, 300, out) == 0, "an invalidated slot does not resolve");
 
 	// Each vector register is two GTE data registers: 0/1 are V0, 2/3 are V1 and
 	// 4/5 are V2, so writing either half must drop that vector's exact value.
-	NativePgxp_GteSetInput(0, vector, exact);
-	NativePgxp_GteInvalidateInput(1);
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(0, 100, 200, 300, out) == 0, "the second half of V0 invalidates V0");
+	NativeProjection_SetInput(0, vector, exact);
+	NativeProjection_InvalidateInput(1);
+	CTR_TEST_CHECK(NativeProjection_GetInput(0, 100, 200, 300, out) == 0, "the second half of V0 invalidates V0");
 
-	NativePgxp_GteSetInput(1, vector, exact);
-	NativePgxp_GteInvalidateInput(2);
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(1, 100, 200, 300, out) == 0, "the first half of V1 invalidates V1");
+	NativeProjection_SetInput(1, vector, exact);
+	NativeProjection_InvalidateInput(2);
+	CTR_TEST_CHECK(NativeProjection_GetInput(1, 100, 200, 300, out) == 0, "the first half of V1 invalidates V1");
 
-	NativePgxp_GteSetInput(2, vector, exact);
-	NativePgxp_GteInvalidateInput(5);
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(2, 100, 200, 300, out) == 0, "the second half of V2 invalidates V2");
+	NativeProjection_SetInput(2, vector, exact);
+	NativeProjection_InvalidateInput(5);
+	CTR_TEST_CHECK(NativeProjection_GetInput(2, 100, 200, 300, out) == 0, "the second half of V2 invalidates V2");
 
 	// Registers outside 0..5 carry no vector, so they must not disturb one.
-	NativePgxp_GteSetInput(2, vector, exact);
-	NativePgxp_GteInvalidateInput(6);
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(2, 100, 200, 300, out) == 1, "an unrelated register leaves V2 alone");
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(3, 100, 200, 300, out) == 0, "an out-of-range slot never resolves");
-	NativePgxp_GteSetInput(9, vector, exact);
-	NativePgxp_GteInvalidateInput(9);
+	NativeProjection_SetInput(2, vector, exact);
+	NativeProjection_InvalidateInput(6);
+	CTR_TEST_CHECK(NativeProjection_GetInput(2, 100, 200, 300, out) == 1, "an unrelated register leaves V2 alone");
+	CTR_TEST_CHECK(NativeProjection_GetInput(3, 100, 200, 300, out) == 0, "an out-of-range slot never resolves");
+	NativeProjection_SetInput(9, vector, exact);
+	NativeProjection_InvalidateInput(9);
 	CTR_TEST_CHECK(1, "an out-of-range set is ignored");
 
 	// Mismatched integers must not resolve even while the slot is valid.
-	NativePgxp_GteSetInput(0, vector, exact);
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(0, 100, 200, 301, out) == 0, "a different integer does not resolve");
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(0, 101, 200, 300, out) == 0, "a moved x does not resolve");
+	NativeProjection_SetInput(0, vector, exact);
+	CTR_TEST_CHECK(NativeProjection_GetInput(0, 100, 200, 301, out) == 0, "a different integer does not resolve");
+	CTR_TEST_CHECK(NativeProjection_GetInput(0, 101, 200, 300, out) == 0, "a moved x does not resolve");
 
 	// The frame boundary retires them too.
 	NativePgxp_EndFrame();
-	CTR_TEST_CHECK(NativePgxp_GteGetInput(0, 100, 200, 300, out) == 0, "EndFrame retires the input");
+	CTR_TEST_CHECK(NativeProjection_GetInput(0, 100, 200, 300, out) == 0, "EndFrame retires the input");
 
 	Reset();
 }
@@ -579,11 +579,11 @@ static void TestNclipAgreement(void)
 
 								Reset();
 								g_config.renderer = PGXP_MODE_GEOMETRY;
-								NativePgxp_GteProject(x0 + ra, y0 + rb, 500.0, PackSxy(x0, y0));
-								NativePgxp_GteProject(x1 + rb, y1 + rc, 500.0, PackSxy(x1, y1));
-								NativePgxp_GteProject(x2 + rc, y2 + ra, 500.0, PackSxy(x2, y2));
+								NativeProjection_Project(x0 + ra, y0 + rb, 500.0, PackSxy(x0, y0));
+								NativeProjection_Project(x1 + rb, y1 + rc, 500.0, PackSxy(x1, y1));
+								NativeProjection_Project(x2 + rc, y2 + ra, 500.0, PackSxy(x2, y2));
 
-								CTR_TEST_CHECK(NativePgxp_GteNclip(PackSxy(x0, y0), PackSxy(x1, y1), PackSxy(x2, y2), &precise) == 1,
+								CTR_TEST_CHECK(NativeProjection_Nclip(PackSxy(x0, y0), PackSxy(x1, y1), PackSxy(x2, y2), &precise) == 1,
 										               "the winding resolves from the FIFO");
 								tested++;
 								if ((retail < 0) != (precise < 0))
@@ -613,11 +613,11 @@ static void TestNclipAreaLimits(void)
 	};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
 	{
-		NativePgxp_GteProject(0, 0, 1, 0);
-		NativePgxp_GteProject(cases[i].width, 0, 1, 1);
-		NativePgxp_GteProject(0, cases[i].height, 1, 2);
+		NativeProjection_Project(0, 0, 1, 0);
+		NativeProjection_Project(cases[i].width, 0, 1, 1);
+		NativeProjection_Project(0, cases[i].height, 1, 2);
 		s64 area;
-		CTR_TEST_CHECK(NativePgxp_GteNclip(0, 1, 2, &area) && area == cases[i].expected, "fractional and wide winding");
+		CTR_TEST_CHECK(NativeProjection_Nclip(0, 1, 2, &area) && area == cases[i].expected, "fractional and wide winding");
 	}
 	Reset();
 }
@@ -634,11 +634,11 @@ static void TestNclipUnknownVertices(void)
 
 	// Only two of three corners are known, so the third would have to be
 	// invented. Guessing would cull on a position nobody drew.
-	NativePgxp_GteProject(10.5f, 10.5f, 500.0f, sxy0);
-	NativePgxp_GteProject(11.5f, 10.5f, 500.0f, PackSxy(11, 10));
-	NativePgxp_GteProject(10.5f, 11.5f, 500.0f, PackSxy(10, 11));
+	NativeProjection_Project(10.5f, 10.5f, 500.0f, sxy0);
+	NativeProjection_Project(11.5f, 10.5f, 500.0f, PackSxy(11, 10));
+	NativeProjection_Project(10.5f, 11.5f, 500.0f, PackSxy(10, 11));
 
-	CTR_TEST_CHECK(NativePgxp_GteNclip(sxy0, PackSxy(11, 10), PackSxy(77, 88), &out) == 0, "an unknown corner declines the winding");
+	CTR_TEST_CHECK(NativeProjection_Nclip(sxy0, PackSxy(11, 10), PackSxy(77, 88), &out) == 0, "an unknown corner declines the winding");
 	CTR_TEST_CHECK_EQ(out, 12345, "the caller's value is untouched");
 
 	Reset();
@@ -722,7 +722,7 @@ static void TestInstanceTranslationScaling(void)
 				NativePgxp_GetTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, rotation, translation);
 				const double zero[3] = {0, 0, 0};
 				double transformed[3];
-				NativePgxp_Transform(0, 0, identity, zero, zero, transformed);
+				NativeProjection_Transform(0, 0, identity, zero, zero, transformed);
 				for (int axis = 0; axis < 3; axis++)
 				{
 					const double residual = axis == 0 ? 0.5 : 0.0;

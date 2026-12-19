@@ -2,7 +2,7 @@
 #define CTR_LEVEL_FACES_H
 
 #include "LevelMesh.h"
-#include <platform/native_pgxp.h>
+#include "LevelPositions.h"
 #include <platform/graphics/native_level_faces.h>
 
 static struct LevelMesh residentMesh;
@@ -80,7 +80,7 @@ static inline void LevelFaces_BuildTiles(struct NativeLevelPoint *points, const 
 	{
 		const struct DrawLevelOvr1PScratchVertex *v = &grid[indices[i]];
 		struct NativeLevelPoint *p = points + LEVEL_TILE_SIDE * ((i & 1) + (i >> 1) * LEVEL_TILE_STRIDE);
-		NativePgxp_GetPosition(v->pos, v->pos, p->pos);
+		LevelPositions_Get(v->pos, v->pos, p->pos);
 		memcpy(p->rgb, v->color_hi, sizeof(p->rgb));
 	}
 	for (int step = LEVEL_TILE_SIDE / 2; step; step /= 2)
@@ -207,7 +207,7 @@ static inline bool LevelFaces_RecordGrid(struct NativeLevelCommand *cmd, const s
 				return false;
 			}
 			const struct DrawLevelOvr1PScratchVertex *v = &grid[corner];
-			NativePgxp_GetPosition(v->pos, v->pos, point->pos);
+			LevelPositions_Get(v->pos, v->pos, point->pos);
 			memcpy(point->rgb, v->color_hi, sizeof(point->rgb));
 			slot = nativeLevelFaces.pointCount - subdivision.base;
 			subdivision.slots[corner] = slot;

@@ -1,0 +1,47 @@
+#pragma once
+
+#include <macros.h>
+
+typedef struct
+{
+	// Sub-pixel screen position, in the drawing space the GTE projected into.
+	float x;
+	float y;
+	// Perspective divisor, in the same units as the GTE's IR3 (MAC3 >> 12). Only
+	// its ratio across a polygon matters, since the GPU divides it back out.
+	// <= 0 when the projection had no usable depth, which keeps the polygon on
+	// retail affine texture mapping.
+	float w;
+	// Retail packed SXY (x low, y high) this vertex was truncated to. Every
+	// lookup compares it, so a stale shadow can never apply precision to a
+	// packet word that holds a different vertex.
+	u32 value;
+} NativeProjectionVertex;
+
+// GTE input vectors V0..V2. Set after the MTC2s that load the vertex.
+void NativeProjection_SetInput(int slot, const s16 *vector, const float *precise);
+int NativeProjection_GetInput(int slot, s16 vx, s16 vy, s16 vz, double *out);
+
+// Exact MAC1..MAC3 of the last MVMVA, matched against the IR1..IR3 it produced.
+// The clip record projects through LLV0BK, so its transformed vertex has to come
+// from somewhere: the game keeps only the saturated integers.
+void NativeProjection_SetMvmvaResult(const double *precise, s16 ir1, s16 ir2, s16 ir3);
+int NativeProjection_GetMvmvaResult(const s16 *ir, float *out);
+
+// GTE side: mirror of the SXY0..SXY2 FIFO.
+NativeProjectionVertex NativeProjection_Read(int slot);
+void NativeProjection_ProjectAt(int slot, float x, float y, float w, u32 value);
+void NativeProjection_Project(float x, float y, float w, u32 value);
+// NCLIP from the precise SXY0..SXY2; returns 0 when any of them is unknown.
+int NativeProjection_Nclip(u32 sxy0, u32 sxy1, u32 sxy2, s64 *out);
+
+// Loading a vector register drops its exact value, so set the precise input after
+// the MTC2s that load the vertex.
+void NativeProjection_InvalidateInput(int reg);
+
+void NativeProjection_LoadBank(int bank, const double *rotation, const double *translation);
+void NativeProjection_InvalidateTransform(int reg);
+// Same as NativeProjection_Transform when both banks hold precise values. Returns 0, leaving
+// the result untouched, when the retail registers have to be passed instead.
+int NativeProjection_TransformPrecise(int mx, int cv, const double *input, double *result);
+void NativeProjection_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result);

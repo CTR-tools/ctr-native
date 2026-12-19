@@ -609,7 +609,7 @@ void MakeTexcoordQuad(GrVertex *vertex, const u8 *uv0, const u8 *uv1, const u8 *
 	}*/
 }
 
-void MakeTexcoordTriangle(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, s16 page, u16 clut, u8 dither)
+void MakeTexcoordTriangle(GrVertex *vertex, const u8 *uv0, const u8 *uv1, const u8 *uv2, s16 page, u16 clut, u8 dither)
 {
 	assert(uv0);
 	assert(uv1);
@@ -853,7 +853,7 @@ void MakeColourLine(GrVertex *vertex, bool shadeTexOn, u8 *col0, u8 *col1)
 	vertex[3].a = 255;
 }
 
-void MakeColourTriangle(GrVertex *vertex, bool shadeTexOn, u8 *col0, u8 *col1, u8 *col2)
+void MakeColourTriangle(GrVertex *vertex, bool shadeTexOn, const u8 *col0, const u8 *col1, const u8 *col2)
 {
 	if (!shadeTexOn)
 	{
@@ -1552,7 +1552,7 @@ internal void NativeGpu_BeginUi(void)
 static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd);
 static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd);
 
-static void NativeGpu_DrawProjectedQuad(const struct NativeProjectedQuad *cmd)
+static void NativeGpu_DrawProjectedFace(const struct NativeProjectedQuad *cmd, const u8 (*colors)[4])
 {
 	activeDrawEnv.tpage = cmd->page;
 	AddSplit(cmd->code & NATIVE_QUAD_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(cmd->page), cmd->clut);
@@ -1560,14 +1560,24 @@ static void NativeGpu_DrawProjectedQuad(const struct NativeProjectedQuad *cmd)
 	float x, y;
 	DrawEnvOffset(&x, &y);
 	const struct NativeQuadPoint *p = cmd->points;
-	const bool perspective = p[0].w > 0 && p[1].w > 0 && p[2].w > 0 && p[3].w > 0;
-	for (unsigned i = 0; i < len(cmd->points); i++)
+	const bool triangle = colors && (cmd->code & NATIVE_CLIPPED_TRIANGLE);
+	const bool perspective = p[0].w > 0 && p[1].w > 0 && p[2].w > 0 && (triangle || p[3].w > 0);
+	const unsigned count = triangle ? 3 : 4;
+	for (unsigned i = 0; i < count; i++)
 	{
 		vertices[i] = (GrVertex){.x = p[i].x + x, .y = p[i].y + y, .w = perspective ? p[i].w : 0};
 	}
-	MakeTexcoordQuad(vertices, cmd->uv[0], cmd->uv[1], cmd->uv[2], cmd->uv[3], cmd->page, cmd->clut,
-	                 GET_TPAGE_DITHER(cmd->page) || activeDrawEnv.dtd);
-	MakeColourQuad(vertices, !(cmd->code & NATIVE_QUAD_RAW), cmd->rgb, cmd->rgb, cmd->rgb, cmd->rgb);
+	const bool dither = GET_TPAGE_DITHER(cmd->page) || activeDrawEnv.dtd;
+	if (triangle)
+	{
+		MakeTexcoordTriangle(vertices, cmd->uv[0], cmd->uv[1], cmd->uv[2], cmd->page, cmd->clut, dither);
+		MakeColourTriangle(vertices, true, cmd->rgb, colors[0], colors[1]);
+		s_gpu.vertexIndex += 3;
+		return;
+	}
+	MakeTexcoordQuad(vertices, cmd->uv[0], cmd->uv[1], cmd->uv[2], cmd->uv[3], cmd->page, cmd->clut, dither);
+	MakeColourQuad(vertices, !(cmd->code & NATIVE_QUAD_RAW), cmd->rgb, colors ? colors[0] : cmd->rgb,
+	               colors ? colors[1] : cmd->rgb, colors ? colors[2] : cmd->rgb);
 	TriangulateQuad();
 	s_gpu.vertexIndex += 6;
 }
@@ -1583,7 +1593,13 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 	}
 	if (words == NATIVE_QUAD_WORDS && (tag->code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW)) == NATIVE_PROJECTED_QUAD)
 	{
-		NativeGpu_DrawProjectedQuad((const struct NativeProjectedQuad *)tag);
+		NativeGpu_DrawProjectedFace((const struct NativeProjectedQuad *)tag, NULL);
+		return true;
+	}
+	if (words == NATIVE_CLIPPED_WORDS && (tag->code & ~(NATIVE_QUAD_BLEND | NATIVE_CLIPPED_TRIANGLE)) == NATIVE_CLIPPED_FACE)
+	{
+		const struct NativeClippedFace *face = (const struct NativeClippedFace *)tag;
+		NativeGpu_DrawProjectedFace(&face->geometry, face->colors);
 		return true;
 	}
 	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.direct)

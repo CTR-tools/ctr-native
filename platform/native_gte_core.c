@@ -298,9 +298,9 @@ internal int Lm_H(s64 value, int sf)
 // retail result so the polygon shape matches what the game culled and sorted.
 // Screen saturation does not: SXY still clamps for the game, but the precise
 // vertex keeps its real position and depth.
-#define NATIVE_PGXP_SCREEN_GUARD 16384.0
+#define GTE_SCREEN_GUARD 16384.0
 enum { GTE_SXY0_REG = 12, GTE_SZ1_REG = 17 };
-CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm, int slot, bool triple)
+CTR_SSE_MATH internal void GTE_ProjectPrecise(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm, int slot, bool triple)
 {
 	const double irScale = m_sf ? (1.0 / 4096.0) : 1.0;
 	const double irMin = lm ? 0.0 : -32768.0;
@@ -333,8 +333,8 @@ CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, doub
 	// position and its depth. Only a vertex without usable depth, or one too far
 	// out for float precision, keeps the retail clamp.
 	const b32 unprojected = !(w > 0.0f);
-	const b32 outsideGuard = (screenX < -NATIVE_PGXP_SCREEN_GUARD) || (screenX > NATIVE_PGXP_SCREEN_GUARD) || (screenY < -NATIVE_PGXP_SCREEN_GUARD) ||
-	                         (screenY > NATIVE_PGXP_SCREEN_GUARD);
+	const b32 outsideGuard = (screenX < -GTE_SCREEN_GUARD) || (screenX > GTE_SCREEN_GUARD) || (screenY < -GTE_SCREEN_GUARD) ||
+	                         (screenY > GTE_SCREEN_GUARD);
 	if ((unprojected || outsideGuard) && ((screenX < -1024.0) || (screenX > 1023.0) || (screenY < -1024.0) || (screenY > 1023.0)))
 	{
 		screenX = screenX < -1024.0 ? -1024.0 : (screenX > 1023.0 ? 1023.0 : screenX);
@@ -344,11 +344,11 @@ CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, doub
 
 	if (triple)
 	{
-		NativePgxp_GteProjectAt(slot, (float)screenX, (float)screenY, w, gteRegs.CP2D.p[GTE_SXY0_REG + slot].d);
+		NativeProjection_ProjectAt(slot, (float)screenX, (float)screenY, w, gteRegs.CP2D.p[GTE_SXY0_REG + slot].d);
 	}
 	else
 	{
-		NativePgxp_GteProject((float)screenX, (float)screenY, w, (u32)C2_SXY2);
+		NativeProjection_Project((float)screenX, (float)screenY, w, (u32)C2_SXY2);
 	}
 }
 
@@ -386,17 +386,17 @@ CTR_SSE_MATH internal int GTE_ProjectTransformed(s32 vx, s32 vy, s32 vz, int idx
 		input[2] = (double)vz;
 		if (idx >= 0)
 		{
-			NativePgxp_GteGetInput(idx, (s16)vx, (s16)vy, (s16)vz, input);
+			NativeProjection_GetInput(idx, (s16)vx, (s16)vy, (s16)vz, input);
 		}
-		if (!NativePgxp_TransformPrecise(0, 0, input, result))
+		if (!NativeProjection_TransformPrecise(0, 0, input, result))
 		{
 			const double rotation[9] = {C2_R11, C2_R12, C2_R13, C2_R21, C2_R22, C2_R23, C2_R31, C2_R32, C2_R33};
 			const double translation[3] = {C2_TRX, C2_TRY, C2_TRZ};
 
-			NativePgxp_Transform(0, 0, rotation, translation, input, result);
+			NativeProjection_Transform(0, 0, rotation, translation, input, result);
 		}
 
-		GTE_PgxpRotTransPers(result[0], result[1], result[2], (u32)h_over_sz3, lm, slot, triple);
+		GTE_ProjectPrecise(result[0], result[1], result[2], (u32)h_over_sz3, lm, slot, triple);
 	}
 
 	return h_over_sz3;
@@ -438,7 +438,7 @@ enum { LEVEL_PROJECTION_COUNT = 2048 };
 typedef struct
 {
 	s64 mac3;
-	NativePgxpVertex screen;
+	NativeProjectionVertex screen;
 	u32 view, xy, flags;
 	s32 mac[3];
 	int ratio;
@@ -509,7 +509,7 @@ static inline void GTE_SaveProjection(LevelProjection *p, u32 xy, s16 z, int slo
 	p->screen.value = gteRegs.CP2D.p[GTE_SXY0_REG + slot].d;
 	if (NATIVE_PGXP_ACTIVE())
 	{
-		p->screen = NativePgxp_GteProjection(slot);
+		p->screen = NativeProjection_Read(slot);
 	}
 	p->mac3 = m_mac3;
 	p->mac[0] = C2_MAC1;
@@ -546,7 +546,7 @@ static inline void GTE_ProjectLevelSingle(LevelProjection *p, bool hit)
 		C2_SZ3 = p->depth;
 		if (NATIVE_PGXP_ACTIVE())
 		{
-			NativePgxp_GteProject(p->screen.x, p->screen.y, p->screen.w, p->screen.value);
+			NativeProjection_Project(p->screen.x, p->screen.y, p->screen.w, p->screen.value);
 		}
 		GTE_RestoreAccumulators(p);
 		C2_FLAG = p->flags;
@@ -572,7 +572,7 @@ void NativeGte_ProjectLevelMidpoint(const s16 *vector, const float *position)
 	CTR_GteLoadS16TripletV0(vector);
 	if (position)
 	{
-		NativePgxp_GteSetInput(0, vector, position);
+		NativeProjection_SetInput(0, vector, position);
 	}
 	const u32 xy = CTR_PackS16Pair(vector[0], vector[1]);
 	const s16 z = vector[2];
@@ -612,7 +612,7 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 			gteRegs.CP2D.p[GTE_SXY0_REG + i].d = p->screen.value;
 			if (NATIVE_PGXP_ACTIVE())
 			{
-				NativePgxp_GteProjectAt(i, p->screen.x, p->screen.y, p->screen.w, p->screen.value);
+				NativeProjection_ProjectAt(i, p->screen.x, p->screen.y, p->screen.w, p->screen.value);
 			}
 			// Only the final vertex leaves accumulator state visible after RTPT.
 			if (i == 2)
@@ -632,7 +632,7 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 static s32 GTE_Nclip(void)
 {
 	s64 nclip;
-	if (!NATIVE_PGXP_GEOMETRY_ACTIVE() || !NativePgxp_GteNclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip))
+	if (!NATIVE_PGXP_GEOMETRY_ACTIVE() || !NativeProjection_Nclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip))
 	{
 		nclip = (s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) -
 		        (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1);
@@ -763,8 +763,8 @@ int GTE_operator(int op)
 			const double rotation[9] = {MX11(mx), MX12(mx), MX13(mx), MX21(mx), MX22(mx), MX23(mx), MX31(mx), MX32(mx), MX33(mx)};
 			const double translation[3] = {CV1(cv), CV2(cv), CV3(cv)};
 
-			NativePgxp_GteGetInput(v, (s16)VX(v), (s16)VY(v), (s16)VZ(v), input);
-			NativePgxp_Transform(mx, cv, rotation, translation, input, result);
+			NativeProjection_GetInput(v, (s16)VX(v), (s16)VY(v), (s16)VZ(v), input);
+			NativeProjection_Transform(mx, cv, rotation, translation, input, result);
 
 			const double scale = m_sf ? 1.0 / 4096.0 : 1.0;
 			const double minIr = lm ? 0.0 : -32768.0;
@@ -773,7 +773,7 @@ int GTE_operator(int op)
 				const double ir = result[axis] * scale;
 				result[axis] = ir < minIr ? minIr : (ir > 32767.0 ? 32767.0 : ir);
 			}
-			NativePgxp_GteSetMvmvaResult(result, C2_IR1, C2_IR2, C2_IR3);
+			NativeProjection_SetMvmvaResult(result, C2_IR1, C2_IR2, C2_IR3);
 		}
 		return 1;
 

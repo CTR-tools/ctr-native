@@ -48,7 +48,7 @@ static void TestSelectedBanks(void)
 				doCOP2((1 << 19) | (mx << 17) | (cv << 13) | 0x12);
 				const s16 ir[3] = {C2_IR1, C2_IR2, C2_IR3};
 				float precise[3];
-				CTR_TEST_CHECK(NativePgxp_GteGetMvmvaResult(ir, precise), "MVMVA exposes its precise result");
+				CTR_TEST_CHECK(NativeProjection_GetMvmvaResult(ir, precise), "MVMVA exposes its precise result");
 				for (int axis = 0; axis < 3; axis++)
 				{
 					// All operations here are exact integers: PGXP must agree with IR,
@@ -115,7 +115,7 @@ static void TestEvictedClipTransform(void)
 		gte_llv0bk_b();
 		const s16 ir[3] = {C2_IR1, C2_IR2, C2_IR3};
 		float precise[3];
-		CTR_TEST_CHECK(NativePgxp_GteGetMvmvaResult(ir, precise), "the clip transform has a precise result");
+		CTR_TEST_CHECK(NativeProjection_GetMvmvaResult(ir, precise), "the clip transform has a precise result");
 		for (int axis = 0; axis < 3; axis++)
 		{
 			CTR_TEST_CHECK_NEAR(precise[axis], ir[axis] + (evicted ? 0.0 : 0.25),
@@ -148,9 +148,9 @@ static void TestProjectedTriangle(void)
 					NativePgxp_SetShadow(points[i], vertex);
 				}
 			}
-			NativePgxp_GteProject(-1.75f, 7.5f, 20.0f, values[0]);
-			NativePgxpRegister initial[3], expected[3];
-			memcpy(initial, s_pgxpFifo, sizeof(initial));
+			NativeProjection_Project(-1.75f, 7.5f, 20.0f, values[0]);
+			NativeProjectionRegister initial[3], expected[3];
+			memcpy(initial, s_projection.fifo, sizeof(initial));
 			for (int i = 0; i < 3; i++)
 			{
 				MTC2(values[i], 12 + i);
@@ -164,15 +164,15 @@ static void TestProjectedTriangle(void)
 			}
 			gte_nclip();
 			const s32 area = C2_MAC0;
-			memcpy(expected, s_pgxpFifo, sizeof(expected));
-			memcpy(s_pgxpFifo, initial, sizeof(initial));
+			memcpy(expected, s_projection.fifo, sizeof(expected));
+			memcpy(s_projection.fifo, initial, sizeof(initial));
 			C2_SXY0 = C2_SXY1 = C2_SXY2 = 0;
 			C2_FLAG = 1;
 			m_sf = 1;
 			const s32 direct = NativeGte_NclipProjectedTriangle(points[0], points[1], points[2]);
 			CTR_TEST_CHECK(direct == area && C2_MAC0 == area && !C2_FLAG && !m_sf, "direct winding matches NCLIP state");
 			CTR_TEST_CHECK(C2_SXY0 == values[0] && C2_SXY1 == values[1] && C2_SXY2 == values[2], "packed coordinates");
-			CTR_TEST_CHECK(memcmp(expected, s_pgxpFifo, sizeof(expected)) == 0, "exact FIFO including fallback");
+			CTR_TEST_CHECK(memcmp(expected, s_projection.fifo, sizeof(expected)) == 0, "exact FIFO including fallback");
 		}
 	}
 }
@@ -205,16 +205,16 @@ static void TestSharedLevelVertices(void)
 			const GTERegisters start = gteRegs;
 			gte_rtpt();
 			const GTERegisters expected = gteRegs;
-			NativePgxpRegister precise[3];
-			memcpy(precise, s_pgxpFifo, sizeof(precise));
+			NativeProjectionRegister precise[3];
+			memcpy(precise, s_projection.fifo, sizeof(precise));
 			gteRegs = start;
 			if (mode != PGXP_MODE_OFF)
 			{
-				memset(s_pgxpFifo, 0, sizeof(precise));
+				memset(s_projection.fifo, 0, sizeof(precise));
 			}
 			NativeGte_ProjectLevelTriple(first, first + 1, (first + 2) % 3);
 			CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)), "registers and accumulated flags match RTPT");
-			CTR_TEST_CHECK(!memcmp(precise, s_pgxpFifo, sizeof(precise)), "shared edge precision matches RTPT");
+			CTR_TEST_CHECK(!memcmp(precise, s_projection.fifo, sizeof(precise)), "shared edge precision matches RTPT");
 		}
 	}
 }
@@ -249,18 +249,18 @@ static void TestLevelFourthVertex(void)
 			const int index = pass < 2 ? pass : 1;
 			CTR_GteLoadS16TripletV0(points[pass < 2 ? pass : 2]);
 			const GTERegisters start = gteRegs;
-			NativePgxpRegister fifo[3], expectedFifo[3];
-			memcpy(fifo, s_pgxpFifo, sizeof(fifo));
+			NativeProjectionRegister fifo[3], expectedFifo[3];
+			memcpy(fifo, s_projection.fifo, sizeof(fifo));
 			gte_rtps();
 			const GTERegisters expected = gteRegs;
 			const s64 expectedZ = m_mac3;
-			memcpy(expectedFifo, s_pgxpFifo, sizeof(expectedFifo));
+			memcpy(expectedFifo, s_projection.fifo, sizeof(expectedFifo));
 			gteRegs = start;
-			memcpy(s_pgxpFifo, fifo, sizeof(fifo));
+			memcpy(s_projection.fifo, fifo, sizeof(fifo));
 			m_mac3 = 0;
 			NativeGte_ProjectLevelVertex(index);
 			CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)) && m_mac3 == expectedZ, "RTPS depth, flags and registers");
-			CTR_TEST_CHECK(!memcmp(expectedFifo, s_pgxpFifo, sizeof(fifo)), "RTPS precise FIFO");
+			CTR_TEST_CHECK(!memcmp(expectedFifo, s_projection.fifo, sizeof(fifo)), "RTPS precise FIFO");
 		}
 	}
 }
@@ -298,13 +298,13 @@ static void TestLevelProjectionBounds(void)
 		gte_rtpt();
 		const GTERegisters expected = gteRegs;
 		const s64 expectedZ = m_mac3;
-		NativePgxpRegister precise[3];
-		memcpy(precise, s_pgxpFifo, sizeof(precise));
+		NativeProjectionRegister precise[3];
+		memcpy(precise, s_projection.fifo, sizeof(precise));
 		gteRegs = start;
-		memset(s_pgxpFifo, 0, sizeof(precise));
+		memset(s_projection.fifo, 0, sizeof(precise));
 		NativeGte_ProjectLevelTriple(0, 1, 2);
 		CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)) && m_mac3 == expectedZ, "RTPT registers and raw depth");
-		CTR_TEST_CHECK(!memcmp(precise, s_pgxpFifo, sizeof(precise)), "RTPT subpixel positions");
+		CTR_TEST_CHECK(!memcmp(precise, s_projection.fifo, sizeof(precise)), "RTPT subpixel positions");
 	}
 }
 
@@ -330,8 +330,8 @@ static void TestTripleProjection(void)
 				doCOP2((shift << 19) | 1);
 			}
 			const GTERegisters expected = gteRegs;
-			NativePgxpRegister precise[3];
-			memcpy(precise, s_pgxpFifo, sizeof(precise));
+			NativeProjectionRegister precise[3];
+			memcpy(precise, s_projection.fifo, sizeof(precise));
 
 			NativePgxp_EndFrame();
 			gteRegs = start;
@@ -346,7 +346,7 @@ static void TestTripleProjection(void)
 				CTR_TEST_CHECK_EQ(gteRegs.CP2D.p[reg].d, expected.CP2D.p[reg].d, "screen and depth queues match RTPS");
 			}
 			CTR_TEST_CHECK(C2_SZ0 == 987, "only the prior last depth survives RTPT");
-			CTR_TEST_CHECK(!memcmp(precise, s_pgxpFifo, sizeof(precise)), "precise positions match, including divide overflow");
+			CTR_TEST_CHECK(!memcmp(precise, s_projection.fifo, sizeof(precise)), "precise positions match, including divide overflow");
 		}
 	}
 }
@@ -374,23 +374,23 @@ static void TestSharedMidpointProjection(void)
 			const float exact[] = {points[i][0] + (i >= 3 ? 0.75f : 0.25f), points[i][1], points[i][2]};
 			CTR_GteLoadS16TripletV0(points[i]);
 			const GTERegisters start = gteRegs;
-			NativePgxpRegister fifo[3], expectedFifo[3];
-			memcpy(fifo, s_pgxpFifo, sizeof(fifo));
+			NativeProjectionRegister fifo[3], expectedFifo[3];
+			memcpy(fifo, s_projection.fifo, sizeof(fifo));
 			if (NATIVE_PGXP_ACTIVE())
 			{
-				NativePgxp_GteSetInput(0, points[i], exact);
+				NativeProjection_SetInput(0, points[i], exact);
 			}
 			gte_rtps();
 			const GTERegisters expected = gteRegs;
 			const s64 expectedMac3 = m_mac3;
-			memcpy(expectedFifo, s_pgxpFifo, sizeof(expectedFifo));
+			memcpy(expectedFifo, s_projection.fifo, sizeof(expectedFifo));
 			gteRegs = start;
 			m_mac3 = 0;
-			memcpy(s_pgxpFifo, fifo, sizeof(fifo));
+			memcpy(s_projection.fifo, fifo, sizeof(fifo));
 			NativeGte_ProjectLevelMidpoint(points[i], NATIVE_PGXP_ACTIVE() ? exact : NULL);
 			CTR_TEST_CHECK(!memcmp(&expected, &gteRegs, sizeof(expected)) && m_mac3 == expectedMac3,
 			               "midpoint retains register state, depth queue and overflow flags");
-			CTR_TEST_CHECK(!memcmp(expectedFifo, s_pgxpFifo, sizeof(fifo)), "fractional changes invalidate the screen position");
+			CTR_TEST_CHECK(!memcmp(expectedFifo, s_projection.fifo, sizeof(fifo)), "fractional changes invalidate the screen position");
 		}
 	}
 }
@@ -415,11 +415,11 @@ static void TestSubdivisionMidpoint(void)
 		CTR_GteLoadS16TripletV0(integerMid);
 		if (NATIVE_PGXP_ACTIVE())
 		{
-			NativePgxp_GteSetInput(0, integerMid, exactMid);
+			NativeProjection_SetInput(0, integerMid, exactMid);
 		}
 		gte_rtps();
 		const GTERegisters expected = gteRegs;
-		const NativePgxpRegister screen = s_pgxpFifo[2];
+		const NativeProjectionRegister screen = s_projection.fifo[2];
 		gteRegs = start;
 		NativePgxp_EndFrame();
 		NativePgxp_SetPosition(a.pos, a.pos, exact);
@@ -431,7 +431,7 @@ static void TestSubdivisionMidpoint(void)
 		if (NATIVE_PGXP_ACTIVE())
 		{
 			float pos[3];
-			CTR_TEST_CHECK(!memcmp(&screen, &s_pgxpFifo[2], sizeof(screen)), "precise screen position");
+			CTR_TEST_CHECK(!memcmp(&screen, &s_projection.fifo[2], sizeof(screen)), "precise screen position");
 			CTR_TEST_CHECK(NativePgxp_GetPosition(left.pos, left.pos, pos) && !memcmp(pos, exact, sizeof(pos)), "exact endpoint retained");
 			CTR_TEST_CHECK(!NativePgxp_GetPosition(right.pos, right.pos, pos), "integer endpoint clears stale precision");
 			DrawLevelOvr1P_ProjectMidpoint(&right, &mid, &b, NULL, NULL);

@@ -2652,7 +2652,7 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			continue;
 		}
 		const u32 xy = MFC2(12 + i);
-		NativePgxpVertex point = NativePgxp_GteProjection(i);
+		NativeProjectionVertex point = NativeProjection_Read(i);
 		if (point.value != xy)
 		{
 			point = (NativePgxpVertex){(s16)xy, (s16)(xy >> 16), 0, xy};
