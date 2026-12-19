@@ -17,8 +17,10 @@ int g_cfg_bilinearFiltering;
 static VERTTYPE s_points[4][2] = {{-3, 5}, {6, 8}, {4, -2}, {7, 9}};
 static const void *s_missing;
 static float s_lastDepth;
+static unsigned s_lookups;
 int NativePgxp_Lookup(const void *addr, u32 value, NativePgxpVertex *out)
 {
+	s_lookups++;
 	for (int i = 0; i < 4; i++)
 	{
 		if (addr == s_points[i])
@@ -438,6 +440,16 @@ static void TestPolygonPositions(void)
 	s_lastDepth = 13;
 	MakeVertexQuad(v, s_points[0], s_points[1], s_points[2], s_points[3]);
 	CTR_TEST_CHECK(v[0].w == 10 && v[1].w == 11 && v[2].w == 12 && v[3].w == 13, "all four valid depths reach the shader");
+	g_config.renderer = RENDERER_NATIVE;
+	s_gpu.uiPhase = true;
+	s_lookups = 0;
+	MakeVertexQuad(v, s_points[0], s_points[1], s_points[2], s_points[3]);
+	CTR_TEST_CHECK(!s_lookups && v[0].x == -1 && v[3].y == 8 && !v[3].w, "native HUD ignores coincident world corners");
+	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
+	CTR_TEST_CHECK(!s_lookups && v[2].y == -3 && !v[0].w, "native UI triangles stay affine");
+	s_gpu.uiPhase = false;
+	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
+	CTR_TEST_CHECK(s_lookups == 3 && v[0].w == 10, "world polygons retain projected depth outside the HUD");
 	g_config.renderer = PGXP_MODE_GEOMETRY;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(v[0].x == -0.75f && !v[0].w, "geometry mode keeps precise affine coordinates");

@@ -79,10 +79,10 @@ void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, stru
 		CtrGpu_WriteColorCode(&p->r2, ColorCode_GetPacked(&color[2]) & 0xffffff);
 		CtrGpu_WriteColorCode(&p->r3, ColorCode_GetPacked(&color[3]) & 0xffffff);
 
-		CtrGpu_WritePackedXY(&p->x0, ((u16)pos[0] | ((u32)pos[1] << 16)));
-		CtrGpu_WritePackedXY(&p->x1, (((pos[0] + pos[2]) & 0xffff) | ((u32)pos[1] << 16)));
-		CtrGpu_WritePackedXY(&p->x2, ((u16)pos[0] | ((u32)(pos[1] + pos[3]) << 16)));
-		CtrGpu_WritePackedXY(&p->x3, (((pos[0] + pos[2]) & 0xffff) | ((u32)(pos[1] + pos[3]) << 16)));
+		CtrGpu_WriteScreenXY(&p->x0, ((u16)pos[0] | ((u32)pos[1] << 16)));
+		CtrGpu_WriteScreenXY(&p->x1, (((pos[0] + pos[2]) & 0xffff) | ((u32)pos[1] << 16)));
+		CtrGpu_WriteScreenXY(&p->x2, ((u16)pos[0] | ((u32)(pos[1] + pos[3]) << 16)));
+		CtrGpu_WriteScreenXY(&p->x3, (((pos[0] + pos[2]) & 0xffff) | ((u32)(pos[1] + pos[3]) << 16)));
 
 		p->tag = CtrGpu_PackOTTag(*ot, 0x8000000);
 		*ot = CtrGpu_PrimToOTLink24(p);

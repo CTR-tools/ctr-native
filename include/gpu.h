@@ -69,6 +69,17 @@ static inline void CtrGpu_WritePackedXY(VERTTYPE *x, u32 xy)
 	NativePgxp_BindWrittenXY(x, xy);
 }
 
+// Screen coordinates are final. Only compatibility renderers maintain
+// shadow entries for these packet addresses.
+static inline void CtrGpu_WriteScreenXY(VERTTYPE *x, u32 xy)
+{
+	CtrGpu_StorePackedXY(x, xy);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		NativePgxp_BindWrittenXY(x, xy);
+	}
+}
+
 // Writes a packed SXY word read from `src`, carrying over the precise vertex that
 // was recorded when the GTE stored it there.
 static inline void CtrGpu_CopyPackedXY(VERTTYPE *x, const void *src, u32 xy)

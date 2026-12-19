@@ -460,11 +460,28 @@ void MakeLineArray(GrVertex *vertex, VERTTYPE *p0, VERTTYPE *p1)
 	NativeGpu_LineCorners(vertex, p0[0], p0[1], p1[0], p1[1], dx > abs((s16)dy));
 }
 
+// Native models and projected effects carry their own vertices. Remaining
+// polygons in the UI table are affine, including tagless draw-mode payloads.
+static inline bool NativeGpu_ScreenCoordinates(void)
+{
+	return s_gpu.uiPhase && g_config.renderer == RENDERER_NATIVE;
+}
+
 static inline void NativeGpu_MakePolygon(GrVertex *vertex, VERTTYPE *const *points, int count)
 {
 	float ofsX, ofsY;
 	DrawEnvOffset(&ofsX, &ofsY);
 	memset(vertex, 0, sizeof(*vertex) * count);
+
+	if (NativeGpu_ScreenCoordinates())
+	{
+		for (int i = 0; i < count; i++)
+		{
+			vertex[i].x = points[i][0] + ofsX;
+			vertex[i].y = points[i][1] + ofsY;
+		}
+		return;
+	}
 
 	const int mode = NativePgxp_Mode();
 	bool perspective = mode == PGXP_MODE_PERSPECTIVE;
@@ -1501,7 +1518,7 @@ internal void NativeGpu_PrefetchPacket(const u8 *packet)
 	enum { PACKET_CACHE_LINE = 64 };
 	_mm_prefetch((const char *)packet, _MM_HINT_T0);
 	_mm_prefetch((const char *)packet + PACKET_CACHE_LINE, _MM_HINT_T0);
-	if (NATIVE_PGXP_ACTIVE())
+	if (!NativeGpu_ScreenCoordinates() && NATIVE_PGXP_ACTIVE())
 	{
 		const unsigned words = getlen(packet);
 		if (NativeGpu_HasPolygonShadow(packet, words))
@@ -2093,7 +2110,7 @@ internal int ProcessFlatPoly(P_TAG *polyTag)
 
 static void NativeGpu_ApplyLevelFace(const void *packet, GrVertex *vertices, int count)
 {
-	if (!nativeLevelFaces.used || s_gpu.splits[s_gpu.splitIndex].blendMode != BM_NONE)
+	if (!nativeLevelFaces.used || NativeGpu_ScreenCoordinates() || s_gpu.splits[s_gpu.splitIndex].blendMode != BM_NONE)
 	{
 		return;
 	}

@@ -83,10 +83,10 @@ u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
 	POLY_FT4 *poly = (POLY_FT4 *)prim;
 
 	CtrGpu_WritePackedUVWord(&poly->u0, u0 | v0);
-	CtrGpu_WritePackedXY(&poly->x0, CTR_PackS16Pair(dstX, dstY));
-	CtrGpu_WritePackedXY(&poly->x1, CTR_PackS16Pair(dstX + dstW, dstY));
-	CtrGpu_WritePackedXY(&poly->x2, CTR_PackS16Pair(dstX, dstY + dstH));
-	CtrGpu_WritePackedXY(&poly->x3, CTR_PackS16Pair(dstX + dstW, dstY + dstH));
+	CtrGpu_WriteScreenXY(&poly->x0, CTR_PackS16Pair(dstX, dstY));
+	CtrGpu_WriteScreenXY(&poly->x1, CTR_PackS16Pair(dstX + dstW, dstY));
+	CtrGpu_WriteScreenXY(&poly->x2, CTR_PackS16Pair(dstX, dstY + dstH));
+	CtrGpu_WriteScreenXY(&poly->x3, CTR_PackS16Pair(dstX + dstW, dstY + dstH));
 	CtrGpu_WritePackedUV(&poly->u2, (u16)(u0 | v1));
 	CtrGpu_WritePackedUV(&poly->u3, (u16)(u1 | v1));
 	poly->code = 0x2f;

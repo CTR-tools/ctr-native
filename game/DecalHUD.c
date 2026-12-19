@@ -80,10 +80,10 @@ void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 	CtrGpu_WritePackedUVWord(&p->u0, uvTopLeft);
 	CtrGpu_WritePackedUV(&p->u2, uvBottomLeft);
 	CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
-	CtrGpu_WritePackedXY(&p->x0, posX | posY);
-	CtrGpu_WritePackedXY(&p->x1, ((u32)posX + width) | posY);
-	CtrGpu_WritePackedXY(&p->x2, posX | (posY + ((u32)height << 16)));
-	CtrGpu_WritePackedXY(&p->x3, ((u32)posX + width) | (posY + ((u32)height << 16)));
+	CtrGpu_WriteScreenXY(&p->x0, posX | posY);
+	CtrGpu_WriteScreenXY(&p->x1, ((u32)posX + width) | posY);
+	CtrGpu_WriteScreenXY(&p->x2, posX | (posY + ((u32)height << 16)));
+	CtrGpu_WriteScreenXY(&p->x3, ((u32)posX + width) | (posY + ((u32)height << 16)));
 
         Widescreen_CompressFT4(p);
 	p->tag = *ot | 0x09000000;
@@ -143,17 +143,17 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
 		bottomRight = right | bottom;
 		if (rot == 1)
 		{
-			CtrGpu_WritePackedXY(&p->x1, topLeft);
-			CtrGpu_WritePackedXY(&p->x3, topRight);
-			CtrGpu_WritePackedXY(&p->x0, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x2, bottomRight);
+			CtrGpu_WriteScreenXY(&p->x1, topLeft);
+			CtrGpu_WriteScreenXY(&p->x3, topRight);
+			CtrGpu_WriteScreenXY(&p->x0, bottomLeft);
+			CtrGpu_WriteScreenXY(&p->x2, bottomRight);
 		}
 		else
 		{
-			CtrGpu_WritePackedXY(&p->x2, topLeft);
-			CtrGpu_WritePackedXY(&p->x0, topRight);
-			CtrGpu_WritePackedXY(&p->x3, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x1, bottomRight);
+			CtrGpu_WriteScreenXY(&p->x2, topLeft);
+			CtrGpu_WriteScreenXY(&p->x0, topRight);
+			CtrGpu_WriteScreenXY(&p->x3, bottomLeft);
+			CtrGpu_WriteScreenXY(&p->x1, bottomRight);
 		}
 	}
 	else
@@ -166,17 +166,17 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
 		bottomRight = right | bottom;
 		if (rot == 0)
 		{
-			CtrGpu_WritePackedXY(&p->x0, topLeft);
-			CtrGpu_WritePackedXY(&p->x1, topRight);
-			CtrGpu_WritePackedXY(&p->x2, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x3, bottomRight);
+			CtrGpu_WriteScreenXY(&p->x0, topLeft);
+			CtrGpu_WriteScreenXY(&p->x1, topRight);
+			CtrGpu_WriteScreenXY(&p->x2, bottomLeft);
+			CtrGpu_WriteScreenXY(&p->x3, bottomRight);
 		}
 		else
 		{
-			CtrGpu_WritePackedXY(&p->x3, topLeft);
-			CtrGpu_WritePackedXY(&p->x2, topRight);
-			CtrGpu_WritePackedXY(&p->x1, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x0, bottomRight);
+			CtrGpu_WriteScreenXY(&p->x3, topLeft);
+			CtrGpu_WriteScreenXY(&p->x2, topRight);
+			CtrGpu_WriteScreenXY(&p->x1, bottomLeft);
+			CtrGpu_WriteScreenXY(&p->x0, bottomRight);
 		}
 	}
         int len;
@@ -269,10 +269,10 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMe
 	xy1 = right | posY;
 	xy2 = posX | bottom;
 	xy3 = right | bottom;
-	CtrGpu_WritePackedXY(&p->x0, xy0);
-	CtrGpu_WritePackedXY(&p->x1, xy1);
-	CtrGpu_WritePackedXY(&p->x2, xy2);
-	CtrGpu_WritePackedXY(&p->x3, xy3);
+	CtrGpu_WriteScreenXY(&p->x0, xy0);
+	CtrGpu_WriteScreenXY(&p->x1, xy1);
+	CtrGpu_WriteScreenXY(&p->x2, xy2);
+	CtrGpu_WriteScreenXY(&p->x3, xy3);
 	Widescreen_CompressGT4Scaled(p, (uv1 & 0xff) - (uv0 & 0xff), scale);
 	CtrGpu_WriteColorCode(&p->r1, ColorCode_GetPacked(&color1));
 	CtrGpu_WriteColorCode(&p->r2, ColorCode_GetPacked(&color2));
@@ -393,10 +393,10 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	xy1 = ((posX + (rightCos >> 12) + (topSin >> 12)) & 0xffff) | ((u32)((u32)posY + (topCos >> 12) - (rightSin >> 12)) << 16);
 	xy2 = ((posX + (lowerLeftCos >> 12) + (bottomSin >> 12)) & 0xffff) | ((u32)((u32)posY + (bottomCos >> 12) - (lowerLeftSin >> 12)) << 16);
 	xy3 = ((posX + (lowerRightCos >> 12) + (bottomSin >> 12)) & 0xffff) | ((u32)((u32)posY + (bottomCos >> 12) - (lowerRightSin >> 12)) << 16);
-	CtrGpu_WritePackedXY(&p->x0, xy0);
-	CtrGpu_WritePackedXY(&p->x1, xy1);
-	CtrGpu_WritePackedXY(&p->x2, xy2);
-	CtrGpu_WritePackedXY(&p->x3, xy3);
+	CtrGpu_WriteScreenXY(&p->x0, xy0);
+	CtrGpu_WriteScreenXY(&p->x1, xy1);
+	CtrGpu_WriteScreenXY(&p->x2, xy2);
+	CtrGpu_WriteScreenXY(&p->x3, xy3);
 	// NOTE(aalhendi): Retain raw products through the XY stores so their shifts use scratch registers.
 	p->x0 = (s16)posX + Widescreen_ScaleWidth(p->x0 - (s16)posX);
 	p->x1 = (s16)posX + Widescreen_ScaleWidth(p->x1 - (s16)posX);

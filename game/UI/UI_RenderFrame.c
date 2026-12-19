@@ -1313,10 +1313,10 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 		prim->tag = 0x09000000;
 		CtrGpu_WriteColorCode(&prim->r0, 0x2c808080);
 
-		CtrGpu_WritePackedXY(&prim->x0, (u16)posX | ((u32)(u16)posY << 16));
-		CtrGpu_WritePackedXY(&prim->x1, (u16)(posX + viewport->w) | ((u32)(u16)posY << 16));
-		CtrGpu_WritePackedXY(&prim->x2, (u16)posX | ((u32)(u16)(posY + viewport->h) << 16));
-		CtrGpu_WritePackedXY(&prim->x3, (u16)(posX + viewport->w) | ((u32)(u16)(posY + viewport->h) << 16));
+		CtrGpu_WriteScreenXY(&prim->x0, (u16)posX | ((u32)(u16)posY << 16));
+		CtrGpu_WriteScreenXY(&prim->x1, (u16)(posX + viewport->w) | ((u32)(u16)posY << 16));
+		CtrGpu_WriteScreenXY(&prim->x2, (u16)posX | ((u32)(u16)(posY + viewport->h) << 16));
+		CtrGpu_WriteScreenXY(&prim->x3, (u16)(posX + viewport->w) | ((u32)(u16)(posY + viewport->h) << 16));
 
 		CtrGpu_WritePackedUV(&prim->u0, (u16)u0 | ((u16)v0 << 8));
 		CtrGpu_WritePackedUV(&prim->u1, (u16)u1 | ((u16)v0 << 8));

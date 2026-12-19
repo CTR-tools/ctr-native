@@ -517,7 +517,7 @@ UpdateTrackerState:
 
 			poly->x0 = borderPoly->x0;
 			poly->y0 = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
-			CtrGpu_WritePackedXY(&poly->x1, CTR_ReadU32LE(&borderPoly->x1));
+			CtrGpu_WriteScreenXY(&poly->x1, CTR_ReadU32LE(&borderPoly->x1));
 			poly->x2 = borderPoly->x2;
 
 			poly->y2 = screenPosY + sideHalfHeight - UI_TRACKER_SIDE_TIP_OFFSET;

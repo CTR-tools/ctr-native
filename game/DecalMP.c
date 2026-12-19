@@ -173,10 +173,10 @@ void DecalMP_03(struct GameTracker *gGT)
 		s16 w = entry->pb.renderBucketScreenSize.size.w;
 		s16 h = entry->pb.renderBucketScreenSize.size.h;
 
-		CtrGpu_WritePackedXY(&poly->x0, (u16)x | ((u32)(u16)y << 16));
-		CtrGpu_WritePackedXY(&poly->x1, (u16)(x + w) | ((u32)(u16)y << 16));
-		CtrGpu_WritePackedXY(&poly->x2, (u16)x | ((u32)(u16)(y + h) << 16));
-		CtrGpu_WritePackedXY(&poly->x3, (u16)(x + w) | ((u32)(u16)(y + h) << 16));
+		CtrGpu_WriteScreenXY(&poly->x0, (u16)x | ((u32)(u16)y << 16));
+		CtrGpu_WriteScreenXY(&poly->x1, (u16)(x + w) | ((u32)(u16)y << 16));
+		CtrGpu_WriteScreenXY(&poly->x2, (u16)x | ((u32)(u16)(y + h) << 16));
+		CtrGpu_WriteScreenXY(&poly->x3, (u16)(x + w) | ((u32)(u16)(y + h) << 16));
 
 		int u0 = texX & 0x3f;
 		int v0 = texY & 0xff;

@@ -132,10 +132,10 @@ void CTR_Box_DrawSolidBox(RECT *r, const Color *color, u32 *ot, struct PrimMem *
 	{
 		// NOTE(aalhendi): Retail packs the solid quad directly, masking each X halfword.
 		CtrGpu_WriteColorCode(&p->r0, (ColorCode_GetPacked(color) & 0xffffffu) | 0x28000000u);
-		CtrGpu_WritePackedXY(&p->x0, (u16)r->x | ((u32)r->y << 16));
-		CtrGpu_WritePackedXY(&p->x1, ((r->x + r->w) & 0xffff) | ((u32)r->y << 16));
-		CtrGpu_WritePackedXY(&p->x2, (u16)r->x | ((u32)(r->y + r->h) << 16));
-		CtrGpu_WritePackedXY(&p->x3, ((r->x + r->w) & 0xffff) | ((u32)(r->y + r->h) << 16));
+		CtrGpu_WriteScreenXY(&p->x0, (u16)r->x | ((u32)r->y << 16));
+		CtrGpu_WriteScreenXY(&p->x1, ((r->x + r->w) & 0xffff) | ((u32)r->y << 16));
+		CtrGpu_WriteScreenXY(&p->x2, (u16)r->x | ((u32)(r->y + r->h) << 16));
+		CtrGpu_WriteScreenXY(&p->x3, ((r->x + r->w) & 0xffff) | ((u32)(r->y + r->h) << 16));
 		p->tag = (*ot & 0xffffffu) | 0x05000000u;
 		*ot = CtrGpu_PrimToOTLink24(p);
 	}
