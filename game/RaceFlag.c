@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenPanel.h"
 #include "RenderBucket/ScreenElements.h"
 #include "RaceFlagFrame.h"
 #include <ctr_gte_transfer.h>
@@ -614,6 +615,17 @@ static void RaceFlag_DrawFade(u32 *ot, s32 position)
 		return;
 	}
 	strength = (RACE_FLAG_POSITION_OFFSCREEN - position) * 255 / RACE_FLAG_POSITION_OFFSCREEN;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeScreenBox *fade = (void *)packet;
+		*fade = (struct NativeScreenBox){.code = NATIVE_SCREEN_CLEAR, .blend = 2,
+		                                 .rgb = {strength, strength, strength}, .to = {512, 240}};
+		setlen(fade, NATIVE_SCREEN_BOX_WORDS);
+		AddPrim(ot, fade);
+		ScreenElement(primMem, fade, NULL, SCREEN_FLAG_FADE, 0);
+		primMem->cursor = packet + 1;
+		return;
+	}
 	setlen(packet, 7);
 	packet->tpage = 0xe1000e40;
 	packet->quad.tag = 0;
@@ -803,7 +815,6 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 						struct DB *back = GAME_TRACKER->backBuffer;
 						POLY_G4 *next = back->primMem.cursor;
 						register u32 packedLeft CTR_PSX_REGISTER("$3");
-						u32 packed;
 						if (next <= ((POLY_G4 *)back->primMem.guardEnd))
 						{
 							poly = next;
@@ -833,19 +844,15 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 							colors[0] = ((rightLight * 130) + (inverseRight * 255)) >> 13;
 							colors[1] = ((left * 130) + ((shadeScale - left) * 255)) >> 13;
 						}
-						CtrGpu_WritePackedXY(&poly->x0, *(readScreen++));
-						CtrGpu_WritePackedXY(&poly->x2, *readScreen);
-						CtrGpu_WritePackedXY(&poly->x1, *(writeScreen++));
-						CtrGpu_WritePackedXY(&poly->x3, *writeScreen);
-						packedLeft = (colors[0] | (colors[0] << 16)) | (colors[0] << 8);
-						CTR_WriteU32AlignedLE(&poly->r0, packedLeft);
-						CTR_WriteU32AlignedLE(&poly->r2, packedLeft);
-						packedRight = (colors[1] | (colors[1] << 16)) | (colors[1] << 8);
-						setlen(poly, 8);
-						packed = packedRight;
-						setcode(poly, 0x38);
-						CTR_WriteU32AlignedLE(&poly->r1, packed);
-						CTR_WriteU32AlignedLE(&poly->r3, packed);
+						const u32 xy[] = {readScreen[0], writeScreen[0], readScreen[1], writeScreen[1]};
+						++readScreen;
+						++writeScreen;
+						Point points[4];
+						memcpy(points, xy, sizeof(points));
+						packedLeft = colors[0] * 0x010101u;
+						packedRight = colors[1] * 0x010101u;
+						const u32 rgb[] = {packedLeft, packedRight, packedLeft, packedRight};
+						ScreenPanel_Write(poly, points, rgb);
 						// NOTE(aalhendi): Preserve both tag length bytes while linking through native GPU tokens.
 						{
 							u32 addressMask = 0xffffffu;

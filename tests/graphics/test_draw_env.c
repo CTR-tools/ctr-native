@@ -152,6 +152,15 @@ static void CheckFades(void)
 		CTR_TEST_CHECK_EQ(packets[0].f4.r0, 255, "black starts opaque");
 		CTR_TEST_CHECK_EQ(packets[1].tpage, 0xe1000e20u, "white uses additive blending");
 	}
+	struct NativeScreenBox fades[2] = {0};
+	db.primMem.cursor = fades;
+	g_config.renderer = RENDERER_NATIVE;
+	memset(ot, 0, sizeof(ot));
+	PushBuffer_DrawFades(&game, &frame);
+	CTR_TEST_CHECK(db.primMem.cursor == fades + 2 && fades[0].code == NATIVE_SCREEN_CLEAR &&
+	               fades[0].blend == 2 && fades[0].rgb[0] == 255 && fades[1].blend == 1 && !ot[2],
+	               "native view fades retain subtractive black and additive white");
+	g_config.renderer = RENDERER_CLASSIC;
 	db.primMem.cursor = packets;
 	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE / 2, "drawing never advances the fade");
 	const struct WindowFadeFrame next = PushBuffer_AdvanceFades(&game);

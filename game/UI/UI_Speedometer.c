@@ -1,12 +1,13 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 
-static void UI_Speedometer_ScaleNeedle(PolyG3 *needle, int centerX)
+static void UI_Speedometer_ScaleNeedle(Point *needle, int centerX)
 {
 	for (int i = 0; i < 3; i++)
 	{
-		needle->v[i].pos.x = centerX + Widescreen_ScaleWidth(needle->v[i].pos.x - centerX);
+		needle[i].x = centerX + Widescreen_ScaleWidth(needle[i].x - centerX);
 	}
 }
 
@@ -45,12 +46,7 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 		return;
 	}
 
-	const PrimCode primCode = {.kind.poly = {.gouraud = 1, .renderCode = RenderCode_Polygon}};
-
-	p->v[0].color = MakeColorCode(91, 91, 0, primCode);
-	p->v[1].color = MakeColorCode(50, 43, 1, primCode);
-	p->v[2].color = MakeColorCode(255, 187, 0, primCode);
-
+	Point needle[3];
 	/* Needle is distorted in the y axis by a factor of 0.625 */
 	const int needleHeight = 60;
 	const int needleWidth = 6;
@@ -63,8 +59,8 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 		yLen += FP8(2) - 1;
 	}
 	yLen = CTR_MipsSra(yLen, 9);
-	p->v[2].pos.x = posX + (FP_INT(sin[1] * needleWidth) + needleCenterX);
-	p->v[2].pos.y = posY + (yLen + needleCenterY);
+	needle[2].x = posX + (FP_INT(sin[1] * needleWidth) + needleCenterX);
+	needle[2].y = posY + (yLen + needleCenterY);
 
 	yLen = FP_INT(cos[0] * needleWidth) * FP8(1.25);
 	if (yLen < 0)
@@ -72,8 +68,8 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 		yLen += FP8(2) - 1;
 	}
 	yLen = CTR_MipsSra(yLen, 9);
-	p->v[1].pos.x = posX - (FP_INT(sin[0] * needleWidth) - needleCenterX);
-	p->v[1].pos.y = posY - (yLen - needleCenterY);
+	needle[1].x = posX - (FP_INT(sin[0] * needleWidth) - needleCenterX);
+	needle[1].y = posY - (yLen - needleCenterY);
 
 	yLen = FP_INT(cos[0] * needleHeight) * FP8(1.25);
 	if (yLen < 0)
@@ -81,10 +77,11 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 		yLen += FP8(2) - 1;
 	}
 	yLen = CTR_MipsSra(yLen, 9);
-	p->v[0].pos.x = posX + (FP_INT(sin[0] * needleHeight) + needleCenterX);
-	p->v[0].pos.y = posY + (yLen + needleCenterY);
+	needle[0].x = posX + (FP_INT(sin[0] * needleHeight) + needleCenterX);
+	needle[0].y = posY + (yLen + needleCenterY);
 
-	UI_Speedometer_ScaleNeedle(p, posX + needleCenterX);
+	UI_Speedometer_ScaleNeedle(needle, posX + needleCenterX);
+	ScreenPanel_Triangle(p, needle, (u32[]){0x005b5b, 0x012b32, 0x00bbff}, NATIVE_SCREEN_TRIANGLE);
 	ScreenElement(&sdata->gGT->backBuffer->primMem, p, driver, SCREEN_NEEDLE, 0);
 	AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
 	GetPrimMem(p);
@@ -93,18 +90,14 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 		return;
 	}
 
-	p->v[0].color = MakeColorCode(255, 255, 255, primCode);
-	p->v[1].color = MakeColorCode(156, 105, 0, primCode);
-	p->v[2].color = MakeColorCode(255, 255, 0, primCode);
-
 	yLen = FP_INT(cos[1] * (needleWidth + 2)) * FP8(1.25);
 	if (yLen < 0)
 	{
 		yLen += FP8(2) - 1;
 	}
 	yLen = CTR_MipsSra(yLen, 9);
-	p->v[2].pos.x = posX - (FP_INT(sin[1] * needleWidth) - needleCenterX);
-	p->v[2].pos.y = posY - (yLen - needleCenterY);
+	needle[2].x = posX - (FP_INT(sin[1] * needleWidth) - needleCenterX);
+	needle[2].y = posY - (yLen - needleCenterY);
 
 	yLen = FP_INT(cos[0] * needleWidth) * FP8(1.25);
 	if (yLen < 0)
@@ -112,8 +105,8 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 		yLen += FP8(2) - 1;
 	}
 	yLen = CTR_MipsSra(yLen, 9);
-	p->v[1].pos.x = posX - (FP_INT(sin[0] * needleWidth) - needleCenterX);
-	p->v[1].pos.y = posY - (yLen - needleCenterY);
+	needle[1].x = posX - (FP_INT(sin[0] * needleWidth) - needleCenterX);
+	needle[1].y = posY - (yLen - needleCenterY);
 
 	yLen = FP_INT(cos[0] * needleHeight) * FP8(1.25);
 	if (yLen < 0)
@@ -121,10 +114,11 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 		yLen += FP8(2) - 1;
 	}
 	yLen = CTR_MipsSra(yLen, 9);
-	p->v[0].pos.x = posX + (FP_INT(sin[0] * needleHeight) + needleCenterX);
-	p->v[0].pos.y = posY + (yLen + needleCenterY);
+	needle[0].x = posX + (FP_INT(sin[0] * needleHeight) + needleCenterX);
+	needle[0].y = posY + (yLen + needleCenterY);
 
-	UI_Speedometer_ScaleNeedle(p, posX + needleCenterX);
+	UI_Speedometer_ScaleNeedle(needle, posX + needleCenterX);
+	ScreenPanel_Triangle(p, needle, (u32[]){0xffffff, 0x00699c, 0x00ffff}, NATIVE_SCREEN_TRIANGLE);
 	ScreenElement(&sdata->gGT->backBuffer->primMem, p, driver, SCREEN_NEEDLE, 1);
 	AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
 }
@@ -174,20 +168,10 @@ void UI_DrawSpeedBG(void)
 			return;
 		}
 
-		const PrimCode primCode = {.kind.poly = {.renderCode = RenderCode_Polygon, .gouraud = 1, .quad = 1}};
-		ColorCode colorBottom = DrawSpeedBG_Colors[colorIndex];
-		ColorCode colorTop = DrawSpeedBG_Colors[colorIndex + 1];
-		colorBottom.code = primCode;
-		colorTop.code = primCode;
+		const u32 bottom = ColorCode_GetPacked(&DrawSpeedBG_Colors[colorIndex]);
+		const u32 top = ColorCode_GetPacked(&DrawSpeedBG_Colors[colorIndex + 1]);
 		++colorIndex;
-		for (int j = 0; j < 2; j++)
-		{
-			p->v[j].pos = pt[j];
-			p->v[j].color = colorBottom;
-			p->v[j + 2].pos = pt[j + 2];
-			p->v[j + 2].color = colorTop;
-		}
-		p->gPolyCode = primCode;
+		ScreenPanel_Write(p, pt, (u32[]){bottom, bottom, top, top});
 		ScreenElement(&sdata->gGT->backBuffer->primMem, p, NULL, SCREEN_DIAL, i);
 		AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
 	}
@@ -210,6 +194,15 @@ void UI_DrawSpeedBG(void)
 			return;
 		}
 
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const Point edge[] = {{Widescreen_ScaleWidth(vertexes[i + 1].x) + xOffset, vertexes[i + 1].y + yOffset},
+			                      {Widescreen_ScaleWidth(vertexes[i + 3].x) + xOffset, vertexes[i + 3].y + yOffset}, {p2x, p2y}};
+			ScreenPanel_Triangle(p, edge, (u32[]){0, 0, 0}, NATIVE_SCREEN_DIAL);
+			ScreenElement(&sdata->gGT->backBuffer->primMem, p, NULL, SCREEN_DIAL_EDGE, i);
+			AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
+			continue;
+		}
 		p->t.texpage = (Texpage){.bits = {.code = 0xE1, .dither = 1, .y_VRAM_EXP = 1}};
 		p->p.tag.self = 0;
 

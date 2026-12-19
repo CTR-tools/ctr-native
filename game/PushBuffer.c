@@ -1,3 +1,5 @@
+#include <common.h>
+#include <platform/graphics/native_screen_draw.h>
 #include "WindowFade.h"
 #include "CameraView.h"
 #include <platform/graphics/native_draw_distance.h>
@@ -957,38 +959,25 @@ static void PushBuffer_DrawWindowFade(const struct PushBuffer *pb, struct PrimMe
 {
 	if (currValue != FP_ONE)
 	{
-		int fadeStrength;
+		const bool black = currValue < FP_ONE;
+		const u8 fadeStrength = (black ? FP_ONE - 1 - currValue : currValue - FP_ONE) >> 4;
 		struct WindowFadePacket *p = mem->cursor;
-
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			struct NativeScreenBox *fade = mem->cursor;
+			*fade = (struct NativeScreenBox){.code = NATIVE_SCREEN_CLEAR, .blend = black ? 2 : 1,
+			                                 .rgb = {fadeStrength, fadeStrength, fadeStrength}, .to = {pb->rect.w, pb->rect.h}};
+			setlen(fade, NATIVE_SCREEN_BOX_WORDS);
+			AddPrim(pb->ptrOT, fade);
+			mem->cursor = fade + 1;
+			return;
+		}
 		setlen(p, 7);
 		p->f4.tag = 0;
 		p->f4.code = 0x2a;
 		p->f4.x0 = 0;
 		p->f4.y0 = 0;
-
-		// if we are fading to black
-		if (currValue < FP_ONE)
-		{
-			p->tpage = 0xe1000a40;
-
-			// get strength of fade (0 to 0x1000)
-			fadeStrength = FP_ONE - 1 - currValue;
-		}
-		else
-		{
-			// fade to white
-			p->tpage = 0xe1000a20;
-
-			// get strength of fade (0 to 0x1000)
-			fadeStrength = currValue - FP_ONE;
-		}
-
-		// NOTE(aalhendi): Native PsyCross needs dfe=1 for this full-window fade.
-		p->tpage |= 0x400; // set dfe=1
-
-		// strength of fade
-		fadeStrength = fadeStrength >> 4;
-
+		p->tpage = black ? 0xe1000e40 : 0xe1000e20;
 		p->f4.r0 = (u8)fadeStrength;
 		p->f4.g0 = (u8)fadeStrength;
 		p->f4.b0 = (u8)fadeStrength;

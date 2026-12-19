@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenImage.h"
 #include <common.h>
 #include <widescreen.h>
 
@@ -48,19 +49,30 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 	ot = (u32 *)gGT->pushBuffer_UI.ptrOT;
 	gGT->backBuffer->primMem.cursor = p + 1;
 
-	CtrGpu_WriteColorCode(&p->r0, 0x2e000000);
-	CtrGpu_WriteScreenXY(&p->x0, CTR_PackS16Pair(screenPosX, screenPosY));
-	CtrGpu_WriteScreenXY(&p->x3, CTR_PackS16Pair(screenPosX + DEBUG_FONT_DIGIT_TILE_SIZE, screenPosY + DEBUG_FONT_DIGIT_TILE_SIZE));
-	CtrGpu_WriteScreenXY(&p->x1, CTR_PackS16Pair(screenPosX + DEBUG_FONT_DIGIT_TILE_SIZE, screenPosY));
-	CtrGpu_WriteScreenXY(&p->x2, CTR_PackS16Pair(screenPosX, screenPosY + DEBUG_FONT_DIGIT_TILE_SIZE));
-	Widescreen_CompressFT4(p);
-
 	// Each character is 7x7 pixels,
 	// '0' is 6th character on 2nd row
 	topU = sdata->debugFont.u + (index + DEBUG_FONT_DIGIT_ZERO_ATLAS_OFFSET) * DEBUG_FONT_DIGIT_TILE_SIZE;
 	bottomU = topU + DEBUG_FONT_DIGIT_TILE_SIZE;
 	topV = sdata->debugFont.v + DEBUG_FONT_DIGIT_TILE_SIZE;
 	bottomV = topV + DEBUG_FONT_DIGIT_TILE_SIZE;
+
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeScreenFlat *flat = (void *)p;
+		const int inset = Widescreen_CenteredEdgeShift(DEBUG_FONT_DIGIT_TILE_SIZE);
+		ScreenImage_Rect(flat, (Point){screenPosX + inset, screenPosY},
+		                 (Point){screenPosX + DEBUG_FONT_DIGIT_TILE_SIZE - inset, screenPosY + DEBUG_FONT_DIGIT_TILE_SIZE},
+		                 sdata->debugFont.tpage, true, 0, topU, topV, bottomU, bottomV);
+		flat->image.clut = sdata->debugFont.clut;
+		AddPrim(ot, flat);
+		return;
+	}
+	CtrGpu_WriteColorCode(&p->r0, 0x2e000000);
+	CtrGpu_WriteScreenXY(&p->x0, CTR_PackS16Pair(screenPosX, screenPosY));
+	CtrGpu_WriteScreenXY(&p->x3, CTR_PackS16Pair(screenPosX + DEBUG_FONT_DIGIT_TILE_SIZE, screenPosY + DEBUG_FONT_DIGIT_TILE_SIZE));
+	CtrGpu_WriteScreenXY(&p->x1, CTR_PackS16Pair(screenPosX + DEBUG_FONT_DIGIT_TILE_SIZE, screenPosY));
+	CtrGpu_WriteScreenXY(&p->x2, CTR_PackS16Pair(screenPosX, screenPosY + DEBUG_FONT_DIGIT_TILE_SIZE));
+	Widescreen_CompressFT4(p);
 
 	CtrGpu_WritePackedUVWord(&p->u0, topU | (topV << 8));
 	CtrGpu_WritePackedUVWord(&p->u1, bottomU | (topV << 8));

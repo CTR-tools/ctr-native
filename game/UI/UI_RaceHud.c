@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
@@ -181,11 +182,6 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		ScreenElement(primMem, arrow, currInst, SCREEN_BATTLE_ARROW, player->driverID);
 		primMem->cursor = arrow + 1;
 
-		arrow->tpage = UI_BATTLE_HEAD_ARROW_DRAW_MODE;
-		arrow->g3.tag = 0;
-
-		arrow->g3.code = UI_BATTLE_HEAD_ARROW_POLY_G3_CODE;
-
 		arrowCenterX = screenPos.x;
 		arrowTipY = screenPos.y + arrowBaseYOffset;
 		distanceScale = (UI_BATTLE_HEAD_ARROW_DISTANCE_BASE -
@@ -195,6 +191,24 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		halfArrowWidth = Widescreen_ScaleWidth(halfArrowWidth);
 		halfArrowHeight = (s16)(distanceScale * UI_BATTLE_HEAD_ARROW_HEIGHT_SCALE >> UI_BATTLE_HEAD_ARROW_HEIGHT_SHIFT) + UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET;
 
+		// Battle Team of this driver
+		currTeam = currDriver->BattleHUD.teamID;
+
+		gradient = data.ptrColor[PLAYER_BLUE + currTeam];
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const Point points[] = {{arrowCenterX - halfArrowWidth, arrowTipY - halfArrowHeight},
+			                        {arrowCenterX, arrowTipY - UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET},
+			                        {arrowCenterX + halfArrowWidth, arrowTipY - halfArrowHeight}};
+			ScreenPanel_Triangle(arrow, points, gradient, NATIVE_SCREEN_ARROW);
+			CtrGpu_LinkPacket24(gGT->pushBuffer[playerID].ptrOT, &arrow->tag, arrow, NATIVE_SCREEN_TRIANGLE_WORDS << 24);
+			continue;
+		}
+		arrow->tpage = UI_BATTLE_HEAD_ARROW_DRAW_MODE;
+		arrow->g3.tag = 0;
+
+		arrow->g3.code = UI_BATTLE_HEAD_ARROW_POLY_G3_CODE;
+
 		arrow->g3.x0 = arrowCenterX - halfArrowWidth;
 		arrow->g3.y0 = arrowTipY - halfArrowHeight;
 		arrow->g3.x1 = arrowCenterX;
@@ -202,10 +216,6 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		arrow->g3.x2 = arrowCenterX + halfArrowWidth;
 		arrow->g3.y2 = arrowTipY - halfArrowHeight;
 
-		// Battle Team of this driver
-		currTeam = currDriver->BattleHUD.teamID;
-
-		gradient = data.ptrColor[PLAYER_BLUE + currTeam];
 		CtrGpu_WriteColorCode(&arrow->g3.r0, (gradient[0] & UI_BATTLE_HEAD_ARROW_COLOR_MASK) | UI_BATTLE_HEAD_ARROW_SEMITRANS_MASK);
 		CtrGpu_WriteColorCode(&arrow->g3.r1, gradient[1] | UI_BATTLE_HEAD_ARROW_SEMITRANS_MASK);
 		CtrGpu_WriteColorCode(&arrow->g3.r2, gradient[2] | UI_BATTLE_HEAD_ARROW_SEMITRANS_MASK);
@@ -461,28 +471,16 @@ UpdateTrackerState:
 			ScreenElement(primMem, poly, d, SCREEN_TRACKER_EDGE, side);
 			primMem->cursor = poly + 1;
 
-			CtrGpu_WriteColorCode(&poly->r0, color0);
-			CtrGpu_WriteColorCode(&poly->r1, UI_TRACKER_BORDER_CENTER_COLOR);
-			CtrGpu_WriteColorCode(&poly->r2, color2);
-
 			orientedX = orientation * sideOuterX;
-			poly->x0 = screenPosX + orientedX;
-			poly->x2 = screenPosX + orientedX;
-
+			const s16 edgeX = screenPosX + orientedX;
 			orientedX = orientation * Widescreen_ScaleWidth(trackerDistance);
-			poly->x1 = screenPosX + orientedX;
-
-			poly->y0 = screenPosY - (sideHalfHeight + UI_TRACKER_SIDE_TIP_OFFSET);
-			poly->y1 = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
-			poly->y2 = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
-
+			const s16 tipX = screenPosX + orientedX;
+			const s16 tipY = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
+			const Point edge[] = {{edgeX, tipY - sideHalfHeight}, {tipX, tipY}, {edgeX, tipY}};
+			ScreenPanel_Triangle(poly, edge, (u32[]){color0, UI_TRACKER_BORDER_CENTER_COLOR, color2}, NATIVE_SCREEN_TRIANGLE);
 			ot = gGT->pushBuffer[driverID].ptrOT;
+			CtrGpu_LinkPacket24(ot, &poly->tag, poly, UI_TRACKER_POLY_G3_OT_TAG);
 
-			poly->tag = CtrGpu_PackOTTag(*ot, UI_TRACKER_POLY_G3_OT_TAG);
-			*ot = CtrGpu_PrimToOTLink24(poly);
-
-			// next Prim
-			POLY_G3 *borderPoly = poly;
 			poly = primMem->cursor;
 			if (poly > (POLY_G3 *)primMem->guardEnd)
 			{
@@ -511,19 +509,9 @@ UpdateTrackerState:
 				color2 = UI_TRACKER_MISSILE_FILL_COLOR2;
 			}
 
-			CtrGpu_WriteColorCode(&poly->r0, color0);
-			CtrGpu_WriteColorCode(&poly->r1, color1);
-			CtrGpu_WriteColorCode(&poly->r2, color2);
-
-			poly->x0 = borderPoly->x0;
-			poly->y0 = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
-			CtrGpu_WriteScreenXY(&poly->x1, CTR_ReadU32LE(&borderPoly->x1));
-			poly->x2 = borderPoly->x2;
-
-			poly->y2 = screenPosY + sideHalfHeight - UI_TRACKER_SIDE_TIP_OFFSET;
-
-			poly->tag = CtrGpu_PackOTTag(*ot, UI_TRACKER_POLY_G3_OT_TAG);
-			*ot = CtrGpu_PrimToOTLink24(poly);
+			const Point fill[] = {{edgeX, tipY}, {tipX, tipY}, {edgeX, tipY + sideHalfHeight}};
+			ScreenPanel_Triangle(poly, fill, (u32[]){color0, color1, color2}, NATIVE_SCREEN_TRIANGLE);
+			CtrGpu_LinkPacket24(ot, &poly->tag, poly, UI_TRACKER_POLY_G3_OT_TAG);
 		}
 	}
 

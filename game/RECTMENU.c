@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenPanel.h"
 #include "RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
@@ -74,17 +75,12 @@ void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, stru
 	}
 	if (p)
 	{
-		CtrGpu_WriteColorCode(&p->r0, (ColorCode_GetPacked(&color[0]) & 0xffffff) | 0x38000000);
-		CtrGpu_WriteColorCode(&p->r1, ColorCode_GetPacked(&color[1]) & 0xffffff);
-		CtrGpu_WriteColorCode(&p->r2, ColorCode_GetPacked(&color[2]) & 0xffffff);
-		CtrGpu_WriteColorCode(&p->r3, ColorCode_GetPacked(&color[3]) & 0xffffff);
-
-		CtrGpu_WriteScreenXY(&p->x0, ((u16)pos[0] | ((u32)pos[1] << 16)));
-		CtrGpu_WriteScreenXY(&p->x1, (((pos[0] + pos[2]) & 0xffff) | ((u32)pos[1] << 16)));
-		CtrGpu_WriteScreenXY(&p->x2, ((u16)pos[0] | ((u32)(pos[1] + pos[3]) << 16)));
-		CtrGpu_WriteScreenXY(&p->x3, (((pos[0] + pos[2]) & 0xffff) | ((u32)(pos[1] + pos[3]) << 16)));
-
-		p->tag = CtrGpu_PackOTTag(*ot, 0x8000000);
+		const s16 right = pos[0] + pos[2], bottom = pos[1] + pos[3];
+		const Point points[] = {{pos[0], pos[1]}, {right, pos[1]}, {pos[0], bottom}, {right, bottom}};
+		const u32 rgb[] = {ColorCode_GetPacked(color), ColorCode_GetPacked(color + 1),
+		                   ColorCode_GetPacked(color + 2), ColorCode_GetPacked(color + 3)};
+		ScreenPanel_Write(p, points, rgb);
+		p->tag = CtrGpu_PackOTTag(*ot, p->tag & 0xff000000u);
 		*ot = CtrGpu_PrimToOTLink24(p);
 	}
 }
@@ -131,37 +127,10 @@ void RECTMENU_DrawRwdTriangle(s16 *position, char *color, u32 *otMem, struct Pri
 
 	if (p != 0)
 	{
-		setPolyG4(p);
-		// RGB
-		p->r0 = (u8)color[0x0];
-		p->g0 = (u8)color[0x1];
-		p->b0 = (u8)color[0x2];
-
-		p->r1 = (u8)color[0x4];
-		p->g1 = (u8)color[0x5];
-		p->b1 = (u8)color[0x6];
-
-		p->r2 = (u8)color[0x0];
-		p->g2 = (u8)color[0x1];
-		p->b2 = (u8)color[0x2];
-
-		p->r3 = (u8)color[0x8];
-		p->g3 = (u8)color[0x9];
-		p->b3 = (u8)color[0xa];
-
-		// rest of the primitive (four xy)
-		p->x0 = position[0];
-		p->y0 = position[1] - 1;
-
-		p->x1 = position[2];
-		p->y1 = position[3];
-
-		p->x2 = position[0];
-		p->y2 = position[1];
-
-		p->x3 = position[4];
-		p->y3 = position[5];
-
+		const Point points[] = {{position[0], position[1] - 1}, {position[2], position[3]},
+		                        {position[0], position[1]}, {position[4], position[5]}};
+		const u32 rgb[] = {CTR_ReadU32LE(color), CTR_ReadU32LE(color + 4), CTR_ReadU32LE(color), CTR_ReadU16LE(color + 8) | ((u32)(u8)color[10] << 16)};
+		ScreenPanel_Write(p, points, rgb);
 		AddPrim(otMem, p);
 	}
 	return;

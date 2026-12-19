@@ -1,4 +1,5 @@
 #include <platform/graphics/native_effects.h>
+#include <platform/graphics/native_screen_draw.h>
 /*
  * Derived from REDRIVER2/PsyCross MIT source:
  * externals/PsyCross/src/gpu/PsyX_GPU.cpp
@@ -1615,10 +1616,164 @@ static void NativeGpu_DrawEffectQuad(const struct NativeEffectQuad *face)
 	s_gpu.vertexIndex += 6;
 }
 
+static void NativeGpu_ScreenSegment(Point a, Point b, const u8 *rgb)
+{
+	if (a.x > b.x || (a.x == b.x && a.y > b.y))
+	{
+		const Point swap = a;
+		a = b;
+		b = swap;
+	}
+	GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	NativeGpu_LineCorners(v, a.x, a.y, b.x, b.y, b.x - a.x > abs(b.y - a.y));
+	MakeTexcoordLineZero(v, 0);
+	MakeColourLine(v, true, rgb, rgb);
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
+static void NativeGpu_DrawScreenBox(const struct NativeScreenBox *box)
+{
+	const bool mask = box->code == NATIVE_SCREEN_MASK;
+	const bool clear = box->code == NATIVE_SCREEN_CLEAR || mask;
+	if (mask)
+	{
+		SetPSXMaskState(1);
+	}
+	if (clear)
+	{
+		activeDrawEnv.tpage = (box->blend & 3) << 5;
+		activeDrawEnv.dtd = 1;
+	}
+	AddSplit(clear, false, false, -1);
+	const Point a = box->from, b = box->to;
+	if (box->code == NATIVE_SCREEN_LINE)
+	{
+		NativeGpu_ScreenSegment(a, b, box->rgb);
+		return;
+	}
+	if (box->code == NATIVE_SCREEN_CORNER)
+	{
+		NativeGpu_ScreenSegment(a, box->corner, box->rgb);
+		NativeGpu_ScreenSegment(box->corner, b, box->rgb);
+		return;
+	}
+	GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	v[0] = (GrVertex){.x = x + a.x, .y = y + a.y};
+	v[1] = (GrVertex){.x = x + b.x, .y = y + a.y};
+	v[2] = (GrVertex){.x = x + b.x, .y = y + b.y};
+	v[3] = (GrVertex){.x = x + a.x, .y = y + b.y};
+	const u8 *bottom = box->code == NATIVE_SCREEN_GRADIENT ? box->bottom : box->rgb;
+	MakeTexcoordQuadZero(v, 0);
+	MakeColourQuad(v, true, box->rgb, box->rgb, bottom, bottom);
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+	if (mask)
+	{
+		activeDrawEnv.tpage = 0;
+		SetPSXMaskState(0);
+	}
+}
+
+static void NativeGpu_DrawScreenImage(const struct NativeScreenImage *image)
+{
+	activeDrawEnv.tpage = image->page;
+	AddSplit(image->blend, true, NativeGpu_TPageOverlapsActiveDrawPage(image->page), image->clut);
+	GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	const bool glyph = image->code == NATIVE_SCREEN_GLYPH;
+	const int order[] = {0, 1, 3, 2};
+	for (int i = 0; i < 4; i++)
+	{
+		const int j = order[i];
+		const float px = glyph ? ((j & 1) ? image->glyph.right : image->glyph.left) : image->points[j].x;
+		const float py = glyph ? (j >= 2 ? image->glyph.bottom : image->glyph.top) : image->points[j].y;
+		v[i] = (GrVertex){.x = x + px, .y = y + py};
+	}
+	MakeTexcoordQuad(v, image->uv[0], image->uv[1], image->uv[3], image->uv[2], image->page, image->clut,
+	                 GET_TPAGE_DITHER(image->page) || activeDrawEnv.dtd);
+	if (image->code == NATIVE_SCREEN_IMAGE)
+	{
+		MakeColourQuad(v, false, NULL, NULL, NULL, NULL);
+	}
+	else if (image->code == NATIVE_SCREEN_FLAT)
+	{
+		const struct NativeScreenFlat *flat = (const void *)image;
+		const u8 *rgb = (const u8 *)&flat->color;
+		MakeColourQuad(v, true, rgb, rgb, rgb, rgb);
+	}
+	else
+	{
+		const struct NativeScreenTinted *tinted = (const void *)image;
+		const u8 (*colors)[4] = tinted->colors;
+		MakeColourQuad(v, true, colors[0], colors[1], colors[3], colors[2]);
+	}
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
 // Native commands always occupy the entire tag. Only legacy packets can
 // contain additional untagged commands after the first primitive.
 static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 {
+	if (words == NATIVE_SCREEN_TRIANGLE_WORDS && tag->code >= NATIVE_SCREEN_TRIANGLE && tag->code <= NATIVE_SCREEN_ARROW)
+	{
+		const struct NativeScreenTriangle *triangle = (const void *)tag;
+		if (triangle->code != NATIVE_SCREEN_TRIANGLE)
+		{
+			activeDrawEnv.tpage = triangle->code == NATIVE_SCREEN_ARROW ? 0x20 : 0;
+			activeDrawEnv.dtd = 1;
+		}
+		AddSplit(triangle->code == NATIVE_SCREEN_DIAL, false, false, -1);
+		GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+		float x, y;
+		DrawEnvOffset(&x, &y);
+		for (int i = 0; i < 3; i++)
+		{
+			v[i] = (GrVertex){.x = x + triangle->points[i].x, .y = y + triangle->points[i].y};
+		}
+		MakeTexcoordTriangleZero(v, 0);
+		MakeColourTriangle(v, true, triangle->rgb, (const u8 *)&triangle->colors[0], (const u8 *)&triangle->colors[1]);
+		s_gpu.vertexIndex += 3;
+		return true;
+	}
+	if (words == NATIVE_SCREEN_PANEL_WORDS && tag->code == NATIVE_SCREEN_PANEL)
+	{
+		const struct NativeScreenPanel *panel = (const void *)tag;
+		AddSplit(false, false, false, -1);
+		GrVertex *v = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+		float x, y;
+		DrawEnvOffset(&x, &y);
+		const int order[] = {0, 1, 3, 2};
+		for (int i = 0; i < 4; i++)
+		{
+			const Point p = panel->points[order[i]];
+			v[i] = (GrVertex){.x = x + p.x, .y = y + p.y};
+		}
+		MakeTexcoordQuadZero(v, 0);
+		MakeColourQuad(v, true, panel->rgb, (const u8 *)&panel->colors[0], (const u8 *)&panel->colors[2],
+		               (const u8 *)&panel->colors[1]);
+		TriangulateQuad();
+		s_gpu.vertexIndex += 6;
+		return true;
+	}
+	if ((words == NATIVE_SCREEN_LINE_WORDS && tag->code == NATIVE_SCREEN_LINE) ||
+	    (words == NATIVE_SCREEN_BOX_WORDS && tag->code >= NATIVE_SCREEN_MASK && tag->code <= NATIVE_SCREEN_CORNER &&
+	     tag->code != NATIVE_SCREEN_LINE))
+	{
+		NativeGpu_DrawScreenBox((const void *)tag);
+		return true;
+	}
+	if ((words == NATIVE_SCREEN_FLAT_WORDS && tag->code == NATIVE_SCREEN_FLAT) ||
+	    (words == NATIVE_SCREEN_IMAGE_WORDS && tag->code == NATIVE_SCREEN_IMAGE) ||
+	    (words == NATIVE_SCREEN_TINTED_WORDS && (tag->code == NATIVE_SCREEN_TINTED || tag->code == NATIVE_SCREEN_GLYPH)))
+	{
+		NativeGpu_DrawScreenImage((const void *)tag);
+		return true;
+	}
 	if (words == NATIVE_MODEL_WORDS && (tag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
 	{
 		NativeGpu_DrawModelCommand((const struct NativeModelCommand *)tag);

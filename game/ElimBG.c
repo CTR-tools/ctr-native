@@ -1,4 +1,5 @@
 #include <common.h>
+#include "RenderBucket/ScreenImage.h"
 #include <platform/config/native_config.h>
 
 enum ElimBGPauseState
@@ -328,12 +329,23 @@ void ElimBG_DrawScreenshot(struct PrimMem *memory, u32 *uiOT)
 		for (int y = 0; y < ELIM_BG_SCREEN_H; y += ELIM_BG_TILE_H)
 		{
 			const int bottom = y + ELIM_BG_TILE_H;
-			setPolyFT4(tile);
-			setRGB0(tile, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR);
-			setXYWH(tile, x, y, ELIM_BG_TILE_W, ELIM_BG_TILE_H);
-			setUV4(tile, u, y, uEnd, y, u, bottom, uEnd, bottom);
-			tile->tpage = getTPage(TEXPAGE_COLOR_4BIT, TRANS_50, textureX, y);
-			tile->clut = ELIM_BG_TILE_CLUT;
+			const u16 page = getTPage(TEXPAGE_COLOR_4BIT, TRANS_50, textureX, y);
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				struct NativeScreenFlat *flat = (void *)tile;
+				ScreenImage_Rect(flat, (Point){x, y}, (Point){x + ELIM_BG_TILE_W, bottom}, page, false,
+				                 ELIM_BG_TILE_COLOR * 0x010101u, u, y, uEnd, bottom);
+				flat->image.clut = ELIM_BG_TILE_CLUT;
+			}
+			else
+			{
+				setPolyFT4(tile);
+				setRGB0(tile, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR);
+				setXYWH(tile, x, y, ELIM_BG_TILE_W, ELIM_BG_TILE_H);
+				setUV4(tile, u, y, uEnd, y, u, bottom, uEnd, bottom);
+				tile->tpage = page;
+				tile->clut = ELIM_BG_TILE_CLUT;
+			}
 			AddPrim(&uiOT[ELIM_BG_BACKGROUND_OT], tile);
 			tile++;
 		}

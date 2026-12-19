@@ -1,6 +1,7 @@
 #include <shared/ctr_test.h>
 #include <common.h>
 
+NativeConfig g_config;
 struct sData sdata_static;
 struct Data data;
 static struct GameTracker s_tracker;
@@ -64,6 +65,16 @@ int main(void)
 	CTR_TEST_CHECK(packets[0].y0 == 160 && packets[1].y0 == 180 && packets[1].y2 == 200,
 	               "the two halves join at the bottom texture's upper edge");
 	CTR_TEST_CHECK_EQ(CTR_ReadU32LE(&packets[0].r0) & 0xffffff, UI_MAP_BLUE_OUTLINE_COLOR, "menu outlines retain the blue tint");
+	struct NativeScreenFlat halves[2] = {0};
+	g_config.renderer = RENDERER_NATIVE;
+	memory.cursor = halves;
+	memory.guardEnd = halves + 1;
+	UI_Map_DrawMap(&icon, &icon, 500, 200, &memory, &ot, UI_MAP_COLOR_MODE_BLUE);
+	CTR_TEST_CHECK(memory.cursor == halves + 2 && halves[0].image.code == NATIVE_SCREEN_FLAT &&
+	               halves[0].image.points[2].y == halves[1].image.points[0].y && halves[1].image.points[3].x == 500 &&
+	               halves[1].color == UI_MAP_BLUE_OUTLINE_COLOR && halves[1].image.blend,
+	               "native map preserves the seam, anchor and translucent outline");
+	g_config.renderer = RENDERER_CLASSIC;
 	memory.cursor = packets + 1;
 	memory.guardEnd = packets;
 	UI_Map_DrawMap(&icon, &icon, 500, 200, &memory, &ot, 0);

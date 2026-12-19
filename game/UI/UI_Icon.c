@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenImage.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 
@@ -100,75 +101,37 @@ void UI_WeaponBG_DrawShine(struct Icon *icon, s16 posX, s16 posY, struct PrimMem
 	for (quadIndex = 0; quadIndex < UI_ICON_QUAD_COUNT; quadIndex++)
 	{
 		p = primMem->cursor;
+		altX = (posX + widthOffset * 2) - angleX;
+		altY = (posY + heightOffset * 2) - angleY;
+		const s16 x0 = Widescreen_ScaleXFromAnchor((quadIndex & 1) ? altX : posX, rightX);
+		const s16 x1 = Widescreen_ScaleXFromAnchor((quadIndex & 1) ? leftX : rightX, rightX);
+		const s16 y0 = (quadIndex & 2) ? altY : posY;
+		const s16 y1 = (quadIndex & 2) ? topY : bottomY;
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const Point points[] = {{x0,y0}, {x1,y0}, {x0,y1}, {x1,y1}};
+			struct NativeScreenTinted *tinted = primMem->cursor;
+			ScreenImage_Init(tinted, icon, points, ScreenImage_Page(icon, transparency), transparency != 0, NATIVE_SCREEN_TINTED);
+			const int rows[] = {UI_WEAPON_SHINE_COLOR_DARK_ROW, UI_WEAPON_SHINE_COLOR_MID_ROW,
+			                    UI_WEAPON_SHINE_COLOR_MID_ROW, UI_WEAPON_SHINE_COLOR_BRIGHT_ROW};
+			for (int i = 0; i < 4; i++)
+			{
+				memcpy(tinted->colors[i], shineColors + rows[i] * sizeof(u32), sizeof(u32));
+			}
+			setlen(tinted, NATIVE_SCREEN_TINTED_WORDS);
+			AddPrim(ot, tinted);
+			ScreenElement(primMem, tinted, icon, SCREEN_SHINE, quadIndex);
+			primMem->cursor = tinted + 1;
+			continue;
+		}
+		p->x0 = p->x2 = x0;
+		p->x1 = p->x3 = x1;
+		p->y0 = p->y1 = y0;
+		p->y2 = p->y3 = y1;
 		CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&icon->texLayout.u0));
 		CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&icon->texLayout.u1));
 		CtrGpu_WritePackedUVWord(&p->u2, CTR_ReadU32LE(&icon->texLayout.u2));
 		CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
-
-		switch (quadIndex)
-		{
-		case 0:
-			p->x0 = posX;
-			p->y0 = posY;
-
-			p->x1 = rightX;
-			p->y1 = posY;
-			p->x2 = posX;
-			p->y2 = bottomY;
-			p->x3 = rightX;
-			p->y3 = bottomY;
-			break;
-
-		case 1:
-			altX = (posX + widthOffset * 2) - angleX;
-			p->x0 = altX;
-			p->y0 = posY;
-
-			p->x1 = leftX;
-			p->y1 = posY;
-			p->x2 = altX;
-			p->y2 = bottomY;
-			p->x3 = leftX;
-			p->y3 = bottomY;
-
-			break;
-
-		case 2:
-			altY = (posY + heightOffset * 2) - angleY;
-			p->x0 = posX;
-			p->y0 = altY;
-
-			p->x1 = rightX;
-			p->y1 = altY;
-			p->x2 = posX;
-			p->y2 = topY;
-			p->x3 = rightX;
-			p->y3 = topY;
-
-			break;
-
-		case 3:
-			altX = (posX + widthOffset * 2) - angleX;
-			altY = (posY + heightOffset * 2) - angleY;
-			p->x0 = altX;
-			p->y0 = altY;
-
-			p->x1 = leftX;
-			p->y1 = altY;
-			p->x2 = altX;
-			p->y2 = topY;
-			p->x3 = leftX;
-			p->y3 = topY;
-
-			break;
-		}
-
-		// All four mirrored quadrants share one center; compressing each
-		// separately pulls their inner edges apart.
-		p->x0 = Widescreen_ScaleXFromAnchor(p->x0, rightX);
-		p->x1 = Widescreen_ScaleXFromAnchor(p->x1, rightX);
-		p->x2 = Widescreen_ScaleXFromAnchor(p->x2, rightX);
-		p->x3 = Widescreen_ScaleXFromAnchor(p->x3, rightX);
 
 		CtrGpu_WriteColorCode(&p->r0, CTR_ReadU32LE(&shineColors[UI_WEAPON_SHINE_COLOR_DARK_ROW * sizeof(u32)]));
 		CtrGpu_WriteColorCode(&p->r1, CTR_ReadU32LE(&shineColors[UI_WEAPON_SHINE_COLOR_MID_ROW * sizeof(u32)]));
@@ -224,6 +187,17 @@ void UI_TrackerBG(struct Icon *targetIcon, s16 centerX, s16 centerY, struct Prim
 		ScreenElement(primMem, p, targetIcon, SCREEN_TRACKER, quadIndex);
 		primMem->cursor = (p + 1);
 
+		const s16 x0 = anchorX + Widescreen_ScaleWidth(((quadIndex & 1) ? altX : centerX) - anchorX);
+		const s16 x1 = anchorX + Widescreen_ScaleWidth(((quadIndex & 1) ? leftX : rightX) - anchorX);
+		const s16 y0 = (quadIndex & 2) ? altY : centerY;
+		const s16 y1 = (quadIndex & 2) ? topY : bottomY;
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			ScreenImage_Flat(p, targetIcon, (Point){x0, y0}, (Point){x1, y1}, ScreenImage_Page(targetIcon, transparency),
+			                 transparency != 0, color);
+			AddPrim(ot, p);
+			continue;
+		}
 		CtrGpu_WriteColorCode(&p->r0, (u32)color);
 		CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&targetIcon->texLayout.u0));
 		CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&targetIcon->texLayout.u1));
@@ -238,40 +212,10 @@ void UI_TrackerBG(struct Icon *targetIcon, s16 centerX, s16 centerY, struct Prim
 			p->code |= UI_ICON_SEMI_TRANS_CODE_BIT;
 		}
 
-		p->x0 = centerX;
-		p->x1 = rightX;
-		p->y0 = centerY;
-		p->y2 = bottomY;
-
-		switch (quadIndex)
-		{
-		case 1:
-			p->x0 = altX;
-			p->x1 = leftX;
-			break;
-
-		case 2:
-			p->y0 = altY;
-			p->y2 = topY;
-			break;
-
-		case 3:
-			p->x0 = altX;
-			p->y0 = altY;
-
-			p->x1 = leftX;
-			p->y2 = topY;
-			break;
-		}
-
-		p->x0 = anchorX + Widescreen_ScaleWidth(p->x0 - anchorX);
-		p->x1 = anchorX + Widescreen_ScaleWidth(p->x1 - anchorX);
-		p->x2 = p->x0;
-		p->y1 = p->y0;
-
-		p->x3 = p->x1;
-		p->y3 = p->y2;
-
+		p->x0 = p->x2 = x0;
+		p->x1 = p->x3 = x1;
+		p->y0 = p->y1 = y0;
+		p->y2 = p->y3 = y1;
 		AddPrim(ot, p);
 	}
 	return;
@@ -282,10 +226,6 @@ void UI_DrawDriverIcon(struct Icon *icon, s16 posX, s16 posY, struct PrimMem *pr
 	u32 texture;
 	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_FT4), &texture)) { return; }
 	PolyFT4 *p = primMem->cursor;
-	const PrimCode primCode = {.kind.poly = {.renderCode = RenderCode_Polygon, .quad = 1, .textured = 1}};
-	ColorCode_SetPacked(&p->colorCode, color);
-	p->colorCode.code = primCode;
-
 	int width = icon->texLayout.u1 - icon->texLayout.u0;
 	int height = icon->texLayout.v2 - icon->texLayout.v0;
 	int scaledWidth = FP_Mult(width, scale);
@@ -294,6 +234,26 @@ void UI_DrawDriverIcon(struct Icon *icon, s16 posX, s16 posY, struct PrimMem *pr
 	int bottomX = topX + scaledWidth;
 	int topY = (posY < UI_DRIVER_ICON_NTSC_CLIP_LIMIT) ? posY : UI_DRIVER_ICON_NTSC_CLIP_MAX;
 	int bottomY = ((posY + scaledHeight) < UI_DRIVER_ICON_NTSC_CLIP_LIMIT) ? (posY + scaledHeight) : UI_DRIVER_ICON_NTSC_CLIP_MAX;
+
+	// Screen height is scaled; texture height is not. Only trim UVs when
+	// the bottom of the quad is actually clipped.
+	const int visibleHeight = bottomY - topY;
+	u8 bottomV = scaledHeight > 0 ? icon->texLayout.v0 + visibleHeight * height / scaledHeight : icon->texLayout.v0;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const int shift = Widescreen_CenteredEdgeShift(bottomX - topX);
+		struct NativeScreenFlat *flat = ScreenImage_Flat(p, icon, (Point){topX + shift, topY}, (Point){bottomX - shift, bottomY},
+		                                                 ScreenImage_Page(icon, transparency), transparency != 0, color);
+		flat->image.uv[2][1] = flat->image.uv[3][1] = bottomV;
+		ScreenElement(primMem, flat, icon, SCREEN_DRIVER, 0);
+		AddPrim(ot, flat);
+		primMem->cursor = flat + 1;
+		DecalHUD_EndIcon(icon, texture, primMem, ot);
+		return;
+	}
+	const PrimCode primCode = {.kind.poly = {.renderCode = RenderCode_Polygon, .quad = 1, .textured = 1}};
+	ColorCode_SetPacked(&p->colorCode, color);
+	p->colorCode.code = primCode;
 
 	p->tag.bits.size = (sizeof(*p) - sizeof(p->tag)) / sizeof(u32);
 	p->colorCode.code.code = UI_DRIVER_ICON_FT4_CODE;
@@ -319,10 +279,6 @@ void UI_DrawDriverIcon(struct Icon *icon, s16 posX, s16 posY, struct PrimMem *pr
 		p->colorCode.code.kind.poly.semiTransparency = 1;
 	}
 
-	// Screen height is scaled; texture height is not. Only trim UVs when
-	// the bottom of the quad is actually clipped.
-	const int visibleHeight = bottomY - topY;
-	u8 bottomV = scaledHeight > 0 ? icon->texLayout.v0 + visibleHeight * height / scaledHeight : icon->texLayout.v0;
 	p->v[0].texCoords.u = icon->texLayout.u0;
 	p->v[0].texCoords.v = icon->texLayout.v0;
 	p->v[1].texCoords.u = icon->texLayout.u1;

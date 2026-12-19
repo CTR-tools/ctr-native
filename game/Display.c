@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenImage.h"
 #include <common.h>
 
 u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
@@ -80,6 +81,14 @@ u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
 	int dstW = tile->dstW;
 	int dstH = tile->dstH;
 	u32 tpage = getTPage(TEXPAGE_COLOR_15BIT, TRANS_50, (u32)srcX, (u32)srcY);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeScreenFlat *flat = (void *)prim;
+		ScreenImage_Rect(flat, (Point){dstX, dstY}, (Point){dstX + dstW, dstY + dstH}, tpage, true, 0x808080,
+		                 u0, v0 >> 8, u1, v1 >> 8);
+		flat->image.link = CtrGpu_PackOTTag(CtrGpu_PrimToOTLink24(flat + 1), NATIVE_SCREEN_FLAT_WORDS << 24);
+		return (u32 *)(flat + 1);
+	}
 	POLY_FT4 *poly = (POLY_FT4 *)prim;
 
 	CtrGpu_WritePackedUVWord(&poly->u0, u0 | v0);
@@ -116,18 +125,29 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		int w = pb->rect.w;
 		int h = pb->rect.h;
 
-		packet->drawModeEnd = 0xe1000a00;
-		packet->drawModeStart = 0xe1000a20;
-		packet->maskBitEnable = 0xe6000001;
-		packet->maskBitDisable = 0xe6000000;
-		packet->xy0 = CTR_PackS16Pair(x, y);
-		packet->xy1 = CTR_PackS16Pair(x + w, y);
-		packet->xy2 = CTR_PackS16Pair(x, y + h);
-		packet->xy3 = CTR_PackS16Pair(x + w, y + h);
-		packet->colorAndCode = (strength < 0) ? 0x2affffff : 0x2a000000;
-
 		ot = gGT->otSwapchainDB[gGT->swapchainIndex];
-		CtrGpu_LinkPacket24(ot, &packet->tag, packet, 0x09000000);
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const u8 value = strength < 0 ? 255 : 0;
+			struct NativeScreenBox *mask = (void *)packet;
+			*mask = (struct NativeScreenBox){.code = NATIVE_SCREEN_MASK, .rgb = {value, value, value},
+			                                 .from = {x, y}, .to = {x + w, y + h}, .blend = 1};
+			CtrGpu_LinkPacket24(ot, &mask->link, mask, NATIVE_SCREEN_BOX_WORDS << 24);
+		}
+		else
+		{
+			packet->drawModeEnd = 0xe1000a00;
+			packet->drawModeStart = 0xe1000a20;
+			packet->maskBitEnable = 0xe6000001;
+			packet->maskBitDisable = 0xe6000000;
+			packet->xy0 = CTR_PackS16Pair(x, y);
+			packet->xy1 = CTR_PackS16Pair(x + w, y);
+			packet->xy2 = CTR_PackS16Pair(x, y + h);
+			packet->xy3 = CTR_PackS16Pair(x + w, y + h);
+			packet->colorAndCode = (strength < 0) ? 0x2affffff : 0x2a000000;
+
+			CtrGpu_LinkPacket24(ot, &packet->tag, packet, 0x09000000);
+		}
 		nextPrim = (u32 *)(packet + 1);
 	}
 	else

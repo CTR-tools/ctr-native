@@ -575,6 +575,27 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_debugDepth, 0, "empty-clip labels stay balanced");
 
 	s_allowPrimitiveParsing = true;
+	CTR_TEST_SECTION("Native screen commands carry fractional glyphs, colors and line endpoints");
+	ClearSplits();
+	g_config.renderer = RENDERER_NATIVE;
+	union { P_TAG tag; struct NativeScreenTinted cmd; } glyph = {.cmd = {
+	    .image = {.code = NATIVE_SCREEN_GLYPH, .glyph = {1.25f, 9.5f, 4, 12}, .clut = 0x4000},
+	    .colors = {{1}, {2}, {3}, {4}},
+	}};
+	float screenX, screenY;
+	DrawEnvOffset(&screenX, &screenY);
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&glyph.tag, NATIVE_SCREEN_TINTED_WORDS - 1), "short glyph rejected");
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&glyph.tag, NATIVE_SCREEN_TINTED_WORDS), "glyph accepted");
+	const GrVertex *screen = s_gpu.vertexBuffer;
+	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && screen[0].x == screenX + 1.25f && screen[5].x == screenX + 9.5f &&
+	               screen[2].y == screenY + 12 && screen[2].r == 3 && screen[5].r == 4, "glyph keeps both edges and corner order");
+	union { P_TAG tag; struct NativeScreenBox box; } outline = {.box = {
+	    .code = NATIVE_SCREEN_CORNER, .from = {3, 5}, .corner = {10, 5}, .to = {10, 20}, .rgb = {7, 8, 9}
+	}};
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&outline.tag, NATIVE_SCREEN_LINE_WORDS), "corner needs a third point");
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&outline.tag, NATIVE_SCREEN_BOX_WORDS) && s_gpu.vertexIndex == 18 &&
+	               screen[6].x == screenX + 3 && screen[12].x == screenX + 10 && screen[12].g == 8,
+	               "a corner emits both connected segments");
 	CTR_TEST_SECTION("Projected quads carry their own coordinates across redraws");
 	ClearSplits();
 	g_config.renderer = RENDERER_NATIVE;

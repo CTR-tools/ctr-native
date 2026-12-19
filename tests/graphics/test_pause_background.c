@@ -74,6 +74,15 @@ static void CheckDraw(void)
 	CTR_TEST_CHECK_EQ(packets[0][2 * TILE_ROWS].tpage, packets[0][0].tpage + 1, "third column changes texture page");
 	CTR_TEST_CHECK_EQ(packets[0][TILES - 1].y3, TILE_ROWS * ELIM_BG_TILE_H, "last tile covers the partial row");
 	CTR_TEST_CHECK_EQ(packets[0][TILES - 1].x3, ELIM_BG_SCREEN_W, "last column covers the right edge");
+	struct NativeScreenFlat tiles[TILES];
+	struct PrimMem mem = {.cursor = tiles};
+	g_config.renderer = RENDERER_NATIVE;
+	ElimBG_DrawScreenshot(&mem, tables[1]);
+	CTR_TEST_CHECK(mem.cursor == tiles + TILES && tiles[TILE_ROWS].image.uv[1][0] == 255 &&
+	               tiles[2 * TILE_ROWS].image.page == tiles[0].image.page + 1 &&
+	               tiles[TILES - 1].image.points[3].x == ELIM_BG_SCREEN_W && tiles[0].image.clut == ELIM_BG_TILE_CLUT,
+	               "native screenshot tiles preserve UV limits, palette, page transitions and viewport coverage");
+	g_config.renderer = RENDERER_CLASSIC;
 }
 
 int main(void)
