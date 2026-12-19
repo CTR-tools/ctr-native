@@ -1,3 +1,4 @@
+#include "RenderLevel/ProjectedEffects.h"
 #include <common.h>
 #include <platform/native_pgxp.h>
 
@@ -68,6 +69,10 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 
 	for (int playerIndex = playerCount - 1; playerIndex >= 0; playerIndex--, pb++)
 	{
+		if (!ProjectedEffects_HasRoom(prim, primMem->guardEnd, sizeof(struct CtrGpuDrawModePacket)))
+		{
+			break;
+		}
 		s32 starIndex;
 		u32 state0;
 		u32 state1;
@@ -82,8 +87,8 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x04), 1);
 		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x08), 2);
 		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x0c), 3);
-		NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 0);
-	    CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x10), 4);
+		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x10), 4);
+		ProjectedEffects_LoadRotation(pb);
 
 		CTC2((u32)(s32)pb->rect.w << 15, 24);
 		CTC2((u32)(s32)pb->rect.h << 15, 25);
@@ -178,6 +183,22 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 
 			if (RenderStars_IsVisible(gteFlag, sxy))
 			{
+				const size_t bytes = g_config.renderer == RENDERER_NATIVE ? sizeof(struct NativeEffectLine) : sizeof(TILE_1);
+				if (!ProjectedEffects_HasRoom(prim, primMem->guardEnd, bytes + sizeof(struct CtrGpuDrawModePacket)))
+				{
+					break;
+				}
+				if (g_config.renderer == RENDERER_NATIVE)
+				{
+					struct NativeEffectLine *point = (void *)prim;
+					const struct NativeEffectPoint xy = ProjectedEffects_Point(2, sxy);
+					*point = (struct NativeEffectLine){.rgb = {colorByte, colorByte, colorByte}, .code = NATIVE_EFFECT_LINE,
+					                                   .endColor = color, .points = {xy, xy}};
+					CtrGpu_LinkPacket24(ot, &point->link, point, NATIVE_EFFECT_LINE_WORDS << 24);
+					prim = (u32 *)(point + 1);
+					starIndex--;
+					continue;
+				}
 				TILE_1 *star = (TILE_1 *)prim;
 
 				CtrGpu_WriteColorCode(&star->r0, color);

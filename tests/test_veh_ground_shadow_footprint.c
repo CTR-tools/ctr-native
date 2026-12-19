@@ -125,6 +125,16 @@ static void TestDraw(void)
 	                   (s_prims[1] & 0xff000000u) == VEH_GROUND_SHADOW_FOOTPRINT_CODE_GT3_SEMI,
 	               "every triangle is a semi-transparent Gouraud primitive linked into the ordering table");
 
+	g_config.renderer = RENDERER_NATIVE;
+	draw = Setup(TEST_PROJECTION_DISTANCE);
+	cursor = s_prims;
+	CTR_TEST_CHECK(VehGroundShadow_DrawFootprint(&draw, &cursor) && cursor == s_prims + TEST_TRIANGLES * (NATIVE_CLIPPED_WORDS + 1),
+	               "native footprint reserves a full command per triangle");
+	struct NativeClippedFace face;
+	memcpy(&face, s_prims, sizeof(face));
+	CTR_TEST_CHECK(face.geometry.points[0].w > 0 && face.geometry.code == (NATIVE_CLIPPED_FACE | NATIVE_CLIPPED_TRIANGLE | NATIVE_QUAD_BLEND),
+	               "native footprint preserves depth and subtractive blending");
+	g_config.renderer = RENDERER_CLASSIC;
 	draw = Setup(TEST_PROJECTION_DISTANCE);
 	s_hasFootprint = false;
 	cursor = s_prims;

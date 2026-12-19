@@ -1,6 +1,8 @@
 #ifndef CTR_VEH_GROUND_SHADOW_FOOTPRINT_C
 #define CTR_VEH_GROUND_SHADOW_FOOTPRINT_C
 
+#include "../RenderLevel/ProjectedQuad.h"
+
 // Ground shadow shaped like the kart's own model for karts without wheels, instead of the
 // retail shadow texture, which has wheels baked in. Included by VehGroundShadow.c, whose
 // macros, GTE state and primitive buffer it shares.
@@ -101,6 +103,7 @@ struct VehGroundShadowFootprintVertex
 {
 	u32 screen;
 	u32 color;
+	struct NativeQuadPoint point;
 };
 
 // Scales each colour channel of 0x00bbggrr by a percentage.
@@ -120,6 +123,23 @@ static u32 VehGroundShadow_ScaleColor(u32 color, int percent)
 static u32 *VehGroundShadow_EmitFootprintTriangle(u32 *prim, u32 *ot, u32 texel, const u32 *texture,
                                                   const struct VehGroundShadowFootprintVertex *corners)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeClippedFace *face = (void *)prim;
+		*face = (struct NativeClippedFace){.geometry = {
+		    .code = NATIVE_CLIPPED_FACE | NATIVE_CLIPPED_TRIANGLE | NATIVE_QUAD_BLEND,
+		    .page = texture[1] >> 16, .clut = texture[0] >> 16,
+		}};
+		for (int i = 0; i < 3; i++)
+		{
+			face->geometry.points[i] = corners[i].point;
+			memcpy(face->geometry.uv[i], &texel, 2);
+			memcpy(i ? face->colors[i - 1] : face->geometry.rgb, &corners[i].color, 3);
+		}
+		face->geometry.link = *ot | (NATIVE_CLIPPED_WORDS << 24);
+		*ot = CtrGpu_PrimToOTLink24(prim);
+		return (u32 *)(face + 1);
+	}
 	prim[1] = corners[0].color | VEH_GROUND_SHADOW_FOOTPRINT_CODE_GT3_SEMI;
 	prim[2] = corners[0].screen;
 	prim[3] = texel | (texture[0] & VEH_GROUND_SHADOW_FOOTPRINT_TEXTURE_PAGE_MASK);
@@ -163,7 +183,7 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 	const u32 edgeColor = VehGroundShadow_ScaleColor(middleColor, VEH_GROUND_SHADOW_FOOTPRINT_EDGE_PERCENT);
 	const int sizeScale = height * VEH_GROUND_SHADOW_FOOTPRINT_SIZE_PERCENT;
 	const int sizeDivisor = VEH_GROUND_SHADOW_FOOTPRINT_FULL_HEIGHT * VEH_GROUND_SHADOW_FOOTPRINT_PERCENT;
-	struct VehGroundShadowFootprintVertex vertices[MODEL_FOOTPRINT_MAX_ROWS][VEH_GROUND_SHADOW_FOOTPRINT_COLUMNS];
+	struct VehGroundShadowFootprintVertex vertices[MODEL_FOOTPRINT_MAX_ROWS][VEH_GROUND_SHADOW_FOOTPRINT_COLUMNS] = {0};
 	int minX = INT_MAX;
 	int maxX = INT_MIN;
 	int minY = INT_MAX;
@@ -181,6 +201,10 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 			{
 				return true;
 			}
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				vertex->point = ProjectedQuad_Point(2, vertex->screen);
+			}
 			vertex->color = end || column != VEH_GROUND_SHADOW_FOOTPRINT_MIDDLE ? edgeColor : middleColor;
 			int sx = (s16)(vertex->screen & 0xffff);
 			int sy = (s16)(vertex->screen >> 16);
@@ -194,7 +218,11 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 
 	u32 *prim = *primCursor;
 	int triangles = VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLES_PER_STRIP * (footprint.count - 1);
-	if (prim + triangles * VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLE_WORDS >= (u32 *)draw->memory->guardEnd) { return true; }
+	const int words = g_config.renderer == RENDERER_NATIVE ? NATIVE_CLIPPED_WORDS + 1 : VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLE_WORDS;
+	if (prim + triangles * words >= (u32 *)draw->memory->guardEnd)
+	{
+		return true;
+	}
 	u32 texel = VehGroundShadow_FootprintTexel(draw->texture);
 	u32 *ot = draw->ot + depthIndex;
 	for (int row = 0; row + 1 < footprint.count; row++)

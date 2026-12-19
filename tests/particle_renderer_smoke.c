@@ -13,6 +13,12 @@ u8 *gCTRNativeScratchpadBase;
 
 static u8 scratchpad[0x400];
 static u32 gteData[32];
+NativeConfig g_config;
+NativeProjectionVertex NativeProjection_Read(int slot)
+{
+	const u32 xy = gteData[12 + slot];
+	return (NativeProjectionVertex){(s16)xy + 0.25f, (s16)(xy >> 16) + 0.5f, 1024, xy};
+}
 static u32 gteControl[32];
 static int corners;
 static int lightTransforms;
@@ -111,6 +117,8 @@ int main(void)
 	{
 		u32 words[128];
 		POLY_FT4 quad;
+		struct NativeProjectedQuad nativeQuad;
+		struct NativeEffectLine nativeLine;
 		struct ParticleSpecialPacket line;
 	} packets;
 	u32 *prim = packets.words;
@@ -202,6 +210,30 @@ int main(void)
 	CHECK(privateOT[1] == NativeGpuLinks_FromHostPointer(prim));
 	CHECK(ot[4] == 0x00ffffff);
 	CHECK(memcmp(&saved, &exhaust, sizeof(saved)) == 0);
+
+	CTR_TEST_SECTION("native particles retain precise corners and line colours");
+	g_config.renderer = RENDERER_NATIVE;
+	backBuffer.primMem.cursor = prim;
+	particle.flagsSetColor = 0;
+	corners = 0;
+	Particle_RenderList(&pushBuffer, &particle);
+	CHECK(backBuffer.primMem.cursor == prim + NATIVE_QUAD_WORDS + 1);
+	CHECK(packets.nativeQuad.points[0].x == 100.25f && packets.nativeQuad.points[2].x == 103.25f);
+	CHECK(packets.nativeQuad.points[3].w == 1024);
+	backBuffer.primMem.cursor = prim;
+	particle.flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
+	particle.axis[PARTICLE_AXIS_ICON_FRAME_OR_LINE_COLOR].startVal = 0x11223344;
+	Particle_RenderList(&pushBuffer, &particle);
+	CHECK(backBuffer.primMem.cursor == prim + NATIVE_EFFECT_LINE_WORDS + 1);
+	CHECK(packets.nativeLine.points[0].x == 10.25f && packets.nativeLine.points[1].y == 40.5f);
+	CHECK(packets.nativeLine.endColor == 0x11223344 && packets.nativeLine.drawMode == PARTICLE_GPU_DRAWMODE_BASE);
+	backBuffer.primMem.cursor = prim;
+	backBuffer.primMem.guardEnd = prim + NATIVE_EFFECT_LINE_WORDS;
+	Particle_RenderList(&pushBuffer, &particle);
+	CHECK(backBuffer.primMem.cursor == prim);
+	backBuffer.primMem.guardEnd = prim + len(packets.words);
+	g_config.renderer = RENDERER_CLASSIC;
+	ot[4] = 0x00ffffff;
 
 	CTR_TEST_SECTION("each camera links exhaust only into its own sampled kart range");
 	for (size_t camera = 1; camera < len(sampledKart.views); camera++)

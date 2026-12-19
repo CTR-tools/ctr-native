@@ -1,3 +1,5 @@
+#include "RenderLevel/ProjectedEffects.h"
+#include "RenderLevel/ProjectedQuad.h"
 #include <common.h>
 #include "ParticleMotion.h"
 
@@ -54,8 +56,6 @@ enum
 	PARTICLE_GPU_CODE_SEMI_TRANS = 0x02000000u,
 	PARTICLE_GPU_CODE_POLY_FT4 = 0x2c000000u,
 	PARTICLE_GPU_CODE_LINE_G2 = 0x50000000u,
-	PARTICLE_GPU_TAG_LENGTH_SPECIAL_LINE = 0x06000000u,
-	PARTICLE_GPU_TAG_LENGTH_POLY_FT4 = 0x09000000u,
 	PARTICLE_GPU_DRAWMODE_BASE = 0xe1000a00u,
 	PARTICLE_TEXTURE_DRAW_MODE_MASK = 0xff9fffffu,
 };
@@ -731,7 +731,7 @@ static void Particle_RenderList_LinkPrimitive(u32 *tagWord, const void *packet, 
 	CtrGpu_LinkPacket24(ot, tagWord, packet, tag);
 }
 
-static void Particle_RenderList_LinkAndAdvance(u32 **primCursor, u32 **payloadCursor, struct Particle *particle, struct InstDrawPerPlayer *idpp,
+static void Particle_RenderList_LinkAndAdvance(u32 **primCursor, struct Particle *particle, struct InstDrawPerPlayer *idpp,
                                                u16 flagsSetColor, s32 depth, u32 *defaultOT)
 {
 	u32 *prim = *primCursor;
@@ -771,22 +771,12 @@ static void Particle_RenderList_LinkAndAdvance(u32 **primCursor, u32 **payloadCu
 		otBase = defaultOT;
 	}
 
-	if ((flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE) != 0)
-	{
-		struct ParticleSpecialPacket *packet = (struct ParticleSpecialPacket *)prim;
-
-		Particle_RenderList_LinkPrimitive(&packet->tag, packet, &otBase[otIndex], PARTICLE_GPU_TAG_LENGTH_SPECIAL_LINE);
-		*primCursor = (u32 *)(packet + 1);
-		*payloadCursor += 7;
-	}
-	else
-	{
-		POLY_FT4 *poly = (POLY_FT4 *)prim;
-
-		Particle_RenderList_LinkPrimitive(&poly->tag, poly, &otBase[otIndex], PARTICLE_GPU_TAG_LENGTH_POLY_FT4);
-		*primCursor = (u32 *)(poly + 1);
-		*payloadCursor += 10;
-	}
+	const bool line = (flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE) != 0;
+	const bool native = g_config.renderer == RENDERER_NATIVE;
+	const size_t bytes = line ? (native ? sizeof(struct NativeEffectLine) : sizeof(struct ParticleSpecialPacket)) : ProjectedQuad_Size();
+	const u32 words = bytes / sizeof(u32);
+	Particle_RenderList_LinkPrimitive(prim, prim, &otBase[otIndex], (words - 1) << 24);
+	*primCursor += words;
 }
 
 static void Particle_RenderList_WriteSpecialPrimitive(struct ParticleSpecialPacket *packet, struct Particle *particle, u16 flagsAxis, u16 flagsSetColor,
@@ -850,6 +840,10 @@ static void Particle_RenderList_WriteSpecialPrimitive(struct ParticleSpecialPack
 	packet->line.xy0 = MFC2(12);
 	packet->line.xy1 = MFC2(13);
 	scratch->depth = (s32)MFC2(17);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		ProjectedEffects_Line((void *)packet, packet->line.color0AndCode, packet->line.color1, packet->drawMode, packet->line.xy0, packet->line.xy1);
+	}
 }
 
 static struct ParticleRenderListMatrix Particle_RenderList_BuildNormalMatrix(struct Particle *particle, u16 flagsAxis)
@@ -1081,28 +1075,34 @@ static void Particle_RenderList_WriteNormalPrimitive(POLY_FT4 *poly, struct Icon
 		halfHeight = height << 4;
 	}
 
-	input = Particle_RenderList_PackXY(-halfWidth, -halfHeight);
+	struct NativeQuadPoint points[4];
+	const bool native = g_config.renderer == RENDERER_NATIVE;
+	VERTTYPE *corners[] = {&poly->x0, &poly->x1, &poly->x2, &poly->x3};
 	MTC2(0, 1);
-
-	MTC2(input, 0);
-	gte_rtps_b();
-	CtrGpu_WritePackedXY(&poly->x0, MFC2(14));
-	*scratchDepth = (s32)MFC2(19);
-
-	input = Particle_RenderList_PackXY(halfWidth, -halfHeight);
-	MTC2(input, 0);
-	gte_rtps_b();
-	CtrGpu_WritePackedXY(&poly->x1, MFC2(14));
-
-	input = Particle_RenderList_PackXY(-halfWidth, halfHeight);
-	MTC2(input, 0);
-	gte_rtps_b();
-	CtrGpu_WritePackedXY(&poly->x2, MFC2(14));
-
-	input = Particle_RenderList_PackXY(halfWidth, halfHeight);
-	MTC2(input, 0);
-	gte_rtps_b();
-	CtrGpu_WritePackedXY(&poly->x3, MFC2(14));
+	for (int i = 0; i < 4; i++)
+	{
+		input = Particle_RenderList_PackXY(i & 1 ? halfWidth : -halfWidth, i & 2 ? halfHeight : -halfHeight);
+		MTC2(input, 0);
+		gte_rtps_b();
+		const u32 xy = MFC2(14);
+		if (native)
+		{
+			points[i] = ProjectedQuad_Point(2, xy);
+		}
+		else
+		{
+			CtrGpu_WritePackedXY(corners[i], xy);
+		}
+		if (i == 0)
+		{
+			*scratchDepth = (s32)MFC2(19);
+		}
+	}
+	if (native)
+	{
+		static const u8 order[] = {0, 1, 2, 3};
+		ProjectedQuad_WriteNative(poly, points, order);
+	}
 }
 
 #include "ParticleRender.h"
@@ -1119,7 +1119,6 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 	struct Particle copy;
 	struct ParticleRenderListScratch *scratch = CTR_SCRATCHPAD_PTR(struct ParticleRenderListScratch, 0x00);
 	u32 *prim = (u32 *)primMem->cursor;
-	u32 *primPayload = prim + 8;
 	s8 cameraID;
 
 	PushBuffer_SetPsyqGeom(pb);
@@ -1142,7 +1141,7 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 	scratch->cameraOffset[1] = CTR_MipsSll(pb->matrix_Camera.t[1], 2);
 	scratch->cameraOffset[2] = CTR_MipsSll(pb->matrix_Camera.t[2], 2);
 
-	if (prim + (gGT->numParticles * 10) >= (u32 *)primMem->guardEnd)
+	if (g_config.renderer != RENDERER_NATIVE && !ProjectedEffects_HasRoom(prim, primMem->guardEnd, gGT->numParticles * sizeof(POLY_FT4) + sizeof(u32)))
 	{
 		return;
 	}
@@ -1150,7 +1149,6 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 	if (particle != NULL)
 	{
 		u32 *primCursor = prim;
-		u32 *payloadCursor = primPayload;
 
 		do
 		{
@@ -1291,12 +1289,20 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 				goto next_particle;
 			}
 
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				const size_t bytes = flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE ? sizeof(struct NativeEffectLine) : sizeof(struct NativeProjectedQuad);
+				if (!ProjectedEffects_HasRoom(prim, primMem->guardEnd, bytes))
+				{
+					break;
+				}
+			}
 			color = Particle_SetColors(flagsAxis, flagsSetColor, particle);
 
 			if ((flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE) != 0)
 			{
 				Particle_RenderList_WriteSpecialPrimitive((struct ParticleSpecialPacket *)prim, particle, flagsAxis, flagsSetColor, color, scratch);
-				Particle_RenderList_LinkAndAdvance(&primCursor, &payloadCursor, particle, idpp, flagsSetColor, scratch->depth, scratch->ot);
+				Particle_RenderList_LinkAndAdvance(&primCursor, particle, idpp, flagsSetColor, scratch->depth, scratch->ot);
 				prim = primCursor;
 				goto next_particle;
 			}
@@ -1304,7 +1310,7 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 			struct ParticleRenderListMatrix matrix = Particle_RenderList_BuildNormalMatrix(particle, flagsAxis);
 
 			Particle_RenderList_WriteNormalPrimitive((POLY_FT4 *)prim, icon, flagsAxis, flagsSetColor, color, &matrix, &scratch->depth);
-			Particle_RenderList_LinkAndAdvance(&primCursor, &payloadCursor, particle, idpp, flagsSetColor, scratch->depth, scratch->ot);
+			Particle_RenderList_LinkAndAdvance(&primCursor, particle, idpp, flagsSetColor, scratch->depth, scratch->ot);
 			prim = primCursor;
 
 		next_particle:

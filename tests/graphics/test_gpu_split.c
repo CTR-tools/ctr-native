@@ -596,6 +596,21 @@ int main(void)
 	clipped.cmd.geometry.points[3].w = 102;
 	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&clipped.tag, NATIVE_CLIPPED_WORDS) && s_gpu.vertexIndex == 9 &&
 	               quad[5].r == 33 && quad[5].w == 102 && quad[8].r == 22 && quad[8].u == 7, "quad respects strip winding");
+	CTR_TEST_SECTION("Subpixel effect commands");
+	ClearSplits();
+	union { P_TAG tag; struct NativeEffectLine cmd; } streak = {.cmd = {
+	    .code = NATIVE_EFFECT_LINE | NATIVE_EFFECT_BLEND, .rgb = {42}, .endColor = 75,
+	    .drawMode = 0xe1000a20, .points = {{7.5f, 4}, {1.25f, 5}},
+	}};
+	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&streak.tag, NATIVE_EFFECT_LINE_WORDS - 1), "short line rejected");
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&streak.tag, NATIVE_EFFECT_LINE_WORDS) && s_gpu.vertexIndex == 6 &&
+	               quad[0].x == x + 1.25f && quad[0].r == 75 && quad[1].r == 42 && activeDrawEnv.tpage == 0x20,
+	               "reversed endpoints keep their colours and blend mode");
+	union { P_TAG tag; struct NativeEffectQuad cmd; } paper = {.cmd = {
+	    .code = NATIVE_EFFECT_QUAD, .rgb = {12, 34, 56}, .points = {{1, 2}, {3, 4}, {5, 6}, {7, 8.25f}},
+	}};
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&paper.tag, NATIVE_EFFECT_QUAD_WORDS) && s_gpu.vertexIndex == 12 &&
+	               quad[8].y == y + 8.25f && quad[11].b == 56, "confetti preserves winding and solid colour");
 	CTR_TEST_SECTION("Resident level commands bypass PGXP");
 	ClearSplits();
 	nativeLevelFaces.direct = true;

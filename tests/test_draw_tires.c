@@ -9,6 +9,14 @@ struct sData sdata_static;
 #include "platform/native_gte_core.c"
 #include "platform/native_inline_c.c"
 #include "game/DrawTires.c"
+#include "game/Vehicle/VehGroundSkids.c"
+
+u8 *gCTRNativeScratchpadBase;
+const struct CameraProjection *CameraView_Projection(const struct PushBuffer *pb)
+{
+	(void)pb;
+	return NULL;
+}
 
 // Asset/physics and OT allocation are outside this geometry fixture.
 void TRIG_AngleSinCos_r9r8r10(u32 angle, s32 *sine, s32 *cosine)
@@ -457,8 +465,39 @@ static void TestCoincidentCorners(void)
 	g_config.renderer = RENDERER_CLASSIC;
 }
 
+static void TestSkidSegment(void)
+{
+	CTR_TEST_SECTION("skid segments retain both edges, fade and texture orientation");
+	static struct GameTracker game;
+	static struct DB buffer;
+	struct Icon mark = {0};
+	mark.texLayout.u2 = 7;
+	mark.texLayout.u3 = 15;
+	game.ptrIcons[VEH_GROUND_SKIDS_ICON_TIREMARK] = &mark;
+	game.backBuffer = &buffer;
+	u32 ot = 0xffffff;
+	struct PushBuffer view = {.ptrOT = &ot};
+	struct VehGroundSkidsScratch scratch = {.pushBuffer = &view, .colorNear = 0x3e111111, .colorFar = 0x3e222222};
+	const struct NativeQuadPoint current[] = {{2.25f, 4, 100}, {3, 5, 101}};
+	const struct NativeQuadPoint previous[] = {{4, 6, 102}, {5, 7, 103}};
+	union { struct NativeClippedFace face; u32 words[NATIVE_CLIPPED_WORDS + 1]; } packet;
+	g_config.renderer = RENDERER_NATIVE;
+	buffer.primMem.cursor = packet.words;
+	buffer.primMem.guardEnd = packet.words + NATIVE_CLIPPED_WORDS;
+	VehGroundSkids_Subset1(&game, scratch.currXY, scratch.prevXY, 0, &scratch, current, previous);
+	CTR_TEST_CHECK(ot == 0xffffff && buffer.primMem.cursor == packet.words, "reject short arena without linking");
+	buffer.primMem.guardEnd = packet.words + len(packet.words);
+	VehGroundSkids_Subset1(&game, scratch.currXY, scratch.prevXY, 0, &scratch, current, previous);
+	CTR_TEST_CHECK(ot == 1 && buffer.primMem.cursor == buffer.primMem.guardEnd, "accept exact fit");
+	CTR_TEST_CHECK(packet.face.geometry.points[0].x == 2.25f && packet.face.geometry.points[2].w == 103 &&
+	               packet.face.geometry.uv[2][0] == 15 && packet.face.geometry.uv[3][0] == 7 &&
+	               packet.face.colors[0][0] == 17 && packet.face.colors[1][0] == 34, "strip attributes follow the correct corner");
+	g_config.renderer = RENDERER_CLASSIC;
+}
+
 int main(void)
 {
+	TestSkidSegment();
 	TestCoincidentCorners();
 	setbuf(stdout, NULL);
 	CTR_TEST_SECTION("wheel square roots retain their GTE side effects");

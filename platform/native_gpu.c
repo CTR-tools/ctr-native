@@ -1,3 +1,4 @@
+#include <platform/graphics/native_effects.h>
 /*
  * Derived from REDRIVER2/PsyCross MIT source:
  * externals/PsyCross/src/gpu/PsyX_GPU.cpp
@@ -440,44 +441,23 @@ void LineSwapSourceVerts(VERTTYPE **p0, VERTTYPE **p1, u8 **c0, u8 **c1)
 	}
 }
 
+static void NativeGpu_LineCorners(GrVertex *vertex, float x0, float y0, float x1, float y1, bool horizontal)
+{
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	const float w = horizontal ? 0 : 1;
+	const float h = horizontal ? 1 : 0;
+	vertex[0] = (GrVertex){.x = x0 + x, .y = y0 + y};
+	vertex[1] = (GrVertex){.x = x1 + x + h, .y = y1 + y + w};
+	vertex[2] = (GrVertex){.x = vertex[1].x + w, .y = vertex[1].y + h};
+	vertex[3] = (GrVertex){.x = vertex[0].x + w, .y = vertex[0].y + h};
+}
+
 void MakeLineArray(GrVertex *vertex, VERTTYPE *p0, VERTTYPE *p1)
 {
 	const VERTTYPE dx = p1[0] - p0[0];
 	const VERTTYPE dy = p1[1] - p0[1];
-
-	float ofsX, ofsY;
-	DrawEnvOffset(&ofsX, &ofsY);
-
-	memset(vertex, 0, sizeof(GrVertex) * 4);
-
-	if (dx > abs((s16)dy))
-	{ // horizontal
-		vertex[0].x = p0[0] + ofsX;
-		vertex[0].y = p0[1] + ofsY;
-
-		vertex[1].x = p1[0] + ofsX + 1;
-		vertex[1].y = p1[1] + ofsY;
-
-		vertex[2].x = vertex[1].x;
-		vertex[2].y = vertex[1].y + 1;
-
-		vertex[3].x = vertex[0].x;
-		vertex[3].y = vertex[0].y + 1;
-	}
-	else
-	{ // vertical
-		vertex[0].x = p0[0] + ofsX;
-		vertex[0].y = p0[1] + ofsY;
-
-		vertex[1].x = p1[0] + ofsX;
-		vertex[1].y = p1[1] + ofsY + 1;
-
-		vertex[2].x = vertex[1].x + 1;
-		vertex[2].y = vertex[1].y;
-
-		vertex[3].x = vertex[0].x + 1;
-		vertex[3].y = vertex[0].y;
-	} // TODO diagonal line alignment
+	NativeGpu_LineCorners(vertex, p0[0], p0[1], p1[0], p1[1], dx > abs((s16)dy));
 }
 
 static inline void NativeGpu_MakePolygon(GrVertex *vertex, VERTTYPE *const *points, int count)
@@ -822,7 +802,7 @@ void MakeColourNoShade(GrVertex *vertex, int n)
 	}
 }
 
-void MakeColourLine(GrVertex *vertex, bool shadeTexOn, u8 *col0, u8 *col1)
+void MakeColourLine(GrVertex *vertex, bool shadeTexOn, const u8 *col0, const u8 *col1)
 {
 	if (!shadeTexOn)
 	{
@@ -1582,6 +1562,42 @@ static void NativeGpu_DrawProjectedFace(const struct NativeProjectedQuad *cmd, c
 	s_gpu.vertexIndex += 6;
 }
 
+static void NativeGpu_DrawEffectLine(const struct NativeEffectLine *line)
+{
+	if (line->drawMode)
+	{
+		activeDrawEnv.tpage = line->drawMode & 0x1ff;
+		activeDrawEnv.dtd = (line->drawMode >> 9) & 1;
+	}
+	AddSplit(line->code & NATIVE_EFFECT_BLEND, false, false, -1);
+	GrVertex *vertices = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	const struct NativeEffectPoint *p = line->points;
+	const bool reverse = p[0].x > p[1].x || (p[0].x == p[1].x && p[0].y > p[1].y);
+	const struct NativeEffectPoint a = p[reverse], b = p[!reverse];
+	const u8 *end = (const u8 *)&line->endColor;
+	NativeGpu_LineCorners(vertices, a.x, a.y, b.x, b.y, b.x - a.x > fabsf(b.y - a.y));
+	MakeTexcoordLineZero(vertices, 0);
+	MakeColourLine(vertices, true, reverse ? end : line->rgb, reverse ? line->rgb : end);
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
+static void NativeGpu_DrawEffectQuad(const struct NativeEffectQuad *face)
+{
+	AddSplit(face->code & NATIVE_EFFECT_BLEND, false, false, -1);
+	GrVertex *vertices = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	for (int i = 0; i < 4; i++)
+	{
+		vertices[i] = (GrVertex){.x = face->points[i].x + x, .y = face->points[i].y + y};
+	}
+	MakeTexcoordQuadZero(vertices, 0);
+	MakeColourQuad(vertices, true, face->rgb, face->rgb, face->rgb, face->rgb);
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
 // Native commands always occupy the entire tag. Only legacy packets can
 // contain additional untagged commands after the first primitive.
 static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
@@ -1600,6 +1616,16 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 	{
 		const struct NativeClippedFace *face = (const struct NativeClippedFace *)tag;
 		NativeGpu_DrawProjectedFace(&face->geometry, face->colors);
+		return true;
+	}
+	if (words == NATIVE_EFFECT_LINE_WORDS && (tag->code & ~NATIVE_EFFECT_BLEND) == NATIVE_EFFECT_LINE)
+	{
+		NativeGpu_DrawEffectLine((const struct NativeEffectLine *)tag);
+		return true;
+	}
+	if (words == NATIVE_EFFECT_QUAD_WORDS && (tag->code & ~NATIVE_EFFECT_BLEND) == NATIVE_EFFECT_QUAD)
+	{
+		NativeGpu_DrawEffectQuad((const struct NativeEffectQuad *)tag);
 		return true;
 	}
 	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.direct)

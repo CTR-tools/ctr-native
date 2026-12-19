@@ -14,12 +14,17 @@ u32 MFC2(int reg) { (void)reg; return 0; }
 unsigned int CFC2(int reg) { (void)reg; return 0; }
 int doCOP2(int op) { (void)op; return 0; }
 void NativePgxp_BindWrittenXY(const void *dst, u32 value) { (void)dst; (void)value; }
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+NativeConfig g_config;
+NativeProjectionVertex NativeProjection_Read(int slot)
 {
-	(void)key;
+	return (NativeProjectionVertex){0.25f, slot + 0.5f, 1, 0};
+}
+const struct CameraProjection *CameraView_Projection(const struct PushBuffer *pb) { (void)pb; return NULL; }
+void NativeProjection_LoadBank(int bank, const double *rotation, const double *translation)
+{
+	(void)bank;
 	(void)rotation;
 	(void)translation;
-	(void)bank;
 }
 
 uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file, int line, const char *function)
@@ -82,10 +87,21 @@ int main(void)
 	{
 		memset(ot, 0, sizeof(ot));
 		db.primMem.cursor = packets[i];
+		db.primMem.guardEnd = packets[i] + len(packets[i]);
 		RedBeaker_DrawRain(&game, &frame);
 		CTR_TEST_CHECK(ot[0][0] && !ot[1][0] && ot[2][0] && ot[3][0], "only visible clouds emit packets");
 		CTR_TEST_CHECK_EQ(rain.scroll.x, 12, "redrawing does not advance the pool");
 	}
 	CTR_TEST_CHECK(memcmp(packets[0], packets[1], sizeof(packets[0])) == 0, "same frame emits identical packets");
+	g_config.renderer = RENDERER_NATIVE;
+	struct NativeEffectLine line;
+	u32 *cursor = packets[0];
+	ProjectedEffects_Rain(&cursor, ot[0], 0x52000000, 0x112233, 0, 0);
+	memcpy(&line, packets[0], sizeof(line));
+	CTR_TEST_CHECK(line.points[0].x == 0.25f && line.points[1].y == 1.5f && line.endColor == 0x112233, "native rain preserves subpixel endpoints");
+	db.primMem.cursor = packets[0];
+	db.primMem.guardEnd = packets[0] + 1;
+	RedBeaker_DrawRain(&game, &frame);
+	CTR_TEST_CHECK(db.primMem.cursor == packets[0], "no room for rain mode");
 	return CtrTest_Summary();
 }

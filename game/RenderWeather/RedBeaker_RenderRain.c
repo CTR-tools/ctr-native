@@ -1,3 +1,4 @@
+#include "../RenderLevel/ProjectedEffects.h"
 #include "RedBeakerRain.h"
 #include <platform/native_pgxp.h>
 
@@ -79,18 +80,6 @@ static int RedBeaker_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBounds
 	return (s32)(bounds << 16) >= 0;
 }
 
-static void RedBeaker_EmitLine(u32 **primCursor, u32 *ot, u32 color)
-{
-	LINE_G2 *line = (LINE_G2 *)*primCursor;
-
-	CtrGpu_WriteColorCode(&line->r0, 0x52000000);
-	CtrGpu_WritePackedXY(&line->x0, MFC2(12));
-	CtrGpu_WriteColorCode(&line->r1, color);
-	CtrGpu_WritePackedXY(&line->x1, MFC2(13));
-	CtrGpu_LinkPacket24(ot, &line->tag, line, 0x04000000);
-	*primCursor = (u32 *)(line + 1);
-}
-
 static void RedBeaker_EmitDrawMode(u32 **primCursor, u32 *ot, u32 drawMode)
 {
 	struct CtrGpuDrawModePacket *packet = (struct CtrGpuDrawModePacket *)*primCursor;
@@ -101,13 +90,18 @@ static void RedBeaker_EmitDrawMode(u32 **primCursor, u32 *ot, u32 drawMode)
 	*primCursor = (u32 *)(packet + 1);
 }
 
-static void RedBeaker_RenderPass(u32 **primCursor, u32 *ot, u32 color, u32 drawMode, s32 frameCount, u32 scrollXY, u32 nextScrollXY, s32 scrollZ,
+static void RedBeaker_RenderPass(u32 **primCursor, const void *end, u32 *ot, u32 color, u32 drawMode, s32 frameCount, u32 scrollXY, u32 nextScrollXY, s32 scrollZ,
                                  s32 nextScrollZ, u32 spanXY, s32 spanZ, u32 screenBounds)
 {
 	u32 state0 = 0x30125400;
 	u32 state1 = 0x493583fe;
 	struct RedBeakerRng rng = RedBeaker_NextRng(&state0, &state1);
 	s32 remaining = frameCount;
+	const size_t bytes = g_config.renderer == RENDERER_NATIVE ? sizeof(struct NativeEffectLine) : sizeof(LINE_G2);
+	if (!ProjectedEffects_HasRoom(*primCursor, end, sizeof(struct CtrGpuDrawModePacket)))
+	{
+		return;
+	}
 
 	while (remaining != 0)
 	{
@@ -155,7 +149,11 @@ static void RedBeaker_RenderPass(u32 **primCursor, u32 *ot, u32 color, u32 drawM
 
 				if (RedBeaker_IsVisible(gteFlag, sxy0, sxy1, screenBounds))
 				{
-					RedBeaker_EmitLine(primCursor, ot, color);
+					if (!ProjectedEffects_HasRoom(*primCursor, end, bytes + sizeof(struct CtrGpuDrawModePacket)))
+					{
+						break;
+					}
+					ProjectedEffects_Rain(primCursor, ot, 0x52000000, color, sxy0, sxy1);
 				}
 			}
 		}
@@ -245,8 +243,8 @@ void RedBeaker_DrawRain(struct GameTracker *game, const struct BeakerRainFrame *
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-		NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 0);
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+		ProjectedEffects_LoadRotation(pb);
 
 		CTC2((u32)(s32)pb->rect.w << 15, 24);
 		CTC2((u32)(s32)pb->rect.h << 15, 25);
@@ -313,9 +311,9 @@ void RedBeaker_DrawRain(struct GameTracker *game, const struct BeakerRainFrame *
 
 			ot = (u32 *)(void *)((char *)otBase + otOffset);
 
-			RedBeaker_RenderPass(&prim, ot, scratch->colorTop, 0xe1000a20, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			RedBeaker_RenderPass(&prim, primMem->guardEnd, ot, scratch->colorTop, 0xe1000a20, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
 			                     velocityZ, screenBounds);
-			RedBeaker_RenderPass(&prim, ot, scratch->colorBottom, 0xe1000a40, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			RedBeaker_RenderPass(&prim, primMem->guardEnd, ot, scratch->colorBottom, 0xe1000a40, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
 			                     velocityZ, screenBounds);
 		}
 	}

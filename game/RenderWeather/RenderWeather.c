@@ -1,3 +1,4 @@
+#include "../RenderLevel/ProjectedEffects.h"
 #include "WeatherFrame.h"
 #include <platform/native_pgxp.h>
 
@@ -113,6 +114,10 @@ static int RenderWeather_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBo
 void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct RainFrame *rainBuffer)
 {
 	u32 *prim = (u32 *)primMem->cursor;
+	if (!ProjectedEffects_HasRoom(prim, primMem->guardEnd, sizeof(struct CtrGpuDrawModePacket)))
+	{
+		return;
+	}
 	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores callee
 	// registers in scratchpad 0x00-0x2c. Native C relies on the host ABI; restore
 	// the scratchpad register-save prologue/epilogue before PSX backfeed.
@@ -150,8 +155,8 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
 	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
 	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 0);
 	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+	ProjectedEffects_LoadRotation(pb);
 
 	trig = RenderWeather_TrigAngleSinCos(pb->rot.y);
 	centerX = (u32)((trig.sin >> 2) + 0x400);
@@ -237,14 +242,11 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 
 				if (RenderWeather_IsVisible(gteFlag, sxy0, sxy1, screenBounds))
 				{
-					LINE_G2 *line = (LINE_G2 *)prim;
-
-					CtrGpu_WriteColorCode(&line->r0, scratch->colorTop);
-					CtrGpu_WritePackedXY(&line->x0, sxy0);
-					CtrGpu_WriteColorCode(&line->r1, scratch->colorBottom);
-					CtrGpu_WritePackedXY(&line->x1, sxy1);
-					CtrGpu_LinkPacket24(ot, &line->tag, line, 0x04000000);
-					prim = (u32 *)(line + 1);
+					const size_t bytes = g_config.renderer == RENDERER_NATIVE ? sizeof(struct NativeEffectLine) : sizeof(LINE_G2);
+					if (ProjectedEffects_HasRoom(prim, primMem->guardEnd, bytes + sizeof(struct CtrGpuDrawModePacket)))
+					{
+						ProjectedEffects_Rain(&prim, ot, scratch->colorTop, scratch->colorBottom, sxy0, sxy1);
+					}
 				}
 
 				continue;
