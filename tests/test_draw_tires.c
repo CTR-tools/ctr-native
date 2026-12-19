@@ -427,27 +427,30 @@ static void TestCoincidentCorners(void)
 	g_config.renderer = RENDERER_NATIVE;
 	NativePgxp_SetWorldPhase(1);
 	struct DrawTiresScratch scratch = {0};
-	POLY_FT4 quad = {0};
+	union { POLY_FT4 legacy; struct NativeProjectedQuad cmd; } quad = {0};
+	struct NativeQuadPoint precise[4];
+	struct PrimMem limit = {.cursor = &quad, .guardEnd = (u8 *)&quad + sizeof(POLY_FT4)};
+	CTR_TEST_CHECK(!DrawTires_HasRoomForQuad(&limit), "native wheel requires the complete projected command");
 	const u32 xy = CTR_PackS16Pair(80, 95);
 	for (int i = 0; i < 4; i++)
 	{
-		scratch.projectedSxy[i] = xy;
+		MTC2(xy, 14);
 		NativePgxp_GteProjectAt(2, 80.25f, 95.25f, 100 + i, xy);
-		NativePgxp_StoreGteSXY(&scratch.projectedSxy[i], 14, xy);
+		ProjectedQuad_Capture(&scratch.projectedSxy[i], &precise[i], 2);
 	}
 	const u8 expected[][4] = {{3, 1, 2, 0}, {2, 0, 3, 1}, {1, 3, 0, 2}, {0, 2, 1, 3}};
-	const void *points[] = {&quad.x0, &quad.x1, &quad.x2, &quad.x3};
+	const int strip[] = {0, 1, 3, 2};
 	for (int jump = 7; jump >= 0; jump--)
 	{
 		int slot = 100;
 		const u8 *order = DrawTires_CornerOrder(&scratch, jump, &slot);
-		ProjectedQuad_Write(&quad, scratch.projectedSxy, order);
+		ProjectedQuad_Write(&quad.legacy, scratch.projectedSxy, precise, order);
 		CTR_TEST_CHECK_EQ(slot, jump >= 4 ? 92 : 100, "wheel depth bias");
 		for (int i = 0; i < 4; i++)
 		{
-			NativePgxpVertex vertex;
-			CTR_TEST_CHECK(NativePgxp_Lookup(points[i], xy, &vertex) &&
-			               vertex.w == 100 + expected[(jump >= 4 ? 2 : 0) + jump % 2][i], "depth follows the original corner");
+			const struct NativeQuadPoint *vertex = &quad.cmd.points[strip[i]];
+			CTR_TEST_CHECK(vertex->x == 80.25f && vertex->y == 95.25f &&
+			               vertex->w == 100 + expected[(jump >= 4 ? 2 : 0) + jump % 2][i], "depth follows the original corner");
 		}
 	}
 	NativePgxp_EndFrame();

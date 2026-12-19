@@ -13,7 +13,6 @@ enum
 
 	VEH_GROUND_SHADOW_PRIM_GUARD_WORDS = 0x140,
 	VEH_GROUND_SHADOW_OT_MAX = 0x3ff,
-	VEH_GROUND_SHADOW_GPU_TAG_POLY_FT4 = 0x09000000u,
 
 	VEH_GROUND_SHADOW_COLOR_PREFIX = 0x2e000000u,
 	VEH_GROUND_SHADOW_LARGE_COLOR = 0x2e1f1f1f,
@@ -435,6 +434,12 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 			localZ1 = 0x24;
 			VEH_GROUND_SHADOW_HALF(scratch, 0x21e) = (u16)(y - v0Value);
 			v0Value = VEH_GROUND_SHADOW_HALF(entryCursor, -0x0a);
+			const size_t quadBytes = ProjectedQuad_Size();
+			if ((u8 *)prim + VEH_GROUND_SHADOW_NUM_QUADS * quadBytes >= (u8 *)tracker->backBuffer->primMem.guardEnd)
+			{
+				break;
+			}
+			struct NativeQuadPoint precise[9];
 			localOutput = scratch;
 			VEH_GROUND_SHADOW_HALF(scratch, 0x220) = (u16)(z - v0Value);
 			do
@@ -491,7 +496,10 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 					VEH_GROUND_SHADOW_HALF(scratch, 0x21e) = y - VEH_GROUND_SHADOW_HALF(entryCursor, -0x12);
 					VEH_GROUND_SHADOW_HALF(scratch, 0x220) = z - VEH_GROUND_SHADOW_HALF(entryCursor, -0x10);
 				}
-				VehGteStoreSxy3((u32 *)localOutput);
+				for (int slot = 0; slot < 3; slot++)
+				{
+					ProjectedQuad_Capture(localOutput + slot * sizeof(u32), &precise[entryPlayerIndex + slot], slot);
+				}
 				VehGteStoreSz3((u32 *)(scratch + localZ1));
 				localZ1 += 0x0c;
 				entryPlayerIndex += 3;
@@ -513,7 +521,7 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 				static const u8 corners[VEH_GROUND_SHADOW_NUM_QUADS][4] = {
 				    {8, 0, 1, 2}, {8, 0, 7, 6}, {4, 0, 3, 2}, {4, 0, 5, 6},
 				};
-				ProjectedQuad_Write((POLY_FT4 *)prim, scratch, corners[quadIndex]);
+				ProjectedQuad_Write((POLY_FT4 *)prim, scratch, precise, corners[quadIndex]);
 
 				depthIndex = ((s32)VEH_GROUND_SHADOW_WORD(scratch, 0x24) >> 8) + VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1);
 				if (depthIndex < 0)
@@ -522,10 +530,10 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 					depthIndex = VEH_GROUND_SHADOW_OT_MAX;
 				packetAddress = (s32)CtrGpu_PrimToOTLink24(prim);
 				ot = (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c) + depthIndex;
-				prim[0] = *ot | VEH_GROUND_SHADOW_GPU_TAG_POLY_FT4;
-				prim += 10;
+				prim[0] = *ot | ProjectedQuad_Tag();
+				prim += quadBytes / sizeof(*prim);
 				*ot = (u32)packetAddress;
-				y += 0x28;
+				y += quadBytes;
 				quadIndex++;
 			} while (quadIndex < VEH_GROUND_SHADOW_NUM_QUADS);
 

@@ -9,6 +9,7 @@
 #include <platform/graphics/native_text_vertices.h>
 #include <platform/graphics/native_level_faces.h>
 #include <platform/graphics/native_model_stream.h>
+#include <platform/graphics/native_projected_quad.h>
 #include "platform/native_gpu.h"
 
 #include <platform.h>
@@ -554,7 +555,7 @@ void MakeVertexRect(GrVertex *vertex, VERTTYPE *p0, s16 w, s16 h)
 	vertex[3].y = vertex[0].y;
 }
 
-void MakeTexcoordQuad(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, u8 *uv3, s16 page, u16 clut, u8 dither)
+void MakeTexcoordQuad(GrVertex *vertex, const u8 *uv0, const u8 *uv1, const u8 *uv2, const u8 *uv3, s16 page, u16 clut, u8 dither)
 {
 	assert(uv0);
 	assert(uv1);
@@ -880,7 +881,7 @@ void MakeColourTriangle(GrVertex *vertex, bool shadeTexOn, u8 *col0, u8 *col1, u
 	vertex[2].a = 255;
 }
 
-void MakeColourQuad(GrVertex *vertex, bool shadeTexOn, u8 *col0, u8 *col1, u8 *col2, u8 *col3)
+void MakeColourQuad(GrVertex *vertex, bool shadeTexOn, const u8 *col0, const u8 *col1, const u8 *col2, const u8 *col3)
 {
 	if (!shadeTexOn)
 	{
@@ -1551,6 +1552,26 @@ internal void NativeGpu_BeginUi(void)
 static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd);
 static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd);
 
+static void NativeGpu_DrawProjectedQuad(const struct NativeProjectedQuad *cmd)
+{
+	activeDrawEnv.tpage = cmd->page;
+	AddSplit(cmd->code & NATIVE_QUAD_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(cmd->page), cmd->clut);
+	GrVertex *vertices = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	const struct NativeQuadPoint *p = cmd->points;
+	const bool perspective = p[0].w > 0 && p[1].w > 0 && p[2].w > 0 && p[3].w > 0;
+	for (unsigned i = 0; i < len(cmd->points); i++)
+	{
+		vertices[i] = (GrVertex){.x = p[i].x + x, .y = p[i].y + y, .w = perspective ? p[i].w : 0};
+	}
+	MakeTexcoordQuad(vertices, cmd->uv[0], cmd->uv[1], cmd->uv[2], cmd->uv[3], cmd->page, cmd->clut,
+	                 GET_TPAGE_DITHER(cmd->page) || activeDrawEnv.dtd);
+	MakeColourQuad(vertices, !(cmd->code & NATIVE_QUAD_RAW), cmd->rgb, cmd->rgb, cmd->rgb, cmd->rgb);
+	TriangulateQuad();
+	s_gpu.vertexIndex += 6;
+}
+
 // Native commands always occupy the entire tag. Only legacy packets can
 // contain additional untagged commands after the first primitive.
 static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
@@ -1558,6 +1579,11 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 	if (words == NATIVE_MODEL_WORDS && (tag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
 	{
 		NativeGpu_DrawModelCommand((const struct NativeModelCommand *)tag);
+		return true;
+	}
+	if (words == NATIVE_QUAD_WORDS && (tag->code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW)) == NATIVE_PROJECTED_QUAD)
+	{
+		NativeGpu_DrawProjectedQuad((const struct NativeProjectedQuad *)tag);
 		return true;
 	}
 	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.direct)
