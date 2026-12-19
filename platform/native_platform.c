@@ -577,7 +577,7 @@ int NikoGetEnterKey(void)
 
 static struct NativeFrameClock s_vblankClock;
 static struct NativeTickFrames s_tickFrames;
-static bool s_unlocked;
+static bool s_unlocked, s_paceQueuedSwap;
 static u64 s_sampleBudget;
 static bool s_attemptedThisTick;
 static unsigned s_samplePresented, s_sampleDropped, s_skippedFlips;
@@ -605,6 +605,7 @@ void Platform_RebaseVBlanks(void)
 {
 	s_vblankClock = (struct NativeFrameClock){0};
 	s_sampleBudget = 0;
+	s_paceQueuedSwap = false;
 	s_tickFrames.carry = 0;
 	s_skipPresentation = false;
 	NativeGpu_SkipScreenRaster(false);
@@ -763,6 +764,7 @@ static void Native_RefreshPresentation(void)
 {
 	const enum NativePresentationMode mode = s_visualMode;
 	s_refreshDirty = false;
+	s_paceQueuedSwap = false;
 	// If the driver refused VSync, pace the requested display rate in software.
 	s_unlocked = mode == NATIVE_PRESENT_UNLOCKED && !s_requestedVsync && !s_visualVsync;
 	s_tickFrames = (struct NativeTickFrames){.increment = 2, .divisor = 1};
@@ -795,10 +797,11 @@ static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample dr
 	const u64 ready = SDL_GetPerformanceCounter();
 	const u64 cost = ready - now;
 	s_sampleBudget = NativeFrameClock_SampleBudget(s_sampleBudget, cost, s_vblankClock.step);
-	// The driver supplies the wait when swap interval is enabled.
-	if (!s_visualVsync && !s_unlocked && ready < target)
+	// Leave a submission margin for an asynchronous VSync queue.
+	const u64 submit = s_visualVsync && target > margin ? target - margin : target;
+	if (!s_unlocked && (!s_visualVsync || s_paceQueuedSwap) && ready < submit)
 	{
-		Native_WaitUntilCounter(target);
+		Native_WaitUntilCounter(submit);
 	}
 	const u64 before = SDL_GetPerformanceCounter();
 	if (before > s_vblankClock.next + margin)
@@ -807,7 +810,12 @@ static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample dr
 		return false;
 	}
 	NativeRenderer_SwapWindow(phase);
-	const u64 swap = SDL_GetPerformanceCounter() - before;
+	const u64 completed = SDL_GetPerformanceCounter();
+	if (s_visualVsync)
+	{
+		s_paceQueuedSwap = NativeFrameClock_PaceQueuedSwap(s_paceQueuedSwap, completed, target, margin);
+	}
+	const u64 swap = completed - before;
 	if (swap > s_peakSampleSwap)
 	{
 		s_peakSampleSwap = swap;

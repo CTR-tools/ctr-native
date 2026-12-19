@@ -51,6 +51,17 @@ static inline uint64_t NativeFrameClock_SampleBudget(uint64_t previous, uint64_t
 	return cost > decayed ? cost : decayed;
 }
 
+// A queued swap can return before the requested refresh. Pace subsequent
+// samples in software until the driver starts blocking past the target.
+static inline bool NativeFrameClock_PaceQueuedSwap(bool previous, uint64_t completed, uint64_t target, uint64_t margin)
+{
+	if (completed < target)
+	{
+		return previous || target - completed > margin;
+	}
+	return previous && completed - target <= margin;
+}
+
 static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clock, uint64_t now, uint64_t budget)
 {
 	return clock->step && now < clock->next && clock->next - now > budget;

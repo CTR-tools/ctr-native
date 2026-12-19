@@ -373,8 +373,9 @@ Unlocked uses spare time between simulation updates. VSync limits presentation t
 Changes take effect in play without restarting. Extra frames cost CPU and GPU time, especially at native resolution.
 The renderer can skip overdue images, but sustained work beyond the simulation budget can still slow the game down.
 Use `PGXP Geometry` for subpixel motion or `PGXP Perspective` to also correct texture warping.
-Experimental `Native` draws single-player track geometry on the GPU. Models, split-screen
-and levels without a prepared mesh retain the PGXP Perspective path.
+Experimental `Native` projects track geometry and supported 3D models on the GPU
+in single-player and split-screen for up to four players. Each view uses its own camera.
+Some effects, clipped surfaces and tracks without a prepared mesh still use PGXP Perspective.
 Older `pgxp` settings still load when `renderer` is absent.
 Launch with `--native-renderer` to try Native without saving changes to `config.ini` for that session.
 Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.

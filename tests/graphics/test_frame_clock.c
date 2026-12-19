@@ -200,6 +200,10 @@ static void TestSampleBudget(void)
 int main(void)
 {
 	TestSampleBudget();
+	CTR_TEST_CHECK(NativeFrameClock_PaceQueuedSwap(false, 4, 17, 1), "early swap enables pacing");
+	CTR_TEST_CHECK(NativeFrameClock_PaceQueuedSwap(true, 16, 17, 1), "paced swap keeps its submission margin");
+	CTR_TEST_CHECK(!NativeFrameClock_PaceQueuedSwap(false, 17, 17, 1), "blocking swap supplies its own wait");
+	CTR_TEST_CHECK(!NativeFrameClock_PaceQueuedSwap(true, 20, 17, 1), "late swap hands pacing back to the driver");
 	TestPlayableMode();
 	struct NativeFrameClock menu = NativeFrameClock_Start(0, 1000, 60, 1);
 	NativeFrameClock_Advance(&menu);

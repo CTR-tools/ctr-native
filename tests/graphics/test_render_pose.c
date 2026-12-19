@@ -635,7 +635,7 @@ static bool PrepareSingleView(const struct LevelView *view)
 	return view->players == 1;
 }
 
-static void ReleaseSingleView(void)
+static void ReleaseTestMesh(void)
 {
 	releases++;
 }
@@ -654,7 +654,7 @@ static void DrawClassic(const struct LevelView *view)
 static void TestLevelRoute(void)
 {
 	const struct LevelRenderer classic = {.draw = DrawClassic};
-	const struct LevelRenderer alternate = {PrepareSingleView, DrawSingleView, ReleaseSingleView};
+	const struct LevelRenderer alternate = {PrepareSingleView, DrawSingleView, ReleaseTestMesh};
 	struct mesh_info meshes[2] = {0};
 	struct Level level = {0};
 	struct LevelView view = {.level = &level, .mesh = meshes, .players = 1, .highDetail = true};
@@ -689,9 +689,41 @@ static void TestLevelRoute(void)
 	CTR_TEST_CHECK(releases == 4 && !LevelRenderRoute_CanSample(route, &level, meshes, 1), "history reset releases exactly once");
 }
 
+static void TestViewTransitions(void)
+{
+	const struct LevelRenderer classic = {.draw = DrawClassic};
+	const struct LevelRenderer native = {.release = ReleaseTestMesh};
+	struct LevelRenderRoute route = {0};
+	struct Level levels[2] = {0};
+	struct mesh_info meshes[2] = {0};
+	struct LevelView view = {.level = levels, .mesh = meshes, .highDetail = true};
+	const int counts[] = {1, 4, 2, 3, 1};
+	const int initial = releases;
+	for (int i = 0; i < (int)len(counts); i++)
+	{
+		view.players = counts[i];
+		LevelRenderRoute_Begin(&route, &view, &native, &classic);
+		LevelRenderRoute_Begin(&route, &view, &native, &classic);
+		CTR_TEST_CHECK(releases == initial + i && route.active == &native, "release once per changed camera set");
+		for (int players = 1; players <= 4; players++)
+		{
+			CTR_TEST_CHECK(LevelRenderRoute_CanSample(&route, levels, meshes, players) == (players == view.players),
+			               "a redraw cannot reuse a different viewport count");
+		}
+	}
+	view.level = &levels[1];
+	view.mesh = &meshes[1];
+	LevelRenderRoute_Begin(&route, &view, &native, &classic);
+	CTR_TEST_CHECK(!LevelRenderRoute_CanSample(&route, levels, meshes, 1), "track switch retires old samples");
+	LevelRenderRoute_Begin(&route, &view, NULL, &classic);
+	CTR_TEST_CHECK(route.active == &classic && releases == initial + (int)len(counts) + 1, "renderer switch releases the new mesh");
+	LevelRenderRoute_Reset(&route);
+}
+
 int main(void)
 {
 	TestLevelRoute();
+	TestViewTransitions();
 	TestParticleMotion();
 	TestWaterMotion();
 	TestHistory();
