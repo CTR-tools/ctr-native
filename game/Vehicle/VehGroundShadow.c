@@ -1,4 +1,5 @@
 #include "VehCommon.h"
+#include "../RenderLevel/ProjectedQuad.h"
 #include <model_footprint.h>
 
 enum
@@ -509,49 +510,11 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x0c) = texture[1];
 				VEH_GROUND_SHADOW_HALF((u8 *)y, -0x04) = VEH_GROUND_SHADOW_HALF(texture, 8);
 				VEH_GROUND_SHADOW_HALF((u8 *)y, 0x04) = VEH_GROUND_SHADOW_HALF(texture, 10);
-				if (quadIndex == readyState)
-					goto quad_case_one;
-				if (quadIndex >= 2)
-					goto quad_at_least_two;
-				if (quadIndex == 0)
-					goto quad_case_zero;
-				goto quad_points_ready;
+				static const u8 corners[VEH_GROUND_SHADOW_NUM_QUADS][4] = {
+				    {8, 0, 1, 2}, {8, 0, 7, 6}, {4, 0, 3, 2}, {4, 0, 5, 6},
+				};
+				ProjectedQuad_Write((POLY_FT4 *)prim, scratch, corners[quadIndex]);
 
-			quad_at_least_two:
-				if (quadIndex == 2)
-					goto quad_case_two;
-				if (quadIndex == 3)
-					goto quad_case_three;
-				goto quad_points_ready;
-
-			quad_case_zero:
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x18) = VEH_GROUND_SHADOW_WORD(scratch, 0x20);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x10) = VEH_GROUND_SHADOW_WORD(scratch, 0x00);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x08) = VEH_GROUND_SHADOW_WORD(scratch, 0x04);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, 0x00) = VEH_GROUND_SHADOW_WORD(scratch, 0x08);
-				goto quad_points_ready;
-
-			quad_case_one:
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x18) = VEH_GROUND_SHADOW_WORD(scratch, 0x20);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x10) = VEH_GROUND_SHADOW_WORD(scratch, 0x00);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x08) = VEH_GROUND_SHADOW_WORD(scratch, 0x1c);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, 0x00) = VEH_GROUND_SHADOW_WORD(scratch, 0x18);
-				goto quad_points_ready;
-
-			quad_case_two:
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x18) = VEH_GROUND_SHADOW_WORD(scratch, 0x10);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x10) = VEH_GROUND_SHADOW_WORD(scratch, 0x00);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x08) = VEH_GROUND_SHADOW_WORD(scratch, 0x0c);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, 0x00) = VEH_GROUND_SHADOW_WORD(scratch, 0x08);
-				goto quad_points_ready;
-
-			quad_case_three:
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x18) = VEH_GROUND_SHADOW_WORD(scratch, 0x10);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x10) = VEH_GROUND_SHADOW_WORD(scratch, 0x00);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, -0x08) = VEH_GROUND_SHADOW_WORD(scratch, 0x14);
-				VEH_GROUND_SHADOW_WORD((u8 *)y, 0x00) = VEH_GROUND_SHADOW_WORD(scratch, 0x18);
-
-			quad_points_ready:
 				depthIndex = ((s32)VEH_GROUND_SHADOW_WORD(scratch, 0x24) >> 8) + VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1);
 				if (depthIndex < 0)
 					depthIndex = 0;

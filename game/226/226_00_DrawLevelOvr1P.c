@@ -2616,16 +2616,11 @@ static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScra
 {
 	s16 ir[3];
 
-	CTR_COPY_VEC3(projected->pos, src->pos);
 	projected->flags = src->flags;
 	DrawLevelOvr1P_CopyColorWord(projected->color_hi, src->color_hi);
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		NativePgxp_CopyPosition(&projected->pos[0], &src->pos[0], &src->pos[0]);
-	}
-
-	CTR_GteLoadS16TripletV0(&projected->pos[0]);
-	DrawLevelOvr1P_PgxpLoadV0(&projected->pos[0]);
+	// The output position is overwritten by the transform. Load the source directly.
+	CTR_GteLoadS16TripletV0(src->pos);
+	DrawLevelOvr1P_PgxpLoadV0(src->pos);
 	// NOTE(aalhendi): Retail 0x800aa86c/0x800aa8b0/0x800aa8e8/0x800aaee4
 	// uses LLV0BK for this source-vector transform.
 	gte_llv0bk_b();

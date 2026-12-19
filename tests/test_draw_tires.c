@@ -421,8 +421,42 @@ static void TestWideProjectionCompatibility(void)
 	g_config.renderer = PGXP_MODE_OFF;
 }
 
+static void TestCoincidentCorners(void)
+{
+	CTR_TEST_SECTION("Wheels and shadows retain distinct depths at identical screen coordinates");
+	g_config.renderer = RENDERER_NATIVE;
+	NativePgxp_SetWorldPhase(1);
+	struct DrawTiresScratch scratch = {0};
+	POLY_FT4 quad = {0};
+	const u32 xy = CTR_PackS16Pair(80, 95);
+	for (int i = 0; i < 4; i++)
+	{
+		scratch.projectedSxy[i] = xy;
+		NativePgxp_GteProjectAt(2, 80.25f, 95.25f, 100 + i, xy);
+		NativePgxp_StoreGteSXY(&scratch.projectedSxy[i], 14, xy);
+	}
+	const u8 expected[][4] = {{3, 1, 2, 0}, {2, 0, 3, 1}, {1, 3, 0, 2}, {0, 2, 1, 3}};
+	const void *points[] = {&quad.x0, &quad.x1, &quad.x2, &quad.x3};
+	for (int jump = 7; jump >= 0; jump--)
+	{
+		int slot = 100;
+		const u8 *order = DrawTires_CornerOrder(&scratch, jump, &slot);
+		ProjectedQuad_Write(&quad, scratch.projectedSxy, order);
+		CTR_TEST_CHECK_EQ(slot, jump >= 4 ? 92 : 100, "wheel depth bias");
+		for (int i = 0; i < 4; i++)
+		{
+			NativePgxpVertex vertex;
+			CTR_TEST_CHECK(NativePgxp_Lookup(points[i], xy, &vertex) &&
+			               vertex.w == 100 + expected[(jump >= 4 ? 2 : 0) + jump % 2][i], "depth follows the original corner");
+		}
+	}
+	NativePgxp_EndFrame();
+	g_config.renderer = RENDERER_CLASSIC;
+}
+
 int main(void)
 {
+	TestCoincidentCorners();
 	setbuf(stdout, NULL);
 	CTR_TEST_SECTION("wheel square roots retain their GTE side effects");
 	const s32 radicands[] = {0, 1, 4, 65536, 2147395600};
