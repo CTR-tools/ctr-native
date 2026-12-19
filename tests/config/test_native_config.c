@@ -24,13 +24,13 @@ static void TestRendererOption(void)
 	const NativeConfig initial = g_config;
 	char path[512];
 	NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_testBaseDir), NATIVE_STR8_LIT("config.ini"));
-	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_CLASSIC, "native rendering is opt-in");
+	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_CLASSIC, "native rendering is opt-in");
 	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_NATIVE; mode++)
 	{
-		g_config.renderer = mode;
+		g_config.requestedRenderer = mode;
 		NativeConfig_Save();
-		g_config.renderer = -1;
-		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.renderer == mode, "renderer round trip");
+		g_config.requestedRenderer = -1;
+		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.requestedRenderer == mode, "renderer round trip");
 	}
 	static const struct { const char *settings; int expected; } cases[] = {
 		{"pgxp = Geometry", RENDERER_PGXP_GEOMETRY},
@@ -44,8 +44,27 @@ static void TestRendererOption(void)
 	{
 		FILE *file = fopen(path, "w");
 		CTR_TEST_CHECK(file && fprintf(file, "[Graphics]\n%s\n", cases[i].settings) > 0 && fclose(file) == 0, "write renderer");
-		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.renderer == cases[i].expected, "renderer migration");
+		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.requestedRenderer == cases[i].expected, "renderer migration");
 	}
+	g_config.requestedRenderer = RENDERER_NATIVE;
+	NativeConfig_BeginRenderFrame();
+	for (int i = 0; i < g_numConfigEntries; i++)
+	{
+		const ConfigEntry *entry = &g_configEntries[i];
+		if (entry->key && !strcmp(entry->key, "renderer"))
+		{
+			*(int *)entry->valuePtr = RENDERER_PGXP_PERSPECTIVE;
+			NativeConfig_ApplyDependencies(entry);
+			break;
+		}
+	}
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_NATIVE, "menu edit keeps the native frame intact");
+	NativeConfig_BeginRenderFrame();
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP_PERSPECTIVE, "next frame switches to perspective");
+	g_config.requestedRenderer = RENDERER_NATIVE;
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP_PERSPECTIVE, "reverse switch also waits");
+	NativeConfig_BeginRenderFrame();
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_NATIVE, "next frame switches back to native");
 	remove(path);
 	g_config = initial;
 }

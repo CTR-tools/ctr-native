@@ -238,11 +238,12 @@ int main(int argc, char *argv[])
 	{
 		if (strcmp(argv[i], "--native-renderer") == 0)
 		{
-			g_config.renderer = RENDERER_NATIVE;
+			g_config.requestedRenderer = RENDERER_NATIVE;
 			NativeConfig_DisableSave();
 			Platform_Log("Native renderer trial, config.ini saving disabled for this session.\n");
 		}
 	}
+	NativeConfig_BeginRenderFrame();
 	if (capturingPreview)
 	{
 		// These stay in memory: a helper never saves settings.

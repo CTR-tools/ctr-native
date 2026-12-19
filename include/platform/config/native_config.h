@@ -63,7 +63,8 @@ typedef struct {
     bool fxaa;                  // Apply FXAA to the scene before drawing the UI.
     bool textureFiltering;      // true = bilinear PSX texture sampling
     bool anisotropicFiltering;  // true = hardware anisotropy up to 16x
-    int renderer;               // NativeRendererMode
+    int requestedRenderer;      // Menu and persisted NativeRendererMode
+    int renderer;               // Fixed for the entire frame, including redraws
     bool saveAnywhere;          // false = off (default), true = save anywhere in adventure mode by pressing select or from the pause menu
     int missileSpeedMultiplier; // percent, 20%..500%, 100 = 1.0x (default)
     int audioFxVolume;          // 0..255
@@ -197,6 +198,12 @@ typedef struct ConfigEntry {
 extern NativeConfig g_config;
 extern const ConfigEntry g_configEntries[];
 extern const int g_numConfigEntries;
+
+// A frame must use the same command format from buffer reset through presentation.
+static inline void NativeConfig_BeginRenderFrame(void)
+{
+    g_config.renderer = g_config.requestedRenderer;
+}
 
 void NativeConfig_Save(void);
 // Makes saving a no-op, for a run whose settings are only borrowed.

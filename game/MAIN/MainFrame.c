@@ -70,6 +70,7 @@ void MainFrame_ResetDB(struct GameTracker *gGT)
 	int iVar4;
 	struct DB *db;
 	int otSwapchainDB;
+	NativeConfig_BeginRenderFrame();
 	MusicPreview_Update();
 
 	// check if new adv hub should be loaded,
