@@ -354,6 +354,7 @@ struct RenderBucketDrawContext
 	struct NativeModelStream *models;
 	bool transformWorld;
 	bool projectScreen;
+	u32 fadeTarget;
 	NativeProjectionVertex screen[3];
 	u32 queueIndex, transform;
 	double eye[4];
@@ -2788,20 +2789,19 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 		return false;
 	}
 	triangle->transform = ctx->transform;
-	// Unfaded world models already have final RGB in the strip.
-	const bool directColor = !ctx->idpp->alphaScale;
-	const bool rotatedRank = directColor && !ctx->transform && RenderBucket_ReverseWarmRamp(ctx->inst);
-	if (!directColor)
-	{
-		RenderBucket_LoadPrimColors(ctx, otEntry);
-	}
+	const bool fade = ctx->idpp->alphaScale && RenderBucket_OTEntryPassesDpctGate(otEntry);
+	const bool rotatedRank = (!ctx->transform || ctx->idpp->alphaScale) && RenderBucket_ReverseWarmRamp(ctx->inst);
 	cmd->code = NATIVE_MODEL_TRI;
 	for (int i = 0; i < 3; i++)
 	{
-		triangle->color[i] = directColor ? (u32)ctx->tempColor[i + 1] : (u32)MFC2(20 + i);
+		triangle->color[i] = (u32)ctx->tempColor[i + 1];
 		if (rotatedRank)
 		{
 			triangle->color[i] = UI_PosSuffix_ReverseWarmRamp(triangle->color[i]);
+		}
+		if (fade)
+		{
+			triangle->color[i] = RenderFace_Fade(triangle->color[i], ctx->fadeTarget, ctx->idpp->alphaScale);
 		}
 		if (ctx->transform)
 		{
@@ -2885,16 +2885,88 @@ static int RenderBucket_DrawInstPrim_NormalAtRange(struct RenderBucketDrawContex
 	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, command, tex, RenderBucket_GetNormalOTEntry(activeRange, depthMac0));
 }
 
+static u32 RenderBucket_LightFlatTextureColor(struct RenderBucketDrawContext *ctx, u32 sourceColor, int signedTest)
+{
+	u32 litColor;
+	int add;
+	int brightness;
+	int distance;
+	u32 r;
+	u32 g;
+	u32 b;
+
+	if (ctx->models)
+	{
+		// The first and third rows of the instance color matrix determine
+		// diffuse intensity and the specular lookup respectively.
+		const int x = (s8)sourceColor * 32;
+		const int y = (s8)(sourceColor >> 8) * 32;
+		const int z = (s8)(sourceColor >> 16) * 32;
+		const int light = ctx->inst->specLightX;
+		const SVec3 *half = &ctx->idpp->halfVector;
+		const int diffuse = (light * x + (light >> 16) * y + (s16)ctx->inst->reflectionRGBA * z) >> 12;
+		brightness = FP_ONE + (diffuse < INT16_MIN ? INT16_MIN : diffuse > INT16_MAX ? INT16_MAX : diffuse);
+		distance = (half->x * x + half->y * y + half->z * z) >> 15;
+	}
+	else
+	{
+		MTC2((s32)(sourceColor << 24) >> 19, 9);
+		MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
+		MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
+		gte_lcir();
+		brightness = MFC2_S(9) + 0x1000;
+		distance = MFC2_S(11) >> 3;
+	}
+	brightness = (((brightness * 7) + 0x2000) >> 4);
+	if (signedTest < 0)
+	{
+		brightness >>= 1;
+	}
+
+	if (ctx->models)
+	{
+		litColor = RenderFace_Fade(0, ctx->fadeTarget, brightness);
+	}
+	else
+	{
+		MTC2(brightness, 8);
+		gte_dpcs();
+		litColor = (u32)MFC2(22);
+	}
+
+	if (distance < 0)
+	{
+		distance = -distance;
+	}
+
+	add = 0;
+	distance -= 0x180;
+	if (distance >= 0)
+	{
+		if (distance >= 0x80)
+		{
+			distance = 0x7f;
+		}
+
+		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
+	}
+
+	if (signedTest < 0)
+	{
+		add >>= 3;
+	}
+
+	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
+	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
+	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
+	return (b << 16) | (g << 8) | r;
+}
+
 static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
                                                           int depthMac0)
 {
 	u32 *otEntry;
 	int signedTest;
-	u32 litColor;
-	int add;
-	u32 r;
-	u32 g;
-	u32 b;
 	u32 texWord1;
 	u32 codeWord;
 	u32 tpageMask;
@@ -2923,50 +2995,6 @@ static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDra
 		otEntry++;
 	}
 
-	u32 sourceColor = (u32)ctx->tempColor[1];
-	MTC2((s32)(sourceColor << 24) >> 19, 9);
-	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-	gte_lcir();
-
-	int brightness = MFC2_S(9) + 0x1000;
-	int distance = MFC2_S(11) >> 3;
-	brightness = (((brightness * 7) + 0x2000) >> 4);
-	if (signedTest < 0)
-	{
-		brightness >>= 1;
-	}
-
-	MTC2(brightness, 8);
-	gte_dpcs();
-
-	if (distance < 0)
-	{
-		distance = -distance;
-	}
-
-	add = 0;
-	distance -= 0x180;
-	if (distance >= 0)
-	{
-		if (distance >= 0x80)
-		{
-			distance = 0x7f;
-		}
-
-		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-	}
-
-	litColor = (u32)MFC2(22);
-	if (signedTest < 0)
-	{
-		add >>= 3;
-	}
-
-	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
-
 	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
 	codeWord = 0x24000000;
 	tpageMask = 0x00600000;
@@ -2976,7 +3004,7 @@ static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDra
 		tpageMask = 0x00200000;
 	}
 
-	const u32 color = (b << 16) | (g << 8) | r;
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, ctx->tempColor[1], signedTest);
 	if (ctx->models)
 	{
 		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
@@ -3012,7 +3040,7 @@ static int RenderBucket_DrawInstPrim_SelectRange(struct RenderBucketDrawContext 
 	return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, activeRange, depthMac0);
 }
 
-static u32 RenderBucket_DepthFadeColor(u32 color, int sz)
+static u32 RenderBucket_DepthFadeColor(struct RenderBucketDrawContext *ctx, u32 color, int sz)
 {
 	int fade;
 
@@ -3028,6 +3056,10 @@ static u32 RenderBucket_DepthFadeColor(u32 color, int sz)
 		return color;
 	}
 
+	if (ctx->models)
+	{
+		return RenderFace_Fade(color, ctx->fadeTarget, fade << 1);
+	}
 	MTC2(color, 22);
 	MTC2(color, 6);
 	MTC2(fade << 1, 8);
@@ -3060,9 +3092,9 @@ static int RenderBucket_DrawInstPrim_DepthFadeAtRange(struct RenderBucketDrawCon
 
 	// Fade each rolling vertex color by SZ1/SZ2/SZ3, skip black triangles, then
 	// emits a textured GT3 with the normal 0x09 OT tag length.
-	color0 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[1], ctx->models ? (int)ctx->screen[0].w : MFC2_S(17));
-	color1 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[2], ctx->models ? (int)ctx->screen[1].w : MFC2_S(18));
-	color2 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[3], ctx->models ? (int)ctx->screen[2].w : MFC2_S(19));
+	color0 = RenderBucket_DepthFadeColor(ctx, (u32)ctx->tempColor[1], ctx->models ? (int)ctx->screen[0].w : MFC2_S(17));
+	color1 = RenderBucket_DepthFadeColor(ctx, (u32)ctx->tempColor[2], ctx->models ? (int)ctx->screen[1].w : MFC2_S(18));
+	color2 = RenderBucket_DepthFadeColor(ctx, (u32)ctx->tempColor[3], ctx->models ? (int)ctx->screen[2].w : MFC2_S(19));
 
 	if ((color0 | color1 | color2) == 0)
 	{
@@ -3116,14 +3148,6 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 {
 	u32 *otEntry;
 	int signedTest;
-	u32 sourceColor;
-	u32 litColor;
-	int add;
-	int brightness;
-	int distance;
-	u32 r;
-	u32 g;
-	u32 b;
 	u32 texWord1;
 	u32 codeWord;
 	u32 tpageMask;
@@ -3154,50 +3178,6 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 		otEntry++;
 	}
 
-	sourceColor = (u32)ctx->tempColor[1];
-	MTC2((s32)(sourceColor << 24) >> 19, 9);
-	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-	gte_lcir();
-
-	brightness = MFC2_S(9) + 0x1000;
-	distance = MFC2_S(11) >> 3;
-	brightness = (((brightness * 7) + 0x2000) >> 4);
-	if (signedTest < 0)
-	{
-		brightness >>= 1;
-	}
-
-	MTC2(brightness, 8);
-	gte_dpcs();
-
-	if (distance < 0)
-	{
-		distance = -distance;
-	}
-
-	add = 0;
-	distance -= 0x180;
-	if (distance >= 0)
-	{
-		if (distance >= 0x80)
-		{
-			distance = 0x7f;
-		}
-
-		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-	}
-
-	litColor = (u32)MFC2(22);
-	if (signedTest < 0)
-	{
-		add >>= 3;
-	}
-
-	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
-
 	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
 	if ((texWord1 & 0x00600000U) != 0)
 	{
@@ -3225,7 +3205,7 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 		tpageMask = 0x00200000;
 	}
 
-	const u32 color = (b << 16) | (g << 8) | r;
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, ctx->tempColor[1], signedTest);
 	if (ctx->models)
 	{
 		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
@@ -3263,11 +3243,6 @@ static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext
 
 	// Alpha-zero ghosts tail-call the normal primitive writer at retail
 	// 0x8006adc8, which is represented by the shared native normal writer.
-	MTC2(ctx->tempColor[1], 20);
-	MTC2(ctx->tempColor[2], 21);
-	MTC2(ctx->tempColor[3], 22);
-	MTC2(alpha, 8);
-
 	if (alpha == 0)
 	{
 		return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, activeRange, depthMac0);
@@ -3278,14 +3253,20 @@ static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext
 		return -1;
 	}
 
-	gte_dpct();
-
 	if (ctx->models)
 	{
 		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
-		    .colors = {MFC2(20), MFC2(21), MFC2(22)},
+		    .colors = {RenderFace_Fade(ctx->tempColor[1], ctx->fadeTarget, alpha),
+		                RenderFace_Fade(ctx->tempColor[2], ctx->fadeTarget, alpha),
+		                RenderFace_Fade(ctx->tempColor[3], ctx->fadeTarget, alpha)},
 		    .blend = true, .ghost = true});
 	}
+	MTC2(ctx->tempColor[1], 20);
+	MTC2(ctx->tempColor[2], 21);
+	MTC2(ctx->tempColor[3], 22);
+	MTC2(alpha, 8);
+
+	gte_dpct();
 	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
 	mask->drawMode = 0xe1000a40;
 	mask->pad = 0;
@@ -3462,18 +3443,22 @@ static int RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(struct RenderBucketDra
 		return 0;
 	}
 
-	const bool direct = ctx->models && !ctx->idpp->alphaScale;
-	if (!direct)
-	{
-		RenderBucket_LoadSplitPrimColors(ctx, otEntry, v0->color, v1->color, v2->color);
-	}
 	if (ctx->models)
 	{
-		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
-		    .split = {v0, v1, v2}, .colors = {direct ? v0->color : (u32)MFC2(20), direct ? v1->color : (u32)MFC2(21),
-		                                        direct ? v2->color : (u32)MFC2(22)},
-		    .blend = tex && (tex->tpage & 0x60) != 0x60});
+		const int alpha = ctx->idpp->alphaScale;
+		struct RenderBucketSpecialFace face = {
+		    .split = {v0, v1, v2}, .colors = {v0->color, v1->color, v2->color},
+		    .blend = tex && (tex->tpage & 0x60) != 0x60};
+		if (alpha && RenderBucket_OTEntryPassesDpctGate(otEntry))
+		{
+			for (int i = 0; i < 3; i++)
+			{
+				face.colors[i] = RenderFace_Fade(face.colors[i], ctx->fadeTarget, alpha);
+			}
+		}
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, face);
 	}
+	RenderBucket_LoadSplitPrimColors(ctx, otEntry, v0->color, v1->color, v2->color);
 
 	if (tex == 0)
 	{
@@ -3543,61 +3528,6 @@ static int RenderBucket_SplitFacing(struct RenderBucketDrawContext *ctx, u32 com
 	return RenderBucket_Facing(ctx, command);
 }
 
-static u32 RenderBucket_LightFlatTextureColor(u32 sourceColor, int signedTest)
-{
-	u32 litColor;
-	int add;
-	int brightness;
-	int distance;
-	u32 r;
-	u32 g;
-	u32 b;
-
-	MTC2((s32)(sourceColor << 24) >> 19, 9);
-	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-	gte_lcir();
-
-	brightness = MFC2_S(9) + 0x1000;
-	distance = MFC2_S(11) >> 3;
-	brightness = (((brightness * 7) + 0x2000) >> 4);
-	if (signedTest < 0)
-	{
-		brightness >>= 1;
-	}
-
-	MTC2(brightness, 8);
-	gte_dpcs();
-
-	if (distance < 0)
-	{
-		distance = -distance;
-	}
-
-	add = 0;
-	distance -= 0x180;
-	if (distance >= 0)
-	{
-		if (distance >= 0x80)
-		{
-			distance = 0x7f;
-		}
-
-		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-	}
-
-	litColor = (u32)MFC2(22);
-	if (signedTest < 0)
-	{
-		add >>= 3;
-	}
-
-	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
-	return (b << 16) | (g << 8) | r;
-}
-
 static void RenderBucket_WriteSplitFT3(POLY_FT3 *p, const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
                                        const struct RenderBucketSplitVertex *v2, u32 texWord0, u32 texWord1, u32 texWord2)
 {
@@ -3634,9 +3564,9 @@ static int RenderBucket_DrawSplitPrimitiveDepthFadeAtRange(struct RenderBucketDr
 		return 0;
 	}
 
-	color0 = RenderBucket_DepthFadeColor(v0->color, ctx->models ? (int)v0->point.w : (int)v0->sz);
-	color1 = RenderBucket_DepthFadeColor(v1->color, ctx->models ? (int)v1->point.w : (int)v1->sz);
-	color2 = RenderBucket_DepthFadeColor(v2->color, ctx->models ? (int)v2->point.w : (int)v2->sz);
+	color0 = RenderBucket_DepthFadeColor(ctx, v0->color, ctx->models ? (int)v0->point.w : (int)v0->sz);
+	color1 = RenderBucket_DepthFadeColor(ctx, v1->color, ctx->models ? (int)v1->point.w : (int)v1->sz);
+	color2 = RenderBucket_DepthFadeColor(ctx, v2->color, ctx->models ? (int)v2->point.w : (int)v2->sz);
 	if ((color0 | color1 | color2) == 0)
 	{
 		return 0;
@@ -3692,11 +3622,6 @@ static int RenderBucket_DrawSplitPrimitiveGhostAtRange(struct RenderBucketDrawCo
 		return 0;
 	}
 
-	MTC2(v0->color, 20);
-	MTC2(v1->color, 21);
-	MTC2(v2->color, 22);
-	MTC2(alpha, 8);
-
 	if (alpha == 0)
 	{
 		return RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(ctx, command, tex, otEntry, v0, v1, v2);
@@ -3707,16 +3632,20 @@ static int RenderBucket_DrawSplitPrimitiveGhostAtRange(struct RenderBucketDrawCo
 		return -1;
 	}
 
-	gte_dpct();
-
-	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006d670:
-	// same ghost primitive packet, but generated vertices supply SXY and UV.
 	if (ctx->models)
 	{
 		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
-		    .split = {v0, v1, v2}, .colors = {MFC2(20), MFC2(21), MFC2(22)},
+		    .split = {v0, v1, v2}, .colors = {RenderFace_Fade(v0->color, ctx->fadeTarget, alpha),
+		                RenderFace_Fade(v1->color, ctx->fadeTarget, alpha),
+		                RenderFace_Fade(v2->color, ctx->fadeTarget, alpha)},
 		    .blend = true, .ghost = true});
 	}
+	MTC2(v0->color, 20);
+	MTC2(v1->color, 21);
+	MTC2(v2->color, 22);
+	MTC2(alpha, 8);
+
+	gte_dpct();
 	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
 	mask->drawMode = 0xe1000a40;
 	mask->pad = 0;
@@ -3815,7 +3744,7 @@ static int RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(struct RenderBuck
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006ae90:
 	// same flat textured writer, with generated SXY/UV and generated color.
-	const u32 color = RenderBucket_LightFlatTextureColor(v0->color, signedTest);
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, v0->color, signedTest);
 	if (ctx->models)
 	{
 		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
@@ -3895,7 +3824,7 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006c778:
 	// same side-dependent flat textured writer with generated SXY/UV/color.
-	const u32 color = RenderBucket_LightFlatTextureColor(v0->color, signedTest);
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, v0->color, signedTest);
 	if (ctx->models)
 	{
 		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
@@ -5313,9 +5242,14 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 	}
 }
 
-static void RenderBucket_SetFarColorFromInstance(struct Instance *inst)
+static void RenderBucket_SetFarColorFromInstance(struct RenderBucketDrawContext *ctx)
 {
-	u32 color = inst->colorRGBA;
+	u32 color = ctx->inst->colorRGBA;
+	if (ctx->models)
+	{
+		ctx->fadeTarget = color;
+		return;
+	}
 
 	MTC2(0, 6);
 	CTC2((color >> 16) & 0xff0, 21);
@@ -5328,18 +5262,28 @@ static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext 
 	switch ((u32)(u32)ctx->inst->funcPtr[0])
 	{
 	case RB_RETAIL_INST_SETUP_LIGHT_COLOR:
+		if (ctx->models)
+		{
+			ctx->fadeTarget = ctx->inst->colorRGBA;
+			return 1;
+		}
 		CTC2(ctx->inst->specLightX, 16);
 		CTC2((u16)ctx->inst->reflectionRGBA, 17);
 		CTC2(RenderBucket_ReadPackedWord(&ctx->idpp->halfVector.x), 19);
 		CTC2((u16)ctx->idpp->halfVector.z, 20);
-		RenderBucket_SetFarColorFromInstance(ctx->inst);
+		RenderBucket_SetFarColorFromInstance(ctx);
 		return 1;
 
 	case RB_RETAIL_INST_SETUP_COLOR:
-		RenderBucket_SetFarColorFromInstance(ctx->inst);
+		RenderBucket_SetFarColorFromInstance(ctx);
 		return 1;
 
 	case RB_RETAIL_INST_SETUP_ZERO_COLOR:
+		if (ctx->models)
+		{
+			ctx->fadeTarget = 0;
+			return 1;
+		}
 		CTC2(0, 21);
 		CTC2(0, 22);
 		CTC2(0, 23);
@@ -5350,7 +5294,7 @@ static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext 
 		// Instance+0x5c setup/fade callback.
 		if (ctx->inst->colorRGBA != 0)
 		{
-			RenderBucket_SetFarColorFromInstance(ctx->inst);
+			RenderBucket_SetFarColorFromInstance(ctx);
 			return 1;
 		}
 
@@ -5368,7 +5312,7 @@ static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext 
 			}
 		}
 
-		RenderBucket_SetFarColorFromInstance(ctx->inst);
+		RenderBucket_SetFarColorFromInstance(ctx);
 		return 1;
 
 	default:
@@ -5514,7 +5458,10 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	scratch->split.alphaScale = idpp->alphaScale;
 	if ((idpp->instFlags & SPLIT_STATE_MASK) != 0)
 	{
-		RenderBucket_GteLoadLightMatrixWords(&idpp->m3x3);
+		if (!ctx->models)
+		{
+			RenderBucket_GteLoadLightMatrixWords(&idpp->m3x3);
+		}
 		// NOTE(aalhendi): Retail Execute owns these split scratch words before
 		// callback dispatch.
 		scratch->splitLinePrimary = idpp->splitLine;

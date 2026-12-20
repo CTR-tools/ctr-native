@@ -31,6 +31,20 @@ static inline NativeProjectionVertex RenderFace_Project(const MATRIX *m, const s
 	return (NativeProjectionVertex){.x = (width >> 1) + eye[0] * scale, .y = (height >> 1) + eye[1] * scale, .w = eye[2]};
 }
 
+// The instance stores the target channels as high nibbles in BGR order.
+static inline u32 RenderFace_Fade(u32 color, u32 target, int alpha)
+{
+	u32 result = 0;
+	for (int shift = 0; shift <= 16; shift += 8)
+	{
+		const int source = (color >> shift) & 255;
+		const int end = (target >> (16 - shift + 4)) & 255;
+		const int value = source + (((end - source) * alpha) >> 12);
+		result |= (u32)(value < 0 ? 0 : value > 255 ? 255 : value) << shift;
+	}
+	return result;
+}
+
 static inline struct RenderBucketPackedVertex RenderFace_Reflect(struct RenderBucketPackedVertex v, s16 plane)
 {
 	v.xy = CTR_PackS16Pair((s16)v.xy, 2 * plane - (s16)(v.xy >> 16));

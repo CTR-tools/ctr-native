@@ -123,6 +123,9 @@ static void TestModelFace(void)
 	CTR_TEST_CHECK(RenderFace_BoundPixel(-1, 256, 256, 512) == 255, "negative fractional bounds round down");
 	CTR_TEST_CHECK(RenderFace_BoundPixel(1, 256, 256, 0) == 257, "eye-plane bounds stay finite");
 	CTR_TEST_CHECK(RenderFace_BoundPixel(INT32_MAX, 256, 256, 1) == INT16_MAX, "large bounds cannot wrap");
+	CTR_TEST_CHECK(RenderFace_Fade(0x102030, 0x12345670, FP_ONE) == 0x674523, "instance fade uses packed target channels");
+	CTR_TEST_CHECK(RenderFace_Fade(0x030507, 0, FP_ONE / 2) == 0x010203, "negative fade deltas round down");
+	CTR_TEST_CHECK(RenderFace_Fade(0, 0x0ffffff0, 2 * FP_ONE) == 0xffffff, "overbright channels saturate");
 	const NativeProjectionVertex left = {.x = 10, .y = 4, .w = 2};
 	const NativeProjectionVertex rightEdge = {.x = 30, .y = 12, .w = 6};
 	const NativeProjectionVertex crossing = RenderFace_Intersection(left, rightEdge, -1, 1);
