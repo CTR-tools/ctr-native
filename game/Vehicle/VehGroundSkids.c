@@ -95,16 +95,24 @@ static void VehGroundSkids_Subset1(struct GameTracker *gGT, u32 *currXY, u32 *pr
 	memory->cursor = (u8 *)poly + bytes;
 }
 
-static void VehGroundSkids_Capture(u32 *xy, struct NativeQuadPoint *points)
+static void VehGroundSkids_Project(const struct EffectView *view, SVECTOR *vertices, u32 *xy, s32 *depth, struct NativeQuadPoint *points)
 {
 	if (g_config.renderer != RENDERER_NATIVE)
 	{
+		VehGteLoadV3(vertices);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		gte_rtpt();
 		VehGteStoreSxy3(xy);
+		VehGteStoreSz3(depth);
 		return;
 	}
+	u32 flags = 0;
 	for (int slot = 0; slot < 3; slot++)
 	{
-		points[slot] = ProjectedQuad_Point(slot, MFC2(12 + slot));
+		const SVECTOR *pos = &vertices[slot];
+		const struct LevelPoint v = EffectView_ProjectPoint(view, CTR_PackS16Pair(pos->vx, pos->vy), pos->vz, &flags);
+		depth[slot] = v.depth;
+		points[slot] = (struct NativeQuadPoint){v.screen.x, v.screen.y, v.screen.w};
 	}
 }
 
@@ -155,17 +163,6 @@ void VehGroundSkids_Main(struct GameTracker *gGT, struct Thread *thread, struct 
 	register u32 gteWord1 CTR_PSX_REGISTER("$13");
 	register u32 gteWord2 CTR_PSX_REGISTER("$14");
 
-	geomX = (s16)pb->rect.w >> 1;
-	geomY = (s16)pb->rect.h >> 1;
-	CTR_PSX_KEEP_VALUE(geomX);
-	CTR_PSX_KEEP_VALUE(geomY);
-	gteWord0 = (u32)geomX << 16;
-	gteWord1 = (u32)geomY << 16;
-	CTC2(gteWord0, 24);
-	CTC2(gteWord1, 25);
-	cursor = (size_t)pb->distanceToScreen_PREV;
-	gte_SetGeomScreen((s32)cursor);
-
 	scratch = CTR_SCRATCHPAD_PTR(struct VehGroundSkidsScratch, 0x0);
 	CTR_PSX_KEEP_VALUE(scratch);
 	scratch->pushBuffer = pb;
@@ -173,20 +170,34 @@ void VehGroundSkids_Main(struct GameTracker *gGT, struct Thread *thread, struct 
 	scratch->origin.y = 0;
 	scratch->origin.z = 0;
 
-	viewWords = (const VehGroundSkidsWord *)(const void *)&pb->matrix_ViewProj;
-	CTR_PSX_KEEP_VALUE(viewWords);
-	gteWord0 = viewWords[0];
-	gteWord1 = viewWords[1];
-	CTC2(gteWord0, 0);
-	CTC2(gteWord1, 1);
-	gteWord0 = viewWords[2];
-	gteWord1 = viewWords[3];
-	gteWord2 = viewWords[4];
-	CTC2(gteWord0, 2);
-	CTC2(gteWord1, 3);
-	CTC2(gteWord2, 4);
-	VehGroundSkids_LoadOriginTransform();
-	ProjectedEffects_LoadRotation(pb);
+	const struct EffectView view = EffectView_Begin(pb);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		geomX = (s16)pb->rect.w >> 1;
+		geomY = (s16)pb->rect.h >> 1;
+		CTR_PSX_KEEP_VALUE(geomX);
+		CTR_PSX_KEEP_VALUE(geomY);
+		gteWord0 = (u32)geomX << 16;
+		gteWord1 = (u32)geomY << 16;
+		CTC2(gteWord0, 24);
+		CTC2(gteWord1, 25);
+		cursor = (size_t)pb->distanceToScreen_PREV;
+		gte_SetGeomScreen((s32)cursor);
+
+		viewWords = (const VehGroundSkidsWord *)(const void *)&pb->matrix_ViewProj;
+		CTR_PSX_KEEP_VALUE(viewWords);
+		gteWord0 = viewWords[0];
+		gteWord1 = viewWords[1];
+		CTC2(gteWord0, 0);
+		CTC2(gteWord1, 1);
+		gteWord0 = viewWords[2];
+		gteWord1 = viewWords[3];
+		gteWord2 = viewWords[4];
+		CTC2(gteWord0, 2);
+		CTC2(gteWord1, 3);
+		CTC2(gteWord2, 4);
+		VehGroundSkids_LoadOriginTransform();
+	}
 
 	scratch->origin.x = pb->matrix_Camera.t[0];
 	scratch->origin.y = pb->matrix_Camera.t[1];
@@ -255,11 +266,21 @@ void VehGroundSkids_Main(struct GameTracker *gGT, struct Thread *thread, struct 
 					if (absDelta < VEH_GROUND_SKIDS_CULL_ABS_MAX)
 					{
 						scratch->projected[0].vz = (s16)value;
-						VehGteLoadV0(&scratch->projected[0]);
-						CTR_PSX_GTE_PIPELINE_DELAY();
-						gte_rtv0();
-						value = MFC2_S(27);
-						CTR_PSX_GTE_READ_DELAY();
+						if (g_config.renderer == RENDERER_NATIVE)
+						{
+							int eye[3];
+							const SVECTOR *pos = scratch->projected;
+							ViewProjection_Rotate(pb->matrix_ViewProj.m, pos->vx, pos->vy, pos->vz, eye);
+							value = eye[2];
+						}
+						else
+						{
+							VehGteLoadV0(&scratch->projected[0]);
+							CTR_PSX_GTE_PIPELINE_DELAY();
+							gte_rtv0();
+							value = MFC2_S(27);
+							CTR_PSX_GTE_READ_DELAY();
+						}
 						value >>= VEH_GROUND_SKIDS_DEPTH_SHIFT;
 
 						if (value < VEH_GROUND_SKIDS_FULL_INTENSITY_DEPTH)
@@ -271,9 +292,11 @@ void VehGroundSkids_Main(struct GameTracker *gGT, struct Thread *thread, struct 
 						else
 						{
 							coordinate = value - VEH_GROUND_SKIDS_FULL_INTENSITY_DEPTH;
-							MTC2(coordinate, 30);
-							CTR_PSX_GTE_PIPELINE_DELAY();
-							value = MFC2(31);
+							value = 32;
+							for (u32 bits = coordinate; bits; bits >>= 1)
+							{
+								value--;
+							}
 							value = VEH_GROUND_SKIDS_LZCR_SHIFT_BASE - value;
 							if (value < 0)
 							{
@@ -309,25 +332,11 @@ void VehGroundSkids_Main(struct GameTracker *gGT, struct Thread *thread, struct 
 									frame = (union VehEmitterSkidmark *)(cursor + (size_t)frame);
 
 									VehGroundSkids_Subset2(subsetScratch, &frame[0].edge[0], &frame[0].edge[1], &frame[1].edge[0]);
-									VehGteLoadV3(scratch->projected);
-									CTR_PSX_GTE_PIPELINE_DELAY();
-									gte_rtpt();
-
+									VehGroundSkids_Project(&view, scratch->projected, currXY + 0, currDepth + 0, current + 0);
 									VehGroundSkids_Subset2(scratch, &frame[1].edge[1], &frame[2].edge[0], &frame[2].edge[1]);
-									VehGroundSkids_Capture(currXY, current);
-									VehGteStoreSz3(&currDepth[0]);
-									VehGteLoadV3(scratch->projected);
-									CTR_PSX_GTE_PIPELINE_DELAY();
-									gte_rtpt();
-
+									VehGroundSkids_Project(&view, scratch->projected, currXY + 3, currDepth + 3, current + 3);
 									VehGroundSkids_Subset2(scratch, &frame[3].edge[0], &frame[3].edge[1], &frame[0].edge[0]);
-									VehGroundSkids_Capture(currXY + 3, current + 3);
-									VehGteStoreSz3(&currDepth[3]);
-									VehGteLoadV3(scratch->projected);
-									CTR_PSX_GTE_PIPELINE_DELAY();
-									gte_rtpt();
-									VehGroundSkids_Capture(currXY + 6, current + 6);
-									VehGteStoreSz3(&currDepth[6]);
+									VehGroundSkids_Project(&view, scratch->projected, currXY + 6, currDepth + 6, current + 6);
 
 									if ((flags & prevFlags & DRIVER_SKIDMARK_BACK_LEFT) != 0 && currDepth[0] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH &&
 									    currDepth[1] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH && prevDepth[0] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH &&

@@ -75,20 +75,6 @@ static inline bool ProjectedEffects_HasRoom(const u32 *cursor, const void *end, 
 	return (uintptr_t)cursor <= (uintptr_t)end && bytes <= (uintptr_t)end - (uintptr_t)cursor;
 }
 
-// The last rotation register write invalidates the bank. Bind the precise
-// camera only after all five words are in place.
-static inline void ProjectedEffects_LoadRotation(const struct PushBuffer *pb)
-{
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		const struct CameraProjection *camera = CameraView_Projection(pb);
-		if (camera)
-		{
-			NativeProjection_LoadBank(0, camera->rotation, NULL);
-		}
-	}
-}
-
 static inline void *ProjectedEffects_Sky(void *cursor, const void *end, u32 *ot, const u32 *xy, const u32 *colors, unsigned flags, const struct NativeEffectPoint *projected)
 {
 	struct NativeSkyFace *face = cursor;

@@ -52,7 +52,7 @@ static inline struct EffectView EffectView_Begin(const struct PushBuffer *pb)
 	return (struct EffectView){pb, g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL, {0}};
 }
 
-static inline NativeProjectionVertex EffectView_Project(const struct EffectView *view, u32 xy, s16 z, u32 *flags)
+static inline struct LevelPoint EffectView_ProjectPoint(const struct EffectView *view, u32 xy, s16 z, u32 *flags)
 {
 	const s16 x = xy, y = xy >> 16;
 	int eye[3];
@@ -80,7 +80,12 @@ static inline NativeProjectionVertex EffectView_Project(const struct EffectView 
 	{
 		*flags |= 1u << 17;
 	}
-	return point.screen;
+	return point;
+}
+
+static inline NativeProjectionVertex EffectView_Project(const struct EffectView *view, u32 xy, s16 z, u32 *flags)
+{
+	return EffectView_ProjectPoint(view, xy, z, flags).screen;
 }
 
 static inline void ViewProjection_Rotate(const s16 rotation[3][3], s16 x, s16 y, s16 z, int out[3])
