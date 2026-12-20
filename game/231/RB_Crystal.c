@@ -43,10 +43,7 @@ int RB_Crystal_ThCollide(struct Thread *crystalTh, struct Thread *driverTh, void
 			posWorld.x = (s16)crystalInst->matrix.t[0];
 			posWorld.y = (s16)crystalInst->matrix.t[1];
 			posWorld.z = (s16)crystalInst->matrix.t[2];
-			RB_Pickup_SetCamera(driver);
-			CTR_GteLoadPositionV0(&posWorld);
-			gte_rtps();
-			CTR_GteStorePositionXY(posScreen.coords);
+			RB_Pickup_Project(driver, &posWorld, &posScreen);
 
 			// lasts 5 frames, give start position, count numCollected
 			driver->PickupWumpaHUD.startX = posScreen.coords[0] + GAME_TRACKER->pushBuffer[driver->driverID].rect.x;

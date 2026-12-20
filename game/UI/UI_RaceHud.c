@@ -1,6 +1,7 @@
 #include "../RenderBucket/ScreenPanel.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
+#include "../RenderLevel/ViewProjection.h"
 #include <widescreen.h>
 
 enum
@@ -99,7 +100,6 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 	SVec2 screenPos;
 	u32 gteFlags;
 	u32 *gradient;
-	MATRIX *viewProj;
 	G3_SEMITRANS *arrow;
 	SVECTOR pos;
 
@@ -108,9 +108,12 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 	u8 playerID = player->driverID;
 
 	// pushBuffer ViewProj
-	viewProj = &gGT->pushBuffer[playerID].matrix_ViewProj;
-	gte_SetRotMatrix(viewProj);
-	gte_SetTransMatrix(viewProj);
+	struct PushBuffer *hudView = &gGT->pushBuffer[playerID];
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		gte_SetRotMatrix(&hudView->matrix_ViewProj);
+		gte_SetTransMatrix(&hudView->matrix_ViewProj);
+	}
 
 	u8 numPlyr = gGT->numPlyrCurrGame;
 
@@ -157,14 +160,24 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		pos.vy = currInst->matrix.t[1];
 		pos.vz = currInst->matrix.t[2];
 
-		CTR_GteLoadSV0(&pos);
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const struct LevelPoint v = ViewProjection_World(hudView, CTR_PackS16Pair(pos.vx, pos.vy), pos.vz);
+			screenPos.x = (s16)v.screen.value;
+			screenPos.y = (s16)(v.screen.value >> 16);
+			gteFlags = v.depth ? 0 : UI_BATTLE_HEAD_ARROW_GTE_CLIP_FLAG;
+		}
+		else
+		{
+			CTR_GteLoadSV0(&pos);
 
-		// perspective projection
-		gte_rtps();
+			// perspective projection
+			gte_rtps();
 
-		// get output
-		CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
-		gte_stflg(&gteFlags);
+			// get output
+			CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
+			gte_stflg(&gteFlags);
+		}
 
 		if ((gteFlags & UI_BATTLE_HEAD_ARROW_GTE_CLIP_FLAG) != 0)
 		{
@@ -341,17 +354,29 @@ UpdateTrackerState:
 		data.trackerTimer[driverID]--;
 	}
 
-	MATRIX *viewProj = &gGT->pushBuffer[driverID].matrix_ViewProj;
-	gte_SetRotMatrix(viewProj);
-	gte_SetTransMatrix(viewProj);
+	struct PushBuffer *hudView = &gGT->pushBuffer[driverID];
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		gte_SetRotMatrix(&hudView->matrix_ViewProj);
+		gte_SetTransMatrix(&hudView->matrix_ViewProj);
+	}
 
 	pos.vx = (s16)d->instSelf->matrix.t[0];
 	pos.vy = (s16)d->instSelf->matrix.t[1];
 	pos.vz = (s16)d->instSelf->matrix.t[2];
 
-	CTR_GteLoadSV0(&pos);
-	gte_rtps();
-	CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const struct LevelPoint v = ViewProjection_World(hudView, CTR_PackS16Pair(pos.vx, pos.vy), pos.vz);
+		screenPos.x = (s16)v.screen.value;
+		screenPos.y = (s16)(v.screen.value >> 16);
+	}
+	else
+	{
+		CTR_GteLoadSV0(&pos);
+		gte_rtps();
+		CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
+	}
 
 	// red?
 	bgColor = UI_TRACKER_BG_RED;

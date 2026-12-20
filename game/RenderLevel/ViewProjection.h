@@ -112,3 +112,8 @@ static inline struct LevelPoint ViewProjection_Local(const struct PushBuffer *pb
 	}
 	return ViewProjection_Screen(pb, eye, precise);
 }
+
+static inline struct LevelPoint ViewProjection_World(const struct PushBuffer *pb, u32 xy, s16 z)
+{
+	return ViewProjection_Local(pb, pb->matrix_ViewProj.m, pb->matrix_ViewProj.t, xy, z);
+}

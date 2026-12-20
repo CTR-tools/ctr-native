@@ -41,10 +41,7 @@ int RB_Fruit_ThCollide(struct Thread *fruitTh, struct Thread *driverTh, void *fu
 			posWorld.x = (s16)fruitInst->matrix.t[0];
 			posWorld.y = (s16)fruitInst->matrix.t[1];
 			posWorld.z = (s16)fruitInst->matrix.t[2];
-			RB_Pickup_SetCamera(driver);
-			CTR_GteLoadPositionV0(&posWorld);
-			gte_rtps();
-			CTR_GteStorePositionXY(posScreen.coords);
+			RB_Pickup_Project(driver, &posWorld, &posScreen);
 
 			driver->PickupWumpaHUD.startX = posScreen.coords[0] + GAME_TRACKER->pushBuffer[driver->driverID].rect.x;
 			driver->PickupWumpaHUD.startY = posScreen.coords[1] + GAME_TRACKER->pushBuffer[driver->driverID].rect.y - 0x14;

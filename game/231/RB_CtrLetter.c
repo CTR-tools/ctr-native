@@ -22,10 +22,7 @@ int RB_CtrLetter_ThCollide(struct Thread *letterTh, struct Thread *driverTh, voi
 		posWorld.x = (s16)letterInst->matrix.t[0];
 		posWorld.y = (s16)letterInst->matrix.t[1];
 		posWorld.z = (s16)letterInst->matrix.t[2];
-		RB_Pickup_SetCamera(driver);
-		CTR_GteLoadPositionV0(&posWorld);
-		gte_rtps();
-		CTR_GteStorePositionXY(posScreen.coords);
+		RB_Pickup_Project(driver, &posWorld, &posScreen);
 
 		driver->PickupLetterHUD.startX = posScreen.coords[0] + GAME_TRACKER->pushBuffer[driver->driverID].rect.x;
 		driver->PickupLetterHUD.startY = posScreen.coords[1] + GAME_TRACKER->pushBuffer[driver->driverID].rect.y - 0x14;
