@@ -378,9 +378,11 @@ in single-player and split-screen for up to four players. Each view uses its own
 Native keeps subpixel precision and perspective correction without PGXP tracking.
 Native submits the confirmed scene and extra frames as command arrays. Each view
 records its viewport and clear settings. The CPU still handles visibility, clipping,
-detailed texture mosaics and screen-space models. Some special effects and reflections
-still use the shared geometry routines. Texture pages, palettes and framebuffer
-feedback retain the original VRAM layout.
+detailed texture mosaics and screen-space models. Native projects tracks, models, shadows,
+reflections and effects using per-view camera data. The game still uses integer
+geometry for simulation and visibility. Ordered commands retain a compatible
+header for mixed lists. Texture pages, palettes and framebuffer feedback retain
+the original VRAM layout.
 Older `pgxp` settings still load when `renderer` is absent.
 Launch with `--native-renderer` to try Native without saving changes to `config.ini` for that session.
 Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.

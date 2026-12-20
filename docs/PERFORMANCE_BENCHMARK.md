@@ -129,6 +129,21 @@ The differences were small relative to run-to-run variation. All eight pairs
 matched in simulation traces and in confirmed, intermediate and VRAM captures
 at frame 520 on Sunset Vista and 650 on Dingo Canyon.
 
+The final migration comparison against 910d9f9dd used the same moving
+16-kart window, four alternating pairs per track, 3840x2160 and one extra
+redraw per tick. Mean work per tick went from 11.788 to 10.720 ms on Sunset
+Vista and from 8.183 to 7.847 ms on Dingo Canyon. The fourth baseline run
+was slow on both tracks. Median run means went from 11.182 to 10.722 ms
+and from 7.702 to 7.801 ms respectively. Dingo Canyon shows no consistent
+speedup. All eight pairs matched in confirmed, intermediate and VRAM captures
+and in tick traces (672 ticks on Sunset Vista and 674 on Dingo Canyon).
+
+Separate 1394-tick checks matched on Blizzard Bluff, Polar Pass and Dingo
+Canyon. On Crash Cove both builds matched the frame 820 captures, then
+driver 10 differed at tick 934 in actionsFlagSet. Two runs of the new
+binary matched for all 1394 ticks. Cross-build determinism on that track
+remains unresolved.
+
 The 1P visibility and level draw columns include confirmed and intermediate
 views. Within `draw_all_splits_ms`, compare format stamping, anisotropy
 preparation, vertex upload and split submission. Submission includes the
