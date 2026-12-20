@@ -62,7 +62,7 @@ enum NativeFilterMode
 };
 
 global_variable enum NativeFilterMode s_filterMode;
-global_variable bool s_filterUnitActive;
+global_variable int s_filterUnit;
 
 internal enum NativeFilterMode NativeFilter_Mode(void)
 {
@@ -97,8 +97,19 @@ internal void NativeFilter_Init(void)
 	glUseProgram(0);
 }
 
+internal void NativeFilter_EndBatch(void)
+{
+	if (s_filterUnit)
+	{
+		glActiveTexture(GL_TEXTURE0);
+		s_filterUnit = 0;
+	}
+	s_filterBatchStart = s_filterClock;
+}
+
 internal void NativeFilter_Shutdown(void)
 {
+	NativeFilter_EndBatch();
 #if defined(CTR_DIAGNOSTICS)
 	if (s_filterClock)
 	{
@@ -365,8 +376,12 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 
 internal void NativeFilter_Activate(int bank)
 {
-	glActiveTexture(GL_TEXTURE0 + FILTER_FIRST_UNIT + bank);
-	s_filterUnitActive = true;
+	const int unit = FILTER_FIRST_UNIT + bank;
+	if (s_filterUnit != unit)
+	{
+		glActiveTexture(GL_TEXTURE0 + unit);
+		s_filterUnit = unit;
+	}
 }
 
 internal int NativeFilter_Lookup(int bank, FilterRegion r)
@@ -514,14 +529,4 @@ enum NativeClutBlend NativeRenderer_PrepareTextures(GrVertex *vertices, int coun
 enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTriangle *commands, int count)
 {
 	return NativeFilter_Prepare(NULL, commands, count, false);
-}
-
-internal void NativeFilter_EndBatch(void)
-{
-	if (s_filterUnitActive)
-	{
-		glActiveTexture(GL_TEXTURE0);
-		s_filterUnitActive = false;
-	}
-	s_filterBatchStart = s_filterClock;
 }

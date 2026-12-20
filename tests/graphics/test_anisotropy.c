@@ -57,7 +57,8 @@ static void RecordFilter(GLenum key, GLint value)
 #define glTexSubImage3D(target, level, x, y, z, w, h, depth, type, size, data) ((void)(z), RecordLevel(level, w, data))
 #define glDeleteTextures(...) ((void)0)
 static GLenum activeTexture;
-#define glActiveTexture(unit) (activeTexture = (unit))
+static int activations;
+#define glActiveTexture(unit) (activations++, activeTexture = (unit))
 #define NATIVE_RENDERER_LOG(...) ((void)0)
 
 static void RecordLevel(int level, int w, const u8 data[][4])
@@ -241,12 +242,14 @@ int main(void)
 	// Changing only the bottom leaves the primary set unchanged for two sets.
 	r.top = 0;
 	int spill = -1;
+	activations = 0;
 	for (int i = 0; i < 2 * FILTER_WAYS; i++)
 	{
 		r.bottom = (u8)i;
 		spill = NativeFilter_Lookup(0, r);
 		CTR_TEST_CHECK(spill >= 0 && NativeFilter_Lookup(0, r) == spill, "all available layers remain addressable");
 	}
+	CTR_TEST_CHECK_EQ(activations, 1, "allocating and filling the same bank activates it once");
 	FilterRegion extra = r;
 	extra.top = extra.bottom = 2 * FILTER_WAYS;
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, extra) < 0, "secondary set cannot evict pending triangles");
