@@ -2157,7 +2157,9 @@ bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 	ClearSplits();
 	// With no replacement packets a sample replays the confirmed scene.
 	bool valid = true;
+#if defined(CTR_DIAGNOSTICS)
 	nativeLevelFaces.replay = !packets;
+#endif
 	if (packets)
 	{
 		valid = NativeGpu_DecodeList(packets, count);
@@ -2170,7 +2172,9 @@ bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 	{
 		ParsePrimitivesLinkedList(root, 0);
 	}
+#if defined(CTR_DIAGNOSTICS)
 	nativeLevelFaces.replay = false;
+#endif
 	if (valid)
 	{
 		DrawAllSplits();
@@ -2599,7 +2603,9 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 		second->uv[2] = cmd->uv[2] >> 16;
 	}
 	nativeLevelFaces.hasOffset = true;
+#if defined(CTR_DIAGNOSTICS)
 	NativeLevelFaces_CountDraw(&nativeLevelFaces);
+#endif
 }
 
 internal int ProcessGouraudPoly(P_TAG *polyTag)

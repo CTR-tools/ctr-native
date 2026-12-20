@@ -4423,7 +4423,9 @@ static bool DrawLevelOvr1P_SubmitTiles(struct PrimMem *memory, u32 *ot, const st
 	}
 	subdivision.grid = NULL;
 	LevelFaces_BuildTiles(points, grid, indices, wide);
+#if defined(CTR_DIAGNOSTICS)
 	residentMesh.tileGrids++;
+#endif
 	struct NativeLevelCommand *cmd = memory->cursor;
 	for (int tile = 0; tile < LEVEL_TILE_SIDE * LEVEL_TILE_SIDE; tile++, cmd++)
 	{
@@ -8040,7 +8042,9 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 	const bool second = result.second;
 	if (!first && !second)
 	{
+#if defined(CTR_DIAGNOSTICS)
 		residentMesh.surfaceCulls++;
+#endif
 		return true;
 	}
 
@@ -8060,11 +8064,15 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		cmd[1] = cmd[0];
 		cmd++;
 		memcpy(cmd->corners, tiles[1], sizeof(cmd->corners));
+#if defined(CTR_DIAGNOSTICS)
 		residentMesh.surfaceDraws++;
+#endif
 	}
 	DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
 	memory->cursor = cmd + 1;
+#if defined(CTR_DIAGNOSTICS)
 	residentMesh.surfaceDraws++;
+#endif
 	return true;
 }
 
@@ -8604,9 +8612,13 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 		{
 			return false;
 		}
+#if defined(CTR_DIAGNOSTICS)
 		residentMesh.animatedGrids++;
+#endif
 	}
+#if defined(CTR_DIAGNOSTICS)
 	residentMesh.animatedTextures += surface->animatedTexture;
+#endif
 	for (int face = 0; face < 4; face++)
 	{
 		const int *corners = sDrawLevelOvr1PGridFaceIndices[face];
@@ -8635,7 +8647,9 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 			LevelFaces_OrientGrid(word, corners, ordered, &first, &second);
 			corners = ordered;
 			mirror = (word & (1u << 23)) != 0;
+#if defined(CTR_DIAGNOSTICS)
 			residentMesh.orientedGrids++;
+#endif
 		}
 		struct TextureLayout *mid = surface->animatedTexture ? textures[face] : block->ptr_texture_mid[face];
 		const struct TextureLayout *texture = mid + LevelSurface_MidLod(lod, farthest, inlineDetail);
@@ -8648,7 +8662,9 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 		const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, face);
 		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
 		memory->cursor = cmd + 1;
+#if defined(CTR_DIAGNOSTICS)
 		residentMesh.gridDraws++;
+#endif
 	}
 	return true;
 }
@@ -8661,7 +8677,9 @@ static int DrawLevelOvr1P_EmitBspListQuadBlock(struct PushBuffer *pb, struct Pri
 		if (!residentMesh.animated[number] &&
 		    (preparedSurfaces ? preparedSurfaces[number].surface.outside : LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView)))
 		{
+#if defined(CTR_DIAGNOSTICS)
 			residentMesh.surfaceCulls++;
+#endif
 			return 1;
 		}
 		if (residentMesh.surfaces[number].directGrid && DrawLevelOvr1P_SubmitGrid(pb, primMem, block, number))
@@ -9372,7 +9390,9 @@ static bool DrawLevelOvr1P_SubmitWaterGrid(struct PushBuffer *pb, struct PrimMem
 			{
 				memcpy(points[i].rgb, grid[i].color_hi, sizeof(points[i].rgb));
 			}
+#if defined(CTR_DIAGNOSTICS)
 			residentMesh.waterGrids++;
+#endif
 		}
 		DrawLevelOvr1P_SetGridFaceSlot(grid, face);
 		u32 *ot = Ovr226_800a2690_ResolveWaterListInheritedOtEntry(pb, block, grid, corners, face, NULL);

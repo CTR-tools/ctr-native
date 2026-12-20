@@ -60,11 +60,12 @@ struct NativeLevelFaces
 	struct NativeLevelFace *items;
 	struct NativeLevelPoint *points;
 	size_t pointCount, pointCapacity;
-	unsigned generated;
 	size_t capacity, used;
 	uintptr_t first;
-	unsigned candidates, matched, draws, replayDraws;
+#if defined(CTR_DIAGNOSTICS)
+	unsigned generated, candidates, matched, draws, replayDraws;
 	bool replay;
+#endif
 };
 
 static struct NativeLevelFaces nativeLevelFaces;
@@ -169,9 +170,12 @@ static inline void NativeLevelFaces_Add(struct NativeLevelFaces *faces, const st
 	}
 	faces->items[index] = *face;
 	faces->used = index + 1;
+#if defined(CTR_DIAGNOSTICS)
 	faces->matched++;
+#endif
 }
 
+#if defined(CTR_DIAGNOSTICS)
 static inline void NativeLevelFaces_CountDraw(struct NativeLevelFaces *faces)
 {
 	if (faces->replay)
@@ -184,6 +188,7 @@ static inline void NativeLevelFaces_CountDraw(struct NativeLevelFaces *faces)
 	}
 }
 
+#endif
 static inline void NativeLevelFaces_Apply(struct NativeLevelFaces *faces, const void *packet, GrVertex *vertices, int count)
 {
 	size_t index = ((uintptr_t)packet - faces->first) / sizeof(POLY_GT3);
@@ -213,7 +218,9 @@ static inline void NativeLevelFaces_Apply(struct NativeLevelFaces *faces, const 
 		vertices[i].b = (u8)(slot >> 16);
 		vertices[i].a = 0;
 	}
+#if defined(CTR_DIAGNOSTICS)
 	NativeLevelFaces_CountDraw(faces);
+#endif
 }
 
 #endif

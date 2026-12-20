@@ -137,7 +137,9 @@ static const struct LevelRenderer classicLevelRenderer = {.draw = RenderLevel_Dr
 enum { LEVEL_SECTOR_MIN_BLOCKS = 3072 };
 static struct NativeWorker *sectorWorker;
 static struct LevelSectorJob sectorJob;
+#if defined(CTR_DIAGNOSTICS)
 static unsigned sectorBatches;
+#endif
 static bool sectorsReady;
 
 // Keep collision-only faces hidden even when looking beyond the camera PVS.
@@ -183,12 +185,12 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 	CTR_STATIC_ASSERT(offsetof(struct LevVertex, color_hi) == 8);
 	residentVertices = malloc(vertexBytes);
 	bool ready = residentVertices && NativeRenderer_UploadLevelMesh(source->ptrVertexArray, vertexBytes, mesh.indices, indexBytes);
-	Platform_Log("[LevelMesh] %s vertices=%d blocks=%d animated=%d vertexBytes=%d indexBytes=%d\n",
-	             ready ? "verified" : "upload failed", source->numVertex, source->numQuadBlock, mesh.animatedBlocks, vertexBytes, indexBytes);
 	if (ready)
 	{
 		memcpy(residentVertices, source->ptrVertexArray, vertexBytes);
+#if defined(CTR_DIAGNOSTICS)
 		int repeated = 0;
+#endif
 		for (int i = 0; i < source->numQuadBlock; i++)
 		{
 			const struct QuadBlock *block = &source->ptrQuadBlockArray[i];
@@ -196,10 +198,16 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 			if (!mesh.animated[i])
 			{
 				mesh.surfaces[i].repeat = DrawLevelOvr1P_SurfaceRepeat(block);
+#if defined(CTR_DIAGNOSTICS)
 				repeated += mesh.surfaces[i].repeat != LEVEL_REPEAT_NONE;
+#endif
 			}
 		}
+#if defined(CTR_DIAGNOSTICS)
+		Platform_Log("[LevelMesh] verified vertices=%d blocks=%d animated=%d vertexBytes=%d indexBytes=%d\n",
+		             source->numVertex, source->numQuadBlock, mesh.animatedBlocks, vertexBytes, indexBytes);
 		Platform_Log("[LevelMesh] repeated layouts=%d\n", repeated);
+#endif
 		mesh.extendedFaces = RenderLevel_ExtendedFaces(source);
 		residentMesh = mesh;
 		if (view->players == 1 && NativeBench_ParallelSectors() && source->numQuadBlock > LEVEL_SECTOR_MIN_BLOCKS)
@@ -214,6 +222,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 	}
 	else
 	{
+		Platform_Log("[LevelMesh] upload failed\n");
 		free(residentVertices);
 		residentVertices = NULL;
 		LevelMesh_Free(&mesh);
@@ -299,7 +308,9 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 			                                          DrawLevelOvr1P_RenderScratch()->depthScale))
 			{
 				preparedSurfaces = sectorJob.results;
+#if defined(CTR_DIAGNOSTICS)
 				sectorBatches++;
+#endif
 			}
 		}
 	}
@@ -317,6 +328,7 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 
 static void RenderLevel_ReleaseMesh(void)
 {
+#if defined(CTR_DIAGNOSTICS)
 	Platform_Log("[LevelMesh] candidates=%u matched=%u indexed=%u sampleIndexed=%u replayIndexed=%u generated=%u\n",
 	             nativeLevelFaces.candidates, nativeLevelFaces.matched, nativeLevelFaces.draws, nativeSampleFaces.draws,
 	             nativeLevelFaces.replayDraws, nativeLevelFaces.generated);
@@ -325,6 +337,7 @@ static void RenderLevel_ReleaseMesh(void)
 	             residentMesh.animatedGrids, residentMesh.animatedTextures, residentMesh.waterGrids);
 	Platform_Log("[LevelMesh] parallel batches=%u\n", sectorBatches);
 	sectorBatches = 0;
+#endif
 	NativeWorker_Destroy(sectorWorker);
 	sectorWorker = NULL;
 	free(sectorJob.results);

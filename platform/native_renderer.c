@@ -42,7 +42,9 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
 extern SDL_Window *g_window;
 
+#if defined(CTR_DIAGNOSTICS)
 #define NATIVE_RENDERER_LOG(fmt, ...)   Platform_Log("[CTR Renderer] " fmt, __VA_ARGS__)
+#endif
 #define NATIVE_RENDERER_ERROR(fmt, ...) Platform_LogError("[CTR Renderer] [%s] - " fmt, __func__, __VA_ARGS__)
 
 #define MAX_NUM_VERTEX_BUFFERS          (2)
@@ -328,6 +330,7 @@ internal int NativeRenderer_InitialiseGLExt(void)
 		return 0;
 	}
 
+#if defined(CTR_DIAGNOSTICS)
 	const char *rend = (const char *)glGetString(GL_RENDERER);
 	const char *vendor = (const char *)glGetString(GL_VENDOR);
 	NATIVE_RENDERER_LOG("*Video adapter: %s by %s\n", rend, vendor);
@@ -338,6 +341,7 @@ internal int NativeRenderer_InitialiseGLExt(void)
 	const char *glslVersionStr = (const char *)glGetString(GL_SHADING_LANGUAGE_VERSION);
 	NATIVE_RENDERER_LOG("*GLSL version: %s\n", glslVersionStr);
 
+#endif
 	return 1;
 }
 

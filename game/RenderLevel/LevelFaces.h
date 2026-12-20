@@ -217,7 +217,9 @@ static inline bool LevelFaces_RecordGrid(struct NativeLevelCommand *cmd, const s
 	memcpy(cmd->corners, offsets, count);
 	cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
 	LevelFaces_SetCommand(cmd, subdivision.base, count, code);
+#if defined(CTR_DIAGNOSTICS)
 	nativeLevelFaces.generated++;
+#endif
 	return true;
 }
 
@@ -228,7 +230,9 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 	{
 		return false;
 	}
+#if defined(CTR_DIAGNOSTICS)
 	nativeLevelFaces.candidates++;
+#endif
 	size_t number;
 	const bool direct = nativeLevelFaces.direct;
 	if (!LevelFaces_Block(block, &number) || (!direct && residentMesh.animated[number]))
@@ -299,7 +303,9 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 		}
 		LevelFaces_SetCommand(cmd, number * len(block->index), count, code);
 	}
+#if defined(CTR_DIAGNOSTICS)
 	nativeLevelFaces.matched++;
+#endif
 	return true;
 }
 

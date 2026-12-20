@@ -32,7 +32,9 @@ struct SceneBuffers
 	u8 *clip;
 	size_t clipBytes;
 	struct ScenePacketList packets;
+#if defined(CTR_DIAGNOSTICS)
 	size_t draws, changed;
+#endif
 };
 
 static struct SceneBuffers sceneBuffers;
@@ -332,7 +334,9 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		{
 			NativeGpu_EndScreenMotion();
 		}
+#if defined(CTR_DIAGNOSTICS)
 		buf->draws += drawn;
+#endif
 		return drawn;
 	}
 	struct mesh_info *mesh = renderCapture.layers.level.first && source->level1 ? source->level1->ptr_mesh_info : NULL;
@@ -351,12 +355,16 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	u8 *scratch = gCTRNativeScratchpadBase;
 	memcpy(buf->scratch, scratch, sizeof(buf->scratch));
 	gCTRNativeScratchpadBase = (u8 *)buf->scratch;
+#if defined(CTR_DIAGNOSTICS)
 	bool changed = false;
+#endif
 	for (int i = 0; !renderCapture.hudOnly && i < renderHistory.views; i++)
 	{
 		struct PushBuffer *pb = &buf->game.pushBuffer[i];
 		CameraView_Rebuild(pb, i, &renderHistory.previous[i], &renderHistory.current[i], source, phase);
+#if defined(CTR_DIAGNOSTICS)
 		changed |= memcmp(&pb->matrix_ViewProj, &source->pushBuffer[i].matrix_ViewProj, sizeof(MATRIX)) != 0;
+#endif
 	}
 	const bool sectorsStarted = mesh && RenderLevel_StartSectors(&buf->game, source->level1, mesh);
 	bool ok = SceneRedraw_Models(buf, phase);
@@ -407,8 +415,10 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		NativePgxp_EndSample();
 	}
 	MainFrame_RegisterGpuLinkRanges(source);
+#if defined(CTR_DIAGNOSTICS)
 	buf->draws += ok;
 	buf->changed += ok && changed;
+#endif
 	return ok;
 }
 
@@ -448,11 +458,13 @@ static void SceneRedraw_Validate(struct GameTracker *game)
 static void SceneRedraw_Shutdown(void)
 {
 	SceneOrder_Shutdown();
+#if defined(CTR_DIAGNOSTICS)
 	if (NativeBench_Redraws() || NativePresentation_Enabled())
 	{
 		printf("[Redraw] passes=%zu movedViews=%zu arenaBytes=%zu historyBytes=%zu\n", sceneBuffers.draws, sceneBuffers.changed,
 		       sceneBuffers.capacity, renderHistory.count * sizeof(struct RenderHistorySlot));
 	}
+#endif
 	free(screenElements.items);
 	screenElements = (struct ScreenElementCapture){0};
 	if (NativeBench_Active())

@@ -17,9 +17,11 @@ struct LevelMesh
 	bool *animated;
 	struct LevelSurface *surfaces;
 	struct LevelSurfaceView surfaceView;
+#if defined(CTR_DIAGNOSTICS)
 	unsigned surfaceDraws, gridDraws, surfaceCulls, tileGrids;
 	unsigned orientedGrids, animatedGrids, animatedTextures, waterGrids;
 	int animatedBlocks;
+#endif
 };
 
 static inline void LevelMesh_Free(struct LevelMesh *mesh)
@@ -86,7 +88,9 @@ static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *l
 			result.indices[i][j] = index;
 			result.animated[i] |= animated[index];
 		}
+#if defined(CTR_DIAGNOSTICS)
 		result.animatedBlocks += result.animated[i];
+#endif
 		result.surfaces[i].doubleSided = (s32)block->draw_order_low < 0;
 		if (valid && !result.animated[i])
 		{

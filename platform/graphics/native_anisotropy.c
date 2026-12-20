@@ -48,7 +48,9 @@ global_variable FilterAtlas s_atlases[] = {
 	{FILTER_PAGE_SIZE, 32, 0, NULL},
 };
 global_variable u64 s_filterClock, s_filterBatchStart;
+#if defined(CTR_DIAGNOSTICS)
 global_variable u32 s_filterUploads;
+#endif
 global_variable GLfloat s_filterLevel;
 global_variable GLint s_filterLayers;
 
@@ -97,11 +99,13 @@ internal void NativeFilter_Init(void)
 
 internal void NativeFilter_Shutdown(void)
 {
+#if defined(CTR_DIAGNOSTICS)
 	if (s_filterClock)
 	{
 		NATIVE_RENDERER_LOG("Texture cache (AF %.1fx): %u uploads for %llu texture lookups\n",
 		                    s_filterMode == FILTER_ANISOTROPIC ? (double)s_filterLevel : 1.0, s_filterUploads, (unsigned long long)s_filterClock);
 	}
+#endif
 	for (size_t i = 0; i < SDL_arraysize(s_atlases); i++)
 	{
 		FilterAtlas *atlas = &s_atlases[i];
@@ -111,7 +115,9 @@ internal void NativeFilter_Shutdown(void)
 		atlas->entries = NULL;
 	}
 	s_filterClock = s_filterBatchStart = 0;
+#if defined(CTR_DIAGNOSTICS)
 	s_filterUploads = 0;
+#endif
 }
 
 internal FilterRegion NativeFilter_Triangle(u16 page, u16 clut, s8 format, u8 x, u8 y, u8 x1, u8 y1, u8 x2, u8 y2)
@@ -347,7 +353,9 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 	}
 
 	NativeFilter_UploadLevels(pixels, size, slot * 2);
+#if defined(CTR_DIAGNOSTICS)
 	s_filterUploads++;
+#endif
 	entry->region = r;
 	entry->blend = !blended ? NATIVE_CLUT_OPAQUE : opaque ? NATIVE_CLUT_MIXED : NATIVE_CLUT_BLENDED;
 	entry->source = source;
