@@ -107,8 +107,16 @@ internal FilterRegion NativeFilter_Region(const GrVertex *v)
 
 internal FilterRegion NativeFilter_CommandRegion(const struct NativeLevelTriangle *t)
 {
-	return NativeFilter_Triangle(t->page, t->clut, t->format, (u8)t->uv[0], t->uv[0] >> 8,
-	                             (u8)t->uv[1], t->uv[1] >> 8, (u8)t->uv[2], t->uv[2] >> 8);
+	// Each packed UV pair occupies one lane. Reduce both byte coordinates together.
+	CTR_STATIC_ASSERT(offsetof(struct NativeLevelTriangle, uv) + sizeof(u64) <= sizeof(struct NativeLevelTriangle));
+	const __m128i uv = _mm_loadl_epi64((const __m128i *)((const u8 *)t + offsetof(struct NativeLevelTriangle, uv)));
+	const __m128i b = _mm_srli_si128(uv, 2);
+	const __m128i c = _mm_srli_si128(uv, 4);
+	const __m128i lo = _mm_min_epu8(_mm_min_epu8(uv, b), c);
+	const __m128i hi = _mm_max_epu8(_mm_max_epu8(uv, b), c);
+	const u32 bounds = _mm_cvtsi128_si32(_mm_unpacklo_epi16(lo, hi));
+	return (FilterRegion){t->page, t->format == TF_16_BIT ? 0 : t->clut, t->format,
+	                      (u8)bounds, (u8)(bounds >> 8), (u8)(bounds >> 16), (u8)(bounds >> 24)};
 }
 
 internal bool NativeFilter_Same(FilterRegion a, FilterRegion b)

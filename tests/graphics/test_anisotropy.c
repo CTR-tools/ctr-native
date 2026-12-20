@@ -129,6 +129,15 @@ int main(void)
 	NativeFilter_Init();
 	GrVertex triangle[3] = {{.page = 0, .clut = 1}, {.u = 3}, {.u = 1}};
 	FilterRegion r = NativeFilter_Region(triangle);
+	for (int i = 0; i < 256; i++)
+	{
+		const struct NativeLevelTriangle t = {
+			.page = 32, .clut = 257, .format = i % 3, .dither = 1, .source = 3,
+			.uv = {i | ((255 - i) << 8), 0x7f80, (255 - i) | (i << 8)},
+		};
+		const FilterRegion expected = NativeFilter_Triangle(t.page, t.clut, t.format, i, 255 - i, 128, 127, 255 - i, i);
+		CTR_TEST_CHECK(NativeFilter_Same(NativeFilter_CommandRegion(&t), expected), "packed UV bounds match scalar bounds");
+	}
 	s_vram.cpuPixels[0] = 0x3210;
 	s_vram.cpuPixels[17] = 1;
 	s_vram.cpuPixels[18] = 0x8000;
