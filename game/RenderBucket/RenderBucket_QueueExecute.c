@@ -613,13 +613,22 @@ static void RenderBucket_AdjustDepthBiasForNormal(struct Instance *inst, int pla
 	// tests the compressed ground normal against the pre-view-transform vector
 	// and biases both OT ranges by +10 when MAC2 is positive.
 	rawView = &RenderBucket_Scratch()->rawView;
-	CTC2((u16)normalX | ((u32)(u16)normalY << 16), 16);
-	CTC2(normalZ, 17);
-	MTC2(CTR_PackS16Pair(rawView->x, rawView->y), 0);
-	MTC2(CTR_PackS16Pair(rawView->z, rawView->w), 1);
-	doCOP2(0x04c6012);
+	s32 distance;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		distance = (normalX * (s16)rawView->x + normalY * (s16)rawView->y + normalZ * (s16)rawView->z) >> 12;
+	}
+	else
+	{
+		CTC2((u16)normalX | ((u32)(u16)normalY << 16), 16);
+		CTC2(normalZ, 17);
+		MTC2(CTR_PackS16Pair(rawView->x, rawView->y), 0);
+		MTC2(CTR_PackS16Pair(rawView->z, rawView->w), 1);
+		doCOP2(0x04c6012);
+		distance = (s32)MFC2(25);
+	}
 
-	if ((s32)MFC2(25) > 0)
+	if (distance > 0)
 	{
 		*normalBias += 10;
 		*reflectBias += 10;
