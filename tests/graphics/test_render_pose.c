@@ -139,6 +139,17 @@ static void TestModelFace(void)
 	CTR_TEST_CHECK((s16)(reflected.xy >> 16) == -11 && RenderFace_Reflect(reflected, -2).xy == corner.xy,
 	               "reflection about an offset plane is reversible");
 	const MATRIX rotation = {.m = {{0, -FP_ONE, 0}, {FP_ONE, 0, 0}, {0, 0, FP_ONE}}, .t = {100, 100, 100}};
+	MATRIX scaled = {.t = {10, 20, 30}};
+	RenderMatrix_Scale(&scaled, &rotation, FP_ONE / 2, -FP_ONE, 2 * FP_ONE);
+	CTR_TEST_CHECK(scaled.m[0][1] == FP_ONE && scaled.m[1][0] == FP_ONE / 2 && scaled.m[2][2] == 2 * FP_ONE,
+	               "model scale applies to columns");
+	RenderMatrix_Compose(&scaled, &rotation, &scaled);
+	CTR_TEST_CHECK(scaled.m[0][0] == -FP_ONE / 2 && scaled.m[1][1] == FP_ONE && scaled.m[2][2] == 2 * FP_ONE &&
+	               scaled.t[0] == 10 && scaled.t[1] == 20 && scaled.t[2] == 30, "view composition preserves translation in place");
+	const s16 row[3] = {INT16_MIN, INT16_MIN, INT16_MIN};
+	CTR_TEST_CHECK(RenderMatrix_Dot(row, INT16_MIN, INT16_MIN, INT16_MIN) == INT16_MAX &&
+	               RenderMatrix_Dot(row, INT16_MAX, INT16_MAX, INT16_MAX) == INT16_MIN, "matrix products saturate after accumulation");
+	CTR_TEST_CHECK(RenderMatrix_Component(-1) == -1, "negative fractional components round down");
 	struct RenderBucketPackedVertex rotated = RenderFace_RotateSplit(&rotation, corner);
 	CTR_TEST_CHECK(rotated.xy == CTR_PackS16Pair(-7, -4) && rotated.z == 12, "split rotation excludes camera translation");
 	matrix.t[2] = 128;

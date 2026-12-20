@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include "RenderVertex.h"
+#include "RenderMatrix.h"
 #include <platform/graphics/native_model_stream.h>
 
 // Screen-space models keep their own lens and skip the world transform stream.
@@ -82,9 +83,7 @@ static inline struct RenderBucketPackedVertex RenderFace_RotateSplit(const MATRI
 	int out[3];
 	for (int i = 0; i < 3; i++)
 	{
-		const s16 *r = matrix->m[i];
-		const s64 d = ((s64)r[0] * x + (s64)r[1] * y + (s64)r[2] * z) >> 12;
-		out[i] = d < INT16_MIN ? INT16_MIN : d > INT16_MAX ? INT16_MAX : (int)d;
+		out[i] = RenderMatrix_Dot(matrix->m[i], x, y, z);
 	}
 	return (struct RenderBucketPackedVertex){CTR_PackS16Pair(out[0], out[1]), (u32)out[2]};
 }

@@ -328,7 +328,6 @@ struct RenderBucketMatrixState
 	const struct CameraProjection *projection;
 	double rotation[9], translation[3];
 	bool composed;
-	int scratch74;
 	int scratch76;
 	int scratch78;
 	u32 m0;
@@ -1125,6 +1124,13 @@ static void RenderBucket_GetViewPosition(const struct RenderPose *pose, struct P
 	pos.vy = RenderBucket_MipsSub(pose->matrix.t[1], pb->pos.y);
 	pos.vz = RenderBucket_MipsSub(pose->matrix.t[2], pb->pos.z);
 	RenderBucket_StoreRawViewScratch(&pos);
+	if (renderCapture.renderer.nativeModels)
+	{
+		viewPos->vx = RenderMatrix_Dot(pb->matrix_ViewProj.m[0], pos.vx, pos.vy, pos.vz);
+		viewPos->vy = RenderMatrix_Dot(pb->matrix_ViewProj.m[1], pos.vx, pos.vy, pos.vz);
+		viewPos->vz = RenderMatrix_Dot(pb->matrix_ViewProj.m[2], pos.vx, pos.vy, pos.vz);
+		return;
+	}
 
 	// NOTE(aalhendi): Source-backs QueueDraw's view-space position transform at
 	// 0x80070a1c-0x80070ae0. Retail routes the camera-relative vector through the
@@ -1167,9 +1173,12 @@ static void RenderBucket_StoreMvpTranslation(struct InstDrawPerPlayer *idpp, con
 	idpp->mvp.t[0] = viewPos->vx;
 	idpp->mvp.t[1] = viewPos->vy;
 	idpp->mvp.t[2] = viewPos->vz;
-	CTC2(viewPos->vx, 5);
-	CTC2(viewPos->vy, 6);
-	CTC2(viewPos->vz, 7);
+	if (!renderCapture.renderer.nativeModels)
+	{
+		CTC2(viewPos->vx, 5);
+		CTC2(viewPos->vy, 6);
+		CTC2(viewPos->vz, 7);
+	}
 }
 
 static struct ModelHeader *RenderBucket_SelectModelHeader(struct Instance *inst, struct PushBuffer *pb, int *lodIndexOut, int *lodExhaustedOut, int viewDepth)
@@ -1292,27 +1301,10 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 	u32 scaledY;
 	u32 scaledZ;
 
-	// NOTE(aalhendi): Retail 0x80070b38-0x80070c18 computes the m3x3 tuple
-	// through t3/t4/t5/t6/t7, ModelHeader scale, and helper 0x8006c49c. The
-	// later IDPP store happens after frame selection at 0x80070dfc.
-	// NOTE(aalhendi): Retail treats MATRIX halfwords as packed GTE register words here.
-	m0 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[0][0]));
-	m1 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[0][2]));
-	m2 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[1][1]));
-	m3 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[2][0]));
-	m4 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[2][2]));
-	RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
-
 	depthShift = (RenderBucket_MipsSub(viewDepth, 0x1000) < 0) ? 2 : 0;
 	scaleXYShift = 0x12 - depthShift;
 	scaleZShift = 2 - depthShift;
 	packedScaleXY = RenderBucket_ReadPackedWord(&mh->scale.x);
-
-	CTC2((packedScaleXY << 16) >> scaleXYShift, 16);
-	CTC2(0, 17);
-	CTC2(packedScaleXY >> scaleXYShift, 18);
-	CTC2(0, 19);
-	CTC2((u16)mh->scale.z >> scaleZShift, 20);
 
 	scaleX = pose->scale.x;
 	scaleY = pose->scale.y;
@@ -1326,6 +1318,27 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 		scaleZ = RenderBucket_MipsMulLoSra12(pixelScale, scaleZ);
 	}
 
+	if (renderCapture.renderer.nativeModels)
+	{
+		const s16 x = RenderMatrix_Component((s16)((u16)mh->scale.x >> scaleZShift) * (s16)scaleX);
+		const s16 y = RenderMatrix_Component((s16)((u16)mh->scale.y >> scaleZShift) * (s16)scaleY);
+		const s16 z = RenderMatrix_Component((s16)((u16)mh->scale.z >> scaleZShift) * (s16)scaleZ);
+		matrixState->scratch76 = y;
+		matrixState->scratch78 = z;
+		MATRIX model = {0};
+		RenderMatrix_Scale(&model, &pose->matrix, x, y, z);
+		RenderBucket_LoadMatrixWords(&model, &matrixState->m0, &matrixState->m1, &matrixState->m2, &matrixState->m3, &matrixState->m4);
+		return;
+	}
+
+	RenderBucket_LoadMatrixWords(&pose->matrix, &m0, &m1, &m2, &m3, &m4);
+	RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
+	CTC2((packedScaleXY << 16) >> scaleXYShift, 16);
+	CTC2(0, 17);
+	CTC2(packedScaleXY >> scaleXYShift, 18);
+	CTC2(0, 19);
+	CTC2((u16)mh->scale.z >> scaleZShift, 20);
+
 	MTC2(RenderBucket_PackXY(scaleX, scaleY), 0);
 	MTC2(scaleZ, 1);
 	doCOP2(0x04c6012);
@@ -1333,7 +1346,6 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 	scaledX = MFC2(9);
 	scaledY = MFC2(10);
 	scaledZ = MFC2(11);
-	matrixState->scratch74 = (s16)scaledX;
 	matrixState->scratch76 = (s16)scaledY;
 	matrixState->scratch78 = (int)scaledZ;
 	// NOTE(aalhendi): Retail passes the lcv0 result as a diagonal matrix into helper 0x8006c49c.
@@ -1359,14 +1371,17 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 	u32 m3;
 	u32 m4;
 
-	// NOTE(aalhendi): Source-backs QueueDraw's normal MVP rotation path through
-	// helper 0x8006c558. Split/reflection variants keep a separate projection
-	// matrix because retail projects bounds through live GTE state while storing
-	// a different matrix in IDPP for Execute.
-	RenderBucket_LoadMatrixWords(&idpp->m3x3, &m0, &m1, &m2, &m3, &m4);
-	RenderBucket_GteLoadLightMatrixWords(&pb->matrix_ViewProj);
-	RenderBucket_GteMulLightMatrixColumns(&m0, &m1, &m2, &m3, &m4);
-	RenderBucket_StoreMatrixWords(&idpp->mvp, m0, m1, m2, m3, m4);
+	if (renderCapture.renderer.nativeModels)
+	{
+		RenderMatrix_Compose(&idpp->mvp, &pb->matrix_ViewProj, &idpp->m3x3);
+	}
+	else
+	{
+		RenderBucket_LoadMatrixWords(&idpp->m3x3, &m0, &m1, &m2, &m3, &m4);
+		RenderBucket_GteLoadLightMatrixWords(&pb->matrix_ViewProj);
+		RenderBucket_GteMulLightMatrixColumns(&m0, &m1, &m2, &m3, &m4);
+		RenderBucket_StoreMatrixWords(&idpp->mvp, m0, m1, m2, m3, m4);
+	}
 
 	if (state->projection || NATIVE_PGXP_ACTIVE())
 	{
@@ -1398,7 +1413,10 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 	}
 
 	*projectionMvp = idpp->mvp;
-	RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
+	if (!renderCapture.renderer.nativeModels)
+	{
+		RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
+	}
 }
 
 static void RenderBucket_BuildSplitViewMvp(struct PushBuffer *pb, struct InstDrawPerPlayer *idpp, MATRIX *projectionMvp)
@@ -1408,6 +1426,16 @@ static void RenderBucket_BuildSplitViewMvp(struct PushBuffer *pb, struct InstDra
 	u32 m2;
 	u32 m3;
 	u32 m4;
+
+	if (renderCapture.renderer.nativeModels)
+	{
+		// Bounds use the full product. Split vertices are already rotated
+		// in model space when the draw pass applies the camera.
+		*projectionMvp = idpp->mvp;
+		RenderMatrix_Compose(projectionMvp, &pb->matrix_ViewProj, &idpp->m3x3);
+		memcpy(idpp->mvp.m, pb->matrix_ViewProj.m, sizeof(idpp->mvp.m));
+		return;
+	}
 
 	// NOTE(aalhendi): Source-backs QueueDraw 0x80070ea4-0x80070ed8. Retail
 	// composes the projection matrix, stores the PushBuffer view matrix in IDPP,
@@ -1470,10 +1498,18 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 		viewX = RenderBucket_MipsSub(0, viewX);
 	}
 
-	MTC2(viewX, 9);
-	MTC2(viewZ, 10);
-	doCOP2(0x0a00428);
-	length = SquareRoot0_stub(RenderBucket_MipsAdd(MFC2(25), MFC2(26)));
+	if (renderCapture.renderer.nativeModels)
+	{
+		const double x = (s16)viewX, z = (s16)viewZ;
+		length = (int)sqrt(x * x + z * z);
+	}
+	else
+	{
+		MTC2(viewX, 9);
+		MTC2(viewZ, 10);
+		doCOP2(0x0a00428);
+		length = SquareRoot0_stub(RenderBucket_MipsAdd(MFC2(25), MFC2(26)));
+	}
 	// NOTE(aalhendi): Retail falls through to raw divs by this value; native
 	// keeps the host from trapping on impossible/degenerate camera-facing input.
 	if (length == 0)
@@ -1486,6 +1522,24 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 	m2 = 0x1000;
 	m3 = (u16)RenderBucket_MipsSub(0, m1);
 	m4 = m0;
+
+	if (renderCapture.renderer.nativeModels)
+	{
+		const MATRIX facing = {.m = {{(s16)m0, 0, (s16)m1}, {0, FP_ONE, 0}, {(s16)m3, 0, (s16)m4}}};
+		// The packed tilt word 0xfffff600 supplies both Y and Z coefficients.
+		const MATRIX tilt = {.m = {{FP_ONE, 0, 0}, {0, -5 * FP_ONE / 8, -1}, {0, 0, FP_ONE}}};
+		RenderMatrix_Compose(&idpp->mvp, &idpp->m3x3, &facing);
+		RenderMatrix_Compose(&idpp->mvp, &tilt, &idpp->mvp);
+		if (Widescreen_GetFactor() != 1000)
+		{
+			for (int col = 0; col < 3; col++)
+			{
+				idpp->mvp.m[0][col] = Widescreen_ScaleWidth(idpp->mvp.m[0][col]);
+			}
+		}
+		*projectionMvp = idpp->mvp;
+		return;
+	}
 
 	RenderBucket_GteLoadRotMatrixWords(matrixState->m0, matrixState->m1, matrixState->m2, matrixState->m3, matrixState->m4);
 	RenderBucket_GteScaleMatrixColumns(&m0, &m1, &m2, &m3, &m4);

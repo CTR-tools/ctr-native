@@ -54,7 +54,7 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 
 	if (projection)
 	{
-		NativeProjection_LoadBank(4, NULL, result);
+		// Native retains the translation in the queued model projection.
 		return;
 	}
 
