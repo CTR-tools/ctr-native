@@ -273,6 +273,13 @@ int main(void)
 	NativePgxp_ClearPosition(queued);
 	CTR_TEST_CHECK(LevelPositions_Get(queued, queued, out) && !memcmp(out, exact, sizeof(out)), "queued precision is independent of PGXP");
 	LevelPositions_End();
+	LevelPositions_Begin(0, 1);
+	CTR_TEST_CHECK(!LevelPositions_Get(outside, outside, out) && out[0] == 1,
+	               "a native view without clip storage uses integer coordinates");
+	LevelPositions_Clear(outside);
+	LevelPositions_End();
+	CTR_TEST_CHECK(NativePgxp_GetPosition(outside, outside, out) && !memcmp(out, exact, sizeof(out)),
+	               "a native view without clip storage leaves PGXP untouched");
 	LevelPositions_Release();
 	return CtrTest_Summary();
 }

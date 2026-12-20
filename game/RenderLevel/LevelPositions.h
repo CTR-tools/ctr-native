@@ -38,6 +38,8 @@ static inline void LevelPositions_Select(const void *start)
 static inline void LevelPositions_Begin(size_t bytes, unsigned views)
 {
 	levelPositions.stride = 0;
+	// Native still owns the view if precision storage is unavailable.
+	levelPositions.views = views;
 	const size_t stride = bytes / sizeof(struct DrawLevelOvr1PClipRecordVertex);
 	const size_t count = stride * views;
 	if (count > levelPositions.capacity)
@@ -54,13 +56,13 @@ static inline void LevelPositions_Begin(size_t bytes, unsigned views)
 	// carry over an unwritten slot from the preceding draw.
 	memset(levelPositions.scratch, 0, sizeof(levelPositions.scratch));
 	levelPositions.scratchBase = CTR_SCRATCHPAD_BASE;
-	levelPositions.views = views;
 	levelPositions.stride = stride;
 	LevelPositions_Select(data.PtrClipBuffer[0]);
 }
 
 static inline void LevelPositions_End(void)
 {
+	levelPositions.views = 0;
 	levelPositions.stride = 0;
 }
 
@@ -93,7 +95,7 @@ static inline struct LevelPosition *LevelPositions_Slot(const void *key)
 static inline bool LevelPositions_Get(const void *key, const s16 *vector, float *out)
 {
 	const struct LevelPosition *slot = LevelPositions_Slot(key);
-	if (!slot && !levelPositions.stride)
+	if (!slot && !levelPositions.views)
 	{
 		return NativePgxp_GetPosition(key, vector, out);
 	}
@@ -110,7 +112,7 @@ static inline void LevelPositions_Set(const void *key, const s16 *vector, const 
 	struct LevelPosition *slot = LevelPositions_Slot(key);
 	if (!slot)
 	{
-		if (!levelPositions.stride)
+		if (!levelPositions.views)
 		{
 			NativePgxp_SetPosition(key, vector, value);
 		}
@@ -128,7 +130,7 @@ static inline void LevelPositions_Clear(const void *key)
 	{
 		slot->valid = false;
 	}
-	else if (!levelPositions.stride)
+	else if (!levelPositions.views)
 	{
 		NativePgxp_ClearPosition(key);
 	}

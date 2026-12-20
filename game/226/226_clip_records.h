@@ -44,7 +44,7 @@ static void DrawLevelOvr1P_CopyClipRecordVertex(struct DrawLevelOvr1PClipRecordV
 	CTR_COPY_VEC3(dst->pos, src->pos);
 	dst->flags = src->flags;
 	DrawLevelOvr1P_CopyColorWord(dst->color_hi, src->color_hi);
-	if (levelPositions.stride)
+	if (levelPositions.views)
 	{
 		float value[3];
 		if (LevelPositions_Get(src->pos, src->pos, value))
