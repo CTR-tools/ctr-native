@@ -199,11 +199,16 @@ struct RenderBucketSplitVertex
 	u32 color;
 	u16 uv;
 	s16 splitDist;
-	u32 sxy;
-	u32 sz;
+	union
+	{
+		struct
+		{
+			u32 sxy;
+			u32 sz;
+		};
+		NativeProjectionVertex point;
+	};
 };
-
-CTR_STATIC_ASSERT(sizeof(struct RenderBucketSplitVertex) == 0x18);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketSplitVertex, xy) == 0x0);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketSplitVertex, z) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketSplitVertex, color) == 0x8);
@@ -335,7 +340,7 @@ struct RenderBucketMatrixState
 
 struct RenderBucketProjectedRegs
 {
-	NativeProjectionVertex points[3];
+	bool saved;
 	u32 sxy0;
 	u32 sz1;
 	u32 sxy1;
@@ -2325,7 +2330,7 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 	return result;
 }
 
-static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVertex(u32 command, u16 stackIndex,
+static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVertex(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex,
                                                                                     struct RenderBucketUncompressResult result)
 {
 	u8 flags = (command >> 24) & 0xff;
@@ -2333,6 +2338,13 @@ static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVer
 
 	if ((flags & 4) != 0)
 	{
+		return result;
+	}
+
+	if (ctx->models)
+	{
+		result.packed = RenderFace_RotateSplit(&ctx->idpp->m3x3, result.packed);
+		*scratchVertex = result.packed;
 		return result;
 	}
 
@@ -2349,14 +2361,14 @@ static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVer
 
 static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame_Split(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
 {
-	return RenderBucket_TransformSplitDecodedVertex(command, stackIndex, RenderBucket_UncompressAnimationFrame(ctx, command, stackIndex));
+	return RenderBucket_TransformSplitDecodedVertex(ctx, command, stackIndex, RenderBucket_UncompressAnimationFrame(ctx, command, stackIndex));
 }
 
 static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame_ReflectNextFrame(struct RenderBucketDrawContext *ctx, u32 command,
                                                                                                   u16 stackIndex)
 {
 	// Decode through 0x8006b24c semantics, then apply the split transform.
-	return RenderBucket_TransformSplitDecodedVertex(command, stackIndex, RenderBucket_UncompressAnimationFrame_NextFrame(ctx, command, stackIndex));
+	return RenderBucket_TransformSplitDecodedVertex(ctx, command, stackIndex, RenderBucket_UncompressAnimationFrame_NextFrame(ctx, command, stackIndex));
 }
 
 static struct RenderBucketUncompressResult RenderBucket_DispatchUncompressAnimationFrame(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
@@ -2464,11 +2476,6 @@ static void RenderBucket_LoadPrimRTPT(struct RenderBucketDrawContext *ctx)
 	gte_rtpt();
 }
 
-static void RenderBucket_RestorePoint(int slot, NativeProjectionVertex point)
-{
-	NativeProjection_ProjectAt(slot, point.x, point.y, point.w, point.value);
-}
-
 static void RenderBucket_LoadPrimRTPS(struct RenderBucketDrawContext *ctx, int reuseFirstVertex)
 {
 	if (reuseFirstVertex != 0)
@@ -2480,10 +2487,6 @@ static void RenderBucket_LoadPrimRTPS(struct RenderBucketDrawContext *ctx, int r
 		// sequence at 0x8006a680-0x8006a690: copy SXY0/SZ1 into the RTPS FIFO
 		// before projecting the new vertex.
 		MTC2(sxy0, 13);
-		if (ctx->models)
-		{
-			RenderBucket_RestorePoint(1, NativeProjection_Read(0));
-		}
 		MTC2(sz1, 18);
 	}
 
@@ -2495,14 +2498,7 @@ static void RenderBucket_LoadPrimRTPS(struct RenderBucketDrawContext *ctx, int r
 
 static void RenderBucket_StoreProjectedRegs(struct RenderBucketProjectedRegs *regs)
 {
-	// Preserve the actual strip corners across split and mirror passes.
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		for (int i = 0; i < 3; i++)
-		{
-			regs->points[i] = NativeProjection_Read(i);
-		}
-	}
+	regs->saved = true;
 	regs->sxy0 = MFC2(12);
 	regs->sz1 = MFC2(17);
 	regs->sxy1 = MFC2(13);
@@ -2513,19 +2509,16 @@ static void RenderBucket_StoreProjectedRegs(struct RenderBucketProjectedRegs *re
 
 static void RenderBucket_LoadProjectedRegs(const struct RenderBucketProjectedRegs *regs)
 {
+	if (!regs->saved)
+	{
+		return;
+	}
 	MTC2(regs->sxy0, 12);
 	MTC2(regs->sz1, 17);
 	MTC2(regs->sxy1, 13);
 	MTC2(regs->sz2, 18);
 	MTC2(regs->sxy2, 14);
 	MTC2(regs->sz3, 19);
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		for (int i = 0; i < 3; i++)
-		{
-			RenderBucket_RestorePoint(i, regs->points[i]);
-		}
-	}
 }
 
 static int RenderBucket_RestoreProjectedRegsAndReturn(const struct RenderBucketProjectedRegs *regs, int ret)
@@ -2716,15 +2709,20 @@ static u8 RenderBucket_SaturateU8(int value)
 	return (u8)value;
 }
 
-static NativeProjectionVertex RenderBucket_ProjectedPoint(int i)
+static int RenderBucket_NativeFacing(struct RenderBucketDrawContext *ctx, u32 command, const NativeProjectionVertex points[3])
 {
-	const u32 xy = MFC2(12 + i);
-	NativeProjectionVertex point = NativeProjection_Read(i);
-	if (point.value != xy)
+	const int sign = RenderFace_ScreenArea(points) < 0 ? -1 : 0;
+	return sign ^ (s16)ctx->idpp->instFlags ^ (int)(command << 2);
+}
+
+static int RenderBucket_Facing(struct RenderBucketDrawContext *ctx, u32 command)
+{
+	if (ctx->models)
 	{
-		point = (NativePgxpVertex){(s16)xy, (s16)(xy >> 16), 0, xy};
+		return RenderBucket_NativeFacing(ctx, command, ctx->screen);
 	}
-	return point;
+	gte_nclip();
+	return MFC2_S(24) ^ (s16)ctx->idpp->instFlags ^ (int)(command << 2);
 }
 
 struct RenderBucketSpecialFace
@@ -2757,10 +2755,10 @@ static int RenderBucket_EmitSpecial(struct RenderBucketDrawContext *ctx, u32 *ot
 		const struct RenderBucketSplitVertex *v = face.split[i];
 		if (!v)
 		{
-			triangle->position[i] = RenderBucket_ProjectedPoint(i);
+			triangle->position[i] = ctx->screen[i];
 			continue;
 		}
-		triangle->position[i] = (NativePgxpVertex){(s16)v->sxy, (s16)(v->sxy >> 16), v->sz, v->sxy};
+		triangle->position[i] = v->point;
 		if (tex)
 		{
 			triangle->uv[i] = (triangle->uv[i] & 0xffff0000u) | v->uv;
@@ -2811,7 +2809,7 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			triangle->position[i] = (NativePgxpVertex){(s16)v.xy, (s16)(v.xy >> 16), (s16)v.z, 0};
 			continue;
 		}
-		triangle->position[i] = ctx->projectScreen ? ctx->screen[i] : RenderBucket_ProjectedPoint(i);
+		triangle->position[i] = ctx->screen[i];
 	}
 	if (tex)
 	{
@@ -2919,10 +2917,7 @@ static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDra
 		return 0;
 	}
 
-	// Retail inputs live in scratch/GTE registers; native passes the same state
-	// through RenderBucketDrawContext and the current projected GTE FIFO.
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_Facing(ctx, command);
 	if (signedTest < 0)
 	{
 		otEntry++;
@@ -3065,9 +3060,9 @@ static int RenderBucket_DrawInstPrim_DepthFadeAtRange(struct RenderBucketDrawCon
 
 	// Fade each rolling vertex color by SZ1/SZ2/SZ3, skip black triangles, then
 	// emits a textured GT3 with the normal 0x09 OT tag length.
-	color0 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[1], MFC2_S(17));
-	color1 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[2], MFC2_S(18));
-	color2 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[3], MFC2_S(19));
+	color0 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[1], ctx->models ? (int)ctx->screen[0].w : MFC2_S(17));
+	color1 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[2], ctx->models ? (int)ctx->screen[1].w : MFC2_S(18));
+	color2 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[3], ctx->models ? (int)ctx->screen[2].w : MFC2_S(19));
 
 	if ((color0 | color1 | color2) == 0)
 	{
@@ -3153,8 +3148,7 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 	// NOTE(aalhendi): Source-backs retail primitive writer 0x8006c778-0x8006c920.
 	// It derives side from NCLIP, lights the first rolling RGB word, then emits
 	// a textured FT3 with side-dependent code/tpage bits.
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_Facing(ctx, command);
 	if (signedTest < 0)
 	{
 		otEntry++;
@@ -3468,11 +3462,16 @@ static int RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(struct RenderBucketDra
 		return 0;
 	}
 
-	RenderBucket_LoadSplitPrimColors(ctx, otEntry, v0->color, v1->color, v2->color);
+	const bool direct = ctx->models && !ctx->idpp->alphaScale;
+	if (!direct)
+	{
+		RenderBucket_LoadSplitPrimColors(ctx, otEntry, v0->color, v1->color, v2->color);
+	}
 	if (ctx->models)
 	{
 		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
-		    .split = {v0, v1, v2}, .colors = {MFC2(20), MFC2(21), MFC2(22)},
+		    .split = {v0, v1, v2}, .colors = {direct ? v0->color : (u32)MFC2(20), direct ? v1->color : (u32)MFC2(21),
+		                                        direct ? v2->color : (u32)MFC2(22)},
 		    .blend = tex && (tex->tpage & 0x60) != 0x60});
 	}
 
@@ -3527,15 +3526,21 @@ static u32 RenderBucket_TextureWordWithSplitUv(u32 texWord, u16 uv)
 	return (texWord & 0xffff0000U) | uv;
 }
 
-static void RenderBucket_LoadSplitProjectedRegs(const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
+static int RenderBucket_SplitFacing(struct RenderBucketDrawContext *ctx, u32 command, const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
                                                 const struct RenderBucketSplitVertex *v2)
 {
+	if (ctx->models)
+	{
+		const NativeProjectionVertex points[] = {v0->point, v1->point, v2->point};
+		return RenderBucket_NativeFacing(ctx, command, points);
+	}
 	MTC2(v0->sxy, 12);
 	MTC2(v0->sz, 17);
 	MTC2(v1->sxy, 13);
 	MTC2(v1->sz, 18);
 	MTC2(v2->sxy, 14);
 	MTC2(v2->sz, 19);
+	return RenderBucket_Facing(ctx, command);
 }
 
 static u32 RenderBucket_LightFlatTextureColor(u32 sourceColor, int signedTest)
@@ -3629,9 +3634,9 @@ static int RenderBucket_DrawSplitPrimitiveDepthFadeAtRange(struct RenderBucketDr
 		return 0;
 	}
 
-	color0 = RenderBucket_DepthFadeColor(v0->color, (int)v0->sz);
-	color1 = RenderBucket_DepthFadeColor(v1->color, (int)v1->sz);
-	color2 = RenderBucket_DepthFadeColor(v2->color, (int)v2->sz);
+	color0 = RenderBucket_DepthFadeColor(v0->color, ctx->models ? (int)v0->point.w : (int)v0->sz);
+	color1 = RenderBucket_DepthFadeColor(v1->color, ctx->models ? (int)v1->point.w : (int)v1->sz);
+	color2 = RenderBucket_DepthFadeColor(v2->color, ctx->models ? (int)v2->point.w : (int)v2->sz);
 	if ((color0 | color1 | color2) == 0)
 	{
 		return 0;
@@ -3790,9 +3795,7 @@ static int RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(struct RenderBuck
 		return 0;
 	}
 
-	RenderBucket_LoadSplitProjectedRegs(v0, v1, v2);
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_SplitFacing(ctx, command, v0, v1, v2);
 	if (signedTest < 0)
 	{
 		otEntry++;
@@ -3857,9 +3860,7 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 		return 0;
 	}
 
-	RenderBucket_LoadSplitProjectedRegs(v0, v1, v2);
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_SplitFacing(ctx, command, v0, v1, v2);
 	if (signedTest < 0)
 	{
 		otEntry++;
@@ -3967,7 +3968,14 @@ static void RenderBucket_BuildDepthSplitIntersection(struct RenderBucketDrawCont
 {
 	dst->z = (u32)ctx->splitPlane;
 	RenderBucket_SplitInterpolateVertex(dst, from, to, hasTexture);
-	RenderBucket_ProjectSplitVertex(ctx, dst);
+	if (ctx->models)
+	{
+		dst->point = RenderFace_Intersection(from->point, to->point, from->splitDist, to->splitDist);
+	}
+	else
+	{
+		RenderBucket_ProjectSplitVertex(ctx, dst);
+	}
 }
 
 static int RenderBucket_SelectDepthSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
@@ -4009,7 +4017,11 @@ static int RenderBucket_DrawSplitClipped(struct RenderBucketDrawContext *ctx, u3
 	int signMask = 0;
 
 	RenderBucket_AssignSplitUvs(ctx, tex);
-	RenderBucket_StoreProjectedRegs(&savedRegs);
+	savedRegs.saved = false;
+	if (!ctx->models)
+	{
+		RenderBucket_StoreProjectedRegs(&savedRegs);
+	}
 
 	a = &ctx->tempSplit[1];
 	b = &ctx->tempSplit[2];
@@ -4145,7 +4157,14 @@ static void RenderBucket_BuildWaterSplitIntersection(struct RenderBucketDrawCont
                                                      const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to, int hasTexture)
 {
 	RenderBucket_WaterSplitInterpolateVertex(ctx, dst, from, to, hasTexture, ctx->idpp->splitLine);
-	RenderBucket_ProjectSplitVertex(ctx, dst);
+	if (ctx->models)
+	{
+		dst->point = RenderFace_Intersection(from->point, to->point, from->splitDist, to->splitDist);
+	}
+	else
+	{
+		RenderBucket_ProjectSplitVertex(ctx, dst);
+	}
 }
 
 static int RenderBucket_SelectWaterSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
@@ -4219,9 +4238,18 @@ static int RenderBucket_ApplyWaterSplitSideSelector(struct RenderBucketDrawConte
 			v0->color = RenderBucket_WaterSplitDimColor(v0->color);
 			v1->color = RenderBucket_WaterSplitDimColor(v1->color);
 			v2->color = RenderBucket_WaterSplitDimColor(v2->color);
-			v0->sxy = RenderBucket_WaterSplitOffsetSxyX(v0->sxy);
-			v1->sxy = RenderBucket_WaterSplitOffsetSxyX(v1->sxy);
-			v2->sxy = RenderBucket_WaterSplitOffsetSxyX(v2->sxy);
+			if (ctx->models)
+			{
+				v0->point.x += 3;
+				v1->point.x += 3;
+				v2->point.x += 3;
+			}
+			else
+			{
+				v0->sxy = RenderBucket_WaterSplitOffsetSxyX(v0->sxy);
+				v1->sxy = RenderBucket_WaterSplitOffsetSxyX(v1->sxy);
+				v2->sxy = RenderBucket_WaterSplitOffsetSxyX(v2->sxy);
+			}
 		}
 		return 1;
 	}
@@ -4262,7 +4290,11 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 	int signMask = 0;
 
 	RenderBucket_AssignSplitUvs(ctx, tex);
-	RenderBucket_StoreProjectedRegs(&savedRegs);
+	savedRegs.saved = false;
+	if (!ctx->models)
+	{
+		RenderBucket_StoreProjectedRegs(&savedRegs);
+	}
 
 	a = &ctx->tempSplit[1];
 	b = &ctx->tempSplit[2];
@@ -4411,6 +4443,7 @@ static struct RenderPoseSlot *RenderBucket_ModelPose(const struct RenderBucketDr
 static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx)
 {
 	const u32 prim = (u32)ctx->inst->funcPtr[1];
+	ctx->projectScreen = ctx->models != NULL;
 	if (!ctx->models ||
 	    (prim != RB_RETAIL_INST_PRIM_NORMAL && prim != RB_RETAIL_INST_PRIM_SELECT_RANGE && prim != RB_RETAIL_INST_PRIM_CLAMP_DEPTH))
 	{
@@ -4423,9 +4456,9 @@ static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx
 	const struct NativeModelTransform *transform = &ctx->models->transforms[ctx->queueIndex];
 	if (!ctx->transformWorld || !transform->lens[2])
 	{
-		ctx->projectScreen = true;
 		return;
 	}
+	ctx->projectScreen = false;
 	ctx->transform = ctx->queueIndex + 1;
 	ProjectionEye_FromRows(ctx->eye, transform->rows);
 }
@@ -4433,10 +4466,19 @@ static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx
 // The mixed ordering table still uses integer depth. Face orientation in
 // model space avoids projecting the three vertices just to run NCLIP.
 static bool RenderBucket_ModelFace(struct RenderBucketDrawContext *ctx, u32 command, int *depthMac0,
-                                   int depths[3], bool extend, bool reuseFirst)
+                                   int depths[3], bool extend, bool reuseFirst, bool mirror)
 {
 	const MATRIX *m = &ctx->idpp->mvp;
 	const struct RenderBucketPackedVertex *vertices = &ctx->tempPacked[1];
+	struct RenderBucketPackedVertex reflected[3];
+	if (mirror)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			reflected[i] = RenderFace_Reflect(vertices[i], ctx->idpp->splitLine);
+		}
+		vertices = reflected;
+	}
 	// Advance even for rejected triangles. The next strip face shares two points.
 	if (extend)
 	{
@@ -4454,7 +4496,8 @@ static bool RenderBucket_ModelFace(struct RenderBucketDrawContext *ctx, u32 comm
 	depths[2] = RenderFace_Depth(m, vertices[2]);
 	if (ctx->projectScreen)
 	{
-		const struct NativeModelProjection *view = &ctx->models->projections[ctx->queueIndex];
+		const struct NativeModelProjection *view = ctx->queueIndex < ctx->models->transformCount
+		    ? &ctx->models->projections[ctx->queueIndex] : NULL;
 		NativeProjectionVertex *p = ctx->screen;
 		if (extend)
 		{
@@ -4490,15 +4533,32 @@ static bool RenderBucket_ModelFace(struct RenderBucketDrawContext *ctx, u32 comm
 	{
 		const NativeProjectionVertex *p = ctx->screen;
 		const double area = ctx->projectScreen
-		    ? ((double)p[1].x - p[0].x) * ((double)p[2].y - p[0].y) - ((double)p[1].y - p[0].y) * ((double)p[2].x - p[0].x)
+		    ? RenderFace_ScreenArea(p)
 		    : RenderFace_Area(ctx->eye, vertices[0], vertices[1], vertices[2]);
 		const bool reverse = (s32)((u32)(s32)(s16)ctx->idpp->instFlags ^ (command << 2)) < 0;
-		if (reverse ? area >= 0 : area <= 0)
+		if ((reverse != mirror) ? area >= 0 : area <= 0)
 		{
 			return false;
 		}
 	}
 	*depthMac0 = sum * (FP_ONE / 3);
+	return true;
+}
+
+static bool RenderBucket_ProjectSpecial(struct RenderBucketDrawContext *ctx, u32 command, bool mirror, int *depth)
+{
+	int depths[3];
+	ctx->projectScreen = true;
+	// The strip already contains the reused model-space corners. Project
+	// each side independently so a rejected mirror cannot disturb the original.
+	if (!RenderBucket_ModelFace(ctx, command, depth, depths, false, false, mirror))
+	{
+		return false;
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		ctx->tempSplit[i + 1].point = ctx->screen[i];
+	}
 	return true;
 }
 
@@ -4599,7 +4659,7 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			int shouldDraw;
 
 			shouldDraw = ctx->transform || ctx->projectScreen
-			    ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0, depths, useRtps, reuseFirstVertex)
+			    ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0, depths, useRtps, reuseFirstVertex, false)
 			    : RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
@@ -4664,10 +4724,6 @@ static void RenderBucket_LoadSpecialMirroredRTPS(struct RenderBucketDrawContext 
 		// reuses the first original FIFO vertex, it also copies the previous
 		// mirrored SXY0/SZ1 scratch pair into the mirrored SXY1/SZ2 slot.
 		// Reflection repeats this at 0x8006ccf4-0x8006cd00.
-		if (ctx->models)
-		{
-			ctx->specialMirrorRegs.points[1] = ctx->specialMirrorRegs.points[0];
-		}
 		ctx->specialMirrorRegs.sxy1 = ctx->specialMirrorRegs.sxy0;
 		ctx->specialMirrorRegs.sz2 = ctx->specialMirrorRegs.sz1;
 	}
@@ -4678,11 +4734,6 @@ static void RenderBucket_LoadSpecialMirroredRTPS(struct RenderBucketDrawContext 
 	MTC2(ctx->specialMirrorRegs.sz2, 18);
 	MTC2(ctx->specialMirrorRegs.sxy2, 14);
 	MTC2(ctx->specialMirrorRegs.sz3, 19);
-	if (ctx->models)
-	{
-		RenderBucket_RestorePoint(1, ctx->specialMirrorRegs.points[1]);
-		RenderBucket_RestorePoint(2, ctx->specialMirrorRegs.points[2]);
-	}
 	gte_rtps();
 }
 
@@ -4710,6 +4761,21 @@ static int RenderBucket_DrawSpecialMirroredPass(struct RenderBucketDrawContext *
 
 static int RenderBucket_DrawSpecialPrimitive(struct RenderBucketDrawContext *ctx, u32 command, int useRtps, int reuseFirstVertex, struct TextureLayout *tex)
 {
+	if (ctx->models)
+	{
+		int depth;
+		if (RenderBucket_ProjectSpecial(ctx, command, true, &depth) &&
+		    RenderBucket_DrawSpecialMirroredPass(ctx, command, tex, depth) < 0)
+		{
+			return -1;
+		}
+		if (RenderBucket_ProjectSpecial(ctx, command, false, &depth))
+		{
+			return RenderBucket_DispatchDrawInstPrimAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depth);
+		}
+		return 0;
+	}
+
 	struct RenderBucketProjectedRegs originalRegs;
 	u32 mirrorFlag;
 	u32 originalFlag;
@@ -4774,6 +4840,24 @@ static int RenderBucket_DrawReflectionPrimitive(struct RenderBucketDrawContext *
 	u32 originalFlag;
 	int depthMac0;
 	int savedWaterSplitSide = ctx->waterSplitSide;
+	if (ctx->models)
+	{
+		int result = 0;
+		if (RenderBucket_ProjectSpecial(ctx, command, true, &depthMac0))
+		{
+			ctx->waterSplitSide = 0;
+			RenderBucket_SwapActiveRanges(ctx);
+			result = RenderBucket_DrawWaterSplitClipped(ctx, command, tex, depthMac0);
+			RenderBucket_SwapActiveRanges(ctx);
+		}
+		if (result >= 0 && RenderBucket_ProjectSpecial(ctx, command, false, &depthMac0))
+		{
+			ctx->waterSplitSide = -1;
+			result = RenderBucket_DrawWaterSplitClipped(ctx, command, tex, depthMac0);
+		}
+		ctx->waterSplitSide = savedWaterSplitSide;
+		return result;
+	}
 
 	if (useRtps != 0)
 	{
@@ -5095,7 +5179,9 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
+			shouldDraw = ctx->models
+			    ? RenderBucket_ProjectSpecial(ctx, drawCommand, false, &depthMac0)
+			    : RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
 				ctx->stripLength++;
@@ -5201,7 +5287,9 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
+			shouldDraw = ctx->models
+			    ? RenderBucket_ProjectSpecial(ctx, drawCommand, false, &depthMac0)
+			    : RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
 				ctx->stripLength++;
@@ -5398,8 +5486,11 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		scratch->pushBufferPtr32 = (u32)(u32)pb;
 		scratch->geomW = pb->rect.w;
 		scratch->geomH = pb->rect.h;
-		gte_SetGeomOffset(pb->rect.w >> 1, pb->rect.h >> 1);
-		gte_SetGeomScreen(pb->distanceToScreen_PREV);
+		if (!ctx->models)
+		{
+			gte_SetGeomOffset(pb->rect.w >> 1, pb->rect.h >> 1);
+			gte_SetGeomScreen(pb->distanceToScreen_PREV);
+		}
 	}
 	if (nextFrame != 0)
 	{
@@ -5414,13 +5505,7 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		scratch->frameOrigin.z = mf->pos.z;
 	}
 
-	const struct NativeModelProjection *projection = ctx->models && ctx->queueIndex < ctx->models->transformCount
-	    ? &ctx->models->projections[ctx->queueIndex] : NULL;
-	if (projection && projection->active)
-	{
-		CameraProjection_Load(&idpp->mvp, 0, projection->rotation, projection->translation);
-	}
-	else
+	if (!ctx->models)
 	{
 		gte_SetRotMatrix(&idpp->mvp);
 		gte_SetTransMatrix(&idpp->mvp);
@@ -5440,7 +5525,8 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		scratch->split.splitFixedLine = ((u32)(s32)idpp->splitLine) << 17;
 		scratch->split.splitCounterPrimary = 0;
 		scratch->split.splitCounterSecondary = 0;
-		ctx->splitPlane = ((s32)CFC2(26) << 1) - (s32)CFC2(7);
+		ctx->splitPlane = ctx->models ? 2 * (u16)pb->distanceToScreen_PREV - idpp->mvp.t[2]
+		                              : ((s32)CFC2(26) << 1) - (s32)CFC2(7);
 	}
 
 	// NOTE(aalhendi): Retail 0x8006ac94 clears scratch 0x58 before setup/draw.

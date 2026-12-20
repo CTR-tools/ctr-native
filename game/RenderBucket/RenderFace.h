@@ -1,5 +1,6 @@
 #pragma once
 
+#include <math.h>
 #include "RenderVertex.h"
 #include <platform/graphics/native_model_stream.h>
 
@@ -28,6 +29,50 @@ static inline NativeProjectionVertex RenderFace_Project(const MATRIX *m, const s
 	}
 	const double scale = lens / eye[2];
 	return (NativeProjectionVertex){.x = (width >> 1) + eye[0] * scale, .y = (height >> 1) + eye[1] * scale, .w = eye[2]};
+}
+
+static inline struct RenderBucketPackedVertex RenderFace_Reflect(struct RenderBucketPackedVertex v, s16 plane)
+{
+	v.xy = CTR_PackS16Pair((s16)v.xy, 2 * plane - (s16)(v.xy >> 16));
+	return v;
+}
+
+static inline double RenderFace_ScreenArea(const NativeProjectionVertex p[3])
+{
+	return ((double)p[1].x - p[0].x) * ((double)p[2].y - p[0].y) -
+	       ((double)p[1].y - p[0].y) * ((double)p[2].x - p[0].x);
+}
+
+// Weight projected endpoints by eye depth to intersect in model space.
+// Using absolute distances makes the result independent of edge traversal.
+static inline NativeProjectionVertex RenderFace_Intersection(NativeProjectionVertex a, NativeProjectionVertex b, int da, int db)
+{
+	if (!da)
+	{
+		return a;
+	}
+	if (!db)
+	{
+		return b;
+	}
+	const double wa = fabs((double)db), wb = fabs((double)da);
+	const double za = wa * a.w, zb = wb * b.w;
+	const double z = za + zb;
+	return (NativeProjectionVertex){
+	    .x = (za * a.x + zb * b.x) / z, .y = (za * a.y + zb * b.y) / z, .w = z / (wa + wb)};
+}
+
+static inline struct RenderBucketPackedVertex RenderFace_RotateSplit(const MATRIX *matrix, struct RenderBucketPackedVertex v)
+{
+	const int x = (s16)v.xy, y = (s16)(v.xy >> 16), z = (s16)v.z;
+	int out[3];
+	for (int i = 0; i < 3; i++)
+	{
+		const s16 *r = matrix->m[i];
+		const s64 d = ((s64)r[0] * x + (s64)r[1] * y + (s64)r[2] * z) >> 12;
+		out[i] = d < INT16_MIN ? INT16_MIN : d > INT16_MAX ? INT16_MAX : (int)d;
+	}
+	return (struct RenderBucketPackedVertex){CTR_PackS16Pair(out[0], out[1]), (u32)out[2]};
 }
 
 static inline s64 RenderFace_ViewAxis(const MATRIX *matrix, struct RenderBucketPackedVertex vertex, int axis)

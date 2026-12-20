@@ -123,6 +123,21 @@ static void TestModelFace(void)
 	CTR_TEST_CHECK(RenderFace_BoundPixel(-1, 256, 256, 512) == 255, "negative fractional bounds round down");
 	CTR_TEST_CHECK(RenderFace_BoundPixel(1, 256, 256, 0) == 257, "eye-plane bounds stay finite");
 	CTR_TEST_CHECK(RenderFace_BoundPixel(INT32_MAX, 256, 256, 1) == INT16_MAX, "large bounds cannot wrap");
+	const NativeProjectionVertex left = {.x = 10, .y = 4, .w = 2};
+	const NativeProjectionVertex rightEdge = {.x = 30, .y = 12, .w = 6};
+	const NativeProjectionVertex crossing = RenderFace_Intersection(left, rightEdge, -1, 1);
+	const NativeProjectionVertex backwards = RenderFace_Intersection(rightEdge, left, 1, -1);
+	CTR_TEST_CHECK(crossing.x == 25 && crossing.y == 10 && crossing.w == 4, "split preserves perspective");
+	CTR_TEST_CHECK(crossing.x == backwards.x && crossing.y == backwards.y && crossing.w == backwards.w,
+	               "opposite edge traversal shares the same split point");
+	CTR_TEST_CHECK(RenderFace_Intersection(left, rightEdge, 0, 3).x == left.x, "preserve a corner on the plane");
+	struct RenderBucketPackedVertex corner = {CTR_PackS16Pair(-4, 7), 12};
+	struct RenderBucketPackedVertex reflected = RenderFace_Reflect(corner, -2);
+	CTR_TEST_CHECK((s16)(reflected.xy >> 16) == -11 && RenderFace_Reflect(reflected, -2).xy == corner.xy,
+	               "reflection about an offset plane is reversible");
+	const MATRIX rotation = {.m = {{0, -FP_ONE, 0}, {FP_ONE, 0, 0}, {0, 0, FP_ONE}}, .t = {100, 100, 100}};
+	struct RenderBucketPackedVertex rotated = RenderFace_RotateSplit(&rotation, corner);
+	CTR_TEST_CHECK(rotated.xy == CTR_PackS16Pair(-7, -4) && rotated.z == 12, "split rotation excludes camera translation");
 	matrix.t[2] = 128;
 	matrix.m[0][0] = FP_ONE;
 	const struct RenderBucketPackedVertex point = {CTR_PackS16Pair(2, 0), 0};
