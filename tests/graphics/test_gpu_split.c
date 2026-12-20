@@ -100,7 +100,16 @@ int MoveImage(RECT16 *rect, int x, int y)
 {
 	(void)rect; (void)x; (void)y; CtrTest_Bail("unexpected VRAM move"); return 0;
 }
-void Platform_LogError(const char *format, ...) { (void)format; CtrTest_Bail("unexpected GPU error"); }
+static int expectedErrors;
+void Platform_LogError(const char *format, ...)
+{
+	(void)format;
+	if (!expectedErrors)
+	{
+		CtrTest_Bail("unexpected GPU error");
+	}
+	expectedErrors--;
+}
 static int s_effectPasses;
 static bool s_fxaa, s_timeStop;
 void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa)
@@ -611,6 +620,14 @@ int main(void)
 	DrawEnvOffset(&x, &y);
 	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&projected.tag, NATIVE_QUAD_WORDS - 1), "reject incomplete projected command");
 	u32 *commands[] = {&projected.cmd.link};
+	expectedErrors = 3;
+	projected.cmd.link = NATIVE_QUAD_WORDS << 24;
+	CTR_TEST_CHECK(!NativeGpu_DecodeList(commands, 1), "native lists reject even recognizable legacy payloads");
+	ParsePrimitivesLinkedList(commands[0], 1);
+	projected.cmd.link = NativeCommand_Header(0);
+	CTR_TEST_CHECK(!NativeGpu_DecodeList(commands, 1), "empty commands cannot impersonate view markers");
+	CTR_TEST_CHECK(!expectedErrors && !s_gpu.vertexIndex, "rejected commands emit no vertices");
+	projected.cmd.link = NativeCommand_Header(NATIVE_QUAD_WORDS);
 	NativeGpu_DecodeList(commands, len(commands));
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6, "native array decodes the quad without a legacy length");
 	const GrVertex *quad = s_gpu.vertexBuffer;

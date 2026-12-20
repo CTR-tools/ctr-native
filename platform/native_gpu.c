@@ -2010,8 +2010,10 @@ static void NativeGpu_EndCommands(void)
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
 }
 
-static void NativeGpu_DecodeList(u32 *const *items, size_t count)
+static bool NativeGpu_DecodeList(u32 *const *items, size_t count)
 {
+	const bool strict = g_config.renderer == RENDERER_NATIVE;
+	bool valid = true;
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
 	NativeGpu_BeginCommands(0);
 	for (size_t i = 0; i < count; i++)
@@ -2023,13 +2025,21 @@ static void NativeGpu_DecodeList(u32 *const *items, size_t count)
 		    (uintptr_t)item - (uintptr_t)sceneOrder.root < sceneOrder.words * sizeof(u32);
 		const u32 header = boundary ? 0 : CTR_GPU_ReadTagWord(item);
 		const bool native = NativeCommand_IsHeader(header);
+		if (strict && !boundary && (!native || !NativeCommand_Words(header)))
+		{
+			NATIVE_GPU_ERROR("invalid native header %08x at list index %zu\n", header, i);
+			valid = false;
+			break;
+		}
 		const int words = native ? NativeCommand_Words(header) : header >> 24;
 		if (!NativeGpu_DecodeCommand((u8 *)item, words, native))
 		{
+			valid = false;
 			break;
 		}
 	}
 	NativeGpu_EndCommands();
+	return valid;
 }
 
 void NativeGpu_DecodeScene(void)
@@ -2041,6 +2051,11 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 {
 	if (!p)
 	{
+		return;
+	}
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		NATIVE_GPU_ERROR("legacy ordering list rejected in Native at %p\n", (void *)p);
 		return;
 	}
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
@@ -2117,7 +2132,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 
 bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 {
-	if ((!root && !sceneOrder.root) || (packets && !count) ||
+	if ((g_config.renderer == RENDERER_NATIVE ? !sceneOrder.root : !root) || (packets && !count) ||
 	    g_GPUDisabledState || NativeGpu_HasPendingSplits() || !NativeRenderer_BeginSample())
 	{
 		return false;
@@ -2132,21 +2147,25 @@ bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 	memcpy(controls, &s_gpu, sizeof(controls));
 	ClearSplits();
 	// With no replacement packets a sample replays the confirmed scene.
+	bool valid = true;
 	nativeLevelFaces.replay = !packets;
 	if (packets)
 	{
-		NativeGpu_DecodeList(packets, count);
+		valid = NativeGpu_DecodeList(packets, count);
 	}
 	else if (sceneOrder.root)
 	{
-		NativeGpu_DecodeScene();
+		valid = NativeGpu_DecodeList(sceneOrder.confirmed.items, sceneOrder.confirmed.count);
 	}
 	else
 	{
 		ParsePrimitivesLinkedList(root, 0);
 	}
 	nativeLevelFaces.replay = false;
-	DrawAllSplits();
+	if (valid)
+	{
+		DrawAllSplits();
+	}
 	NativeRenderer_EndSample();
 	ClearSplits();
 	memcpy(&s_gpu, controls, sizeof(controls));
@@ -2154,7 +2173,7 @@ bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 	activeDrawEnv = draw;
 	activeDispEnv = display;
 	s_uiBoundary = ui;
-	return true;
+	return valid;
 }
 
 internal inline int IsNull(POLY_FT3 *poly)
