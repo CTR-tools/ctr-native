@@ -61,9 +61,9 @@ enum
 bool NativePgxp_BeginSample(const void *start, size_t size);
 void NativePgxp_EndSample(void);
 void NativePgxp_ReleaseSample(void);
-void NativePgxp_RendererChanged(void);
+struct DB;
+void NativePgxp_BindDrawBuffers(const struct DB *buffers);
 void NativePgxp_Shutdown(void);
-void NativePgxp_SetPrimRegion(int index, const void *start, size_t size);
 
 // CPU-side precision (like DuckStation's "PGXP CPU"): the vertices CTR builds
 // itself rather than reading from the level. Retail builds subdivision

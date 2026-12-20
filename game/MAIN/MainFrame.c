@@ -8,12 +8,12 @@ static void MainFrame_RegisterGpuLinkRanges(struct GameTracker *gGT)
 	static const char *const otLabels[2] = {"db0 OT", "db1 OT"};
 	static const char *const swapchainLabels[2] = {"swapchain OT0", "swapchain OT1"};
 
-	NativeGpuLinks_Reset();
 	if (sceneOrder.root)
 	{
 		return;
 	}
 
+	NativeGpuLinks_Reset();
 	// NOTE(aalhendi): Retail links PS1 RAM addresses directly in 24-bit GPU
 	// tags. Native keeps the same packet shape, but maps the double-buffered
 	// host draw arenas to stable 24-bit tokens before any OT/tag writer runs.
@@ -74,7 +74,11 @@ void MainFrame_ResetDB(struct GameTracker *gGT)
 	NativeConfig_BeginRenderFrame();
 	if (previousRenderer != g_config.renderer)
 	{
-		NativePgxp_RendererChanged();
+		NativePgxp_BindDrawBuffers(gGT->db);
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			NativeGpuLinks_Reset();
+		}
 	}
 	MusicPreview_Update();
 

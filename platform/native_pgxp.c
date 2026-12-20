@@ -49,7 +49,7 @@ global_variable NativePgxpPrimRegion s_pgxpRegions[NATIVE_PGXP_PRIM_REGION_COUNT
 global_variable u32 s_pgxpGeneration = 1;
 global_variable b32 s_pgxpWorldPhase;
 
-void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
+static void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
 {
 	if ((index < 0) || (index >= NATIVE_PGXP_PRIM_REGION_COUNT))
 	{
@@ -59,8 +59,6 @@ void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
 	NativePgxpPrimRegion *region = &s_pgxpRegions[index];
 	const size_t regionSize = (start != NULL) ? (size & ~(size_t)3) : 0;
 
-	// Keep the range while tracking is off so a renderer switch can reuse it
-	// without reloading the level or changing the game's primitive arenas.
 	const bool track = regionSize && NATIVE_PGXP_ACTIVE();
 	if (region->start == start && region->size == regionSize && (region->slots != NULL) == track)
 	{
@@ -347,16 +345,19 @@ void NativePgxp_ReleaseSample(void)
 }
 
 
-void NativePgxp_RendererChanged(void)
+// Read the current allocations at level load and renderer changes. Native
+// and Classic never need to retain the addresses of inactive PGXP regions.
+void NativePgxp_BindDrawBuffers(const struct DB *buffers)
 {
 	if (!NATIVE_PGXP_ACTIVE())
 	{
-		NativePgxp_ReleaseSample();
+		NativePgxp_Shutdown();
+		return;
 	}
 	for (int i = 0; i < NATIVE_PGXP_SAMPLE_REGION; i++)
 	{
-		const NativePgxpPrimRegion *region = &s_pgxpRegions[i];
-		NativePgxp_SetPrimRegion(i, region->start, region->size);
+		const struct PrimMem *memory = &buffers[i].primMem;
+		NativePgxp_SetPrimRegion(i, memory->start, memory->capacityBytes);
 	}
 }
 

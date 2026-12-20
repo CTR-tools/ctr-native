@@ -57,7 +57,10 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	size_t bytes = fixed + nodes * views * sizeof(*buf->nodes);
 	if (bytes > buf->capacity)
 	{
-		NativePgxp_ReleaseSample();
+		if (NATIVE_PGXP_ACTIVE())
+		{
+			NativePgxp_ReleaseSample();
+		}
 		u8 *arena = realloc(buf->arena, bytes);
 		if (!arena)
 		{
