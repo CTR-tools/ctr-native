@@ -2,6 +2,7 @@
 #define CTR_226_MIDPOINT_H
 
 #include "../RenderLevel/LevelPositions.h"
+#include "../RenderLevel/LevelProjection.h"
 
 static inline void DrawLevelOvr1P_CopyEndpointPosition(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src,
                                                        const float *position, bool exact)
@@ -47,7 +48,14 @@ static inline void DrawLevelOvr1P_ProjectMidpoint(struct DrawLevelOvr1PScratchVe
 	{
 		LevelPositions_Set(dstMid->pos, dstMid->pos, mid);
 	}
-	NativeGte_ProjectLevelMidpoint(dstMid->pos, precise ? mid : NULL);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Midpoint(dstMid->pos, mid);
+	}
+	else
+	{
+		NativeGte_ProjectLevelMidpoint(dstMid->pos, precise ? mid : NULL);
+	}
 }
 
 #endif

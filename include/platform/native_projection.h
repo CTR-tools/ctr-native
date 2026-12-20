@@ -57,3 +57,23 @@ void NativeProjection_CameraRotation(const float *angles, double *rotation);
 // Matrix->view translation, following the GTE's signed input and IR saturation.
 void NativeProjection_ModelViewTranslation(const double *view, const s32 *position, const s16 *fraction,
                                      const s16 *camera, const float *preciseCamera, double *translation);
+
+static inline s64 NativeProjection_Area(const NativeProjectionVertex *v0, const NativeProjectionVertex *v1, const NativeProjectionVertex *v2)
+{
+	// Same winding test as NCLIP, on the positions the GPU will draw. A sliver
+	// that rounds to zero or negative area on the integer grid can still cover
+	// pixels at its precise position, and culling it leaves a hole.
+	double nclip = ((double)v0->x * v1->y) + ((double)v1->x * v2->y) + ((double)v2->x * v0->y) - ((double)v0->x * v2->y) - ((double)v1->x * v0->y) -
+	               ((double)v2->x * v1->y);
+
+	// Keep small fractional areas from truncating to zero, as DuckStation does.
+	const double nclipAbs = (nclip < 0.0) ? -nclip : nclip;
+	if ((nclipAbs > 0.1) && (nclipAbs < 1.0))
+	{
+		nclip += (nclip < 0.0) ? -1.0 : 1.0;
+	}
+
+	// The guarded screen normally fits a signed 32-bit area. Avoid an x87
+	// conversion to 64 bits on that path, retaining wide MAC0 input at the edges.
+	return nclip >= INT32_MIN && nclip <= INT32_MAX ? (s32)nclip : (s64)nclip;
+}

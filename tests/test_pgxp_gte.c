@@ -475,8 +475,37 @@ static void TestNativeRegisterWrites(void)
 	NativePgxp_EndFrame();
 }
 
+static void TestDirectLevelView(void)
+{
+	struct PushBuffer pb = {0};
+	pb.rect.w = 512;
+	pb.rect.h = 240;
+	pb.distanceToScreen_PREV = 256;
+	for (int axis = 0; axis < 3; axis++)
+	{
+		pb.matrix_ViewProj.m[axis][axis] = FP_ONE;
+	}
+	LevelProjection_Begin(&pb, NULL);
+	const SVec3 v = {.x = 10, .z = 256};
+	LevelProjection_Vertex(0, 7, &v);
+	CTR_TEST_CHECK(levelProjection.corners[0].screen.x == 266, "direct level projection uses view center");
+	pb.matrix_ViewProj.t[0] = 15;
+	LevelProjection_Begin(&pb, NULL);
+	LevelProjection_Vertex(0, 7, &v);
+	CTR_TEST_CHECK(levelProjection.corners[0].screen.x == 281, "changing view invalidates the vertex cache");
+	const s16 mid[3] = {10, 0, 256};
+	float exact[3] = {10.25f, 0, 256};
+	LevelProjection_Midpoint(mid, exact);
+	exact[0] += 0.5f;
+	LevelProjection_Midpoint(mid, exact);
+	CTR_TEST_CHECK(levelProjection.corners[2].screen.x == 281.75f, "fractional positions distinguish midpoint cache entries");
+	const s16 near[3] = {0, 0, 128};
+	CTR_TEST_CHECK(!LevelProjection_Project(near, NULL).screen.w, "near plane disables perspective division");
+}
+
 int main(void)
 {
+	TestDirectLevelView();
 	TestNativeRegisterWrites();
 	TestLeadingSignBits();
 	TestSharedMidpointProjection();

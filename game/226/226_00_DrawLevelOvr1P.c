@@ -999,16 +999,23 @@ static NativeProjectionVertex *LevelScreen_Slot(const void *xy)
 	return offset < CTR_SCRATCHPAD_SIZE ? &levelScreen[offset / sizeof(u32)] : NULL;
 }
 
+static u32 LevelScreen_Depth(int slot)
+{
+	return g_config.renderer == RENDERER_NATIVE ? levelProjection.corners[slot].depth : MFC2(17 + slot);
+}
+
 static void LevelScreen_Store(void *xy, int slot)
 {
-	CTR_GteStoreSXYReg(xy, 12 + slot);
-	if (g_config.renderer == RENDERER_NATIVE)
+	if (g_config.renderer != RENDERER_NATIVE)
 	{
-		NativeProjectionVertex *point = LevelScreen_Slot(xy);
-		if (point)
-		{
-			*point = NativeProjection_Read(slot);
-		}
+		CTR_GteStoreSXYReg(xy, 12 + slot);
+		return;
+	}
+	CTR_GteStoreU32(xy, levelProjection.corners[slot].screen.value);
+	NativeProjectionVertex *point = LevelScreen_Slot(xy);
+	if (point)
+	{
+		*point = levelProjection.corners[slot].screen;
 	}
 }
 
@@ -1022,18 +1029,11 @@ static void LevelScreen_Copy(void *dst, const void *src)
 	}
 }
 
-static void LevelScreen_Load(const s16 *xy, int slot)
+static NativeProjectionVertex LevelScreen_Read(const s16 *xy)
 {
 	const NativeProjectionVertex *point = LevelScreen_Slot(xy);
 	const u32 packed = CTR_PackS16Pair(xy[0], xy[1]);
-	if (point && point->value == packed)
-	{
-		NativeProjection_ProjectAt(slot, point->x, point->y, point->w, packed);
-	}
-	else
-	{
-		NativeProjection_ProjectAt(slot, xy[0], xy[1], 0, packed);
-	}
+	return point && point->value == packed ? *point : (NativeProjectionVertex){xy[0], xy[1], 0, packed};
 }
 
 static void DrawLevelOvr1P_CopyProjectedScreenDepth(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src)
@@ -1086,12 +1086,23 @@ static void Ovr226_800a0f78_ProjectVertexTripleFullDepth(struct LevVertex *verti
 	DrawLevelOvr1P_CopySourceVertex(&projected[index1], vertex1);
 	DrawLevelOvr1P_CopySourceVertex(&projected[index2], vertex2);
 
-	CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
-	NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Vertex(0, block->index[index0], &vertex0->pos);
+		LevelProjection_Vertex(1, block->index[index1], &vertex1->pos);
+		LevelProjection_Vertex(2, block->index[index2], &vertex2->pos);
+	}
+	else
+	{
+		CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
+		NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
+	}
 	LevelScreen_Store(&projected[index0].posScreen[0], 0);
 	LevelScreen_Store(&projected[index1].posScreen[0], 1);
 	LevelScreen_Store(&projected[index2].posScreen[0], 2);
-	gte_stsz3(&depth0, &depth1, &depth2);
+	depth0 = LevelScreen_Depth(0);
+	depth1 = LevelScreen_Depth(1);
+	depth2 = LevelScreen_Depth(2);
 
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[index0], depth0);
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[index1], depth1);
@@ -1106,10 +1117,17 @@ static void Ovr226_800a1024_ProjectFullDynamicLowFourth(struct LevVertex *vertic
 
 	DrawLevelOvr1P_CopySourceVertex(&projected[3], vertex);
 
-	CTR_GteLoadSVec3V0(&vertex->pos);
-	NativeGte_ProjectLevelVertex(block->index[3]);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Vertex(2, block->index[3], &vertex->pos);
+	}
+	else
+	{
+		CTR_GteLoadSVec3V0(&vertex->pos);
+		NativeGte_ProjectLevelVertex(block->index[3]);
+	}
 	LevelScreen_Store(&projected[3].posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[3], depth);
 }
 
@@ -1170,15 +1188,39 @@ static int DrawLevelOvr1P_ProjectListVertexTriple(struct LevVertex *vertices, co
 	u32 depth2;
 	s32 gteFlag;
 
-	CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
-	NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Vertex(0, block->index[index0], &vertex0->pos);
+		LevelProjection_Vertex(1, block->index[index1], &vertex1->pos);
+		LevelProjection_Vertex(2, block->index[index2], &vertex2->pos);
+	}
+	else
+	{
+		CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
+		NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
+	}
 
 	DrawLevelOvr1P_CopyColorWord(projected[index0].color_hi, vertex0->color_hi);
 	DrawLevelOvr1P_CopyColorWord(projected[index1].color_hi, vertex1->color_hi);
 	DrawLevelOvr1P_CopyColorWord(projected[index2].color_hi, vertex2->color_hi);
 	LevelScreen_Store(&projected[index0].posScreen[0], 0);
-	gte_stflg(&gteFlag);
-	depth0 = MFC2(17);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const int lens = (u16)levelProjection.buffer->distanceToScreen_PREV;
+		gteFlag = 0;
+		for (int i = 0; i < 3; i++)
+		{
+			if (2 * LevelScreen_Depth(i) <= (u32)lens)
+			{
+				gteFlag = DRAW_LEVEL_OVR1P_GTE_RTPT_OVERFLOW;
+			}
+		}
+	}
+	else
+	{
+		gte_stflg(&gteFlag);
+	}
+	depth0 = LevelScreen_Depth(0);
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[index0], depth0);
 	if (((u32)gteFlag & DRAW_LEVEL_OVR1P_GTE_RTPT_OVERFLOW) != 0)
 	{
@@ -1186,9 +1228,9 @@ static int DrawLevelOvr1P_ProjectListVertexTriple(struct LevVertex *vertices, co
 	}
 
 	LevelScreen_Store(&projected[index1].posScreen[0], 1);
-	depth1 = MFC2(18);
+	depth1 = LevelScreen_Depth(1);
 	LevelScreen_Store(&projected[index2].posScreen[0], 2);
-	depth2 = MFC2(19);
+	depth2 = LevelScreen_Depth(2);
 	DrawLevelOvr1P_CopyProjectedSource(vertex0, &projected[index0], source, 0);
 	DrawLevelOvr1P_CopyProjectedSource(vertex1, &projected[index1], source, 0);
 	DrawLevelOvr1P_CopyProjectedSource(vertex2, &projected[index2], source, 0);
@@ -1246,12 +1288,23 @@ static void DrawLevelOvr1P_ProjectRenderedVertexTriple(struct LevVertex *vertice
 	DrawLevelOvr1P_CopyProjectedSource(vertex1, &projected[index1], source, 1);
 	DrawLevelOvr1P_CopyProjectedSource(vertex2, &projected[index2], source, 1);
 
-	CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
-	NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Vertex(0, block->index[index0], &vertex0->pos);
+		LevelProjection_Vertex(1, block->index[index1], &vertex1->pos);
+		LevelProjection_Vertex(2, block->index[index2], &vertex2->pos);
+	}
+	else
+	{
+		CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
+		NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
+	}
 	LevelScreen_Store(&projected[index0].posScreen[0], 0);
 	LevelScreen_Store(&projected[index1].posScreen[0], 1);
 	LevelScreen_Store(&projected[index2].posScreen[0], 2);
-	gte_stsz3(&depth0, &depth1, &depth2);
+	depth0 = LevelScreen_Depth(0);
+	depth1 = LevelScreen_Depth(1);
+	depth2 = LevelScreen_Depth(2);
 
 	DrawLevelOvr1P_SetProjectedDepth(&projected[index0], depth0, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
 	DrawLevelOvr1P_SetProjectedDepth(&projected[index1], depth1, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
@@ -1269,6 +1322,18 @@ static void DrawLevelOvr1P_ProjectRenderedGrid(struct LevVertex *vertices, const
 }
 
 static u32 DrawLevelOvr1P_GetProjectedColorWord(const struct DrawLevelOvr1PScratchVertex *projected);
+
+static u32 LevelColor_Fade(u32 from, u32 to, s32 factor)
+{
+	u32 result = from & 0xff000000u;
+	for (int shift = 0; shift < 24; shift += 8)
+	{
+		const int a = (from >> shift) & 255;
+		const int b = (to >> shift) & 255;
+		result |= (u32)(a + (((b - a) * factor) >> 12)) << shift;
+	}
+	return result;
+}
 
 static u32 Ovr226_800a2234_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
 {
@@ -1302,6 +1367,10 @@ static u32 Ovr226_800a2234_ApplyWaterListColorFade(u32 color, s16 x, s16 z)
 
 	s32 factor = (s32)((u32)falloff << 2) + 0x1000;
 	// NOTE(aalhendi): Retail 0x800a2234 fades water-list vertex color with DPCS.
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		return factor < 0 ? color : LevelColor_Fade(color, 0, factor);
+	}
 	MTC2(color, 6);
 	if (factor < 0)
 	{
@@ -1345,6 +1414,10 @@ static u32 Ovr226_800a2d30_ApplyWaterRenderedColorFade(u32 color, s16 x, s16 z)
 
 	s32 factor = (s32)((u32)falloff << 2) + 0x1000;
 	// NOTE(aalhendi): Retail 0x800a2d30 fades water-rendered vertex color with DPCS.
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		return factor < 0 ? color : LevelColor_Fade(color, 0, factor);
+	}
 	MTC2(color, 6);
 	if (factor < 0)
 	{
@@ -1383,9 +1456,10 @@ static int DrawLevelOvr1P_NclipProjected(const struct DrawLevelOvr1PScratchVerte
 	const struct DrawLevelOvr1PScratchVertex *vertex2 = &projected[indices[2]];
 	if (g_config.renderer == RENDERER_NATIVE)
 	{
-		LevelScreen_Load(vertex0->posScreen, 0);
-		LevelScreen_Load(vertex1->posScreen, 1);
-		LevelScreen_Load(vertex2->posScreen, 2);
+		const NativeProjectionVertex a = LevelScreen_Read(vertex0->posScreen);
+		const NativeProjectionVertex b = LevelScreen_Read(vertex1->posScreen);
+		const NativeProjectionVertex c = LevelScreen_Read(vertex2->posScreen);
+		return (s32)NativeProjection_Area(&a, &b, &c);
 	}
 	return NativeGte_NclipProjectedTriangle(vertex0->posScreen, vertex1->posScreen, vertex2->posScreen);
 }
@@ -1551,7 +1625,7 @@ static void DrawLevelOvr1P_BuildMidpointValue(struct DrawLevelOvr1PScratchVertex
 	u32 depth;
 	DrawLevelOvr1P_ProjectMidpoint(dstMid, srcA, srcB, NULL, NULL);
 	LevelScreen_Store(dstMid->posScreen, 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	if (writeClipBytes)
 	{
 		DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, writeClipBytes);
@@ -1592,7 +1666,7 @@ static void Ovr226_800a3a78_BuildGround4x1ListMidpointPair(struct DrawLevelOvr1P
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstB, srcB);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
 }
 
@@ -1628,7 +1702,7 @@ static void Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(struct DrawLevelOvr1P
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
 }
 
@@ -1662,7 +1736,7 @@ static void Ovr226_800a56f4_BuildGround4x2ListPairMidpoint(struct DrawLevelOvr1P
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstB, srcB);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
 }
 
@@ -1707,7 +1781,7 @@ static void Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(struct DrawLevelO
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
 }
 
@@ -1746,7 +1820,7 @@ static void Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(struct DrawLevelOv
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
 }
 
@@ -1796,7 +1870,7 @@ static void Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(struct DrawLev
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
 }
 
@@ -1850,7 +1924,7 @@ static void Ovr226_800a4594_BuildGround4x1RenderedMidpointPair(struct DrawLevelO
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstB, srcB);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
 }
 
@@ -1895,7 +1969,7 @@ static void Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(struct DrawLevelOv
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
 }
 
@@ -2271,29 +2345,41 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 
 	if (factor < 0x1000)
 	{
-		u32 farColor = color << 4;
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			color = LevelColor_Fade(DrawLevelOvr1P_ReadWord(mid, 0x8), color, factor);
+			for (int i = 0; i < 3; i++)
+			{
+				const s16 delta = midpoint[i] - mid->pos[i];
+				midpoint[i] = mid->pos[i] + ((delta * factor) >> 12);
+			}
+		}
+		else
+		{
+			u32 farColor = color << 4;
 
-		// NOTE(aalhendi): Retail full-dynamic helper 0x800a1408 uses DPCS/GPL12
-		// to fade the projected midpoint toward the endpoint midpoint.
-		MTC2(factor, 8);
-		MTC2(DrawLevelOvr1P_ReadWord(mid, 0x8), 6);
-		CTC2((farColor >> 16) & 0xff0, 23);
-		CTC2((farColor >> 8) & 0xff0, 22);
-		CTC2(farColor & 0xff0, 21);
-		gte_dpcs();
-		color = MFC2(22);
+			// NOTE(aalhendi): Retail full-dynamic helper 0x800a1408 uses DPCS/GPL12
+			// to fade the projected midpoint toward the endpoint midpoint.
+			MTC2(factor, 8);
+			MTC2(DrawLevelOvr1P_ReadWord(mid, 0x8), 6);
+			CTC2((farColor >> 16) & 0xff0, 23);
+			CTC2((farColor >> 8) & 0xff0, 22);
+			CTC2(farColor & 0xff0, 21);
+			gte_dpcs();
+			color = MFC2(22);
 
-		MTC2((u32)(s32)mid->pos[0], 25);
-		MTC2((u32)(s32)(midpoint[0] - mid->pos[0]), 9);
-		MTC2((u32)(s32)mid->pos[1], 26);
-		MTC2((u32)(s32)(midpoint[1] - mid->pos[1]), 10);
-		MTC2((u32)(s32)mid->pos[2], 27);
-		MTC2((u32)(s32)(midpoint[2] - mid->pos[2]), 11);
-		gte_gpl12();
+			MTC2((u32)(s32)mid->pos[0], 25);
+			MTC2((u32)(s32)(midpoint[0] - mid->pos[0]), 9);
+			MTC2((u32)(s32)mid->pos[1], 26);
+			MTC2((u32)(s32)(midpoint[1] - mid->pos[1]), 10);
+			MTC2((u32)(s32)mid->pos[2], 27);
+			MTC2((u32)(s32)(midpoint[2] - mid->pos[2]), 11);
+			gte_gpl12();
 
-		midpoint[0] = (s16)MFC2_S(25);
-		midpoint[1] = (s16)MFC2_S(26);
-		midpoint[2] = (s16)MFC2_S(27);
+			midpoint[0] = (s16)MFC2_S(25);
+			midpoint[1] = (s16)MFC2_S(26);
+			midpoint[2] = (s16)MFC2_S(27);
+		}
 	}
 
 	if (NativeProjection_Enabled())
@@ -2322,12 +2408,21 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 	DrawLevelOvr1P_WritePackedWord(mid->color_hi, color);
 
 	u32 depth;
-	MTC2(DrawLevelOvr1P_ReadWord(&mid->pos[0], 0), 0);
-	MTC2((u32)(s32)mid->pos[2], 1);
-	DrawLevelOvr1P_LoadPreciseV0(&mid->pos[0]);
-	gte_rtps();
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		float exact[3];
+		LevelPositions_Get(mid->pos, mid->pos, exact);
+		levelProjection.corners[2] = LevelProjection_Project(mid->pos, exact);
+	}
+	else
+	{
+		MTC2(DrawLevelOvr1P_ReadWord(&mid->pos[0], 0), 0);
+		MTC2((u32)(s32)mid->pos[2], 1);
+		DrawLevelOvr1P_LoadPreciseV0(&mid->pos[0]);
+		gte_rtps();
+	}
 	LevelScreen_Store(&mid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(mid, depth);
 }
 
@@ -2464,7 +2559,7 @@ static void DrawLevelOvr1P_GetClipRecordSourceVector(const struct DrawLevelOvr1P
 // projection is scale invariant for SX/SY but not for the depth PGXP uses as W,
 // so one polygon would otherwise mix 1x and 2x depths and warp its perspective
 // mapping. Feed the true view-space position.
-static void DrawLevelOvr1P_LoadPreciseClipSource(int slot, const struct DrawLevelOvr1PScratchVertex *projected, const SVECTOR *source)
+static bool DrawLevelOvr1P_ClipPosition(float precise[3], const struct DrawLevelOvr1PScratchVertex *projected, const SVECTOR *source)
 {
 	const s16 vector[3] = {source->vx, source->vy, source->vz};
 	const b32 fromScreen = DrawLevelOvr1P_GetClipRecordSourceDelta(projected) < 0;
@@ -2472,13 +2567,6 @@ static void DrawLevelOvr1P_LoadPreciseClipSource(int slot, const struct DrawLeve
 	const uintptr_t clipVertices = (uintptr_t)DrawLevelOvr1P_TerminalClipVertex(0);
 	const b32 interpolated = ((uintptr_t)projected - clipVertices) < 3 * sizeof(struct DrawLevelOvr1PScratchVertex);
 	const b32 doubled = fromScreen || interpolated;
-	float precise[3];
-
-	if (!NativeProjection_Enabled())
-	{
-		return;
-	}
-
 	// A doubled vertex has no exact position of its own; halve whatever was
 	// found so one polygon never mixes 1x and 2x depths.
 	if (LevelPositions_Get(key, vector, precise) || doubled)
@@ -2489,8 +2577,32 @@ static void DrawLevelOvr1P_LoadPreciseClipSource(int slot, const struct DrawLeve
 			precise[1] *= 0.5f;
 			precise[2] *= 0.5f;
 		}
+		return true;
+	}
+	return false;
+}
+
+static void DrawLevelOvr1P_LoadPreciseClipSource(int slot, const struct DrawLevelOvr1PScratchVertex *src, const SVECTOR *source)
+{
+	float precise[3];
+	if (NativeProjection_Enabled() && DrawLevelOvr1P_ClipPosition(precise, src, source))
+	{
+		const s16 vector[3] = {source->vx, source->vy, source->vz};
 		NativeProjection_SetInput(slot, vector, precise);
 	}
+}
+
+static NativeProjectionVertex LevelScreen_Clip(const struct DrawLevelOvr1PScratchVertex *src, const SVECTOR *source,
+                                              s16 *xy, struct NativeQuadPoint *point)
+{
+	float position[3];
+	DrawLevelOvr1P_ClipPosition(position, src, source);
+	const int eye[3] = {source->vx, source->vy, source->vz};
+	const double precise[3] = {position[0], position[1], position[2]};
+	const NativeProjectionVertex v = LevelProjection_Screen(eye, precise).screen;
+	CTR_GteStoreU32(xy, v.value);
+	*point = (struct NativeQuadPoint){v.x, v.y, v.w};
+	return v;
 }
 
 static void DrawLevelOvr1P_ProjectClipCorner(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src,
@@ -2499,6 +2611,11 @@ static void DrawLevelOvr1P_ProjectClipCorner(struct DrawLevelOvr1PScratchVertex 
 	SVECTOR source;
 	*dst = *src;
 	DrawLevelOvr1P_GetClipRecordSourceVector(src, &source);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelScreen_Clip(src, &source, dst->posScreen, point);
+		return;
+	}
 	CTR_GteLoadSV0(&source);
 	DrawLevelOvr1P_LoadPreciseClipSource(0, src, &source);
 	gte_rtps();
@@ -2513,6 +2630,15 @@ static s32 DrawLevelOvr1P_ProjectClipTriangle(struct DrawLevelOvr1PScratchVertex
 	{
 		dst[i] = projected[indices[i]];
 		DrawLevelOvr1P_GetClipRecordSourceVector(&projected[indices[i]], &source[i]);
+	}
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		NativeProjectionVertex v[3];
+		for (int i = 0; i < 3; i++)
+		{
+			v[i] = LevelScreen_Clip(&projected[indices[i]], &source[i], dst[i].posScreen, &points[i]);
+		}
+		return (s32)NativeProjection_Area(&v[0], &v[1], &v[2]);
 	}
 	CTR_GteLoadSV3(&source[0], &source[1], &source[2]);
 	for (int i = 0; i < 3; i++)
@@ -2691,6 +2817,21 @@ static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScra
 	projected->flags = src->flags;
 	DrawLevelOvr1P_CopyColorWord(projected->color_hi, src->color_hi);
 	// The output position is overwritten by the transform. Load the source directly.
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		float exact[3], view[3];
+		double precise[3];
+		int eye[3];
+		LevelPositions_Get(src->pos, src->pos, exact);
+		LevelProjection_View(src->pos, exact, eye, precise);
+		for (int i = 0; i < 3; i++)
+		{
+			projected->pos[i] = eye[i] < INT16_MIN ? INT16_MIN : eye[i] > INT16_MAX ? INT16_MAX : eye[i];
+			view[i] = (float)precise[i];
+		}
+		LevelPositions_Set(projected->pos, projected->pos, view);
+		return;
+	}
 	CTR_GteLoadS16TripletV0(src->pos);
 	DrawLevelOvr1P_LoadPreciseV0(src->pos);
 	// NOTE(aalhendi): Retail 0x800aa86c/0x800aa8b0/0x800aa8e8/0x800aaee4
@@ -3112,13 +3253,6 @@ static int Ovr226_800aa848_ProjectFirstThreeClipRecordsAndDispatch(struct PushBu
 
 static void DrawLevelOvr1P_LoadView(const struct PushBuffer *pb, int bank)
 {
-	const struct CameraProjection *view = g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL;
-	if (view)
-	{
-		NativeProjection_LoadBank(bank, view->rotation, NULL);
-		NativeProjection_LoadBank(bank + 4, NULL, view->translation);
-		return;
-	}
 	const MATRIX *matrix = &pb->matrix_ViewProj;
 	NativeProjection_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank);
 	NativeProjection_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank + 4);
@@ -3138,16 +3272,6 @@ static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cur
 		return 0;
 	}
 
-	for (s32 controlWordIndex = 0; controlWordIndex < 8; controlWordIndex++)
-	{
-		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, controlWordIndex * 4), 8 + controlWordIndex);
-	}
-
-	DrawLevelOvr1P_LoadView(pb, 1);
-
-	CTC2((u32)(s32)pb->rect.w << 15, 24);
-	CTC2((u32)(s32)pb->rect.h << 15, 25);
-	CTC2((u32)pb->distanceToScreen_PREV, 26);
 
 	// NOTE(aalhendi): Retail 0x800aa7f8 mirrors the clip threshold into the
 	// temporary vertices used by the 0x800aab00 interpolation helper.
@@ -3160,6 +3284,22 @@ static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cur
 	}
 	DrawLevelOvr1P_Scratch()->clipWindowPacked = DrawLevelOvr1P_ReadWord(&pb->rect, 4);
 
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Begin(pb, CameraView_Projection(pb));
+		return 1;
+	}
+
+	for (s32 controlWordIndex = 0; controlWordIndex < 8; controlWordIndex++)
+	{
+		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, controlWordIndex * 4), 8 + controlWordIndex);
+	}
+
+	DrawLevelOvr1P_LoadView(pb, 1);
+
+	CTC2((u32)(s32)pb->rect.w << 15, 24);
+	CTC2((u32)(s32)pb->rect.h << 15, 25);
+	CTC2((u32)pb->distanceToScreen_PREV, 26);
 	CTC2(0x1000, 0);
 	CTC2(0, 1);
 	CTC2(0x1000, 2);
@@ -7823,24 +7963,30 @@ static void Ovr226_800a11e0_ProjectFullDynamicLastPair(struct LevVertex *vertice
 {
 	struct LevVertex *vertex7 = &vertices[block->index[7]];
 	struct LevVertex *vertex8 = &vertices[block->index[8]];
-	s16 unusedSxy[2];
 	u32 depth7;
 	u32 depth8;
-	u32 unusedDepth;
 
 	DrawLevelOvr1P_CopySourceVertex(&projected[7], vertex7);
 	DrawLevelOvr1P_CopySourceVertex(&projected[8], vertex8);
 
-	// NOTE(aalhendi): Retail 0x800a11e0 uses ldv01, preserving V2 from vertex 6.
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex7->pos.x), 0);
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex7->pos.z), 1);
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.x), 2);
-	MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.z), 3);
-	NativeGte_ProjectLevelTriple(block->index[7], block->index[8], block->index[6]);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Vertex(0, block->index[7], &vertex7->pos);
+		LevelProjection_Vertex(1, block->index[8], &vertex8->pos);
+	}
+	else
+	{
+		// NOTE(aalhendi): Retail 0x800a11e0 uses ldv01, preserving V2 from vertex 6.
+		MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex7->pos.x), 0);
+		MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex7->pos.z), 1);
+		MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.x), 2);
+		MTC2(DrawLevelOvr1P_ReadPackedWord(&vertex8->pos.z), 3);
+		NativeGte_ProjectLevelTriple(block->index[7], block->index[8], block->index[6]);
+	}
 	LevelScreen_Store(&projected[7].posScreen[0], 0);
 	LevelScreen_Store(&projected[8].posScreen[0], 1);
-	LevelScreen_Store(&unusedSxy[0], 2);
-	gte_stsz3(&depth7, &depth8, &unusedDepth);
+	depth7 = LevelScreen_Depth(0);
+	depth8 = LevelScreen_Depth(1);
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[7], depth7);
 	DrawLevelOvr1P_StoreProjectedDepthWord(&projected[8], depth8);
 }
@@ -8688,7 +8834,7 @@ static void Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(struct DrawLevelOvr1
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_StoreProjectedDepthWord(dstMid, depth);
 }
 
@@ -8727,7 +8873,7 @@ static void Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(struct DrawLevel
 
 	DrawLevelOvr1P_CopyProjectedScreenDepth(dstA, srcA);
 	LevelScreen_Store(&dstMid->posScreen[0], 2);
-	gte_stsz(&depth);
+	depth = LevelScreen_Depth(2);
 	DrawLevelOvr1P_SetProjectedDepth(dstMid, depth, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
 }
 
@@ -9167,9 +9313,12 @@ static void Ovr226_800a1e30_SeedWaterListState(void)
 	{
 		DrawLevelOvr1P_SetRenderedListCursor(DrawLevelOvr1P_GetRenderedOverflowBase());
 	}
-	CTC2(0, 21);
-	CTC2(0, 22);
-	CTC2(0, 23);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTC2(0, 21);
+		CTC2(0, 22);
+		CTC2(0, 23);
+	}
 	DrawLevelOvr1P_Scratch()->uv.uv0.packed = DrawLevelOvr1P_ReadPackedWord((const u8 *)waterEnvMap + 0);
 	DrawLevelOvr1P_Scratch()->uv.uv1.packed = DrawLevelOvr1P_ReadPackedWord((const u8 *)waterEnvMap + 4);
 }
@@ -9838,19 +9987,25 @@ static void *DrawLevelOvr1P_GetRenderListBucketValue(struct DrawLevelOvr1PRender
 
 static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
 {
-	for (s32 controlWordIndex = 0; controlWordIndex < 8; controlWordIndex++)
-	{
-		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, (u32)(controlWordIndex * 4)), controlWordIndex);
-	}
-
-	DrawLevelOvr1P_LoadView(pb, 0);
-
 	DrawLevelOvr1P_Scratch()->projectedCenter = pb->frustumReferencePoint;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Begin(pb, CameraView_Projection(pb));
+	}
+	else
+	{
+		for (s32 controlWordIndex = 0; controlWordIndex < 8; controlWordIndex++)
+		{
+			CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, (u32)(controlWordIndex * 4)), controlWordIndex);
+		}
 
-	CTC2((u32)(s32)pb->rect.w << 15, 24);
-	CTC2((u32)(s32)pb->rect.h << 15, 25);
-	CTC2((u32)pb->distanceToScreen_PREV, 26);
-	NativeGte_BeginLevelView();
+		DrawLevelOvr1P_LoadView(pb, 0);
+
+		CTC2((u32)(s32)pb->rect.w << 15, 24);
+		CTC2((u32)(s32)pb->rect.h << 15, 25);
+		CTC2((u32)pb->distanceToScreen_PREV, 26);
+		NativeGte_BeginLevelView();
+	}
 
 	// NOTE(aalhendi): Retail stores `(distanceToScreen_PREV >> 1) + 1` at scratch 0x5c for 4x1 depth clip flags.
 	DrawLevelOvr1P_Scratch()->depthClipThreshold = (pb->distanceToScreen_PREV >> 1) + 1;
