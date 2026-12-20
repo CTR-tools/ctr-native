@@ -2094,7 +2094,8 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 
 bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 {
-	if (!root || (packets && !count) || g_GPUDisabledState || NativeGpu_HasPendingSplits() || !NativeRenderer_BeginSample())
+	if ((!root && !sceneOrder.root) || (packets && !count) ||
+	    g_GPUDisabledState || NativeGpu_HasPendingSplits() || !NativeRenderer_BeginSample())
 	{
 		return false;
 	}
@@ -2107,7 +2108,7 @@ bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 	u8 controls[offsetof(NativeGpuState, vertexBuffer)];
 	memcpy(controls, &s_gpu, sizeof(controls));
 	ClearSplits();
-	// With no replacement packets a sample replays the confirmed OT.
+	// With no replacement packets a sample replays the confirmed scene.
 	nativeLevelFaces.replay = !packets;
 	if (packets)
 	{

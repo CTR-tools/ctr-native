@@ -313,8 +313,8 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 {
 	struct SceneBuffers *buf = &sceneBuffers;
 	// A pause or camera cut freezes world packets. The UI has independent
-	// history and can still animate over that exact ordering table.
-	u32 *root = source->pushBuffer[0].ptrOT + SCENE_VIEW_WORDS - 1;
+	// history and can still animate over the confirmed scene.
+	u32 *root = sceneOrder.root ? NULL : source->pushBuffer[0].ptrOT + SCENE_VIEW_WORDS - 1;
 	if (!renderCapture.valid || renderHistoryEpoch != renderCapture.epoch ||
 	    renderHistory.views != source->numPlyrCurrGame || !renderHistory.consecutive ||
 	    (source->gameMode1 & LOADING) || renderCapture.hudOnly != ((source->gameMode1 & PAUSE_ALL) != 0))
