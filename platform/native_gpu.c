@@ -1548,7 +1548,7 @@ internal void NativeGpu_BeginUi(void)
 	}
 }
 
-static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd);
+static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, bool ghost);
 static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd);
 
 static void NativeGpu_DrawProjectedFace(const struct NativeProjectedQuad *cmd, const u8 (*colors)[4])
@@ -1834,9 +1834,10 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 		NativeGpu_DrawScreenImage((const void *)tag);
 		return true;
 	}
-	if (words == NATIVE_MODEL_WORDS && (tag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
+	if ((words == NATIVE_MODEL_WORDS || (words == NATIVE_GHOST_WORDS && (tag->code & NATIVE_MODEL_BLEND))) &&
+	    (tag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
 	{
-		NativeGpu_DrawModelCommand((const struct NativeModelCommand *)tag);
+		NativeGpu_DrawModelCommand((const struct NativeModelCommand *)tag, words == NATIVE_GHOST_WORDS);
 		return true;
 	}
 	if (words == NATIVE_QUAD_WORDS && (tag->code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW)) == NATIVE_PROJECTED_QUAD)
@@ -2373,12 +2374,32 @@ static void NativeGpu_ApplyLevelFace(const void *packet, GrVertex *vertices, int
 	}
 }
 
-static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd)
+static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, bool ghost)
 {
 	struct NativeModelTriangle *triangle = NativeModels_Get(cmd);
 	if (!triangle)
 	{
 		return;
+	}
+	float x, y;
+	DrawEnvOffset(&x, &y);
+	if (ghost)
+	{
+		// Subtract the fade mask before adding the ghost body.
+		activeDrawEnv.tpage = 0x40;
+		activeDrawEnv.dtd = 1;
+		AddSplit(true, false, false, -1);
+		GrVertex *mask = s_gpu.vertexBuffer + s_gpu.vertexIndex;
+		for (int i = 0; i < 3; i++)
+		{
+			mask[i] = (GrVertex){.x = triangle->position[i].x + x, .y = triangle->position[i].y + y,
+			                     .a = 255, .format = (s8)s_gpu.pendingFormat};
+		}
+		const u8 *rgb = (const u8 *)&((const struct NativeGhostCommand *)cmd)->mask;
+		MakeTexcoordTriangleZero(mask, 0);
+		MakeColourTriangle(mask, true, rgb, rgb, rgb);
+		s_gpu.vertexIndex += 3;
+		activeDrawEnv.tpage = 0x20;
 	}
 	const bool textured = (cmd->code & NATIVE_MODEL_TEXTURE) != 0;
 	if (textured)
@@ -2388,11 +2409,9 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd)
 	}
 	else
 	{
-		AddSplit(false, false, false, -1);
+		AddSplit(cmd->code & NATIVE_MODEL_BLEND, false, false, -1);
 	}
 
-	float x, y;
-	DrawEnvOffset(&x, &y);
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
 	const NativePgxpVertex *p = triangle->position;
 	if (triangle->transform)

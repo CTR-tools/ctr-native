@@ -2659,6 +2659,71 @@ static u8 RenderBucket_SaturateU8(int value)
 	return (u8)value;
 }
 
+static NativeProjectionVertex RenderBucket_ProjectedPoint(int i)
+{
+	const u32 xy = MFC2(12 + i);
+	NativeProjectionVertex point = NativeProjection_Read(i);
+	if (point.value != xy)
+	{
+		point = (NativePgxpVertex){(s16)xy, (s16)(xy >> 16), 0, xy};
+	}
+	return point;
+}
+
+struct RenderBucketSpecialFace
+{
+	const struct RenderBucketSplitVertex *split[3];
+	u32 colors[3];
+	u32 pageMask;
+	bool blend, ghost;
+};
+
+static int RenderBucket_EmitSpecial(struct RenderBucketDrawContext *ctx, u32 *otEntry, const struct TextureLayout *tex,
+                                    struct RenderBucketSpecialFace face)
+{
+	struct NativeModelCommand *cmd = ctx->primMem->cursor;
+	struct NativeModelTriangle *triangle = NativeModels_Append(ctx->models, cmd);
+	if (!triangle)
+	{
+		return -1;
+	}
+	cmd->code = NATIVE_MODEL_TRI | (face.blend ? NATIVE_MODEL_BLEND : 0);
+	if (tex)
+	{
+		cmd->code |= NATIVE_MODEL_TEXTURE;
+		memcpy(triangle->uv, tex, sizeof(triangle->uv));
+		triangle->uv[1] |= face.pageMask;
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		triangle->color[i] = face.colors[i];
+		const struct RenderBucketSplitVertex *v = face.split[i];
+		if (!v)
+		{
+			triangle->position[i] = RenderBucket_ProjectedPoint(i);
+			continue;
+		}
+		triangle->position[i] = (NativePgxpVertex){(s16)v->sxy, (s16)(v->sxy >> 16), v->sz, v->sxy};
+		if (tex)
+		{
+			triangle->uv[i] = (triangle->uv[i] & 0xffff0000u) | v->uv;
+		}
+	}
+	unsigned words = NATIVE_MODEL_WORDS;
+	if (face.ghost)
+	{
+		words = NATIVE_GHOST_WORDS;
+		((struct NativeGhostCommand *)cmd)->mask = RenderBucket_Scratch()->split.fadeColor.word;
+		if (tex)
+		{
+			triangle->uv[1] = (triangle->uv[1] & ~0x00600000u) | 0x00200000u;
+		}
+	}
+	RenderBucket_LinkPrimRaw(otEntry, cmd, words << 24);
+	ctx->primMem->cursor = (u32 *)cmd + words + 1;
+	return 0;
+}
+
 static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct TextureLayout *tex, u32 *otEntry)
 {
 	struct NativeModelCommand *cmd = ctx->primMem->cursor;
@@ -2684,13 +2749,7 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			triangle->position[i] = (NativePgxpVertex){(s16)v.xy, (s16)(v.xy >> 16), (s16)v.z, 0};
 			continue;
 		}
-		const u32 xy = MFC2(12 + i);
-		NativeProjectionVertex point = NativeProjection_Read(i);
-		if (point.value != xy)
-		{
-			point = (NativePgxpVertex){(s16)xy, (s16)(xy >> 16), 0, xy};
-		}
-		triangle->position[i] = point;
+		triangle->position[i] = RenderBucket_ProjectedPoint(i);
 	}
 	if (tex)
 	{
@@ -2807,9 +2866,6 @@ static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDra
 		otEntry++;
 	}
 
-	POLY_FT3 *p = ctx->primMem->cursor;
-	CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
-
 	u32 sourceColor = (u32)ctx->tempColor[1];
 	MTC2((s32)(sourceColor << 24) >> 19, 9);
 	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
@@ -2863,7 +2919,16 @@ static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDra
 		tpageMask = 0x00200000;
 	}
 
-	CtrGpu_WriteColorCode(&p->r0, codeWord | (b << 16) | (g << 8) | r);
+	const u32 color = (b << 16) | (g << 8) | r;
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
+	POLY_FT3 *p = ctx->primMem->cursor;
+	CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	CtrGpu_WritePackedUVWord(&p->u0, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET));
 	CtrGpu_WritePackedUVWord(&p->u1, texWord1 | tpageMask);
 	CtrGpu_WritePackedUVWord(&p->u2, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET));
@@ -2952,6 +3017,12 @@ static int RenderBucket_DrawInstPrim_DepthFadeAtRange(struct RenderBucketDrawCon
 		return -1;
 	}
 
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {color0, color1, color2},
+		    .blend = true});
+	}
 	p = ctx->primMem->cursor;
 	CtrGpu_WriteColorCode(&p->r0, 0x36000000 | (color0 & 0x00ffffff));
 	CtrGpu_WriteColorCode(&p->r1, color1);
@@ -3098,8 +3169,15 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 		tpageMask = 0x00200000;
 	}
 
+	const u32 color = (b << 16) | (g << 8) | r;
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
 	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | (b << 16) | (g << 8) | r);
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
 	CtrGpu_WritePackedUVWord(&p->u0, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET));
 	CtrGpu_WritePackedUVWord(&p->u1, texWord1 | tpageMask);
@@ -3146,6 +3224,12 @@ static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext
 
 	gte_dpct();
 
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {MFC2(20), MFC2(21), MFC2(22)},
+		    .blend = true, .ghost = true});
+	}
 	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
 	mask->drawMode = 0xe1000a40;
 	mask->pad = 0;
@@ -3323,6 +3407,12 @@ static int RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(struct RenderBucketDra
 	}
 
 	RenderBucket_LoadSplitPrimColors(ctx, otEntry, v0->color, v1->color, v2->color);
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {MFC2(20), MFC2(21), MFC2(22)},
+		    .blend = tex && (tex->tpage & 0x60) != 0x60});
+	}
 
 	if (tex == 0)
 	{
@@ -3492,6 +3582,12 @@ static int RenderBucket_DrawSplitPrimitiveDepthFadeAtRange(struct RenderBucketDr
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006b968:
 	// depth-fade still writes GT3, but generated vertices supply SXY/SZ and UV.
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {color0, color1, color2},
+		    .blend = true});
+	}
 	p = ctx->primMem->cursor;
 	CtrGpu_WriteColorCode(&p->r0, 0x36000000 | (color0 & 0x00ffffff));
 	CtrGpu_WriteColorCode(&p->r1, color1);
@@ -3548,6 +3644,12 @@ static int RenderBucket_DrawSplitPrimitiveGhostAtRange(struct RenderBucketDrawCo
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006d670:
 	// same ghost primitive packet, but generated vertices supply SXY and UV.
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {MFC2(20), MFC2(21), MFC2(22)},
+		    .blend = true, .ghost = true});
+	}
 	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
 	mask->drawMode = 0xe1000a40;
 	mask->pad = 0;
@@ -3648,8 +3750,15 @@ static int RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(struct RenderBuck
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006ae90:
 	// same flat textured writer, with generated SXY/UV and generated color.
+	const u32 color = RenderBucket_LightFlatTextureColor(v0->color, signedTest);
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
 	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | RenderBucket_LightFlatTextureColor(v0->color, signedTest));
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	RenderBucket_WriteSplitFT3(p, v0, v1, v2, texWord0, texWord1 | tpageMask, texWord2);
 
 	RenderBucket_LinkPrimRaw(otEntry, p, 0x07000000);
@@ -3723,8 +3832,15 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006c778:
 	// same side-dependent flat textured writer with generated SXY/UV/color.
+	const u32 color = RenderBucket_LightFlatTextureColor(v0->color, signedTest);
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
 	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | RenderBucket_LightFlatTextureColor(v0->color, signedTest));
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	RenderBucket_WriteSplitFT3(p, v0, v1, v2, texWord0, texWord1 | tpageMask, texWord2);
 
 	RenderBucket_LinkPrimRaw(otEntry, p, 0x07000000);

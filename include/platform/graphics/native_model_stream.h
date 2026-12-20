@@ -12,12 +12,19 @@ enum
 	NATIVE_MODEL_BLEND = 2,
 	NATIVE_MODEL_SAMPLE = 1u << 23,
 	NATIVE_MODEL_WORDS = 1,
+	NATIVE_GHOST_WORDS = NATIVE_MODEL_WORDS + 1,
 };
 
 struct NativeModelCommand
 {
 	u32 link;
 	u8 index[3], code;
+};
+
+struct NativeGhostCommand
+{
+	struct NativeModelCommand model;
+	u32 mask;
 };
 
 struct NativeModelTransform

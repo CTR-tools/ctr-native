@@ -790,6 +790,26 @@ int main(void)
 	               !v[3].u && !v[3].v, "one missing depth keeps an untextured sample affine");
 	struct NativeModelStream *sampleStream = NativeModels_Begin(true);
 	CTR_TEST_CHECK(!NativeModels_Get(&sampleModel.command) && NativeModels_Get(&model.command), "new sample retains confirmed models");
+	CTR_TEST_SECTION("Native ghosts subtract their mask before drawing the body");
+	union
+	{
+		P_TAG tag;
+		struct NativeGhostCommand command;
+	} ghost = {.command = {.model = model.command, .mask = 0x22123456}};
+	ghost.command.model.link = NATIVE_GHOST_WORDS << 24;
+	ghost.command.model.code = NATIVE_MODEL_TRI | NATIVE_MODEL_BLEND;
+	ClearSplits();
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&ghost.tag, ghost.tag.len) && s_gpu.vertexIndex == 6 &&
+	               s_gpu.splitIndex == 2 && s_gpu.splits[1].blendMode == BM_SUBTRACT && s_gpu.splits[2].blendMode == BM_ADD &&
+	               v[0].x == v[3].x && v[2].y == v[5].y && v[0].r == 0x56 && v[2].b == 0x12 &&
+	               v[3].r == 0x33 && v[5].b == 0x77 && activeDrawEnv.tpage == 0x20 && activeDrawEnv.dtd,
+	               "flat ghost retains mask color, projected position and additive body");
+	ghost.command.model.code |= NATIVE_MODEL_TEXTURE;
+	NativeModels_Get(&model.command)->uv[1] |= 0x00200000;
+	ClearSplits();
+	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&ghost.tag, ghost.tag.len) && s_gpu.vertexIndex == 6 &&
+	               !v[2].u && v[5].u == 5 && v[5].v == 6 && v[3].clut == 0x4000 && v[5].w == 700,
+	               "only the textured ghost body samples the palette and UVs");
 	CTR_TEST_SECTION("Sampled model matrices follow the confirmed range");
 	struct NativeModelTransform matrix = {.lens = {160, 120, 256}};
 	for (unsigned i = 0; i < 256; i++)
