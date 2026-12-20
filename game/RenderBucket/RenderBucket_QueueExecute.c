@@ -3955,11 +3955,9 @@ static void RenderBucket_ProjectSplitVertex(struct RenderBucketDrawContext *ctx,
 	v->sz = MFC2(19);
 }
 
-static void RenderBucket_BuildDepthSplitIntersection(struct RenderBucketDrawContext *ctx, struct RenderBucketSplitVertex *dst,
-                                                     const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to, int hasTexture)
+static void RenderBucket_ProjectIntersection(struct RenderBucketDrawContext *ctx, struct RenderBucketSplitVertex *dst,
+                                              const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to)
 {
-	dst->z = (u32)ctx->splitPlane;
-	RenderBucket_SplitInterpolateVertex(dst, from, to, hasTexture);
 	if (ctx->models)
 	{
 		dst->point = RenderFace_Intersection(from->point, to->point, from->splitDist, to->splitDist);
@@ -3970,9 +3968,17 @@ static void RenderBucket_BuildDepthSplitIntersection(struct RenderBucketDrawCont
 	}
 }
 
-static int RenderBucket_SelectDepthSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
+static void RenderBucket_BuildDepthSplitIntersection(struct RenderBucketDrawContext *ctx, struct RenderBucketSplitVertex *dst,
+                                                     const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to, int hasTexture)
 {
-	if ((u32)(u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
+	dst->z = (u32)ctx->splitPlane;
+	RenderBucket_SplitInterpolateVertex(dst, from, to, hasTexture);
+	RenderBucket_ProjectIntersection(ctx, dst, from, to);
+}
+
+static int RenderBucket_SelectSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
+{
+	if ((u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
 	{
 		return RenderBucket_SelectPrimitiveActiveRange(ctx, command);
 	}
@@ -3989,7 +3995,7 @@ static int RenderBucket_DrawDepthSplitCandidate(struct RenderBucketDrawContext *
 		return 0;
 	}
 
-	activeRange = RenderBucket_SelectDepthSplitHelperRange(ctx, command, activeRange);
+	activeRange = RenderBucket_SelectSplitHelperRange(ctx, command, activeRange);
 	return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, activeRange, depthMac0, v0, v1, v2);
 }
 
@@ -4149,24 +4155,7 @@ static void RenderBucket_BuildWaterSplitIntersection(struct RenderBucketDrawCont
                                                      const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to, int hasTexture)
 {
 	RenderBucket_WaterSplitInterpolateVertex(ctx, dst, from, to, hasTexture, ctx->idpp->splitLine);
-	if (ctx->models)
-	{
-		dst->point = RenderFace_Intersection(from->point, to->point, from->splitDist, to->splitDist);
-	}
-	else
-	{
-		RenderBucket_ProjectSplitVertex(ctx, dst);
-	}
-}
-
-static int RenderBucket_SelectWaterSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
-{
-	if ((u32)(u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
-	{
-		return RenderBucket_SelectPrimitiveActiveRange(ctx, command);
-	}
-
-	return helperRange;
+	RenderBucket_ProjectIntersection(ctx, dst, from, to);
 }
 
 static u32 RenderBucket_WaterSplitShiftMaskColor(struct RenderBucketDrawContext *ctx, u32 color)
@@ -4262,7 +4251,7 @@ static int RenderBucket_DrawWaterSplitCandidate(struct RenderBucketDrawContext *
 		return 0;
 	}
 
-	activeRange = RenderBucket_SelectWaterSplitHelperRange(ctx, command, activeRange);
+	activeRange = RenderBucket_SelectSplitHelperRange(ctx, command, activeRange);
 	return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, activeRange, depthMac0, &out0, &out1, &out2);
 }
 
