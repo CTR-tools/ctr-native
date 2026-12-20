@@ -94,13 +94,14 @@ static struct VehGroundShadowFootprint Setup(int distance)
 	s_hasFootprint = true;
 	MATRIX view = {0};
 	view.m[0][0] = view.m[1][1] = view.m[2][2] = 0x1000;
+	static const struct PushBuffer pb = {.distanceToScreen_PREV = TEST_PROJECTION_DISTANCE};
 	static MATRIX storedView;
 	storedView = view;
 	gte_SetGeomScreen(TEST_PROJECTION_DISTANCE);
 	gte_SetGeomOffset(0, 0);
 	static const u32 texture[4] = {0x00001020, 0x00402030, 0x00004050, 0x00006070};
 	return (struct VehGroundShadowFootprint){.driver = &s_driver, .x = 0, .y = 0, .z = (s16)distance, .color = 0x00404040,
-	                                         .depthBias = 0, .texture = texture, .ot = s_ot, .view = &storedView, .memory = &s_back.primMem};
+	                                         .depthBias = 0, .texture = texture, .ot = s_ot, .view = &storedView, .memory = &s_back.primMem, .pb = &pb};
 }
 
 static void TestHelpers(void)

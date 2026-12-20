@@ -1,5 +1,6 @@
 #include "VehCommon.h"
 #include "../RenderLevel/ProjectedQuad.h"
+#include "../RenderLevel/ViewProjection.h"
 #include <model_footprint.h>
 
 enum
@@ -143,10 +144,14 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 			return;
 	}
 
+	const bool native = g_config.renderer == RENDERER_NATIVE;
 	VEH_GROUND_SHADOW_WORD(scratch, 0x90) = 0;
 	VEH_GROUND_SHADOW_WORD(scratch, 0x94) = 0;
 	VEH_GROUND_SHADOW_WORD(scratch, 0x98) = 0;
-	VehGroundShadow_LoadTransMatrix((VECTOR *)(scratch + 0x90));
+	if (!native)
+	{
+		VehGroundShadow_LoadTransMatrix((VECTOR *)(scratch + 0x90));
+	}
 
 	playerIndex = 0;
 	entryBase = scratch + 0xa4;
@@ -218,10 +223,14 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 	{
 		VEH_GROUND_SHADOW_WORD(scratch, 0x240) = VEH_GROUND_SHADOW_WORD(pushBufferCursor, -0x20);
 		VEH_GROUND_SHADOW_WORD(scratch, 0x23c) = VEH_GROUND_SHADOW_WORD(pushBufferCursor, 0xbc);
+		const struct PushBuffer *view = (const void *)(pushBufferCursor - 0x38);
 		geomX = (s16)VEH_GROUND_SHADOW_HALF(pushBufferCursor, -0x18) >> 1;
 		geomY = (s16)VEH_GROUND_SHADOW_HALF(pushBufferCursor, -0x16) >> 1;
-		VehGroundShadow_SetGeomOffset(geomX, geomY);
-		CTC2(VEH_GROUND_SHADOW_WORD(scratch, 0x240), 26);
+		if (!native)
+		{
+			VehGroundShadow_SetGeomOffset(geomX, geomY);
+			CTC2(VEH_GROUND_SHADOW_WORD(scratch, 0x240), 26);
+		}
 		VEH_GROUND_SHADOW_WORD(scratch, 0x90) = VEH_GROUND_SHADOW_WORD(pushBufferCursor, 0x44);
 		VEH_GROUND_SHADOW_WORD(scratch, 0x94) = VEH_GROUND_SHADOW_WORD(pushBufferCursor, 0x48);
 		VEH_GROUND_SHADOW_WORD(scratch, 0x98) = VEH_GROUND_SHADOW_WORD(pushBufferCursor, 0x4c);
@@ -232,7 +241,10 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 		v1Value = VEH_GROUND_SHADOW_WORD(pushBufferCursor, -0x04);
 		VEH_GROUND_SHADOW_HALF(scratch, 0x60) = (u16)v0Value;
 		VEH_GROUND_SHADOW_WORD(scratch, 0x5c) = (u32)v1Value;
-		VehGroundShadow_LoadRotMatrix((MATRIX *)(scratch + 0x50));
+		if (!native)
+		{
+			VehGroundShadow_LoadRotMatrix((MATRIX *)(scratch + 0x50));
+		}
 
 		VehGroundShadow_AddPointer(entryBase, scratch, 0xa4);
 		driver = *(struct Driver **)(entryBase + 0x14);
@@ -272,10 +284,20 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 			if (isSmallScreen && ((s32)x >= 0x1771 || (s32)y >= 0x1771 || (s32)z >= 0x1771 || (s32)x < -0x1770 || (s32)y < -0x1770 || (s32)z < -0x1770))
 				goto next_driver;
 
-			VehGteLoadV0((SVECTOR *)(scratch + 0x9c));
-			CTR_PSX_GTE_PIPELINE_DELAY();
-			gte_rtv0_b();
-			colorOrDistance = MFC2(27);
+			if (native)
+			{
+				const SVECTOR *pos = (const void *)(scratch + 0x9c);
+				int eye[3];
+				ViewProjection_Rotate(view->matrix_ViewProj.m, pos->vx, pos->vy, pos->vz, eye);
+				colorOrDistance = eye[2];
+			}
+			else
+			{
+				VehGteLoadV0((SVECTOR *)(scratch + 0x9c));
+				CTR_PSX_GTE_PIPELINE_DELAY();
+				gte_rtv0_b();
+				colorOrDistance = MFC2(27);
+			}
 			CTR_PSX_GTE_READ_DELAY();
 			colorOrDistance = (s32)colorOrDistance >> 2;
 			if ((s32)colorOrDistance < -0x34)
@@ -340,16 +362,19 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 				retailCallState[2] = (u32)localVector;
 				VehPhysForce_RotAxisAngle(axisMatrix, axisVector, axisAngle);
 				CTR_PSX_FORGET_VALUE(axisMatrix);
-				gteWord0 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x00);
-				gteWord1 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x04);
-				CTC2(gteWord0, 8);
-				CTC2(gteWord1, 9);
-				gteWord0 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x08);
-				gteWord1 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x0c);
-				gteWord2 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x10);
-				CTC2(gteWord0, 10);
-				CTC2(gteWord1, 11);
-				CTC2(gteWord2, 12);
+				if (!native)
+				{
+					gteWord0 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x00);
+					gteWord1 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x04);
+					CTC2(gteWord0, 8);
+					CTC2(gteWord1, 9);
+					gteWord0 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x08);
+					gteWord1 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x0c);
+					gteWord2 = VEH_GROUND_SHADOW_WORD(axisMatrix, 0x10);
+					CTC2(gteWord0, 10);
+					CTC2(gteWord1, 11);
+					CTC2(gteWord2, 12);
+				}
 				VehGroundShadow_SetCounterZero(entryPlayerIndex);
 				v1Value = height << 2;
 				v1Value += height;
@@ -372,9 +397,21 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 				culledState = (s32) * (volatile u32 *)&retailCallState[0];
 				do
 				{
-					VehGteLoadV0((SVECTOR *)localVector);
-					CTR_PSX_GTE_PIPELINE_DELAY();
-					gte_llv0_b();
+					if (native)
+					{
+						const SVECTOR *pos = (const void *)localVector;
+						int axis[3];
+						ViewProjection_Rotate(axisMatrix->m, pos->vx, pos->vy, pos->vz, axis);
+						x = axis[0];
+						y = axis[1];
+						z = axis[2];
+					}
+					else
+					{
+						VehGteLoadV0((SVECTOR *)localVector);
+						CTR_PSX_GTE_PIPELINE_DELAY();
+						gte_llv0_b();
+					}
 					if (entryPlayerIndex == 0)
 						goto first_axis_point;
 					if (entryPlayerIndex == readyState)
@@ -390,9 +427,12 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 					VEH_GROUND_SHADOW_SIGNED_HALF(scratch, 0x4c) = (s16)localZ1;
 
 				axis_point_ready:
-					x = MFC2(25);
-					y = MFC2(26);
-					z = MFC2(27);
+					if (!native)
+					{
+						x = MFC2(25);
+						y = MFC2(26);
+						z = MFC2(27);
+					}
 					VEH_GROUND_SHADOW_HALF(localOutput, 0) = (u16)x;
 					VEH_GROUND_SHADOW_HALF(localOutput, 2) = (u16)y;
 					VEH_GROUND_SHADOW_HALF(localOutput, 4) = (u16)z;
@@ -400,7 +440,10 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 					entryPlayerIndex++;
 					localOutput += 6;
 				} while (entryPlayerIndex < 3);
-				VehGroundShadow_LoadRotMatrix((MATRIX *)(scratch + 0x50));
+				if (!native)
+				{
+					VehGroundShadow_LoadRotMatrix((MATRIX *)(scratch + 0x50));
+				}
 				v0Value = VEH_GROUND_SHADOW_HALF(scratch, 0x9c);
 				v1Value = VEH_GROUND_SHADOW_HALF(scratch, 0x9e);
 				z = VEH_GROUND_SHADOW_HALF(scratch, 0xa0);
@@ -416,7 +459,7 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 			if (driver->wheelSize == 0)
 			{
 				const struct VehGroundShadowFootprint footprint = {driver, (s16)x, (s16)y, (s16)z, colorOrDistance,
-				    VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1), (const u32 *)(scratch + 0x224), (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c), (const MATRIX *)(scratch + 0x50), &tracker->backBuffer->primMem};
+				    VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1), (const u32 *)(scratch + 0x224), (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c), (const MATRIX *)(scratch + 0x50), &tracker->backBuffer->primMem, view};
 				if (VehGroundShadow_DrawFootprint(&footprint, &prim)) { goto next_driver; }
 			}
 
@@ -443,9 +486,25 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 			VEH_GROUND_SHADOW_HALF(scratch, 0x220) = (u16)(z - v0Value);
 			do
 			{
-				VehGteLoadV3((SVECTOR *)(scratch + 0x20c));
-				CTR_PSX_GTE_PIPELINE_DELAY();
-				gte_rtpt_b();
+				if (native)
+				{
+					const SVECTOR *vertices = (const void *)(scratch + 0x20c);
+					const int origin[3] = {0};
+					for (int slot = 0; slot < 3; slot++)
+					{
+						const SVECTOR *pos = &vertices[slot];
+						const struct LevelPoint v = ViewProjection_Local(view, view->matrix_ViewProj.m, origin,
+						                                                CTR_PackS16Pair(pos->vx, pos->vy), pos->vz);
+						precise[entryPlayerIndex + slot] = (struct NativeQuadPoint){v.screen.x, v.screen.y, v.screen.w};
+						VEH_GROUND_SHADOW_WORD(scratch, localZ1 + slot * sizeof(u32)) = v.depth;
+					}
+				}
+				else
+				{
+					VehGteLoadV3((SVECTOR *)(scratch + 0x20c));
+					CTR_PSX_GTE_PIPELINE_DELAY();
+					gte_rtpt_b();
+				}
 				v0Value = 3;
 				if (entryPlayerIndex == 0)
 				{
@@ -495,11 +554,14 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 					VEH_GROUND_SHADOW_HALF(scratch, 0x21e) = y - VEH_GROUND_SHADOW_HALF(entryCursor, -0x12);
 					VEH_GROUND_SHADOW_HALF(scratch, 0x220) = z - VEH_GROUND_SHADOW_HALF(entryCursor, -0x10);
 				}
-				for (int slot = 0; slot < 3; slot++)
+				if (!native)
 				{
-					ProjectedQuad_Capture(localOutput + slot * sizeof(u32), &precise[entryPlayerIndex + slot], slot);
+					for (int slot = 0; slot < 3; slot++)
+					{
+						ProjectedQuad_Capture(localOutput + slot * sizeof(u32), &precise[entryPlayerIndex + slot], slot);
+					}
+					VehGteStoreSz3((u32 *)(scratch + localZ1));
 				}
-				VehGteStoreSz3((u32 *)(scratch + localZ1));
 				localZ1 += 0x0c;
 				entryPlayerIndex += 3;
 				localOutput += 0x0c;

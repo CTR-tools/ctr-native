@@ -2,6 +2,7 @@
 #define CTR_VEH_GROUND_SHADOW_FOOTPRINT_C
 
 #include "../RenderLevel/ProjectedQuad.h"
+#include "../RenderLevel/ViewProjection.h"
 
 // Ground shadow shaped like the kart's own model for karts without wheels, instead of the
 // retail shadow texture, which has wheels baked in. Included by VehGroundShadow.c, whose
@@ -56,6 +57,7 @@ struct VehGroundShadowFootprint
 	// The view rotation the pass keeps in the GTE, which axis-angle rotation overwrites.
 	const MATRIX *view;
 	const struct PrimMem *memory;
+	const struct PushBuffer *pb;
 };
 
 // Every quad of the retail shadow shares its second corner at the kart's centre, where
@@ -82,7 +84,7 @@ static u32 VehGroundShadow_FootprintTexel(const u32 *texture)
 
 // Projects the point at a local offset from the ground point; false behind the camera.
 static bool VehGroundShadow_ProjectFootprintPoint(const struct VehGroundShadowFootprint *draw, const MATRIX *axes, int lateral, int forward,
-                                                  u32 *screen, int *depth)
+                                                  u32 *screen, int *depth, struct NativeQuadPoint *precise)
 {
 	int scaledLateral = VehPhysForce_ScaleValue(draw->driver, lateral);
 	int scaledForward = VehPhysForce_ScaleValue(draw->driver, forward);
@@ -90,6 +92,18 @@ static bool VehGroundShadow_ProjectFootprintPoint(const struct VehGroundShadowFo
 	point.vx = (s16)(draw->x + ((axes->m[0][0] * scaledLateral + axes->m[0][2] * scaledForward) >> 12));
 	point.vy = (s16)(draw->y + ((axes->m[1][0] * scaledLateral + axes->m[1][2] * scaledForward) >> 12));
 	point.vz = (s16)(draw->z + ((axes->m[2][0] * scaledLateral + axes->m[2][2] * scaledForward) >> 12));
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const int origin[3] = {0};
+		const struct LevelPoint v = ViewProjection_Local(draw->pb, draw->view->m, origin, CTR_PackS16Pair(point.vx, point.vy), point.vz);
+		*screen = v.screen.value;
+		*depth = v.depth;
+		if (precise)
+		{
+			*precise = (struct NativeQuadPoint){v.screen.x, v.screen.y, v.screen.w};
+		}
+		return *depth >= VEH_GROUND_SHADOW_FOOTPRINT_MIN_DEPTH;
+	}
 	VehGteLoadV0(&point);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_rtps_b();
@@ -168,12 +182,15 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 
 	MATRIX axes;
 	VehPhysForce_RotAxisAngle(&axes, CTR_VECTOR_DATA(&driver->AxisAngle3_normalVec), driver->rotCurr.y);
-	VECTOR origin = {0};
-	VehGroundShadow_LoadTransMatrix(&origin);
-	VehGroundShadow_LoadRotMatrix(draw->view);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		VECTOR origin = {0};
+		VehGroundShadow_LoadTransMatrix(&origin);
+		VehGroundShadow_LoadRotMatrix(draw->view);
+	}
 	u32 center;
 	int depth;
-	if (!VehGroundShadow_ProjectFootprintPoint(draw, &axes, 0, 0, &center, &depth)) { return true; }
+	if (!VehGroundShadow_ProjectFootprintPoint(draw, &axes, 0, 0, &center, &depth, NULL)) { return true; }
 	int depthIndex = (depth >> 8) + draw->depthBias;
 	depthIndex = depthIndex < 0 ? 0 : depthIndex > VEH_GROUND_SHADOW_OT_MAX ? VEH_GROUND_SHADOW_OT_MAX : depthIndex;
 
@@ -196,13 +213,9 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 			struct VehGroundShadowFootprintVertex *vertex = &vertices[row][column];
 			int pointDepth;
 			if (!VehGroundShadow_ProjectFootprintPoint(draw, &axes, lateral[column] * sizeScale / sizeDivisor,
-			                                           footprint.forward[row] * sizeScale / sizeDivisor, &vertex->screen, &pointDepth))
+			                                           footprint.forward[row] * sizeScale / sizeDivisor, &vertex->screen, &pointDepth, &vertex->point))
 			{
 				return true;
-			}
-			if (g_config.renderer == RENDERER_NATIVE)
-			{
-				vertex->point = ProjectedQuad_Point(2, vertex->screen);
 			}
 			vertex->color = end || column != VEH_GROUND_SHADOW_FOOTPRINT_MIDDLE ? edgeColor : middleColor;
 			int sx = (s16)(vertex->screen & 0xffff);
