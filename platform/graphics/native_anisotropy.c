@@ -375,21 +375,32 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 	const u32 uv = r.left | (r.top << 8) | (r.right << 16) | ((u32)r.bottom << 24);
 	const u32 hash = (uv ^ (r.clut << 6) ^ r.page ^ (r.format << 22)) * 2654435761u;
 	const int start = ((hash >> 16) % (atlas->capacity / FILTER_WAYS)) * FILTER_WAYS;
+	// Probe a second set only when all primary layers are in flight.
+	// Keep the cost bounded even for a batch larger than the array.
+	const int probes = atlas->capacity > FILTER_WAYS ? 2 : 1;
 	int victim = start;
-	for (int i = start; i < start + FILTER_WAYS; i++)
+	for (int probe = 0; probe < probes; probe++)
 	{
-		FilterEntry *entry = &atlas->entries[i];
-		if (entry->used && NativeFilter_Same(entry->region, r))
+		const int first = probe ? (start + FILTER_WAYS) % atlas->capacity : start;
+		victim = first;
+		for (int i = first; i < first + FILTER_WAYS; i++)
 		{
-			entry->used = ++s_filterClock;
-			return i;
+			FilterEntry *entry = &atlas->entries[i];
+			if (entry->used && NativeFilter_Same(entry->region, r))
+			{
+				entry->used = ++s_filterClock;
+				return i;
+			}
+			if (entry->used < atlas->entries[victim].used)
+			{
+				victim = i;
+			}
 		}
-		if (entry->used < atlas->entries[victim].used)
+		if (atlas->entries[victim].used <= s_filterBatchStart)
 		{
-			victim = i;
+			break;
 		}
 	}
-	// A referenced layer cannot be evicted until this batch has drawn.
 	if (atlas->entries[victim].used > s_filterBatchStart)
 	{
 		return -1;

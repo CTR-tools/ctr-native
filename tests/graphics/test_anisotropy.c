@@ -236,6 +236,17 @@ int main(void)
 	CTR_TEST_CHECK(NativeRenderer_PrepareTextures(batch, 3, false) == NATIVE_CLUT_MIXED, "one rectangle containing both classes needs both passes");
 	NativeFilter_EndBatch();
 	NativeFilter_Shutdown();
+	// Fill both sets without retiring any layer. The second set absorbs collisions.
+	s_filterLayers = 4 * FILTER_WAYS;
+	for (int i = 0; i < 2 * FILTER_WAYS; i++)
+	{
+		r.top = r.bottom = (u8)i;
+		const int slot = NativeFilter_Lookup(0, r);
+		CTR_TEST_CHECK(slot >= 0 && NativeFilter_Lookup(0, r) == slot, "all available layers remain addressable");
+	}
+	r.top = r.bottom = 2 * FILTER_WAYS;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) < 0, "secondary set cannot evict pending triangles");
+	NativeFilter_Shutdown();
 	// Force every region into one set and exhaust all available layers.
 	s_filterLayers = 2 * FILTER_WAYS;
 	for (int i = 0; i < FILTER_WAYS; i++)
