@@ -84,7 +84,7 @@ void NativeRenderer_SetPSXTextureOutputSTP(int enabled);
 void NativeRenderer_SetPSXDrawMaskSet(int maskSet);
 void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count, const u16 *indices, int elements,
                                        const struct NativeLevelTriangle *commands, int commandCount);
-enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count);
+enum NativeClutBlend NativeRenderer_PrepareTextures(GrVertex *vertices, int count, bool baseOnly);
 enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTriangle *commands, int count);
 void NativeRenderer_EndSubmission(void);
 void NativeRenderer_DrawTriangles(int startVertex, int triangles, bool level);

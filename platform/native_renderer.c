@@ -1148,9 +1148,10 @@ GLint u_viewPaletteLoc;
 	    "	uniform sampler2DArray filtered[5];\n"                                                                   \
 	    "	vec4 sampleLayer(sampler2DArray atlas, vec2 P, float layer) {\n"                                                                          \
 	    "		vec2 size = vec2(textureSize(atlas, 0).xy);\n"                                                                                          \
-	    "		vec2 dx = dFdx(P), dy = dFdy(P);\n"                                                                                                     \
+	    "		vec2 dx = dFdx(P), dy = dFdy(P);\n" \
+	    "		if (v_format < -1.5) { dx = vec2(0.0); dy = vec2(0.0); }\n"                                                                                                     \
 	    "		vec4 color;\n"                                                                                                                          \
-	    "		if (bilinearFilter == 0 && max(dot(dx, dx), dot(dy, dy)) <= 1.0) {\n"                                                                   \
+	    "		if (bilinearFilter == 0 && (v_format < -1.5 || max(dot(dx, dx), dot(dy, dy)) <= 1.0)) {\n"                                                                   \
 	    "			// Match the packed VRAM path even on drivers that smooth magnification with AF.\n"                                                    \
 	    "			ivec2 pixel = ivec2(clamp(floor(P), vec2(0.0), size - 1.0));\n"                                                                        \
 	    "			color = texelFetch(atlas, ivec3(pixel, int(layer)), 0);\n"                                                                             \
@@ -1346,7 +1347,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"        }\n" \
 	"#endif\n" \
 	"    }\n" \
-	"    v_mixedStp = int(formatCode >= STP_FORMAT_OFFSET - 1.0);\n" \
+	"    v_mixedStp = int(formatCode >= STP_FORMAT_OFFSET - 2.0);\n" \
 	"    v_format = formatCode - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
 	"		v_ditherCoord = screen.xy;\n" \
 	"		v_color.xyz *= v_texcoord.z;\n"                                                                             \

@@ -205,6 +205,13 @@ void NativeGpu_SetViewStyle(int view, const void *firstEntry, struct NativeGpuVi
 		s_viewStyles[view] = (NativeGpuPendingView){firstEntry, style};
 	}
 }
+enum NativeTextureSource
+{
+	TEXTURE_LIVE,
+	TEXTURE_RESIDENT,
+	TEXTURE_BASE_ONLY
+};
+
 typedef struct
 {
 	// Snapshot only the state consumed by DrawSplit. The packed PS1 draw
@@ -225,7 +232,7 @@ typedef struct
 	bool psxTexturedSemiTrans;
 	bool psxTextureOutputSTP;
 	bool psxDrawMaskSet;
-	bool allowAnisotropic;
+	u8 textureSource;
 	bool clearBeforeDraw;
 	bool levelTriangles;
 } GPUDrawSplit;
@@ -1043,7 +1050,7 @@ static inline bool NativeGpu_CanAppend(const GPUDrawSplit *a, const GPUDrawSplit
 	       a->textureId == b->textureId && NativeGpu_SameShader(a->texFormat, b->texFormat) &&
 	       (a->texFormat != TF_32_BIT_RGBA || (a->overrideWidth == b->overrideWidth && a->overrideHeight == b->overrideHeight)) &&
 	       a->drawPrimMode == b->drawPrimMode && a->psxTextureOutputSTP == b->psxTextureOutputSTP &&
-	       a->psxDrawMaskSet == b->psxDrawMaskSet && a->allowAnisotropic == b->allowAnisotropic &&
+	       a->psxDrawMaskSet == b->psxDrawMaskSet && a->textureSource == b->textureSource &&
 	       a->style.wireframe == b->style.wireframe && a->style.textureless == b->style.textureless &&
 	       a->style.tonePalette == b->style.tonePalette && a->debugText == b->debugText &&
 	       a->drawOnScreen == b->drawOnScreen && a->interlaced == b->interlaced &&
@@ -1090,8 +1097,9 @@ internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebuffer
 	// textured draws unless E6 forces it. Recursive screen-copy effects depend
 	// on this bit surviving after the blended textured pass.
 	bool psxTextureOutputSTP = textured && s_gpu.overrideTexture == 0;
-	bool allowAnisotropic = textured && !s_gpu.uiPhase && !s_gpu.spritePrimitive && !framebufferFeedback &&
-	                        activeDrawEnv.dfe && !s_gpu.viewStyle.textureless && s_gpu.overrideTexture == 0;
+	const bool baseOnly = s_gpu.uiPhase || s_gpu.spritePrimitive || !activeDrawEnv.dfe;
+	const bool resident = textured && !framebufferFeedback && !s_gpu.viewStyle.textureless &&
+	                      !s_gpu.overrideTexture && (!baseOnly || g_config.renderer == RENDERER_NATIVE);
 
 	if (textured && s_gpu.overrideTexture != 0)
 	{
@@ -1118,7 +1126,7 @@ internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebuffer
 	next.psxTexturedSemiTrans = psxTexturedSemiTrans;
 	next.psxTextureOutputSTP = psxTextureOutputSTP;
 	next.psxDrawMaskSet = s_gpu.psxDrawMaskSet;
-	next.allowAnisotropic = allowAnisotropic;
+	next.textureSource = !resident ? TEXTURE_LIVE : (baseOnly ? TEXTURE_BASE_ONLY : TEXTURE_RESIDENT);
 	next.style = style;
 	next.clearBeforeDraw = clearBeforeDraw;
 	next.levelTriangles = levelTriangles;
@@ -1336,12 +1344,12 @@ void DrawAllSplits()
 	for (int i = 1; i <= s_gpu.splitIndex; i++)
 	{
 		GPUDrawSplit *split = &s_gpu.splits[i];
-		if (split->allowAnisotropic)
+		if (split->textureSource != TEXTURE_LIVE)
 		{
 			struct NativeLevelTriangle *commands = split->levelTriangles ? s_gpu.levelTriangles + split->startVertex / 3 : NULL;
 			const enum NativeClutBlend blend = commands
 			    ? NativeRenderer_PrepareLevelAnisotropy(commands, split->numVerts / 3)
-			    : NativeRenderer_PrepareAnisotropy(s_gpu.vertexBuffer + split->startVertex, split->numVerts);
+			    : NativeRenderer_PrepareTextures(s_gpu.vertexBuffer + split->startVertex, split->numVerts, split->textureSource == TEXTURE_BASE_ONLY);
 			if (split->psxTexturedSemiTrans && blend == NATIVE_CLUT_MIXED &&
 			    split->blendMode == BM_AVERAGE && NativeRenderer_SupportsStpAverage())
 			{
@@ -1395,7 +1403,7 @@ void DrawAllSplits()
 		if (!s_skipScreenRaster || !s_gpu.splits[i].drawOnScreen)
 		{
 			GPUDrawSplit *split = &s_gpu.splits[i];
-			if ((emptyPasses || combinedPasses) && split->allowAnisotropic)
+			if ((emptyPasses || combinedPasses) && split->textureSource != TEXTURE_LIVE)
 			{
 				while (i < s_gpu.splitIndex)
 				{

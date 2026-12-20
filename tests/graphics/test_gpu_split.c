@@ -170,8 +170,9 @@ static bool s_dualSource;
 bool NativeRenderer_SupportsStpAverage(void) { return s_dualSource; }
 void NativeRenderer_SetBlendMode(BlendMode blend) { s_blend = blend; }
 void NativeRenderer_SetPSXTextureSemiTransPass(int pass) { s_semiTransPass = pass; }
-enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
+enum NativeClutBlend NativeRenderer_PrepareTextures(GrVertex *vertices, int count, bool baseOnly)
 {
+	(void)baseOnly;
 	(void)vertices;
 	(void)count;
 	return s_clutBlend;
@@ -854,7 +855,28 @@ int main(void)
 	}
 	NativeModels_Release();
 	CTR_TEST_CHECK(!NativeModels_Get(&model.command), "release retires all model references");
+	CTR_TEST_SECTION("Native sprite and HUD sampling");
+	g_config.renderer = RENDERER_NATIVE;
+	ClearSplits();
+	activeDrawEnv.tpage = 0;
+	const int savedDfe = activeDrawEnv.dfe;
+	activeDrawEnv.dfe = 1;
+	AddSpriteSplit(false, false);
+	CTR_TEST_CHECK_EQ(s_gpu.splits[1].textureSource, TEXTURE_BASE_ONLY, "sprites keep level zero");
+	s_gpu.vertexIndex += 6;
+	AddSplit(false, true, false, 0);
+	CTR_TEST_CHECK_EQ(s_gpu.splits[2].textureSource, TEXTURE_RESIDENT, "world filtering starts a separate split");
+	ClearSplits();
+	s_gpu.uiPhase = true;
+	AddSplit(false, true, false, 0);
+	CTR_TEST_CHECK_EQ(s_gpu.splits[1].textureSource, TEXTURE_BASE_ONLY, "native HUD keeps level zero");
 	g_config.renderer = PGXP_MODE_OFF;
+	ClearSplits();
+	s_gpu.uiPhase = true;
+	AddSplit(false, true, false, 0);
+	CTR_TEST_CHECK_EQ(s_gpu.splits[1].textureSource, TEXTURE_LIVE, "classic HUD retains packed sampling");
+	s_gpu.uiPhase = false;
+	activeDrawEnv.dfe = savedDfe;
 	ClearSplits();
 	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
 	activeDrawEnv.tpage = 0; // 4-bit
@@ -903,7 +925,7 @@ int main(void)
 		GPUDrawSplit *split = &s_gpu.splits[1];
 		*split = MakeSplit(512, 216, VRAM_TEXTURE);
 		split->drawOnScreen = 1;
-		split->allowAnisotropic = true;
+		split->textureSource = TEXTURE_RESIDENT;
 		split->psxTexturedSemiTrans = true;
 		split->blendMode = BM_ADD;
 		s_gpu.splitIndex = 1;
@@ -921,7 +943,7 @@ int main(void)
 		GPUDrawSplit *first = &s_gpu.splits[1];
 		*first = MakeSplit(512, 216, VRAM_TEXTURE);
 		first->drawOnScreen = 1;
-		first->allowAnisotropic = true;
+		first->textureSource = TEXTURE_RESIDENT;
 		first->blendMode = blend == NATIVE_CLUT_OPAQUE ? BM_NONE : BM_ADD;
 		first->numVerts = 3;
 		GPUDrawSplit *next = &s_gpu.splits[2];
@@ -945,7 +967,7 @@ int main(void)
 		GPUDrawSplit *first = &s_gpu.splits[1];
 		*first = MakeSplit(512, 216, VRAM_TEXTURE);
 		first->drawOnScreen = 1;
-		first->allowAnisotropic = true;
+		first->textureSource = TEXTURE_RESIDENT;
 		first->psxTexturedSemiTrans = true;
 		first->blendMode = BM_AVERAGE;
 		if (enabled)
@@ -971,7 +993,7 @@ int main(void)
 			GPUDrawSplit *split = &s_gpu.splits[i];
 			*split = MakeSplit(512, 216, VRAM_TEXTURE);
 			split->drawOnScreen = 1;
-			split->allowAnisotropic = true;
+			split->textureSource = TEXTURE_RESIDENT;
 			split->numVerts = 3;
 			split->startVertex += (i - 1) * 3;
 			split->psxTexturedSemiTrans = i == mixed;

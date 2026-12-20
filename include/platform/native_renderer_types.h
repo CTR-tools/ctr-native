@@ -83,7 +83,7 @@ typedef enum
 	BM_AVERAGE_STP
 } BlendMode;
 
-// Shift formats (including decoded -1) into a separate range for mixed STP draws.
+// Shift formats (including decoded -1 and base-only -2) into a separate range for mixed STP draws.
 #define NATIVE_STP_FORMAT_OFFSET 8
 
 // Values shared with discardForSemiTransPass in the PSX fragment shader.

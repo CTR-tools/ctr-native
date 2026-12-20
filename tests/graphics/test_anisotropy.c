@@ -188,10 +188,10 @@ int main(void)
 	NativeFilter_Shutdown();
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && uploads == 5, "shutdown retires cached textures");
 	s_filterLevel = 1;
-	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(triangle, 3) == NATIVE_CLUT_MIXED, "packed VRAM retains both passes");
+	CTR_TEST_CHECK(NativeRenderer_PrepareTextures(triangle, 3, false) == NATIVE_CLUT_MIXED, "packed VRAM retains both passes");
 	CTR_TEST_CHECK(triangle[0].format == TF_4_BIT && triangle[0].clut == 1, "unsupported hardware keeps packed VRAM coordinates");
 	NativeFilter_Init();
-	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(triangle, 3) == NATIVE_CLUT_BLENDED, "transparent black does not require the opaque pass");
+	CTR_TEST_CHECK(NativeRenderer_PrepareTextures(triangle, 3, false) == NATIVE_CLUT_BLENDED, "transparent black does not require the opaque pass");
 	CTR_TEST_CHECK(triangle[0].format == FILTER_DECODED && triangle[2].page == triangle[0].page,
 	               "prepared triangles carry a single decoded layer");
 	NativeFilter_EndBatch();
@@ -201,7 +201,7 @@ int main(void)
 	    {.clut = 1, .u = 1}, {.u = 4}, {.u = 2},
 	};
 	const u64 before = s_filterClock;
-	NativeRenderer_PrepareAnisotropy(shared, 9);
+	NativeRenderer_PrepareTextures(shared, 9, false);
 	CTR_TEST_CHECK(s_filterClock == before + 2, "shared rectangle uses one lookup, changed bounds start another");
 	CTR_TEST_CHECK(shared[0].page == shared[5].page && shared[3].u == 2 && shared[5].u == 0 &&
 	               shared[8].format == FILTER_DECODED, "all corners retain their own UVs across runs");
@@ -223,17 +223,17 @@ int main(void)
 	s_vram.cpuPixels[17] = 1;
 	NativeFilter_Invalidate((RECT16){17, 0, 1, 1});
 	memcpy(batch, pair, sizeof(batch));
-	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(batch, 6) == NATIVE_CLUT_MIXED, "different triangle classes retain both passes");
+	CTR_TEST_CHECK(NativeRenderer_PrepareTextures(batch, 6, false) == NATIVE_CLUT_MIXED, "different triangle classes retain both passes");
 	NativeFilter_EndBatch();
 	s_vram.cpuPixels[19] = 1;
 	NativeFilter_Invalidate((RECT16){19, 0, 1, 1});
 	memcpy(batch, pair, sizeof(batch));
-	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(batch, 6) == NATIVE_CLUT_OPAQUE, "palette edits refresh cached pass eligibility");
+	CTR_TEST_CHECK(NativeRenderer_PrepareTextures(batch, 6, false) == NATIVE_CLUT_OPAQUE, "palette edits refresh cached pass eligibility");
 	NativeFilter_EndBatch();
 	s_vram.cpuPixels[0] = 0x3210;
 	NativeFilter_Invalidate((RECT16){0, 0, 1, 1});
 	memcpy(batch, pair, sizeof(batch));
-	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(batch, 3) == NATIVE_CLUT_MIXED, "one rectangle containing both classes needs both passes");
+	CTR_TEST_CHECK(NativeRenderer_PrepareTextures(batch, 3, false) == NATIVE_CLUT_MIXED, "one rectangle containing both classes needs both passes");
 	NativeFilter_EndBatch();
 	NativeFilter_Shutdown();
 	// Force every region into one set and exhaust all available layers.
@@ -275,6 +275,10 @@ int main(void)
 	draw = source;
 	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
 	CTR_TEST_CHECK(uploads == 3 && minFilter == GL_LINEAR_MIPMAP_LINEAR && mipUploads == 4, "enabling AF creates the complete chain");
+	NativeFilter_EndBatch();
+	GrVertex hud[3] = {{.clut = 1, .u = 1}, {.u = 3}, {.u = 2}};
+	NativeRenderer_PrepareTextures(hud, 3, true);
+	CTR_TEST_CHECK(hud[0].format == FILTER_BASE_ONLY && uploads == 3, "HUD reuses world layers at base resolution");
 	NativeFilter_EndBatch();
 	NativeFilter_Shutdown();
 	s_vram.gpuNewerTiles[0] = 1;

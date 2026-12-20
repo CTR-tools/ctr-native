@@ -14,6 +14,7 @@ enum
 	FILTER_PAGE_SIZE = 256,
 	FILTER_FIRST_UNIT = 2,
 	FILTER_DECODED = -1,
+	FILTER_BASE_ONLY = -2,
 };
 
 typedef struct
@@ -402,7 +403,7 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 	return victim;
 }
 
-internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct NativeLevelTriangle *commands, int count)
+internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct NativeLevelTriangle *commands, int count, bool baseOnly)
 {
 	const enum NativeFilterMode mode = NativeFilter_Mode();
 	if (g_dbg_texturelessMode || (mode != FILTER_ANISOTROPIC && g_config.renderer != RENDERER_NATIVE))
@@ -476,7 +477,7 @@ internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct Na
 				}
 				continue;
 			}
-			vertices[j].format = FILTER_DECODED;
+			vertices[j].format = baseOnly ? FILTER_BASE_ONLY : FILTER_DECODED;
 			vertices[j].page = (u16)(slot * 2);
 			vertices[j].clut = (u16)bank;
 			vertices[j].u -= r.left;
@@ -486,14 +487,14 @@ internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct Na
 	return blend;
 }
 
-enum NativeClutBlend NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count)
+enum NativeClutBlend NativeRenderer_PrepareTextures(GrVertex *vertices, int count, bool baseOnly)
 {
-	return NativeFilter_Prepare(vertices, NULL, count);
+	return NativeFilter_Prepare(vertices, NULL, count, baseOnly);
 }
 
 enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTriangle *commands, int count)
 {
-	return NativeFilter_Prepare(NULL, commands, count);
+	return NativeFilter_Prepare(NULL, commands, count, false);
 }
 
 internal void NativeFilter_EndBatch(void)
