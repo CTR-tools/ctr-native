@@ -2599,7 +2599,7 @@ static NativeProjectionVertex LevelScreen_Clip(const struct DrawLevelOvr1PScratc
 	DrawLevelOvr1P_ClipPosition(position, src, source);
 	const int eye[3] = {source->vx, source->vy, source->vz};
 	const double precise[3] = {position[0], position[1], position[2]};
-	const NativeProjectionVertex v = LevelProjection_Screen(eye, precise).screen;
+	const NativeProjectionVertex v = ViewProjection_Screen(levelProjection.buffer, eye, precise).screen;
 	CTR_GteStoreU32(xy, v.value);
 	*point = (struct NativeQuadPoint){v.x, v.y, v.w};
 	return v;

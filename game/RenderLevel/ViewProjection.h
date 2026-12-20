@@ -1,0 +1,84 @@
+#pragma once
+
+#include <math.h>
+#include "../CameraView.h"
+#include <platform/native_projection.h>
+
+struct LevelPoint
+{
+	NativeProjectionVertex screen;
+	u16 depth;
+};
+
+static inline int LevelProjection_Pixel(int axis, int extent, double scale)
+{
+	const int value = axis < INT16_MIN ? INT16_MIN : axis > INT16_MAX ? INT16_MAX : axis;
+	const double pixel = extent * 0.5 + value * scale;
+	return pixel < -1024 ? -1024 : pixel > 1023 ? 1023 : (int)floor(pixel);
+}
+
+static inline struct LevelPoint ViewProjection_Screen(const struct PushBuffer *pb, const int eye[3], const double precise[3])
+{
+	const int lens = (u16)pb->distanceToScreen_PREV;
+	const int depth = eye[2] < 0 ? 0 : eye[2] > UINT16_MAX ? UINT16_MAX : eye[2];
+	const bool nearPlane = depth * 2 <= lens;
+	const double packedScale = nearPlane ? 131071.0 / 65536 : (double)lens / depth;
+	const u32 xy = CTR_PackS16Pair(LevelProjection_Pixel(eye[0], pb->rect.w, packedScale),
+	                               LevelProjection_Pixel(eye[1], pb->rect.h, packedScale));
+	float w = nearPlane || precise[2] <= 0 ? 0 : (float)precise[2];
+	const double scale = w > 0 ? lens / precise[2] : packedScale;
+	double x = pb->rect.w * 0.5 + scale * (precise[0] < -32768 ? -32768 : precise[0] > 32767 ? 32767 : precise[0]);
+	double y = pb->rect.h * 0.5 + scale * (precise[1] < -32768 ? -32768 : precise[1] > 32767 ? 32767 : precise[1]);
+	if (w <= 0 || fabs(x) > 16384 || fabs(y) > 16384)
+	{
+		x = x < -1024 ? -1024 : x > 1023 ? 1023 : x;
+		y = y < -1024 ? -1024 : y > 1023 ? 1023 : y;
+		w = 0;
+	}
+	return (struct LevelPoint){{(float)x, (float)y, w, xy}, depth};
+}
+
+// Sky and weather vertices rotate around the camera. Local effects such
+// as beaker rain add a translation already expressed in view space.
+struct EffectView
+{
+	const struct PushBuffer *pb;
+	const struct CameraProjection *camera;
+	int offset[3];
+};
+
+static inline struct EffectView EffectView_Begin(const struct PushBuffer *pb)
+{
+	return (struct EffectView){pb, g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL, {0}};
+}
+
+static inline NativeProjectionVertex EffectView_Project(const struct EffectView *view, u32 xy, s16 z, u32 *flags)
+{
+	const s16 x = xy, y = xy >> 16;
+	int eye[3];
+	double precise[3];
+	for (int i = 0; i < 3; i++)
+	{
+		const s16 *r = view->pb->matrix_ViewProj.m[i];
+		const s64 d = (s64)r[0] * x + (s64)r[1] * y + (s64)r[2] * z;
+		eye[i] = view->offset[i] + (d >> 12);
+		double rotated = (double)d;
+		if (view->camera)
+		{
+			const double *row = view->camera->rotation + i * 3;
+			rotated = row[0] * x + row[1] * y + row[2] * z;
+		}
+		precise[i] = view->offset[i] + rotated / FP_ONE;
+	}
+	const struct LevelPoint point = ViewProjection_Screen(view->pb, eye, precise);
+	// Preserve the masks used by the shared sky and weather visibility tests.
+	if (eye[2] < 0 || eye[2] > UINT16_MAX)
+	{
+		*flags |= 1u << 18;
+	}
+	if (point.depth * 2 <= (u16)view->pb->distanceToScreen_PREV)
+	{
+		*flags |= 1u << 17;
+	}
+	return point.screen;
+}

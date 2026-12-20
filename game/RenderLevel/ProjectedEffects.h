@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../CameraView.h"
+#include "ViewProjection.h"
 #include <platform/graphics/native_effects.h>
 #include <platform/native_projection.h>
 
@@ -10,22 +10,53 @@ static inline struct NativeEffectPoint ProjectedEffects_Point(int slot, u32 pack
 	return v.value == packed ? (struct NativeEffectPoint){v.x, v.y} : (struct NativeEffectPoint){(s16)packed, (s16)(packed >> 16)};
 }
 
-static inline void ProjectedEffects_Line(struct NativeEffectLine *line, u32 first, u32 second, u32 mode, u32 a, u32 b)
+static inline void ProjectedEffects_Segment(struct NativeEffectLine *line, u32 first, u32 second, u32 mode, struct NativeEffectPoint a, struct NativeEffectPoint b)
 {
 	*line = (struct NativeEffectLine){
 	    .rgb = {(u8)first, (u8)(first >> 8), (u8)(first >> 16)},
 	    .code = NATIVE_EFFECT_LINE | ((first >> 24) & NATIVE_EFFECT_BLEND),
 	    .endColor = second, .drawMode = mode,
-	    .points = {ProjectedEffects_Point(0, a), ProjectedEffects_Point(1, b)},
+	    .points = {a, b},
 	};
 }
 
-static inline void ProjectedEffects_Rain(u32 **cursor, u32 *ot, u32 first, u32 second, u32 a, u32 b)
+static inline void ProjectedEffects_Line(struct NativeEffectLine *line, u32 first, u32 second, u32 mode, u32 a, u32 b)
+{
+	ProjectedEffects_Segment(line, first, second, mode, ProjectedEffects_Point(0, a), ProjectedEffects_Point(1, b));
+}
+
+static inline u32 ProjectedEffects_ProjectRain(const struct EffectView *view, u32 xy0, u32 z0, u32 xy1, u32 z1,
+                                               u32 *sxy0, u32 *sxy1, struct NativeEffectPoint points[2])
+{
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		u32 flags = 0;
+		const NativeProjectionVertex a = EffectView_Project(view, xy0, z0, &flags);
+		const NativeProjectionVertex b = EffectView_Project(view, xy1, z1, &flags);
+		*sxy0 = a.value;
+		*sxy1 = b.value;
+		points[0] = (struct NativeEffectPoint){a.x, a.y};
+		points[1] = (struct NativeEffectPoint){b.x, b.y};
+		return flags;
+	}
+	MTC2(xy0, 0);
+	MTC2(xy1, 2);
+	MTC2(xy1, 4);
+	MTC2(z0, 1);
+	MTC2(z1, 3);
+	MTC2(z1, 5);
+	gte_rtpt_b();
+	*sxy0 = MFC2(12);
+	*sxy1 = MFC2(13);
+	return CFC2(31);
+}
+
+static inline void ProjectedEffects_Rain(u32 **cursor, u32 *ot, u32 first, u32 second, u32 a, u32 b, const struct NativeEffectPoint *points)
 {
 	if (g_config.renderer == RENDERER_NATIVE)
 	{
 		struct NativeEffectLine *line = (void *)*cursor;
-		ProjectedEffects_Line(line, first, second, 0, a, b);
+		ProjectedEffects_Segment(line, first, second, 0, points[0], points[1]);
 		CtrGpu_SubmitPacket(ot, line, NATIVE_EFFECT_LINE_WORDS << 24);
 		*cursor = (u32 *)(line + 1);
 		return;
@@ -58,7 +89,7 @@ static inline void ProjectedEffects_LoadRotation(const struct PushBuffer *pb)
 	}
 }
 
-static inline void *ProjectedEffects_Sky(void *cursor, const void *end, u32 *ot, const u32 *xy, const u32 *colors, unsigned flags, bool projected)
+static inline void *ProjectedEffects_Sky(void *cursor, const void *end, u32 *ot, const u32 *xy, const u32 *colors, unsigned flags, const struct NativeEffectPoint *projected)
 {
 	struct NativeSkyFace *face = cursor;
 	const bool quad = flags & NATIVE_SKY_QUAD;
@@ -71,7 +102,7 @@ static inline void *ProjectedEffects_Sky(void *cursor, const void *end, u32 *ot,
 	face->code = NATIVE_SKY_FACE | flags;
 	for (unsigned i = 0; i < (quad ? 4u : 3u); i++)
 	{
-		face->points[i] = projected ? ProjectedEffects_Point(i, xy[i]) :
+		face->points[i] = projected ? projected[i] :
 		                  (struct NativeEffectPoint){(s16)xy[i], (s16)(xy[i] >> 16)};
 		if (i)
 		{

@@ -1,14 +1,6 @@
 #pragma once
 
-#include <math.h>
-#include "../CameraView.h"
-#include <platform/native_projection.h>
-
-struct LevelPoint
-{
-	NativeProjectionVertex screen;
-	u16 depth;
-};
+#include "ViewProjection.h"
 
 struct LevelProjectionEntry
 {
@@ -67,41 +59,12 @@ static inline void LevelProjection_View(const s16 *pos, const float *exact, int 
 	}
 }
 
-static inline int LevelProjection_Pixel(int axis, int extent, double scale)
-{
-	const int value = axis < INT16_MIN ? INT16_MIN : axis > INT16_MAX ? INT16_MAX : axis;
-	const double pixel = extent * 0.5 + value * scale;
-	return pixel < -1024 ? -1024 : pixel > 1023 ? 1023 : (int)floor(pixel);
-}
-
-static inline struct LevelPoint LevelProjection_Screen(const int eye[3], const double precise[3])
-{
-	const struct PushBuffer *pb = levelProjection.buffer;
-	const int lens = (u16)pb->distanceToScreen_PREV;
-	const int depth = eye[2] < 0 ? 0 : eye[2] > UINT16_MAX ? UINT16_MAX : eye[2];
-	const bool nearPlane = depth * 2 <= lens;
-	const double packedScale = nearPlane ? 131071.0 / 65536 : (double)lens / depth;
-	const u32 xy = CTR_PackS16Pair(LevelProjection_Pixel(eye[0], pb->rect.w, packedScale),
-	                               LevelProjection_Pixel(eye[1], pb->rect.h, packedScale));
-	float w = nearPlane || precise[2] <= 0 ? 0 : (float)precise[2];
-	const double scale = w > 0 ? lens / precise[2] : packedScale;
-	double x = pb->rect.w * 0.5 + scale * (precise[0] < -32768 ? -32768 : precise[0] > 32767 ? 32767 : precise[0]);
-	double y = pb->rect.h * 0.5 + scale * (precise[1] < -32768 ? -32768 : precise[1] > 32767 ? 32767 : precise[1]);
-	if (w <= 0 || fabs(x) > 16384 || fabs(y) > 16384)
-	{
-		x = x < -1024 ? -1024 : x > 1023 ? 1023 : x;
-		y = y < -1024 ? -1024 : y > 1023 ? 1023 : y;
-		w = 0;
-	}
-	return (struct LevelPoint){{(float)x, (float)y, w, xy}, depth};
-}
-
 static inline struct LevelPoint LevelProjection_Project(const s16 *pos, const float *exact)
 {
 	int eye[3];
 	double precise[3];
 	LevelProjection_View(pos, exact, eye, precise);
-	return LevelProjection_Screen(eye, precise);
+	return ViewProjection_Screen(levelProjection.buffer, eye, precise);
 }
 
 static inline struct LevelPoint LevelProjection_Cached(struct LevelProjectionEntry *entry, const s16 *pos, const float *exact)

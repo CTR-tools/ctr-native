@@ -80,7 +80,7 @@ static int RedBeaker_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBounds
 	return (s32)(bounds << 16) >= 0;
 }
 
-static void RedBeaker_RenderPass(u32 **primCursor, const void *end, u32 *ot, u32 color, u32 drawMode, s32 frameCount, u32 scrollXY, u32 nextScrollXY, s32 scrollZ,
+static void RedBeaker_RenderPass(const struct EffectView *view, u32 **primCursor, const void *end, u32 *ot, u32 color, u32 drawMode, s32 frameCount, u32 scrollXY, u32 nextScrollXY, s32 scrollZ,
                                  s32 nextScrollZ, u32 spanXY, s32 spanZ, u32 screenBounds)
 {
 	u32 state0 = 0x30125400;
@@ -110,10 +110,6 @@ static void RedBeaker_RenderPass(u32 **primCursor, const void *end, u32 *ot, u32
 			xy0 &= RED_BEAKER_XY_MASK;
 			xy1 &= RED_BEAKER_XY_MASK;
 
-			MTC2(xy0, 0);
-			MTC2(xy1, 2);
-			MTC2(xy1, 4);
-
 			z0 = (u32)(rng.z + scrollZ) & 0xff;
 			z1 = (u32)(rng.z + nextScrollZ) & 0xff;
 
@@ -126,16 +122,9 @@ static void RedBeaker_RenderPass(u32 **primCursor, const void *end, u32 *ot, u32
 				z0 -= 0x80;
 				z1 -= 0x80;
 
-				MTC2(z0, 1);
-				MTC2(z1, 3);
-				MTC2(z1, 5);
-
-				gte_rtpt_b();
+				struct NativeEffectPoint points[2] = {0};
+				gteFlag = ProjectedEffects_ProjectRain(view, xy0, z0, xy1, z1, &sxy0, &sxy1, points);
 				rng = RedBeaker_NextRng(&state0, &state1);
-
-				sxy0 = MFC2(12);
-				gteFlag = CFC2(31);
-				sxy1 = MFC2(13);
 
 				if (RedBeaker_IsVisible(gteFlag, sxy0, sxy1, screenBounds))
 				{
@@ -143,7 +132,7 @@ static void RedBeaker_RenderPass(u32 **primCursor, const void *end, u32 *ot, u32
 					{
 						break;
 					}
-					ProjectedEffects_Rain(primCursor, ot, 0x52000000, color, sxy0, sxy1);
+					ProjectedEffects_Rain(primCursor, ot, 0x52000000, color, sxy0, sxy1, points);
 				}
 			}
 		}
@@ -229,16 +218,19 @@ void RedBeaker_DrawRain(struct GameTracker *game, const struct BeakerRainFrame *
 		u32 *otBase;
 		int playerOffset;
 
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
-		ProjectedEffects_LoadRotation(pb);
+		struct EffectView effectView = EffectView_Begin(pb);
+		if (g_config.renderer != RENDERER_NATIVE)
+		{
+			CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
+			CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
+			CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
+			CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
+			CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
 
-		CTC2((u32)(s32)pb->rect.w << 15, 24);
-		CTC2((u32)(s32)pb->rect.h << 15, 25);
-		CTC2((u32)pb->distanceToScreen_PREV, 26);
+			CTC2((u32)(s32)pb->rect.w << 15, 24);
+			CTC2((u32)(s32)pb->rect.h << 15, 25);
+			CTC2((u32)pb->distanceToScreen_PREV, 26);
+		}
 
 		screenBounds = RedBeaker_ReadWord(pb, 0x20);
 		otBase = pb->ptrOT;
@@ -261,10 +253,16 @@ void RedBeaker_DrawRain(struct GameTracker *game, const struct BeakerRainFrame *
 			s32 otOffset;
 			u32 *ot;
 
-			CTC2((u32)(s32)RedBeaker_ReadS16(instBase, 0x8c), 5);
-			CTC2((u32)(s32)RedBeaker_ReadS16(instBase, 0x90), 6);
 			cloudZ = RedBeaker_ReadS16(instBase, 0x94);
-			CTC2((u32)cloudZ, 7);
+			effectView.offset[0] = RedBeaker_ReadS16(instBase, 0x8c);
+			effectView.offset[1] = RedBeaker_ReadS16(instBase, 0x90);
+			effectView.offset[2] = cloudZ;
+			if (g_config.renderer != RENDERER_NATIVE)
+			{
+				CTC2((u32)effectView.offset[0], 5);
+				CTC2((u32)effectView.offset[1], 6);
+				CTC2((u32)cloudZ, 7);
+			}
 
 			if (cloudZ < 0 || cloudZ >= 0xc00)
 			{
@@ -301,9 +299,9 @@ void RedBeaker_DrawRain(struct GameTracker *game, const struct BeakerRainFrame *
 
 			ot = (u32 *)(void *)((char *)otBase + otOffset);
 
-			RedBeaker_RenderPass(&prim, primMem->guardEnd, ot, scratch->colorTop, 0xe1000a20, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			RedBeaker_RenderPass(&effectView, &prim, primMem->guardEnd, ot, scratch->colorTop, 0xe1000a20, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
 			                     velocityZ, screenBounds);
-			RedBeaker_RenderPass(&prim, primMem->guardEnd, ot, scratch->colorBottom, 0xe1000a40, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
+			RedBeaker_RenderPass(&effectView, &prim, primMem->guardEnd, ot, scratch->colorBottom, 0xe1000a40, cloud->frameCount, scrollXY, nextScrollXY, scrollZ, nextScrollZ, velocityXY,
 			                     velocityZ, screenBounds);
 		}
 	}

@@ -63,10 +63,6 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 	// NOTE(aalhendi): PSX-backfeed blocker: retail uses 0x1f800000-0x1f80002c
 	// to spill callee-save registers. This C port relies on the compiler ABI
 	// because no retail data temporary lives in that scratchpad span.
-	CTC2(0, 5);
-	CTC2(0, 6);
-	CTC2(0, 7);
-
 	for (int playerIndex = playerCount - 1; playerIndex >= 0; playerIndex--, pb++)
 	{
 		if (!ProjectedEffects_HasRoom(prim, primMem->guardEnd, sizeof(struct CtrGpuDrawModePacket)))
@@ -83,20 +79,23 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 		int spread;
 		u32 *ot;
 
-		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x00), 0);
-		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x04), 1);
-		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x08), 2);
-		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x0c), 3);
-		CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x10), 4);
-		ProjectedEffects_LoadRotation(pb);
+		if (g_config.renderer != RENDERER_NATIVE)
+		{
+			CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x00), 0);
+			CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x04), 1);
+			CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x08), 2);
+			CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x0c), 3);
+			CTC2(CTR_ReadU32LE((char *)&pb->matrix_ViewProj + 0x10), 4);
 
-		CTC2((u32)(s32)pb->rect.w << 15, 24);
-		CTC2((u32)(s32)pb->rect.h << 15, 25);
-		CTC2((u32)pb->distanceToScreen_PREV, 26);
-		CTC2(0, 5);
-		CTC2(0, 6);
-		CTC2(0, 7);
+			CTC2((u32)(s32)pb->rect.w << 15, 24);
+			CTC2((u32)(s32)pb->rect.h << 15, 25);
+			CTC2((u32)pb->distanceToScreen_PREV, 26);
+			CTC2(0, 5);
+			CTC2(0, 6);
+			CTC2(0, 7);
+		}
 
+		const struct EffectView view = EffectView_Begin(pb);
 		starIndex = (u16)stars->numStars;
 		spread = (u16)stars->spread;
 		seedShift = (u16)stars->seed + 20;
@@ -169,17 +168,25 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 			packedXY = (u32)(RenderStars_MulLowShift(starX, scale) & 0xffff);
 			packedXY |= (u32)RenderStars_MulLowShift(starY, scale) << 16;
 
-			MTC2(packedXY, 0);
-			MTC2((u32)RenderStars_MulLowShift(starZ, scale), 1);
-
 			colorSeed = RenderStars_NextRngWithOr(&state0, &state1, packedXY);
-			gte_rtps_b();
-
 			colorByte = ((colorSeed >> 24) | 0x40) & 0xff;
 			color = 0x68000000 | colorByte | (colorByte << 8) | (colorByte << 16);
-
-			gteFlag = CFC2(31);
-			sxy = MFC2(14);
+			const s16 z = RenderStars_MulLowShift(starZ, scale);
+			NativeProjectionVertex projected;
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				gteFlag = 0;
+				projected = EffectView_Project(&view, packedXY, z, &gteFlag);
+				sxy = projected.value;
+			}
+			else
+			{
+				MTC2(packedXY, 0);
+				MTC2((u32)(s32)z, 1);
+				gte_rtps_b();
+				gteFlag = CFC2(31);
+				sxy = MFC2(14);
+			}
 
 			if (RenderStars_IsVisible(gteFlag, sxy))
 			{
@@ -191,7 +198,7 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 				if (g_config.renderer == RENDERER_NATIVE)
 				{
 					struct NativeEffectLine *point = (void *)prim;
-					const struct NativeEffectPoint xy = ProjectedEffects_Point(2, sxy);
+					const struct NativeEffectPoint xy = {projected.x, projected.y};
 					*point = (struct NativeEffectLine){.rgb = {colorByte, colorByte, colorByte}, .code = NATIVE_EFFECT_LINE,
 					                                   .endColor = color, .points = {xy, xy}};
 					CtrGpu_SubmitPacket(ot, point, NATIVE_EFFECT_LINE_WORDS << 24);

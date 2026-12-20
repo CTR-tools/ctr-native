@@ -75,7 +75,7 @@ static void CAM_SkyboxGlow_EmitG3(struct PrimMem *primMem, u32 *ot, u32 color0, 
 	{
 		const u32 xy[] = {xy0, xy1, xy2};
 		const u32 colors[] = {color0, color1, color2};
-		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_GRADIENT, false);
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_GRADIENT, NULL);
 		return;
 	}
 	POLY_G3 *poly = primMem->cursor;
@@ -97,7 +97,7 @@ static void CAM_SkyboxGlow_EmitG4(struct PrimMem *primMem, u32 *ot, u32 color0, 
 	{
 		const u32 xy[] = {xy0, xy1, xy2, xy3};
 		const u32 colors[] = {color0, color1, color2, color3};
-		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_GRADIENT | NATIVE_SKY_QUAD, false);
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_GRADIENT | NATIVE_SKY_QUAD, NULL);
 		return;
 	}
 	POLY_G4 *poly = primMem->cursor;
@@ -121,7 +121,7 @@ static void CAM_SkyboxGlow_EmitF3(struct PrimMem *primMem, u32 *ot, u32 color, u
 	{
 		const u32 xy[] = {xy0, xy1, xy2};
 		const u32 colors[] = {color};
-		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, 0, false);
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, 0, NULL);
 		return;
 	}
 	POLY_F3 *poly = primMem->cursor;
@@ -141,7 +141,7 @@ static void CAM_SkyboxGlow_EmitF4(struct PrimMem *primMem, u32 *ot, u32 color, u
 	{
 		const u32 xy[] = {xy0, xy1, xy2, xy3};
 		const u32 colors[] = {color};
-		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_QUAD, false);
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_QUAD, NULL);
 		return;
 	}
 	POLY_F4 *poly = primMem->cursor;

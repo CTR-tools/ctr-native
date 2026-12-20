@@ -96,7 +96,8 @@ int main(void)
 	g_config.renderer = RENDERER_NATIVE;
 	struct NativeEffectLine line;
 	u32 *cursor = packets[0];
-	ProjectedEffects_Rain(&cursor, ot[0], 0x52000000, 0x112233, 0, 0);
+	const struct NativeEffectPoint points[] = {{0.25f, 0.5f}, {0.25f, 1.5f}, {0.25f, 2.5f}};
+	ProjectedEffects_Rain(&cursor, ot[0], 0x52000000, 0x112233, 0, 0, points);
 	memcpy(&line, packets[0], sizeof(line));
 	CTR_TEST_CHECK(line.points[0].x == 0.25f && line.points[1].y == 1.5f && line.endColor == 0x112233, "native rain preserves subpixel endpoints");
 	db.primMem.cursor = packets[0];
@@ -110,9 +111,9 @@ int main(void)
 	struct NativeSkyFace face;
 	const u32 xy[] = {0, 0, 0}, colors[] = {11, 22, 33};
 	u8 *stop = (u8 *)&face + NATIVE_SKY_TRI_WORDS * sizeof(u32);
-	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop, depthSlots, xy, colors, NATIVE_SKY_GRADIENT, true) == &face &&
+	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop, depthSlots, xy, colors, NATIVE_SKY_GRADIENT, points) == &face &&
 	               !depthSlots[0], "no partial sky command");
-	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop + sizeof(u32), depthSlots, xy, colors, NATIVE_SKY_GRADIENT, true) == stop + sizeof(u32) &&
+	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop + sizeof(u32), depthSlots, xy, colors, NATIVE_SKY_GRADIENT, points) == stop + sizeof(u32) &&
 	               face.points[2].y == 2.5f && face.colors[1] == 33, "exact sky buffer fit");
 	return CtrTest_Summary();
 }

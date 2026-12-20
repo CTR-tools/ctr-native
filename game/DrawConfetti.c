@@ -158,29 +158,30 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores callee
 	// registers in scratchpad 0x00-0x2c. Native C relies on the host ABI; the
 	// retail data scratch range starts at 0x30 and is explicit below.
-	CTC2(0, 5);
-	CTC2(0, 6);
-	CTC2(0, 7);
-
 	for (int i = 0; i < (int)sizeof(sDrawConfettiColorTable8008a2a0); i++)
 	{
 		scratch->colorTable[i] = sDrawConfettiColorTable8008a2a0[i];
 	}
 
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
-	ProjectedEffects_LoadRotation(pb);
-
 	cameraTrig = DrawConfetti_TrigAngleSinCos(pb->rot.y);
 	centerX = (cameraTrig.sin >> 2) + 0x400;
 	centerZ = (cameraTrig.cos >> 2) + 0x400;
 
-	CTC2((u32)(s32)pb->rect.w << 15, 24);
-	CTC2((u32)(s32)pb->rect.h << 15, 25);
-	CTC2((u32)pb->distanceToScreen_PREV, 26);
+	const struct EffectView view = EffectView_Begin(pb);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTC2(0, 5);
+		CTC2(0, 6);
+		CTC2(0, 7);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+		CTC2((u32)(s32)pb->rect.w << 15, 24);
+		CTC2((u32)(s32)pb->rect.h << 15, 25);
+		CTC2((u32)pb->distanceToScreen_PREV, 26);
+	}
 
 	screenBounds = DrawConfetti_ReadWord(pb, 0x20);
 	otBase = pb->ptrOT;
@@ -273,6 +274,35 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 		xy3 = DrawConfetti_PackXY(x + halfX + skewX, y + halfY);
 		z3 = z + halfZ - skewZ;
 
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const u32 xy[] = {xy0, xy1, xy3, xy2};
+			const s16 z[] = {z0, z1, z3, z2};
+			struct NativeEffectQuad face = {.code = NATIVE_EFFECT_QUAD};
+			u32 packed[4], flags = 0;
+			for (int k = 0; k < 4; k++)
+			{
+				const NativeProjectionVertex v = EffectView_Project(&view, xy[k], z[k], &flags);
+				packed[k] = v.value;
+				face.points[k] = (struct NativeEffectPoint){v.x, v.y};
+			}
+			rng = DrawConfetti_NextRng(&state0, &state1);
+			if (!(flags & (1u << 17)) && DrawConfetti_BoundsVisible(packed[0], packed[1], packed[3], packed[2], screenBounds))
+			{
+				if (!ProjectedEffects_HasRoom((u32 *)prim, primMem->guardEnd, sizeof(face)))
+				{
+					break;
+				}
+				// The original sort shift exceeds the width of the averaged depth.
+				memcpy(face.rgb, &scratch->color, sizeof(face.rgb));
+				memcpy(prim, &face, sizeof(face));
+				CtrGpu_SubmitPacket(otBase, prim, NATIVE_EFFECT_QUAD_WORDS << 24);
+				prim = (POLY_F4 *)((u8 *)prim + sizeof(face));
+			}
+			particleCount = scratch->remainingParticles;
+			continue;
+		}
+
 		MTC2(xy0, 0);
 		MTC2((u32)z0, 1);
 		MTC2(xy1, 2);
@@ -287,12 +317,6 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 		flag0 = CFC2(31);
 		sxy1 = MFC2(13);
 		sxy2 = MFC2(14);
-		struct NativeEffectPoint first = {0};
-		if (g_config.renderer == RENDERER_NATIVE)
-		{
-			first = ProjectedEffects_Point(0, sxy0);
-		}
-
 		MTC2(xy3, 0);
 		MTC2((u32)z3, 1);
 
@@ -312,21 +336,9 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 
 					depth = MFC2(24);
 					ot = (u32 *)(void *)((char *)otBase + ((depth >> 18) << 2));
-					const bool native = g_config.renderer == RENDERER_NATIVE;
-					if (!ProjectedEffects_HasRoom((u32 *)prim, primMem->guardEnd, native ? sizeof(struct NativeEffectQuad) : sizeof(*prim)))
+					if (!ProjectedEffects_HasRoom((u32 *)prim, primMem->guardEnd, sizeof(*prim)))
 					{
 						break;
-					}
-					if (native)
-					{
-						struct NativeEffectQuad *face = (void *)prim;
-						*face = (struct NativeEffectQuad){.code = NATIVE_EFFECT_QUAD,
-						    .points = {first, ProjectedEffects_Point(0, sxy1), ProjectedEffects_Point(2, sxy3), ProjectedEffects_Point(1, sxy2)}};
-						memcpy(face->rgb, &scratch->color, 3);
-						CtrGpu_SubmitPacket(ot, face, NATIVE_EFFECT_QUAD_WORDS << 24);
-						prim = (POLY_F4 *)(face + 1);
-						particleCount = scratch->remainingParticles;
-						continue;
 					}
 					CtrGpu_WritePackedXY(&prim->x0, sxy0);
 					CtrGpu_WritePackedXY(&prim->x1, MFC2(12));
