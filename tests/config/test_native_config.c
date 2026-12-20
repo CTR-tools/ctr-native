@@ -523,6 +523,7 @@ static void TestShippedPresets(void)
 	const NativeConfig initial = g_config;
 	g_config.skipIntro = true;
 	g_config.raceKartCount = 8;
+	g_config.requestedRenderer = RENDERER_PGXP;
 	CTR_TEST_CHECK(NativeConfig_ApplyPresetFile(CTR_PRESET_SOURCE_DIR "/expanded.ini") == CONFIG_LOAD_OK,
 	               "shipped Expanded preset is valid");
 	CTR_TEST_CHECK(g_config.fxaa && g_config.expandedModes && g_config.unlockNitrosOxide &&
@@ -531,6 +532,7 @@ static void TestShippedPresets(void)
 	               "Expanded preset applies the agreed options");
 	CTR_TEST_CHECK(g_config.skipIntro, "shipped preset preserves options it does not list");
 	CTR_TEST_CHECK_EQ(g_config.raceKartCount, 16, "Expanded requests the full field");
+	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_NATIVE, "Expanded selects Native");
 	CTR_TEST_CHECK(NativeConfig_ApplyPresetFile(CTR_PRESET_SOURCE_DIR "/vanilla.ini") == CONFIG_LOAD_OK,
 	               "shipped Vanilla preset is valid");
 	CTR_TEST_CHECK(!g_config.fxaa && !g_config.expandedModes && !g_config.unlockNitrosOxide &&
@@ -538,6 +540,7 @@ static void TestShippedPresets(void)
 	               g_config.bossCutscenes == BOSS_CUTSCENES_UNSKIPPABLE && g_config.loadingScreen == LOADING_SCREEN_VANILLA,
 	               "Vanilla preset restores the corresponding options");
 	CTR_TEST_CHECK_EQ(g_config.raceKartCount, 8, "Vanilla restores the default field");
+	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_CLASSIC, "Vanilla restores Classic");
 	g_config = initial;
 }
 
