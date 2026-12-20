@@ -418,11 +418,9 @@ static bool SceneRedraw_Present(struct GameTracker *game, int phase)
 	const DRAWENV draw = activeDrawEnv;
 	const DISPENV display = activeDispEnv;
 	RenderSubmit_SetBoundaries(game);
-	PutDrawEnv(&game->backBuffer->drawEnv);
-	PutDispEnv(&game->db[1 - game->swapchainIndex].dispEnv);
+	NativeGpu_SetFrameEnvironments(&game->backBuffer->drawEnv, &game->db[1 - game->swapchainIndex].dispEnv);
 	bool drawn = SceneRedraw_Draw(game, phase);
-	activeDrawEnv = draw;
-	activeDispEnv = display;
+	NativeGpu_SetFrameEnvironments(&draw, &display);
 	return drawn;
 }
 

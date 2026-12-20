@@ -76,6 +76,8 @@ void ParsePrimitivesLinkedList(u32 *p, int single)
 	(void)p; (void)single;
 	CtrTest_Bail("packet construction must not submit primitives");
 }
+void NativeGpu_DecodeScene(void) { CtrTest_Bail("packet construction must not submit a scene"); }
+void NativeProjection_Reset(void) { CtrTest_Bail("packet construction must not reset projection"); }
 void NativePgxp_EndFrame(void) { CtrTest_Bail("packet construction must not end a frame"); }
 void NativeTextVertices_EndFrame(void) { CtrTest_Bail("packet construction must not end a text frame"); }
 uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file, int line, const char *function)

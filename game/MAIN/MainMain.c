@@ -578,9 +578,8 @@ void StateZero()
 	gGT->overlayIndex_LOD = OVERLAY_INDEX_NONE;
 	gGT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 
-	PutDispEnv(&gGT->db[1].dispEnv);
-	PutDrawEnv(&gGT->db[1].drawEnv);
-	DrawSync(0);
+	NativeGpu_SetFrameEnvironments(&gGT->db[1].drawEnv, &gGT->db[1].dispEnv);
+	NativeGpu_Flush();
 	if (!g_config.skipIntro)
 	{
 		// Load Intro TIM for "SCEA Presents" from VRAM file

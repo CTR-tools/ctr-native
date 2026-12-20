@@ -956,7 +956,7 @@ void RenderVSYNC(struct GameTracker *gGT)
 		// Host sync needs DrawSync polling in the loop, or else it wont properly
 		// sync. Retail instead fell through to a BreakDraw guard that gave up
 		// once more than 6 VSYNCs passed without a flip.
-		DrawSync(0);
+		NativeGpu_Flush();
 
 		if (ReadyToFlip(gGT))
 		{
@@ -991,21 +991,22 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	sdata->vsyncTillFlip = 2;
 
-	// Native still renders immediately through PsyCross, so keep the host GPU's
-	// active draw/display envs in step with the retail DB selected this frame.
-	PutDrawEnv(&gGT->backBuffer->drawEnv);
 	gGT->frontBuffer = &gGT->db[1 - gGT->swapchainIndex];
-	PutDispEnv(&gGT->frontBuffer->dispEnv);
-
+	NativeGpu_SetFrameEnvironments(&gGT->backBuffer->drawEnv, &gGT->frontBuffer->dispEnv);
 	gGT->bool_DrawOTag_InProgress = 1;
-
-	void *ot = &gGT->pushBuffer[0].ptrOT[0x3ff];
 
 	bool captureScreen = !(gGT->gameMode1 & LOADING) &&
 	                     (renderCapture.screen.elementCount || (renderCapture.valid && renderCapture.epoch == renderHistoryEpoch));
 	SceneRedraw_Validate(gGT);
 	NativeGpu_BeginScreenMotion(captureScreen ? &renderCapture.screen : NULL, FP_ONE);
-	DrawOTag(ot);
+	if (sceneOrder.root)
+	{
+		NativeGpu_SubmitScene();
+	}
+	else
+	{
+		DrawOTag(&gGT->pushBuffer[0].ptrOT[SCENE_VIEW_WORDS - 1]);
+	}
 	NativeGpu_EndScreenMotion();
 
 	gGT->frameTimer_notPaused = gGT->frameTimer_VsyncCallback;

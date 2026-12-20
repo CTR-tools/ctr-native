@@ -33,6 +33,12 @@ enum
 _Static_assert(sizeof(struct NativeViewCommand) <= sizeof(DR_ENV), "view must fit the draw environment slot");
 
 int NativeGpu_HasPendingSplits(void);
+void NativeGpu_Flush(void);
+void NativeGpu_ClearDisplayPages(void);
+void NativeGpu_CopyIntroPages(void);
+void NativeGpu_SetFrameEnvironments(const DRAWENV *draw, const DISPENV *display);
+void NativeGpu_SubmitScene(void);
+void NativeGpu_DecodeScene(void);
 void NativeGpu_SetUiBoundary(const void *boundary, bool timeStop);
 // NULL packets replay the prepared OT exactly. A merged stream keeps its
 // original slot markers while substituting reprojected world packets.

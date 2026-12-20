@@ -1940,26 +1940,88 @@ static void NativeGpu_ParseLegacyPacket(u8 *basePacket, int tagLength)
 	}
 }
 
-static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *packets, size_t count)
+static bool NativeGpu_DecodeCommand(u8 *basePacket)
+{
+	if (basePacket == s_uiBoundary)
+	{
+		NativeGpu_BeginUi();
+	}
+	NativeGpu_EnterViewAt(basePacket);
+	const int tagLength = getlen(basePacket);
+	if (tagLength > 0)
+	{
+		if (tagLength > 32)
+		{
+			char packetRegion[64];
+			NativeGpu_FormatPointerRegion(packetRegion, sizeof(packetRegion), (uintptr_t)basePacket);
+			NATIVE_GPU_ERROR("got invalid tag length %d, code %d packet=%p region=%s words=%08x %08x %08x %08x\n", tagLength,
+			                 ((P_TAG *)basePacket)->code, (void *)basePacket, packetRegion, NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 0),
+			                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 1), NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 2),
+			                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 3));
+			return false;
+		}
+
+		const int firstVertex = s_gpu.vertexIndex;
+		if (!NativeGpu_TryNativePacket((P_TAG *)basePacket, tagLength))
+		{
+			NativeGpu_ParseLegacyPacket(basePacket, tagLength);
+		}
+
+		if (s_screenMotion.layers && s_gpu.vertexIndex > firstVertex)
+		{
+			NativeGpu_ScreenPacket((uintptr_t)basePacket, s_gpu.vertexBuffer + firstVertex,
+			                       s_gpu.vertexIndex - firstVertex);
+		}
+	}
+
+	GPUDrawSplit *lastSplit = &s_gpu.splits[s_gpu.splitIndex];
+	lastSplit->numVerts = NativeGpu_StreamEnd(lastSplit) - lastSplit->startVertex;
+
+	return true;
+}
+
+static void NativeGpu_BeginCommands(int singlePrimitive)
+{
+	// setup single primitive flag (needed for AddSplits)
+	s_gpu.drawPrimMode = singlePrimitive;
+	s_gpu.uiPhase = false;
+	NativeGpu_SetCurrentViewStyle((struct NativeGpuViewStyle){0});
+}
+
+static void NativeGpu_EndCommands(void)
+{
+	s_uiBoundary = NULL;
+	s_gpu.uiPhase = false;
+	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
+}
+
+static void NativeGpu_DecodeList(u32 *const *items, size_t count)
+{
+	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
+	NativeGpu_BeginCommands(0);
+	for (size_t i = 0; i < count; i++)
+	{
+		if (!NativeGpu_DecodeCommand((u8 *)items[i]))
+		{
+			break;
+		}
+	}
+	NativeGpu_EndCommands();
+}
+
+void NativeGpu_DecodeScene(void)
+{
+	NativeGpu_DecodeList(sceneOrder.confirmed.items, sceneOrder.confirmed.count);
+}
+
+void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 {
 	if (!p)
 	{
 		return;
 	}
-
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
-
-	if (!singlePrimitive && !packets && sceneOrder.root && p == sceneOrder.root + sceneOrder.words - 1)
-	{
-		packets = sceneOrder.confirmed.items;
-		count = sceneOrder.confirmed.count;
-		if (!count)
-		{
-			NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
-			return;
-		}
-	}
-	if (!singlePrimitive && !packets && !NativeGpuLinks_IsRegisteredHostPointer(p) && !isendprim(p))
+	if (!singlePrimitive && !NativeGpuLinks_IsRegisteredHostPointer(p) && !isendprim(p))
 	{
 		char packetRegion[64];
 		NativeGpu_FormatPointerRegion(packetRegion, sizeof(packetRegion), (uintptr_t)p);
@@ -1971,11 +2033,7 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 		return;
 	}
 
-	// setup single primitive flag (needed for AddSplits)
-	s_gpu.drawPrimMode = singlePrimitive;
-	s_gpu.uiPhase = false;
-	NativeGpu_SetCurrentViewStyle((struct NativeGpuViewStyle){0});
-
+	NativeGpu_BeginCommands(singlePrimitive);
 	if (singlePrimitive)
 	{
 		P_TAG *polyTag = (P_TAG *)p;
@@ -1989,19 +2047,13 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 	}
 	else
 	{
-		size_t index = 0;
 		u8 *basePacket = (u8 *)p;
 		while (true)
 		{
-			if (basePacket == s_uiBoundary)
-			{
-				NativeGpu_BeginUi();
-			}
-			NativeGpu_EnterViewAt(basePacket);
 			u8 *nextPacket = NULL;
 			bool validNext = false;
-			const bool endOfList = !packets && isendprim(basePacket);
-			if (!packets && !endOfList)
+			const bool endOfList = isendprim(basePacket);
+			if (!endOfList)
 			{
 				nextPacket = nextPrim(basePacket);
 				// The link bridge already checked the registered range.
@@ -2011,44 +2063,9 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 					NativeGpu_PrefetchPacket(nextPacket);
 				}
 			}
-			const int tagLength = getlen(basePacket);
-			if (tagLength > 0)
+			if (!NativeGpu_DecodeCommand(basePacket))
 			{
-				if (tagLength > 32)
-				{
-					char packetRegion[64];
-					NativeGpu_FormatPointerRegion(packetRegion, sizeof(packetRegion), (uintptr_t)basePacket);
-					NATIVE_GPU_ERROR("got invalid tag length %d, code %d packet=%p region=%s words=%08x %08x %08x %08x\n", tagLength,
-					                 ((P_TAG *)basePacket)->code, (void *)basePacket, packetRegion, NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 0),
-					                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 1), NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 2),
-					                 NativeGpu_ReadPacketWordForLog((uintptr_t)basePacket, 3));
-					break;
-				}
-
-				const int firstVertex = s_gpu.vertexIndex;
-				if (!NativeGpu_TryNativePacket((P_TAG *)basePacket, tagLength))
-				{
-					NativeGpu_ParseLegacyPacket(basePacket, tagLength);
-				}
-
-				if (s_screenMotion.layers && s_gpu.vertexIndex > firstVertex)
-				{
-					NativeGpu_ScreenPacket((uintptr_t)basePacket, s_gpu.vertexBuffer + firstVertex,
-					                       s_gpu.vertexIndex - firstVertex);
-				}
-			}
-
-			GPUDrawSplit *lastSplit = &s_gpu.splits[s_gpu.splitIndex];
-			lastSplit->numVerts = NativeGpu_StreamEnd(lastSplit) - lastSplit->startVertex;
-
-			if (packets)
-			{
-				if (++index == count)
-				{
-					break;
-				}
-				basePacket = (u8 *)packets[index];
-				continue;
+				break;
 			}
 			if (endOfList)
 			{
@@ -2072,14 +2089,7 @@ static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *pack
 		}
 	}
 
-	s_uiBoundary = NULL;
-	s_gpu.uiPhase = false;
-	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
-}
-
-void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
-{
-	NativeGpu_ParsePackets(p, singlePrimitive, NULL, 0);
+	NativeGpu_EndCommands();
 }
 
 bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
@@ -2099,7 +2109,18 @@ bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
 	ClearSplits();
 	// With no replacement packets a sample replays the confirmed OT.
 	nativeLevelFaces.replay = !packets;
-	NativeGpu_ParsePackets(root, 0, packets, count);
+	if (packets)
+	{
+		NativeGpu_DecodeList(packets, count);
+	}
+	else if (sceneOrder.root)
+	{
+		NativeGpu_DecodeScene();
+	}
+	else
+	{
+		ParsePrimitivesLinkedList(root, 0);
+	}
 	nativeLevelFaces.replay = false;
 	DrawAllSplits();
 	NativeRenderer_EndSample();

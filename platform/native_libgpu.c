@@ -37,10 +37,8 @@ int ClearImage2(RECT16 *rect, uint8_t r, uint8_t g, uint8_t b)
 	return ClearImage(rect, r, g, b);
 }
 
-int DrawSync(int mode)
+void NativeGpu_Flush(void)
 {
-	(void)mode;
-
 	NativeRenderer_UpdateVRAM();
 	if (NativeGpu_HasPendingSplits())
 	{
@@ -55,7 +53,12 @@ int DrawSync(int mode)
 	{
 		drawsync_callback();
 	}
+}
 
+int DrawSync(int mode)
+{
+	(void)mode;
+	NativeGpu_Flush();
 	return 0;
 }
 
@@ -311,7 +314,59 @@ uint32_t DrawSyncCallback(void (*func)(void))
 	return old;
 }
 
-void DrawOTag(void *p)
+static bool NativeGpu_BeginTransfer(void)
+{
+	if (g_GPUDisabledState)
+	{
+		return false;
+	}
+	if (Platform_BeginScene())
+	{
+		ClearSplits();
+	}
+	if (NativeGpu_HasPendingSplits())
+	{
+		DrawAllSplits();
+	}
+	return true;
+}
+
+void NativeGpu_ClearDisplayPages(void)
+{
+	if (NativeGpu_BeginTransfer())
+	{
+		// Keep the last column and extended texture pages intact.
+		SetDefDrawEnv(&activeDrawEnv, 0, 0, 1024, 512);
+		activeDrawEnv.dfe = 1;
+		RECT16 rect = {0, 0, 1023, 512};
+		ClearImage(&rect, 0, 0, 0);
+	}
+}
+
+void NativeGpu_CopyIntroPages(void)
+{
+	if (NativeGpu_BeginTransfer())
+	{
+		RECT16 source = {512, 268, 256, 216};
+		const int offsets[] = {0, 296};
+		for (int x = 0; x < 2; x++)
+		{
+			for (int y = 0; y < 2; y++)
+			{
+				MoveImage(&source, x * source.w, offsets[y]);
+				NativeGpu_Flush();
+			}
+		}
+	}
+}
+
+void NativeGpu_SetFrameEnvironments(const DRAWENV *draw, const DISPENV *display)
+{
+	activeDrawEnv = *draw;
+	activeDispEnv = *display;
+}
+
+static void NativeGpu_Submit(void *legacyRoot)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG);
 	do
@@ -328,13 +383,40 @@ void DrawOTag(void *p)
 			ClearSplits();
 		}
 
-		ParsePrimitivesLinkedList((uint32_t *)p, 0);
+		if (legacyRoot)
+		{
+			ParsePrimitivesLinkedList(legacyRoot, 0);
+		}
+		else
+		{
+			NativeGpu_DecodeScene();
+		}
 		DrawAllSplits();
 	} while (g_dbg_emulatorPaused);
 	// The OT is consumed, so every precise vertex bound to it is now stale.
-	NativePgxp_EndFrame();
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_EndFrame();
+	}
+	else
+	{
+		NativeProjection_Reset();
+	}
 	NativeTextVertices_EndFrame();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG);
+}
+
+void NativeGpu_SubmitScene(void)
+{
+	NativeGpu_Submit(NULL);
+}
+
+void DrawOTag(void *p)
+{
+	if (p)
+	{
+		NativeGpu_Submit(p);
+	}
 }
 
 void DrawPrim(void *p)
