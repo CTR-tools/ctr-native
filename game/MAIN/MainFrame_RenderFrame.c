@@ -140,8 +140,11 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 			                    direction * (rear + TRAILING_DISTANCE)};
 			view->rot = (SVec3){CAMERA_PITCH, sunset ? HALF_TURN : 0, 0};
 			view->distanceToScreen_PREV = 256;
-			NativePgxp_ClearPosition(&view->pos);
-			NativePgxp_ClearPosition(&view->rot);
+			if (NATIVE_PGXP_ACTIVE())
+			{
+				NativePgxp_ClearPosition(&view->pos);
+				NativePgxp_ClearPosition(&view->rot);
+			}
 		}
 	}
 	CameraView_PrepareTick(gGT);

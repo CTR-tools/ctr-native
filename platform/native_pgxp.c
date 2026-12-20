@@ -654,12 +654,9 @@ void NativePgxp_BindWrittenXY(const void *dst, u32 value)
 	}
 }
 
-void NativePgxp_SetWorldPhase(int active)
+void NativePgxp_TrackWorldPhase(int active)
 {
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		s_pgxpWorldPhase = active != 0;
-	}
+	s_pgxpWorldPhase = active != 0;
 }
 
 int NativePgxp_Lookup(const void *addr, u32 value, NativePgxpVertex *out)

@@ -110,7 +110,15 @@ void NativePgxp_BindWrittenXY(const void *dst, u32 value);
 
 // HUD and menu drawing never goes through the GTE, so it must not bind its own
 // screen coordinates to a world vertex that happens to share the same integer.
-void NativePgxp_SetWorldPhase(int active);
+void NativePgxp_TrackWorldPhase(int active);
+
+static inline void NativePgxp_SetWorldPhase(int active)
+{
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_TrackWorldPhase(active);
+	}
+}
 
 // GPU side.
 int NativePgxp_Lookup(const void *addr, u32 value, NativePgxpVertex *out);
