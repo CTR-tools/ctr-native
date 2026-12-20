@@ -34,6 +34,18 @@ static void TestProjectionStats(void)
 	CTR_TEST_CHECK(stats.measured == 3 && stats.invalid == 1 && stats.affine == 1, "invalid and affine samples excluded from mean");
 }
 
+static void TestGridTextureLod(void)
+{
+	const struct MainRenderLevelGeometryScratch lod = {
+		.textureLodDepthThreshold0 = 2400, .textureLodDepthThreshold1 = 1200, .topLevelNearDepthThreshold = 700,
+	};
+	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 2400, true) == 0, "far boundary");
+	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 1200, true) == 1, "middle boundary");
+	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 700, true) == 2, "farthest corner on the detail boundary");
+	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 699, true) == 3, "inline detail below the boundary");
+	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 699, false) == 2, "never sample a mosaic pointer as UVs");
+}
+
 static void TestSurfaceUvSeams(void)
 {
 	struct TextureLayout low = {.u1 = 63, .v2 = 63, .u3 = 63, .v3 = 63};
@@ -414,6 +426,7 @@ static void TestOpaqueFaces(struct mesh_info *source)
 int main(void)
 {
 	TestProjectionStats();
+	TestGridTextureLod();
 	TestSurfaceUvSeams();
 	TestSurfaceRepeat();
 	TestSurfaceVisibility();

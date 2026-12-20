@@ -603,18 +603,19 @@ static struct TextureLayout *DrawLevelOvr1P_ResolveProjectedMidTexture(const str
 	return DrawLevelOvr1P_ResolveTexturePointerChecked((u32) * (void *const *)((const u8 *)block + 0x1c + slotWord), 1);
 }
 
+static u32 DrawLevelOvr1P_MosaicWord(const struct TextureLayout *texture)
+{
+	return DrawLevelOvr1P_ReadPackedWord((const u8 *)texture + offsetof(struct IconGroup4, mosaic));
+}
+
 static struct TextureLayout *DrawLevelOvr1P_SelectMidLod(struct TextureLayout *texture, u32 maxDepth)
 {
-	if ((s32)maxDepth < DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold0)
-	{
-		texture++;
-	}
-
-	if ((s32)maxDepth < DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold1)
-	{
-		texture++;
-	}
-	return texture;
+	const struct MainRenderLevelGeometryScratch *lod = DrawLevelOvr1P_RenderScratch();
+	const u32 mosaicWord = DrawLevelOvr1P_MosaicWord(texture);
+	DrawLevelOvr1P_Scratch()->mosaicTextureWord = mosaicWord;
+	const bool inlineDetail = (s32)maxDepth < lod->topLevelNearDepthThreshold &&
+	                          !DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(mosaicWord);
+	return texture + LevelSurface_MidLod(lod, (s32)maxDepth, inlineDetail);
 }
 
 static struct TextureLayout *DrawLevelOvr1P_GetProjectedMidTexture(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
@@ -635,26 +636,7 @@ static struct TextureLayout *DrawLevelOvr1P_GetProjectedMidTexture(const struct 
 		return NULL;
 	}
 
-	u32 mosaicWord = DrawLevelOvr1P_ReadPackedWord((const u8 *)texture + 0x24);
-
-	// NOTE(aalhendi): Retail stores texture+0x24 at scratch 0x84 for the
-	// deepest-frame UV reload path.
-	DrawLevelOvr1P_Scratch()->mosaicTextureWord = mosaicWord;
-
-	texture = DrawLevelOvr1P_SelectMidLod(texture, maxDepth);
-
-	if ((s32)maxDepth < DrawLevelOvr1P_RenderScratch()->topLevelNearDepthThreshold)
-	{
-		// NOTE(aalhendi): Retail tests this word as signed PS1 data. Pointer-map
-		// rebasing turns valid 0x80xxxxxx hi-texture pointers into positive native
-		// addresses, so keep those on the retail negative path.
-		if (!DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(mosaicWord))
-		{
-			texture++;
-		}
-	}
-
-	return texture;
+	return DrawLevelOvr1P_SelectMidLod(texture, maxDepth);
 }
 
 static u16 DrawLevelOvr1P_PackUv(u8 u, u8 v)
@@ -4493,17 +4475,7 @@ static struct TextureLayout *Ovr226_800a3e00_SelectGround4x1SelectorTexture(cons
 		return NULL;
 	}
 
-	u32 mosaicWord = DrawLevelOvr1P_ReadPackedWord((const u8 *)texture + 0x24);
-	DrawLevelOvr1P_Scratch()->mosaicTextureWord = mosaicWord;
-
-	texture = DrawLevelOvr1P_SelectMidLod(texture, maxDepth);
-
-	if ((s32)maxDepth < DrawLevelOvr1P_RenderScratch()->topLevelNearDepthThreshold && !DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(mosaicWord))
-	{
-		texture++;
-	}
-
-	return texture;
+	return DrawLevelOvr1P_SelectMidLod(texture, maxDepth);
 }
 
 static void Ovr226_800a3e44_WriteGround4x1SelectorUv(struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
@@ -8361,6 +8333,7 @@ static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t n
 	{
 		return false;
 	}
+	surface->nearGrid = true;
 	for (size_t face = 0; face < len(block->ptr_texture_mid); face++)
 	{
 		// Modes above seven are partial triangles with different topology.
@@ -8372,11 +8345,19 @@ static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t n
 		if (mid & 1)
 		{
 			surface->animatedTexture = true;
+			surface->nearGrid = false;
 		}
 		else if ((mid & 3) || !DrawLevelOvr1P_IsNativeLevelSpan(mid, 3 * sizeof(struct TextureLayout)) ||
 		         !DrawLevelOvr1P_IsPlausibleTextureLayout(block->ptr_texture_mid[face]))
 		{
 			return false;
+		}
+		else if (surface->nearGrid)
+		{
+			// A fourth inline layout can be sampled directly. Tiled detail uses
+			// the same slot for a pointer and needs the subdivision path.
+			surface->nearGrid = DrawLevelOvr1P_IsNativeLevelSpan(mid, sizeof(struct IconGroup4)) &&
+			                    !DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(DrawLevelOvr1P_MosaicWord(block->ptr_texture_mid[face]));
 		}
 	}
 	return true;
@@ -8433,7 +8414,10 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 	const bool animated = residentMesh.animated[number];
 	const struct LevVertex *vertices = animated ? drawingMesh->ptrVertexArray : residentVertices;
 	u16 depth[len(block->index)];
-	if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, DrawLevelOvr1P_RenderScratch()->topLevelNearDepthThreshold, depth))
+	const struct MainRenderLevelGeometryScratch *lod = DrawLevelOvr1P_RenderScratch();
+	const bool inlineDetail = surface->nearGrid && !animated;
+	const int minimum = inlineDetail ? DrawLevelOvr1P_GetDepthClipThreshold() : lod->topLevelNearDepthThreshold;
+	if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, minimum, depth))
 	{
 		return false;
 	}
@@ -8489,7 +8473,7 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 			residentMesh.orientedGrids++;
 		}
 		struct TextureLayout *mid = surface->animatedTexture ? textures[face] : block->ptr_texture_mid[face];
-		const struct TextureLayout *texture = DrawLevelOvr1P_SelectMidLod(mid, farthest);
+		const struct TextureLayout *texture = mid + LevelSurface_MidLod(lod, farthest, inlineDetail);
 		struct NativeLevelCommand *cmd = memory->cursor;
 		LevelFaces_GridCommand(cmd, base, corners, texture, first, second, mirror, DrawLevelOvr1P_SurfaceBlend(texture));
 		if (animated)

@@ -4,6 +4,13 @@
 #include <common.h>
 #include "../ProjectionEye.h"
 
+// The fourth slot can hold either an inline texture or a mosaic pointer.
+static inline int LevelSurface_MidLod(const struct MainRenderLevelGeometryScratch *lod, int depth, bool inlineDetail)
+{
+	return (depth < lod->textureLodDepthThreshold0) + (depth < lod->textureLodDepthThreshold1) +
+	       (inlineDetail && depth < lod->topLevelNearDepthThreshold);
+}
+
 enum LevelRepeat
 {
 	LEVEL_REPEAT_NONE,
@@ -103,7 +110,7 @@ struct LevelSurface
 	float gridNormal[4][2][3];
 	s16 bounds[2][3];
 	enum LevelRepeat repeat;
-	bool doubleSided, directGrid, animatedTexture;
+	bool doubleSided, directGrid, animatedTexture, nearGrid;
 };
 
 struct LevelSurfaceView
