@@ -350,6 +350,7 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 		CameraView_Rebuild(pb, i, &renderHistory.previous[i], &renderHistory.current[i], source, phase);
 		changed |= memcmp(&pb->matrix_ViewProj, &source->pushBuffer[i].matrix_ViewProj, sizeof(MATRIX)) != 0;
 	}
+	const bool sectorsStarted = mesh && RenderLevel_StartSectors(&buf->game, source->level1, mesh);
 	bool ok = SceneRedraw_Models(buf, phase);
 	if (ok && renderCapture.layers.shadows.first)
 	{
@@ -363,6 +364,10 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	uintptr_t modelEnd = (uintptr_t)buf->game.backBuffer->primMem.cursor;
 	const bool redrawLevel = ok && mesh;
 	NativeLevelFaces_SwapSample(redrawLevel);
+	if (sectorsStarted)
+	{
+		RenderLevel_FinishSectors();
+	}
 	if (redrawLevel)
 	{
 		struct mesh_info sampled = WaterMotion_Sample(&renderHistory.water, mesh, phase);

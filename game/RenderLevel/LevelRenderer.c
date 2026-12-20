@@ -361,7 +361,6 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 	}
 	else
 	{
-		sectorsReady = false;
 		view.highDetail = levelRenderRoute.highDetail;
 	}
 
