@@ -266,6 +266,8 @@ struct NativePgxpSampleBackup
 
 static struct NativePgxpSampleBackup *s_sampleBackup;
 static struct NativePgxpSampleBackup *s_sample;
+static NativeProjectionState s_confirmedProjection;
+static bool s_nativeSample;
 
 internal NativePgxpCacheSlot *NativePgxp_CacheSlot(const void *addr, bool write)
 {
@@ -295,6 +297,12 @@ static void NativePgxp_TransferScratch(bool save)
 
 bool NativePgxp_BeginSample(const void *start, size_t size)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		s_confirmedProjection = s_projection;
+		s_nativeSample = true;
+		return true;
+	}
 	if (!NATIVE_PGXP_ACTIVE())
 	{
 		return true;
@@ -328,6 +336,11 @@ bool NativePgxp_BeginSample(const void *start, size_t size)
 
 void NativePgxp_EndSample(void)
 {
+	if (s_nativeSample)
+	{
+		s_projection = s_confirmedProjection;
+		s_nativeSample = false;
+	}
 	if (s_sample)
 	{
 		s_sample = NULL;
@@ -406,6 +419,12 @@ void NativePgxp_GetTransform(const void *key, const s16 *rotation, const s32 *tr
 
 void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		// Native callers load precise banks explicitly after the integer matrix.
+		NativeProjection_LoadBank(bank, NULL, NULL);
+		return;
+	}
 	const int index = bank & 3;
 	b32 rotationValid;
 	b32 translationValid;

@@ -15,7 +15,7 @@ static inline void DrawLevelOvr1P_CopyEndpointPosition(struct DrawLevelOvr1PScra
 	{
 		LevelPositions_Set(dst->pos, dst->pos, position);
 	}
-	else if (NATIVE_PGXP_ACTIVE())
+	else if (NativeProjection_Enabled())
 	{
 		LevelPositions_Clear(dst->pos);
 	}
@@ -27,7 +27,7 @@ static inline void DrawLevelOvr1P_ProjectMidpoint(struct DrawLevelOvr1PScratchVe
                                                   const struct DrawLevelOvr1PScratchVertex *srcA, const struct DrawLevelOvr1PScratchVertex *srcB,
                                                   struct DrawLevelOvr1PScratchVertex *dstA, struct DrawLevelOvr1PScratchVertex *dstB)
 {
-	const bool precise = NATIVE_PGXP_ACTIVE();
+	const bool precise = NativeProjection_Enabled();
 	s16 vector[3];
 	float a[3], b[3], mid[3];
 	const bool exactA = precise && LevelPositions_Get(srcA->pos, srcA->pos, a);

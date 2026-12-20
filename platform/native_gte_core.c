@@ -372,7 +372,7 @@ CTR_SSE_MATH internal int GTE_ProjectTransformed(s32 vx, s32 vy, s32 vz, int idx
 	int h_over_sz3 = Lm_E(gte_divide(C2_H, depth));
 	gteRegs.CP2D.p[GTE_SXY0_REG + slot].sw.l = Lm_G1(F((s64)C2_OFX + ((s64)C2_IR1 * h_over_sz3)) >> 16);
 	gteRegs.CP2D.p[GTE_SXY0_REG + slot].sw.h = Lm_G2(F((s64)C2_OFY + ((s64)C2_IR2 * h_over_sz3)) >> 16);
-	if (NATIVE_PGXP_ACTIVE())
+	if (NativeProjection_Enabled())
 	{
 		// Rebuild the view-space point through the unrounded matrix, so the
 		// projection starts sub-pixel instead of at the truncated integer.
@@ -507,7 +507,7 @@ static inline void GTE_SaveProjection(LevelProjection *p, u32 xy, s16 z, int slo
 	p->flags = C2_FLAG;
 	p->depth = gteRegs.CP2D.p[GTE_SZ1_REG + slot].w.l;
 	p->screen.value = gteRegs.CP2D.p[GTE_SXY0_REG + slot].d;
-	if (NATIVE_PGXP_ACTIVE())
+	if (NativeProjection_Enabled())
 	{
 		p->screen = NativeProjection_Read(slot);
 	}
@@ -544,7 +544,7 @@ static inline void GTE_ProjectLevelSingle(LevelProjection *p, bool hit)
 		GTE_ShiftProjection();
 		C2_SXY2 = p->screen.value;
 		C2_SZ3 = p->depth;
-		if (NATIVE_PGXP_ACTIVE())
+		if (NativeProjection_Enabled())
 		{
 			NativeProjection_Project(p->screen.x, p->screen.y, p->screen.w, p->screen.value);
 		}
@@ -610,7 +610,7 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 		{
 			gteRegs.CP2D.p[GTE_SZ1_REG + i].w.l = p->depth;
 			gteRegs.CP2D.p[GTE_SXY0_REG + i].d = p->screen.value;
-			if (NATIVE_PGXP_ACTIVE())
+			if (NativeProjection_Enabled())
 			{
 				NativeProjection_ProjectAt(i, p->screen.x, p->screen.y, p->screen.w, p->screen.value);
 			}
@@ -632,7 +632,7 @@ void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
 static s32 GTE_Nclip(void)
 {
 	s64 nclip;
-	if (!NATIVE_PGXP_GEOMETRY_ACTIVE() || !NativeProjection_Nclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip))
+	if (!NativeProjection_Enabled() || !NativeProjection_Nclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip))
 	{
 		nclip = (s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) -
 		        (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1);
@@ -754,7 +754,7 @@ int GTE_operator(int op)
 		// MVMVA counterpart: the clip record transforms through LLV0BK and keeps
 		// only the saturated IR vector, so the exact product is kept here for it
 		// to read back.
-		if (NATIVE_PGXP_ACTIVE() && cv != 2 && mx < 3 && v < 3)
+		if (NativeProjection_Enabled() && cv != 2 && mx < 3 && v < 3)
 		{
 			double input[3] = {(double)VX(v), (double)VY(v), (double)VZ(v)};
 			double result[3];

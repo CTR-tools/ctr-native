@@ -454,8 +454,30 @@ static void TestLeadingSignBits(void)
 	}
 }
 
+static void TestNativeRegisterWrites(void)
+{
+	CTR_TEST_SECTION("Native raw register writes cannot inherit coincident PGXP coordinates");
+	g_config.renderer = RENDERER_NATIVE;
+	const u32 xy = CTR_PackS16Pair(-4, 8);
+	NativeProjection_ProjectAt(0, -3.75f, 8.5f, 500, xy);
+	MTC2(xy, 12);
+	NativeProjectionVertex point = NativeProjection_Read(0);
+	CTR_TEST_CHECK(point.x == -4 && point.y == 8 && !point.w, "integer overwrite retires the previous projection");
+	NativeProjection_ProjectAt(2, 1.5f, 2, 30, 0);
+	MTC2(xy, 15);
+	CTR_TEST_CHECK(NativeProjection_Read(1).x == 1.5f && NativeProjection_Read(2).value == xy, "FIFO write advances precise slots");
+	const s16 triangle[][2] = {{0, 0}, {0, 0}, {0, 4}};
+	NativeProjection_ProjectAt(0, 0, 0, 20, 0);
+	NativeProjection_ProjectAt(1, 0.125f, 0, 20, 0);
+	NativeProjection_ProjectAt(2, 0, 4, 20, CTR_PackS16Pair(0, 4));
+	CTR_TEST_CHECK_EQ(NativeGte_NclipProjectedTriangle(triangle[0], triangle[1], triangle[2]), 1,
+	                  "native winding retains visible triangles with coincident packed corners");
+	NativePgxp_EndFrame();
+}
+
 int main(void)
 {
+	TestNativeRegisterWrites();
 	TestLeadingSignBits();
 	TestSharedMidpointProjection();
 	TestSubdivisionMidpoint();

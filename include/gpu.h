@@ -66,7 +66,10 @@ static inline void CtrGpu_WritePackedXY(VERTTYPE *x, u32 xy)
 	CtrGpu_StorePackedXY(x, xy);
 	// World effects write MFC2 results straight into packets; pair them with the
 	// precise GTE vertex they came from (see native_pgxp.h).
-	NativePgxp_BindWrittenXY(x, xy);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_BindWrittenXY(x, xy);
+	}
 }
 
 // Screen coordinates are final. Only compatibility renderers maintain
@@ -74,7 +77,7 @@ static inline void CtrGpu_WritePackedXY(VERTTYPE *x, u32 xy)
 static inline void CtrGpu_WriteScreenXY(VERTTYPE *x, u32 xy)
 {
 	CtrGpu_StorePackedXY(x, xy);
-	if (g_config.renderer != RENDERER_NATIVE)
+	if (NATIVE_PGXP_ACTIVE())
 	{
 		NativePgxp_BindWrittenXY(x, xy);
 	}
@@ -85,7 +88,10 @@ static inline void CtrGpu_WriteScreenXY(VERTTYPE *x, u32 xy)
 static inline void CtrGpu_CopyPackedXY(VERTTYPE *x, const void *src, u32 xy)
 {
 	CtrGpu_StorePackedXY(x, xy);
-	NativePgxp_CopyXY(x, src, xy);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_CopyXY(x, src, xy);
+	}
 }
 
 static inline void CtrGpu_WritePackedUV(u8 *u, u16 uv)

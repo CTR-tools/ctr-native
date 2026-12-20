@@ -414,7 +414,7 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 
 	gte_SetLightMatrix(matrixDST);
 
-	if (NATIVE_PGXP_ACTIVE())
+	if (NativeProjection_Enabled())
 	{
 		// Mirror of the retail matrix setup above, in double and without the Q12
 		// rounding ConvertRotToMatrix and the view-projection scaling apply. The

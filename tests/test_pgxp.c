@@ -54,7 +54,14 @@ static void Reset(void)
 static void TestModeLadder(void)
 {
 	g_config.renderer = RENDERER_NATIVE;
-	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_PERSPECTIVE, "Native retains perspective on packet geometry");
+	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_OFF, "Native bypasses packet tracking");
+	CTR_TEST_CHECK(NativeProjection_Enabled() && NativeProjection_Perspective(), "Native projects precise textured vertices");
+	NativeProjection_ProjectAt(0, 1.25f, 2, 3, 0);
+	CTR_TEST_CHECK(NativePgxp_BeginSample(NULL, 0) && !s_sample, "Native redraw needs no PGXP arena");
+	NativeProjection_ProjectAt(0, 7, 8, 9, 0);
+	NativePgxp_EndSample();
+	CTR_TEST_CHECK(NativeProjection_Read(0).x == 1.25f, "Native redraw restores confirmed projection");
+	NativePgxp_EndFrame();
 	CTR_TEST_SECTION("mode ladder: an out-of-range config.ini value falls back to Off");
 
 	// NativeConfig_Load parses an unrecognised enum name with atoi, so

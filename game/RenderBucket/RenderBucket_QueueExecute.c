@@ -335,6 +335,7 @@ struct RenderBucketMatrixState
 
 struct RenderBucketProjectedRegs
 {
+	NativeProjectionVertex points[3];
 	u32 sxy0;
 	u32 sz1;
 	u32 sxy1;
@@ -2435,6 +2436,11 @@ static void RenderBucket_LoadPrimRTPT(struct RenderBucketDrawContext *ctx)
 	gte_rtpt();
 }
 
+static void RenderBucket_RestorePoint(int slot, NativeProjectionVertex point)
+{
+	NativeProjection_ProjectAt(slot, point.x, point.y, point.w, point.value);
+}
+
 static void RenderBucket_LoadPrimRTPS(struct RenderBucketDrawContext *ctx, int reuseFirstVertex)
 {
 	if (reuseFirstVertex != 0)
@@ -2446,6 +2452,10 @@ static void RenderBucket_LoadPrimRTPS(struct RenderBucketDrawContext *ctx, int r
 		// sequence at 0x8006a680-0x8006a690: copy SXY0/SZ1 into the RTPS FIFO
 		// before projecting the new vertex.
 		MTC2(sxy0, 13);
+		if (ctx->models)
+		{
+			RenderBucket_RestorePoint(1, NativeProjection_Read(0));
+		}
 		MTC2(sz1, 18);
 	}
 
@@ -2457,6 +2467,14 @@ static void RenderBucket_LoadPrimRTPS(struct RenderBucketDrawContext *ctx, int r
 
 static void RenderBucket_StoreProjectedRegs(struct RenderBucketProjectedRegs *regs)
 {
+	// Preserve the actual strip corners across split and mirror passes.
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			regs->points[i] = NativeProjection_Read(i);
+		}
+	}
 	regs->sxy0 = MFC2(12);
 	regs->sz1 = MFC2(17);
 	regs->sxy1 = MFC2(13);
@@ -2473,6 +2491,13 @@ static void RenderBucket_LoadProjectedRegs(const struct RenderBucketProjectedReg
 	MTC2(regs->sz2, 18);
 	MTC2(regs->sxy2, 14);
 	MTC2(regs->sz3, 19);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			RenderBucket_RestorePoint(i, regs->points[i]);
+		}
+	}
 }
 
 static int RenderBucket_RestoreProjectedRegsAndReturn(const struct RenderBucketProjectedRegs *regs, int ret)
@@ -4570,6 +4595,10 @@ static void RenderBucket_LoadSpecialMirroredRTPS(struct RenderBucketDrawContext 
 		// reuses the first original FIFO vertex, it also copies the previous
 		// mirrored SXY0/SZ1 scratch pair into the mirrored SXY1/SZ2 slot.
 		// Reflection repeats this at 0x8006ccf4-0x8006cd00.
+		if (ctx->models)
+		{
+			ctx->specialMirrorRegs.points[1] = ctx->specialMirrorRegs.points[0];
+		}
 		ctx->specialMirrorRegs.sxy1 = ctx->specialMirrorRegs.sxy0;
 		ctx->specialMirrorRegs.sz2 = ctx->specialMirrorRegs.sz1;
 	}
@@ -4580,6 +4609,11 @@ static void RenderBucket_LoadSpecialMirroredRTPS(struct RenderBucketDrawContext 
 	MTC2(ctx->specialMirrorRegs.sz2, 18);
 	MTC2(ctx->specialMirrorRegs.sxy2, 14);
 	MTC2(ctx->specialMirrorRegs.sz3, 19);
+	if (ctx->models)
+	{
+		RenderBucket_RestorePoint(1, ctx->specialMirrorRegs.points[1]);
+		RenderBucket_RestorePoint(2, ctx->specialMirrorRegs.points[2]);
+	}
 	gte_rtps();
 }
 

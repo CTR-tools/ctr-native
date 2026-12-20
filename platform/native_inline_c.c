@@ -27,7 +27,7 @@ static void NativeGte_PgxpOnRead(s32 reg)
 
 static void NativeGte_PgxpOnWrite(u32 value, s32 reg)
 {
-	if (!NATIVE_PGXP_ACTIVE())
+	if (!NativeProjection_Enabled())
 	{
 		return;
 	}
@@ -42,8 +42,18 @@ static void NativeGte_PgxpOnWrite(u32 value, s32 reg)
 	}
 	else if ((reg >= 12) && (reg <= 15))
 	{
-		// Recovered by value; see NativePgxp_GteWriteSXY.
-		NativePgxp_GteWriteSXY(reg, value);
+		if (NATIVE_PGXP_ACTIVE())
+		{
+			NativePgxp_GteWriteSXY(reg, value);
+		}
+		else if (reg == 15)
+		{
+			NativeProjection_Project((s16)value, (s16)(value >> 16), 0, value);
+		}
+		else
+		{
+			NativeProjection_ProjectAt(reg - 12, (s16)value, (s16)(value >> 16), 0, value);
+		}
 	}
 }
 

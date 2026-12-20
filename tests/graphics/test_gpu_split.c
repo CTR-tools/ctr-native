@@ -448,7 +448,10 @@ static void TestPolygonPositions(void)
 	CTR_TEST_CHECK(!s_lookups && v[2].y == -3 && !v[0].w, "native UI triangles stay affine");
 	s_gpu.uiPhase = false;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
-	CTR_TEST_CHECK(s_lookups == 3 && v[0].w == 10, "world polygons retain projected depth outside the HUD");
+	CTR_TEST_CHECK(!s_lookups && !v[0].w, "native packet coordinates never consult PGXP outside the HUD");
+	g_config.renderer = RENDERER_PGXP_PERSPECTIVE;
+	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
+	CTR_TEST_CHECK(s_lookups == 3 && v[0].w == 10, "switching back restores perspective packet lookups");
 	g_config.renderer = PGXP_MODE_GEOMETRY;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(v[0].x == -0.75f && !v[0].w, "geometry mode keeps precise affine coordinates");

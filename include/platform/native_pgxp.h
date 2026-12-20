@@ -24,10 +24,8 @@ typedef NativeProjectionVertex NativePgxpVertex;
 
 static inline int NativePgxp_Mode(void)
 {
-	// Native uses perspective primitives for geometry outside the resident mesh.
 	switch (g_config.renderer)
 	{
-	case RENDERER_NATIVE:
 	case RENDERER_PGXP_PERSPECTIVE:
 		return PGXP_MODE_PERSPECTIVE;
 	case RENDERER_PGXP_GEOMETRY:
@@ -40,6 +38,17 @@ static inline int NativePgxp_Mode(void)
 #define NATIVE_PGXP_ACTIVE()          (NativePgxp_Mode() != PGXP_MODE_OFF)
 #define NATIVE_PGXP_GEOMETRY_ACTIVE() (NativePgxp_Mode() >= PGXP_MODE_GEOMETRY)
 #define NATIVE_PGXP_TEXTURES_ACTIVE() (NativePgxp_Mode() >= PGXP_MODE_PERSPECTIVE)
+
+// Native carries precise coordinates directly. Only PGXP tracks packet addresses.
+static inline bool NativeProjection_Enabled(void)
+{
+	return g_config.renderer == RENDERER_NATIVE || NATIVE_PGXP_ACTIVE();
+}
+
+static inline bool NativeProjection_Perspective(void)
+{
+	return g_config.renderer == RENDERER_NATIVE || NATIVE_PGXP_TEXTURES_ACTIVE();
+}
 
 // gGT->db[0] and db[1] allocate their primitive memory separately, so the
 // shadow tables cover two host ranges rather than one.
