@@ -168,9 +168,14 @@ u32 addr : 24;
 u32 size : 8;
 ```
 
-Native keeps the retail packet layout and routes primitive/OT links through the
-native GPU link bridge. The 24-bit field is a bridge token, not a truncated
-host pointer.
+Classic and PGXP use a bridge token for each 24-bit link. Keep these
+packets retail-shaped and use the link bridge for host pointers.
 
-Keep game-visible primitive packets retail-shaped; do not reintroduce
-PsyCross's widened primitive packets.
+Native records one-based scene entry indices in ordering slots and collects
+command pointers in draw order. The first word of each native command holds
+a signature and a 16-bit payload word count. The opcode stays in byte 7.
+View and HUD boundary entries point to slots and carry no payload. Confirmed
+and sampled scenes share this format. When a compatibility list receives a
+native command, AddPrim converts its size to the legacy length before linking
+it. PGXP binds the current draw buffers at level load and renderer changes
+and releases its region metadata when tracking ends.
