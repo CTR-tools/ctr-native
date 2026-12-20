@@ -34,13 +34,11 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
 #endif // def WIN32
 
-#define VRAM_FORMAT          GL_RG
-// NOTE(penta3): VRAM holds packed 16-bit PSX pixels as two bytes (R=low,
-// G=high), uploaded as GL_RG + GL_UNSIGNED_BYTE. RG8 is the faithful storage:
-// 2 bytes/texel = real PS1's 1MB VRAM, vs RG32F's 8 bytes/texel (4MB). With
-// NEAREST sampling RG8 returns byte/255 exactly, identical to what the shader
-// got from RG32F, so CLUT/texture-page reconstruction is unchanged.
-#define VRAM_INTERNAL_FORMAT GL_RG8
+// Upload and read back 16-bit asset words at the boundary. The renderable
+// image exposes color and the mask bit directly, including feedback draws.
+#define VRAM_FORMAT GL_RGBA
+#define VRAM_TRANSFER_TYPE GL_UNSIGNED_SHORT_1_5_5_5_REV
+#define VRAM_INTERNAL_FORMAT GL_RGBA8
 
 extern SDL_Window *g_window;
 
@@ -145,7 +143,6 @@ global_variable RECT16 s_previousOffscreen = {0, 0, 0, 0};
 
 global_variable ShaderID s_previousShader = (ShaderID)-1;
 
-global_variable TextureID s_rgLutTexture = (TextureID)-1;
 global_variable TextureID s_trackMapTexture = (TextureID)-1;
 global_variable TextureID s_trackPreviewTexture;
 global_variable TextureID *s_characterIconTextures;
@@ -222,7 +219,7 @@ int g_dbg_texturelessMode = 0;
 
 int g_cfg_bilinearFiltering = 0;
 
-// NOTE(aalhendi): Pack native RGBA render targets into the persistent RG8 VRAM
+// NOTE(aalhendi): Pack native RGBA render targets into the persistent RGBA color
 // texture on the GPU instead of a GPU-to-CPU-to-GPU round trip.
 global_variable GLuint s_packShader = 0;
 global_variable GLint s_packFlipYLoc = -1;
@@ -445,7 +442,6 @@ void NativeRenderer_Shutdown(void)
 	NativeRenderer_DestroyTexture(s_vram.texture);
 
 	NativeRenderer_DestroyTexture(s_whiteTexture);
-	NativeRenderer_DestroyTexture(s_rgLutTexture);
 	NativeRenderer_DestroyTexture(s_trackMapTexture);
 	NativeRenderer_DestroyTexture(s_trackPreviewTexture);
 	s_trackPreviewTexture = 0;
@@ -970,7 +966,6 @@ typedef struct
 	GLint bilinearFilterLoc;
 	GLint texelSizeLoc;
 	GLint texLoc;
-	GLint lutLoc;
 	GLint psxSemiTransPassLoc;
 	GLint psxDrawMaskSetLoc;
 	GLint psxTextureOutputStpLoc;
@@ -985,7 +980,7 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 internal void NativeRenderer_GenerateCommonTextures(void);
 internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source);
 internal void NativeRenderer_InitialisePSXShaders(void);
-internal void NativeRenderer_InitRG8LUT(void);
+internal void NativeRenderer_InitColorTable(void);
 internal void NativeRenderer_Ortho2D(float left, float right, float bottom, float top, float znear, float zfar);
 internal void NativeRenderer_SetShader(const ShaderID shader);
 internal void NativeRenderer_InvalidateUniformCache(void);
@@ -1007,45 +1002,9 @@ GLint u_disableDitherLoc;
 GLint u_viewToneLoc;
 GLint u_viewPaletteLoc;
 
-#define GPU_SAMPLE_TEXTURE_4BIT_FUNC                                             \
-	"	// returns 16 bit colour\n"                                                \
-	"	vec2 samplePSX(vec2 tc) {\n"                                               \
-	"		vec2 uv = (tc * vec2(0.25, 1.0) + v_page_clut.xy) * c_VRAMTexel;\n"       \
-	"		vec2 comp = VRAM(uv);\n"                                                  \
-	"		int index = int(fract(tc.x / 4.0 + 0.0001) * 4.0);\n"                     \
-	"		float v = _idx2(comp, index / 2) * (255.0 / 16.0);\n"                     \
-	"		float f = floor(v + 0.001);\n"                                            \
-	"		vec2 c = vec2((v - f) * 16.0, f);\n"                                      \
-	"		vec2 clut_pos = v_page_clut.zw;\n"                                        \
-	"		clut_pos.x += mix(c[0], c[1], mod(float(index), 2.0)) * c_VRAMTexel.x;\n" \
-	"		return VRAM(clut_pos);\n"                                                 \
-	"	}\n"
-
-#define GPU_SAMPLE_TEXTURE_8BIT_FUNC                                      \
-	"	// returns 16 bit colour\n"                                         \
-	"	vec2 samplePSX(vec2 tc) {\n"                                        \
-	"		vec2 uv = (tc * vec2(0.5, 1.0) + v_page_clut.xy) * c_VRAMTexel;\n" \
-	"		vec2 comp = VRAM(uv);\n"                                           \
-	"		vec2 clut_pos = v_page_clut.zw;\n"                                 \
-	"		int index = int(mod(tc.x, 2.0));\n"                                \
-	"		clut_pos.x += _idx2(comp, index) * 255.0 * c_VRAMTexel.x;\n"       \
-	"		return VRAM(clut_pos);\n"                                          \
-	"	}\n"
-
-#define GPU_SAMPLE_TEXTURE_16BIT_FUNC                    \
-	"	vec2 samplePSX(vec2 tc) {\n"                       \
-	"		vec2 uv = (tc + v_page_clut.xy) * c_VRAMTexel;\n" \
-	"		return VRAM(uv);\n"                               \
-	"	}\n"
-
-#define GPU_FETCH_VRAM_FUNC                                        \
-	"	const vec2 c_VRAMTexel = vec2(1.0 / 1024.0, 1.0 / 1024.0);\n" \
-	"	uniform sampler2D s_texture;\n"                              \
-	"	vec2 VRAM(vec2 uv) { return texture2D(s_texture, uv).rg; }\n"
-
 #define GPU_STP_PASS_FUNC                                                                     \
-	"	float texelVisible(vec2 rg) { return float(rg.x + rg.y > 0.0); }\n"                     \
-	"	float stpWeight(vec2 rg) { return step(0.5, rg.y); }\n"                                 \
+	"	float texelVisible(vec4 c) { return float(any(greaterThan(c, vec4(0.0)))); }\n"                     \
+	"	float stpWeight(vec4 c) { return c.a; }\n"                                 \
 	"	bool discardForSemiTransPass(float visible, float stpVisible, float nonStpVisible) {\n" \
 	"		if(visible < 0.5) { return true; }\n"                                                  \
 	"		if(psxSemiTransPass == 1 && nonStpVisible < 0.5) { return true; }\n"                   \
@@ -1075,46 +1034,38 @@ GLint u_viewPaletteLoc;
 	"		return color;\n"                                           \
 	"	}\n"
 
-// All indexed formats in one program: the vertex's format picks the lookup, so a
-// run of polygons does not have to be split wherever the format changes.
-#define GPU_SAMPLE_TEXTURE_ALLBIT_FUNC                \
-	"	#define samplePSX samplePSX4\n"                  \
-	GPU_SAMPLE_TEXTURE_4BIT_FUNC                         \
-	"	#undef samplePSX\n"                               \
-	"	#define samplePSX samplePSX8\n"                  \
-	GPU_SAMPLE_TEXTURE_8BIT_FUNC                         \
-	"	#undef samplePSX\n"                               \
-	"	#define samplePSX samplePSX16\n"                 \
-	GPU_SAMPLE_TEXTURE_16BIT_FUNC                        \
-	"	#undef samplePSX\n"                               \
-	"	vec2 samplePSX(vec2 tc) {\n"                      \
-	"		if (v_format < 0.5) return samplePSX4(tc);\n"   \
-	"		if (v_format < 1.5) return samplePSX8(tc);\n"   \
-	"		return samplePSX16(tc);\n"                      \
-	"	}\n"
-
-#define GPU_ARRAY_FUNC "	float _idx2(vec2 array, int idx) { return array[idx]; }\n"
-
-#define GPU_FRAGMENT_SAMPLE_SHADER(bit)                                                                                                               \
-	GPU_FETCH_VRAM_FUNC                                                                                                                               \
-	GPU_ARRAY_FUNC                                                                                                                                    \
-	GPU_SAMPLE_TEXTURE_##bit##BIT_FUNC                                                                                                                \
-	    "	uniform sampler2D s_rgLut;\n"                                                                                                               \
+// Direct-color pages and framebuffer feedback sample the image itself.
+// Only indexed assets need to reconstruct an index word for palette lookup.
+#define GPU_FRAGMENT_SAMPLE_SHADER \
+	"	uniform sampler2D s_texture;\n" \
+	"	const vec2 c_VRAMTexel = vec2(1.0 / 1024.0);\n" \
+	"	vec4 sampleColor(vec2 tc) {\n" \
+	"		vec2 uv = tc;\n" \
+	"		if (v_format < 1.5) uv.x *= v_format < 0.5 ? 0.25 : 0.5;\n" \
+	"		vec4 c = texture2D(s_texture, (uv + v_page_clut.xy) * c_VRAMTexel);\n" \
+	"		if (v_format < 1.5) {\n" \
+	"			ivec3 rgb = ivec3(c.rgb * 31.0 + 0.5);\n" \
+	"			int word = rgb.r | (rgb.g << 5) | (rgb.b << 10) | (int(c.a) << 15);\n" \
+	"			int index;\n" \
+	"			if (v_format < 0.5) index = (word >> (int(fract(tc.x * 0.25 + 0.0001) * 4.0) * 4)) & 15;\n" \
+	"			else index = (word >> (int(mod(tc.x, 2.0)) * 8)) & 255;\n" \
+	"			c = texture2D(s_texture, v_page_clut.zw + vec2(float(index), 0.0) * c_VRAMTexel);\n" \
+	"		}\n" \
+	"		return vec4(floor(c.rgb * 31.0 + 0.5) * (8.0 / 255.0), c.a);\n" \
+	"	}\n" \
 	    "	uniform int bilinearFilter;\n"                                                                                                              \
 	    "	uniform int psxSemiTransPass;\n"                                                                                                            \
 	    "	uniform int psxDrawMaskSet;\n"                                                                                                              \
 	    "	uniform int psxTextureOutputStp;\n"                                                                                                         \
 	    "	float sampledStp = 0.0;\n"                                                                                                                  \
 	    "	float sampledVisible = 0.0;\n"                                                                                                              \
-	    "	float sampledNonStp = 0.0;\n"                                                                                                               \
-	    "	const vec2 c_LUTTexel = vec2(1.0 / 256.0, 1.0 / 256.0);\n"                                                                                  \
-	    "	vec4 lut(vec2 rg) { return texture2D(s_rgLut, rg - c_LUTTexel * 0.0001); }\n" GPU_STP_PASS_FUNC "	vec4 bilinearTextureSample(vec2 P) {\n" \
+	    "	float sampledNonStp = 0.0;\n" GPU_STP_PASS_FUNC "	vec4 bilinearTextureSample(vec2 P) {\n"                                                                                                               \
 	    "		vec2 frac = fract(P);\n"                                                                                                                   \
 	    "		vec2 pixel = floor(P);\n"                                                                                                                  \
-	    "		vec2 C11 = samplePSX(pixel);\n"                                                                                                            \
-	    "		vec2 C21 = samplePSX(pixel + vec2(1.0, 0.0));\n"                                                                                           \
-	    "		vec2 C12 = samplePSX(pixel + vec2(0.0, 1.0));\n"                                                                                           \
-	    "		vec2 C22 = samplePSX(pixel + vec2(1.0, 1.0));\n"                                                                                           \
+	    "		vec4 C11 = sampleColor(pixel);\n"                                                                                                            \
+	    "		vec4 C21 = sampleColor(pixel + vec2(1.0, 0.0));\n"                                                                                           \
+	    "		vec4 C12 = sampleColor(pixel + vec2(0.0, 1.0));\n"                                                                                           \
+	    "		vec4 C22 = sampleColor(pixel + vec2(1.0, 1.0));\n"                                                                                           \
 	    "		float v11 = texelVisible(C11);\n"                                                                                                          \
 	    "		float v21 = texelVisible(C21);\n"                                                                                                          \
 	    "		float v12 = texelVisible(C12);\n"                                                                                                          \
@@ -1136,12 +1087,11 @@ GLint u_viewPaletteLoc;
 	    "		float nx1 = mix(n11, n21, frac.x);\n"                                                                                                      \
 	    "		float nx2 = mix(n12, n22, frac.x);\n"                                                                                                      \
 	    "		float nonStp = mix(nx1, nx2, frac.y);\n"                                                                                                   \
-	    "		vec2 rg = mix(mix(C11, C21, frac.x), mix(C12, C22, frac.x), frac.y);\n"                                                                    \
 	    "		sampledStp = stp;\n"                                                                                                                       \
 	    "		sampledVisible = axm; sampledNonStp = nonStp;\n"                                                                                           \
-	    "		vec4 x1 = mix(lut(C11), lut(C21), frac.x);\n"                                                                                              \
-	    "		vec4 x2 = mix(lut(C12), lut(C22), frac.x);\n"                                                                                              \
-	    "		vec4 t = mix(x1, x2, frac.y);\n"                                                                                                           \
+	    "		vec4 x1 = mix(C11, C21, frac.x);\n"                                                                                              \
+	    "		vec4 x2 = mix(C12, C22, frac.x);\n"                                                                                              \
+	    "		vec4 t = mix(x1, x2, frac.y); t.w *= 128.0 / 255.0;\n"                                                                                                           \
 	    "		t.w = 1.0 - t.w;\n"                                                                                                                        \
 	    "		return t;\n"                                                                                                                               \
 	    "	}\n"                                                                                                                                        \
@@ -1152,7 +1102,7 @@ GLint u_viewPaletteLoc;
 	    "		if (v_format < -1.5) { dx = vec2(0.0); dy = vec2(0.0); }\n"                                                                                                     \
 	    "		vec4 color;\n"                                                                                                                          \
 	    "		if (bilinearFilter == 0 && (v_format < -1.5 || max(dot(dx, dx), dot(dy, dy)) <= 1.0)) {\n"                                                                   \
-	    "			// Match the packed VRAM path even on drivers that smooth magnification with AF.\n"                                                    \
+	    "			// Keep nearest magnification even on drivers that smooth magnification with AF.\n"                                                    \
 	    "			ivec2 pixel = ivec2(clamp(floor(P), vec2(0.0), size - 1.0));\n"                                                                        \
 	    "			color = texelFetch(atlas, ivec3(pixel, int(layer)), 0);\n"                                                                             \
 	    "			sampledStp = texelFetch(atlas, ivec3(pixel, int(layer) + 1), 0).r;\n"                                                                  \
@@ -1173,11 +1123,11 @@ GLint u_viewPaletteLoc;
 	    "		return sampleLayer(filtered[4], P, v_page_clut.x);\n"                                                                                    \
 	    "	}\n"                                                                                                                                      \
 	    "	vec4 nearestTextureSample(vec2 P) {\n"                                                                                                      \
-	    "		vec2 rg = samplePSX(P);\n"                                                                                                                 \
-	    "		float visible = texelVisible(rg);\n"                                                                                                       \
-	    "		sampledStp = visible * stpWeight(rg);\n"                                                                                                   \
+	    "		vec4 t = sampleColor(P);\n"                                                                                                                 \
+	    "		float visible = texelVisible(t);\n"                                                                                                       \
+	    "		sampledStp = visible * stpWeight(t);\n"                                                                                                   \
 	    "		if(discardForSemiTransPass(visible, sampledStp, visible - sampledStp)) { discard; }\n"                                                     \
-	    "		vec4 t = lut(rg);\n"                                                                                                                       \
+	    "		t.w *= 128.0 / 255.0;\n"                                                                                                                       \
 	    "		t.w = 1.0 - t.w;\n"                                                                                                                        \
 	    "		return t;\n"                                                                                                                               \
 	    "	}\n"                                                                                                                                        \
@@ -1212,7 +1162,7 @@ global_variable const char *gpu_shader_common = "	varying vec4 v_texcoord;\n"
                                                 "	flat varying int v_mixedStp;\n"
                                                 "	flat varying float v_format;\n";
 
-const char *gte_shader_psx = GPU_FRAGMENT_SAMPLE_SHADER(ALL);
+const char *gte_shader_psx = GPU_FRAGMENT_SAMPLE_SHADER;
 // Host textures mark texels without STP with NATIVE_RENDERER_RGBA_OPAQUE_ALPHA: they stay
 // opaque in semi-transparent draws, as on the PS1, while full alpha blends.
 const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
@@ -1522,10 +1472,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	}
 
 	GLint textureSampler = 0;
-	GLint lutSampler = 1;
 	glUseProgram(program);
 	glUniform1iv(glGetUniformLocation(program, "s_texture"), 1, &textureSampler);
-	glUniform1iv(glGetUniformLocation(program, "s_rgLut"), 1, &lutSampler);
 	if (isPsxShader)
 	{
 		glUniform1i(glGetUniformLocation(program, "modelTransforms"), MODEL_TRANSFORM_UNIT);
@@ -1557,20 +1505,6 @@ internal void NativeRenderer_GenerateCommonTextures(void)
 		glBindTexture(GL_TEXTURE_2D, 0);
 	}
 
-	glGenTextures(1, &s_rgLutTexture);
-	{
-		// Texture unit 1 is reserved for the immutable PSX color lookup table.
-		glActiveTexture(GL_TEXTURE1);
-		glBindTexture(GL_TEXTURE_2D, s_rgLutTexture);
-
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, LUT_WIDTH, LUT_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, &rgLUT);
-
-		glActiveTexture(GL_TEXTURE0);
-	}
 	glGenTextures(1, &s_trackMapTexture);
 	glBindTexture(GL_TEXTURE_2D, s_trackMapTexture);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -1775,7 +1709,6 @@ internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source)
 	sh->projectionLoc = glGetUniformLocation(sh->shader, "Projection");
 	sh->texelSizeLoc = glGetUniformLocation(sh->shader, "texelSize");
 	sh->texLoc = glGetUniformLocation(sh->shader, "s_texture");
-	sh->lutLoc = glGetUniformLocation(sh->shader, "s_rgLut");
 	sh->psxSemiTransPassLoc = glGetUniformLocation(sh->shader, "psxSemiTransPass");
 	sh->psxDrawMaskSetLoc = glGetUniformLocation(sh->shader, "psxDrawMaskSet");
 	sh->psxTextureOutputStpLoc = glGetUniformLocation(sh->shader, "psxTextureOutputStp");
@@ -1795,9 +1728,7 @@ internal void NativeRenderer_InitialisePSXShaders(void)
 	NativeRenderer_CompilePSXShader(&s_gteShader32Rgba, gte_shader_32_rgba);
 }
 
-// NOTE(aalhendi): GPU VRAM pack. Samples an RGBA render texture and writes PS1
-// 5:5:5:1 pixels into RG8 VRAM, low byte in R and high byte in G. NEAREST
-// sampling and integer channel shifts preserve the packed PS1 pixel value.
+// Quantize feedback at the same precision as asset uploads and snapshots.
 global_variable const char *ctr_pack_shader = "#ifdef VERTEX\n"
                                               "attribute vec2 a_position;\n"
                                               "varying vec2 v_uv;\n"
@@ -1813,12 +1744,11 @@ global_variable const char *ctr_pack_shader = "#ifdef VERTEX\n"
                                               "uniform sampler2D s_src;\n"
                                               "void main() {\n"
                                               "	ivec4 c = ivec4(texture2D(s_src, v_uv) * 255.0 + 0.5);\n"
-                                              "	int px16 = (c.r >> 3) | ((c.g >> 3) << 5) | ((c.b >> 3) << 10) | ((c.a >> 7) << 15);\n"
-                                              "	fragColor = vec4(float(px16 & 0xFF) / 255.0, float((px16 >> 8) & 0xFF) / 255.0, 0.0, 0.0);\n"
-                                              "}\n"
+                                              "	fragColor = vec4(vec3(c.rgb >> 3) / 31.0, float(c.a >> 7));\n"
+                                                      "}\n"
                                               "#endif\n";
 
-// NOTE(aalhendi): Expand packed VRAM without losing bit 15. Internal render
+// NOTE(aalhendi): Expand five-bit colors without losing the mask. Internal render
 // targets carry that PS1 STP/mask bit in alpha so packing them is lossless.
 global_variable const char *ctr_present_vram_shader = "#ifdef VERTEX\n"
                                                       "attribute vec2 a_position;\n"
@@ -1835,12 +1765,10 @@ global_variable const char *ctr_present_vram_shader = "#ifdef VERTEX\n"
                                                       "varying vec2 v_uv;\n"
                                                       "uniform sampler2D s_texture;\n"
                                                       "void main() {\n"
-                                                      "\tivec2 packedBytes = ivec2(texture2D(s_texture, v_uv).rg * 255.0 + 0.5);\n"
-                                                      "\tint pixel = packedBytes.r | (packedBytes.g << 8);\n"
-                                                      "\tivec3 color5 = ivec3(pixel & 31, (pixel >> 5) & 31, (pixel >> 10) & 31);\n"
+                                                      "\tvec4 c = texture2D(s_texture, v_uv);\n"
+                                                      "\tivec3 color5 = ivec3(c.rgb * 31.0 + 0.5);\n"
                                                       "\tivec3 color8 = (color5 << 3) | (color5 >> 2);\n"
-                                                      "\tfloat stp = float((pixel >> 15) & 1);\n"
-                                                      "\tfragColor = vec4(vec3(color8) / 255.0, stp);\n"
+                                                      "\tfragColor = vec4(vec3(color8) / 255.0, c.a);\n"
                                                       "}\n"
                                                       "#endif\n";
 
@@ -1929,7 +1857,7 @@ void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa)
 	s_lastBoundTexture = (TextureID)-1;
 }
 
-internal void NativeRenderer_InitRG8LUT(void)
+internal void NativeRenderer_InitColorTable(void)
 {
 	for (u16 y = 0; y < LUT_HEIGHT; y++)
 	{
@@ -1955,7 +1883,7 @@ static void NativeRenderer_InitVramTarget(TextureID *texture, GLuint *framebuffe
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	// set storage size
-	glTexImage2D(GL_TEXTURE_2D, 0, VRAM_INTERNAL_FORMAT, VRAM_WIDTH, VRAM_HEIGHT, 0, VRAM_FORMAT, GL_UNSIGNED_BYTE, NULL);
+	glTexImage2D(GL_TEXTURE_2D, 0, VRAM_INTERNAL_FORMAT, VRAM_WIDTH, VRAM_HEIGHT, 0, VRAM_FORMAT, VRAM_TRANSFER_TYPE, NULL);
 	glBindTexture(GL_TEXTURE_2D, 0);
 	// VRAM framebuffer for offscreen blitting to VRAM
 	glGenFramebuffers(1, framebuffer);
@@ -1980,7 +1908,7 @@ int NativeRenderer_InitialisePSX(void)
 	s_vram.cpuDirtyRects[0].h = VRAM_HEIGHT;
 	s_vram.cpuDirtyRectCount = 1;
 	SDL_memset(s_vram.gpuNewerTiles, 0, sizeof(s_vram.gpuNewerTiles));
-	NativeRenderer_InitRG8LUT();
+	NativeRenderer_InitColorTable();
 	NativeRenderer_GenerateCommonTextures();
 	GLint glMajor = 0;
 	GLint glMinor = 0;
@@ -2288,10 +2216,6 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat)
 		texture = s_whiteTexture;
 	}
 
-	// NOTE(penta3): s_texture (unit 0) and s_rgLut (unit 1) sampler bindings are baked
-	// into each program at compile time (NativeRenderer_Shader_Compile) and uniform
-	// values persist per-program, so re-setting them on every split was redundant GL
-	// churn. bilinearFilter stays here because it toggles at runtime (debug key).
 	if (u_bilinearFilterLoc >= 0)
 	{
 		NativeRenderer_SetUniform1i(UNIFORM_BILINEAR, u_bilinearFilterLoc, g_cfg_bilinearFiltering);
@@ -2773,7 +2697,7 @@ internal void NativeRenderer_SyncGpuVRAMToCPU(int x, int y, int w, int h)
 	glPixelStorei(GL_PACK_ALIGNMENT, sizeof(u16));
 	NativeVramMirror_Mark(&s_sampleMirror, readRect.y, readRect.h);
 	const u64 readStart = NativePerf_DetailStart();
-	glReadPixels(readRect.x, readRect.y, readRect.w, readRect.h, VRAM_FORMAT, GL_UNSIGNED_BYTE,
+	glReadPixels(readRect.x, readRect.y, readRect.w, readRect.h, VRAM_FORMAT, VRAM_TRANSFER_TYPE,
 	             s_vram.cpuPixels + (size_t)readRect.y * VRAM_WIDTH + readRect.x);
 	NativePerf_DetailEnd(NATIVE_DETAIL_GL_READBACK, readStart);
 
@@ -2883,7 +2807,7 @@ void NativeRenderer_SetProjection(const RECT16 *drawRect, const DISPENV *display
 	NativeRenderer_Ortho2D(0, displayW, displayH, 0, -1.0f, 1.0f);
 }
 
-// NOTE(aalhendi): Pack an RGBA render texture straight into the RG8 VRAM texture
+// NOTE(aalhendi): Pack an RGBA render texture straight into the RGBA color texture
 // on the GPU, no CPU round trip. Restore or invalidate the render-state caches
 // disturbed by this native bridge before the submit run continues.
 internal void NativeRenderer_GpuPackTextureToVRAM(TextureID sourceTexture, int x, int y, int w, int h, b32 flipY)
@@ -2942,8 +2866,8 @@ internal void NativeRenderer_GpuPackTextureToVRAM(TextureID sourceTexture, int x
 
 // NOTE(aalhendi): PS1 draws into VRAM and can texture from that same VRAM. Native
 // mirrors that by flushing pending CPU VRAM writes, then packing the presented
-// framebuffer into the persistent RG8 VRAM texture. CPU-side VRAM reads pull from
-// that packed texture lazily, avoiding the old per-frame GPU->CPU->GPU round trip.
+// framebuffer into the persistent RGBA color texture. CPU-side VRAM reads pull from
+// that color texture lazily, avoiding the old per-frame GPU->CPU->GPU round trip.
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_FRAMEBUFFER_STORE);
@@ -3095,7 +3019,7 @@ void NativeRenderer_UpdateVRAM(void)
 		const RECT16 r = s_vram.cpuDirtyRects[i];
 		NativeVram_IncludeWrite(&sampleGpuWrites, r);
 		const u64 detailStart = NativePerf_DetailStart();
-		glTexSubImage2D(GL_TEXTURE_2D, 0, r.x, r.y, r.w, r.h, VRAM_FORMAT, GL_UNSIGNED_BYTE, s_vram.cpuPixels + (size_t)r.y * VRAM_WIDTH + r.x);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, r.x, r.y, r.w, r.h, VRAM_FORMAT, VRAM_TRANSFER_TYPE, s_vram.cpuPixels + (size_t)r.y * VRAM_WIDTH + r.x);
 		NativePerf_DetailEnd(NATIVE_DETAIL_GL_VRAM, detailStart);
 	}
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
@@ -3422,7 +3346,7 @@ void NativeRenderer_PopDebugLabel(void)
 
 
 // A sampled pass can encounter feedback, MoveImage and offscreen packets.
-// Give it an independent CPU mirror and packed texture as well as a color target.
+// Give it an independent CPU mirror and feedback texture as well as a color target.
 static void NativeRenderer_SwapSampleTargets(void)
 {
 	struct NativeRenderTarget target = s_mainRenderTarget;
