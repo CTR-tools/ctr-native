@@ -1771,6 +1771,29 @@ static void NativeGpu_DrawScreenImage(const struct NativeScreenImage *image)
 
 // Native commands always occupy the entire tag. Only legacy packets can
 // contain additional untagged commands after the first primitive.
+static void NativeGpu_ApplyView(const struct NativeViewCommand *view)
+{
+	activeDrawEnv.clip = view->clip;
+	activeDrawEnv.ofs[0] = view->offset[0];
+	activeDrawEnv.ofs[1] = view->offset[1];
+	activeDrawEnv.tw = view->window;
+	activeDrawEnv.tpage = view->page;
+	activeDrawEnv.dtd = view->dither;
+	activeDrawEnv.dfe = view->display;
+	s_gpu.psxDrawMaskSet = false;
+	if (view->clear)
+	{
+		VERTTYPE origin[] = {view->clip.x - view->offset[0], view->clip.y - view->offset[1]};
+		AddSplit(false, false, false, -1);
+		GrVertex *vertices = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+		MakeVertexRect(vertices, origin, view->clip.w, view->clip.h);
+		MakeTexcoordQuadZero(vertices, 0);
+		MakeColourQuad(vertices, true, view->rgb, view->rgb, view->rgb, view->rgb);
+		TriangulateQuad();
+		s_gpu.vertexIndex += 6;
+	}
+}
+
 static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 {
 	if (words == NATIVE_SCREEN_TRIANGLE_WORDS && tag->code >= NATIVE_SCREEN_TRIANGLE && tag->code <= NATIVE_SCREEN_ARROW)
@@ -1855,6 +1878,11 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 	    words == ((tag->code & NATIVE_SKY_QUAD) ? NATIVE_SKY_QUAD_WORDS : NATIVE_SKY_TRI_WORDS))
 	{
 		NativeGpu_DrawSky((const void *)tag);
+		return true;
+	}
+	if (tag->code == NATIVE_VIEW && words == NATIVE_VIEW_WORDS)
+	{
+		NativeGpu_ApplyView((const void *)tag);
 		return true;
 	}
 	if (tag->code == NATIVE_EFFECT_MODE && words == NATIVE_EFFECT_MODE_WORDS)

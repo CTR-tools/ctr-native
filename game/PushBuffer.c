@@ -1,5 +1,6 @@
 #include <common.h>
 #include <platform/graphics/native_screen_draw.h>
+#include <platform/native_gpu.h>
 #include "WindowFade.h"
 #include "CameraView.h"
 #include <platform/graphics/native_draw_distance.h>
@@ -157,6 +158,25 @@ void PushBuffer_SetPsyqGeom(struct PushBuffer *pb)
 
 
 // Upstream CTR-tools/ctr-native cd1a02c13: these arguments are RGB, dtd, isbg.
+static void PushBuffer_WriteView(void *packet, DRAWENV *env)
+{
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		SetDrawEnv(packet, env);
+		return;
+	}
+
+	struct NativeViewCommand *view = packet;
+	*view = (struct NativeViewCommand){
+		.rgb = {env->r0, env->g0, env->b0}, .code = NATIVE_VIEW,
+		.clip = env->clip, .offset = {env->ofs[0], env->ofs[1]},
+		.window = {.x = (env->tw.x >> 3) & 31, .y = (env->tw.y >> 3) & 31,
+		           .w = ((256 - env->tw.w) >> 3) & 31, .h = ((256 - env->tw.h) >> 3) & 31},
+		.page = env->tpage & 0x1ff, .dither = env->dtd != 0, .display = env->dfe != 0, .clear = env->isbg != 0,
+	};
+	setlen(view, NATIVE_VIEW_WORDS);
+}
+
 void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewport, s16 offsetX, s16 offsetY, u8 r0, u8 g0, u8 b0, s32 dtd, s32 isbg)
 {
 	void *p;
@@ -219,7 +239,7 @@ void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewpo
 	newDrawEnv.ofs[0] = offsetX;
 
 	// DrawEnv just built
-	SetDrawEnv(prim, &newDrawEnv);
+	PushBuffer_WriteView(prim, &newDrawEnv);
 
 	// This doesn't really draw a primitive,
 	// it links the ptrOT from the camera,
@@ -266,7 +286,7 @@ void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *ba
 	{
 		backBuffer->primMem.cursor = (void *)((u32)backBuffer->primMem.cursor + 0x40);
 
-		SetDrawEnv(p, &newDrawEnv);
+		PushBuffer_WriteView(p, &newDrawEnv);
 
 		// This doesn't really draw a primitive,
 		// it links the ptrOT from the camera,

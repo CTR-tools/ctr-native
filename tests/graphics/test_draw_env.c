@@ -116,6 +116,18 @@ static void CheckBackground(int x, int y, int width, int height, int offsetX, in
 	CTR_TEST_CHECK_EQ((s16)(packet->code[7] >> 16) + offsetY, y, "clear top edge includes the drawing offset");
 	CTR_TEST_CHECK_EQ((int)(packet->code[8] & 0xffff), width, "clear width matches the viewport");
 	CTR_TEST_CHECK_EQ((int)(packet->code[8] >> 16), height, "clear height matches the viewport");
+
+	db.primMem.cursor = &primitiveMemory;
+	ot = 0;
+	g_config.renderer = RENDERER_NATIVE;
+	PushBuffer_SetDrawEnv_DecalMP(&ot, &db, &viewport, offsetX, offsetY, 1, 2, 3, 0, 1);
+	const struct NativeViewCommand *view = (const void *)&primitiveMemory;
+	CTR_TEST_CHECK(view->code == NATIVE_VIEW && getlen(view) == NATIVE_VIEW_WORDS && !view->display && view->clear,
+	               "native view selects offscreen target with clear");
+	CTR_TEST_CHECK(view->clip.x == x && view->clip.y == y && view->clip.w == width && view->clip.h == height &&
+	               view->offset[0] == offsetX && view->offset[1] == offsetY && view->rgb[2] == 3,
+	               "native view keeps clip, draw offset and background color");
+	g_config.renderer = RENDERER_CLASSIC;
 }
 
 static void CheckFades(void)
