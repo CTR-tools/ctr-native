@@ -1794,11 +1794,14 @@ static void NativeGpu_ApplyView(const struct NativeViewCommand *view)
 	}
 }
 
-static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
+static inline bool NativeGpu_TryNativePacket(const void *tag, int words)
 {
-	if (words == NATIVE_SCREEN_TRIANGLE_WORDS && tag->code >= NATIVE_SCREEN_TRIANGLE && tag->code <= NATIVE_SCREEN_ARROW)
+	// Native streams share an eight-byte prefix. The first three bytes
+	// are opaque here, including when a compatibility link occupies them.
+	const u8 code = ((const u8 *)tag)[offsetof(struct NativeLevelCommand, code)];
+	if (words == NATIVE_SCREEN_TRIANGLE_WORDS && code >= NATIVE_SCREEN_TRIANGLE && code <= NATIVE_SCREEN_ARROW)
 	{
-		const struct NativeScreenTriangle *triangle = (const void *)tag;
+		const struct NativeScreenTriangle *triangle = tag;
 		if (triangle->code != NATIVE_SCREEN_TRIANGLE)
 		{
 			activeDrawEnv.tpage = triangle->code == NATIVE_SCREEN_ARROW ? 0x20 : 0;
@@ -1817,9 +1820,9 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 		s_gpu.vertexIndex += 3;
 		return true;
 	}
-	if (words == NATIVE_SCREEN_PANEL_WORDS && (tag->code == NATIVE_SCREEN_PANEL || tag->code == NATIVE_SCREEN_ADDITIVE_PANEL))
+	if (words == NATIVE_SCREEN_PANEL_WORDS && (code == NATIVE_SCREEN_PANEL || code == NATIVE_SCREEN_ADDITIVE_PANEL))
 	{
-		const struct NativeScreenPanel *panel = (const void *)tag;
+		const struct NativeScreenPanel *panel = tag;
 		const bool additive = panel->code == NATIVE_SCREEN_ADDITIVE_PANEL;
 		if (additive)
 		{
@@ -1843,74 +1846,74 @@ static inline bool NativeGpu_TryNativePacket(const P_TAG *tag, int words)
 		s_gpu.vertexIndex += 6;
 		return true;
 	}
-	if ((words == NATIVE_SCREEN_LINE_WORDS && tag->code == NATIVE_SCREEN_LINE) ||
-	    (words == NATIVE_SCREEN_BOX_WORDS && tag->code >= NATIVE_SCREEN_MASK && tag->code <= NATIVE_SCREEN_CORNER &&
-	     tag->code != NATIVE_SCREEN_LINE))
+	if ((words == NATIVE_SCREEN_LINE_WORDS && code == NATIVE_SCREEN_LINE) ||
+	    (words == NATIVE_SCREEN_BOX_WORDS && code >= NATIVE_SCREEN_MASK && code <= NATIVE_SCREEN_CORNER &&
+	     code != NATIVE_SCREEN_LINE))
 	{
-		NativeGpu_DrawScreenBox((const void *)tag);
+		NativeGpu_DrawScreenBox(tag);
 		return true;
 	}
-	if ((words == NATIVE_SCREEN_FLAT_WORDS && (tag->code == NATIVE_SCREEN_FLAT || tag->code == NATIVE_SCREEN_FLAT_TRIANGLE)) ||
-	    (words == NATIVE_SCREEN_IMAGE_WORDS && tag->code == NATIVE_SCREEN_IMAGE) ||
-	    (words == NATIVE_SCREEN_TINTED_WORDS && (tag->code == NATIVE_SCREEN_TINTED || tag->code == NATIVE_SCREEN_GLYPH)))
+	if ((words == NATIVE_SCREEN_FLAT_WORDS && (code == NATIVE_SCREEN_FLAT || code == NATIVE_SCREEN_FLAT_TRIANGLE)) ||
+	    (words == NATIVE_SCREEN_IMAGE_WORDS && code == NATIVE_SCREEN_IMAGE) ||
+	    (words == NATIVE_SCREEN_TINTED_WORDS && (code == NATIVE_SCREEN_TINTED || code == NATIVE_SCREEN_GLYPH)))
 	{
-		NativeGpu_DrawScreenImage((const void *)tag);
+		NativeGpu_DrawScreenImage(tag);
 		return true;
 	}
-	if ((words == NATIVE_MODEL_WORDS || (words == NATIVE_GHOST_WORDS && (tag->code & NATIVE_MODEL_BLEND))) &&
-	    (tag->code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
+	if ((words == NATIVE_MODEL_WORDS || (words == NATIVE_GHOST_WORDS && (code & NATIVE_MODEL_BLEND))) &&
+	    (code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
 	{
 		NativeGpu_DrawModelCommand((const struct NativeModelCommand *)tag, words == NATIVE_GHOST_WORDS);
 		return true;
 	}
-	if (words == NATIVE_QUAD_WORDS && (tag->code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW)) == NATIVE_PROJECTED_QUAD)
+	if (words == NATIVE_QUAD_WORDS && (code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW)) == NATIVE_PROJECTED_QUAD)
 	{
 		NativeGpu_DrawProjectedFace((const struct NativeProjectedQuad *)tag, NULL);
 		return true;
 	}
-	if (words == NATIVE_CLIPPED_WORDS && (tag->code & ~(NATIVE_QUAD_BLEND | NATIVE_CLIPPED_TRIANGLE)) == NATIVE_CLIPPED_FACE)
+	if (words == NATIVE_CLIPPED_WORDS && (code & ~(NATIVE_QUAD_BLEND | NATIVE_CLIPPED_TRIANGLE)) == NATIVE_CLIPPED_FACE)
 	{
 		const struct NativeClippedFace *face = (const struct NativeClippedFace *)tag;
 		NativeGpu_DrawProjectedFace(&face->geometry, face->colors);
 		return true;
 	}
-	if ((tag->code & ~(NATIVE_SKY_QUAD | NATIVE_SKY_BLEND | NATIVE_SKY_GRADIENT)) == NATIVE_SKY_FACE &&
-	    words == ((tag->code & NATIVE_SKY_QUAD) ? NATIVE_SKY_QUAD_WORDS : NATIVE_SKY_TRI_WORDS))
+	if ((code & ~(NATIVE_SKY_QUAD | NATIVE_SKY_BLEND | NATIVE_SKY_GRADIENT)) == NATIVE_SKY_FACE &&
+	    words == ((code & NATIVE_SKY_QUAD) ? NATIVE_SKY_QUAD_WORDS : NATIVE_SKY_TRI_WORDS))
 	{
-		NativeGpu_DrawSky((const void *)tag);
+		NativeGpu_DrawSky(tag);
 		return true;
 	}
-	if (tag->code == NATIVE_VIEW && words == NATIVE_VIEW_WORDS)
+	if (code == NATIVE_VIEW && words == NATIVE_VIEW_WORDS)
 	{
-		NativeGpu_ApplyView((const void *)tag);
+		NativeGpu_ApplyView(tag);
 		return true;
 	}
-	if (tag->code == NATIVE_EFFECT_MODE && words == NATIVE_EFFECT_MODE_WORDS)
+	if (code == NATIVE_EFFECT_MODE && words == NATIVE_EFFECT_MODE_WORDS)
 	{
-		const struct NativeEffectMode *state = (const void *)tag;
+		const struct NativeEffectMode *state = tag;
 		activeDrawEnv.tpage = state->page;
 		activeDrawEnv.dtd = state->dither;
 		return true;
 	}
-	if (tag->code == NATIVE_SKY_CLEAR && words == NATIVE_SKY_CLEAR_WORDS)
+	if (code == NATIVE_SKY_CLEAR && words == NATIVE_SKY_CLEAR_WORDS)
 	{
-		const struct NativeSkyClear *clear = (const void *)tag;
+		const struct NativeSkyClear *clear = tag;
 		NativeGpu_Fill(clear->rect, clear->rgb);
 		return true;
 	}
-	if (words == NATIVE_EFFECT_LINE_WORDS && (tag->code & ~NATIVE_EFFECT_BLEND) == NATIVE_EFFECT_LINE)
+	if (words == NATIVE_EFFECT_LINE_WORDS && (code & ~NATIVE_EFFECT_BLEND) == NATIVE_EFFECT_LINE)
 	{
 		NativeGpu_DrawEffectLine((const struct NativeEffectLine *)tag);
 		return true;
 	}
-	if (words == NATIVE_EFFECT_QUAD_WORDS && (tag->code & ~NATIVE_EFFECT_BLEND) == NATIVE_EFFECT_QUAD)
+	if (words == NATIVE_EFFECT_QUAD_WORDS && (code & ~NATIVE_EFFECT_BLEND) == NATIVE_EFFECT_QUAD)
 	{
 		NativeGpu_DrawEffectQuad((const struct NativeEffectQuad *)tag);
 		return true;
 	}
 	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.direct)
 	{
-		const int shape = tag->code & ~(NATIVE_LEVEL_BLEND | NATIVE_LEVEL_VIEW_MASK);
+		const int shape = code & ~(NATIVE_LEVEL_BLEND | NATIVE_LEVEL_VIEW_MASK);
 		if (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD)
 		{
 			NativeGpu_DrawLevelCommand((const struct NativeLevelCommand *)tag);
@@ -1940,14 +1943,13 @@ static void NativeGpu_ParseLegacyPacket(u8 *basePacket, int tagLength)
 	}
 }
 
-static bool NativeGpu_DecodeCommand(u8 *basePacket)
+static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength)
 {
 	if (basePacket == s_uiBoundary)
 	{
 		NativeGpu_BeginUi();
 	}
 	NativeGpu_EnterViewAt(basePacket);
-	const int tagLength = getlen(basePacket);
 	if (tagLength > 0)
 	{
 		if (tagLength > 32)
@@ -1962,7 +1964,7 @@ static bool NativeGpu_DecodeCommand(u8 *basePacket)
 		}
 
 		const int firstVertex = s_gpu.vertexIndex;
-		if (!NativeGpu_TryNativePacket((P_TAG *)basePacket, tagLength))
+		if (!NativeGpu_TryNativePacket(basePacket, tagLength))
 		{
 			NativeGpu_ParseLegacyPacket(basePacket, tagLength);
 		}
@@ -2001,7 +2003,7 @@ static void NativeGpu_DecodeList(u32 *const *items, size_t count)
 	NativeGpu_BeginCommands(0);
 	for (size_t i = 0; i < count; i++)
 	{
-		if (!NativeGpu_DecodeCommand((u8 *)items[i]))
+		if (!NativeGpu_DecodeCommand((u8 *)items[i], items[i][0] >> 24))
 		{
 			break;
 		}
@@ -2063,7 +2065,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 					NativeGpu_PrefetchPacket(nextPacket);
 				}
 			}
-			if (!NativeGpu_DecodeCommand(basePacket))
+			if (!NativeGpu_DecodeCommand(basePacket, getlen(basePacket)))
 			{
 				break;
 			}
