@@ -775,7 +775,7 @@ static void Particle_RenderList_LinkAndAdvance(u32 **primCursor, struct Particle
 }
 
 static void Particle_RenderList_WriteSpecialPrimitive(struct ParticleSpecialPacket *packet, struct Particle *particle, u16 flagsAxis, u16 flagsSetColor,
-                                                      u32 color, struct ParticleRenderListScratch *scratch)
+                                                      u32 color, struct ParticleRenderListScratch *scratch, const struct PushBuffer *pb, const int origin[3])
 {
 	const struct ParticleAxis *posX = &particle->axis[PARTICLE_AXIS_POS_X];
 	const struct ParticleAxis *posY = &particle->axis[PARTICLE_AXIS_POS_Y];
@@ -785,15 +785,8 @@ static void Particle_RenderList_WriteSpecialPrimitive(struct ParticleSpecialPack
 	const struct ParticleAxis *linePrevZ = &particle->axis[PARTICLE_AXIS_ROT_Y_OR_LINE_PREV_Z];
 	struct ParticleAxis *lineColor = &particle->axis[PARTICLE_AXIS_ICON_FRAME_OR_LINE_COLOR];
 
-	CTC2(scratch->viewProjWords[0], 0);
-	CTC2(scratch->viewProjWords[1], 1);
-	CTC2(scratch->viewProjWords[2], 2);
-	CTC2(scratch->viewProjWords[3], 3);
-	CTC2(scratch->viewProjWords[4], 4);
-
-	MTC2(0, 0);
-	MTC2(0, 1);
-
+	u32 deltaXY;
+	s16 endZ;
 	if ((flagsAxis & PARTICLE_AXIS_FLAG_SCALE_X) != 0)
 	{
 		s32 scale = particle->axis[PARTICLE_AXIS_SCALE_X_OR_LINE_SCALE].startVal;
@@ -801,8 +794,8 @@ static void Particle_RenderList_WriteSpecialPrimitive(struct ParticleSpecialPack
 		s32 deltaY = Particle_RenderList_MulLo((linePrevY->startVal - posY->startVal) >> 6, scale);
 		s32 deltaZ = Particle_RenderList_MulLo((linePrevZ->startVal - posZ->startVal) >> 6, scale);
 
-		MTC2(((u32)deltaX >> 16) | ((u32)(deltaY >> 16) << 16), 2);
-		MTC2((u32)(deltaZ >> 16), 3);
+		deltaXY = ((u32)deltaX >> 16) | ((u32)(deltaY >> 16) << 16);
+		endZ = deltaZ >> 16;
 	}
 	else
 	{
@@ -810,11 +803,10 @@ static void Particle_RenderList_WriteSpecialPrimitive(struct ParticleSpecialPack
 		s32 deltaY = (linePrevY->startVal - posY->startVal) >> 6;
 		s32 deltaZ = (linePrevZ->startVal - posZ->startVal) >> 6;
 
-		MTC2(Particle_RenderList_PackXY(deltaX, deltaY), 2);
-		MTC2((u32)deltaZ, 3);
+		deltaXY = Particle_RenderList_PackXY(deltaX, deltaY);
+		endZ = deltaZ;
 	}
 
-	gte_rtpt_b();
 
 	color |= PARTICLE_GPU_CODE_LINE_G2;
 
@@ -832,13 +824,30 @@ static void Particle_RenderList_WriteSpecialPrimitive(struct ParticleSpecialPack
 	CTR_WriteU32LE(&lineColor->velocity, color);
 	packet->drawMode = PARTICLE_GPU_DRAWMODE_BASE | (flagsSetColor & PARTICLE_SET_COLOR_FLAG_DRAW_MODE_MASK);
 	packet->pad = 0;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const struct LevelPoint a = ViewProjection_Local(pb, pb->matrix_ViewProj.m, origin, 0, 0);
+		const struct LevelPoint b = ViewProjection_Local(pb, pb->matrix_ViewProj.m, origin, deltaXY, endZ);
+		scratch->depth = a.depth;
+		ProjectedEffects_Segment((void *)packet, packet->line.color0AndCode, packet->line.color1, packet->drawMode,
+		                         (struct NativeEffectPoint){a.screen.x, a.screen.y}, (struct NativeEffectPoint){b.screen.x, b.screen.y});
+		return;
+	}
+	CTC2(scratch->viewProjWords[0], 0);
+	CTC2(scratch->viewProjWords[1], 1);
+	CTC2(scratch->viewProjWords[2], 2);
+	CTC2(scratch->viewProjWords[3], 3);
+	CTC2(scratch->viewProjWords[4], 4);
+
+	MTC2(0, 0);
+	MTC2(0, 1);
+
+	MTC2(deltaXY, 2);
+	MTC2((u32)(s32)endZ, 3);
+	gte_rtpt_b();
 	packet->line.xy0 = MFC2(12);
 	packet->line.xy1 = MFC2(13);
 	scratch->depth = (s32)MFC2(17);
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		ProjectedEffects_Line((void *)packet, packet->line.color0AndCode, packet->line.color1, packet->drawMode, packet->line.xy0, packet->line.xy1);
-	}
 }
 
 static struct ParticleRenderListMatrix Particle_RenderList_BuildNormalMatrix(struct Particle *particle, u16 flagsAxis)
@@ -1036,7 +1045,7 @@ static struct ParticleRenderListMatrix Particle_RenderList_BuildNormalMatrix(str
 }
 
 static void Particle_RenderList_WriteNormalPrimitive(POLY_FT4 *poly, struct Icon *icon, u16 flagsAxis, u16 flagsSetColor, u32 color,
-                                                     struct ParticleRenderListMatrix *matrix, s32 *scratchDepth)
+                                                     struct ParticleRenderListMatrix *matrix, s32 *scratchDepth, const struct PushBuffer *pb, const int origin[3])
 {
 	(void)flagsAxis;
 	s32 width;
@@ -1044,12 +1053,6 @@ static void Particle_RenderList_WriteNormalPrimitive(POLY_FT4 *poly, struct Icon
 	s32 halfWidth;
 	s32 halfHeight;
 	u32 input;
-
-	CTC2(matrix->r11r12, 0);
-	CTC2(matrix->r13r21, 1);
-	CTC2(matrix->r22r23, 2);
-	CTC2(matrix->r31r32, 3);
-	CTC2(matrix->r33, 4);
 
 	CtrGpu_WriteColorCode(&poly->r0, color | PARTICLE_GPU_CODE_POLY_FT4);
 	CtrGpu_WritePackedUVWord(&poly->u0, CTR_ReadU32LE(&icon->texLayout.u0));
@@ -1070,8 +1073,31 @@ static void Particle_RenderList_WriteNormalPrimitive(POLY_FT4 *poly, struct Icon
 		halfHeight = height << 4;
 	}
 
-	struct NativeQuadPoint points[4];
-	const bool native = g_config.renderer == RENDERER_NATIVE;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		s16 rotation[3][3];
+		memcpy(rotation, matrix, sizeof(rotation));
+		struct NativeQuadPoint points[4];
+		for (int i = 0; i < 4; i++)
+		{
+			input = Particle_RenderList_PackXY(i & 1 ? halfWidth : -halfWidth, i & 2 ? halfHeight : -halfHeight);
+			const struct LevelPoint v = ViewProjection_Local(pb, rotation, origin, input, 0);
+			points[i] = (struct NativeQuadPoint){v.screen.x, v.screen.y, v.screen.w};
+			if (!i)
+			{
+				*scratchDepth = v.depth;
+			}
+		}
+		static const u8 order[] = {0, 1, 2, 3};
+		ProjectedQuad_WriteNative(poly, points, order);
+		return;
+	}
+	CTC2(matrix->r11r12, 0);
+	CTC2(matrix->r13r21, 1);
+	CTC2(matrix->r22r23, 2);
+	CTC2(matrix->r31r32, 3);
+	CTC2(matrix->r33, 4);
+
 	VERTTYPE *corners[] = {&poly->x0, &poly->x1, &poly->x2, &poly->x3};
 	MTC2(0, 1);
 	for (int i = 0; i < 4; i++)
@@ -1079,24 +1105,11 @@ static void Particle_RenderList_WriteNormalPrimitive(POLY_FT4 *poly, struct Icon
 		input = Particle_RenderList_PackXY(i & 1 ? halfWidth : -halfWidth, i & 2 ? halfHeight : -halfHeight);
 		MTC2(input, 0);
 		gte_rtps_b();
-		const u32 xy = MFC2(14);
-		if (native)
-		{
-			points[i] = ProjectedQuad_Point(2, xy);
-		}
-		else
-		{
-			CtrGpu_WritePackedXY(corners[i], xy);
-		}
-		if (i == 0)
+		CtrGpu_WritePackedXY(corners[i], MFC2(14));
+		if (!i)
 		{
 			*scratchDepth = (s32)MFC2(19);
 		}
-	}
-	if (native)
-	{
-		static const u8 order[] = {0, 1, 2, 3};
-		ProjectedQuad_WriteNative(poly, points, order);
 	}
 }
 
@@ -1116,19 +1129,22 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 	u32 *prim = (u32 *)primMem->cursor;
 	s8 cameraID;
 
-	PushBuffer_SetPsyqGeom(pb);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		PushBuffer_SetPsyqGeom(pb);
 
-	scratch->viewProjWords[0] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[0][0]);
-	scratch->viewProjWords[1] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[0][2]);
-	scratch->viewProjWords[2] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[1][1]);
-	scratch->viewProjWords[3] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[2][0]);
-	scratch->viewProjR33Low = CTR_ReadU16LE(&pb->matrix_ViewProj.m[2][2]);
+		scratch->viewProjWords[0] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[0][0]);
+		scratch->viewProjWords[1] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[0][2]);
+		scratch->viewProjWords[2] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[1][1]);
+		scratch->viewProjWords[3] = CTR_ReadU32LE(&pb->matrix_ViewProj.m[2][0]);
+		scratch->viewProjR33Low = CTR_ReadU16LE(&pb->matrix_ViewProj.m[2][2]);
 
-	CTC2(scratch->viewProjWords[0], 8);
-	CTC2(scratch->viewProjWords[1], 9);
-	CTC2(scratch->viewProjWords[2], 10);
-	CTC2(scratch->viewProjWords[3], 11);
-	CTC2(scratch->viewProjWords[4], 12);
+		CTC2(scratch->viewProjWords[0], 8);
+		CTC2(scratch->viewProjWords[1], 9);
+		CTC2(scratch->viewProjWords[2], 10);
+		CTC2(scratch->viewProjWords[3], 11);
+		CTC2(scratch->viewProjWords[4], 12);
+	}
 
 	scratch->ot = pb->ptrOT;
 	cameraID = (s8)pb->cameraID;
@@ -1265,15 +1281,24 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 				goto next_particle;
 			}
 
-			MTC2((u32)(u16)posX | ((u32)posY << 16), 0);
-			MTC2((u32)posZ, 1);
-			gte_llv0_b();
+			int origin[3] = {0};
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				ViewProjection_Rotate(pb->matrix_ViewProj.m, posX, posY, posZ, origin);
+				depth = origin[2];
+			}
+			else
+			{
+				MTC2((u32)(u16)posX | ((u32)posY << 16), 0);
+				MTC2((u32)posZ, 1);
+				gte_llv0_b();
 
-			CTC2(MFC2(25), 5);
-			CTC2(MFC2(26), 6);
-			CTC2(MFC2(27), 7);
+				CTC2(MFC2(25), 5);
+				CTC2(MFC2(26), 6);
+				CTC2(MFC2(27), 7);
 
-			depth = (s32)MFC2(27);
+				depth = (s32)MFC2(27);
+			}
 			if (depth < 0)
 			{
 				goto next_particle;
@@ -1296,7 +1321,7 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 
 			if ((flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE) != 0)
 			{
-				Particle_RenderList_WriteSpecialPrimitive((struct ParticleSpecialPacket *)prim, particle, flagsAxis, flagsSetColor, color, scratch);
+				Particle_RenderList_WriteSpecialPrimitive((struct ParticleSpecialPacket *)prim, particle, flagsAxis, flagsSetColor, color, scratch, pb, origin);
 				Particle_RenderList_LinkAndAdvance(&primCursor, particle, idpp, flagsSetColor, scratch->depth, scratch->ot);
 				prim = primCursor;
 				goto next_particle;
@@ -1304,7 +1329,7 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 
 			struct ParticleRenderListMatrix matrix = Particle_RenderList_BuildNormalMatrix(particle, flagsAxis);
 
-			Particle_RenderList_WriteNormalPrimitive((POLY_FT4 *)prim, icon, flagsAxis, flagsSetColor, color, &matrix, &scratch->depth);
+			Particle_RenderList_WriteNormalPrimitive((POLY_FT4 *)prim, icon, flagsAxis, flagsSetColor, color, &matrix, &scratch->depth, pb, origin);
 			Particle_RenderList_LinkAndAdvance(&primCursor, particle, idpp, flagsSetColor, scratch->depth, scratch->ot);
 			prim = primCursor;
 

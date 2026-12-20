@@ -82,3 +82,28 @@ static inline NativeProjectionVertex EffectView_Project(const struct EffectView 
 	}
 	return point.screen;
 }
+
+static inline void ViewProjection_Rotate(const s16 rotation[3][3], s16 x, s16 y, s16 z, int out[3])
+{
+	for (int i = 0; i < 3; i++)
+	{
+		const s16 *r = rotation[i];
+		out[i] = ((s64)r[0] * x + (s64)r[1] * y + (s64)r[2] * z) >> 12;
+	}
+}
+
+static inline struct LevelPoint ViewProjection_Local(const struct PushBuffer *pb, const s16 rotation[3][3], const int origin[3],
+                                                     u32 xy, s16 z)
+{
+	const s16 x = xy, y = xy >> 16;
+	int eye[3];
+	double precise[3];
+	for (int i = 0; i < 3; i++)
+	{
+		const s16 *r = rotation[i];
+		const s64 d = (s64)r[0] * x + (s64)r[1] * y + (s64)r[2] * z;
+		eye[i] = origin[i] + (d >> 12);
+		precise[i] = origin[i] + (double)d / FP_ONE;
+	}
+	return ViewProjection_Screen(pb, eye, precise);
+}

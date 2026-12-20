@@ -216,16 +216,32 @@ int main(void)
 	backBuffer.primMem.cursor = prim;
 	particle.flagsSetColor = 0;
 	corners = 0;
+	pushBuffer.rect.w = 512;
+	pushBuffer.rect.h = 240;
+	pushBuffer.distanceToScreen_PREV = 256;
+	pushBuffer.matrix_ViewProj.m[0][1] = 0;
+	for (int axis = 0; axis < 3; axis++)
+	{
+		pushBuffer.matrix_ViewProj.m[axis][axis] = FP_ONE;
+	}
+	pushBuffer.matrix_Camera.t[2] = -256;
+	particle.axis[PARTICLE_AXIS_POS_X].startVal = 64;
+	particle.axis[PARTICLE_AXIS_SCALE_Y_OR_LINE_PREV_Y].startVal = 128;
+	icon.texLayout.v3 = 20;
 	Particle_RenderList(&pushBuffer, &particle);
 	CHECK(backBuffer.primMem.cursor == prim + NATIVE_QUAD_WORDS + 1);
-	CHECK(packets.nativeQuad.points[0].x == 100.25f && packets.nativeQuad.points[2].x == 103.25f);
+	CHECK(packets.nativeQuad.points[0].x == 240.25f && packets.nativeQuad.points[2].x == 272.25f);
 	CHECK(packets.nativeQuad.points[3].w == 1024);
 	backBuffer.primMem.cursor = prim;
 	particle.flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
 	particle.axis[PARTICLE_AXIS_ICON_FRAME_OR_LINE_COLOR].startVal = 0x11223344;
 	Particle_RenderList(&pushBuffer, &particle);
 	CHECK(backBuffer.primMem.cursor == prim + NATIVE_EFFECT_LINE_WORDS + 1);
-	CHECK(packets.nativeLine.points[0].x == 10.25f && packets.nativeLine.points[1].y == 40.5f);
+	CHECK(packets.nativeLine.points[0].x == 256.25f && packets.nativeLine.points[1].y == 120.5f);
+	CHECK(corners == 0);
+	particle.axis[PARTICLE_AXIS_POS_X].startVal = 0;
+	particle.axis[PARTICLE_AXIS_SCALE_Y_OR_LINE_PREV_Y].startVal = 0;
+	pushBuffer.matrix_Camera.t[2] = 0;
 	CHECK(packets.nativeLine.endColor == 0x11223344 && packets.nativeLine.drawMode == PARTICLE_GPU_DRAWMODE_BASE);
 	backBuffer.primMem.cursor = prim;
 	backBuffer.primMem.guardEnd = prim + NATIVE_EFFECT_LINE_WORDS;
