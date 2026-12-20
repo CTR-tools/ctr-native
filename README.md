@@ -381,8 +381,8 @@ records its viewport and clear settings. The CPU still handles visibility, clipp
 detailed texture mosaics and screen-space models. Native projects tracks, models, shadows,
 reflections and effects using per-view camera data. The game still uses integer
 geometry for simulation and visibility. Native records command sizes separately
-from ordering indices. Texture pages, palettes and framebuffer feedback retain
-the original VRAM layout.
+from ordering indices. Textures and framebuffer feedback use GPU color images.
+Asset and save formats remain unchanged.
 Older `pgxp` settings still load when `renderer` is absent.
 Launch with `--native-renderer` to try Native without saving changes to `config.ini` for that session.
 Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.

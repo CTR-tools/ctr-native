@@ -179,3 +179,21 @@ and sampled scenes share this format. When a compatibility list receives a
 native command, AddPrim converts its size to the legacy length before linking
 it. PGXP binds the current draw buffers at level load and renderer changes
 and releases its region metadata when tracking ends.
+
+Native rejects linked ordering tables and unmarked commands. A view or HUD
+marker is valid only inside the scene slot range. Native and Classic use the
+affine path for ordinary packet coordinates. Commands that carry projected
+positions supply their own depth.
+
+## Texture storage
+
+Asset uploads and snapshots retain 16-bit words. OpenGL converts those words
+to an RGBA8 image at transfer time. RGB carries the five-bit color channels
+and alpha carries the mask bit. Framebuffer feedback samples this image
+directly. Indexed draws normally reuse decoded color and coverage layers.
+When GPU writes make the CPU mirror stale or both cache sets are busy, the
+shader reconstructs indices from the live image and reads palette colors
+there. This preserves draw order without waiting for CPU readback.
+
+The image retains page coordinates for overlapping writes, copies, palette
+animation and feedback. Keep those address semantics when changing storage.
