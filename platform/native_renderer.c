@@ -2496,12 +2496,11 @@ enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit)
 	const int x = (clut & CLUT_STP_X_MASK) * CLUT_STP_X_UNIT;
 	const int y = (clut >> CLUT_STP_Y_SHIFT) & (VRAM_HEIGHT - 1);
 	const int count = eightBit ? CLUT_STP_ENTRIES_8BIT : CLUT_STP_ENTRIES_4BIT;
-	// A CLUT outside VRAM cannot be read, so it stays on the safe, two-pass path.
+	// Leave GPU-owned palettes to per-pixel STP testing without a synchronous readback.
 	enum NativeClutBlend blend = NATIVE_CLUT_MIXED;
 
-	if (x + count <= VRAM_WIDTH)
+	if (NativeFilter_Readable((RECT16){x, y, count, 1}))
 	{
-		NativeRenderer_ResolveVRAMRead(x, y, count, 1);
 		const u16 *row = s_vram.cpuPixels + (size_t)y * VRAM_WIDTH + x;
 		bool opaque = false, blended = false;
 		for (int i = 0; i < count && !(opaque && blended); i++)

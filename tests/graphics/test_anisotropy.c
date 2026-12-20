@@ -173,6 +173,9 @@ int main(void)
 	NativeFilter_Invalidate((RECT16){0, 0, 1, 1});
 	s_vram.gpuNewerTiles[0] = 1;
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) < 0, "a GPU write invalidates the region and forces live sampling");
+	s_vram.gpuNewerTiles[0] = 1u << (16 / NATIVE_VRAM_TILE_SIZE);
+	CTR_TEST_CHECK(!NativeFilter_Readable((RECT16){0, 0, 256, 1}), "a single GPU tile excludes the full 8-bit palette");
+	CTR_TEST_CHECK(NativeFilter_Readable((RECT16){0, 0, 16, 1}), "a neighboring 4-bit palette remains readable");
 	s_vram.gpuNewerTiles[0] = 0;
 	r.format = TF_8_BIT;
 	r.left = 1;
