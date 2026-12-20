@@ -51,6 +51,25 @@ global_variable u32 s_filterUploads;
 global_variable GLfloat s_filterLevel;
 global_variable GLint s_filterLayers;
 
+enum NativeFilterMode
+{
+	FILTER_NEAREST,
+	FILTER_LINEAR,
+	FILTER_ANISOTROPIC
+};
+
+global_variable enum NativeFilterMode s_filterMode;
+global_variable bool s_filterUnitActive;
+
+internal enum NativeFilterMode NativeFilter_Mode(void)
+{
+	if (g_config.anisotropicFiltering && s_filterLevel > 1)
+	{
+		return FILTER_ANISOTROPIC;
+	}
+	return g_cfg_bilinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
+}
+
 internal void NativeFilter_Init(void)
 {
 	GLint major, minor;
@@ -63,6 +82,7 @@ internal void NativeFilter_Init(void)
 		glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &s_filterLevel);
 		s_filterLevel = SDL_min(s_filterLevel, FILTER_MAX_LEVEL);
 	}
+	s_filterMode = NativeFilter_Mode();
 	glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &s_filterLayers);
 	GLint units[SDL_arraysize(s_atlases)];
 	for (size_t i = 0; i < SDL_arraysize(units); i++)
@@ -78,8 +98,8 @@ internal void NativeFilter_Shutdown(void)
 {
 	if (s_filterClock)
 	{
-		NATIVE_RENDERER_LOG("Hardware anisotropy %.1fx: %u uploads for %llu texture lookups\n",
-		                    (double)s_filterLevel, s_filterUploads, (unsigned long long)s_filterClock);
+		NATIVE_RENDERER_LOG("Texture cache (AF %.1fx): %u uploads for %llu texture lookups\n",
+		                    s_filterMode == FILTER_ANISOTROPIC ? (double)s_filterLevel : 1.0, s_filterUploads, (unsigned long long)s_filterClock);
 	}
 	for (size_t i = 0; i < SDL_arraysize(s_atlases); i++)
 	{
@@ -185,15 +205,23 @@ internal bool NativeFilter_Allocate(FilterAtlas *atlas)
 	}
 	glGenTextures(1, &atlas->texture);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, atlas->texture);
-	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	const GLint filter = s_filterMode == FILTER_NEAREST ? GL_NEAREST : GL_LINEAR;
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, s_filterMode == FILTER_ANISOTROPIC ? GL_LINEAR_MIPMAP_LINEAR : filter);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, filter);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-	glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY, s_filterLevel);
+	if (s_filterMode == FILTER_ANISOTROPIC)
+	{
+		glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY, s_filterLevel);
+	}
 	int level = 0;
 	for (int size = atlas->size; size; size /= 2)
 	{
 		glTexImage3D(GL_TEXTURE_2D_ARRAY, level++, GL_RGBA8, size, size, 2 * atlas->capacity, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+		if (s_filterMode != FILTER_ANISOTROPIC)
+		{
+			break;
+		}
 	}
 	return true;
 }
@@ -247,7 +275,7 @@ internal void NativeFilter_UploadLevels(u8 pixels[][4], int size, int layer)
 		const u64 detailStart = NativePerf_DetailStart();
 		glTexSubImage3D(GL_TEXTURE_2D_ARRAY, level, 0, 0, layer, size, size, 2, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 		NativePerf_DetailEnd(NATIVE_DETAIL_GL_MIP, detailStart);
-		if (size == 1)
+		if (size == 1 || s_filterMode != FILTER_ANISOTROPIC)
 		{
 			return;
 		}
@@ -326,12 +354,18 @@ internal bool NativeFilter_Upload(FilterAtlas *atlas, int slot, FilterRegion r)
 	return true;
 }
 
+internal void NativeFilter_Activate(int bank)
+{
+	glActiveTexture(GL_TEXTURE0 + FILTER_FIRST_UNIT + bank);
+	s_filterUnitActive = true;
+}
+
 internal int NativeFilter_Lookup(int bank, FilterRegion r)
 {
 	FilterAtlas *atlas = &s_atlases[bank];
 	if (!atlas->entries)
 	{
-		glActiveTexture(GL_TEXTURE0 + FILTER_FIRST_UNIT + bank);
+		NativeFilter_Activate(bank);
 		if (!NativeFilter_Allocate(atlas))
 		{
 			return -1;
@@ -359,7 +393,7 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 	{
 		return -1;
 	}
-	glActiveTexture(GL_TEXTURE0 + FILTER_FIRST_UNIT + bank);
+	NativeFilter_Activate(bank);
 	if (!NativeFilter_Upload(atlas, victim, r))
 	{
 		return -1;
@@ -370,7 +404,8 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 
 internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct NativeLevelTriangle *commands, int count)
 {
-	if (!g_config.anisotropicFiltering || s_filterLevel <= 1 || g_dbg_texturelessMode)
+	const enum NativeFilterMode mode = NativeFilter_Mode();
+	if (g_dbg_texturelessMode || (mode != FILTER_ANISOTROPIC && g_config.renderer != RENDERER_NATIVE))
 	{
 		return NATIVE_CLUT_MIXED;
 	}
@@ -379,6 +414,13 @@ internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct Na
 	if (count < stride)
 	{
 		return blend;
+	}
+	// A sampler change also changes which mip levels exist. Retire the
+	// previous arrays before mapping the first triangle of the new batch.
+	if (s_filterMode != mode)
+	{
+		NativeFilter_Shutdown();
+		s_filterMode = mode;
 	}
 	// Adjacent triangles often cover the same UV rectangle. Resolve the
 	// layer once per run, before remapping any of its texture coordinates.
@@ -456,9 +498,10 @@ enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTri
 
 internal void NativeFilter_EndBatch(void)
 {
-	if (s_filterLevel > 1 && g_config.anisotropicFiltering)
+	if (s_filterUnitActive)
 	{
 		glActiveTexture(GL_TEXTURE0);
-		s_filterBatchStart = s_filterClock;
+		s_filterUnitActive = false;
 	}
+	s_filterBatchStart = s_filterClock;
 }

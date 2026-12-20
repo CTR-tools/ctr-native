@@ -15,7 +15,9 @@ static struct
 static u8 rgLUT[LUT_WIDTH * LUT_HEIGHT * 4];
 static u8 base[8][4], mip[2][4];
 static GLfloat requested;
-static int uploads;
+static int uploads, mipUploads;
+static GLint minFilter, magFilter;
+static int g_cfg_bilinearFiltering;
 static bool checkEdges;
 NativeConfig g_config;
 static int g_dbg_texturelessMode;
@@ -38,16 +40,32 @@ static int g_dbg_texturelessMode;
 #define glGetFloatv(key, dst) (*(dst) = 32)
 #define glGenTextures(n, dst) (*(dst) = 1)
 #define glBindTexture(...) ((void)0)
-#define glTexParameteri(...) ((void)0)
+#define glTexParameteri(target, key, value) RecordFilter(key, value)
+static void RecordFilter(GLenum key, GLint value)
+{
+	if (key == GL_TEXTURE_MIN_FILTER)
+	{
+		minFilter = value;
+	}
+	if (key == GL_TEXTURE_MAG_FILTER)
+	{
+		magFilter = value;
+	}
+}
 #define glTexParameterf(target, key, value) (requested = (value))
 #define glTexImage3D(target, level, ...) ((void)(level))
 #define glTexSubImage3D(target, level, x, y, z, w, h, depth, type, size, data) ((void)(z), RecordLevel(level, w, data))
 #define glDeleteTextures(...) ((void)0)
-#define glActiveTexture(...) ((void)0)
+static GLenum activeTexture;
+#define glActiveTexture(unit) (activeTexture = (unit))
 #define NATIVE_RENDERER_LOG(...) ((void)0)
 
 static void RecordLevel(int level, int w, const u8 data[][4])
 {
+	if (level > 0)
+	{
+		mipUploads++;
+	}
 	if (checkEdges)
 	{
 		// Top-left RGB, coverage and STP after clamping a 2x2 source to 16x16.
@@ -126,6 +144,7 @@ static void TestClampedEdges(void)
 int main(void)
 {
 	TestMipChain();
+	g_config.anisotropicFiltering = true;
 	NativeFilter_Init();
 	GrVertex triangle[3] = {{.page = 0, .clut = 1}, {.u = 3}, {.u = 1}};
 	FilterRegion r = NativeFilter_Region(triangle);
@@ -165,7 +184,6 @@ int main(void)
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && base[0][0] == 248, "direct colors can use the extended VRAM page");
 	NativeFilter_Shutdown();
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0 && uploads == 5, "shutdown retires cached textures");
-	g_config.anisotropicFiltering = true;
 	s_filterLevel = 1;
 	CTR_TEST_CHECK(NativeRenderer_PrepareAnisotropy(triangle, 3) == NATIVE_CLUT_MIXED, "packed VRAM retains both passes");
 	CTR_TEST_CHECK(triangle[0].format == TF_4_BIT && triangle[0].clut == 1, "unsupported hardware keeps packed VRAM coordinates");
@@ -228,6 +246,39 @@ int main(void)
 	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) >= 0, "the next batch can reuse the oldest layer");
 	NativeFilter_Shutdown();
 	TestClampedEdges();
+	NativeFilter_Shutdown();
+
+	CTR_TEST_SECTION("Native resident textures without anisotropy");
+	g_config.renderer = RENDERER_NATIVE;
+	g_config.anisotropicFiltering = false;
+	requested = 0;
+	uploads = mipUploads = 0;
+	struct NativeLevelTriangle source = {.clut = 1, .uv = {1, 3, 2}};
+	struct NativeLevelTriangle draw = source;
+	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
+	CTR_TEST_CHECK(draw.format == FILTER_DECODED && draw.uv[0] == 0 && draw.uv[1] == 2, "resident base layer uses local UVs");
+	CTR_TEST_CHECK(minFilter == GL_NEAREST && magFilter == GL_NEAREST && !requested && !mipUploads, "nearest needs only level zero");
+	NativeFilter_EndBatch();
+	draw = source;
+	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
+	CTR_TEST_CHECK(uploads == 1 && draw.format == FILTER_DECODED, "the next batch reuses the resident layer");
+	NativeFilter_EndBatch();
+	g_cfg_bilinearFiltering = 1;
+	draw = source;
+	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
+	CTR_TEST_CHECK(uploads == 2 && minFilter == GL_LINEAR && magFilter == GL_LINEAR && !mipUploads, "bilinear replaces nearest without mipmaps");
+	NativeFilter_EndBatch();
+	g_config.anisotropicFiltering = true;
+	draw = source;
+	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
+	CTR_TEST_CHECK(uploads == 3 && minFilter == GL_LINEAR_MIPMAP_LINEAR && mipUploads == 4, "enabling AF creates the complete chain");
+	NativeFilter_EndBatch();
+	NativeFilter_Shutdown();
+	s_vram.gpuNewerTiles[0] = 1;
+	draw = source;
+	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
+	NativeFilter_EndBatch();
+	CTR_TEST_CHECK(activeTexture == GL_TEXTURE0 && draw.format == TF_4_BIT, "failed upload restores the default unit and keeps GPU feedback live");
 	NativeFilter_Shutdown();
 	return CtrTest_Summary();
 }
