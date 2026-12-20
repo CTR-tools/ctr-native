@@ -201,7 +201,7 @@ void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *s
 					const struct NativeEffectPoint xy = {projected.x, projected.y};
 					*point = (struct NativeEffectLine){.rgb = {colorByte, colorByte, colorByte}, .code = NATIVE_EFFECT_LINE,
 					                                   .endColor = color, .points = {xy, xy}};
-					CtrGpu_SubmitPacket(ot, point, NATIVE_EFFECT_LINE_WORDS << 24);
+					CtrGpu_SubmitPacket(ot, point, NativeCommand_Header(NATIVE_EFFECT_LINE_WORDS));
 					prim = (u32 *)(point + 1);
 					starIndex--;
 					continue;

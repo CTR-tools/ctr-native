@@ -2124,9 +2124,9 @@ static u32 *Ovr226_800a2690_ResolveWaterListInheritedOtEntry(struct PushBuffer *
 	return &pb->ptrOT[otIndex];
 }
 
-static void DrawLevelOvr1P_AddRawPrimToOt(struct PrimMem *primMem, void *packet, u32 wordCount, u32 *otEntry)
+static void DrawLevelOvr1P_AddRawPrimToOt(struct PrimMem *primMem, void *packet, u32 header, u32 *otEntry)
 {
-	CtrGpu_SubmitPacket(otEntry, packet, wordCount << 24);
+	CtrGpu_SubmitPacket(otEntry, packet, header);
 	// NOTE(aalhendi): Retail keeps the overlay primitive count in `sp`, seeded
 	// from PrimMem+0x14 and stored back at the epilogue.
 	primMem->primitiveCount++;
@@ -2181,19 +2181,19 @@ static void DrawLevelOvr1P_EmitDirectFace(struct PrimMem *primMem, u32 *otEntry,
 		cmd->uv[0] = uv0;
 		cmd->uv[1] = uv1;
 		cmd->uv[2] = uv2;
-		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, NATIVE_LEVEL_WORDS, otEntry);
+		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, NativeCommand_Header(NATIVE_LEVEL_WORDS), otEntry);
 		primMem->cursor = cmd + 1;
 	}
 	else if (count == 4)
 	{
 		DrawLevelOvr1P_WriteProjectedGT4(packet, projected, indices, code, uv0, uv1, uv2);
-		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, 12, otEntry);
+		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, 12u << 24, otEntry);
 		primMem->cursor = (POLY_GT4 *)packet + 1;
 	}
 	else
 	{
 		DrawLevelOvr1P_WriteProjectedGT3(packet, projected, indices, code, uv0, uv1, uv2);
-		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, 9, otEntry);
+		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, 9u << 24, otEntry);
 		primMem->cursor = (POLY_GT3 *)packet + 1;
 	}
 }
@@ -2676,7 +2676,7 @@ static int DrawLevelOvr1P_EmitNativeClip(struct PrimMem *primMem, u32 *otEntry, 
 		cmd->geometry.uv[i][1] = (u8)(emit[corner].flags >> 8);
 		memcpy(i ? cmd->colors[i - 1] : cmd->geometry.rgb, emit[corner].color_hi, 3);
 	}
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, cmd, NATIVE_CLIPPED_WORDS, otEntry);
+	DrawLevelOvr1P_AddRawPrimToOt(primMem, cmd, NativeCommand_Header(NATIVE_CLIPPED_WORDS), otEntry);
 	primMem->cursor = cmd + 1;
 	return 1;
 }
@@ -2723,7 +2723,7 @@ static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimM
 		return DrawLevelOvr1P_EmitNativeClip(primMem, otEntry, emit, points, len(emit), code, uv0, uv1);
 	}
 	DrawLevelOvr1P_WriteClipRecordGT4(prim, emit, code, uv0, uv1, uv2);
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 12, otEntry);
+	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 12u << 24, otEntry);
 	primMem->cursor = nextPrim;
 	return 1;
 }
@@ -2760,7 +2760,7 @@ static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimM
 		return DrawLevelOvr1P_EmitNativeClip(primMem, otEntry, emit, points, len(emit), code, uv0, uv1);
 	}
 	DrawLevelOvr1P_WriteClipRecordGT3(prim, emit, code, uv0, uv1, uv2);
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 9, otEntry);
+	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 9u << 24, otEntry);
 	primMem->cursor = nextPrim;
 	return 1;
 }
@@ -4435,7 +4435,7 @@ static bool DrawLevelOvr1P_SubmitTiles(struct PrimMem *memory, u32 *ot, const st
 		cmd->corners[1] = corner + 1;
 		cmd->corners[2] = corner + LEVEL_TILE_STRIDE + 1;
 		cmd->corners[3] = corner + LEVEL_TILE_STRIDE;
-		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, ot);
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), ot);
 	}
 	memory->cursor = cmd;
 	return true;
@@ -8056,13 +8056,13 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		static const u8 columns[2][4] = {{0, 4, 8, 2}, {4, 1, 3, 8}};
 		const u8 (*tiles)[4] = repeat == LEVEL_REPEAT_ROWS ? rows : columns;
 		memcpy(cmd->corners, tiles[0], sizeof(cmd->corners));
-		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, &pb->ptrOT[slot]);
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
 		cmd[1] = cmd[0];
 		cmd++;
 		memcpy(cmd->corners, tiles[1], sizeof(cmd->corners));
 		residentMesh.surfaceDraws++;
 	}
-	DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, &pb->ptrOT[slot]);
+	DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
 	memory->cursor = cmd + 1;
 	residentMesh.surfaceDraws++;
 	return true;
@@ -8646,7 +8646,7 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 			cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
 		}
 		const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, face);
-		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, &pb->ptrOT[slot]);
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
 		memory->cursor = cmd + 1;
 		residentMesh.gridDraws++;
 	}
@@ -9385,7 +9385,7 @@ static bool DrawLevelOvr1P_SubmitWaterGrid(struct PushBuffer *pb, struct PrimMem
 		LevelFaces_GridCommand(cmd, base, corners, &texture, mask & DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY,
 		                       mask & DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY, false, NATIVE_LEVEL_BLEND);
 		cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
-		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NATIVE_LEVEL_WORDS, ot);
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), ot);
 		memory->cursor = cmd + 1;
 	}
 	return true;

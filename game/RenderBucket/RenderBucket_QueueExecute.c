@@ -2838,7 +2838,7 @@ static int RenderBucket_EmitSpecial(struct RenderBucketDrawContext *ctx, u32 *ot
 			triangle->uv[1] = (triangle->uv[1] & ~0x00600000u) | 0x00200000u;
 		}
 	}
-	RenderBucket_LinkPrimRaw(otEntry, cmd, words << 24);
+	RenderBucket_LinkPrimRaw(otEntry, cmd, NativeCommand_Header(words));
 	ctx->primMem->cursor = (u32 *)cmd + words + 1;
 	return 0;
 }
@@ -2883,7 +2883,7 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			cmd->code |= NATIVE_MODEL_BLEND;
 		}
 	}
-	RenderBucket_LinkPrimRaw(otEntry, cmd, NATIVE_MODEL_WORDS << 24);
+	RenderBucket_LinkPrimRaw(otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS));
 	ctx->primMem->cursor = cmd + 1;
 	return true;
 }

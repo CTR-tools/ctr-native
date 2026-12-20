@@ -9,7 +9,7 @@ static struct NativeScreenBox *CTR_Box_Init(void *memory, u8 code, const Color *
 	memcpy(box->rgb, color, sizeof(box->rgb));
 	box->from = from;
 	box->to = to;
-	setlen(box, code == NATIVE_SCREEN_LINE ? NATIVE_SCREEN_LINE_WORDS : NATIVE_SCREEN_BOX_WORDS);
+	CTR_GPU_WriteTagWord(box, NativeCommand_Header(code == NATIVE_SCREEN_LINE ? NATIVE_SCREEN_LINE_WORDS : NATIVE_SCREEN_BOX_WORDS));
 	return box;
 }
 

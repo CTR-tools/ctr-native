@@ -10,7 +10,7 @@ static inline size_t ProjectedQuad_Size(void)
 
 static inline u32 ProjectedQuad_Tag(void)
 {
-	return (ProjectedQuad_Size() / sizeof(u32) - 1) << 24;
+	return g_config.renderer == RENDERER_NATIVE ? NativeCommand_Header(NATIVE_QUAD_WORDS) : (sizeof(POLY_FT4) / sizeof(u32) - 1) << 24;
 }
 
 static inline struct NativeQuadPoint ProjectedQuad_Point(int slot, u32 xy)

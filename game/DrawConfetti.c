@@ -298,7 +298,7 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 				// Confetti uses 64 depth units per bin.
 				memcpy(face.rgb, &scratch->color, sizeof(face.rgb));
 				memcpy(prim, &face, sizeof(face));
-				CtrGpu_SubmitPacket(otBase + depthSum / (4 * 64), prim, NATIVE_EFFECT_QUAD_WORDS << 24);
+				CtrGpu_SubmitPacket(otBase + depthSum / (4 * 64), prim, NativeCommand_Header(NATIVE_EFFECT_QUAD_WORDS));
 				prim = (POLY_F4 *)((u8 *)prim + sizeof(face));
 			}
 			particleCount = scratch->remainingParticles;

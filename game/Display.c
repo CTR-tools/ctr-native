@@ -86,7 +86,7 @@ u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
 		struct NativeScreenFlat *flat = (void *)prim;
 		ScreenImage_Rect(flat, (Point){dstX, dstY}, (Point){dstX + dstW, dstY + dstH}, tpage, true, 0x808080,
 		                 u0, v0 >> 8, u1, v1 >> 8);
-		flat->image.link = NATIVE_SCREEN_FLAT_WORDS << 24;
+		flat->image.link = NativeCommand_Header(NATIVE_SCREEN_FLAT_WORDS);
 		return (u32 *)(flat + 1);
 	}
 	POLY_FT4 *poly = (POLY_FT4 *)prim;
@@ -132,7 +132,7 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 			struct NativeScreenBox *mask = (void *)packet;
 			*mask = (struct NativeScreenBox){.code = NATIVE_SCREEN_MASK, .rgb = {value, value, value},
 			                                 .from = {x, y}, .to = {x + w, y + h}, .blend = 1};
-			mask->link = NATIVE_SCREEN_BOX_WORDS << 24;
+			mask->link = NativeCommand_Header(NATIVE_SCREEN_BOX_WORDS);
 			AddPrim(ot, mask);
 		}
 		else

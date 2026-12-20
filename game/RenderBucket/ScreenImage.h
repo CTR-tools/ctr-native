@@ -34,7 +34,7 @@ static inline struct NativeScreenFlat *ScreenImage_Flat(void *start, const struc
 	struct NativeScreenFlat *flat = start;
 	ScreenImage_Init(start, icon, points, page, blend, NATIVE_SCREEN_FLAT);
 	flat->color = color;
-	setlen(flat, NATIVE_SCREEN_FLAT_WORDS);
+	CTR_GPU_WriteTagWord(flat, NativeCommand_Header(NATIVE_SCREEN_FLAT_WORDS));
 	return flat;
 }
 
@@ -46,7 +46,7 @@ static inline void ScreenImage_Rect(struct NativeScreenFlat *flat, Point a, Poin
 	              .points = {a, {b.x, a.y}, {a.x, b.y}, b}, .uv = {{u0, v0}, {u1, v0}, {u0, v1}, {u1, v1}}},
 	    .color = color,
 	};
-	setlen(flat, NATIVE_SCREEN_FLAT_WORDS);
+	CTR_GPU_WriteTagWord(flat, NativeCommand_Header(NATIVE_SCREEN_FLAT_WORDS));
 }
 
 static inline void ScreenImage_Rotate(Point *out, const Point *corners, int turns)

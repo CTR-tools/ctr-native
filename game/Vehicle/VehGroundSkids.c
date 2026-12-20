@@ -66,7 +66,7 @@ static void VehGroundSkids_Subset1(struct GameTracker *gGT, u32 *currXY, u32 *pr
 	{
 		struct NativeClippedFace *face = (void *)poly;
 		*face = (struct NativeClippedFace){.geometry = {
-		    .link = NATIVE_CLIPPED_WORDS << 24,
+		    .link = NativeCommand_Header(NATIVE_CLIPPED_WORDS),
 		    .code = NATIVE_CLIPPED_FACE | NATIVE_QUAD_BLEND,
 		    .page = page >> 16, .clut = CTR_ReadU32LE(&tex->u0) >> 16,
 		    .uv = {{tex->u0, tex->v0}, {tex->u1, tex->v1}, {tex->u3, tex->v3}, {tex->u2, tex->v2}},

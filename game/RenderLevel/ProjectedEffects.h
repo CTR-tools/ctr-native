@@ -46,7 +46,7 @@ static inline void ProjectedEffects_Rain(u32 **cursor, u32 *ot, u32 first, u32 s
 	{
 		struct NativeEffectLine *line = (void *)*cursor;
 		ProjectedEffects_Segment(line, first, second, 0, points[0], points[1]);
-		CtrGpu_SubmitPacket(ot, line, NATIVE_EFFECT_LINE_WORDS << 24);
+		CtrGpu_SubmitPacket(ot, line, NativeCommand_Header(NATIVE_EFFECT_LINE_WORDS));
 		*cursor = (u32 *)(line + 1);
 		return;
 	}
@@ -84,7 +84,7 @@ static inline void *ProjectedEffects_Sky(void *cursor, const void *end, u32 *ot,
 			face->colors[i - 1] = colors[flags & NATIVE_SKY_GRADIENT ? i : 0];
 		}
 	}
-	CtrGpu_SubmitPacket(ot, face, words << 24);
+	CtrGpu_SubmitPacket(ot, face, NativeCommand_Header(words));
 	return (u32 *)cursor + words + 1;
 }
 
@@ -114,7 +114,7 @@ static inline void *ProjectedEffects_FadeLine(void *cursor, u32 *base, s32 depth
 	{
 		struct NativeEffectLine *line = cursor;
 		ProjectedEffects_Segment(line, color, color, mode, points[0], points[1]);
-		CtrGpu_SubmitPacket(ot, line, NATIVE_EFFECT_LINE_WORDS << 24);
+		CtrGpu_SubmitPacket(ot, line, NativeCommand_Header(NATIVE_EFFECT_LINE_WORDS));
 		return line + 1;
 	}
 	struct ProjectedLegacyLine *line = cursor;
@@ -129,7 +129,7 @@ static inline void ProjectedEffects_Mode(u32 **cursor, u32 *ot, u32 mode)
 	{
 		struct NativeEffectMode *state = (void *)*cursor;
 		*state = (struct NativeEffectMode){.page = mode & 0x1ff, .dither = (mode >> 9) & 1, .code = NATIVE_EFFECT_MODE};
-		CtrGpu_SubmitPacket(ot, state, NATIVE_EFFECT_MODE_WORDS << 24);
+		CtrGpu_SubmitPacket(ot, state, NativeCommand_Header(NATIVE_EFFECT_MODE_WORDS));
 		*cursor = (u32 *)(state + 1);
 		return;
 	}

@@ -128,12 +128,12 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 				return false;
 			}
 			budget--;
-			if (live != liveEnd && (!getlen(live) || (sampleRoot && ScenePackets_Replaced(layers, (uintptr_t)live))))
+			if (live != liveEnd && ((!native && !getlen(live)) || (sampleRoot && ScenePackets_Replaced(layers, (uintptr_t)live))))
 			{
 				live = ScenePackets_Next(source, live, &budget);
 				continue;
 			}
-			if (sample != sampleEnd && !getlen(sample))
+			if (!native && sample != sampleEnd && !getlen(sample))
 			{
 				sample = ScenePackets_Next(replacement, sample, &budget);
 				continue;

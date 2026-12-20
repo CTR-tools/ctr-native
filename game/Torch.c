@@ -318,7 +318,7 @@ static u32 *Torch_EmitNative(u32 *prim, u32 *ot, const struct TorchPointSource *
 		u32 xy = Torch_ReadRingPointWord(points[i]);
 		flat->image.points[i] = (Point){(s16)xy, (s16)(xy >> 16)};
 	}
-	CtrGpu_SubmitPacket(ot, flat, NATIVE_SCREEN_FLAT_WORDS << 24);
+	CtrGpu_SubmitPacket(ot, flat, NativeCommand_Header(NATIVE_SCREEN_FLAT_WORDS));
 	return (u32 *)(flat + 1);
 }
 

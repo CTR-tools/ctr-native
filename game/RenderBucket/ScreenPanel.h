@@ -12,7 +12,7 @@ static inline void ScreenPanel_Write(void *destination, const Point *points, con
 		panel->code = NATIVE_SCREEN_PANEL;
 		memcpy(panel->points, points, sizeof(panel->points));
 		memcpy(panel->colors, colors + 1, sizeof(panel->colors));
-		setlen(panel, NATIVE_SCREEN_PANEL_WORDS);
+		CTR_GPU_WriteTagWord(panel, NativeCommand_Header(NATIVE_SCREEN_PANEL_WORDS));
 		return;
 	}
 	POLY_G4 *p = destination;
@@ -46,7 +46,7 @@ static inline void ScreenPanel_Triangle(void *destination, const Point *points, 
 	triangle->code = code;
 	memcpy(triangle->points, points, sizeof(triangle->points));
 	memcpy(triangle->colors, colors + 1, sizeof(triangle->colors));
-	setlen(triangle, NATIVE_SCREEN_TRIANGLE_WORDS);
+	CTR_GPU_WriteTagWord(triangle, NativeCommand_Header(NATIVE_SCREEN_TRIANGLE_WORDS));
 }
 
 static inline void ScreenPanel_Bar(void *destination, Point a, Point b, u32 rgb)
@@ -59,7 +59,7 @@ static inline void ScreenPanel_Bar(void *destination, Point a, Point b, u32 rgb)
 		box->from = a;
 		box->to = b;
 		box->blend = 0;
-		setlen(box, NATIVE_SCREEN_BOX_WORDS);
+		CTR_GPU_WriteTagWord(box, NativeCommand_Header(NATIVE_SCREEN_BOX_WORDS));
 		return;
 	}
 	POLY_F4 *p = destination;

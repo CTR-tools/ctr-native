@@ -149,6 +149,29 @@ CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, tag) == 0x00);
 CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, drawMode) == 0x04);
 CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, terminator) == 0x08);
 
+// A native command carries its payload size, never an ordering link.
+// The signature is outside the range of valid legacy packet lengths.
+enum
+{
+	NATIVE_COMMAND_SIGNATURE = 0x4e430000u,
+	NATIVE_COMMAND_SIZE_MASK = 0xffffu
+};
+
+static inline u32 NativeCommand_Header(unsigned words)
+{
+	return NATIVE_COMMAND_SIGNATURE | words;
+}
+
+static inline bool NativeCommand_IsHeader(u32 header)
+{
+	return (header & ~NATIVE_COMMAND_SIZE_MASK) == NATIVE_COMMAND_SIGNATURE;
+}
+
+static inline unsigned NativeCommand_Words(u32 header)
+{
+	return header & NATIVE_COMMAND_SIZE_MASK;
+}
+
 static inline void CtrGpu_SubmitPacket(u32 *ot, void *packet, u32 tag)
 {
 	CTR_GPU_WriteTagWord(packet, tag);

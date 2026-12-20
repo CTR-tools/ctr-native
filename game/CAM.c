@@ -327,7 +327,7 @@ static void CAM_ClearRegion(void *cursor, u32 *ot, const void *rgb, RECT16 rect)
 		memcpy(clear->rgb, rgb, sizeof(clear->rgb));
 		clear->code = NATIVE_SKY_CLEAR;
 		clear->rect = rect;
-		CtrGpu_SubmitPacket(ot, clear, NATIVE_SKY_CLEAR_WORDS << 24);
+		CtrGpu_SubmitPacket(ot, clear, NativeCommand_Header(NATIVE_SKY_CLEAR_WORDS));
 		return;
 	}
 	TILE *tile = cursor;

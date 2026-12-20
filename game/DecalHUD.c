@@ -55,7 +55,7 @@ static void DecalHUD_EmitImage(struct Icon *icon, struct PrimMem *memory, u32 *o
 		{
 			memory->cursor = image + 1;
 		}
-		setlen(start, colors ? NATIVE_SCREEN_TINTED_WORDS : NATIVE_SCREEN_IMAGE_WORDS);
+		CTR_GPU_WriteTagWord(start, NativeCommand_Header(colors ? NATIVE_SCREEN_TINTED_WORDS : NATIVE_SCREEN_IMAGE_WORDS));
 	}
 	else if (colors)
 	{

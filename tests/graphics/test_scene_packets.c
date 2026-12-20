@@ -81,11 +81,11 @@ static void TestOffscreenRange(void)
 	struct SceneLayers layers = {0};
 	NativeGpuLinks_Reset();
 	SceneOrder_Begin(&root, 1);
-	CtrGpu_SubmitPacket(&root, &world, 1u << 24);
+	CtrGpu_SubmitPacket(&root, &world, NativeCommand_Header(1));
 	SceneOrder_AttachRange(&root, depths, depths + 2);
 	CtrGpu_SubmitPacket(depths + 1, &model, 1u << 24);
 	CtrGpu_SubmitPacket(depths + 2, &env, 1u << 24);
-	CtrGpu_SubmitPacket(replacement + 1, &rebuilt, 1u << 24);
+	CtrGpu_SubmitPacket(replacement + 1, &rebuilt, NativeCommand_Header(1));
 	list.offscreen = (struct SceneOffscreen){
 		.environment = SceneOrder_Command(depths + 2), .liveStart = depths,
 		.sampleEnd = replacement + 2, .sampleStart = replacement,
@@ -93,14 +93,15 @@ static void TestOffscreenRange(void)
 	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, &root, &sample, 1, 3, 0) &&
 	               list.count == 4 && items[1] == &env && items[2] == &rebuilt && items[3] == &world,
 	               "replace private geometry only");
+	CTR_TEST_CHECK(world == NativeCommand_Header(1) && rebuilt == world, "recording preserves native headers");
 	root = sceneOrder.count + 1;
 	CTR_TEST_CHECK(!ScenePackets_Collect(&list, &layers, &root, NULL, 1, 3, 0), "reject an invalid index");
 	SceneOrder_Shutdown();
 
 	NativeGpuLinks_RegisterRangeChecked("classic command", &world, sizeof(world));
 	root = NATIVE_GPU_LINK_TERMINATOR;
-	CtrGpu_SubmitPacket(&root, &world, 1u << 24);
-	CTR_TEST_CHECK(nextPrim(&root) == &world && !nextPrim(&world), "classic submission restores tagged links");
+	CtrGpu_SubmitPacket(&root, &world, NativeCommand_Header(1));
+	CTR_TEST_CHECK(nextPrim(&root) == &world && !nextPrim(&world) && getlen(&world) == 1, "classic submission restores tagged links");
 }
 
 static void TestNativeOrder(void)

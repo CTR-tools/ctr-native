@@ -1943,7 +1943,7 @@ static void NativeGpu_ParseLegacyPacket(u8 *basePacket, int tagLength)
 	}
 }
 
-static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength)
+static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength, bool native)
 {
 	if (basePacket == s_uiBoundary)
 	{
@@ -1952,7 +1952,7 @@ static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength)
 	NativeGpu_EnterViewAt(basePacket);
 	if (tagLength > 0)
 	{
-		if (tagLength > 32)
+		if (!native && tagLength > 32)
 		{
 			char packetRegion[64];
 			NativeGpu_FormatPointerRegion(packetRegion, sizeof(packetRegion), (uintptr_t)basePacket);
@@ -1966,6 +1966,11 @@ static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength)
 		const int firstVertex = s_gpu.vertexIndex;
 		if (!NativeGpu_TryNativePacket(basePacket, tagLength))
 		{
+			if (native)
+			{
+				NATIVE_GPU_ERROR("invalid native command at %p (%d words)\n", (void *)basePacket, tagLength);
+				return false;
+			}
 			NativeGpu_ParseLegacyPacket(basePacket, tagLength);
 		}
 
@@ -2003,7 +2008,15 @@ static void NativeGpu_DecodeList(u32 *const *items, size_t count)
 	NativeGpu_BeginCommands(0);
 	for (size_t i = 0; i < count; i++)
 	{
-		if (!NativeGpu_DecodeCommand((u8 *)items[i], items[i][0] >> 24))
+		u32 *item = items[i];
+		// View and UI boundaries point at ordering slots. Their indices are
+		// not headers, even when the scene contains millions of entries.
+		const bool boundary = sceneOrder.root &&
+		    (uintptr_t)item - (uintptr_t)sceneOrder.root < sceneOrder.words * sizeof(u32);
+		const u32 header = boundary ? 0 : CTR_GPU_ReadTagWord(item);
+		const bool native = NativeCommand_IsHeader(header);
+		const int words = native ? NativeCommand_Words(header) : header >> 24;
+		if (!NativeGpu_DecodeCommand((u8 *)item, words, native))
 		{
 			break;
 		}
@@ -2065,7 +2078,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 					NativeGpu_PrefetchPacket(nextPacket);
 				}
 			}
-			if (!NativeGpu_DecodeCommand(basePacket, getlen(basePacket)))
+			if (!NativeGpu_DecodeCommand(basePacket, getlen(basePacket), false))
 			{
 				break;
 			}

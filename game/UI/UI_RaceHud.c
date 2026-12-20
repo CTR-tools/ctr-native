@@ -214,7 +214,7 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 			                        {arrowCenterX, arrowTipY - UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET},
 			                        {arrowCenterX + halfArrowWidth, arrowTipY - halfArrowHeight}};
 			ScreenPanel_Triangle(arrow, points, gradient, NATIVE_SCREEN_ARROW);
-			arrow->tag = NATIVE_SCREEN_TRIANGLE_WORDS << 24;
+			arrow->tag = NativeCommand_Header(NATIVE_SCREEN_TRIANGLE_WORDS);
 			AddPrim(gGT->pushBuffer[playerID].ptrOT, arrow);
 			continue;
 		}

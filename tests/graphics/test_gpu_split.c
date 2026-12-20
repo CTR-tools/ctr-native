@@ -602,19 +602,21 @@ int main(void)
 	ClearSplits();
 	g_config.renderer = RENDERER_NATIVE;
 	union { P_TAG tag; struct NativeProjectedQuad cmd; } projected = {.cmd = {
-	    .link = NATIVE_QUAD_WORDS << 24, .code = NATIVE_PROJECTED_QUAD | NATIVE_QUAD_BLEND,
+	    .link = NativeCommand_Header(NATIVE_QUAD_WORDS), .code = NATIVE_PROJECTED_QUAD | NATIVE_QUAD_BLEND,
 	    .rgb = {50, 60, 70}, .clut = 0x4000, .uv = {{1, 2}, {3, 4}, {7, 8}, {5, 6}},
 	    .points = {{1.25f, 2, 100}, {3, 4, 101}, {7, 8, 103}, {5, 6, 102}},
 	}};
 	float x, y;
 	DrawEnvOffset(&x, &y);
 	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&projected.tag, NATIVE_QUAD_WORDS - 1), "reject incomplete projected command");
-	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&projected.tag, projected.tag.len) && s_gpu.vertexIndex == 6, "direct quad emits two triangles");
+	u32 *commands[] = {&projected.cmd.link};
+	NativeGpu_DecodeList(commands, len(commands));
+	CTR_TEST_CHECK(s_gpu.vertexIndex == 6, "native array decodes the quad without a legacy length");
 	const GrVertex *quad = s_gpu.vertexBuffer;
 	CTR_TEST_CHECK(quad[0].x == x + 1.25f && quad[2].y == y + 6 && quad[2].w == 102 && quad[5].w == 103 &&
 	               quad[5].u == 7 && quad[5].g == 60, "strip preserves fractional positions, depth and material");
 	projected.cmd.points[1].w = 0;
-	NativeGpu_TryNativePacket(&projected.tag, projected.tag.len);
+	NativeGpu_DecodeList(commands, len(commands));
 	CTR_TEST_CHECK(!quad[6].w && !quad[11].w, "invalid depth keeps the full quad affine");
 	CTR_TEST_SECTION("Clipped native faces preserve per-corner attributes");
 	ClearSplits();

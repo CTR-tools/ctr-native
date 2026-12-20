@@ -770,7 +770,7 @@ static void Particle_RenderList_LinkAndAdvance(u32 **primCursor, struct Particle
 	const bool native = g_config.renderer == RENDERER_NATIVE;
 	const size_t bytes = line ? (native ? sizeof(struct NativeEffectLine) : sizeof(struct ParticleSpecialPacket)) : ProjectedQuad_Size();
 	const u32 words = bytes / sizeof(u32);
-	CtrGpu_SubmitPacket(&otBase[otIndex], prim, (words - 1) << 24);
+	CtrGpu_SubmitPacket(&otBase[otIndex], prim, native ? NativeCommand_Header(words - 1) : (words - 1) << 24);
 	*primCursor += words;
 }
 

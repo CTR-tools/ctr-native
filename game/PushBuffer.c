@@ -175,7 +175,7 @@ static void PushBuffer_WriteView(void *packet, DRAWENV *env)
 		           .w = ((256 - env->tw.w) >> 3) & 31, .h = ((256 - env->tw.h) >> 3) & 31},
 		.page = env->tpage & 0x1ff, .dither = env->dtd != 0, .display = env->dfe != 0, .clear = env->isbg != 0,
 	};
-	setlen(view, NATIVE_VIEW_WORDS);
+	CTR_GPU_WriteTagWord(view, NativeCommand_Header(NATIVE_VIEW_WORDS));
 }
 
 void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewport, s16 offsetX, s16 offsetY, u8 r0, u8 g0, u8 b0, s32 dtd, s32 isbg)
@@ -1012,7 +1012,7 @@ static void PushBuffer_DrawWindowFade(const struct PushBuffer *pb, struct PrimMe
 			struct NativeScreenBox *fade = mem->cursor;
 			*fade = (struct NativeScreenBox){.code = NATIVE_SCREEN_CLEAR, .blend = black ? 2 : 1,
 			                                 .rgb = {fadeStrength, fadeStrength, fadeStrength}, .to = {pb->rect.w, pb->rect.h}};
-			setlen(fade, NATIVE_SCREEN_BOX_WORDS);
+			CTR_GPU_WriteTagWord(fade, NativeCommand_Header(NATIVE_SCREEN_BOX_WORDS));
 			AddPrim(pb->ptrOT, fade);
 			mem->cursor = fade + 1;
 			return;

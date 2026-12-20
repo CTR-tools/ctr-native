@@ -118,7 +118,7 @@ void UI_WeaponBG_DrawShine(struct Icon *icon, s16 posX, s16 posY, struct PrimMem
 			{
 				memcpy(tinted->colors[i], shineColors + rows[i] * sizeof(u32), sizeof(u32));
 			}
-			setlen(tinted, NATIVE_SCREEN_TINTED_WORDS);
+			CTR_GPU_WriteTagWord(tinted, NativeCommand_Header(NATIVE_SCREEN_TINTED_WORDS));
 			AddPrim(ot, tinted);
 			ScreenElement(primMem, tinted, icon, SCREEN_SHINE, quadIndex);
 			primMem->cursor = tinted + 1;

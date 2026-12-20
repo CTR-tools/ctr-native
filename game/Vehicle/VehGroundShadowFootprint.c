@@ -150,7 +150,7 @@ static u32 *VehGroundShadow_EmitFootprintTriangle(u32 *prim, u32 *ot, u32 texel,
 			memcpy(face->geometry.uv[i], &texel, 2);
 			memcpy(i ? face->colors[i - 1] : face->geometry.rgb, &corners[i].color, 3);
 		}
-		face->geometry.link = NATIVE_CLIPPED_WORDS << 24;
+		face->geometry.link = NativeCommand_Header(NATIVE_CLIPPED_WORDS);
 		AddPrim(ot, prim);
 		return (u32 *)(face + 1);
 	}

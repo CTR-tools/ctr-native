@@ -84,7 +84,7 @@ static void FLARE_DrawNative(struct PrimMem *memory, struct PushBuffer *pb, cons
 		{
 			face->geometry.points[j] = points[corners[i][j]];
 		}
-		CtrGpu_SubmitPacket(ot, face, NATIVE_CLIPPED_WORDS << 24);
+		CtrGpu_SubmitPacket(ot, face, NativeCommand_Header(NATIVE_CLIPPED_WORDS));
 	}
 	memory->cursor = faces + 4;
 }

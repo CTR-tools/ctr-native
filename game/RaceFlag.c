@@ -621,7 +621,7 @@ static void RaceFlag_DrawFade(u32 *ot, s32 position)
 		struct NativeScreenBox *fade = (void *)packet;
 		*fade = (struct NativeScreenBox){.code = NATIVE_SCREEN_CLEAR, .blend = 2,
 		                                 .rgb = {strength, strength, strength}, .to = {512, 240}};
-		setlen(fade, NATIVE_SCREEN_BOX_WORDS);
+		CTR_GPU_WriteTagWord(fade, NativeCommand_Header(NATIVE_SCREEN_BOX_WORDS));
 		AddPrim(ot, fade);
 		ScreenElement(primMem, fade, NULL, SCREEN_FLAG_FADE, 0);
 		primMem->cursor = packet + 1;
