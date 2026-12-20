@@ -146,6 +146,8 @@ static int AxesAndProjectionStayBounded(int reflected)
 				scratch.wheelLocal[i].rim.x = (s16)(cos(angle * 6.283185307179586 / 4096) * 4096);
 				scratch.wheelLocal[i].rim.z.word = (int)(sin(angle * 6.283185307179586 / 4096) * 4096);
 			}
+			struct NativeQuadPoint direct[4];
+			DrawTires_ProjectNative(&scratch, &inst, &pb, 0, reflected, direct);
 			if (reflected)
 			{
 				DrawTiresReflection_SetupGteState(&scratch, &inst, &idpp, &pb);
@@ -173,6 +175,18 @@ static int AxesAndProjectionStayBounded(int reflected)
 			// Check projection coordinates independently of primitive emission.
 			for (int corner = 0; corner < 4; corner++)
 			{
+				const int signA = (corner ^ reflected) & 1 ? 1 : -1;
+				const int signB = corner & 2 ? 1 : -1;
+				const Vec3 center = scratch.wheelCenters[0];
+				const int depth = center.z + signA * a.z + signB * b.z;
+				const double scale = (double)pb.distanceToScreen_PREV / depth;
+				if (direct[corner].w != depth ||
+				    fabs(direct[corner].x - (256 + scale * (center.x + signA * a.x + signB * b.x))) > 0.001 ||
+				    fabs(direct[corner].y - (pb.rect.h / 2 + scale * (center.y + signA * a.y + signB * b.y))) > 0.001)
+				{
+					printf("native reflection=%d z=%d angle=%d corner=%d\n", reflected, z, angle, corner);
+					return 0;
+				}
 				int x = (s16)scratch.projectedSxy[corner];
 				int y = (s16)((u32)scratch.projectedSxy[corner] >> 16);
 				if (abs(x - pb.rect.w / 2) > 160 || abs(y - pb.rect.h / 2) > 300)
