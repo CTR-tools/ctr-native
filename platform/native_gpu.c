@@ -2024,7 +2024,7 @@ static bool NativeGpu_DecodeList(u32 *const *items, size_t count)
 		const bool native = NativeCommand_IsHeader(header);
 		if (strict && !boundary && (!native || !NativeCommand_Words(header)))
 		{
-			NATIVE_GPU_ERROR("invalid native header %08x at list index %zu\n", header, i);
+			NATIVE_GPU_ERROR("invalid native header %08x at list index %u\n", header, (unsigned)i);
 			valid = false;
 			break;
 		}
