@@ -2952,14 +2952,49 @@ void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_FRAMEBUFFER_STORE);
 }
 
+// A same-target blit is defined only for disjoint rectangles. Flush CPU
+// writes first because a partially covered tile can have both owners.
+internal bool NativeRenderer_BlitVRAM(int x, int y, int w, int h, int dx, int dy)
+{
+	if (!s_glVramFramebuffer || x < 0 || y < 0 || dx < 0 || dy < 0 || w <= 0 || h <= 0 ||
+	    SDL_max(x, dx) > VRAM_WIDTH - w || SDL_max(y, dy) > VRAM_HEIGHT - h)
+	{
+		return false;
+	}
+	const RECT16 source = {x, y, w, h};
+	if (NativeFilter_Readable(source) || NativeFilter_Overlaps(source, (RECT16){dx, dy, w, h}))
+	{
+		return false;
+	}
+
+	NativeRenderer_UpdateVRAM();
+	GLint readTarget, drawTarget;
+	glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readTarget);
+	glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawTarget);
+	const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+	glDisable(GL_SCISSOR_TEST);
+	glBindFramebuffer(GL_FRAMEBUFFER, s_glVramFramebuffer);
+	glBlitFramebuffer(x, y, x + w, y + h, dx, dy, dx + w, dy + h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, readTarget);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawTarget);
+	if (scissor)
+	{
+		glEnable(GL_SCISSOR_TEST);
+	}
+	NativeRenderer_MarkGpuVRAMNewer(dx, dy, w, h);
+	return true;
+}
+
 void NativeRenderer_CopyVRAM(u16 *src, int x, int y, int w, int h, int dst_x, int dst_y)
 {
 	int stride = w;
 
 	if (!src)
 	{
-		// NOTE(aalhendi): MoveImage reads exactly its PS1 VRAM source rectangle. Resolve only that
-		// GPU-authored region into the CPU mirror before copying it.
+		if (NativeRenderer_BlitVRAM(x, y, w, h, dst_x, dst_y))
+		{
+			return;
+		}
 		NativeRenderer_ResolveVRAMRead(x, y, w, h);
 		src = s_vram.cpuPixels;
 		stride = VRAM_WIDTH;
