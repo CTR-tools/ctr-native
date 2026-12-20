@@ -8327,6 +8327,14 @@ static u32 DrawLevelOvr1P_GridMode(const struct QuadBlock *block, int face)
 	return (block->draw_order_low >> sDrawLevelOvr1P4x1FaceSelectors[face].drawOrderShift) & 0x1f;
 }
 
+// A fourth inline layout can be sampled directly. Tiled detail uses
+// the same slot for a pointer and needs the subdivision path.
+static bool DrawLevelOvr1P_InlineDetail(const struct TextureLayout *texture)
+{
+	return DrawLevelOvr1P_IsNativeLevelSpan((u32)texture, sizeof(struct IconGroup4)) &&
+	       !DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(DrawLevelOvr1P_MosaicWord(texture));
+}
+
 static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t number, struct LevelSurface *surface)
 {
 	if (number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
@@ -8345,7 +8353,6 @@ static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t n
 		if (mid & 1)
 		{
 			surface->animatedTexture = true;
-			surface->nearGrid = false;
 		}
 		else if ((mid & 3) || !DrawLevelOvr1P_IsNativeLevelSpan(mid, 3 * sizeof(struct TextureLayout)) ||
 		         !DrawLevelOvr1P_IsPlausibleTextureLayout(block->ptr_texture_mid[face]))
@@ -8354,10 +8361,7 @@ static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t n
 		}
 		else if (surface->nearGrid)
 		{
-			// A fourth inline layout can be sampled directly. Tiled detail uses
-			// the same slot for a pointer and needs the subdivision path.
-			surface->nearGrid = DrawLevelOvr1P_IsNativeLevelSpan(mid, sizeof(struct IconGroup4)) &&
-			                    !DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(DrawLevelOvr1P_MosaicWord(block->ptr_texture_mid[face]));
+			surface->nearGrid = DrawLevelOvr1P_InlineDetail(block->ptr_texture_mid[face]);
 		}
 	}
 	return true;
@@ -8365,7 +8369,7 @@ static bool DrawLevelOvr1P_CanSubmitGrid(const struct QuadBlock *block, size_t n
 
 // Resolve every animated slot before issuing the first command. A missing
 // frame must leave the entire block available to the overlay.
-static bool DrawLevelOvr1P_GridTextures(const struct QuadBlock *block, struct TextureLayout **textures)
+static bool DrawLevelOvr1P_GridTextures(const struct QuadBlock *block, struct TextureLayout **textures, bool *inlineDetail)
 {
 	for (size_t face = 0; face < len(block->ptr_texture_mid); face++)
 	{
@@ -8383,10 +8387,15 @@ static bool DrawLevelOvr1P_GridTextures(const struct QuadBlock *block, struct Te
 		else
 		{
 			textures[face] = DrawLevelOvr1P_ResolveTexturePointerChecked(mid, 3);
-		}
-		if (!textures[face])
-		{
-			return false;
+			if (!textures[face])
+			{
+				return false;
+			}
+			// Only the active animation frame determines this draw's detail.
+			if (*inlineDetail)
+			{
+				*inlineDetail = DrawLevelOvr1P_InlineDetail(textures[face]);
+			}
 		}
 	}
 	return true;
@@ -8415,14 +8424,14 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 	const struct LevVertex *vertices = animated ? drawingMesh->ptrVertexArray : residentVertices;
 	u16 depth[len(block->index)];
 	const struct MainRenderLevelGeometryScratch *lod = DrawLevelOvr1P_RenderScratch();
-	const bool inlineDetail = surface->nearGrid && !animated;
-	const int minimum = inlineDetail ? DrawLevelOvr1P_GetDepthClipThreshold() : lod->topLevelNearDepthThreshold;
-	if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, minimum, depth))
+	bool inlineDetail = surface->nearGrid && !animated;
+	struct TextureLayout *textures[4];
+	if (surface->animatedTexture && !DrawLevelOvr1P_GridTextures(block, textures, &inlineDetail))
 	{
 		return false;
 	}
-	struct TextureLayout *textures[4];
-	if (surface->animatedTexture && !DrawLevelOvr1P_GridTextures(block, textures))
+	const int minimum = inlineDetail ? DrawLevelOvr1P_GetDepthClipThreshold() : lod->topLevelNearDepthThreshold;
+	if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, minimum, depth))
 	{
 		return false;
 	}
