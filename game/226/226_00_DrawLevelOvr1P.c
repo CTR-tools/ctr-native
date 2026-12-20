@@ -1072,6 +1072,22 @@ static void DrawLevelOvr1P_SetProjectedDepth(struct DrawLevelOvr1PScratchVertex 
 
 static void DrawLevelOvr1P_StoreProjectedDepthWord(struct DrawLevelOvr1PScratchVertex *projected, u32 depth);
 
+static inline void DrawLevelOvr1P_ProjectTriple(int id0, int id1, int id2,
+                                                struct LevVertex *vertex0, struct LevVertex *vertex1, struct LevVertex *vertex2)
+{
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		LevelProjection_Vertex(0, id0, &vertex0->pos);
+		LevelProjection_Vertex(1, id1, &vertex1->pos);
+		LevelProjection_Vertex(2, id2, &vertex2->pos);
+	}
+	else
+	{
+		CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
+		NativeGte_ProjectLevelTriple(id0, id1, id2);
+	}
+}
+
 static void Ovr226_800a0f78_ProjectVertexTripleFullDepth(struct LevVertex *vertices, const struct QuadBlock *block,
                                                          struct DrawLevelOvr1PScratchVertex *projected, int index0, int index1, int index2)
 {
@@ -1086,17 +1102,7 @@ static void Ovr226_800a0f78_ProjectVertexTripleFullDepth(struct LevVertex *verti
 	DrawLevelOvr1P_CopySourceVertex(&projected[index1], vertex1);
 	DrawLevelOvr1P_CopySourceVertex(&projected[index2], vertex2);
 
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		LevelProjection_Vertex(0, block->index[index0], &vertex0->pos);
-		LevelProjection_Vertex(1, block->index[index1], &vertex1->pos);
-		LevelProjection_Vertex(2, block->index[index2], &vertex2->pos);
-	}
-	else
-	{
-		CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
-		NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
-	}
+	DrawLevelOvr1P_ProjectTriple(block->index[index0], block->index[index1], block->index[index2], vertex0, vertex1, vertex2);
 	LevelScreen_Store(&projected[index0].posScreen[0], 0);
 	LevelScreen_Store(&projected[index1].posScreen[0], 1);
 	LevelScreen_Store(&projected[index2].posScreen[0], 2);
@@ -1188,17 +1194,7 @@ static int DrawLevelOvr1P_ProjectListVertexTriple(struct LevVertex *vertices, co
 	u32 depth2;
 	s32 gteFlag;
 
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		LevelProjection_Vertex(0, block->index[index0], &vertex0->pos);
-		LevelProjection_Vertex(1, block->index[index1], &vertex1->pos);
-		LevelProjection_Vertex(2, block->index[index2], &vertex2->pos);
-	}
-	else
-	{
-		CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
-		NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
-	}
+	DrawLevelOvr1P_ProjectTriple(block->index[index0], block->index[index1], block->index[index2], vertex0, vertex1, vertex2);
 
 	DrawLevelOvr1P_CopyColorWord(projected[index0].color_hi, vertex0->color_hi);
 	DrawLevelOvr1P_CopyColorWord(projected[index1].color_hi, vertex1->color_hi);
@@ -1288,17 +1284,7 @@ static void DrawLevelOvr1P_ProjectRenderedVertexTriple(struct LevVertex *vertice
 	DrawLevelOvr1P_CopyProjectedSource(vertex1, &projected[index1], source, 1);
 	DrawLevelOvr1P_CopyProjectedSource(vertex2, &projected[index2], source, 1);
 
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		LevelProjection_Vertex(0, block->index[index0], &vertex0->pos);
-		LevelProjection_Vertex(1, block->index[index1], &vertex1->pos);
-		LevelProjection_Vertex(2, block->index[index2], &vertex2->pos);
-	}
-	else
-	{
-		CTR_GteLoadSVec3V3(&vertex0->pos, &vertex1->pos, &vertex2->pos);
-		NativeGte_ProjectLevelTriple(block->index[index0], block->index[index1], block->index[index2]);
-	}
+	DrawLevelOvr1P_ProjectTriple(block->index[index0], block->index[index1], block->index[index2], vertex0, vertex1, vertex2);
 	LevelScreen_Store(&projected[index0].posScreen[0], 0);
 	LevelScreen_Store(&projected[index1].posScreen[0], 1);
 	LevelScreen_Store(&projected[index2].posScreen[0], 2);
