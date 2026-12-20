@@ -195,6 +195,7 @@ static inline void NativeConfig_BeginRenderFrame(void)
 void NativeConfig_Save(void);
 // Makes saving a no-op, for a run whose settings are only borrowed.
 void NativeConfig_DisableSave(void);
+void NativeConfig_StartNativeTrial(void);
 void NativeConfig_ApplyDependencies(const ConfigEntry *changedEntry);
 
 typedef enum {

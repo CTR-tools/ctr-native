@@ -785,6 +785,13 @@ int main(void)
 	TestShippedPresets();
 	TestPresetExecutableDirectory();
 	TestAdventureOptionsWithoutLegacyMigration();
+	CTR_TEST_SECTION("first-run profile selection during a Native trial");
+	NativeConfig_StartNativeTrial();
+	CTR_TEST_CHECK(NativeConfig_ApplyPresetFile(CTR_PRESET_SOURCE_DIR "/vanilla.ini") == CONFIG_LOAD_OK,
+	               "Vanilla can be selected after starting the trial");
+	NativeConfig_BeginRenderFrame();
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_NATIVE, "the command-line trial survives profile selection");
+	CTR_TEST_CHECK_EQ(g_config.raceKartCount, 8, "the other Vanilla settings still apply");
 	CtrTestScratch_Remove("config-tests", NULL);
 	return CtrTest_Summary();
 }

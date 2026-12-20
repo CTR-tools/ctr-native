@@ -831,6 +831,15 @@ static void *NativeConfig_ConfigDestination(const ConfigEntry *entry, void *cont
     return (char *)context + offset;
 }
 
+static bool s_nativeTrial;
+
+void NativeConfig_StartNativeTrial(void)
+{
+    s_nativeTrial = true;
+    g_config.requestedRenderer = RENDERER_NATIVE;
+    NativeConfig_DisableSave();
+}
+
 ConfigLoadResult NativeConfig_ReadPresetDefaults(const char *path)
 {
     NativeConfig candidate = g_config;
@@ -839,6 +848,8 @@ ConfigLoadResult NativeConfig_ReadPresetDefaults(const char *path)
                                                      NativeConfig_ParseLanguageOverride, NULL);
     if (result == CONFIG_LOAD_OK)
     {
+        // First-run profile selection can happen after command-line processing.
+        if (s_nativeTrial) { candidate.requestedRenderer = RENDERER_NATIVE; }
         g_config = candidate;
     }
     return result;
