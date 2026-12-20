@@ -33,18 +33,14 @@ static void TestRendererOption(void)
 		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.requestedRenderer == mode, "renderer round trip");
 	}
 	static const struct { const char *settings; int expected; } cases[] = {
-		{"pgxp = Geometry", RENDERER_PGXP_GEOMETRY},
-		{"pgxp = Perspective", RENDERER_PGXP_PERSPECTIVE},
-		{"renderer = Native\npgxp = Off", RENDERER_NATIVE},
-		{"pgxp = Perspective\nrenderer = Classic", RENDERER_CLASSIC},
-		{"pgxp = Native", RENDERER_CLASSIC},
+		{"renderer = PGXP", RENDERER_PGXP},
 		{"renderer = unknown", RENDERER_CLASSIC},
 	};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
 	{
 		FILE *file = fopen(path, "w");
 		CTR_TEST_CHECK(file && fprintf(file, "[Graphics]\n%s\n", cases[i].settings) > 0 && fclose(file) == 0, "write renderer");
-		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.requestedRenderer == cases[i].expected, "renderer migration");
+		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.requestedRenderer == cases[i].expected, "renderer name parsing");
 	}
 	g_config.requestedRenderer = RENDERER_NATIVE;
 	NativeConfig_BeginRenderFrame();
@@ -53,16 +49,16 @@ static void TestRendererOption(void)
 		const ConfigEntry *entry = &g_configEntries[i];
 		if (entry->key && !strcmp(entry->key, "renderer"))
 		{
-			*(int *)entry->valuePtr = RENDERER_PGXP_PERSPECTIVE;
+			*(int *)entry->valuePtr = RENDERER_PGXP;
 			NativeConfig_ApplyDependencies(entry);
 			break;
 		}
 	}
 	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_NATIVE, "menu edit keeps the native frame intact");
 	NativeConfig_BeginRenderFrame();
-	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP_PERSPECTIVE, "next frame switches to perspective");
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP, "next frame switches to PGXP");
 	g_config.requestedRenderer = RENDERER_NATIVE;
-	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP_PERSPECTIVE, "reverse switch also waits");
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP, "reverse switch also waits");
 	NativeConfig_BeginRenderFrame();
 	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_NATIVE, "next frame switches back to native");
 	remove(path);

@@ -253,7 +253,7 @@ static void TestIssue57Scene(void)
 	u32 ot = 0;
 	idpp.otRangeNormal = idpp.otRangeSecondary = (int)(uintptr_t)&ot;
 	const int viewportSizes[][2] = {{512, 216}, {512, 108}, {256, 108}};
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		for (int viewport = 0; viewport < 3; viewport++)
 		{
@@ -304,7 +304,7 @@ static void TestIssue57Scene(void)
 				{
 					POLY_FT4 *p = &primitives[wheel];
 					CheckSmallQuad(p, &pb);
-					if (mode != PGXP_MODE_OFF)
+					if (mode != RENDERER_CLASSIC)
 					{
 						NativePgxpVertex precise;
 						u32 xy = CTR_PackS16Pair(p->x0, p->y0);
@@ -322,14 +322,14 @@ static void TestIssue57Scene(void)
 		}
 	}
 	NativePgxp_EndFrame();
-	g_config.renderer = PGXP_MODE_OFF;
+	g_config.renderer = RENDERER_CLASSIC;
 }
 
 static void TestSignedCoordinateBoundaries(void)
 {
 	CTR_TEST_SECTION("wheel corners cross either signed-16-bit limit on every world axis");
 	const int distances[] = {32760, 32768, 32776, 40000};
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		g_config.renderer = mode;
 		for (int axis = 0; axis < 3; axis++)
@@ -368,7 +368,7 @@ static void TestSignedCoordinateBoundaries(void)
 							u32 xy = DrawTires_ProjectCorner(&scratch, 0, a, b);
 							CTR_TEST_CHECK(abs((s16)xy - 256) <= 2 && abs((s16)(xy >> 16) - 108) <= 3,
 							               "crossing a coordinate limit keeps every wheel corner near the racer");
-							if (mode != PGXP_MODE_OFF)
+							if (mode != RENDERER_CLASSIC)
 							{
 								NativePgxpVertex precise = {0};
 								NativePgxp_StoreGteSXY(&xy, 14, xy);
@@ -383,7 +383,7 @@ static void TestSignedCoordinateBoundaries(void)
 		}
 	}
 	NativePgxp_EndFrame();
-	g_config.renderer = PGXP_MODE_OFF;
+	g_config.renderer = RENDERER_CLASSIC;
 }
 
 static void TestWideProjectionCompatibility(void)
@@ -397,7 +397,7 @@ static void TestWideProjectionCompatibility(void)
 	pb.matrix_ViewProj = (MATRIX){
 		{{3996, 0, 899}, {0, 4096, 0}, {-899, 0, 3996}}, {0, 0, 0},
 	};
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		for (int i = 0; i < (int)(sizeof(positions) / sizeof(positions[0])); i++)
 		{
@@ -416,7 +416,7 @@ static void TestWideProjectionCompatibility(void)
 			GTERegisters expected = gteRegs;
 			u32 packed = MFC2(14);
 			NativePgxpVertex precise = {0};
-			if (mode != PGXP_MODE_OFF)
+			if (mode != RENDERER_CLASSIC)
 			{
 				NativePgxp_StoreGteSXY(&packed, 14, packed);
 				CTR_TEST_CHECK(NativePgxp_Lookup(&packed, packed, &precise), "ordinary RTPS has a precision shadow");
@@ -432,7 +432,7 @@ static void TestWideProjectionCompatibility(void)
 				CTR_TEST_CHECK_EQ(gteRegs.CP2D.p[reg].d, expected.CP2D.p[reg].d, "wide RTPS preserves IR, screen/depth FIFOs and MAC results");
 			}
 			CTR_TEST_CHECK_EQ(CFC2(31), expected.CP2C.p[31].d, "wide RTPS preserves projection flags");
-			if (mode != PGXP_MODE_OFF)
+			if (mode != RENDERER_CLASSIC)
 			{
 				u32 result = MFC2(14);
 				NativePgxpVertex actual = {0};
@@ -445,7 +445,7 @@ static void TestWideProjectionCompatibility(void)
 		}
 	}
 	NativePgxp_EndFrame();
-	g_config.renderer = PGXP_MODE_OFF;
+	g_config.renderer = RENDERER_CLASSIC;
 }
 
 static void TestCoincidentCorners(void)

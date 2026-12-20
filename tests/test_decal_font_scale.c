@@ -393,7 +393,7 @@ int main(void)
 	CTR_TEST_CHECK(image->code == NATIVE_SCREEN_IMAGE && image->blend && image->points[3].y == 50 &&
 	               image->uv[3][0] == 12 && image->uv[3][1] == 10, "raw icon stores native geometry and texture corners");
 	ResetDrawing();
-	g_config.renderer = RENDERER_PGXP_PERSPECTIVE;
+	g_config.renderer = RENDERER_PGXP;
 	DecalHUD_DrawPolyFT4(&s_icon, 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1));
 	CTR_TEST_CHECK_EQ(screenBindings, 4, "compatibility icon maintains all four shadow entries");
 	g_config.renderer = RENDERER_CLASSIC;

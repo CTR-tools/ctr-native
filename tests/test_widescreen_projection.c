@@ -211,7 +211,7 @@ static void TestPreciseCamera(void)
 	static struct GameTracker game;
 	struct PushBuffer source = {0}, target = {0};
 	PushBuffer_Init(&source, 0, 1);
-	g_config.renderer = PGXP_MODE_GEOMETRY;
+	g_config.renderer = RENDERER_PGXP;
 	const float start[] = {10.25f, 0, 0};
 	const float end[] = {13.75f, 0, 0};
 	source.pos.x = 10;

@@ -9,7 +9,7 @@
 
 static inline bool RenderLevelLod_UsePerspective(void)
 {
-	return NativeProjection_Perspective() && !NativeBench_FullDetail();
+	return NativeProjection_Enabled() && !NativeBench_FullDetail();
 }
 
 // Perspective correction reduces recursive splits only. Changing the BSP

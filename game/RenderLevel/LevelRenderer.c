@@ -300,7 +300,7 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 			RenderLevel_Projection(&view->game->pushBuffer[i], nativeLevelFaces.viewRows[i], nativeLevelFaces.lens[i]);
 		}
 		nativeLevelFaces.hasProjection = true;
-		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && (renderCapture.renderer.nativeModels || NATIVE_PGXP_TEXTURES_ACTIVE());
+		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && (renderCapture.renderer.nativeModels || NATIVE_PGXP_ACTIVE());
 		if (nativeLevelFaces.direct && view->players == 1)
 		{
 			LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows[0], nativeLevelFaces.lens[0]);

@@ -26,35 +26,32 @@ static void LoadBank(int bank, int scale, int translation)
 static void TestSelectedBanks(void)
 {
 	CTR_TEST_SECTION("MVMVA precision falls back to the selected register banks");
-	for (int mode = PGXP_MODE_GEOMETRY; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mx = 0; mx < 3; mx++)
 	{
-		for (int mx = 0; mx < 3; mx++)
+		for (int cv = 0; cv < 4; cv++)
 		{
-			for (int cv = 0; cv < 4; cv++)
+			// CV=2 has the hardware's far-color bug and no PGXP counterpart.
+			if (cv == 2)
 			{
-				// CV=2 has the hardware's far-color bug and no PGXP counterpart.
-				if (cv == 2)
-				{
-					continue;
-				}
-				NativePgxp_EndFrame();
-				memset(&gteRegs, 0, sizeof(gteRegs));
-				g_config.renderer = mode;
-				LoadBank(0, 4096, 100);
-				LoadBank(1, 2048, 200);
-				LoadBank(2, -4096, 300);
-				const s16 input[3] = {40, 80, 120};
-				CTR_GteLoadS16TripletV0(input);
-				doCOP2((1 << 19) | (mx << 17) | (cv << 13) | 0x12);
-				const s16 ir[3] = {C2_IR1, C2_IR2, C2_IR3};
-				float precise[3];
-				CTR_TEST_CHECK(NativeProjection_GetMvmvaResult(ir, precise), "MVMVA exposes its precise result");
-				for (int axis = 0; axis < 3; axis++)
-				{
-					// All operations here are exact integers: PGXP must agree with IR,
-					// including CV=3's zero translation, not silently use bank zero.
-					CTR_TEST_CHECK_NEAR(precise[axis], ir[axis], "without shadows, PGXP and integer MVMVA use the same selected banks");
-				}
+				continue;
+			}
+			NativePgxp_EndFrame();
+			memset(&gteRegs, 0, sizeof(gteRegs));
+			g_config.renderer = RENDERER_PGXP;
+			LoadBank(0, 4096, 100);
+			LoadBank(1, 2048, 200);
+			LoadBank(2, -4096, 300);
+			const s16 input[3] = {40, 80, 120};
+			CTR_GteLoadS16TripletV0(input);
+			doCOP2((1 << 19) | (mx << 17) | (cv << 13) | 0x12);
+			const s16 ir[3] = {C2_IR1, C2_IR2, C2_IR3};
+			float precise[3];
+			CTR_TEST_CHECK(NativeProjection_GetMvmvaResult(ir, precise), "MVMVA exposes its precise result");
+			for (int axis = 0; axis < 3; axis++)
+			{
+				// All operations here are exact integers: PGXP must agree with IR,
+				// including CV=3's zero translation, not silently use bank zero.
+				CTR_TEST_CHECK_NEAR(precise[axis], ir[axis], "without shadows, PGXP and integer MVMVA use the same selected banks");
 			}
 		}
 	}
@@ -64,7 +61,7 @@ static void TestEvictedClipTransform(void)
 {
 	CTR_TEST_SECTION("near clipping survives eviction of the view-projection shadow");
 	NativePgxp_EndFrame();
-	g_config.renderer = PGXP_MODE_GEOMETRY;
+	g_config.renderer = RENDERER_PGXP;
 	LoadBank(0, 4096, 0);
 	CTC2(0, 6);
 	CTC2(0, 7);
@@ -128,11 +125,11 @@ static void TestProjectedTriangle(void)
 {
 	const s16 triangle[][2] = {{0, 0}, {0, 5}, {6, 0}};
 	NativePgxp_EndFrame();
-	g_config.renderer = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = RENDERER_PGXP;
 	CTR_TEST_CHECK_EQ(NativeGte_NclipProjectedTriangle(triangle[0], triangle[1], triangle[2]), -30, "unbound triangle retains integer winding");
 	CTR_TEST_SECTION("projected triangle matches ordered register writes and address reloads");
 	const s16 points[3][2] = {{-2, 7}, {-2, 7}, {8, -4}};
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		g_config.renderer = mode;
 		for (unsigned bindings = 0; bindings < 8; bindings++)
@@ -180,7 +177,7 @@ static void TestProjectedTriangle(void)
 static void TestSharedLevelVertices(void)
 {
 	CTR_TEST_SECTION("Shared level projections preserve RTPT state across slots and views");
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		NativePgxp_EndFrame();
 		g_config.renderer = mode;
@@ -208,7 +205,7 @@ static void TestSharedLevelVertices(void)
 			NativeProjectionRegister precise[3];
 			memcpy(precise, s_projection.fifo, sizeof(precise));
 			gteRegs = start;
-			if (mode != PGXP_MODE_OFF)
+			if (mode != RENDERER_CLASSIC)
 			{
 				memset(s_projection.fifo, 0, sizeof(precise));
 			}
@@ -312,7 +309,7 @@ static void TestTripleProjection(void)
 {
 	CTR_TEST_SECTION("RTPT retains the final state of three successive projections");
 	const s16 points[][3] = {{123, -200, 400}, {-1400, 120, 0}, {300, 75, 1200}};
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		for (int shift = 0; shift <= 1; shift++)
 		{
@@ -355,7 +352,7 @@ static void TestSharedMidpointProjection(void)
 {
 	CTR_TEST_SECTION("Repeated midpoint projections match RTPS across views and fractional inputs");
 	const s16 points[][3] = {{13, -2, 401}, {201, 88, -12}, {13, -2, 401}, {13, -2, 401}, {13, -2, 401}};
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		NativePgxp_EndFrame();
 		g_config.renderer = mode;
@@ -398,7 +395,7 @@ static void TestSharedMidpointProjection(void)
 static void TestSubdivisionMidpoint(void)
 {
 	CTR_TEST_SECTION("Subdivision preserves fractional endpoints and integer clipping");
-	for (int mode = PGXP_MODE_OFF; mode <= PGXP_MODE_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		NativePgxp_EndFrame();
 		g_config.renderer = mode;

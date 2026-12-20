@@ -239,7 +239,7 @@ int main(void)
 	struct DrawLevelOvr1PScratchVertex vertices[4];
 	Reset(60);
 	MakeVertices(vertices, 0);
-	g_config.renderer = PGXP_MODE_GEOMETRY;
+	g_config.renderer = RENDERER_PGXP;
 	const float exact[] = {1.25f, -2.5f, 3.75f};
 	float out[3];
 	const s16 *source = vertices[s_indices[0]].pos;

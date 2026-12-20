@@ -482,8 +482,7 @@ static inline void NativeGpu_MakePolygon(GrVertex *vertex, VERTTYPE *const *poin
 	DrawEnvOffset(&ofsX, &ofsY);
 	memset(vertex, 0, sizeof(*vertex) * count);
 
-	const int mode = NativePgxp_Mode();
-	if (mode == PGXP_MODE_OFF)
+	if (!NATIVE_PGXP_ACTIVE())
 	{
 		for (int i = 0; i < count; i++)
 		{
@@ -493,7 +492,7 @@ static inline void NativeGpu_MakePolygon(GrVertex *vertex, VERTTYPE *const *poin
 		return;
 	}
 
-	bool perspective = mode == PGXP_MODE_PERSPECTIVE;
+	bool perspective = true;
 	float depth[4];
 	for (int i = 0; i < count; i++)
 	{

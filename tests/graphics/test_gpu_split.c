@@ -438,7 +438,7 @@ static void TestPolygonPositions(void)
 	memset(v, 0xff, sizeof(v));
 	activeDrawEnv.ofs[0] = 2;
 	activeDrawEnv.ofs[1] = -1;
-	g_config.renderer = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = RENDERER_PGXP;
 	s_missing = s_points[1];
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(v[0].x == -0.75f && v[1].x == 8 && v[1].y == 7 && v[2].y == -3.5f, "a missing corner keeps its neighbors precise");
@@ -459,13 +459,10 @@ static void TestPolygonPositions(void)
 	s_gpu.uiPhase = false;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(!s_lookups && !v[0].w, "native packet coordinates never consult PGXP outside the HUD");
-	g_config.renderer = RENDERER_PGXP_PERSPECTIVE;
+	g_config.renderer = RENDERER_PGXP;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(s_lookups == 3 && v[0].w == 10, "switching back restores perspective packet lookups");
-	g_config.renderer = PGXP_MODE_GEOMETRY;
-	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
-	CTR_TEST_CHECK(v[0].x == -0.75f && !v[0].w, "geometry mode keeps precise affine coordinates");
-	g_config.renderer = PGXP_MODE_OFF;
+	g_config.renderer = RENDERER_CLASSIC;
 	MakeVertexTriangle(v, s_points[0], s_points[1], s_points[2]);
 	CTR_TEST_CHECK(v[0].x == -1 && v[2].y == -3 && !v[2].w, "classic uses offset integer coordinates");
 	activeDrawEnv.ofs[0] = activeDrawEnv.ofs[1] = 0;
@@ -675,7 +672,7 @@ int main(void)
 	CTR_TEST_CHECK(NativeGpu_TryNativePacket(&paper.tag, NATIVE_EFFECT_QUAD_WORDS) && s_gpu.vertexIndex == 12 &&
 	               quad[8].y == y + 8.25f && quad[11].b == 56, "confetti preserves winding and solid colour");
 	CTR_TEST_SECTION("Precise UI text remains distinct from native sky commands");
-	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP_PERSPECTIVE; mode++)
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 	{
 		g_config.renderer = mode;
 		ClearSplits();
@@ -725,7 +722,7 @@ int main(void)
 	CTR_TEST_SECTION("Resident level commands bypass PGXP");
 	ClearSplits();
 	nativeLevelFaces.direct = true;
-	g_config.renderer = PGXP_MODE_PERSPECTIVE;
+	g_config.renderer = RENDERER_PGXP;
 	union
 	{
 		P_TAG tag;
@@ -895,7 +892,7 @@ int main(void)
 	s_gpu.uiPhase = true;
 	AddSplit(false, true, false, 0);
 	CTR_TEST_CHECK_EQ(s_gpu.splits[1].textureSource, TEXTURE_BASE_ONLY, "native HUD keeps level zero");
-	g_config.renderer = PGXP_MODE_OFF;
+	g_config.renderer = RENDERER_CLASSIC;
 	ClearSplits();
 	s_gpu.uiPhase = true;
 	AddSplit(false, true, false, 0);

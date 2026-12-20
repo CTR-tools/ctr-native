@@ -1157,7 +1157,7 @@ GLint u_viewPaletteLoc;
 //    indexed by screen pixel and must not slide with perspective.
 //  - v_page_clut is flat: it is a per-polygon constant, so interpolation error
 //    could only ever be wrong.
-// Only v_texcoord takes the perspective divide. PGXP Off leaves w at 0, the
+// Only v_texcoord takes the perspective divide. Classic leaves w at 0, the
 // multiply is skipped, and every varying interpolates exactly as before.
 global_variable const char *gpu_shader_common = "	varying vec4 v_texcoord;\n"
                                                 "	noperspective varying vec4 v_color;\n"
@@ -1183,11 +1183,11 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
                                  "		fragColor.a = float(psxDrawMaskSet);\n"
                                  "	}\n";
 
-// NOTE: a_position.z is the PGXP perspective divisor (0 = affine). Scaling the
+// NOTE: a_position.z is the perspective divisor (0 = affine). Scaling the
 // whole clip position by it leaves the screen position unchanged after the
 // divide but makes the rasteriser interpolate varyings in perspective, which is
 // the perspective-correct texture mapping the option asks for. Affine polygons
-// keep w at 0 and multiply by 1, so this is a no-op with PGXP Off.
+// keep w at 0 and multiply by 1, so this is a no-op in Classic.
 #define GTE_PERSPECTIVE_CORRECTION                                                                          \
 	"	gl_Position = Projection * vec4(screen.xy, 0.0, 1.0);\n" \
 	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n"

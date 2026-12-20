@@ -108,7 +108,7 @@ int main(void)
 	CTR_TEST_SECTION("Native ends the scene without changing PGXP state");
 	g_config.renderer = RENDERER_NATIVE;
 	CheckTick(0, START "bots laps " FINISH);
-	g_config.renderer = RENDERER_PGXP_GEOMETRY;
+	g_config.renderer = RENDERER_PGXP;
 	CTR_TEST_SECTION("the original level pass gates race progress");
 	CheckTick(0, START "bots laps ui " FINISH);
 	postLevel = false;

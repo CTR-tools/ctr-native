@@ -152,9 +152,9 @@ static void TestSplitScreenScratch(void)
 int main(void)
 {
 	const int custom = NATIVE_TRACK_CUSTOM_ID_BASE;
-	g_config.renderer = RENDERER_PGXP_GEOMETRY;
-	CTR_TEST_CHECK(!RenderLevelLod_UsePerspective(), "geometry-only keeps affine subdivision");
-	g_config.renderer = RENDERER_PGXP_PERSPECTIVE;
+	g_config.renderer = RENDERER_CLASSIC;
+	CTR_TEST_CHECK(!RenderLevelLod_UsePerspective(), "Classic keeps affine subdivision");
+	g_config.renderer = RENDERER_PGXP;
 	CTR_TEST_CHECK(RenderLevelLod_UsePerspective(), "perspective limits distant subdivision");
 	g_config.renderer = RENDERER_NATIVE;
 	CTR_TEST_CHECK(RenderLevelLod_UsePerspective(), "native shares perspective subdivision");

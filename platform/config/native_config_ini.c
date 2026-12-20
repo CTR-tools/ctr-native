@@ -130,12 +130,10 @@ ConfigLoadResult NativeConfig_ReadFile(const char *path, void *context, ConfigDe
             continue;
         }
         const ConfigEntry *entry = NULL;
-        bool legacy = false;
         for (int i = 0; i < entryCount; i++)
         {
             if (strcmp(section, entries[i].section) != 0) { continue; }
-            legacy = entries[i].legacy && strcmp(line.key, entries[i].legacy->key) == 0;
-            if (legacy || strcmp(line.key, entries[i].key) == 0)
+            if (strcmp(line.key, entries[i].key) == 0)
             {
                 entry = &entries[i];
                 break;
@@ -146,24 +144,13 @@ ConfigLoadResult NativeConfig_ReadFile(const char *path, void *context, ConfigDe
             if (mode == CONFIG_PARSE_STRICT) { result = CONFIG_LOAD_INVALID; break; }
             continue;
         }
-        // The current key wins in either order, independently for each file.
-        if (legacy && entryRead && entryRead[entry - entries]) { continue; }
         void *target = destination(entry, context);
-        const ConfigEntry *schema = legacy ? entry->legacy : entry;
-        if (schema->type == CFG_ENUM && entry->legacy)
-        {
-            if (!NativeConfig_ParseEnum(schema, line.value, target, CONFIG_PARSE_STRICT))
-            {
-                if (mode == CONFIG_PARSE_STRICT) { result = CONFIG_LOAD_INVALID; break; }
-                *(int *)target = entry->enumValues[0].value;
-            }
-        }
-        else if (!NativeConfig_ParseValue(entry, line.value, target, mode, parseOverride))
+        if (!NativeConfig_ParseValue(entry, line.value, target, mode, parseOverride))
         {
             result = CONFIG_LOAD_INVALID;
             break;
         }
-        if (!legacy && entryRead != NULL)
+        if (entryRead != NULL)
         {
             entryRead[entry - entries] = true;
         }

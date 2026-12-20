@@ -140,24 +140,11 @@ enum
     BOSS_CUTSCENES_SKIP = 2,
 };
 
-// Sub-pixel vertex precision, implemented in platform/native_pgxp.c. The PS1
-// GTE truncates every RTPS/RTPT projection to an integer SXY before the CPU
-// stores it into a GPU packet; keeping the fractional position and view depth
-// next to that integer removes the polygon wobble as the camera moves.
-enum
-{
-    PGXP_MODE_OFF = 0,
-    // Sub-pixel vertex positions, retail affine texture mapping.
-    PGXP_MODE_GEOMETRY = 1,
-    // Sub-pixel vertex positions and perspective-correct texture mapping.
-    PGXP_MODE_PERSPECTIVE = 2,
-};
-
 enum NativeRendererMode
 {
-    RENDERER_CLASSIC = PGXP_MODE_OFF,
-    RENDERER_PGXP_GEOMETRY = PGXP_MODE_GEOMETRY,
-    RENDERER_PGXP_PERSPECTIVE = PGXP_MODE_PERSPECTIVE,
+    RENDERER_CLASSIC,
+    // Sub-pixel vertex positions and perspective-correct texture mapping.
+    RENDERER_PGXP,
     RENDERER_NATIVE,
 };
 
@@ -186,7 +173,6 @@ typedef struct ConfigEntry {
     int numEnumValues;                  // number of entries in enumValues
     bool availableDuringPause; // false = visible but read-only while a session is paused
     const char *intSuffix; // CFG_INT display suffix; NULL uses "%"
-    const struct ConfigEntry *legacy; // read-only alias with its original value table
 } ConfigEntry;
 
 // CFG_ACTION and CFG_SUBSECTION have no g_config backing or file representation.

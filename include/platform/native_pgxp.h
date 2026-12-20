@@ -22,32 +22,12 @@ typedef NativeProjectionVertex NativePgxpVertex;
 // the packet actually holds, so anything the game computed some other way falls
 // back to retail data.
 
-static inline int NativePgxp_Mode(void)
-{
-	switch (g_config.renderer)
-	{
-	case RENDERER_PGXP_PERSPECTIVE:
-		return PGXP_MODE_PERSPECTIVE;
-	case RENDERER_PGXP_GEOMETRY:
-		return PGXP_MODE_GEOMETRY;
-	default:
-		return PGXP_MODE_OFF;
-	}
-}
-
-#define NATIVE_PGXP_ACTIVE()          (NativePgxp_Mode() != PGXP_MODE_OFF)
-#define NATIVE_PGXP_GEOMETRY_ACTIVE() (NativePgxp_Mode() >= PGXP_MODE_GEOMETRY)
-#define NATIVE_PGXP_TEXTURES_ACTIVE() (NativePgxp_Mode() >= PGXP_MODE_PERSPECTIVE)
+#define NATIVE_PGXP_ACTIVE() (g_config.renderer == RENDERER_PGXP)
 
 // Native carries precise coordinates directly. Only PGXP tracks packet addresses.
 static inline bool NativeProjection_Enabled(void)
 {
 	return g_config.renderer == RENDERER_NATIVE || NATIVE_PGXP_ACTIVE();
-}
-
-static inline bool NativeProjection_Perspective(void)
-{
-	return g_config.renderer == RENDERER_NATIVE || NATIVE_PGXP_TEXTURES_ACTIVE();
 }
 
 // gGT->db[0] and db[1] allocate their primitive memory separately, so the

@@ -79,7 +79,7 @@ both paths, then compare the confirmed image, VRAM and tick trace against
 a run without the probe. A zero indexed count means the tested scene did
 not exercise the shader lookup.
 
-Use `--bench-level-projection` with PGXP Perspective to compare GPU projection
+Use `--bench-level-projection` with PGXP to compare GPU projection
 against the positions submitted by Classic. This implies `--bench-level-mesh`.
 The vertex shader projects resident positions with the view's PGXP matrix.
 A separate transform feedback pass reads the results without rasterizing them.
@@ -94,7 +94,7 @@ coordinates. `over1/256` counts errors above 1/256 of a game pixel. Inspect
 `affine`, `invalid` and readback `failures` separately. A zero measured count
 cannot establish projection accuracy.
 
-Use `--bench-level-raster` with PGXP Perspective to draw eligible resident
+Use `--bench-level-raster` with PGXP to draw eligible resident
 faces with GPU-projected screen coordinates, depth and dithering. The 1P
 renderer links a 24-byte native command into the existing ordering table
 instead of writing a GT3 or GT4 and its PGXP shadow. The command carries
@@ -214,7 +214,7 @@ Sunset Vista protocol below.
 
 ### Repeated Sunset Vista runs on Windows
 
-Build the Release diagnostics target in `build-diag` with PGXP Perspective
+Build the Release diagnostics target in `build-diag` with PGXP
 selected. From the repository root, freeze the initial build once. After
 each code change rebuild the target and provide the last measured series.
 
