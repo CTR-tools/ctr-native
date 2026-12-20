@@ -128,9 +128,10 @@ static void TestSurfaceVisibility(void)
 	LevelSurface_Begin(&view, rows, lens);
 	bool animated[] = {false, true};
 	struct LevelMesh mesh = {.indices = &indices, .animated = animated, .surfaces = &surface, .surfaceView = view};
-	struct LevelSurfaceResult results[2] = {0};
+	struct LevelSectorResult results[2] = {0};
 	struct LevelSectorJob job = {.view = view, .count = len(animated), .mesh = &mesh,
 	                             .vertices = vertices, .threshold = 100, .results = results};
+	surface.directGrid = true;
 	job.matrix.m[2][2] = FP_ONE;
 	CTR_TEST_CHECK(LevelSectors_Matches(&job, &view, &job.matrix, 100), "same camera and LOD");
 	MATRIX moved = job.matrix;
@@ -140,20 +141,22 @@ static void TestSurfaceVisibility(void)
 	struct LevelSurfaceView rotated = view;
 	rotated.sides[0][0] += 1;
 	CTR_TEST_CHECK(!LevelSectors_Matches(&job, &rotated, &job.matrix, 100), "changed projection");
-	results[1].farthest = 42;
+	results[1].surface.farthest = 42;
 	LevelSectors_Prepare(&job);
-	CTR_TEST_CHECK(results[0].farthest == 100 && results[0].first && results[0].second, "static sector at LOD boundary");
-	CTR_TEST_CHECK(results[1].farthest == 42, "animated block left to main thread");
+	CTR_TEST_CHECK(results[0].surface.farthest == 100 && results[0].surface.first && results[0].surface.second, "static sector at LOD boundary");
+	CTR_TEST_CHECK(results[1].surface.farthest == 42, "animated block left to main thread");
 	job.view.sides[0][3] = -100000;
 	LevelSectors_Prepare(&job);
-	CTR_TEST_CHECK(results[0].outside, "worker marks a rejected surface for either draw list");
+	CTR_TEST_CHECK(results[0].surface.outside, "worker marks a rejected surface for either draw list");
 	job.view = view;
 	job.threshold++;
 	LevelSectors_Prepare(&job);
-	CTR_TEST_CHECK(!results[0].farthest, "refresh near transition on the next view");
+	CTR_TEST_CHECK(!results[0].surface.farthest, "refresh near transition on the next view");
+	CTR_TEST_CHECK(results[0].minimum == 100 && results[0].depth[8] == 100, "near grids keep all nine depths");
 	job.matrix.t[2] = UINT16_MAX;
 	LevelSectors_Prepare(&job);
-	CTR_TEST_CHECK(results[0].farthest == UINT16_MAX, "saturated ordering depth");
+	CTR_TEST_CHECK(results[0].surface.farthest == UINT16_MAX, "saturated ordering depth");
+	CTR_TEST_CHECK(!results[0].minimum, "overflow requires clipping checks");
 	const SVec3 *anchor = &vertices[1].pos;
 	CTR_TEST_CHECK(!LevelSurface_Outside(&surface, &view), "centered surface");
 	CTR_TEST_CHECK(LevelSurface_Front(surface.normal[0], view.eye, anchor) &&

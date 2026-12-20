@@ -7863,7 +7863,7 @@ static int Ovr226_800a1128_DispatchFullDynamicTransitionGrid(struct PushBuffer *
 	    pb, primMem, block, projected, DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_LIST), texture, 0);
 }
 
-static const struct LevelSurfaceResult *preparedSurfaces;
+static const struct LevelSectorResult *preparedSurfaces;
 
 static u32 DrawLevelOvr1P_SurfaceBlend(const struct TextureLayout *texture)
 {
@@ -7881,7 +7881,7 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		return false;
 	}
 
-	const struct LevelSurfaceResult result = preparedSurfaces ? preparedSurfaces[number] : LevelSectors_Project(job, number);
+	const struct LevelSurfaceResult result = preparedSurfaces ? preparedSurfaces[number].surface : LevelSectors_Project(job, number, NULL);
 	const int farthest = result.farthest;
 	const enum LevelRepeat repeat = residentMesh.surfaces[number].repeat;
 	if (!result.outside && (!farthest || repeat == LEVEL_REPEAT_GRID ||
@@ -8422,7 +8422,8 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 	const u16 *indices = residentMesh.indices[number];
 	const bool animated = residentMesh.animated[number];
 	const struct LevVertex *vertices = animated ? drawingMesh->ptrVertexArray : residentVertices;
-	u16 depth[len(block->index)];
+	u16 localDepth[len(block->index)];
+	const u16 *depth = localDepth;
 	const struct MainRenderLevelGeometryScratch *lod = DrawLevelOvr1P_RenderScratch();
 	bool inlineDetail = surface->nearGrid && !animated;
 	struct TextureLayout *textures[4];
@@ -8431,7 +8432,16 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 		return false;
 	}
 	const int minimum = inlineDetail ? DrawLevelOvr1P_GetDepthClipThreshold() : lod->topLevelNearDepthThreshold;
-	if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, minimum, depth))
+	if (preparedSurfaces && !animated)
+	{
+		const struct LevelSectorResult *result = &preparedSurfaces[number];
+		if (!result->minimum || result->minimum < minimum)
+		{
+			return false;
+		}
+		depth = result->depth;
+	}
+	else if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, minimum, localDepth))
 	{
 		return false;
 	}
@@ -8503,7 +8513,7 @@ static int DrawLevelOvr1P_EmitBspListQuadBlock(struct PushBuffer *pb, struct Pri
 	if (drawingMesh && nativeLevelFaces.direct && LevelFaces_Block(block, &number))
 	{
 		if (!residentMesh.animated[number] &&
-		    (preparedSurfaces ? preparedSurfaces[number].outside : LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView)))
+		    (preparedSurfaces ? preparedSurfaces[number].surface.outside : LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView)))
 		{
 			residentMesh.surfaceCulls++;
 			return 1;

@@ -10,6 +10,13 @@ struct LevelSurfaceResult
 	bool first, second, outside;
 };
 
+struct LevelSectorResult
+{
+	struct LevelSurfaceResult surface;
+	u16 depth[len(((struct QuadBlock *)0)->index)];
+	u16 minimum;
+};
+
 struct LevelSectorJob
 {
 	struct LevelSurfaceView view;
@@ -18,7 +25,7 @@ struct LevelSectorJob
 	const struct LevVertex *vertices;
 	MATRIX matrix;
 	int threshold;
-	struct LevelSurfaceResult *results;
+	struct LevelSectorResult *results;
 };
 
 static inline s64 LevelSectors_Depth(const MATRIX *matrix, const SVec3 *v)
@@ -28,7 +35,7 @@ static inline s64 LevelSectors_Depth(const MATRIX *matrix, const SVec3 *v)
 	return matrix->t[2] + (z >> 12);
 }
 
-static inline struct LevelSurfaceResult LevelSectors_Project(const struct LevelSectorJob *job, size_t number)
+static inline struct LevelSurfaceResult LevelSectors_Project(const struct LevelSectorJob *job, size_t number, struct LevelSectorResult *grid)
 {
 	const struct LevelSurface *surface = &job->mesh->surfaces[number];
 	const struct LevelSurfaceView *view = &job->view;
@@ -39,19 +46,46 @@ static inline struct LevelSurfaceResult LevelSectors_Project(const struct LevelS
 
 	const u16 *indices = job->mesh->indices[number];
 	int farthest = 0;
-	for (int i = 0; i < 4; i++)
+	bool coarse = true;
+	const bool detailed = grid && surface->directGrid;
+	const int count = detailed ? len(grid->depth) : 4;
+	if (detailed)
+	{
+		grid->minimum = UINT16_MAX;
+	}
+	for (int i = 0; i < count; i++)
 	{
 		const SVec3 *v = &job->vertices[indices[i]].pos;
 		const s64 depth = LevelSectors_Depth(&job->matrix, v);
-		if (depth < job->threshold || depth <= 0)
+		if (detailed)
 		{
-			// A zero depth leaves the transition grid to the main thread.
-			return (struct LevelSurfaceResult){0};
+			// Zero rejects the whole grid, including overflow. The outer
+			// rectangle instead uses a saturated ordering depth.
+			grid->depth[i] = depth > 0 && depth <= UINT16_MAX ? (u16)depth : 0;
+			if (grid->depth[i] < grid->minimum)
+			{
+				grid->minimum = grid->depth[i];
+			}
 		}
-		if (depth > farthest)
+		if (i < 4)
 		{
-			farthest = depth > UINT16_MAX ? UINT16_MAX : (int)depth;
+			if (depth < job->threshold || depth <= 0)
+			{
+				if (!detailed)
+				{
+					return (struct LevelSurfaceResult){0};
+				}
+				coarse = false;
+			}
+			if (depth > farthest)
+			{
+				farthest = depth > UINT16_MAX ? UINT16_MAX : (int)depth;
+			}
 		}
+	}
+	if (!coarse)
+	{
+		return (struct LevelSurfaceResult){0};
 	}
 
 	const SVec3 *anchor = &job->vertices[indices[1]].pos;
@@ -69,7 +103,8 @@ static void LevelSectors_Prepare(void *context)
 	{
 		if (!job->mesh->animated[number])
 		{
-			job->results[number] = LevelSectors_Project(job, number);
+			struct LevelSectorResult *result = &job->results[number];
+			result->surface = LevelSectors_Project(job, number, result);
 		}
 	}
 }
