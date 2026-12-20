@@ -198,6 +198,16 @@ static void CheckFades(void)
 
 int main(void)
 {
+	CTR_TEST_SECTION("host texture command headers");
+	DR_PSYX_TEX bind = {0};
+	g_config.renderer = RENDERER_NATIVE;
+	SetPsyXTexture(&bind, 42, 64, 32);
+	CTR_TEST_CHECK(CTR_GPU_ReadTagWord(&bind) == NativeCommand_Header(NATIVE_SCREEN_TEXTURE_WORDS), "bind replaces stale link bytes");
+	SetPsyXTexture(&bind, 0, 0, 0);
+	CTR_TEST_CHECK(NativeCommand_IsHeader(CTR_GPU_ReadTagWord(&bind)), "reset has a native header");
+	g_config.renderer = RENDERER_CLASSIC;
+	SetPsyXTexture(&bind, 42, 64, 32);
+	CTR_TEST_CHECK(getlen(&bind) == 2, "classic retains the linked texture command");
 	CTR_TEST_SECTION("window fades");
 	CheckFades();
 	CTR_TEST_SECTION("multiplayer Wumpa and kart offscreen backgrounds");

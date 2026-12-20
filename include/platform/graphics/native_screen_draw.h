@@ -22,6 +22,13 @@ enum
 	NATIVE_SCREEN_ADDITIVE_PANEL,
 };
 
+// Host texture binds bracket UI draws. A zero handle restores page sampling.
+enum
+{
+	NATIVE_SCREEN_TEXTURE = 0xb1,
+	NATIVE_SCREEN_TEXTURE_WORDS = 2,
+};
+
 struct NativeScreenImage
 {
 	u32 link;

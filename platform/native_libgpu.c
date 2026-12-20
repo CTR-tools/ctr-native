@@ -10,6 +10,7 @@
 
 #include <platform/native_renderer.h>
 #include <platform/native_gpu.h>
+#include <platform/graphics/native_screen_draw.h>
 #include <platform/graphics/native_text_vertices.h>
 #include <platform/native_perf.h>
 #include <platform/native_pgxp.h>
@@ -301,9 +302,16 @@ void SetDrawMove(DR_MOVE *p, RECT16 *rect, int x, int y)
 
 void SetPsyXTexture(DR_PSYX_TEX *p, u32 texture, int width, int height)
 {
-	p->code[0] = 0xb1000000 | (texture & 0xffffff);
+	p->code[0] = ((u32)NATIVE_SCREEN_TEXTURE << 24) | (texture & 0xffffff);
 	p->code[1] = ((u32)width & 0xfff) | (((u32)height & 0xfff) << 16);
-	setlen(p, 2);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		CTR_GPU_WriteTagWord(p, NativeCommand_Header(NATIVE_SCREEN_TEXTURE_WORDS));
+	}
+	else
+	{
+		setlen(p, NATIVE_SCREEN_TEXTURE_WORDS);
+	}
 }
 
 uint32_t DrawSyncCallback(void (*func)(void))

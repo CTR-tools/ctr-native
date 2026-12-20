@@ -620,6 +620,14 @@ int main(void)
 	DrawEnvOffset(&x, &y);
 	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(&projected.tag, NATIVE_QUAD_WORDS - 1), "reject incomplete projected command");
 	u32 *commands[] = {&projected.cmd.link};
+	DR_PSYX_TEX bind = {.code = {((u32)NATIVE_SCREEN_TEXTURE << 24) | 42, (32u << 16) | 64}};
+	CTR_GPU_WriteTagWord(&bind, NativeCommand_Header(NATIVE_SCREEN_TEXTURE_WORDS));
+	u32 *binding[] = {&bind.tag};
+	CTR_TEST_CHECK(NativeGpu_DecodeList(binding, 1) && s_gpu.overrideTexture == 42 &&
+	               s_gpu.overrideTextureWidth == 64 && s_gpu.overrideTextureHeight == 32, "native icon selects its host texture");
+	bind.code[0] = (u32)NATIVE_SCREEN_TEXTURE << 24;
+	bind.code[1] = 0;
+	CTR_TEST_CHECK(NativeGpu_DecodeList(binding, 1) && !s_gpu.overrideTexture, "native icon restores page sampling");
 	expectedErrors = 3;
 	projected.cmd.link = NATIVE_QUAD_WORDS << 24;
 	CTR_TEST_CHECK(!NativeGpu_DecodeList(commands, 1), "native lists reject even recognizable legacy payloads");

@@ -1799,11 +1799,23 @@ static void NativeGpu_ApplyView(const struct NativeViewCommand *view)
 	}
 }
 
+static void NativeGpu_BindScreenTexture(const DR_PSYX_TEX *command)
+{
+	s_gpu.overrideTexture = command->code[0] & 0xffffff;
+	s_gpu.overrideTextureWidth = command->code[1] & 0xfff;
+	s_gpu.overrideTextureHeight = (command->code[1] >> 16) & 0xfff;
+}
+
 static inline bool NativeGpu_TryNativePacket(const void *tag, int words)
 {
 	// Native streams share an eight-byte prefix. The first three bytes
 	// are opaque here, including when a compatibility link occupies them.
 	const u8 code = ((const u8 *)tag)[offsetof(struct NativeLevelCommand, code)];
+	if (words == NATIVE_SCREEN_TEXTURE_WORDS && code == NATIVE_SCREEN_TEXTURE)
+	{
+		NativeGpu_BindScreenTexture(tag);
+		return true;
+	}
 	if (words == NATIVE_SCREEN_TRIANGLE_WORDS && code >= NATIVE_SCREEN_TRIANGLE && code <= NATIVE_SCREEN_ARROW)
 	{
 		const struct NativeScreenTriangle *triangle = tag;
@@ -2954,11 +2966,8 @@ internal int ProcessPsyXPrims(P_TAG *polyTag)
 	{
 	case 0x01:
 	{
-		DR_PSYX_TEX *psytex = (DR_PSYX_TEX *)polyTag;
-		s_gpu.overrideTexture = psytex->code[0] & 0xFFFFFF;
-		s_gpu.overrideTextureWidth = psytex->code[1] & 0xFFF;
-		s_gpu.overrideTextureHeight = psytex->code[1] >> 16 & 0xFFF;
-		return 2;
+		NativeGpu_BindScreenTexture((const DR_PSYX_TEX *)polyTag);
+		return NATIVE_SCREEN_TEXTURE_WORDS;
 	}
 	case 0x02:
 	{
