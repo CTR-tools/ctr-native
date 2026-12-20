@@ -51,8 +51,9 @@ int VehPhysForce_ScaleValue(const struct Driver *driver, int value)
 	return value;
 }
 
-void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
+static void VehPhysForce_BuildAxisAngle(MATRIX *m, s16 *normVec, s32 angle, bool direct)
 {
+	(void)direct;
 	(void)normVec;
 	(void)angle;
 	memset(m, 0, sizeof(*m));

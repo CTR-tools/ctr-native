@@ -360,7 +360,7 @@ void VehGroundShadow_Main(struct GameTracker *tracker)
 				retailCallState[0] = (u32)culledState;
 				retailCallState[1] = (u32)readyState;
 				retailCallState[2] = (u32)localVector;
-				VehPhysForce_RotAxisAngle(axisMatrix, axisVector, axisAngle);
+				VehPhysForce_BuildAxisAngle(axisMatrix, axisVector, axisAngle, g_config.renderer == RENDERER_NATIVE);
 				CTR_PSX_FORGET_VALUE(axisMatrix);
 				if (!native)
 				{

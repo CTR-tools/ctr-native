@@ -1754,7 +1754,7 @@ SQUASH_STRETCH_DONE:
 #define VEH_ROT_SRA(value, shift)      CTR_MipsSra((value), (shift))
 #define VEH_ROT_DIV(dividend, divisor) CTR_MipsDiv((dividend), (divisor))
 
-void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
+static void VehPhysForce_BuildAxisAngle(MATRIX *m, s16 *normVec, s32 angle, bool direct)
 {
 	register s16 *normalVector CTR_PSX_REGISTER("$24");
 	register MATRIX *matrix CTR_PSX_REGISTER("$15");
@@ -1828,9 +1828,20 @@ TrigReady:
 	register int shift CTR_PSX_REGISTER("$3");
 	s16 generatedColumn[3];
 
-	MTC2((u32)denom, 30);
-	CTR_PSX_GTE_PIPELINE_DELAY();
-	shift = (s32)MFC2(31);
+	if (direct)
+	{
+		shift = 32;
+		for (u32 bits = denom < 0 ? ~(u32)denom : (u32)denom; bits; bits >>= 1)
+		{
+			shift--;
+		}
+	}
+	else
+	{
+		MTC2((u32)denom, 30);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		shift = (s32)MFC2(31);
+	}
 
 	if (denom == 0)
 	{
@@ -1884,6 +1895,16 @@ TrigReady:
 	generatedColumn[2] = (s16)outZ;
 	matrix->m[2][2] = generatedColumn[2];
 
+	if (direct)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			const int j = (i + 1) % 3, k = (i + 2) % 3;
+			matrix->m[i][0] = ((s64)normalVector[j] * generatedColumn[k] - (s64)normalVector[k] * generatedColumn[j]) >> 12;
+		}
+		return;
+	}
+
 	// NOTE(aalhendi): Retail uses GTE OP(sf=12) with the normal and generated
 	// columns to derive the first matrix column.
 	{
@@ -1915,6 +1936,11 @@ TrigReady:
 		matrix->m[2][0] = (s16)gteZ;
 	}
 }
+}
+
+void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
+{
+	VehPhysForce_BuildAxisAngle(m, normVec, angle, false);
 }
 
 #undef VEH_ROT_DIV

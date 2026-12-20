@@ -181,7 +181,7 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 	if (height > VEH_GROUND_SHADOW_FOOTPRINT_FULL_HEIGHT) { height = VEH_GROUND_SHADOW_FOOTPRINT_FULL_HEIGHT; }
 
 	MATRIX axes;
-	VehPhysForce_RotAxisAngle(&axes, CTR_VECTOR_DATA(&driver->AxisAngle3_normalVec), driver->rotCurr.y);
+	VehPhysForce_BuildAxisAngle(&axes, CTR_VECTOR_DATA(&driver->AxisAngle3_normalVec), driver->rotCurr.y, g_config.renderer == RENDERER_NATIVE);
 	if (g_config.renderer != RENDERER_NATIVE)
 	{
 		VECTOR origin = {0};
