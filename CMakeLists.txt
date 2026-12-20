@@ -53,7 +53,7 @@ function(ctr_native_apply_common_options target)
         )
     else()
         target_compile_options(${target} PRIVATE
-            -msse
+            -msse2
             -Wenum-conversion
             -Wenum-compare
             -Wswitch-enum
