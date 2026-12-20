@@ -482,7 +482,8 @@ static inline void NativeGpu_MakePolygon(GrVertex *vertex, VERTTYPE *const *poin
 	DrawEnvOffset(&ofsX, &ofsY);
 	memset(vertex, 0, sizeof(*vertex) * count);
 
-	if (NativeGpu_ScreenCoordinates())
+	const int mode = NativePgxp_Mode();
+	if (mode == PGXP_MODE_OFF)
 	{
 		for (int i = 0; i < count; i++)
 		{
@@ -492,25 +493,21 @@ static inline void NativeGpu_MakePolygon(GrVertex *vertex, VERTTYPE *const *poin
 		return;
 	}
 
-	const int mode = NativePgxp_Mode();
 	bool perspective = mode == PGXP_MODE_PERSPECTIVE;
 	float depth[4];
 	for (int i = 0; i < count; i++)
 	{
 		const VERTTYPE *point = points[i];
 		assert(point);
-		if (mode != PGXP_MODE_OFF)
+		NativePgxpVertex precise;
+		const u32 sxy = (u16)point[0] | ((u32)(u16)point[1] << 16);
+		if (NativePgxp_Lookup(point, sxy, &precise))
 		{
-			NativePgxpVertex precise;
-			const u32 sxy = (u16)point[0] | ((u32)(u16)point[1] << 16);
-			if (NativePgxp_Lookup(point, sxy, &precise))
-			{
-				vertex[i].x = precise.x + ofsX;
-				vertex[i].y = precise.y + ofsY;
-				depth[i] = precise.w;
-				perspective &= precise.w > 0.0f;
-				continue;
-			}
+			vertex[i].x = precise.x + ofsX;
+			vertex[i].y = precise.y + ofsY;
+			depth[i] = precise.w;
+			perspective &= precise.w > 0.0f;
+			continue;
 		}
 		vertex[i].x = point[0] + ofsX;
 		vertex[i].y = point[1] + ofsY;
@@ -1528,7 +1525,7 @@ internal void NativeGpu_PrefetchPacket(const u8 *packet)
 	enum { PACKET_CACHE_LINE = 64 };
 	_mm_prefetch((const char *)packet, _MM_HINT_T0);
 	_mm_prefetch((const char *)packet + PACKET_CACHE_LINE, _MM_HINT_T0);
-	if (!NativeGpu_ScreenCoordinates() && NATIVE_PGXP_ACTIVE())
+	if (NATIVE_PGXP_ACTIVE())
 	{
 		const unsigned words = getlen(packet);
 		if (NativeGpu_HasPolygonShadow(packet, words))
