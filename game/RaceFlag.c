@@ -2,6 +2,7 @@
 #include "RenderBucket/ScreenElements.h"
 #include "RaceFlagFrame.h"
 #include <ctr_gte_transfer.h>
+#include "RenderLevel/ViewProjection.h"
 #include <widescreen.h>
 
 #define RACE_FLAG_MATRIX data.matrixTitleFlag
@@ -661,6 +662,23 @@ static void RaceFlag_ScaleScreenX(u32 *points, int count, int factor)
 	}
 }
 
+static void RaceFlag_ProjectRow(const MATRIX *matrix, SVECTOR *positions, u32 *out)
+{
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
+		gte_rtpt();
+		CTR_GteStorePositionsXY(out, out + 1, out + 2);
+		return;
+	}
+	static const struct PushBuffer view = {.rect = {.w = 512, .h = 240}, .distanceToScreen_PREV = 256};
+	for (int i = 0; i < RACE_FLAG_SCREEN_POINTS_PER_ROW; i++)
+	{
+		const u32 xy = CTR_PackS16Pair(positions[i].vx, positions[i].vy);
+		out[i] = ViewProjection_Local(&view, matrix->m, matrix->t, xy, positions[i].vz).screen.value;
+	}
+}
+
 static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 {
 	s16 flagPosition = frame->position;
@@ -696,10 +714,13 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 	const int pointsPerColumn = screenRows * RACE_FLAG_SCREEN_POINTS_PER_ROW;
 	// Reduce horizontal recession so the compressed flag still spans the viewport.
 	flagMatrix.m[2][0] = flagMatrix.m[2][0] * aspectFactor / 1000;
-	CTR_GteSetRotMatrix(&flagMatrix);
-	CTR_GteSetTransMatrix(&flagMatrix);
-	CTR_GteSetGeomOffset(256, 120);
-	gte_SetGeomScreen(256);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTR_GteSetRotMatrix(&flagMatrix);
+		CTR_GteSetTransMatrix(&flagMatrix);
+		CTR_GteSetGeomOffset(256, 120);
+		gte_SetGeomScreen(256);
+	}
 	poly = 0;
 	writeScreen = RACE_FLAG_SCREEN_BASE;
 	toggle = 1;
@@ -724,12 +745,10 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 			rippleAngle += RACE_FLAG_RIPPLE_STEP;
 		}
 
-		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
-		gte_rtpt();
+		RaceFlag_ProjectRow(&flagMatrix, positions, writeScreen);
 		positions[0].vy += RACE_FLAG_ROW_HEIGHT;
 		positions[1].vy += RACE_FLAG_ROW_HEIGHT;
 		positions[2].vy += RACE_FLAG_ROW_HEIGHT;
-		CTR_GteStorePositionsXY(writeScreen, writeScreen + 1, writeScreen + 2);
 		RaceFlag_ScaleScreenX(writeScreen, RACE_FLAG_SCREEN_POINTS_PER_ROW, aspectFactor);
 		writeScreen += 3;
 	}
@@ -763,8 +782,6 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 			rippleAngle += RACE_FLAG_RIPPLE_STEP;
 		}
 
-		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
-		gte_rtpt();
 		segment = 0;
 		row = 0;
 		do
@@ -776,7 +793,7 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 			++row;
 			if (row < screenRows + 1)
 			{
-				CTR_GteStorePositionsXY(writeScreen + 1, writeScreen + 2, writeScreen + 3);
+				RaceFlag_ProjectRow(&flagMatrix, positions, writeScreen + 1);
 				RaceFlag_ScaleScreenX(writeScreen + 1, RACE_FLAG_SCREEN_POINTS_PER_ROW, aspectFactor);
 				if (row < screenRows)
 				{
@@ -790,8 +807,6 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 					positions[0].vy += RACE_FLAG_ROW_HEIGHT;
 					positions[1].vy += RACE_FLAG_ROW_HEIGHT;
 					positions[2].vy += RACE_FLAG_ROW_HEIGHT;
-					CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
-					gte_rtpt();
 				}
 			}
 			{

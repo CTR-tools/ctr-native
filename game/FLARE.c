@@ -48,7 +48,7 @@ static u32 *FLARE_DepthSlot(struct PushBuffer *pb, s32 depth)
 	return pb->ptrOT + depth;
 }
 
-static void FLARE_DrawNative(struct PrimMem *memory, struct PushBuffer *pb, const struct Icon *icon, u32 texWord1)
+static void FLARE_DrawNative(struct PrimMem *memory, struct PushBuffer *pb, const struct Icon *icon, u32 texWord1, const int origin[3], const s16 rotation[3][3])
 {
 	// Mirror each quadrant around the bright centre. The native quad order
 	// follows the perimeter rather than the two rows of the source grid.
@@ -57,15 +57,15 @@ static void FLARE_DrawNative(struct PrimMem *memory, struct PushBuffer *pb, cons
 	s32 depth = 0;
 	for (int row = 0; row < 3; row++)
 	{
-		FLARE_LoadGridRow((row - 1) * 409);
-		gte_rtpt();
 		for (int i = 0; i < 3; i++)
 		{
-			points[row * 3 + i] = ProjectedQuad_Point(i, MFC2(12 + i));
-		}
-		if (row == 1)
-		{
-			depth = MFC2(18);
+			const u32 xy = FLARE_PackXY((i - 1) * 409, (row - 1) * 409);
+			const struct LevelPoint v = ViewProjection_Local(pb, rotation, origin, xy, 0);
+			points[row * 3 + i] = (struct NativeQuadPoint){v.screen.x, v.screen.y, v.screen.w};
+			if (row == 1 && i == 1)
+			{
+				depth = v.depth;
+			}
 		}
 	}
 	u32 *ot = FLARE_DepthSlot(pb, depth);
@@ -112,28 +112,9 @@ void FLARE_ThTick(struct Thread *th)
 		return;
 	}
 
-	PushBuffer_SetPsyqGeom(pb);
-	const struct CameraProjection *projection = g_config.renderer == RENDERER_NATIVE ? CameraView_Projection(pb) : NULL;
-	if (projection)
-	{
-		CameraProjection_Load(&pb->matrix_ViewProj, 1, projection->rotation, NULL);
-	}
-	else
-	{
-		gte_SetLightMatrix(&pb->matrix_ViewProj);
-	}
-
 	s32 relX = ((s32) * (s16 *)&flare[1] - pb->matrix_Camera.t[0]) << 2;
 	s32 relY = ((s32) * (s16 *)((u8 *)flare + 6) - pb->matrix_Camera.t[1]) << 2;
 	s32 relZ = ((s32) * (s16 *)&flare[2] - pb->matrix_Camera.t[2]) << 2;
-
-	MTC2(((u32)(u16)relX) | ((u32)relY << 16), 0);
-	MTC2(relZ, 1);
-	gte_llv0();
-
-	CTC2(MFC2(25), 5);
-	CTC2(MFC2(26), 6);
-	CTC2(MFC2(27), 7);
 
 	s32 oldMin;
 	s32 oldMax;
@@ -175,12 +156,6 @@ void FLARE_ThTick(struct Thread *th)
 	s32 scaledCos = (cos << 9) / 0xf0;
 	s32 scaledSin = (sin << 9) / 0xf0;
 
-	CTC2(((u16)scaledCos) | ((u32)(u16)-scaledSin << 16), 0);
-	CTC2((u32)sin << 16, 1);
-	CTC2((u16)cos, 2);
-	CTC2(0, 3);
-	CTC2(scale, 4);
-
 	struct Icon *icon = gGT->ptrIcons[0x87];
 	if (icon == NULL)
 	{
@@ -190,9 +165,28 @@ void FLARE_ThTick(struct Thread *th)
 	u32 texWord1 = (CTR_ReadU32LE(&icon->texLayout.u1) & 0xff9fffff) | 0x00200000;
 	if (native)
 	{
-		FLARE_DrawNative(&gGT->backBuffer->primMem, pb, icon, texWord1);
+		int origin[3];
+		ViewProjection_Rotate(pb->matrix_ViewProj.m, relX, relY, relZ, origin);
+		const s16 rotation[3][3] = {{scaledCos, -scaledSin, 0}, {sin, cos, 0}, {0, 0, scale}};
+		FLARE_DrawNative(&gGT->backBuffer->primMem, pb, icon, texWord1, origin, rotation);
 		return;
 	}
+	PushBuffer_SetPsyqGeom(pb);
+	gte_SetLightMatrix(&pb->matrix_ViewProj);
+	MTC2(((u32)(u16)relX) | ((u32)relY << 16), 0);
+	MTC2(relZ, 1);
+	gte_llv0();
+
+	CTC2(MFC2(25), 5);
+	CTC2(MFC2(26), 6);
+	CTC2(MFC2(27), 7);
+
+	CTC2(((u16)scaledCos) | ((u32)(u16)-scaledSin << 16), 0);
+	CTC2((u32)sin << 16, 1);
+	CTC2((u16)cos, 2);
+	CTC2(0, 3);
+	CTC2(scale, 4);
+
 	POLY_GT4 *p0 = prim;
 	POLY_GT4 *p1 = prim + 1;
 	POLY_GT4 *p2 = prim + 2;

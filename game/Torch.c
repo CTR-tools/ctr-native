@@ -223,13 +223,23 @@ static void Torch_LoadViewAsLightMatrix(const struct PushBuffer *pb)
 	CTC2(0, 7);
 }
 
-static void Torch_LoadRadiusVectors(u32 radius)
+static u32 Torch_ProjectRing(u32 radius, double scale, u32 *x, u32 *y)
 {
 	u32 diagonal = (radius * 0xb50u) >> 12;
 
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		*x = (u32)(radius * scale);
+		*y = (u32)(((radius * 10) >> 4) * scale) << 16;
+		return Torch_PackXY((u32)(diagonal * scale), (u32)(((diagonal * 10) >> 4) * scale));
+	}
 	MTC2(radius, 0);
 	MTC2(radius << 16, 2);
 	MTC2(diagonal | (diagonal << 16), 4);
+	gte_rtpt_b();
+	*x = MFC2(12);
+	*y = MFC2(13);
+	return MFC2(14);
 }
 
 static s32 Torch_ClampSignedCoord(s32 value, u16 max)
@@ -387,9 +397,8 @@ static struct TorchCardRegs Torch_Subset1_BuildCard(s32 centerX, s32 centerY, u3
 	return regs;
 }
 
-static void Torch_Subset2_StoreCard(const struct TorchCardRegs *regs, s32 centerX, s32 centerY, enum TorchRingIndex ringIndex)
+static void Torch_Subset2_StoreCard(const struct TorchCardRegs *regs, s32 centerX, s32 centerY, enum TorchRingIndex ringIndex, u32 sxy2)
 {
-	u32 sxy2 = MFC2(14);
 	s32 radiusX = (u16)sxy2;
 	s32 radiusY = (s32)sxy2 >> 16;
 
@@ -540,11 +549,15 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 			u32 screenSize;
 			u32 *otBase;
 
-			Torch_LoadViewAsLightMatrix(pb);
+			const bool native = g_config.renderer == RENDERER_NATIVE;
+			if (!native)
+			{
+				Torch_LoadViewAsLightMatrix(pb);
 
-			CTC2((u32)(s32)pb->rect.w << 15, 24);
-			CTC2((u32)(s32)pb->rect.h << 15, 25);
-			CTC2((u32)pb->distanceToScreen_PREV, 26);
+				CTC2((u32)(s32)pb->rect.w << 15, 24);
+				CTC2((u32)(s32)pb->rect.h << 15, 25);
+				CTC2((u32)pb->distanceToScreen_PREV, 26);
+			}
 
 			scratch->screenWFP = (u32)(s32)pb->rect.w << 15;
 			scratch->screenHFP = (u32)(s32)pb->rect.h << 15;
@@ -570,30 +583,54 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 				s32 centerY;
 				struct TorchCardRegs card;
 
-				MTC2(Torch_PackXY(Torch_ReadS32(particle, 0x24) >> 8, Torch_ReadS32(particle, 0x2c) >> 8), 0);
-				MTC2((u32)(Torch_ReadS32(particle, 0x34) >> 8), 1);
-
+				const s16 x = Torch_ReadS32(particle, 0x24) >> 8;
+				const s16 y = Torch_ReadS32(particle, 0x2c) >> 8;
+				const s16 z = Torch_ReadS32(particle, 0x34) >> 8;
 				radius0 = Torch_ReadU8(particle, 0x3d);
 				radius1 = Torch_ReadU8(particle, 0x45);
 				radius2 = Torch_ReadU8(particle, 0x4d);
 
-				gte_llv0bk_b();
 				color = (u32)Torch_ReadU8(particle, 0x5d) | ((u32)Torch_ReadU8(particle, 0x65) << 8) | ((u32)Torch_ReadU8(particle, 0x6d) << 16);
 				scratch->color = color;
 
-				viewZ = (s32)MFC2(27);
-				MTC2((u32)viewZ, 1);
-				MTC2((u32)viewZ, 3);
-				MTC2((u32)viewZ, 5);
-				CTC2(0x1000, 2);
-				CTC2(scratch->screenWFP, 24);
-				CTC2(scratch->screenHFP, 25);
-				MTC2(Torch_PackXY((u16)MFC2(25), MFC2(26)), 0);
+				if (native)
+				{
+					int eye[3];
+					ViewProjection_Rotate(pb->matrix_ViewProj.m, x, y, z, eye);
+					for (int axis = 0; axis < 3; axis++)
+					{
+						eye[axis] += pb->matrix_ViewProj.t[axis];
+					}
+					viewZ = eye[2];
+					if ((s16)viewZ * 2 <= (u16)pb->distanceToScreen_PREV)
+					{
+						particle = particle->next;
+						continue;
+					}
+					const double scale = (double)pb->distanceToScreen_PREV / viewZ;
+					centerSxy = Torch_PackXY(LevelProjection_Pixel((s16)eye[0], pb->rect.w, scale),
+					                         LevelProjection_Pixel((s16)eye[1], pb->rect.h, scale));
+					gteFlag = 0;
+				}
+				else
+				{
+					MTC2(Torch_PackXY(x, y), 0);
+					MTC2((u32)(s32)z, 1);
+					gte_llv0bk_b();
+					viewZ = (s32)MFC2(27);
+					MTC2((u32)viewZ, 1);
+					MTC2((u32)viewZ, 3);
+					MTC2((u32)viewZ, 5);
+					CTC2(0x1000, 2);
+					CTC2(scratch->screenWFP, 24);
+					CTC2(scratch->screenHFP, 25);
+					MTC2(Torch_PackXY((u16)MFC2(25), MFC2(26)), 0);
 
-				gte_rtps_b();
+					gte_rtps_b();
 
-				centerSxy = MFC2(14);
-				gteFlag = CFC2(31);
+					centerSxy = MFC2(14);
+					gteFlag = CFC2(31);
+				}
 				centerX = (u16)centerSxy;
 				centerY = (s32)centerSxy >> 16;
 
@@ -603,18 +640,17 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 					u32 sxy1;
 
 					Torch_WriteRingPointWord(Torch_Point(TORCH_RING_0, TORCH_POINT_CENTER), centerSxy);
-					CTC2(0x0a00, 2);
-					CTC2(0, 24);
-					CTC2(0, 25);
-					Torch_LoadRadiusVectors(radius0);
-					gte_rtpt_b();
-
-					sxy0 = MFC2(12);
-					sxy1 = MFC2(13);
+					if (!native)
+					{
+						CTC2(0x0a00, 2);
+						CTC2(0, 24);
+						CTC2(0, 25);
+					}
+					const double scale = native ? (double)pb->distanceToScreen_PREV / viewZ : 0;
+					u32 diagonal = Torch_ProjectRing(radius0, scale, &sxy0, &sxy1);
 
 					if ((s32)(sxy0 - 0x80) < 0)
 					{
-						Torch_LoadRadiusVectors(radius1);
 						card = Torch_Subset1_BuildCard(centerX, centerY, sxy0, sxy1);
 
 						if (Torch_IsCardVisible(&card, screenSize))
@@ -622,15 +658,11 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 							s32 otIndex;
 							u32 *ot;
 
-							Torch_Subset2_StoreCard(&card, centerX, centerY, TORCH_RING_0);
-							gte_rtpt_b();
+							Torch_Subset2_StoreCard(&card, centerX, centerY, TORCH_RING_0, diagonal);
 
-							sxy0 = MFC2(12);
-							sxy1 = MFC2(13);
-							Torch_LoadRadiusVectors(radius2);
+							diagonal = Torch_ProjectRing(radius1, scale, &sxy0, &sxy1);
 							card = Torch_Subset1_BuildCard(centerX, centerY, sxy0, sxy1);
-							Torch_Subset2_StoreCard(&card, centerX, centerY, TORCH_RING_1);
-							gte_rtpt_b();
+							Torch_Subset2_StoreCard(&card, centerX, centerY, TORCH_RING_1, diagonal);
 
 							otIndex = (viewZ >> 6) + Torch_ReadS8(particle, 0x18);
 							if (otIndex < 0)
@@ -643,10 +675,9 @@ void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimM
 							}
 
 							ot = (u32 *)(void *)((char *)otBase + (otIndex << 2));
-							sxy0 = MFC2(12);
-							sxy1 = MFC2(13);
+							diagonal = Torch_ProjectRing(radius2, scale, &sxy0, &sxy1);
 							card = Torch_Subset1_BuildCard(centerX, centerY, sxy0, sxy1);
-							Torch_Subset2_StoreCard(&card, centerX, centerY, TORCH_RING_2);
+							Torch_Subset2_StoreCard(&card, centerX, centerY, TORCH_RING_2, diagonal);
 							enum { TORCH_SECTORS = 8 };
 							size_t pairBytes = g_config.renderer == RENDERER_NATIVE ? 2 * sizeof(struct NativeScreenFlat) :
 							                   sizeof(POLY_FT3) + sizeof(POLY_FT4);
