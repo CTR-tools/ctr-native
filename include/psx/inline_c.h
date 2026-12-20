@@ -11,13 +11,13 @@
 #include <psx/libgte.h>
 #include <platform/native_pgxp.h>
 
-// Matrix loads hand the source MATRIX to PGXP through its own fields, so callers
+// Matrix loads pass the source MATRIX to the projection backend through its own fields, so callers
 // need no s16/s32 pointer casts that would break strict aliasing.
-static inline void NativeGte_PgxpLoadMatrix(const void *key, int bank)
+static inline void NativeGte_LoadProjectionMatrix(const void *key, int bank)
 {
 	const MATRIX *m = (const MATRIX *)key;
 
-	NativePgxp_LoadTransform(key, &m->m[0][0], m->t, bank);
+	NativeProjection_LoadTransform(key, &m->m[0][0], m->t, bank);
 }
 
 /* Psy-X simulates the GTE through host calls. */
@@ -265,7 +265,7 @@ extern void NativeGte_ProjectWide(s32 x, s32 y, s32 z);
 		CTC2(CTR_ReadU32LE((char *)(r0) + 8), 2);  \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 12), 3); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 16), 4); \
-		NativeGte_PgxpLoadMatrix((r0), 0);        \
+		NativeGte_LoadProjectionMatrix((r0), 0);        \
 	}
 
 // load ctc2 5-7
@@ -282,7 +282,7 @@ extern void NativeGte_ProjectWide(s32 x, s32 y, s32 z);
 		CTC2(CTR_ReadU32LE((char *)(r0) + 20), 5); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 24), 6); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 28), 7); \
-		NativeGte_PgxpLoadMatrix((r0), 4);        \
+		NativeGte_LoadProjectionMatrix((r0), 4);        \
 	}
 
 // ctc2 8-12
@@ -293,7 +293,7 @@ extern void NativeGte_ProjectWide(s32 x, s32 y, s32 z);
 		CTC2(CTR_ReadU32LE((char *)(r0) + 8), 10);  \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 12), 11); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 16), 12); \
-		NativeGte_PgxpLoadMatrix((r0), 1);          \
+		NativeGte_LoadProjectionMatrix((r0), 1);          \
 	}
 
 // mtc2 9,10,11

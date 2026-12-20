@@ -99,6 +99,11 @@ static bool SceneRedraw_Reserve(const struct GameTracker *source, size_t nodes)
 	{
 		game->pushBuffer[i].ptrOT = buf->root + SCENE_UI_WORDS + (views - 1 - i) * SCENE_VIEW_WORDS;
 	}
+	if (sceneOrder.root)
+	{
+		NativeProjection_SaveView();
+		return true;
+	}
 	return NativePgxp_BeginSample(buf->arena, primBytes);
 }
 
@@ -390,7 +395,14 @@ static bool SceneRedraw_Draw(struct GameTracker *source, int phase)
 	}
 	sceneOrder.count = confirmedEntries;
 	NativeLevelFaces_SwapSample(redrawLevel);
-	NativePgxp_EndSample();
+	if (sceneOrder.root)
+	{
+		NativeProjection_RestoreView();
+	}
+	else
+	{
+		NativePgxp_EndSample();
+	}
 	MainFrame_RegisterGpuLinkRanges(source);
 	buf->draws += ok;
 	buf->changed += ok && changed;

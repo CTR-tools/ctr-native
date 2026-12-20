@@ -57,11 +57,12 @@ static void TestModeLadder(void)
 	CTR_TEST_CHECK_EQ(NativePgxp_Mode(), PGXP_MODE_OFF, "Native bypasses packet tracking");
 	CTR_TEST_CHECK(NativeProjection_Enabled() && NativeProjection_Perspective(), "Native projects precise textured vertices");
 	NativeProjection_ProjectAt(0, 1.25f, 2, 3, 0);
-	CTR_TEST_CHECK(NativePgxp_BeginSample(NULL, 0) && !s_sample, "Native redraw needs no PGXP arena");
+	NativeProjection_SaveView();
 	NativeProjection_ProjectAt(0, 7, 8, 9, 0);
-	NativePgxp_EndSample();
+	NativeProjection_RestoreView();
 	CTR_TEST_CHECK(NativeProjection_Read(0).x == 1.25f, "Native redraw restores confirmed projection");
-	NativePgxp_EndFrame();
+	NativeProjection_Reset();
+	CTR_TEST_CHECK(!s_sample && !NativeProjection_Read(0).w, "Native frame reset needs no PGXP sample");
 	CTR_TEST_SECTION("mode ladder: an out-of-range config.ini value falls back to Off");
 
 	// NativeConfig_Load parses an unrecognised enum name with atoi, so
@@ -759,7 +760,7 @@ static void TestInstanceTranslationScaling(void)
 				const double identity[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};
 				idpp.mvp.m[0][0] ^= 1;
 				RenderBucket_StoreMvpRotationPrecise(&idpp, identity, queued);
-				NativePgxp_LoadTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, 4);
+				NativeProjection_LoadTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, 4);
 				double rotation[9], translation[3];
 				NativePgxp_GetTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, rotation, translation);
 				const double zero[3] = {0, 0, 0};

@@ -93,11 +93,11 @@ static inline struct LevelPosition *LevelPositions_Slot(const void *key)
 static inline bool LevelPositions_Get(const void *key, const s16 *vector, float *out)
 {
 	const struct LevelPosition *slot = LevelPositions_Slot(key);
-	if (!slot)
+	if (!slot && !levelPositions.stride)
 	{
 		return NativePgxp_GetPosition(key, vector, out);
 	}
-	const bool exact = slot->valid && !memcmp(vector, slot->vector, sizeof(slot->vector));
+	const bool exact = slot && slot->valid && !memcmp(vector, slot->vector, sizeof(slot->vector));
 	for (int axis = 0; axis < 3; axis++)
 	{
 		out[axis] = exact ? slot->value[axis] : vector[axis];
@@ -110,7 +110,10 @@ static inline void LevelPositions_Set(const void *key, const s16 *vector, const 
 	struct LevelPosition *slot = LevelPositions_Slot(key);
 	if (!slot)
 	{
-		NativePgxp_SetPosition(key, vector, value);
+		if (!levelPositions.stride)
+		{
+			NativePgxp_SetPosition(key, vector, value);
+		}
 		return;
 	}
 	memcpy(slot->vector, vector, sizeof(slot->vector));
@@ -125,7 +128,7 @@ static inline void LevelPositions_Clear(const void *key)
 	{
 		slot->valid = false;
 	}
-	else
+	else if (!levelPositions.stride)
 	{
 		NativePgxp_ClearPosition(key);
 	}

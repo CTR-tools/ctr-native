@@ -25,6 +25,22 @@ typedef struct
 } NativeProjectionState;
 
 static NativeProjectionState s_projection;
+static NativeProjectionState s_confirmedProjection;
+
+void NativeProjection_SaveView(void)
+{
+	s_confirmedProjection = s_projection;
+}
+
+void NativeProjection_RestoreView(void)
+{
+	s_projection = s_confirmedProjection;
+}
+
+void NativeProjection_Reset(void)
+{
+	memset(&s_projection, 0, sizeof(s_projection));
+}
 
 void NativeProjection_SetMvmvaResult(const double *precise, s16 ir1, s16 ir2, s16 ir3)
 {

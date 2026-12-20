@@ -25,7 +25,7 @@ void ConvertRotToMatrix(MATRIX *matrix, const SVec3 *rot)
 {
 	(void)matrix; (void)rot; CtrTest_Bail("unexpected matrix calculation");
 }
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+void NativeProjection_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
 {
 	(void)key; (void)rotation; (void)translation; (void)bank; CtrTest_Bail("unexpected PGXP transform");
 }

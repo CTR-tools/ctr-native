@@ -106,8 +106,8 @@ static void TestEvictedClipTransform(void)
 		{
 			NativePgxp_SetTransform(collidingKey, rotation, translation, preciseRotation, preciseTranslation);
 		}
-		NativePgxp_LoadTransform(viewKey, rotation, translation, 1);
-		NativePgxp_LoadTransform(viewKey, rotation, translation, 5);
+		NativeProjection_LoadTransform(viewKey, rotation, translation, 1);
+		NativeProjection_LoadTransform(viewKey, rotation, translation, 5);
 		const s16 input[3] = {40, 80, 120};
 		CTR_GteLoadS16TripletV0(input);
 		// LLV0BK: the terminal clipping pass transforms world positions through

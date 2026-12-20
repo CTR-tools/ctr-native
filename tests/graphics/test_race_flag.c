@@ -45,7 +45,7 @@ u32 MFC2(int reg) { (void)reg; return 0; }
 unsigned int CFC2(int reg) { (void)reg; return 0; }
 int doCOP2(int op) { (void)op; return 0; }
 void NativePgxp_BindWrittenXY(const void *dst, u32 value) { (void)dst; (void)value; }
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+void NativeProjection_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
 {
 	(void)key;
 	(void)rotation;

@@ -260,6 +260,10 @@ int main(void)
 	data.PtrClipBuffer[0] = s_start;
 	data.PtrClipBuffer[1] = &second;
 	LevelPositions_Begin(60, 2);
+	s16 outside[3] = {1, 2, 3};
+	NativePgxp_SetPosition(outside, outside, exact);
+	CTR_TEST_CHECK(!LevelPositions_Get(outside, outside, out) && out[0] == 1 && out[1] == 2 && out[2] == 3,
+	               "native clip records ignore stale PGXP entries outside the active view");
 	LevelPositions_Set(source, source, exact);
 	Write(WRITER_WATER, grid, 4, &s_ot[7]);
 	LevelPositions_Clear(source);

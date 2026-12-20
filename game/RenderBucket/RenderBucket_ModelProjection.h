@@ -63,7 +63,7 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 		rotation[i] = (&idpp->mvp.m[0][0])[i];
 	}
 	NativePgxp_SetTransform(&idpp->mvp, &idpp->mvp.m[0][0], idpp->mvp.t, rotation, result);
-	NativePgxp_LoadTransform(&idpp->mvp, &idpp->mvp.m[0][0], idpp->mvp.t, 4);
+	NativeProjection_LoadTransform(&idpp->mvp, &idpp->mvp.m[0][0], idpp->mvp.t, 4);
 }
 
 // Building the rotation replaces the transform cache entry. Retain the
@@ -72,7 +72,7 @@ static void RenderBucket_StoreMvpRotationPrecise(struct InstDrawPerPlayer *idpp,
 {
 	MATRIX *mvp = &idpp->mvp;
 	NativePgxp_SetTransform(mvp, &mvp->m[0][0], mvp->t, rotation, translation);
-	NativePgxp_LoadTransform(mvp, &mvp->m[0][0], mvp->t, 0);
+	NativeProjection_LoadTransform(mvp, &mvp->m[0][0], mvp->t, 0);
 }
 
 #endif

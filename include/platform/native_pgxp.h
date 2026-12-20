@@ -92,7 +92,6 @@ void NativePgxp_SetTransform(const void *key, const s16 *rotation, const s32 *tr
 void NativePgxp_GetTransform(const void *key, const s16 *rotation, const s32 *translation, double *preciseRotation, double *preciseTranslation);
 // Bind the shadow a matrix-load macro just wrote into a GTE matrix bank. Banks
 // 0..2 take rotation, 4..6 translation; 3 and 7 are the unused halves.
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank);
 
 void NativePgxp_GteWriteSXY(int reg, u32 value);
 void NativePgxp_GteReadSXY(int reg, u32 value);

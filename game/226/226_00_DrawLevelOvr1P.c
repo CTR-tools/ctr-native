@@ -3120,8 +3120,8 @@ static void DrawLevelOvr1P_LoadView(const struct PushBuffer *pb, int bank)
 		return;
 	}
 	const MATRIX *matrix = &pb->matrix_ViewProj;
-	NativePgxp_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank);
-	NativePgxp_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank + 4);
+	NativeProjection_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank);
+	NativeProjection_LoadTransform(matrix, &matrix->m[0][0], matrix->t, bank + 4);
 }
 
 static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cursor, const u8 *end)

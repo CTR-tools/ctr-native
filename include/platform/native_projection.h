@@ -2,6 +2,11 @@
 
 #include <macros.h>
 
+void NativeProjection_SaveView(void);
+void NativeProjection_RestoreView(void);
+void NativeProjection_Reset(void);
+void NativeProjection_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank);
+
 typedef struct
 {
 	// Sub-pixel screen position, in the drawing space the GTE projected into.

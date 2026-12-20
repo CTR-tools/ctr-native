@@ -257,7 +257,7 @@ void MTC2(u32 value, s32 reg) { (void)value; (void)reg; CtrTest_Bail("orb launch
 s32 doCOP2(s32 op) { (void)op; CtrTest_Bail("orb launch needs no projection"); return 0; }
 s32 MFC2_S(s32 reg) { (void)reg; CtrTest_Bail("orb launch needs no projection"); return 0; }
 u32 CFC2(s32 reg) { (void)reg; CtrTest_Bail("orb launch needs no projection"); return 0; }
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+void NativeProjection_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
 {
 	(void)key; (void)rotation; (void)translation; (void)bank;
 	CtrTest_Bail("orb launch needs no projection");
