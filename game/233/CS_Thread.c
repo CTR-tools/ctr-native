@@ -1297,12 +1297,18 @@ void CS_Thread_InterpolateFramesMS(struct Thread *t)
 	}
 
 	pb = &gGT->pushBuffer[0];
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		db->primMem.cursor = ProjectedEffects_WorldLine(packet, pb, CTR_PackS16Pair(curr.x, curr.y), curr.z,
+		                                               CTR_PackS16Pair(next.x, next.y), next.z);
+		return;
+	}
 	CTR_GteSetRotMatrix(&pb->matrix_ViewProj);
 	CTR_GteSetTransMatrix(&pb->matrix_ViewProj);
 	CTR_GteLoadPositionsV0V1(&curr, &next);
 	gte_rtpt();
 
-	db->primMem.cursor = ProjectedEffects_FadeLine(packet, pb->ptrOT, CTR_GteReadDepthZ1());
+	db->primMem.cursor = ProjectedEffects_FadeLine(packet, pb->ptrOT, CTR_GteReadDepthZ1(), NULL);
 }
 
 void CS_Thread_LInB(struct Instance *inst)

@@ -105,8 +105,8 @@ int main(void)
 	RedBeaker_DrawRain(&game, &frame);
 	CTR_TEST_CHECK(db.primMem.cursor == packets[0], "no room for rain mode");
 	u32 depthSlots[1024] = {0};
-	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0x1200) == &line, "far webs are culled");
-	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0xe00) == &line + 1 &&
+	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0x1200, points) == &line, "far webs are culled");
+	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0xe00, points) == &line + 1 &&
 	               line.rgb[0] == 31 && line.points[1].y == 1.5f && depthSlots[0xe00 >> 6], "web depth fade and subpixel projection");
 	struct NativeSkyFace face;
 	const u32 xy[] = {0, 0, 0}, colors[] = {11, 22, 33};

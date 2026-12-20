@@ -4,12 +4,6 @@
 #include <platform/graphics/native_effects.h>
 #include <platform/native_projection.h>
 
-static inline struct NativeEffectPoint ProjectedEffects_Point(int slot, u32 packed)
-{
-	const NativeProjectionVertex v = NativeProjection_Read(slot);
-	return v.value == packed ? (struct NativeEffectPoint){v.x, v.y} : (struct NativeEffectPoint){(s16)packed, (s16)(packed >> 16)};
-}
-
 static inline void ProjectedEffects_Segment(struct NativeEffectLine *line, u32 first, u32 second, u32 mode, struct NativeEffectPoint a, struct NativeEffectPoint b)
 {
 	*line = (struct NativeEffectLine){
@@ -18,11 +12,6 @@ static inline void ProjectedEffects_Segment(struct NativeEffectLine *line, u32 f
 	    .endColor = second, .drawMode = mode,
 	    .points = {a, b},
 	};
-}
-
-static inline void ProjectedEffects_Line(struct NativeEffectLine *line, u32 first, u32 second, u32 mode, u32 a, u32 b)
-{
-	ProjectedEffects_Segment(line, first, second, mode, ProjectedEffects_Point(0, a), ProjectedEffects_Point(1, b));
 }
 
 static inline u32 ProjectedEffects_ProjectRain(const struct EffectView *view, u32 xy0, u32 z0, u32 xy1, u32 z1,
@@ -110,7 +99,7 @@ static inline size_t ProjectedEffects_LineBytes(void)
 	return g_config.renderer == RENDERER_NATIVE ? sizeof(struct NativeEffectLine) : sizeof(struct ProjectedLegacyLine);
 }
 
-static inline void *ProjectedEffects_FadeLine(void *cursor, u32 *base, s32 depth)
+static inline void *ProjectedEffects_FadeLine(void *cursor, u32 *base, s32 depth, const struct NativeEffectPoint *points)
 {
 	enum { FADE_START = 0xa00, FADE_END = 0x1200, MAX_COLOR = 0x3f, DEPTH_SHIFT = 6 };
 	if (depth < 1 || depth >= FADE_END)
@@ -124,7 +113,7 @@ static inline void *ProjectedEffects_FadeLine(void *cursor, u32 *base, s32 depth
 	if (g_config.renderer == RENDERER_NATIVE)
 	{
 		struct NativeEffectLine *line = cursor;
-		ProjectedEffects_Line(line, color, color, mode, MFC2(12), MFC2(13));
+		ProjectedEffects_Segment(line, color, color, mode, points[0], points[1]);
 		CtrGpu_SubmitPacket(ot, line, NATIVE_EFFECT_LINE_WORDS << 24);
 		return line + 1;
 	}
@@ -149,4 +138,12 @@ static inline void ProjectedEffects_Mode(u32 **cursor, u32 *ot, u32 mode)
 	packet->terminator = 0;
 	CtrGpu_SubmitPacket(ot, packet, 0x02000000);
 	*cursor = (u32 *)(packet + 1);
+}
+
+static inline void *ProjectedEffects_WorldLine(void *cursor, const struct PushBuffer *pb, u32 start, s16 startZ, u32 end, s16 endZ)
+{
+	const struct LevelPoint a = ViewProjection_World(pb, start, startZ);
+	const struct LevelPoint b = ViewProjection_World(pb, end, endZ);
+	const struct NativeEffectPoint points[] = {{a.screen.x, a.screen.y}, {b.screen.x, b.screen.y}};
+	return ProjectedEffects_FadeLine(cursor, pb->ptrOT, a.depth, points);
 }

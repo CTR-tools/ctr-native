@@ -66,16 +66,26 @@ void RB_Spider_DrawWebs(struct Thread *t, struct PushBuffer *pb)
 
 	for (i = numPlyr - 1; i >= 0; i--)
 	{
-		CTR_GteSetRotMatrix(&pb->matrix_ViewProj);
-		CTR_GteSetTransMatrix(&pb->matrix_ViewProj);
+		if (g_config.renderer != RENDERER_NATIVE)
+		{
+			CTR_GteSetRotMatrix(&pb->matrix_ViewProj);
+			CTR_GteSetTransMatrix(&pb->matrix_ViewProj);
+		}
 
 		line = scratchpad;
 
 		for (j = numSpiders; j != 0; j--)
 		{
-			CTR_GteLoadLineV0V1(line);
-			gte_rtpt_b();
-			p = ProjectedEffects_FadeLine(p, pb->ptrOT, CTR_GteReadDepthZ1());
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				p = ProjectedEffects_WorldLine(p, pb, line->topXY, line->z, line->bottomXY, line->z);
+			}
+			else
+			{
+				CTR_GteLoadLineV0V1(line);
+				gte_rtpt_b();
+				p = ProjectedEffects_FadeLine(p, pb->ptrOT, CTR_GteReadDepthZ1(), NULL);
+			}
 			line++;
 		}
 
