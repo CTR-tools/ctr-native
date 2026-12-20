@@ -383,14 +383,14 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 	const u32 uv = r.left | (r.top << 8) | (r.right << 16) | ((u32)r.bottom << 24);
 	const u32 hash = (uv ^ (r.clut << 6) ^ r.page ^ (r.format << 22)) * 2654435761u;
 	const int start = ((hash >> 16) % (atlas->capacity / FILTER_WAYS)) * FILTER_WAYS;
-	// Probe a second set only when all primary layers are in flight.
-	// Keep the cost bounded even for a batch larger than the array.
+	// A previous batch may have spilled into the next set. Prefer a primary
+	// victim on misses, but check both sets for hits before uploading.
 	const int probes = atlas->capacity > FILTER_WAYS ? 2 : 1;
-	int victim = start;
+	int victim = -1;
 	for (int probe = 0; probe < probes; probe++)
 	{
 		const int first = probe ? (start + FILTER_WAYS) % atlas->capacity : start;
-		victim = first;
+		int oldest = first;
 		for (int i = first; i < first + FILTER_WAYS; i++)
 		{
 			FilterEntry *entry = &atlas->entries[i];
@@ -399,17 +399,17 @@ internal int NativeFilter_Lookup(int bank, FilterRegion r)
 				entry->used = ++s_filterClock;
 				return i;
 			}
-			if (entry->used < atlas->entries[victim].used)
+			if (entry->used < atlas->entries[oldest].used)
 			{
-				victim = i;
+				oldest = i;
 			}
 		}
-		if (atlas->entries[victim].used <= s_filterBatchStart)
+		if (victim < 0 && atlas->entries[oldest].used <= s_filterBatchStart)
 		{
-			break;
+			victim = oldest;
 		}
 	}
-	if (atlas->entries[victim].used > s_filterBatchStart)
+	if (victim < 0)
 	{
 		return -1;
 	}

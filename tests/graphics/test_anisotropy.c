@@ -238,14 +238,21 @@ int main(void)
 	NativeFilter_Shutdown();
 	// Fill both sets without retiring any layer. The second set absorbs collisions.
 	s_filterLayers = 4 * FILTER_WAYS;
+	// Changing only the bottom leaves the primary set unchanged for two sets.
+	r.top = 0;
+	int spill = -1;
 	for (int i = 0; i < 2 * FILTER_WAYS; i++)
 	{
-		r.top = r.bottom = (u8)i;
-		const int slot = NativeFilter_Lookup(0, r);
-		CTR_TEST_CHECK(slot >= 0 && NativeFilter_Lookup(0, r) == slot, "all available layers remain addressable");
+		r.bottom = (u8)i;
+		spill = NativeFilter_Lookup(0, r);
+		CTR_TEST_CHECK(spill >= 0 && NativeFilter_Lookup(0, r) == spill, "all available layers remain addressable");
 	}
-	r.top = r.bottom = 2 * FILTER_WAYS;
-	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) < 0, "secondary set cannot evict pending triangles");
+	FilterRegion extra = r;
+	extra.top = extra.bottom = 2 * FILTER_WAYS;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, extra) < 0, "secondary set cannot evict pending triangles");
+	NativeFilter_EndBatch();
+	const int beforeSpillHit = uploads;
+	CTR_TEST_CHECK(NativeFilter_Lookup(0, r) == spill && uploads == beforeSpillHit, "a spill survives a change in batch order");
 	NativeFilter_Shutdown();
 	// Force every region into one set and exhaust all available layers.
 	s_filterLayers = 2 * FILTER_WAYS;
