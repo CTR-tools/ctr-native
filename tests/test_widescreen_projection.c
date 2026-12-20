@@ -172,6 +172,14 @@ static void TestMovingFrustum(void)
 	CTR_TEST_CHECK(RenderLists_BoxPassesFrustum(&view, &box), "intermediate view finds geometry absent at both endpoints");
 	CameraView_Rebuild(&view, 0, &left, &right, &game, FP_ONE);
 	CTR_TEST_CHECK(!RenderLists_BoxPassesFrustum(&view, &box), "level box exits the moving view");
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		view.matrix_ViewProj = (MATRIX){.m = {{0}, {0}, {0, 0, FP_ONE}}, .t = {0, 0, 100}};
+		const struct BoundingBox point = {.min = {0, 0, 37}, .max = {0, 0, 37}};
+		CTR_TEST_CHECK_EQ(RenderLists_ProjectDistance(&view, &point), 137, "LOD uses the selected view");
+		view.matrix_ViewProj.t[2] = -100;
+		CTR_TEST_CHECK_EQ(RenderLists_ProjectDistance(&view, &point), 0, "LOD clamps negative depth");
+	}
 }
 
 static void TestPreciseCamera(void)
@@ -301,6 +309,9 @@ int main(void)
 	TestCircleStaysRound();
 	CTR_TEST_SECTION("camera samples and world visibility");
 	TestCameraViews();
+	g_config.renderer = RENDERER_CLASSIC;
+	TestMovingFrustum();
+	g_config.renderer = RENDERER_NATIVE;
 	TestMovingFrustum();
 	TestPreciseCamera();
 	TestNativeUIProjection();
