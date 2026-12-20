@@ -366,6 +366,21 @@ void NativeGpu_SetFrameEnvironments(const DRAWENV *draw, const DISPENV *display)
 	activeDispEnv = *display;
 }
 
+void NativeGpu_ClearPage(RECT16 rect, u8 r, u8 g, u8 b)
+{
+	if (g_GPUDisabledState)
+	{
+		ClearSplits();
+		return;
+	}
+	if (Platform_BeginScene())
+	{
+		ClearSplits();
+	}
+	NativeGpu_Flush();
+	ClearImage(&rect, r, g, b);
+}
+
 static void NativeGpu_Submit(void *legacyRoot)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG);

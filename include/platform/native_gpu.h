@@ -34,6 +34,7 @@ _Static_assert(sizeof(struct NativeViewCommand) <= sizeof(DR_ENV), "view must fi
 
 int NativeGpu_HasPendingSplits(void);
 void NativeGpu_Flush(void);
+void NativeGpu_ClearPage(RECT16 rect, u8 r, u8 g, u8 b);
 void NativeGpu_ClearDisplayPages(void);
 void NativeGpu_CopyIntroPages(void);
 void NativeGpu_SetFrameEnvironments(const DRAWENV *draw, const DISPENV *display);
