@@ -2532,6 +2532,11 @@ internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
 	}
 
 	NativeFilter_Invalidate(rect);
+	if (s_activeVram == s_sampleVram)
+	{
+		// A temporary CPU write can be decoded before its packed upload.
+		NativeVram_IncludeWrite(&sampleGpuWrites, rect);
+	}
 	NativeVramMirror_Mark(&s_sampleMirror, rect.y, rect.h);
 	NativeRenderer_AppendCpuDirtyRect(&rect);
 }
@@ -3450,6 +3455,13 @@ void NativeRenderer_EndSample(void)
 		NativeRenderer_PresentVRAMRect(rect.x, rect.y, rect.w, rect.h);
 	}
 	NativePerf_SaveSampleImage();
+	// Cached layers and palette classifications are shared across redraws.
+	// Retire any decoded from the temporary contents before restoring the live view.
+	if (sampleGpuWrites.w)
+	{
+		NativeFilter_Invalidate(sampleGpuWrites);
+		s_clutStpEpoch++;
+	}
 	s_activeVram = &s_canonicalVram;
 	NativeRenderer_SwapSampleTargets();
 }
