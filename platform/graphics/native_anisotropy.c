@@ -200,7 +200,7 @@ internal bool NativeFilter_Allocate(FilterAtlas *atlas)
 
 // Average two adjacent 2x2 RGBA blocks. Widen before summing so each
 // channel rounds only once, exactly as (a + b + c + d + 2) / 4.
-CTR_SSE_MATH internal inline void NativeFilter_AveragePair(u8 dst[][4], __m128i top, __m128i bottom)
+internal inline void NativeFilter_AveragePair(u8 dst[][4], __m128i top, __m128i bottom)
 {
 	const __m128i zero = _mm_setzero_si128();
 	const __m128i left = _mm_add_epi16(_mm_unpacklo_epi8(top, zero), _mm_unpacklo_epi8(bottom, zero));
@@ -211,7 +211,9 @@ CTR_SSE_MATH internal inline void NativeFilter_AveragePair(u8 dst[][4], __m128i 
 	memcpy(dst, &packed, 8);
 }
 
-CTR_SSE_MATH internal void NativeFilter_ReduceLevel(u8 pixels[][4], int size)
+// GCC 12 on i386 drops the larger mip levels when it partially inlines
+// this function around the final 2x2 case. Keep the two paths together.
+SDL_FORCE_INLINE void NativeFilter_ReduceLevel(u8 pixels[][4], int size)
 {
 	if (size == 2)
 	{
