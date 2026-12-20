@@ -375,7 +375,8 @@ The renderer can skip overdue images, but sustained work beyond the simulation b
 Use `PGXP Geometry` for subpixel motion or `PGXP Perspective` to also correct texture warping.
 Experimental `Native` projects track geometry and supported 3D models on the GPU
 in single-player and split-screen for up to four players. Each view uses its own camera.
-Some effects, clipped surfaces and tracks without a prepared mesh still use PGXP Perspective.
+Native keeps subpixel precision and perspective correction without PGXP tracking.
+The CPU still handles visibility, clipping and detailed texture mosaics.
 Older `pgxp` settings still load when `renderer` is absent.
 Launch with `--native-renderer` to try Native without saving changes to `config.ini` for that session.
 Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.

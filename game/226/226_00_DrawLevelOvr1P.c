@@ -9015,7 +9015,6 @@ static int Ovr226_800a27dc_EmitWaterListGT3Raw(struct PushBuffer *pb, struct Pri
 	int triIndices[3];
 
 	(void)pb;
-	(void)block;
 	(void)faceIndex;
 
 	if (secondary)
@@ -9038,16 +9037,12 @@ static int Ovr226_800a27dc_EmitWaterListGT3Raw(struct PushBuffer *pb, struct Pri
 		return 1;
 	}
 
-	POLY_GT3 *prim = primMem->cursor;
-	POLY_GT3 *nextPrim = prim + 1;
 	DrawLevelOvr1P_StoreProjectedDirectUvScratch(projected, triIndices, 3);
 	u32 uv0 = DrawLevelOvr1P_Scratch()->uv.uv0.packed;
 	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
 	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
 
-	DrawLevelOvr1P_WriteProjectedGT3(prim, projected, triIndices, 0x36, uv0, uv1, uv2);
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 9, inheritedOtEntry);
-	primMem->cursor = nextPrim;
+	DrawLevelOvr1P_EmitDirectFace(primMem, inheritedOtEntry, block, projected, triIndices, 3, 0x36, uv0, uv1, uv2);
 	return 1;
 }
 
@@ -9055,7 +9050,6 @@ static int Ovr226_800a2850_EmitWaterListGT4Raw(struct PushBuffer *pb, struct Pri
                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, u32 *inheritedOtEntry)
 {
 	(void)pb;
-	(void)block;
 	(void)faceIndex;
 
 	if (inheritedOtEntry == NULL)
@@ -9063,16 +9057,12 @@ static int Ovr226_800a2850_EmitWaterListGT4Raw(struct PushBuffer *pb, struct Pri
 		return 1;
 	}
 
-	POLY_GT4 *prim = primMem->cursor;
-	POLY_GT4 *nextPrim = prim + 1;
 	DrawLevelOvr1P_StoreProjectedDirectUvScratch(projected, indices, 4);
 	u32 uv0 = DrawLevelOvr1P_Scratch()->uv.uv0.packed;
 	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
 	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
 
-	DrawLevelOvr1P_WriteProjectedGT4(prim, projected, indices, 0x3e, uv0, uv1, uv2);
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 12, inheritedOtEntry);
-	primMem->cursor = nextPrim;
+	DrawLevelOvr1P_EmitDirectFace(primMem, inheritedOtEntry, block, projected, indices, 4, 0x3e, uv0, uv1, uv2);
 	return 1;
 }
 

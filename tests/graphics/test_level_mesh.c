@@ -419,6 +419,16 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	grid[3].depth = 0;
 	CTR_TEST_CHECK(!LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c, false) && nativeLevelFaces.pointCount == 8,
 	               "a later clipped corner rejects the entire displaced face before allocating points");
+	grid[3].depth = 100;
+	grid[2].color_hi[1] = 0;
+	residentMesh.animated[0] = true;
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, false) &&
+	               cmd.corners[0] == NATIVE_LEVEL_GENERATED && cmd.code == (NATIVE_LEVEL_QUAD | NATIVE_LEVEL_BLEND),
+	               "animated water uses generated points even when it matches the resident pose");
+	grid[1].color_hi[0] = 91;
+	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x36, false) &&
+	               cmd.base[0] == 12 && nativeLevelFaces.points[12].rgb[0] == 91 && nativeLevelFaces.points[8].rgb[0] != 91,
+	               "water triangles capture the new fade without overwriting the earlier quad");
 	NativeLevelFaces_Release(&nativeLevelFaces);
 	NativeLevelFaces_Release(&nativeSampleFaces);
 	LevelMesh_Free(&residentMesh);

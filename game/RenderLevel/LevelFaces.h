@@ -230,12 +230,13 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 	}
 	nativeLevelFaces.candidates++;
 	size_t number;
-	if (!LevelFaces_StaticBlock(block, &number))
+	const bool direct = nativeLevelFaces.direct;
+	if (!LevelFaces_Block(block, &number) || (!direct && residentMesh.animated[number]))
 	{
 		return false;
 	}
-	const bool direct = nativeLevelFaces.direct;
-	bool generated = direct && subdivided;
+	// Animated surfaces must use this view's positions and faded colors.
+	bool generated = direct && (subdivided || residentMesh.animated[number]);
 	if (direct && !generated && number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
 	{
 		return false;

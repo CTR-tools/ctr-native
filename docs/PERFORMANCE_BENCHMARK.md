@@ -101,8 +101,10 @@ instead of writing a GT3 or GT4 and its PGXP shadow. The command carries
 the block base, corner indices, UVs, page, palette and blend flag. Each
 draw supplies its own display offset. Palette classification and split
 ordering remain shared with the regular renderer. The CPU still computes
-visibility, clipping, depth order and the camera transform. Animated,
-modified and nonpositive-depth corners keep the regular packet path.
+visibility, clipping, depth order and the camera transform. The Native
+renderer can resolve animated textures per draw and project nearby grids
+with inline detail textures on the GPU. Clipping and multi-tile detail
+textures still require CPU work.
 
 Combining it with `--bench-level-projection` deliberately retains the GT3/GT4
 and PGXP reference data for coordinate comparisons on opaque faces. This
@@ -118,6 +120,14 @@ views. Within `draw_all_splits_ms`, compare format stamping, anisotropy
 preparation, vertex upload and split submission. Submission includes the
 triangle draw calls. CPU timings can include driver waits and do not measure
 GPU execution directly.
+
+Use `--bench-parallel-sectors` with `--native-renderer` to test a single
+worker on one-player tracks with more than 3,072 blocks. It prepares depths
+while the main thread draws models. Each interpolated camera gets a separate
+job. Check the log for parallel batches and compare `sector_wait_ms` and
+`work_ms` against the same run without the flag. Geometry time alone excludes
+work moved to the worker. With `--bench-redraws`, work is measured per tick
+including the extra draws. This does not measure monitor refresh rate.
 
 ## Comparing
 
