@@ -147,7 +147,12 @@ static int AxesAndProjectionStayBounded(int reflected)
 				scratch.wheelLocal[i].rim.z.word = (int)(sin(angle * 6.283185307179586 / 4096) * 4096);
 			}
 			struct NativeQuadPoint direct[4];
-			DrawTires_ProjectNative(&scratch, &inst, &pb, 0, reflected, direct);
+			const struct DrawTiresProjectedWheel wheel = DrawTires_ProjectNative(&scratch, &inst, &pb, 0, reflected, direct);
+			if (wheel.selectedOTSlot != wheel.selectedOT + (z / 32) * 4)
+			{
+				printf("incorrect wheel depth at z=%d\n", z);
+				return 0;
+			}
 			if (reflected)
 			{
 				DrawTiresReflection_SetupGteState(&scratch, &inst, &idpp, &pb);

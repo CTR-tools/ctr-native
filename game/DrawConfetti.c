@@ -279,10 +279,12 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 			const u32 xy[] = {xy0, xy1, xy3, xy2};
 			const s16 z[] = {z0, z1, z3, z2};
 			struct NativeEffectQuad face = {.code = NATIVE_EFFECT_QUAD};
-			u32 packed[4], flags = 0;
+			u32 packed[4], flags = 0, depthSum = 0;
 			for (int k = 0; k < 4; k++)
 			{
-				const NativeProjectionVertex v = EffectView_Project(&view, xy[k], z[k], &flags);
+				const struct LevelPoint point = EffectView_ProjectPoint(&view, xy[k], z[k], &flags);
+				depthSum += point.depth;
+				const NativeProjectionVertex v = point.screen;
 				packed[k] = v.value;
 				face.points[k] = (struct NativeEffectPoint){v.x, v.y};
 			}
@@ -293,10 +295,10 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 				{
 					break;
 				}
-				// The original sort shift exceeds the width of the averaged depth.
+				// Confetti uses 64 depth units per bin.
 				memcpy(face.rgb, &scratch->color, sizeof(face.rgb));
 				memcpy(prim, &face, sizeof(face));
-				CtrGpu_SubmitPacket(otBase, prim, NATIVE_EFFECT_QUAD_WORDS << 24);
+				CtrGpu_SubmitPacket(otBase + depthSum / (4 * 64), prim, NATIVE_EFFECT_QUAD_WORDS << 24);
 				prim = (POLY_F4 *)((u8 *)prim + sizeof(face));
 			}
 			particleCount = scratch->remainingParticles;

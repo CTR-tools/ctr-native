@@ -589,6 +589,7 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
 		a[i] = (s16)((a[i] * size) >> 18);
 		b[i] = (s16)((b[i] * rimScale) >> 10);
 	}
+	u32 depthSum = 0;
 	for (int corner = 0; corner < 4; corner++)
 	{
 		int pos[3], eye[3];
@@ -604,14 +605,19 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
 			eye[i] = d >> 12;
 			precise[i] = (double)d / FP_ONE;
 		}
-		const NativeProjectionVertex v = ViewProjection_Screen(pb, eye, precise).screen;
+		const struct LevelPoint point = ViewProjection_Screen(pb, eye, precise);
+		depthSum += point.depth;
+		const NativeProjectionVertex v = point.screen;
 		points[corner ^ reflected] = (struct NativeQuadPoint){v.x, v.y, v.w};
 	}
 	const int angle = ((s16)normal[0] * rim[0] + (s16)normal[1] * (reflected ? -rim[1] : rim[1]) + (s16)normal[2] * rim[2]) >> 12;
 	const int slot = reflected || center[1] <= split ? scratch->otRangeSecondary : scratch->otRangeNormal;
 	scratch->otRangeStart = scratch->depthOffsetStartBytes + slot;
 	scratch->otRangeEnd = scratch->depthOffsetEndBytes + slot;
-	return (struct DrawTiresProjectedWheel){scratch->wheelSprites[DrawTiresSolid_SelectSpriteIndex(angle)], slot, slot, index + (angle < 0 ? 4 : 0)};
+	// Wheel bins span 32 depth units, measured at the average of all corners.
+	const int selected = slot + (depthSum / (4 * 32)) * sizeof(u32);
+	return (struct DrawTiresProjectedWheel){scratch->wheelSprites[DrawTiresSolid_SelectSpriteIndex(angle)], slot, selected,
+	                                        index + (angle < 0 ? 4 : 0)};
 }
 
 static int DrawTiresSolid_StagePlayer(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, int playerIndex, struct PrimMem *primMem,
