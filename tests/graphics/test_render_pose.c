@@ -120,6 +120,19 @@ static void TestModelFace(void)
 	CTR_TEST_CHECK(RenderFace_Area(parallel, negative, right, upper) == 32768.0 * 65535.0, "edge above INT16_MAX");
 
 	MATRIX matrix = {0};
+	CTR_TEST_CHECK(RenderFace_BoundPixel(-1, 256, 256, 512) == 255, "negative fractional bounds round down");
+	CTR_TEST_CHECK(RenderFace_BoundPixel(1, 256, 256, 0) == 257, "eye-plane bounds stay finite");
+	CTR_TEST_CHECK(RenderFace_BoundPixel(INT32_MAX, 256, 256, 1) == INT16_MAX, "large bounds cannot wrap");
+	matrix.t[2] = 128;
+	matrix.m[0][0] = FP_ONE;
+	const struct RenderBucketPackedVertex point = {CTR_PackS16Pair(2, 0), 0};
+	NativeProjectionVertex p = RenderFace_Project(&matrix, NULL, point, 512, 216, 256);
+	CTR_TEST_CHECK(p.x == 260 && p.y == 108 && p.w == 128, "screen model uses its own viewport");
+	struct NativeModelProjection view = {.active = true, .translation = {0.25, 0, 128}};
+	p = RenderFace_Project(&matrix, &view, point, 512, 216, 256);
+	CTR_TEST_CHECK(p.x == 256.5f && p.w == 128, "screen model preserves fractional translation");
+	view.translation[2] = 0;
+	CTR_TEST_CHECK(!RenderFace_Project(&matrix, &view, point, 512, 216, 256).w, "reject the eye plane");
 	matrix.m[2][0] = 1;
 	matrix.t[2] = 100;
 	CTR_TEST_CHECK(RenderFace_Depth(&matrix, a) == 99, "negative fractional depth rounds down");

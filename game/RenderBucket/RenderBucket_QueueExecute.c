@@ -348,9 +348,10 @@ struct RenderBucketDrawContext
 {
 	struct NativeModelStream *models;
 	bool transformWorld;
+	bool projectScreen;
+	NativeProjectionVertex screen[3];
 	u32 queueIndex, transform;
 	double eye[4];
-	s16 depthScale;
 	struct Instance *inst;
 	struct InstDrawPerPlayer *idpp;
 	struct PushBuffer *pb;
@@ -1006,6 +1007,33 @@ static void RenderBucket_ProjectFrameBounds(SVec3 origin, struct PushBuffer *pb,
 	u32 maxXMaxY = RenderBucket_MipsAdd(maxXMinY, 0x03fc0000);
 	u32 minXMaxY = RenderBucket_MipsAdd(minXY, 0x03fc0000);
 	u32 maxZ = RenderBucket_MipsAdd(minZ, 0x3fc);
+
+	if (renderCapture.renderer.nativeModels)
+	{
+		const u32 corners[] = {minXY, maxXMinY, maxXMaxY, minXMaxY};
+		const int lens = (u16)pb->distanceToScreen_PREV;
+		*geomScreenHalf = lens / 2;
+		for (int side = 0; side < 2; side++)
+		{
+			for (size_t i = 0; i < len(corners); i++)
+			{
+				const struct RenderBucketPackedVertex v = {corners[i], side ? maxZ : minZ};
+				const int depth = RenderFace_Depth(projectionMvp, v);
+				const int x = RenderFace_BoundPixel(RenderFace_ViewAxis(projectionMvp, v, 0), pb->rect.w >> 1, lens, depth);
+				const int y = RenderFace_BoundPixel(RenderFace_ViewAxis(projectionMvp, v, 1), pb->rect.h >> 1, lens, depth);
+				const u32 xy = CTR_PackS16Pair(x, y);
+				if (!side && !i)
+				{
+					RenderBucket_BoundsInit(bounds, xy, depth);
+				}
+				else
+				{
+					RenderBucket_BoundsUpdate_80071524(bounds, xy, depth);
+				}
+			}
+		}
+		return;
+	}
 
 	// NOTE(aalhendi): Retail projects the bbox through packed GTE VXY/VZ
 	// registers at 0x80071054-0x80071164 and folds min/max through helper
@@ -2650,12 +2678,16 @@ static int RenderBucket_OTEntryPassesDpctGate(const u32 *otEntry)
 	return (s32)(addr << 7) >= 0;
 }
 
+static bool RenderBucket_ReverseWarmRamp(const struct Instance *inst)
+{
+	return (inst->flags & SCREENSPACE_INSTANCE) && inst->model->id == STATIC_BIG1 && inst->matrix.m[0][0] < 0;
+}
+
 static void RenderBucket_LoadPrimColors(struct RenderBucketDrawContext *ctx, const u32 *otEntry)
 {
 	s16 alpha = ctx->idpp->alphaScale;
 
-	const struct Instance *inst = ctx->inst;
-	const bool rotatedRank = (inst->flags & SCREENSPACE_INSTANCE) != 0 && inst->model->id == STATIC_BIG1 && inst->matrix.m[0][0] < 0;
+	const bool rotatedRank = RenderBucket_ReverseWarmRamp(ctx->inst);
 	for (int i = 1; i <= 3; i++)
 	{
 		const u32 color = (u32)ctx->tempColor[i];
@@ -2759,7 +2791,8 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 	}
 	triangle->transform = ctx->transform;
 	// Unfaded world models already have final RGB in the strip.
-	const bool directColor = ctx->transform && !ctx->idpp->alphaScale;
+	const bool directColor = !ctx->idpp->alphaScale;
+	const bool rotatedRank = directColor && !ctx->transform && RenderBucket_ReverseWarmRamp(ctx->inst);
 	if (!directColor)
 	{
 		RenderBucket_LoadPrimColors(ctx, otEntry);
@@ -2768,13 +2801,17 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 	for (int i = 0; i < 3; i++)
 	{
 		triangle->color[i] = directColor ? (u32)ctx->tempColor[i + 1] : (u32)MFC2(20 + i);
+		if (rotatedRank)
+		{
+			triangle->color[i] = UI_PosSuffix_ReverseWarmRamp(triangle->color[i]);
+		}
 		if (ctx->transform)
 		{
 			const struct RenderBucketPackedVertex v = ctx->tempPacked[i + 1];
 			triangle->position[i] = (NativePgxpVertex){(s16)v.xy, (s16)(v.xy >> 16), (s16)v.z, 0};
 			continue;
 		}
-		triangle->position[i] = RenderBucket_ProjectedPoint(i);
+		triangle->position[i] = ctx->projectScreen ? ctx->screen[i] : RenderBucket_ProjectedPoint(i);
 	}
 	if (tex)
 	{
@@ -4374,7 +4411,7 @@ static struct RenderPoseSlot *RenderBucket_ModelPose(const struct RenderBucketDr
 static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx)
 {
 	const u32 prim = (u32)ctx->inst->funcPtr[1];
-	if (!ctx->transformWorld ||
+	if (!ctx->models ||
 	    (prim != RB_RETAIL_INST_PRIM_NORMAL && prim != RB_RETAIL_INST_PRIM_SELECT_RANGE && prim != RB_RETAIL_INST_PRIM_CLAMP_DEPTH))
 	{
 		return;
@@ -4384,18 +4421,18 @@ static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx
 		return;
 	}
 	const struct NativeModelTransform *transform = &ctx->models->transforms[ctx->queueIndex];
-	if (!transform->lens[2])
+	if (!ctx->transformWorld || !transform->lens[2])
 	{
+		ctx->projectScreen = true;
 		return;
 	}
 	ctx->transform = ctx->queueIndex + 1;
 	ProjectionEye_FromRows(ctx->eye, transform->rows);
-	ctx->depthScale = (s16)CFC2(29);
 }
 
 // The mixed ordering table still uses integer depth. Face orientation in
 // model space avoids projecting the three vertices just to run NCLIP.
-static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u32 command, int *depthMac0,
+static bool RenderBucket_ModelFace(struct RenderBucketDrawContext *ctx, u32 command, int *depthMac0,
                                    int depths[3], bool extend, bool reuseFirst)
 {
 	const MATRIX *m = &ctx->idpp->mvp;
@@ -4415,22 +4452,53 @@ static bool RenderBucket_ModelFace(const struct RenderBucketDrawContext *ctx, u3
 		depths[1] = RenderFace_Depth(m, vertices[1]);
 	}
 	depths[2] = RenderFace_Depth(m, vertices[2]);
+	if (ctx->projectScreen)
+	{
+		const struct NativeModelProjection *view = &ctx->models->projections[ctx->queueIndex];
+		NativeProjectionVertex *p = ctx->screen;
+		if (extend)
+		{
+			if (!reuseFirst)
+			{
+				p[0] = p[1];
+			}
+			p[1] = p[2];
+		}
+		for (int i = extend ? 2 : 0; i < 3; i++)
+		{
+			p[i] = RenderFace_Project(m, view, vertices[i], ctx->pb->rect.w, ctx->pb->rect.h, (u16)ctx->pb->distanceToScreen_PREV);
+		}
+	}
 	const int nearDepth = (u16)ctx->pb->distanceToScreen_PREV / 2;
 	if (depths[0] <= nearDepth || depths[1] <= nearDepth || depths[2] <= nearDepth)
 	{
 		return false;
 	}
+	if (ctx->projectScreen)
+	{
+		const NativeProjectionVertex *p = ctx->screen;
+		if (p[0].w <= 0 || p[1].w <= 0 || p[2].w <= 0 ||
+		    (p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
+		    (p[0].x >= ctx->pb->rect.w && p[1].x >= ctx->pb->rect.w && p[2].x >= ctx->pb->rect.w) ||
+		    (p[0].y >= ctx->pb->rect.h && p[1].y >= ctx->pb->rect.h && p[2].y >= ctx->pb->rect.h))
+		{
+			return false;
+		}
+	}
 	const int sum = depths[0] + depths[1] + depths[2];
 	if (command & (1u << 28))
 	{
-		const double area = RenderFace_Area(ctx->eye, vertices[0], vertices[1], vertices[2]);
+		const NativeProjectionVertex *p = ctx->screen;
+		const double area = ctx->projectScreen
+		    ? ((double)p[1].x - p[0].x) * ((double)p[2].y - p[0].y) - ((double)p[1].y - p[0].y) * ((double)p[2].x - p[0].x)
+		    : RenderFace_Area(ctx->eye, vertices[0], vertices[1], vertices[2]);
 		const bool reverse = (s32)((u32)(s32)(s16)ctx->idpp->instFlags ^ (command << 2)) < 0;
 		if (reverse ? area >= 0 : area <= 0)
 		{
 			return false;
 		}
 	}
-	*depthMac0 = (int)((u32)sum * (u32)ctx->depthScale);
+	*depthMac0 = sum * (FP_ONE / 3);
 	return true;
 }
 
@@ -4530,8 +4598,9 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = ctx->transform ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0, depths, useRtps, reuseFirstVertex)
-			                            : RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
+			shouldDraw = ctx->transform || ctx->projectScreen
+			    ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0, depths, useRtps, reuseFirstVertex)
+			    : RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
 				ctx->stripLength++;
