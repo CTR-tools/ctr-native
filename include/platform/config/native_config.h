@@ -171,6 +171,7 @@ typedef struct ConfigEntry {
     int min, max, step;         // slider bounds, ignored for CFG_BOOL/CFG_ENUM
     const ConfigEnumValue *enumValues;  // value-name pairs for CFG_ENUM
     int numEnumValues;                  // number of entries in enumValues
+    bool validateEnum;         // Require a listed value even in user configuration.
     bool availableDuringPause; // false = visible but read-only while a session is paused
     const char *intSuffix; // CFG_INT display suffix; NULL uses "%"
 } ConfigEntry;

@@ -86,7 +86,14 @@ static bool NativeConfig_ParseValue(const ConfigEntry *entry, const char *value,
     {
         case CFG_BOOL: return NativeConfig_ParseBool(value, destination, mode);
         case CFG_INT: return NativeConfig_ParseInt(entry, value, destination, mode);
-        case CFG_ENUM: return NativeConfig_ParseEnum(entry, value, destination, mode);
+        case CFG_ENUM:
+            if (entry->validateEnum && mode == CONFIG_PARSE_COMPATIBLE)
+            {
+                // Ignore invalid overrides so the selected preset stays intact.
+                NativeConfig_ParseEnum(entry, value, destination, CONFIG_PARSE_STRICT);
+                return true;
+            }
+            return NativeConfig_ParseEnum(entry, value, destination, mode);
         case CFG_ACTION:
         case CFG_SUBSECTION:
         default: return false;

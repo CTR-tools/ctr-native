@@ -658,6 +658,7 @@ const ConfigEntry g_configEntries[] = {
     {
         .section = "Graphics",
         .key = "renderer",
+        .validateEnum = true,
         .availableDuringPause = true,
         .lngKey = LNG_EXPANDED_CONFIG_RENDERER,
         .type = CFG_ENUM,

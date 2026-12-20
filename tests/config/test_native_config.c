@@ -24,7 +24,7 @@ static void TestRendererOption(void)
 	const NativeConfig initial = g_config;
 	char path[512];
 	NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_testBaseDir), NATIVE_STR8_LIT("config.ini"));
-	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_CLASSIC, "native rendering is opt-in");
+	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_CLASSIC, "built-in defaults select Classic");
 	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_NATIVE; mode++)
 	{
 		g_config.requestedRenderer = mode;
@@ -34,7 +34,10 @@ static void TestRendererOption(void)
 	}
 	static const struct { const char *settings; int expected; } cases[] = {
 		{"renderer = PGXP", RENDERER_PGXP},
-		{"renderer = unknown", RENDERER_CLASSIC},
+		{"renderer = unknown", RENDERER_PGXP},
+		{"renderer = 3", RENDERER_PGXP},
+		{"renderer = -1", RENDERER_PGXP},
+		{"renderer = 2bad", RENDERER_PGXP},
 	};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
 	{
