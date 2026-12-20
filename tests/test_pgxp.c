@@ -262,11 +262,46 @@ static void TestPrimRegions(void)
 	CTR_TEST_CHECK(NativePgxp_Lookup(&moved[4], sxy, &found) == 1, "the re-registered range resolves");
 
 	// An out-of-range index is ignored rather than writing past the table.
-	NativePgxp_SetPrimRegion(2, region0, sizeof(region0));
+	NativePgxp_SetPrimRegion(NATIVE_PGXP_PRIM_REGION_COUNT, region0, sizeof(region0));
 	NativePgxp_SetPrimRegion(-1, region0, sizeof(region0));
 	CTR_TEST_CHECK(1, "out-of-range region indices are ignored");
 
 	Reset();
+}
+
+static void TestRendererSwitch(void)
+{
+	CTR_TEST_SECTION("PGXP shadow tables follow the active renderer");
+	static u32 first[16], second[32], moved[64], sample[16];
+	Reset();
+	g_config.renderer = RENDERER_NATIVE;
+	NativePgxp_SetPrimRegion(0, first, sizeof(first));
+	NativePgxp_SetPrimRegion(1, second, sizeof(second));
+	CTR_TEST_CHECK(!s_pgxpRegions[0].slots && !s_pgxpRegions[1].slots, "native registration reserves no shadow tables");
+
+	g_config.renderer = RENDERER_PGXP_PERSPECTIVE;
+	NativePgxp_RendererChanged();
+	CTR_TEST_CHECK(NativePgxp_PrimSlot(first, NULL) && NativePgxp_PrimSlot(&second[31], NULL), "both live buffers become tracked");
+	CTR_TEST_CHECK(NativePgxp_BeginSample(sample, sizeof(sample)), "sample arena becomes tracked");
+	NativePgxp_EndSample();
+	NativePgxpPrimSlot *slots = s_pgxpRegions[0].slots;
+	g_config.renderer = RENDERER_PGXP_GEOMETRY;
+	NativePgxp_RendererChanged();
+	CTR_TEST_CHECK(slots == s_pgxpRegions[0].slots && NativePgxp_PrimSlot(sample, NULL), "PGXP modes share the existing allocations");
+
+	g_config.renderer = RENDERER_NATIVE;
+	NativePgxp_RendererChanged();
+	CTR_TEST_CHECK(!s_pgxpRegions[0].slots && !s_pgxpRegions[1].slots && !s_pgxpRegions[NATIVE_PGXP_SAMPLE_REGION].slots &&
+	               !s_sampleBackup, "returning to native frees live and sampled shadows");
+	NativePgxp_SetPrimRegion(0, moved, sizeof(moved));
+	g_config.renderer = RENDERER_PGXP_GEOMETRY;
+	NativePgxp_RendererChanged();
+	CTR_TEST_CHECK(!NativePgxp_PrimSlot(first, NULL) && NativePgxp_PrimSlot(&moved[63], NULL), "reactivation uses the new level range");
+	g_config.renderer = RENDERER_CLASSIC;
+	NativePgxp_RendererChanged();
+	CTR_TEST_CHECK(!s_pgxpRegions[0].slots && !s_pgxpRegions[1].slots, "classic also releases both buffers");
+	NativePgxp_Shutdown();
+	CTR_TEST_CHECK(!s_pgxpRegions[0].start && !s_pgxpRegions[1].start, "shutdown forgets the registered ranges");
 }
 
 // === Copy propagation ===
@@ -768,6 +803,7 @@ int main(void)
 	TestShadowGeneration();
 	TestSampleIsolation();
 	TestPrimRegions();
+	TestRendererSwitch();
 	TestCopyXY();
 	TestWorldPhaseGate();
 	TestFifo();

@@ -444,7 +444,7 @@ static void SceneRedraw_Shutdown(void)
 	RenderPoseCache_Release(&renderPoseCache);
 	NativeModels_Release();
 	NativeGpu_ReleaseScreenMotion();
-	NativePgxp_ReleaseSample();
+	NativePgxp_Shutdown();
 	free(sceneBuffers.arena);
 	free(renderCapture.items);
 	free(renderCapture.layers.models);

@@ -70,7 +70,12 @@ void MainFrame_ResetDB(struct GameTracker *gGT)
 	int iVar4;
 	struct DB *db;
 	int otSwapchainDB;
+	const int previousRenderer = g_config.renderer;
 	NativeConfig_BeginRenderFrame();
+	if (previousRenderer != g_config.renderer)
+	{
+		NativePgxp_RendererChanged();
+	}
 	MusicPreview_Update();
 
 	// check if new adv hub should be loaded,

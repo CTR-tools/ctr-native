@@ -59,7 +59,10 @@ void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
 	NativePgxpPrimRegion *region = &s_pgxpRegions[index];
 	const size_t regionSize = (start != NULL) ? (size & ~(size_t)3) : 0;
 
-	if ((region->start == start) && (region->size == regionSize) && ((region->slots != NULL) || (regionSize == 0)))
+	// Keep the range while tracking is off so a renderer switch can reuse it
+	// without reloading the level or changing the game's primitive arenas.
+	const bool track = regionSize && NATIVE_PGXP_ACTIVE();
+	if (region->start == start && region->size == regionSize && (region->slots != NULL) == track)
 	{
 		return;
 	}
@@ -67,8 +70,8 @@ void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
 	free(region->slots);
 	region->start = start;
 	region->generation = 1;
-	region->slots = (regionSize != 0) ? (NativePgxpPrimSlot *)calloc(regionSize / sizeof(u32), sizeof(NativePgxpPrimSlot)) : NULL;
-	region->size = (region->slots != NULL) ? regionSize : 0;
+	region->size = regionSize;
+	region->slots = track ? calloc(regionSize / sizeof(u32), sizeof(*region->slots)) : NULL;
 }
 
 internal NativePgxpPrimSlot *NativePgxp_PrimSlot(const void *addr, u32 *generation)
@@ -356,6 +359,28 @@ void NativePgxp_ReleaseSample(void)
 	s_sampleBackup = NULL;
 }
 
+
+void NativePgxp_RendererChanged(void)
+{
+	if (!NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_ReleaseSample();
+	}
+	for (int i = 0; i < NATIVE_PGXP_SAMPLE_REGION; i++)
+	{
+		const NativePgxpPrimRegion *region = &s_pgxpRegions[i];
+		NativePgxp_SetPrimRegion(i, region->start, region->size);
+	}
+}
+
+void NativePgxp_Shutdown(void)
+{
+	NativePgxp_ReleaseSample();
+	for (int i = 0; i < NATIVE_PGXP_SAMPLE_REGION; i++)
+	{
+		NativePgxp_SetPrimRegion(i, NULL, 0);
+	}
+}
 
 static NativePgxpTransform *NativePgxp_TransformSlot(const void *key, bool write)
 {
