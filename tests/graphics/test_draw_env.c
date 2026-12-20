@@ -21,6 +21,11 @@ int MFC2_S(int reg) { (void)reg; CtrTest_Bail("unexpected GTE read"); return 0; 
 int doCOP2(int op) { (void)op; CtrTest_Bail("unexpected GTE operation"); return 0; }
 int SquareRoot0_stub(int value) { (void)value; CtrTest_Bail("unexpected frustum calculation"); return 0; }
 int Widescreen_GetFactor(void) { CtrTest_Bail("unexpected projection calculation"); return 1000; }
+void CameraView_Rotation(MATRIX *matrix, const SVec3 *rot)
+{
+	ConvertRotToMatrix(matrix, rot);
+}
+
 void ConvertRotToMatrix(MATRIX *matrix, const SVec3 *rot)
 {
 	(void)matrix; (void)rot; CtrTest_Bail("unexpected matrix calculation");

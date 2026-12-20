@@ -78,3 +78,5 @@ static inline void CameraProjection_Load(const MATRIX *matrix, int bank, const d
 		NativeProjection_LoadBank(bank + 4, NULL, translation);
 	}
 }
+
+void CameraView_Rotation(MATRIX *matrix, const SVec3 *rot);

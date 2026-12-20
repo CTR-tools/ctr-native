@@ -3,6 +3,7 @@
 #include <platform/native_gpu.h>
 #include "WindowFade.h"
 #include "CameraView.h"
+#include "RenderLevel/ViewProjection.h"
 #include <platform/graphics/native_draw_distance.h>
 #include <platform/native_pgxp.h>
 
@@ -331,7 +332,14 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 	MATRIX *matrixDST = &scratch->matrixVP.cameraMatrix;
 
 	scratch->matrixVP.rot = pb->rot;
-	ConvertRotToMatrix(matrixDST, &scratch->matrixVP.rot);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		CameraView_Rotation(matrixDST, &scratch->matrixVP.rot);
+	}
+	else
+	{
+		ConvertRotToMatrix(matrixDST, &scratch->matrixVP.rot);
+	}
 
 	SVec3 negPos;
 
@@ -342,9 +350,6 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 	negPos.x = -pb->pos.x;
 	negPos.y = -pb->pos.y;
 	negPos.z = -pb->pos.z;
-
-	// load inverted camera position
-	CTR_GteLoadSVec3V0(&negPos);
 
 	// CameraMatrix
 	uVar3 = CTR_ReadU32LE(&matrixDST->m[0][0]);
@@ -373,16 +378,19 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[2][0], viewC);
 	pb->matrix_CameraTranspose.m[2][2] = sVar7;
 
-	// load transpose camera matrix
-	// similar to gte_SetLightMatrix
-	gte_SetLightMatrix(&pb->matrix_CameraTranspose);
-
-	// multiply inverted camera position,
-	// by transpose camera matrix
-	gte_llv0();
-
-	CTR_GteStoreMAC(&pb->matrix_CameraTranspose.t[0]);
-	CTR_GteStoreMAC(&pb->matrix_ViewProj.t[0]);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		ViewProjection_Rotate(pb->matrix_CameraTranspose.m, negPos.x, negPos.y, negPos.z, pb->matrix_CameraTranspose.t);
+		memcpy(pb->matrix_ViewProj.t, pb->matrix_CameraTranspose.t, sizeof(pb->matrix_ViewProj.t));
+	}
+	else
+	{
+		CTR_GteLoadSVec3V0(&negPos);
+		gte_SetLightMatrix(&pb->matrix_CameraTranspose);
+		gte_llv0();
+		CTR_GteStoreMAC(&pb->matrix_CameraTranspose.t[0]);
+		CTR_GteStoreMAC(&pb->matrix_ViewProj.t[0]);
+	}
 
 	// start with transpose camera matrix
 	CTR_WriteU32LE(&pb->matrix_ViewProj.m[0][0], view0);
@@ -432,7 +440,10 @@ static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProject
 	// otherwise oxide intro cutscene bugs out,
 	// when crash is sleeping on the grassy hill
 
-	gte_SetLightMatrix(matrixDST);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		gte_SetLightMatrix(matrixDST);
+	}
 
 	if (NativeProjection_Enabled())
 	{
@@ -548,6 +559,16 @@ static void PushBuffer_SetFrustumPlane_LoadIRVector(int x, int y, int z)
 
 static int PushBuffer_SetFrustumPlane_ReadLeadingZeroes(u32 value)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		int count = 32;
+		while (value)
+		{
+			value >>= 1;
+			count--;
+		}
+		return count;
+	}
 	MTC2(value, 30);
 	return MFC2_S(31);
 }
@@ -568,14 +589,25 @@ int PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, stru
 	int cameraPosY = camPos->y;
 	int cameraPosZ = camPos->z;
 
-	PushBuffer_SetFrustumPlane_LoadAxisVector(fc2->pos.x - cameraPosX, fc2->pos.y - cameraPosY, fc2->pos.z - cameraPosZ);
-	PushBuffer_SetFrustumPlane_LoadIRVector(fc1->pos.x - cameraPosX, fc1->pos.y - cameraPosY, fc1->pos.z - cameraPosZ);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const s16 ax = fc2->pos.x - cameraPosX, ay = fc2->pos.y - cameraPosY, az = fc2->pos.z - cameraPosZ;
+		const s16 bx = fc1->pos.x - cameraPosX, by = fc1->pos.y - cameraPosY, bz = fc1->pos.z - cameraPosZ;
+		normalX = ay * bz - az * by;
+		normalY = az * bx - ax * bz;
+		normalZ = ax * by - ay * bx;
+	}
+	else
+	{
+		PushBuffer_SetFrustumPlane_LoadAxisVector(fc2->pos.x - cameraPosX, fc2->pos.y - cameraPosY, fc2->pos.z - cameraPosZ);
+		PushBuffer_SetFrustumPlane_LoadIRVector(fc1->pos.x - cameraPosX, fc1->pos.y - cameraPosY, fc1->pos.z - cameraPosZ);
 
-	gte_op0();
+		gte_op0();
 
-	normalX = MFC2_S(25);
-	normalY = MFC2_S(26);
-	normalZ = MFC2_S(27);
+		normalX = MFC2_S(25);
+		normalY = MFC2_S(26);
+		normalZ = MFC2_S(27);
+	}
 
 	leadingZeroBits = PushBuffer_SetFrustumPlane_ReadLeadingZeroes((u32)PushBuffer_SetFrustumPlane_Abs(normalX));
 
@@ -628,14 +660,20 @@ int PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, stru
 }
 
 
-static void PushBuffer_UpdateFrustum_LoadV0(int xy, int z)
+static void PushBuffer_FrustumDirection(const struct PushBuffer *pb, s16 vx, s16 vy, s16 vz, s32 *x, s32 *y, s32 *z)
 {
-	MTC2((u32)xy, 0);
-	MTC2((u32)(s32)z, 1);
-}
-
-static void PushBuffer_UpdateFrustum_ReadMAC(s32 *x, s32 *y, s32 *z)
-{
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		int out[3];
+		ViewProjection_Rotate(pb->matrix_Camera.m, vx, vy, vz, out);
+		*x = out[0];
+		*y = out[1];
+		*z = out[2];
+		return;
+	}
+	MTC2(CTR_PackS16Pair(vx, vy), 0);
+	MTC2((u32)(s32)vz, 1);
+	gte_llv0();
 	*x = MFC2_S(25);
 	*y = MFC2_S(26);
 	*z = MFC2_S(27);
@@ -720,12 +758,7 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct
 		// multiply corner of screen,
 		// by view-projection matrix,
 		// to get frustum plane world-pos
-		PushBuffer_UpdateFrustum_LoadV0(CTR_PackS16Pair(frustumCorner[i].x, frustumCorner[i].y), pb->distanceToScreen_PREV);
-		gte_llv0();
-
-		// this is ViewProj matrix, loaded into GTE
-		// from end of PushBuffer_SetUIProjection (called earlier)
-		PushBuffer_UpdateFrustum_ReadMAC(&tx, &ty, &tz);
+		PushBuffer_FrustumDirection(pb, frustumCorner[i].x, frustumCorner[i].y, pb->distanceToScreen_PREV, &tx, &ty, &tz);
 
 		// far clip: pos + dir*farClip
 		posX = CTR_MipsAddLo(CTR_MipsMulLo(tx, farClip), cameraPosX);
@@ -893,13 +926,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct
 	val_Y = PushBuffer_SetFrustumPlane(&pb->frustumPlanes[3], &spf->fc[2], &spf->camPos, &spf->fc[0]);
 	pb->RenderListJmpIndex[3] = ~val_Y & 7;
 
-	PushBuffer_UpdateFrustum_LoadV0(0, 0x1000);
-	gte_llv0();
-
-	int retX;
-	int retY;
-	int retZ;
-	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
+	int retX, retY, retZ;
+	PushBuffer_FrustumDirection(pb, 0, 0, FP_ONE, &retX, &retY, &retZ);
 
 	pb->frustumPlanes[4].normal.x = -retX;
 	pb->frustumPlanes[4].normal.y = -retY;
@@ -932,10 +960,7 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct
 	pb->RenderListJmpIndex[4] = ~flags & 7;
 	pb->RenderListJmpIndex[5] = flags;
 
-	PushBuffer_UpdateFrustum_LoadV0(0, distToScreen / 2);
-	gte_llv0();
-
-	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
+	PushBuffer_FrustumDirection(pb, 0, 0, distToScreen / 2, &retX, &retY, &retZ);
 
 	pb->frustumReferencePoint.x = retX + cameraPosX;
 	pb->frustumReferencePoint.y = retY + cameraPosY;

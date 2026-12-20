@@ -156,6 +156,30 @@ static void TestCameraViews(void)
 	CTR_TEST_CHECK_EQ(target.pos.z, -321, "different viewports never blend");
 }
 
+static void TestIntegerCameraParity(void)
+{
+	static struct GameTracker game;
+	game.numPlyrCurrGame = 1;
+	struct PushBuffer *pb = &game.pushBuffer[0];
+	PushBuffer_Init(pb, 0, 1);
+	pb->pos = (SVec3){-3124, 176, 695};
+	for (int angle = 0; angle < FP_ONE; angle += 257)
+	{
+		pb->rot = (SVec3){angle / 3, angle, -angle / 2};
+		g_config.renderer = RENDERER_CLASSIC;
+		CameraView_PrepareTick(&game);
+		const struct PushBuffer classic = *pb;
+		g_config.renderer = RENDERER_NATIVE;
+		CameraView_PrepareTick(&game);
+		CTR_TEST_CHECK(!memcmp(&classic.matrix_ViewProj, &pb->matrix_ViewProj, sizeof(pb->matrix_ViewProj)),
+		               "camera rotation and translation preserve integer rounding");
+		CTR_TEST_CHECK(!memcmp(classic.frustumPlanes, pb->frustumPlanes, sizeof(pb->frustumPlanes)),
+		               "native visibility planes agree with the integer camera");
+		CTR_TEST_CHECK(!memcmp(&classic.frustumReferencePoint, &pb->frustumReferencePoint, sizeof(pb->frustumReferencePoint)),
+		               "camera reference point preserves integer visibility");
+	}
+}
+
 static void TestMovingFrustum(void)
 {
 	static struct GameTracker game;
@@ -317,5 +341,6 @@ int main(void)
 	TestNativeUIProjection();
 	TestNativeDriverTransition();
 	TestSplitProjections();
+	TestIntegerCameraParity();
 	return CtrTest_Summary();
 }
