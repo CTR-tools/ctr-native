@@ -115,6 +115,20 @@ with and without intermediate redraws. Small rounding differences can change
 texture samples. Check spatial clusters, shared edges and stability in motion
 alongside the number of differing pixels.
 
+In Native mode, `draw_otag_parse_ms` includes decoding the confirmed command
+array. The historical column name alone does not indicate a linked ordering
+table traversal. Extra frames replay the confirmed array or a replacement
+array. Reference captures can force a readback. Keep capture settings
+identical across builds and exclude the capture frame from timing windows.
+
+A Windows comparison of `55b001420` and `2ca36ffa8` used four alternating
+pairs per track at 3840×2160 with 16 moving karts, one extra redraw per tick,
+no pacing and no VSync. Mean `work_ms` over 60 moving ticks per run went
+from 11.539 to 11.439 on Sunset Vista and from 8.138 to 7.945 on Dingo Canyon.
+The differences were small relative to run-to-run variation. All eight pairs
+matched in simulation traces and in confirmed, intermediate and VRAM captures
+at frame 520 on Sunset Vista and 650 on Dingo Canyon.
+
 The 1P visibility and level draw columns include confirmed and intermediate
 views. Within `draw_all_splits_ms`, compare format stamping, anisotropy
 preparation, vertex upload and split submission. Submission includes the

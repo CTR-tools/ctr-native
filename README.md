@@ -376,7 +376,11 @@ Use `PGXP Geometry` for subpixel motion or `PGXP Perspective` to also correct te
 Experimental `Native` projects track geometry and supported 3D models on the GPU
 in single-player and split-screen for up to four players. Each view uses its own camera.
 Native keeps subpixel precision and perspective correction without PGXP tracking.
-The CPU still handles visibility, clipping and detailed texture mosaics.
+Native submits the confirmed scene and extra frames as command arrays. Each view
+records its viewport and clear settings. The CPU still handles visibility, clipping,
+detailed texture mosaics and screen-space models. Some special effects and reflections
+still use the shared geometry routines. Texture pages, palettes and framebuffer
+feedback retain the original VRAM layout.
 Older `pgxp` settings still load when `renderer` is absent.
 Launch with `--native-renderer` to try Native without saving changes to `config.ini` for that session.
 Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.
