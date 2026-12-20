@@ -34,17 +34,20 @@ static int DotLights_Scale(const struct GameTracker *gGT)
 	return gGT->numPlyrCurrGame == 2 ? DOT_LIGHT_SCALE_2P : DOT_LIGHT_SCALE_3P4P;
 }
 
-static void DotLights_Video(struct GameTracker *gGT, s32 timer, u32 players)
+size_t DotLights_Draw(struct GameTracker *gGT, const struct DotLightSequence *sequence, struct NativeScreenGroup *groups)
 {
-	if (gGT->numPlyrCurrGame == 0)
+	if (gGT->numPlyrCurrGame == 0 || sequence->timer < DOT_LIGHT_TIMER_SHOW_MIN)
 	{
-		return;
+		return 0;
 	}
 
+	size_t count = 0;
+	// Only the panel moves between ticks. Lamp changes stay on their audio cue.
+	const int timer = sequence->timer;
 	const int scale = DotLights_Scale(gGT);
 	for (s32 playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
 	{
-		if ((players & (1u << playerIndex)) == 0)
+		if ((sequence->players & (1u << playerIndex)) == 0)
 		{
 			continue;
 		}
@@ -60,15 +63,25 @@ static void DotLights_Video(struct GameTracker *gGT, s32 timer, u32 players)
 		const int newPosX = bounds.x - pb->rect.x - Widescreen_CenteredEdgeShift(rawWidth);
 		const int newPosY = bounds.y - pb->rect.y;
 
+		uintptr_t start = (uintptr_t)gGT->backBuffer->primMem.cursor;
 		for (s32 lightIndex = 0; lightIndex < DOT_LIGHT_COUNT; lightIndex++)
 		{
-			const int iconIndex = (timer <= s_dotLightThresholds[lightIndex]) +
+			const int iconIndex = (sequence->timer <= s_dotLightThresholds[lightIndex]) +
 			    DOT_LIGHT_GREEN_ICON_OFFSET * (lightIndex == DOT_LIGHT_GREEN_INDEX);
 			DecalHUD_DrawPolyFT4(gGT->trafficLights.all[iconIndex], newPosX + (sizeX * lightIndex), newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
 		}
+		RECT previous;
+		if (groups && sequence->step && DotLights_GetBounds(gGT, playerIndex, sequence->timer + sequence->step, &previous) &&
+		    bounds.y != previous.y)
+		{
+			groups[count++] = (struct NativeScreenGroup){
+				.packets = {start, (uintptr_t)gGT->backBuffer->primMem.cursor},
+				.dy = bounds.y - previous.y,
+			};
+		}
 	}
+	return count;
 }
-
 
 static s32 DotLights_TweenPos(s32 value)
 {
@@ -102,11 +115,16 @@ bool DotLights_GetBounds(struct GameTracker *gGT, int player, s32 timer, RECT *b
 	return bounds->h > 0;
 }
 
-void DotLights_Sequence(struct GameTracker *gGT, s32 timer, s32 previous, u32 players)
+struct DotLightSequence DotLights_Advance(const struct GameTracker *game, s32 timer, s32 previous, u32 players)
 {
+	const struct DotLightSequence sequence = {
+		.timer = timer,
+		.step = previous > timer ? game->elapsedTimeMS : 0,
+		.players = players,
+	};
 	if (timer < DOT_LIGHT_TIMER_SHOW_MIN)
 	{
-		return;
+		return sequence;
 	}
 	// At most one cue per frame, even when a long frame skips several lights.
 	for (int light = DOT_LIGHT_GREEN_INDEX; light >= 0; light--)
@@ -120,11 +138,12 @@ void DotLights_Sequence(struct GameTracker *gGT, s32 timer, s32 previous, u32 pl
 			break;
 		}
 	}
-	DotLights_Video(gGT, timer, players);
+	return sequence;
 }
 
-void DotLights_AudioAndVideo(struct GameTracker *gGT)
+struct DotLightSequence DotLights_AdvanceRace(const struct GameTracker *game)
 {
-	DotLights_Sequence(gGT, gGT->trafficLightsTimer, sdata->trafficLightsTimer_prevFrame, UINT32_MAX);
-	sdata->trafficLightsTimer_prevFrame = gGT->trafficLightsTimer;
+	const struct DotLightSequence sequence = DotLights_Advance(game, game->trafficLightsTimer, sdata->trafficLightsTimer_prevFrame, UINT32_MAX);
+	sdata->trafficLightsTimer_prevFrame = sequence.timer;
+	return sequence;
 }

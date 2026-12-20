@@ -53,6 +53,7 @@ struct VehGroundShadowFootprint
 	u32 *ot;
 	// The view rotation the pass keeps in the GTE, which axis-angle rotation overwrites.
 	const MATRIX *view;
+	const struct PrimMem *memory;
 };
 
 // Every quad of the retail shadow shares its second corner at the kart's centre, where
@@ -193,7 +194,7 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 
 	u32 *prim = *primCursor;
 	int triangles = VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLES_PER_STRIP * (footprint.count - 1);
-	if (prim + triangles * VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLE_WORDS >= (u32 *)GAME_TRACKER->backBuffer->primMem.guardEnd) { return true; }
+	if (prim + triangles * VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLE_WORDS >= (u32 *)draw->memory->guardEnd) { return true; }
 	u32 texel = VehGroundShadow_FootprintTexel(draw->texture);
 	u32 *ot = draw->ot + depthIndex;
 	for (int row = 0; row + 1 < footprint.count; row++)

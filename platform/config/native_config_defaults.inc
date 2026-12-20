@@ -41,6 +41,7 @@
 .disableSplitScreenLod = false,
 .fullscreen = true,
 .vsync = false,
+.frameRate = NATIVE_PRESENT_ORIGINAL,
 .aspectRatio = 0,
 .dithering = true,
 .renderScale = 0,

@@ -1,4 +1,5 @@
 #include <common.h>
+#include "ParticleMotion.h"
 
 enum
 {
@@ -1104,11 +1105,18 @@ static void Particle_RenderList_WriteNormalPrimitive(POLY_FT4 *poly, struct Icon
 	CtrGpu_WritePackedXY(&poly->x3, MFC2(14));
 }
 
+#include "ParticleRender.h"
+
 void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 {
-	struct GameTracker *gGT = sdata->gGT;
+	Particle_RenderView(sdata->gGT, pb, particleList, NULL);
+}
+
+static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, struct Particle *particle,
+                                struct Instance *(*resolveOwner)(struct Instance *))
+{
 	struct PrimMem *primMem = &gGT->backBuffer->primMem;
-	struct Particle *particle = particleList;
+	struct Particle copy;
 	struct ParticleRenderListScratch *scratch = CTR_SCRATCHPAD_PTR(struct ParticleRenderListScratch, 0x00);
 	u32 *prim = (u32 *)primMem->cursor;
 	u32 *primPayload = prim + 8;
@@ -1158,6 +1166,12 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			s32 depth;
 			u32 color;
 
+			// Icon selection and color clamping may modify the particle.
+			if (resolveOwner)
+			{
+				copy = *particle;
+				particle = &copy;
+			}
 			prim = primCursor;
 			driverID = (s8)particle->driverID;
 
@@ -1216,8 +1230,12 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 				struct Instance *inst = particle->owner.driverInst;
 				u32 idppFlags;
 
-				idpp = Particle_RenderList_GetIdpp(inst, cameraID);
-				idppFlags = idpp->instFlags;
+				if (resolveOwner)
+				{
+					inst = resolveOwner(inst);
+				}
+				idpp = inst ? Particle_RenderList_GetIdpp(inst, cameraID) : NULL;
+				idppFlags = idpp ? idpp->instFlags : 0;
 
 				if ((idppFlags & DRAW_SUCCESSFUL) == 0)
 				{
@@ -1487,6 +1505,7 @@ struct Particle *Particle_Init(u32 param_1, struct IconGroup *ig, struct Particl
 		return NULL;
 	}
 
+	ParticleMotion_Forget(p);
 	gGT->numParticles++;
 	p->owner.driverInst = NULL;
 	Chaos_ClearParticleOwner(p);

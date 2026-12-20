@@ -118,8 +118,8 @@ void EngineSound_NearestAIs(void);
 // ElimBG
 void ElimBG_Activate(struct GameTracker *gGT);
 void ElimBG_Deactivate(struct GameTracker *gGT);
-void ElimBG_HandleState(struct GameTracker *gGT);
-void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT);
+bool ElimBG_Advance(struct GameTracker *gGT);
+void ElimBG_DrawScreenshot(struct PrimMem *memory, u32 *uiOT);
 
 // gamepad
 void GAMEPAD_Init(struct GamepadSystem *gGamepads);
@@ -413,6 +413,7 @@ void LOAD_NextQueuedFile(void);
 void LOAD_FinishVramUploadNow(void);
 void LOAD_AdvanceStages(struct GameTracker *gGT, struct BigHeader *bigfile, uint32_t startMS);
 void LOAD_UpdateSoundFade(const struct GameTracker *gGT);
+bool LOAD_RequiresFixedPacing(void);
 bool LOAD_KeepsSoundBanks(int levelID);
 
 void MainDB_OTMem(struct OTMem *otMem, u32 size);
@@ -424,30 +425,27 @@ void MainDrawCb_Vsync(void);
 void MainDrawCb_DrawSync(void);
 
 void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
-void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
+void MainFrame_EndTick(struct GameTracker *game, struct GamepadSystem *pads);
+bool MainFrame_BuildScene(struct GameTracker *game, struct GamepadSystem *pads, struct Level *level);
+void MainFrame_FinishScene(struct GameTracker *game, struct Level *level);
 void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads);
-void DrawFinalLap(struct GameTracker *gGT);
-void RainLogic(struct GameTracker *gGT);
 void MenuHighlight(void);
-void RenderAllWeather(struct GameTracker *gGT);
-void RenderAllConfetti(struct GameTracker *gGT);
 void RenderAllHUD(struct GameTracker *gGT);
-void RenderAllBeakerRain(struct GameTracker *gGT);
 void RenderAllBoxSceneSplitLines(struct GameTracker *gGT);
 void RenderBucket_QueueAllInstances(struct GameTracker *gGT);
 void RenderAllNormalParticles(struct GameTracker *gGT);
 void RenderDispEnv_World(struct GameTracker *gGT);
+void RenderBucket_ShareRange(struct Instance *child, struct Instance *owner);
 void RenderAllFlag0x40(struct GameTracker *gGT);
-void RenderAllTitleDPP(struct GameTracker *gGT);
+struct NativeScreenGroup;
+void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_t count);
+bool RenderAllTitleDPP(struct GameTracker *gGT, struct Instance *(*sample)(struct Instance *));
 void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT);
 void RenderAllTires(struct GameTracker *gGT);
 void RenderAllShadows(struct GameTracker *gGT);
 void RenderAllHeatParticles(struct GameTracker *gGT);
 void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struct mesh_info *ptr_mesh_info);
 void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *stars, u8 numPlyr);
-void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBuffer *rainBuffer, u8 numPlyr, int gameMode1);
-void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTrackerConfetti *confetti, int frameTimer, int gameMode1);
-void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct JitPool *rain, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueLevInstances(struct CameraDC *cDC, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
 void RenderBucket_Execute(void *param_1, struct PrimMem *param_2);
@@ -622,8 +620,7 @@ void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 b32 RECTMENU_BoolHidden(struct RectMenu *m);
 void RECTMENU_ClearInput(void);
 void RECTMENU_ClearInputAndTaps(void);
-void RECTMENU_CollectInput(void);
-void RECTMENU_ProcessState(void);
+void RECTMENU_RunTick(struct GameTracker *game);
 s32 RECTMENU_ProcessInput(struct RectMenu *m);
 void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 param_3, u32 *otMem);
 void RECTMENU_DrawOuterRect_HighLevel(RECT *r, const Color *color, s16 param_3, u32 *otMem);
@@ -679,8 +676,6 @@ s32 PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, stru
 void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewport, s16 offsetX, s16 offsetY, u8 r0, u8 g0, u8 b0, s32 dtd, s32 isbg);
 void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *backBuffer, s16 *copyDrawEnvNULL, int isbg);
 
-void PushBuffer_FadeOneWindow(struct PushBuffer *pb);
-void PushBuffer_FadeAllWindows(void);
 
 void QueueLoadTrack_MenuProc(struct RectMenu *menu);
 struct RectMenu *QueueLoadTrack_GetMenuPtr(void);
@@ -694,7 +689,6 @@ void RaceFlag_SetFullyOnScreen(void);
 void RaceFlag_BeginMenuFade(void);
 void RaceFlag_SetFullyOffScreen(void);
 void RaceFlag_ResetTextAnim(void);
-void RaceFlag_DrawSelf(void);
 
 s16 SubmitName_DrawMenu(u16 string);
 void SubmitName_MenuProc(struct RectMenu *menu);
@@ -767,7 +761,6 @@ void UI_DrawWrongWay(const struct Driver *driver);
 void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT);
 void UI_CupStandings_FinalizeCupRanks(void);
 void UI_CupStandings_UpdateCupRanks(void);
-void UI_CupStandings_InputAndDraw(void);
 
 void UI_SaveLapTime(int numLaps, int lapTime, s16 driverID);
 
@@ -916,8 +909,8 @@ void VehTurbo_ProcessBucket(struct Thread *turboThread);
 void VehTurbo_ThTick(struct Thread *t);
 void VehTurbo_ThDestroy(struct Thread *t);
 
-void VehGroundShadow_Main(void);
-void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb);
+void VehGroundShadow_Main(struct GameTracker *tracker);
+void VehGroundSkids_Main(struct GameTracker *gGT, struct Thread *thread, struct PushBuffer *pb);
 
 void Vector_SpecLightSpin2D(struct Instance *inst, const SVec3 *rot, const SVec3 *lightDir);
 void Vector_BakeMatrixTable(void);
@@ -935,7 +928,8 @@ s32 MM_MenuAnimation_CountDown(s32 frame);
 s32 MM_MenuAnimation_CountUp(s32 frame, s32 doneFrame);
 void MM_Title_MenuUpdate(void);
 void MM_Title_DrawBranding(void);
-void MM_Title_SetTrophyDPP(void);
+struct Instance *MM_Title_Trophy(void);
+bool MM_Title_SetTrophyDPP(struct Instance *(*sample)(struct Instance *));
 void MM_Title_CameraMove(struct Title *title, s16 frameIndex);
 u16 MM_Title_ThTick(struct Thread *title);
 void MM_Title_Init(void);
@@ -1214,7 +1208,7 @@ void RB_Follower_ProcessBucket(struct Thread *thread);
 
 // 232
 s16 *AH_WarpPad_GetSpawnPosRot(s16 *posData);
-void AH_WarpPad_AllWarppadNum(void);
+void AH_WarpPad_AllWarppadNum(struct Instance *(*sample)(struct Instance *));
 void AH_WarpPad_MenuProc(struct RectMenu *menu);
 
 void AH_WarpPad_SpinRewards(struct Instance *prizeInst, struct WarpPad *warppadObj, s16 index, s32 count, Vec3 position);
@@ -1437,11 +1431,8 @@ int VehCalc_SteerAccel(int steeringFrameCount, int stage2FirstFrame, int stage2F
 void VehFrameProc_Driving(struct Thread *t, struct Driver *d);
 void VehFrameProc_Spinning(struct Thread *t, struct Driver *d);
 void VehFrameProc_LastSpin(struct Thread *t, struct Driver *d);
-void VehGroundSkids_Subset1(u32 *currXY, u32 *prevXY, int depth, struct VehGroundSkidsScratch *scratch);
 void VehGroundSkids_Subset2(struct VehGroundSkidsScratch *scratch, const SVECTOR *v1, const SVECTOR *v2, const SVECTOR *v3);
 void GAMEPAD_ShockForce1(struct Driver *d, s32 frame, s32 val);
-u32 *RaceFlag_GetOT(void);
-void RaceFlag_DrawLoadingString(void);
 s32 DecalFont_GetLineWidthStrlen(char *str, s16 len, s16 fontType);
 void RB_Burst_InitVisual(struct Instance *weaponInst);
 void RB_Burst_Init(struct Instance *weaponInst);
@@ -1450,7 +1441,7 @@ b32 RaceFlag_IsTransitioning(void);
 void LOAD_Robots1P(int characterID);
 b32 LOAD_UsesExtendedMultiplayerGrid(void);
 int LOAD_AdventureBossDriverSlot(void);
-void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, s32 unused, s16 scale);
+void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, const void *owner, s16 scale);
 s32 RaceFlag_GetCanDraw(void);
 void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIconCounter);
 b32 VehTalkMask_boolNoXA(void);
@@ -1520,15 +1511,10 @@ void LOAD_Callback_PatchMem(struct LoadQueueSlot *lqs);
 void LOAD_Callback_DriverModels(struct LoadQueueSlot *lqs);
 void LOAD_VramFileCallback(struct LoadQueueSlot *lqs);
 void VehBirth_NullThread(struct Thread *t);
-void ElimBG_SaveScreenshot_Chunk(u16 *packedStrip, u16 *rawStrip, int rawPixelCount);
-void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused);
-void ElimBG_ToggleAllInstances(struct GameTracker *gGT, b32 boolGameIsPaused);
 void INSTANCE_LevDelayedLInBs(struct InstDef *instDef, s32 numInstances);
 void CAM_ThTick(struct Thread *t);
 void FLARE_ThTick(struct Thread *th);
 void FLARE_Init(s16 *pos);
-void DotLights_AudioAndVideo(struct GameTracker *gGT);
-void DotLights_Sequence(struct GameTracker *gGT, s32 timer, s32 previous, u32 players);
 bool DotLights_GetBounds(struct GameTracker *gGT, int player, s32 timer, RECT *bounds);
 void LOAD_HubCallback(struct LoadQueueSlot *lqs);
 void LOAD_Callback_MaskHints3D(struct LoadQueueSlot *lqs);

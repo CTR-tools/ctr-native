@@ -35,6 +35,7 @@ void MEMPACK_SwapPacks(s32 index)
 void MEMPACK_NewPack(void *start, s32 size)
 {
 	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	RenderHistory_Reset();
 	ptrMempack->start = start;
 	// NOTE(aalhendi): Preserve retail's start-pointer readback instead of forwarding the argument.
 	CTR_PSX_RELOAD(ptrMempack->start);
@@ -153,6 +154,7 @@ void MEMPACK_ClearLowMem(void)
 {
 	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
 
+	RenderHistory_Reset();
 	ptrMempack->numBookmarks = 0;
 	ptrMempack->firstFreeByte = ptrMempack->start;
 }
@@ -164,6 +166,7 @@ void MEMPACK_PopState(void)
 	s32 numBookmarks = ptrMempack->numBookmarks;
 	if (numBookmarks > 0)
 	{
+		RenderHistory_Reset();
 		numBookmarks--;
 		ptrMempack->numBookmarks = numBookmarks;
 		ptrMempack->firstFreeByte = ptrMempack->bookmarks[numBookmarks];
@@ -175,6 +178,7 @@ void MEMPACK_PopToState(s32 id)
 {
 	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
 
+	RenderHistory_Reset();
 	ptrMempack->numBookmarks = id;
 	ptrMempack->firstFreeByte = ptrMempack->bookmarks[id];
 }

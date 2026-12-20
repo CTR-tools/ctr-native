@@ -1,4 +1,4 @@
-#include <common.h>
+#include "WindowFade.h"
 #include <platform/graphics/native_draw_distance.h>
 #include <platform/native_pgxp.h>
 
@@ -560,13 +560,6 @@ static void PushBuffer_UpdateFrustum_ReadMAC(s32 *x, s32 *y, s32 *z)
 	*z = MFC2_S(27);
 }
 
-global_variable s32 s_pushBufferFrustumSavedCameraZ;
-
-s32 PushBuffer_GetFrustumSavedCameraZ(void)
-{
-	return s_pushBufferFrustumSavedCameraZ;
-}
-
 void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 {
 	int cameraPosX;
@@ -602,7 +595,6 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 	cameraPosX = pb->pos.x;
 	cameraPosY = pb->pos.y;
 	cameraPosZ = pb->pos.z;
-	s_pushBufferFrustumSavedCameraZ = cameraPosZ;
 
 	val_X = pb->rect.w;
 	val_X = val_X / 2;
@@ -868,27 +860,43 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 }
 
 
-void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
+static s16 PushBuffer_AdvanceWindowFade(struct PushBuffer *pb)
 {
-	typedef struct
+	const s16 from = pb->fadeFromBlack_currentValue;
+	const s16 target = pb->fadeFromBlack_desiredResult;
+	s16 to = from + pb->fade_step;
+	if (pb->fade_step <= 0 ? to < target : to > target)
 	{
-		u32 tag;
-		u32 tpage;
-		POLY_F4 f4;
-	} multiCmdPacket;
+		to = target;
+	}
+	pb->fadeFromBlack_currentValue = to;
+	return from;
+}
 
-	int fadeStrength;
-	multiCmdPacket *p = NULL;
-
-	struct DB *backBuffer = sdata->gGT->backBuffer;
-
-	s16 currValue = pb->fadeFromBlack_currentValue;
-
-	// if not 0x1000, which means there must be
-	// some amount of fading
-	if (currValue != 0x1000)
+struct WindowFadeFrame PushBuffer_AdvanceFades(struct GameTracker *game)
+{
+	struct WindowFadeFrame frame = {.playerCount = game->numPlyrCurrGame};
+	for (int i = 0; i < frame.playerCount; i++)
 	{
-		p = (multiCmdPacket *)backBuffer->primMem.cursor;
+		frame.players[i] = PushBuffer_AdvanceWindowFade(&game->pushBuffer[i]);
+	}
+	frame.ui = PushBuffer_AdvanceWindowFade(&game->pushBuffer_UI);
+	return frame;
+}
+
+struct WindowFadePacket
+{
+	u32 tag;
+	u32 tpage;
+	POLY_F4 f4;
+};
+
+static void PushBuffer_DrawWindowFade(const struct PushBuffer *pb, struct PrimMem *mem, s16 currValue)
+{
+	if (currValue != FP_ONE)
+	{
+		int fadeStrength;
+		struct WindowFadePacket *p = mem->cursor;
 
 		setlen(p, 7);
 		p->f4.tag = 0;
@@ -897,12 +905,12 @@ void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
 		p->f4.y0 = 0;
 
 		// if we are fading to black
-		if (currValue < 0x1001)
+		if (currValue < FP_ONE)
 		{
 			p->tpage = 0xe1000a40;
 
 			// get strength of fade (0 to 0x1000)
-			fadeStrength = 0xfff - currValue;
+			fadeStrength = FP_ONE - 1 - currValue;
 		}
 		else
 		{
@@ -910,7 +918,7 @@ void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
 			p->tpage = 0xe1000a20;
 
 			// get strength of fade (0 to 0x1000)
-			fadeStrength = currValue - 0x1000;
+			fadeStrength = currValue - FP_ONE;
 		}
 
 		// NOTE(aalhendi): Native PsyCross needs dfe=1 for this full-window fade.
@@ -931,47 +939,16 @@ void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
 		AddPrim(pb->ptrOT, p);
 
 		// move pointer after writing polygons
-		backBuffer->primMem.cursor = p + 1;
+		mem->cursor = p + 1;
 	}
-
-	// alter the fade value by the fade velocity
-	currValue += pb->fade_step;
-
-	// if fade velocity is negative
-	if (pb->fade_step < 1)
-	{
-		// if we go lower than the desired fade
-		if (currValue < pb->fadeFromBlack_desiredResult)
-		{
-			// set to desired fade
-			currValue = pb->fadeFromBlack_desiredResult;
-		}
-	}
-
-	// if fade velocity is positive
-	else
-	{
-		// if we go higher than the desired fade value
-		if (pb->fadeFromBlack_desiredResult < currValue)
-		{
-			// set to desired fade value
-			currValue = pb->fadeFromBlack_desiredResult;
-		}
-	}
-
-	// set new fade value
-	pb->fadeFromBlack_currentValue = currValue;
 }
 
-
-void PushBuffer_FadeAllWindows()
+void PushBuffer_DrawFades(struct GameTracker *game, const struct WindowFadeFrame *frame)
 {
-	struct GameTracker *gGT = sdata->gGT;
-
-	for (int i = 0; i < gGT->numPlyrCurrGame; i++)
+	struct PrimMem *mem = &game->backBuffer->primMem;
+	for (int i = 0; i < frame->playerCount; i++)
 	{
-		PushBuffer_FadeOneWindow(&gGT->pushBuffer[i]);
+		PushBuffer_DrawWindowFade(&game->pushBuffer[i], mem, frame->players[i]);
 	}
-
-	PushBuffer_FadeOneWindow(&gGT->pushBuffer_UI);
+	PushBuffer_DrawWindowFade(&game->pushBuffer_UI, mem, frame->ui);
 }

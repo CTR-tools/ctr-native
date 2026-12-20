@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <character_icon.h>
@@ -78,6 +79,7 @@ void AH_Map_LoadSave_Prim(const SVec2 *vertPos, char *vertCol, void *ot, struct 
 	if (primMem->guardEnd >= (void *)cursor)
 	{
 		p = cursor;
+		ScreenElement(primMem, p, NULL, SCREEN_SAVE, 0);
 		primMem->cursor = p + 1;
 	}
 	if (p == NULL)
@@ -182,7 +184,10 @@ void AH_Map_LoadSave_Full(s32 inputX, s32 inputY, const SVec2 *positions, char *
 				}
 			}
 
+			uint64_t parent = screenElements.scope;
+			screenElements.scope = ScreenKey(parent, i);
 			AH_Map_LoadSave_Prim(&drawPos[0], colors, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+			screenElements.scope = parent;
 
 			colors = (char *)AH_QUAD_COLOR;
 		}
@@ -250,7 +255,10 @@ void AH_Map_HubArrow(s32 inputX, s32 inputY, const SVec2 *positions, char *color
 				}
 			}
 
+			uint64_t parent = screenElements.scope;
+			screenElements.scope = ScreenKey(parent, i);
 			RECTMENU_DrawRwdTriangle(CTR_VECTOR_DATA(&(drawPos[0])), colors, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+			screenElements.scope = parent;
 
 			colors = (char *)AH_TRIANGLE_COLOR;
 		}
@@ -391,7 +399,10 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 				if (!first)
 				{
 					register s32 wireRed CTR_PSX_REGISTER("$3") = (s16)red;
+					uint64_t parent = screenElements.scope;
+					screenElements.scope = ScreenKey(ScreenKey(ScreenKey(parent, arrowIndex), outlineIndex), outlineAngle);
 					CTR_Box_DrawWirePrims(prevX, prevY, x, y, wireRed, green, blue, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+					screenElements.scope = parent;
 				}
 				prevX = x;
 				prevY = y;
@@ -503,7 +514,10 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 					// NOTE(aalhendi): Keep the color address complete before preparing
 					// the stack arguments; native needs no scheduling constraint.
 					CTR_PSX_OBSERVE_VALUE(colors);
+					uint64_t parent = screenElements.scope;
+					screenElements.scope = ScreenKey(parent, (uintptr_t)item);
 					AH_Map_HubArrow(x, y, arrowPos, colors, 0x800, item->angle);
+					screenElements.scope = parent;
 				}
 			}
 
@@ -547,7 +561,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				}
 
 				// draw star icon for boss
-				UI_Map_DrawRawIcon(map, (const VecElement *)&pos3D, AH_MAP_ICON_BOSS_STAR, bossIconColor, 0, 0x1000);
+				UI_Map_DrawRawIcon(map, (const VecElement *)&pos3D, AH_MAP_ICON_BOSS_STAR, bossIconColor, item, 0x1000);
 			}
 			item++;
 		} while (item->posX != AH_HUB_ITEM_LIST_END_POS_X);

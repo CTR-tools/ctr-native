@@ -16,6 +16,7 @@
 #include "platform/native_log.h"
 #include "platform/native_perf.h"
 #include "platform/native_renderer.h"
+#include "graphics/native_screen_motion.h"
 
 #include <assert.h>
 #include <stdbool.h>
@@ -78,6 +79,107 @@ void NativeGpu_SetUiBoundary(const void *boundary, bool timeStop)
 {
 	s_uiBoundary = boundary;
 	s_timeStopPalette = timeStop;
+}
+
+static struct
+{
+	struct NativeScreenStream fades;
+	struct NativeScreenFrame current, previous;
+	const struct NativeScreenLayers *layers;
+	int phase;
+} s_screenMotion;
+
+void NativeGpu_PrepareScreenMotion(const struct NativeScreenLayers *layers)
+{
+	struct NativeScreenFrame old = s_screenMotion.previous;
+	s_screenMotion.previous = s_screenMotion.current;
+	s_screenMotion.current = old;
+	NativeScreen_Index(&s_screenMotion.current, layers);
+	if (s_screenMotion.current.context != s_screenMotion.previous.context)
+	{
+		s_screenMotion.fades.count = 0;
+	}
+}
+
+void NativeGpu_BeginScreenMotion(const struct NativeScreenLayers *layers, int phase)
+{
+	s_screenMotion.layers = layers;
+	s_screenMotion.phase = phase;
+	s_screenMotion.fades.cursor = 0;
+	if (phase == FP_ONE || !layers)
+	{
+		s_screenMotion.fades.count = 0;
+	}
+}
+
+void NativeGpu_EndScreenMotion(void)
+{
+	s_screenMotion.layers = NULL;
+}
+
+void NativeGpu_ReleaseScreenMotion(void)
+{
+	NativeScreen_Clear(&s_screenMotion.current);
+	NativeScreen_Clear(&s_screenMotion.previous);
+	free(s_screenMotion.fades.vertices);
+	memset(&s_screenMotion, 0, sizeof(s_screenMotion));
+}
+
+static bool NativeGpu_InScreenSpan(uintptr_t address, struct NativeScreenSpan span)
+{
+	return address >= span.first && address < span.end;
+}
+
+// Repeated glyphs and icons have no stable identity in the ordering table.
+// Only move packets explicitly grouped by the owner of the animation.
+static const struct NativeScreenGroup *NativeGpu_FindGroup(const struct NativeScreenGroup *groups, size_t count, uintptr_t address)
+{
+	if (count && address >= groups[0].packets.first && address < groups[count - 1].packets.end)
+	{
+		for (size_t i = 0; i < count; i++)
+		{
+			if (NativeGpu_InScreenSpan(address, groups[i].packets))
+			{
+				return &groups[i];
+			}
+		}
+	}
+	return NULL;
+}
+
+static void NativeGpu_ScreenPacket(uintptr_t address, GrVertex *vertices, size_t count)
+{
+	const struct NativeScreenLayers *layers = s_screenMotion.layers;
+	if (NativeGpu_InScreenSpan(address, layers->fades))
+	{
+		if (s_screenMotion.phase == FP_ONE)
+		{
+			NativeScreen_Append(&s_screenMotion.fades, vertices, count);
+		}
+		else
+		{
+			NativeScreen_SampleFade(&s_screenMotion.fades, vertices, count, (float)s_screenMotion.phase / FP_ONE);
+		}
+		return;
+	}
+	const struct NativeScreenGroup *group = NativeGpu_FindGroup(layers->groups, layers->groupCount, address);
+	if (!group)
+	{
+		group = NativeGpu_FindGroup(layers->panels, layers->panelCount, address);
+	}
+	if (!group)
+	{
+		NativeScreen_Transform(&s_screenMotion.current, &s_screenMotion.previous, layers, address, vertices, count, s_screenMotion.phase);
+	}
+	else if (s_screenMotion.phase != FP_ONE)
+	{
+		float back = 1.0f - (float)s_screenMotion.phase / FP_ONE;
+		for (size_t j = 0; j < count; j++)
+		{
+			vertices[j].x -= group->dx * back;
+			vertices[j].y -= group->dy * back;
+		}
+	}
 }
 
 #define NATIVE_GPU_MAX_VIEWS 4
@@ -152,6 +254,15 @@ typedef struct
 } NativeGpuState;
 
 global_variable NativeGpuState s_gpu;
+
+// Keep parsing the OT for VRAM transfers, state changes and offscreen work.
+// Only the disposable screen raster is omitted on an overdue tick.
+static bool s_skipScreenRaster;
+
+static void NativeGpu_SkipScreenRaster(bool skip)
+{
+	s_skipScreenRaster = skip;
+}
 
 internal void NativeGpu_SetCurrentViewStyle(struct NativeGpuViewStyle style)
 {
@@ -257,6 +368,8 @@ int NativeGpu_RestoreState(const void *src, int srcSize)
 		return 0;
 	}
 
+	// A restored scene can have the same menu and level keys as the old one.
+	NativeGpu_ReleaseScreenMotion();
 	activeDrawEnv = snapshot->drawEnv;
 	activeDispEnv = snapshot->dispEnv;
 	g_GPUDisabledState = snapshot->gpuDisabledState;
@@ -891,7 +1004,7 @@ internal void NativeGpu_PrepareFramebufferFeedback(int tpage)
 		return;
 	}
 
-	if (s_gpu.framebufferFeedbackRunActive)
+	if (s_skipScreenRaster || s_gpu.framebufferFeedbackRunActive)
 	{
 		return;
 	}
@@ -940,16 +1053,14 @@ internal bool NativeGpu_SameShader(TexFormat a, TexFormat b)
 	return (a == TF_32_BIT_RGBA) == (b == TF_32_BIT_RGBA);
 }
 
-// A textured polygon is only half transparent where its CLUT entries have the STP
-// bit. Without any, the two-pass draw would paint every texel opaque, so the
-// polygon can take the plain path and share a split with its neighbours.
-internal bool NativeGpu_TextureCanBlend(TexFormat format, int clut)
+// Only mixed palettes need separate opaque and blended passes.
+internal enum NativeClutBlend NativeGpu_TextureBlend(TexFormat format, int clut)
 {
 	if (clut < 0 || s_gpu.overrideTexture != 0 || (format != TF_4_BIT && format != TF_8_BIT))
 	{
-		return true;
+		return NATIVE_CLUT_MIXED;
 	}
-	return NativeRenderer_ClutHasStp((u16)clut, format == TF_8_BIT);
+	return NativeRenderer_ClutBlend((u16)clut, format == TF_8_BIT);
 }
 
 internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, int clut)
@@ -976,14 +1087,16 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, 
 	GPUDrawSplit *curSplit = &s_gpu.splits[s_gpu.splitIndex];
 
 	TexFormat texFormat = GetTPageFormat(tpage);
-	if (semiTrans && textured && !NativeGpu_TextureCanBlend(texFormat, clut))
+	bool psxTexturedSemiTrans = false;
+	if (semiTrans && textured)
 	{
-		semiTrans = false;
+		enum NativeClutBlend blend = NativeGpu_TextureBlend(texFormat, clut);
+		semiTrans = blend != NATIVE_CLUT_OPAQUE;
+		psxTexturedSemiTrans = blend == NATIVE_CLUT_MIXED;
 	}
 	BlendMode blendMode = semiTrans ? GET_TPAGE_BLEND(tpage) : BM_NONE;
 	s_gpu.pendingFormat = (textured && s_gpu.overrideTexture != 0) ? TF_32_BIT_RGBA : texFormat;
 	TextureID textureId = textured ? NativeRenderer_GetVRAMTexture() : NativeRenderer_GetWhiteTexture();
-	bool psxTexturedSemiTrans = semiTrans && textured;
 	// NOTE(aalhendi): PS1 framebuffer bit 15 follows sampled texture STP for
 	// textured draws unless E6 forces it. Recursive screen-copy effects depend
 	// on this bit surviving after the blended textured pass.
@@ -1171,6 +1284,21 @@ void DrawAllSplits()
 	}
 #endif
 
+	if (s_skipScreenRaster)
+	{
+		int i = 1;
+		while (i <= s_gpu.splitIndex && s_gpu.splits[i].drawenv.dfe)
+		{
+			i++;
+		}
+		if (i > s_gpu.splitIndex)
+		{
+			ClearSplits();
+			NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_ALL_SPLITS);
+			return;
+		}
+	}
+
 	NativeGpu_StampVertexFormats();
 
 	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex);
@@ -1191,7 +1319,10 @@ void DrawAllSplits()
 
 	for (int i = 1; i <= s_gpu.splitIndex; i++)
 	{
-		DrawSplit(&s_gpu.splits[i]);
+		if (!s_skipScreenRaster || !s_gpu.splits[i].drawenv.dfe)
+		{
+			DrawSplit(&s_gpu.splits[i]);
+		}
 	}
 
 	// Sampled before the counters are rewound: this frame has now submitted
@@ -1318,7 +1449,7 @@ internal void NativeGpu_BeginUi(void)
 
 	// All viewports precede the UI table. A feedback barrier may already
 	// have flushed the geometry, but the scene still needs its effects.
-	if (s_timeStopPalette || g_config.fxaa)
+	if (!s_skipScreenRaster && (s_timeStopPalette || g_config.fxaa))
 	{
 		if (NativeGpu_HasPendingSplits())
 		{
@@ -1328,7 +1459,7 @@ internal void NativeGpu_BeginUi(void)
 	}
 }
 
-void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
+static void NativeGpu_ParsePackets(u32 *p, int singlePrimitive, u32 *const *packets, size_t count)
 {
 	if (!p)
 	{
@@ -1365,6 +1496,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 	else
 	{
 		// walk OT_TAG linked list
+		size_t index = 0;
 		u8 *basePacket = (u8 *)p;
 		while (true)
 		{
@@ -1373,7 +1505,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 				NativeGpu_BeginUi();
 			}
 			NativeGpu_EnterViewAt(basePacket);
-			if (!isendprim(basePacket))
+			if (!packets && !isendprim(basePacket))
 			{
 				NativeGpu_PrefetchPacket(nextPrim(basePacket));
 			}
@@ -1391,6 +1523,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 					break;
 				}
 
+				const int firstVertex = s_gpu.vertexIndex;
 				u8 *currentPacket = basePacket;
 				u8 *endPacket = basePacket + (tagLength + P_LEN) * sizeof(u32);
 				int primLength = 0;
@@ -1404,6 +1537,12 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 				{
 					primLength = ParseTaglessPrimitive((u32 *)currentPacket);
 					currentPacket += primLength * sizeof(u32);
+				}
+
+				if (s_screenMotion.layers && s_gpu.vertexIndex > firstVertex)
+				{
+					NativeGpu_ScreenPacket((uintptr_t)basePacket, s_gpu.vertexBuffer + firstVertex,
+					                       s_gpu.vertexIndex - firstVertex);
 				}
 
 				if (currentPacket != endPacket)
@@ -1420,6 +1559,15 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 			GPUDrawSplit *lastSplit = &s_gpu.splits[s_gpu.splitIndex];
 			lastSplit->numVerts = s_gpu.vertexIndex - lastSplit->startVertex;
 
+			if (packets)
+			{
+				if (++index == count)
+				{
+					break;
+				}
+				basePacket = (u8 *)packets[index];
+				continue;
+			}
 			if (isendprim(basePacket))
 			{
 				break;
@@ -1446,6 +1594,38 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 	s_uiBoundary = NULL;
 	s_gpu.uiPhase = false;
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
+}
+
+void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
+{
+	NativeGpu_ParsePackets(p, singlePrimitive, NULL, 0);
+}
+
+bool NativeGpu_DrawSample(u32 *root, u32 *const *packets, size_t count)
+{
+	if (!root || (packets && !count) || g_GPUDisabledState || NativeGpu_HasPendingSplits() || !NativeRenderer_BeginSample())
+	{
+		return false;
+	}
+	DRAWENV draw = activeDrawEnv;
+	DISPENV display = activeDispEnv;
+	const void *ui = s_uiBoundary;
+	NativeGpuPendingView views[NATIVE_GPU_MAX_VIEWS];
+	memcpy(views, s_viewStyles, sizeof(views));
+	// Batch arrays are empty at this boundary. Preserve the parser controls.
+	u8 controls[offsetof(NativeGpuState, vertexBuffer)];
+	memcpy(controls, &s_gpu, sizeof(controls));
+	ClearSplits();
+	NativeGpu_ParsePackets(root, 0, packets, count);
+	DrawAllSplits();
+	NativeRenderer_EndSample();
+	ClearSplits();
+	memcpy(&s_gpu, controls, sizeof(controls));
+	memcpy(s_viewStyles, views, sizeof(views));
+	activeDrawEnv = draw;
+	activeDispEnv = display;
+	s_uiBoundary = ui;
+	return true;
 }
 
 internal inline int IsNull(POLY_FT3 *poly)

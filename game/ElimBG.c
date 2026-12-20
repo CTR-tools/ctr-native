@@ -43,11 +43,11 @@ enum ElimBGConstants
 	ELIM_BG_TILE_COLOR = 0x80,
 	ELIM_BG_TILE_CLUT = 0x3fe0,
 	ELIM_BG_U_LIMIT = 0x100,
-	ELIM_BG_VRAM_U_WRAP = 0x80,
+	ELIM_BG_BACKGROUND_OT = 4,
 };
 
 
-void ElimBG_SaveScreenshot_Chunk(u16 *packedStrip, u16 *rawStrip, int rawPixelCount)
+static void ElimBG_SaveScreenshot_Chunk(u16 *packedStrip, u16 *rawStrip, int rawPixelCount)
 {
 	u16 packedPixel;
 	register u16 *rawCursor CTR_PSX_REGISTER("$7") = rawStrip;
@@ -79,26 +79,20 @@ void ElimBG_SaveScreenshot_Chunk(u16 *packedStrip, u16 *rawStrip, int rawPixelCo
 }
 
 
-void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
+static RECT ElimBG_TexturePage(s16 x)
 {
-	int bufferIndex;
-	RECT rect1;
-	RECT rect2;
+	return (RECT){x, 0, ELIM_BG_TEXTURE_BACKUP_W, ELIM_BG_TEXTURE_BACKUP_H};
+}
+
+static void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
+{
+	int bufferIndex = 0;
+	RECT rect1 = ElimBG_TexturePage(ELIM_BG_TEXTURE_LEFT_X);
+	RECT rect2 = ElimBG_TexturePage(ELIM_BG_TEXTURE_RIGHT_X);
 	RECT rSrc;
 	RECT rDst;
 	u32 start1;
 	u32 start2;
-
-	bufferIndex = 0;
-
-	rect1.x = ELIM_BG_TEXTURE_LEFT_X;
-	rect1.y = 0;
-	rect1.w = ELIM_BG_TEXTURE_BACKUP_W;
-	rect1.h = ELIM_BG_TEXTURE_BACKUP_H;
-	rect2.x = ELIM_BG_TEXTURE_RIGHT_X;
-	rect2.y = 0;
-	rect2.w = ELIM_BG_TEXTURE_BACKUP_W;
-	rect2.h = ELIM_BG_TEXTURE_BACKUP_H;
 
 	// vram copy, then overwrite vram with pause image
 
@@ -188,7 +182,7 @@ void ElimBG_Activate(struct GameTracker *gGT)
 }
 
 
-void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused)
+static void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused)
 {
 	u32 flags;
 	u32 updatedFlags;
@@ -229,7 +223,7 @@ void ElimBG_ToggleInstance(struct Instance *inst, b32 boolGameIsPaused)
 }
 
 
-void ElimBG_ToggleAllInstances(struct GameTracker *gGT, b32 boolGameIsPaused)
+static void ElimBG_ToggleAllInstances(struct GameTracker *gGT, b32 boolGameIsPaused)
 {
 	struct Level *lev;
 	struct Instance *inst;
@@ -261,214 +255,110 @@ void ElimBG_ToggleAllInstances(struct GameTracker *gGT, b32 boolGameIsPaused)
 }
 
 
-void ElimBG_HandleState(struct GameTracker *gGT)
+static void ElimBG_RestoreScreenshot(struct GameTracker *game)
 {
-	s16 screenX;
-	s16 screenY;
-	char textureUByte;
-	int screenXForTpage;
-	int textureU;
-	POLY_FT4 *p;
-	u32 textureX;
-	u32 tpage;
-	u32 textureY;
-	int tileX;
-	RECT rect1;
-	RECT rect2;
-	b32 restoreToLive = false;
+	RECT left = ElimBG_TexturePage(ELIM_BG_TEXTURE_LEFT_X);
+	RECT right = ElimBG_TexturePage(ELIM_BG_TEXTURE_RIGHT_X);
+	LoadImage(&left, sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB0]);
+	LoadImage(&right, sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB1]);
+	DrawSync(0);
 
+	for (int i = 0; i < (int)len(game->db); i++)
+	{
+		struct PrimMem *memory = &game->db[i].primMem;
+		memory->end = (u8 *)memory->end + ELIM_BG_PRIMMEM_PAUSE_BYTES;
+	}
+	ElimBG_ToggleAllInstances(game, false);
+}
+
+static void ElimBG_RestoreFlags(struct GameTracker *game)
+{
+	game->renderFlags = (game->renderFlags & RENDER_FLAG_CHECKERED_FLAG) |
+	                    (sdata->pause_backup_renderFlags & RENDER_FLAG_ALL_EXCEPT_CHECKERED_FLAG_MASK);
+	game->hudFlags = sdata->pause_backup_hudFlags;
+}
+
+// The captured pages remain available for repeated draws until the restore tick.
+bool ElimBG_Advance(struct GameTracker *game)
+{
 	if (sdata->pause_state == ELIM_BG_PAUSE_STATE_LIVE && !g_config.livePauseBackground)
 	{
 		sdata->pause_state = ELIM_BG_PAUSE_STATE_CAPTURE;
 	}
-	else if (sdata->pause_state == ELIM_BG_PAUSE_STATE_DRAW && g_config.livePauseBackground)
+	switch (sdata->pause_state)
 	{
-		sdata->pause_state = ELIM_BG_PAUSE_STATE_RESTORE;
-		restoreToLive = true;
-	}
+	case ELIM_BG_PAUSE_STATE_CAPTURE:
+		game->renderFlags = (game->renderFlags & RENDER_FLAG_CHECKERED_FLAG) | RENDER_FLAG_RENDER_BUCKET;
+		game->hudFlags &= HUD_FLAG_PAUSE_SCREENSHOT_MASK;
+		ElimBG_SaveScreenshot_Full(game);
+		ElimBG_ToggleAllInstances(game, true);
+		sdata->pause_state = ELIM_BG_PAUSE_STATE_DRAW;
+		return true;
 
-	if (sdata->pause_state == ELIM_BG_PAUSE_STATE_LIVE)
-	{
-		return;
-	}
-
-	// if this is last frame of pause
-	if (sdata->pause_state == ELIM_BG_PAUSE_STATE_RESTORE)
-	{
-		rect1.x = ELIM_BG_TEXTURE_LEFT_X;
-		rect1.y = 0;
-		rect1.w = ELIM_BG_TEXTURE_BACKUP_W;
-		rect1.h = ELIM_BG_TEXTURE_BACKUP_H;
-		rect2.x = ELIM_BG_TEXTURE_RIGHT_X;
-		rect2.y = 0;
-		rect2.w = ELIM_BG_TEXTURE_BACKUP_W;
-		rect2.h = ELIM_BG_TEXTURE_BACKUP_H;
-
-		// load from RAM, back to VRAM
-		LoadImage(&rect1, (u32 *)sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB0]);
-		LoadImage(&rect2, (u32 *)sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB1]);
-
-		DrawSync(0);
-
-		gGT->db[0].primMem.end = (void *)((int)gGT->db[0].primMem.end + ELIM_BG_PRIMMEM_PAUSE_BYTES);
-		gGT->db[1].primMem.end = (void *)((int)gGT->db[1].primMem.end + ELIM_BG_PRIMMEM_PAUSE_BYTES);
-
-		// Enable all instances
-		ElimBG_ToggleAllInstances(gGT, 0);
-
-		if (restoreToLive)
+	case ELIM_BG_PAUSE_STATE_DRAW:
+		if (!g_config.livePauseBackground)
 		{
-			gGT->renderFlags = (gGT->renderFlags & RENDER_FLAG_CHECKERED_FLAG) | (sdata->pause_backup_renderFlags & RENDER_FLAG_ALL_EXCEPT_CHECKERED_FLAG_MASK);
-			gGT->hudFlags = sdata->pause_backup_hudFlags;
-			sdata->pause_state = ELIM_BG_PAUSE_STATE_LIVE;
+			return true;
 		}
-		else
-		{
-			sdata->pause_state = ELIM_BG_PAUSE_STATE_NONE;
-		}
-	}
+		ElimBG_RestoreScreenshot(game);
+		ElimBG_RestoreFlags(game);
+		sdata->pause_state = ELIM_BG_PAUSE_STATE_LIVE;
+		return false;
 
-	// if game is paused, but not on the restore frame
-	else if (sdata->pause_state != ELIM_BG_PAUSE_STATE_NONE)
-	{
-		// if this is the first frame of pause
-		if (sdata->pause_state == ELIM_BG_PAUSE_STATE_CAPTURE)
-		{
-			gGT->renderFlags = (gGT->renderFlags & RENDER_FLAG_CHECKERED_FLAG) | RENDER_FLAG_RENDER_BUCKET;
+	case ELIM_BG_PAUSE_STATE_RESTORE:
+		ElimBG_RestoreScreenshot(game);
+		sdata->pause_state = ELIM_BG_PAUSE_STATE_NONE;
+		return false;
 
-			gGT->hudFlags &= HUD_FLAG_PAUSE_SCREENSHOT_MASK;
-
-			ElimBG_SaveScreenshot_Full(gGT);
-
-			// Disable all instances
-			// (prevent PrimMem from overwriting VRAM backup)
-			ElimBG_ToggleAllInstances(gGT, 1);
-
-			// you are now ready to draw the screenshot
-			sdata->pause_state = ELIM_BG_PAUSE_STATE_DRAW;
-		}
-		// rest of the function is for drawing screenshot
-		tileX = 0;
-		do
-		{
-			textureY = 0;
-			screenX = (s16)tileX;
-			do
-			{
-				// backBuffer->primMem.cursor
-				p = (POLY_FT4 *)gGT->backBuffer->primMem.cursor;
-
-				// increment primMem by size of primitive
-				gGT->backBuffer->primMem.cursor = p + 1;
-
-				setPolyFT4(p);
-
-				screenY = (s16)textureY;
-
-				// RGB
-				setRGB0(p, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR);
-
-				// four (x,y) positions
-				setXY4(p, screenX, screenY, screenX + ELIM_BG_TILE_W, screenY, screenX, screenY + ELIM_BG_TILE_H, screenX + ELIM_BG_TILE_W,
-				       screenY + ELIM_BG_TILE_H);
-
-				screenXForTpage = tileX;
-				if (tileX < 0)
-				{
-					screenXForTpage = tileX + 3;
-				}
-				textureX = (screenXForTpage >> 2) + ELIM_BG_TEXTURE_LEFT_X;
-				tpage = getTPage(TEXPAGE_COLOR_4BIT, TRANS_50, (u32)textureX, (u32)textureY);
-
-				// tpage
-				p->tpage = (u16)tpage;
-
-				// clut
-				p->clut = ELIM_BG_TILE_CLUT;
-
-				textureU = (textureX - ((tpage << 6) & 0x3c0)) * 4;
-
-				p->v0 = textureY;
-				p->v1 = textureY;
-
-				// u0
-				textureUByte = (char)textureU;
-				p->u0 = textureUByte;
-
-				if (textureU + ELIM_BG_VRAM_U_WRAP < ELIM_BG_U_LIMIT)
-				{
-					// u1
-					p->u1 = textureUByte + -ELIM_BG_VRAM_U_WRAP;
-				}
-				else
-				{
-					// u1
-					p->u1 = 0xff;
-				}
-
-				// u2
-				textureU = (textureX - ((tpage << 6) & 0x3c0)) * 4;
-
-				// u2
-				textureUByte = (char)textureU;
-				p->u2 = textureUByte;
-
-				if (textureU + ELIM_BG_VRAM_U_WRAP < ELIM_BG_U_LIMIT)
-				{
-					// u3
-					p->u3 = textureUByte + -ELIM_BG_VRAM_U_WRAP;
-				}
-				else
-				{
-					// u3
-					p->u3 = 0xff;
-				}
-
-				// v3 = v0 + 0x10
-				textureY += ELIM_BG_TILE_H;
-				p->v2 = (char)textureY;
-				p->v3 = (char)textureY;
-
-				// pointer to OT mem, and pointer to primitive
-				AddPrim(&gGT->pushBuffer_UI.ptrOT[4], p);
-
-				// while v0 (tex coord Y) < screensize
-			} while ((int)textureY < ELIM_BG_SCREEN_H);
-
-			// increment u0
-			tileX = tileX + ELIM_BG_TILE_W;
-
-			// while u0 (tex coord X) < screensize
-		} while (tileX < ELIM_BG_SCREEN_W);
+	default:
+		return false;
 	}
 }
 
-
-void ElimBG_Deactivate(struct GameTracker *gGT)
+void ElimBG_DrawScreenshot(struct PrimMem *memory, u32 *uiOT)
 {
-	u32 renderFlags;
-	u32 backupRenderFlags;
-	u8 backupHudFlags;
-
-	if (sdata->pause_state == ELIM_BG_PAUSE_STATE_LIVE)
+	POLY_FT4 *tile = memory->cursor;
+	for (int x = 0; x < ELIM_BG_SCREEN_W; x += ELIM_BG_TILE_W)
 	{
-		gGT->hudFlags = (u8)sdata->pause_backup_hudFlags;
-		sdata->pause_state = ELIM_BG_PAUSE_STATE_NONE;
-		return;
+		// Four pixels per VRAM word. The right edge must not wrap to U=0.
+		const int textureX = ELIM_BG_TEXTURE_LEFT_X + x / 4;
+		const int u = x % ELIM_BG_U_LIMIT;
+		const int right = u + ELIM_BG_TILE_W;
+		const int uEnd = right < ELIM_BG_U_LIMIT ? right : ELIM_BG_U_LIMIT - 1;
+		for (int y = 0; y < ELIM_BG_SCREEN_H; y += ELIM_BG_TILE_H)
+		{
+			const int bottom = y + ELIM_BG_TILE_H;
+			setPolyFT4(tile);
+			setRGB0(tile, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR, ELIM_BG_TILE_COLOR);
+			setXYWH(tile, x, y, ELIM_BG_TILE_W, ELIM_BG_TILE_H);
+			setUV4(tile, u, y, uEnd, y, u, bottom, uEnd, bottom);
+			tile->tpage = getTPage(TEXPAGE_COLOR_4BIT, TRANS_50, textureX, y);
+			tile->clut = ELIM_BG_TILE_CLUT;
+			AddPrim(&uiOT[ELIM_BG_BACKGROUND_OT], tile);
+			tile++;
+		}
 	}
+	memory->cursor = tile;
+}
 
-	// if game is paused
-	if (sdata->pause_state != ELIM_BG_PAUSE_STATE_NONE)
+void ElimBG_Deactivate(struct GameTracker *game)
+{
+	switch (sdata->pause_state)
 	{
-		renderFlags = gGT->renderFlags & RENDER_FLAG_CHECKERED_FLAG;
+	case ELIM_BG_PAUSE_STATE_CAPTURE:
+		// Cancel before the first capture without releasing unreserved memory.
+		ElimBG_RestoreFlags(game);
+		sdata->pause_state = ELIM_BG_PAUSE_STATE_NONE;
+		break;
 
-		// request the one-frame VRAM restore path
+	case ELIM_BG_PAUSE_STATE_LIVE:
+		game->hudFlags = sdata->pause_backup_hudFlags;
+		sdata->pause_state = ELIM_BG_PAUSE_STATE_NONE;
+		break;
+
+	case ELIM_BG_PAUSE_STATE_DRAW:
+		ElimBG_RestoreFlags(game);
 		sdata->pause_state = ELIM_BG_PAUSE_STATE_RESTORE;
-		backupRenderFlags = sdata->pause_backup_renderFlags & RENDER_FLAG_ALL_EXCEPT_CHECKERED_FLAG_MASK;
-		backupHudFlags = (u8)sdata->pause_backup_hudFlags;
-
-		gGT->renderFlags = renderFlags | backupRenderFlags;
-
-		gGT->hudFlags = backupHudFlags;
+		break;
 	}
 }

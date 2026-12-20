@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 
@@ -84,6 +85,7 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 	p->v[0].pos.y = posY + (yLen + needleCenterY);
 
 	UI_Speedometer_ScaleNeedle(p, posX + needleCenterX);
+	ScreenElement(&sdata->gGT->backBuffer->primMem, p, driver, SCREEN_NEEDLE, 0);
 	AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
 	GetPrimMem(p);
 	if (p == nullptr)
@@ -123,6 +125,7 @@ void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 	p->v[0].pos.y = posY + (yLen + needleCenterY);
 
 	UI_Speedometer_ScaleNeedle(p, posX + needleCenterX);
+	ScreenElement(&sdata->gGT->backBuffer->primMem, p, driver, SCREEN_NEEDLE, 1);
 	AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
 }
 
@@ -185,6 +188,7 @@ void UI_DrawSpeedBG(void)
 			p->v[j + 2].color = colorTop;
 		}
 		p->gPolyCode = primCode;
+		ScreenElement(&sdata->gGT->backBuffer->primMem, p, NULL, SCREEN_DIAL, i);
 		AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
 	}
 
@@ -228,6 +232,7 @@ void UI_DrawSpeedBG(void)
 		// Keep PsyCross display-area drawing enabled.
 		((TPage *)p)->texpage.bits.drawDisplayArea = 1;
 
+		ScreenElement(&sdata->gGT->backBuffer->primMem, p, NULL, SCREEN_DIAL_EDGE, i);
 		AddPrimitive(p, sdata->gGT->pushBuffer_UI.ptrOT);
 	}
 }

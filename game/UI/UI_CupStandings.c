@@ -1,4 +1,4 @@
-#include <common.h>
+#include "UI_CupStandings.h"
 #include <game/adventure-rules/AdventureSession.h>
 #include <character_icon.h>
 #include <level_info.h>
@@ -162,23 +162,10 @@ void UI_CupStandings_UpdateCupRanks(void)
 	}
 }
 
-void UI_CupStandings_InputAndDraw(void)
+bool UI_CupStandings_Prepare(struct CupStandingsFrame *frame)
 {
 	struct GameTracker *gGT = sdata->gGT;
-	s16 iconColumnOffset;
-	int i;
-	int animationFrame;
-	int pageExitY;
-	int pageEnterY;
-	u32 nextMenuReadyFlags;
-	s16 iconTargetX;
-	u32 wasTrackPointsPage;
-	int iconStartX;
-	int iconEndX;
-	int numDrivers = gGT->numPlyrCurrGame + gGT->numBotsNextGame;
-	s16 vsCupIconOffsetX;
-
-	SVec2 drawPos;
+	const int numDrivers = gGT->numPlyrCurrGame + gGT->numBotsNextGame;
 
 	// Multiplayer Cup Game. An Adventure co-op cup is left out: retail keeps the
 	// checkered flag off screen for the whole Adventure race and only brings it back
@@ -192,7 +179,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 		if (!RaceFlag_IsFullyOnScreen())
 		{
-			return;
+			return false;
 		}
 
 		// Assume FullyOnScreen
@@ -222,7 +209,55 @@ void UI_CupStandings_InputAndDraw(void)
 		RECTMENU_ClearInput();
 	}
 
-	if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+	const int timer = sdata->framesSinceRaceEnded;
+	if (timer % UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES == 0 && sdata->numIconsEOR < numDrivers)
+	{
+		sdata->numIconsEOR++;
+	}
+	const bool customCup = CustomCupRace_IsCustomCup(&sdata->customCupRace, gGT);
+	*frame = (struct CupStandingsFrame){
+		.timer = timer,
+		.numDrivers = numDrivers,
+		.visibleIcons = sdata->numIconsEOR,
+		.trackCount = customCup ? sdata->customCupRace.trackCount : UI_CUP_STANDINGS_TRACKS_PER_CUP,
+		.cupID = gGT->cup.cupID,
+		.customCup = customCup,
+		.totals = (sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) != 0,
+		.prompt = timer > UI_CUP_STANDINGS_PRESS_PROMPT_FRAME && timer < UI_CUP_STANDINGS_DONE_FRAME &&
+		          !(sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_OVERALL_POINTS),
+	};
+	return true;
+}
+
+static SVec2 UI_CupStandings_Position(s16 x, s16 y, s16 endX, s16 endY, int tick)
+{
+	if (tick >= UI_CUP_STANDINGS_LERP_FRAMES)
+	{
+		return (SVec2){endX, endY};
+	}
+	// Quick skip can expose icons before their staggered start. Preserve negative time.
+	return (SVec2){
+		x + (int64_t)(endX - x) * tick / UI_CUP_STANDINGS_LERP_FRAMES,
+		y + (int64_t)(endY - y) * tick / UI_CUP_STANDINGS_LERP_FRAMES,
+	};
+}
+
+void UI_CupStandings_Draw(const struct CupStandingsFrame *frame)
+{
+	struct GameTracker *gGT = sdata->gGT;
+	const int numDrivers = frame->numDrivers;
+	s16 iconColumnOffset;
+	int i;
+	int animationFrame;
+	int pageExitY;
+	int pageEnterY;
+	s16 iconTargetX;
+	int iconStartX;
+	int iconEndX;
+	s16 vsCupIconOffsetX;
+	SVec2 drawPos;
+
+	if (!frame->totals)
 	{
 		pageEnterY = -UI_CUP_STANDINGS_PANEL_MOVE_Y;
 		pageExitY = UI_CUP_STANDINGS_TITLE_Y;
@@ -239,13 +274,13 @@ void UI_CupStandings_InputAndDraw(void)
 	int titleEndX;
 	int titleEndY;
 
-	if (sdata->framesSinceRaceEnded <= UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
+	if (frame->timer <= UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
 	{
 		titleStartX = UI_CUP_STANDINGS_TITLE_START_X;
 		titleStartY = pageEnterY;
 		titleEndX = UI_CUP_STANDINGS_TITLE_CENTER_X;
 		titleEndY = UI_CUP_STANDINGS_TITLE_Y;
-		animationFrame = sdata->framesSinceRaceEnded;
+		animationFrame = frame->timer;
 	}
 
 	else
@@ -254,21 +289,20 @@ void UI_CupStandings_InputAndDraw(void)
 		titleStartY = UI_CUP_STANDINGS_TITLE_Y;
 		titleEndX = UI_CUP_STANDINGS_TITLE_END_X;
 		titleEndY = pageExitY;
-		animationFrame = sdata->framesSinceRaceEnded - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
+		animationFrame = frame->timer - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
 	}
 
-	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(drawPos)), titleStartX, titleStartY, titleEndX, titleEndY, animationFrame, UI_CUP_STANDINGS_LERP_FRAMES);
+	drawPos = UI_CupStandings_Position(titleStartX, titleStartY, titleEndX, titleEndY, animationFrame);
 
 	// "FINAL"
 	int titleString = LNG_FINAL;
-	int cupID = gGT->cup.cupID;
+	const int cupID = frame->cupID;
 	char customTitle[UI_CUP_STANDINGS_CUSTOM_TITLE_BYTES];
 	char cupTitle[CUSTOM_CUP_NAME_BYTES];
-	bool customCup = CustomCupRace_IsCustomCup(&sdata->customCupRace, gGT);
-	int trackCount = customCup ? sdata->customCupRace.trackCount : UI_CUP_STANDINGS_TRACKS_PER_CUP;
+	const bool customCup = frame->customCup;
+	const int trackCount = frame->trackCount;
 
-	if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) != 0 &&
-	    gGT->cup.trackIndex != trackCount - 1 && !customCup)
+	if (frame->totals && gGT->cup.trackIndex != trackCount - 1 && !customCup)
 	{
 		// If not in Arcade or VS cup
 		if ((gGT->gameMode2 & CUP_ANY_KIND) == 0)
@@ -284,11 +318,10 @@ void UI_CupStandings_InputAndDraw(void)
 	}
 
 	// title text
-	const char *title = (sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0
+	const char *title = !frame->totals
 	                        ? LevelInfo_DisplayTitle(gGT->levelID, sdata->lngStrings, customTitle, sizeof(customTitle))
 	                        : sdata->lngStrings[titleString];
-	if (customCup && (sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) != 0 &&
-	    gGT->cup.trackIndex != trackCount - 1)
+	if (customCup && frame->totals && gGT->cup.trackIndex != trackCount - 1)
 	{
 		ContentText_Copy(cupTitle, sizeof(cupTitle), sdata->customCupRace.name);
 		ContentText_Scroll(cupTitle, gGT->pushBuffer_UI.rect.w - 32, FONT_BIG, gGT->timer);
@@ -312,12 +345,6 @@ void UI_CupStandings_InputAndDraw(void)
 
 	DecalFont_DrawLine(text, drawPos.x, drawPos.y + UI_CUP_STANDINGS_TRACK_TEXT_Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 
-	if ((sdata->framesSinceRaceEnded == (sdata->framesSinceRaceEnded / UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES) * UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES) &&
-	    (sdata->numIconsEOR < numDrivers))
-	{
-		sdata->numIconsEOR++;
-	}
-
 	int rectX = gGT->pushBuffer_UI.rect.x;
 	int rectW = gGT->pushBuffer_UI.rect.w;
 
@@ -325,7 +352,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 	vsCupIconOffsetX = 0;
 	const bool expandedGrid = numDrivers > RACE_FIELD_FULL_GRID_RACERS;
-	for (i = 0; i < sdata->numIconsEOR && i < numDrivers; i++)
+	for (i = 0; i < frame->visibleIcons && i < numDrivers; i++)
 	{
 		s16 iconTargetY;
 		iconColumnOffset = (s16)i;
@@ -336,7 +363,7 @@ void UI_CupStandings_InputAndDraw(void)
 			iconTargetY = row ? UI_CUP_STANDINGS_ICON_BOTTOM_ROW_Y : UI_CUP_STANDINGS_ICON_TOP_ROW_Y;
 		}
 		// If you are in Purple Gem Cup with retail's five-racer lineup
-		else if (!customCup && (gGT->cup.cupID == CUP_ID_PURPLE_GEM) && (numDrivers == UI_CUP_STANDINGS_PURPLE_GEM_RETAIL_DRIVERS))
+		else if (!customCup && (cupID == CUP_ID_PURPLE_GEM) && (numDrivers == UI_CUP_STANDINGS_PURPLE_GEM_RETAIL_DRIVERS))
 		{
 			iconTargetY = UI_CUP_STANDINGS_ICON_PURPLE_GEM_ROW_Y;
 			iconTargetX = rectX;
@@ -400,22 +427,22 @@ void UI_CupStandings_InputAndDraw(void)
 
 	HaveIconTargetPos:
 
-		if (sdata->framesSinceRaceEnded <= UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
+		if (frame->timer <= UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
 		{
 			iconStartX = UI_CUP_STANDINGS_TITLE_END_X;
 			iconEndX = (int)iconTargetX;
-			animationFrame = sdata->framesSinceRaceEnded - (i * UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES);
+			animationFrame = frame->timer - (i * UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES);
 		}
 
 		else
 		{
 			iconStartX = (int)iconTargetX;
 			iconEndX = UI_CUP_STANDINGS_TITLE_START_X;
-			animationFrame = sdata->framesSinceRaceEnded + -UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
+			animationFrame = frame->timer - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
 		}
 
 		// Interpolate fly-in variables over 0x14 frames
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(drawPos)), iconStartX, iconTargetY, iconEndX, iconTargetY, animationFrame, UI_CUP_STANDINGS_LERP_FRAMES);
+		drawPos = UI_CupStandings_Position(iconStartX, iconTargetY, iconEndX, iconTargetY, animationFrame);
 
 		// %d
 		sprintf(text, (char *)&sdata->s_int, i + 1);
@@ -426,7 +453,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 		// If this is the first screen of cup standings,
 		// where you see just amount of points added
-		if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+		if (!frame->totals)
 		{
 			// get driver in order of race rank (for one track)
 			d = gGT->driversInRaceOrder[i];
@@ -451,7 +478,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 		// If this is the first screen of cup standings,
 		// where you see just amount of points added
-		if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+		if (!frame->totals)
 		{
 			int awardedPoints = UI_CupPoints_ForPosition(points, gGT->numPlyrCurrGame, gGT->numBotsNextGame, i);
 
@@ -484,30 +511,20 @@ void UI_CupStandings_InputAndDraw(void)
 		}
 	}
 
-	// If this is the first screen of cup standings,
-	// where you see just amount of points added
-	if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+	if (!frame->totals)
 	{
-		// fly-in interpolation
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(drawPos)), UI_CUP_STANDINGS_PANEL_X, pageEnterY, UI_CUP_STANDINGS_PANEL_X, UI_CUP_STANDINGS_PANEL_Y,
-		                 sdata->framesSinceRaceEnded, UI_CUP_STANDINGS_LERP_FRAMES);
+		drawPos = UI_CupStandings_Position(UI_CUP_STANDINGS_PANEL_X, pageEnterY, UI_CUP_STANDINGS_PANEL_X,
+		                                  UI_CUP_STANDINGS_PANEL_Y, frame->timer);
 	}
-
-	// if it's not...
+	else if (frame->timer <= UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
+	{
+		drawPos.x = UI_CUP_STANDINGS_PANEL_X;
+		drawPos.y = UI_CUP_STANDINGS_PANEL_Y;
+	}
 	else
 	{
-		if (sdata->framesSinceRaceEnded <= UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
-		{
-			drawPos.x = UI_CUP_STANDINGS_PANEL_X;
-			drawPos.y = UI_CUP_STANDINGS_PANEL_Y;
-		}
-
-		else
-		{
-			// fly-in interpolation
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(drawPos)), UI_CUP_STANDINGS_PANEL_X, UI_CUP_STANDINGS_PANEL_Y, UI_CUP_STANDINGS_PANEL_X, pageExitY,
-			                 sdata->framesSinceRaceEnded + -UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME, UI_CUP_STANDINGS_LERP_FRAMES);
-		}
+		drawPos = UI_CupStandings_Position(UI_CUP_STANDINGS_PANEL_X, UI_CUP_STANDINGS_PANEL_Y, UI_CUP_STANDINGS_PANEL_X,
+		                                  pageExitY, frame->timer - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME);
 	}
 
 	RECT r;
@@ -519,266 +536,240 @@ void UI_CupStandings_InputAndDraw(void)
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(&r, 4, gGT->backBuffer->otMem.uiOT);
 
-	// Timer
-	if (sdata->framesSinceRaceEnded < UI_CUP_STANDINGS_DONE_FRAME)
+	if (frame->prompt)
 	{
-		if ((
-		        // Timer
-		        (UI_CUP_STANDINGS_PRESS_PROMPT_FRAME < sdata->framesSinceRaceEnded) &&
+		DecalFont_DrawLine(sdata->lngStrings[LNG_PRESS_TO_CONTINUE], UI_CUP_STANDINGS_PRESS_X, UI_CUP_STANDINGS_PRESS_Y,
+		                   FONT_BIG, JUSTIFY_CENTER | ORANGE);
+	}
+}
 
-		        // If you are not in overall Cup standings
-		        ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_OVERALL_POINTS) == 0)) &&
-		    (DecalFont_DrawLine(sdata->lngStrings[LNG_PRESS_TO_CONTINUE], UI_CUP_STANDINGS_PRESS_X, UI_CUP_STANDINGS_PRESS_Y, FONT_BIG,
-		                        JUSTIFY_CENTER | ORANGE),
-
-		     // If you press Cross or Circle
-		     (sdata->AnyPlayerTap & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))
+void UI_CupStandings_Finish(const struct CupStandingsFrame *frame)
+{
+	if (frame->timer < UI_CUP_STANDINGS_DONE_FRAME)
+	{
+		if (frame->prompt && (sdata->AnyPlayerTap & UI_CUP_STANDINGS_CONFIRM_BUTTONS))
 		{
-			// Timer
 			sdata->framesSinceRaceEnded = UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
-
-			// Proceed from Track standings to overall Cup standings,
-			// where you see how many points each driver has overall
-			sdata->menuReadyToPass = sdata->menuReadyToPass | UI_CUP_STANDINGS_PAGE_OVERALL_POINTS;
-
-			// clear gamepad input (for menus)
+			sdata->menuReadyToPass |= UI_CUP_STANDINGS_PAGE_OVERALL_POINTS;
 			RECTMENU_ClearInput();
 		}
+		return;
 	}
 
+	struct GameTracker *gGT = sdata->gGT;
+	const int numDrivers = frame->numDrivers;
+	const int trackCount = frame->trackCount;
+	const int cupID = frame->cupID;
+	const bool customCup = frame->customCup;
+	const int *points = data.cupPointsPerPosition;
+	int i;
+	sdata->numIconsEOR = 1;
+	sdata->framesSinceRaceEnded = 0;
+	sdata->menuReadyToPass &= ~(UI_CUP_STANDINGS_MENU_READY_END_OPTIONS | UI_CUP_STANDINGS_PAGE_TRACK_POINTS |
+	                            UI_CUP_STANDINGS_PAGE_OVERALL_POINTS);
+	if (!frame->totals)
+	{
+		sdata->menuReadyToPass |= UI_CUP_STANDINGS_PAGE_TRACK_POINTS;
+		for (i = 0; i < numDrivers; i++)
+		{
+			const int driver = gGT->driversInRaceOrder[i]->driverID;
+			gGT->cup.points[driver] += UI_CupPoints_ForPosition(points, gGT->numPlyrCurrGame, gGT->numBotsNextGame, i);
+		}
+		UI_CupStandings_UpdateCupRanks();
+	}
 	else
 	{
-		sdata->numIconsEOR = 1;
-		sdata->framesSinceRaceEnded = 0;
-		nextMenuReadyFlags =
-		    sdata->menuReadyToPass & ~(UI_CUP_STANDINGS_MENU_READY_END_OPTIONS | UI_CUP_STANDINGS_PAGE_TRACK_POINTS | UI_CUP_STANDINGS_PAGE_OVERALL_POINTS);
-		wasTrackPointsPage = sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS;
+		gGT->hudFlags |= HUD_FLAG_RACE_HUD;
+		gGT->hudFlags &= HUD_FLAG_CLEAR_CUP_STANDINGS_MASK;
 
-		// Proceed from end-of-race menu to Track Standings,
-		// where you see how many points are added just for this race
-		sdata->menuReadyToPass = nextMenuReadyFlags | UI_CUP_STANDINGS_PAGE_TRACK_POINTS;
+		// Increment Track Number by 1 (0-3 in the cup)
+		gGT->cup.trackIndex++;
 
-		// If the "4" flag was not enabled till just now,
-		// If this is the first frame of Track Standings
-		if (wasTrackPointsPage == 0)
+		int cupTrack = gGT->cup.trackIndex;
+
+		// If this is not the last race in the cup
+		if (cupTrack < trackCount)
 		{
-			for (i = 0; i < numDrivers; i++)
-			{
-				// the amount of points this player has in the cup
-				gGT->cup.points[gGT->driversInRaceOrder[i]->driverID] +=
+			int nextLevelID;
 
-				    // Incremented by
-				    // The amount of points that should be awarded to each position
-				    UI_CupPoints_ForPosition(points, gGT->numPlyrCurrGame, gGT->numBotsNextGame, i);
+			// If not in Arcade or VS cup
+			if (customCup)
+			{
+				int laps;
+				if (CustomCupRace_Advance(&sdata->customCupRace) != CUSTOM_CUP_ADVANCE_NEXT ||
+				    !CustomCupRace_Current(&sdata->customCupRace, &nextLevelID, &laps))
+				{
+					return;
+				}
+				gGT->numLaps = laps;
+			}
+			else if ((gGT->gameMode2 & CUP_ANY_KIND) == 0)
+			{
+				nextLevelID = AdventureSession_CupTrack(cupID, cupTrack);
 			}
 
-			// update cup rank of all drivers
-			UI_CupStandings_UpdateCupRanks();
-		}
-
-		// If this is not the first frame of track standings
-		else
-		{
-			sdata->menuReadyToPass = nextMenuReadyFlags;
-
-			// enable drawing HUD
-			gGT->hudFlags |= HUD_FLAG_RACE_HUD;
-
-			// Disable types of HUD that are not needed for gameplay,
-			// This includes Cup rankings, which is a flag in this byte
-			gGT->hudFlags &= HUD_FLAG_CLEAR_CUP_STANDINGS_MASK;
-
-			sdata->menuReadyToPass &= ~UI_CUP_STANDINGS_PAGE_TRACK_POINTS;
-
-			// Increment Track Number by 1 (0-3 in the cup)
-			gGT->cup.trackIndex++;
-
-			int cupTrack = gGT->cup.trackIndex;
-
-			// If this is not the last race in the cup
-			if (cupTrack < trackCount)
-			{
-				int nextLevelID;
-
-				// If not in Arcade or VS cup
-				if (customCup)
-				{
-					int laps;
-					if (CustomCupRace_Advance(&sdata->customCupRace) != CUSTOM_CUP_ADVANCE_NEXT ||
-					    !CustomCupRace_Current(&sdata->customCupRace, &nextLevelID, &laps))
-					{
-						return;
-					}
-					gGT->numLaps = laps;
-				}
-				else if ((gGT->gameMode2 & CUP_ANY_KIND) == 0)
-				{
-					nextLevelID = AdventureSession_CupTrack(cupID, cupTrack);
-				}
-
-				// If Arcade or VS cup
-				else
-				{
-					nextLevelID = data.ArcadeCups[cupID].CupTrack[cupTrack].trackID;
-				}
-
-				MainRaceTrack_RequestLoad(nextLevelID);
-			}
-
-			// If this was the last race in the cup
-			// If the cup is over
+			// If Arcade or VS cup
 			else
 			{
-				if ((gGT->gameMode2 & CUP_ANY_KIND) != 0)
+				nextLevelID = data.ArcadeCups[cupID].CupTrack[cupTrack].trackID;
+			}
+
+			MainRaceTrack_RequestLoad(nextLevelID);
+		}
+
+		// If this was the last race in the cup
+		// If the cup is over
+		else
+		{
+			if ((gGT->gameMode2 & CUP_ANY_KIND) != 0)
+			{
+				UI_CupStandings_FinalizeCupRanks();
+			}
+
+			gGT->cup.trackIndex = 0;
+
+			// Array with the final ranking of each player
+			int *ranks = &data.cupPositionPerPlayer[0];
+			for (i = 0; i < numDrivers; i++)
+			{
+				struct Driver *d;
+				d = gGT->drivers[ranks[i]];
+
+				// If driver is not nullptr
+				if (d != 0)
 				{
-					UI_CupStandings_FinalizeCupRanks();
+					// Set final ranking of each player
+					d->driverRank = (s16)i;
+				}
+			}
+			memset(gGT->cup.points, 0, sizeof(gGT->cup.points));
+
+			Podium_InitModels(gGT);
+
+			i = gGT->cup.cupID;
+
+			// If this is an Adventure Cup
+			if ((gGT->gameMode2 & CUP_ANY_KIND) == 0)
+			{
+				// Array with the ranking of each player
+				gGT->levelID = i + ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE;
+
+				// when loading is done,
+				// remove flag for adventure cup
+				sdata->Loading.OnBegin.RemBitsConfig0 |= ADVENTURE_CUP;
+
+				// If the human side won the cup. The loop above has already turned
+				// the cup standings into driverRank values, so the Adventure round
+				// rule reads them directly: a lone racer has to be cup champion, and
+				// a co-op pair shares one result and has to hold the top two places,
+				// in either order. Retail only looked at cupPositionPerPlayer[0],
+				// which makes the cup belong to player 1 alone and ignores the
+				// partner entirely.
+				if (MainGameEnd_AdventureRaceWon(gGT))
+				{
+					if (AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, AdventureSession_PadOfLevel(gGT->levelID), 0))
+					{
+						// unlock Roo, Papu, Joe, Pinstripe, FCrash
+						int bitIndex = GAME_UNLOCK_BIT_BOSS_CHARACTER_FIRST + i;
+						UNLOCK_ADV_BIT(sdata->gameSave.progress.unlocks, bitIndex);
+
+						// Set podium reward model to what the cup gave
+						gGT->podiumRewardID = AdventureSession_ShowPrize();
+					}
+
+					// reset counter for number of times you lost cup, to zero
+					sdata->advProgress.timesLostCupRace[gGT->cup.trackIndex] = 0;
 				}
 
-				gGT->cup.trackIndex = 0;
-
-				// Array with the final ranking of each player
-				int *ranks = &data.cupPositionPerPlayer[0];
-				for (i = 0; i < numDrivers; i++)
-				{
-					struct Driver *d;
-					d = gGT->drivers[ranks[i]];
-
-					// If driver is not nullptr
-					if (d != 0)
-					{
-						// Set final ranking of each player
-						d->driverRank = (s16)i;
-					}
-				}
-				memset(gGT->cup.points, 0, sizeof(gGT->cup.points));
-
-				Podium_InitModels(gGT);
-
-				i = gGT->cup.cupID;
-
-				// If this is an Adventure Cup
-				if ((gGT->gameMode2 & CUP_ANY_KIND) == 0)
-				{
-					// Array with the ranking of each player
-					gGT->levelID = i + ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE;
-
-					// when loading is done,
-					// remove flag for adventure cup
-					sdata->Loading.OnBegin.RemBitsConfig0 |= ADVENTURE_CUP;
-
-					// If the human side won the cup. The loop above has already turned
-					// the cup standings into driverRank values, so the Adventure round
-					// rule reads them directly: a lone racer has to be cup champion, and
-					// a co-op pair shares one result and has to hold the top two places,
-					// in either order. Retail only looked at cupPositionPerPlayer[0],
-					// which makes the cup belong to player 1 alone and ignores the
-					// partner entirely.
-					if (MainGameEnd_AdventureRaceWon(gGT))
-					{
-						if (AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, AdventureSession_PadOfLevel(gGT->levelID), 0))
-						{
-							// unlock Roo, Papu, Joe, Pinstripe, FCrash
-							int bitIndex = GAME_UNLOCK_BIT_BOSS_CHARACTER_FIRST + i;
-							UNLOCK_ADV_BIT(sdata->gameSave.progress.unlocks, bitIndex);
-
-							// Set podium reward model to what the cup gave
-							gGT->podiumRewardID = AdventureSession_ShowPrize();
-						}
-
-						// reset counter for number of times you lost cup, to zero
-						sdata->advProgress.timesLostCupRace[gGT->cup.trackIndex] = 0;
-					}
-
-					// If the human side did not win the cup
-					else
-					{
-						if (sdata->advProgress.timesLostCupRace[gGT->cup.trackIndex] < UI_CUP_STANDINGS_MAX_CUP_LOSSES)
-						{
-							sdata->advProgress.timesLostCupRace[gGT->cup.trackIndex]++;
-						}
-					}
-				}
-
-				// If this is not an Adventure Cup
+				// If the human side did not win the cup
 				else
 				{
-					// === Naughty Dog Bug ===
-					// If driver[1] is an AI in a 1P cup,
-					// then you still get completion credit
-
-					// If Player 1 or Player 2 won the cup
-					if (!customCup && ((gGT->drivers[0]->driverRank == 0) || ((gGT->drivers[1]->driverRank == 0) &&
-
-					                                           // If you're in Arcade Mode
-					                                           ((gGT->gameMode1 & ARCADE_MODE) != 0))))
+					if (sdata->advProgress.timesLostCupRace[gGT->cup.trackIndex] < UI_CUP_STANDINGS_MAX_CUP_LOSSES)
 					{
-						int difficulty = (gGT->arcadeDifficulty / UI_CUP_STANDINGS_ARCADE_DIFFICULTY_DIVISOR) - 1;
-						if (difficulty > UI_CUP_STANDINGS_MAX_ARCADE_DIFFICULTY)
+						sdata->advProgress.timesLostCupRace[gGT->cup.trackIndex]++;
+					}
+				}
+			}
+
+			// If this is not an Adventure Cup
+			else
+			{
+				// === Naughty Dog Bug ===
+				// If driver[1] is an AI in a 1P cup,
+				// then you still get completion credit
+
+				// If Player 1 or Player 2 won the cup
+				if (!customCup && ((gGT->drivers[0]->driverRank == 0) || ((gGT->drivers[1]->driverRank == 0) &&
+
+				                                           // If you're in Arcade Mode
+				                                           ((gGT->gameMode1 & ARCADE_MODE) != 0))))
+				{
+					int difficulty = (gGT->arcadeDifficulty / UI_CUP_STANDINGS_ARCADE_DIFFICULTY_DIVISOR) - 1;
+					if (difficulty > UI_CUP_STANDINGS_MAX_ARCADE_DIFFICULTY)
+					{
+						difficulty = UI_CUP_STANDINGS_MAX_ARCADE_DIFFICULTY;
+					}
+
+					u32 *rewardsSet = &sdata->gameSave.progress.unlocks[0];
+
+					int baseIndex = sdata->UnlockBitIndex.CupCompletion_prev[difficulty];
+
+					// if track was not unlocked "previously",
+					// this writes when TakeCupProgress is saved
+					int bitIndex = baseIndex + gGT->cup.cupID;
+					if (!CHECK_ADV_BIT(rewardsSet, bitIndex))
+					{
+						// lets 233 know to prompt the Save Game box
+						gGT->gameMode2 |= CUP_NEW_WIN;
+
+						baseIndex = sdata->UnlockBitIndex.CupCompletion_curr[difficulty];
+
+						bitIndex = baseIndex + gGT->cup.cupID;
+						UNLOCK_ADV_BIT(rewardsSet, bitIndex);
+
+						b32 boolUnlockMap = true;
+						for (i = 0; i < UI_CUP_STANDINGS_TRACKS_PER_CUP; i++)
 						{
-							difficulty = UI_CUP_STANDINGS_MAX_ARCADE_DIFFICULTY;
+							// if any of four cups on this difficulty was not won
+							bitIndex = baseIndex + i;
+							if (!CHECK_ADV_BIT(rewardsSet, bitIndex))
+							{
+								// you dont deserve to unlock a battle map
+								boolUnlockMap = false;
+								break;
+							}
 						}
 
-						u32 *rewardsSet = &sdata->gameSave.progress.unlocks[0];
-
-						int baseIndex = sdata->UnlockBitIndex.CupCompletion_prev[difficulty];
-
-						// if track was not unlocked "previously",
-						// this writes when TakeCupProgress is saved
-						int bitIndex = baseIndex + gGT->cup.cupID;
-						if (!CHECK_ADV_BIT(rewardsSet, bitIndex))
+						// If new Battle unlocked
+						if (boolUnlockMap)
 						{
-							// lets 233 know to prompt the Save Game box
-							gGT->gameMode2 |= CUP_NEW_WIN;
-
-							baseIndex = sdata->UnlockBitIndex.CupCompletion_curr[difficulty];
-
-							bitIndex = baseIndex + gGT->cup.cupID;
+							bitIndex = sdata->UnlockBitIndex.UnlockBattleMap[difficulty];
 							UNLOCK_ADV_BIT(rewardsSet, bitIndex);
 
-							b32 boolUnlockMap = true;
-							for (i = 0; i < UI_CUP_STANDINGS_TRACKS_PER_CUP; i++)
-							{
-								// if any of four cups on this difficulty was not won
-								bitIndex = baseIndex + i;
-								if (!CHECK_ADV_BIT(rewardsSet, bitIndex))
-								{
-									// you dont deserve to unlock a battle map
-									boolUnlockMap = false;
-									break;
-								}
-							}
-
-							// If new Battle unlocked
-							if (boolUnlockMap)
-							{
-								bitIndex = sdata->UnlockBitIndex.UnlockBattleMap[difficulty];
-								UNLOCK_ADV_BIT(rewardsSet, bitIndex);
-
-								// battle map is now unlocked (233 overlay)
-								gGT->gameMode2 |= CUP_NEW_BATTLE;
-							}
+							// battle map is now unlocked (233 overlay)
+							gGT->gameMode2 |= CUP_NEW_BATTLE;
 						}
 					}
-
-					// Set podium's reward model to "Empty"
-					gGT->podiumRewardID = STATIC_BIG1;
 				}
 
-				if (customCup && g_config.skipPodiumCeremonies)
-				{
-					// Custom cups have no completion rewards or save prompt to process at the podium.
-					sdata->mainMenuState = MAIN_MENU_TITLE;
-					gGT->gameMode1 = (gGT->gameMode1 | MAIN_MENU) & ~ADVENTURE_ARENA;
-					gGT->gameMode2 &= ~VEH_FREEZE_PODIUM;
-					gGT->podiumRewardID = NOFUNC;
-					RaceFlag_SetDrawOrder(0);
-					MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
-				}
-				else
-				{
-					// Standard cups still need the podium's progress-save prompt.
-					MainRaceTrack_RequestLoad((gGT->gameMode2 & CUP_ANY_KIND) == 0 ? AdventureSession_CupHub() : GEM_STONE_VALLEY);
-				}
+				// Set podium's reward model to "Empty"
+				gGT->podiumRewardID = STATIC_BIG1;
+			}
+
+			if (customCup && g_config.skipPodiumCeremonies)
+			{
+				// Custom cups have no completion rewards or save prompt to process at the podium.
+				sdata->mainMenuState = MAIN_MENU_TITLE;
+				gGT->gameMode1 = (gGT->gameMode1 | MAIN_MENU) & ~ADVENTURE_ARENA;
+				gGT->gameMode2 &= ~VEH_FREEZE_PODIUM;
+				gGT->podiumRewardID = NOFUNC;
+				RaceFlag_SetDrawOrder(0);
+				MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
+			}
+			else
+			{
+				// Standard cups still need the podium's progress-save prompt.
+				MainRaceTrack_RequestLoad((gGT->gameMode2 & CUP_ANY_KIND) == 0 ? AdventureSession_CupHub() : GEM_STONE_VALLEY);
 			}
 		}
 	}

@@ -74,9 +74,13 @@ void SetPsyXTexture(DR_PSYX_TEX *p, u32 texture, int width, int height)
 	setlen(p, 2);
 }
 
+static int lightSounds;
 int OtherFX_Play(u32 soundID, int flags)
 {
-	(void)soundID;
+	if (soundID == DOT_LIGHT_FX_GREEN || soundID == DOT_LIGHT_FX_COUNTDOWN)
+	{
+		lightSounds++;
+	}
 	(void)flags;
 	return 0;
 }
@@ -623,6 +627,20 @@ int main(void)
 		}
 	}
 	CTR_TEST_SECTION("multiline wrapping uses displayed width");
+	ResetDrawing();
+	screenElements.memory = &s_buffer.primMem;
+	DecalFont_DrawLineOT("AAA", 100, 40, FONT_SMALL, ORANGE, s_targetOT);
+	CTR_TEST_CHECK_EQ(screenElements.count, 3, "one identity per emitted glyph");
+	uint64_t first = screenElements.items[0].key;
+	CTR_TEST_CHECK(first != screenElements.items[1].key, "repeated letters have separate identities");
+	ResetDrawing();
+	DecalFont_DrawLineOT("AB", 10, 10, FONT_SMALL, ORANGE, s_targetOT);
+	DecalFont_DrawLineOT("AAA", 130, 48, FONT_SMALL, WHITE, s_targetOT);
+	CTR_TEST_CHECK(screenElements.items[2].key == first, "preceding text, motion and tint preserve glyph identity");
+	CTR_TEST_CHECK(screenElements.items[0].key != first, "another line never borrows the first glyph");
+	free(screenElements.items);
+	screenElements = (struct ScreenElementCapture){0};
+
 	char wrappedText[] = "AB AB";
 	g_config.aspectRatio = 0;
 	ResetDrawing();
@@ -652,7 +670,8 @@ int main(void)
 			g_config.aspectRatio = aspect;
 			s_buffer.primMem.cursor = lights;
 			s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
-			DotLights_Video(&s_tracker, 960, 1);
+			const struct DotLightSequence sequence = {.timer = 960, .players = 1};
+			DotLights_Draw(&s_tracker, &sequence, NULL);
 			RECT bounds;
 			CTR_TEST_CHECK(DotLights_GetBounds(&s_tracker, 0, 960, &bounds), "visible lights provide bounds");
 			for (int i = 0; i < 3; i++)
@@ -665,9 +684,57 @@ int main(void)
 			               "the light group remains centered in its viewport");
 		}
 	}
+	CTR_TEST_SECTION("start lights sample motion without replaying countdown events");
+	s_tracker.numPlyrCurrGame = 1;
+	s_tracker.pushBuffer[0].rect = (RECT){0, 0, 512, 240};
+	s_tracker.elapsedTimeMS = 32;
+	s_tracker.gameMode1 = 0;
+	struct Icon greenIcon = s_icon;
+	greenIcon.texLayout.u0 = 1;
+	s_tracker.trafficLights.all[DOT_LIGHT_GREEN_INDEX] = &greenIcon;
+	s_tracker.trafficLightsTimer = 8;
+	sdata->trafficLightsTimer_prevFrame = 40;
+	lightSounds = 0;
+	const struct DotLightSequence moving = {.timer = -320, .step = 32, .players = 1};
+	struct NativeScreenGroup group;
+	RECT previous, current;
+	DotLights_GetBounds(&s_tracker, 0, moving.timer + moving.step, &previous);
+	DotLights_GetBounds(&s_tracker, 0, moving.timer, &current);
+	s_buffer.primMem.cursor = lights;
+	s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
+	CTR_TEST_CHECK(DotLights_Draw(&s_tracker, &moving, &group) == 1 &&
+	               group.dy == current.y - previous.y && !group.dx && group.packets.first == (uintptr_t)lights &&
+	               group.packets.end == (uintptr_t)s_buffer.primMem.cursor, "each panel moves only its own four lights");
+	const struct DotLightSequence beforeGreen = DotLights_AdvanceRace(&s_tracker);
+	s_buffer.primMem.cursor = lights;
+	s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
+	DotLights_Draw(&s_tracker, &beforeGreen, NULL);
+	CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, s_icon.texLayout.u0, "prediction past zero cannot turn the lamp green early");
+	CTR_TEST_CHECK_EQ(lightSounds, 0, "prediction past zero cannot sound the green cue early");
+	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_GREEN;
+	const struct DotLightSequence green = DotLights_AdvanceRace(&s_tracker);
+	CTR_TEST_CHECK_EQ(lightSounds, 1, "green sounds once even before any presentation");
+	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_HIDE;
+	for (int i = 0; i < 3; i++)
+	{
+		s_buffer.primMem.cursor = lights;
+		s_targetOT[0] = NATIVE_GPU_LINK_TERMINATOR;
+		s_tracker.gameMode1 = i == 2 ? PAUSE_ALL : 0;
+		DotLights_Draw(&s_tracker, &green, NULL);
+		CTR_TEST_CHECK_EQ(lights[DOT_LIGHT_GREEN_INDEX].u0, greenIcon.texLayout.u0, "the lamp stays green on every presentation after the cue");
+		RECT expected;
+		DotLights_GetBounds(&s_tracker, 0, 0, &expected);
+		CTR_TEST_CHECK_EQ(lights[0].y0, expected.y, "drawing uses the captured countdown");
+	}
+	CTR_TEST_CHECK_EQ(lightSounds, 1, "drawing never repeats the cue");
+	CTR_TEST_CHECK_EQ(sdata->trafficLightsTimer_prevFrame, DOT_LIGHT_TIMER_GREEN, "drawing never commits a newer timer");
+	s_tracker.trafficLights.all[DOT_LIGHT_GREEN_INDEX] = &s_icon;
+	s_tracker.gameMode1 = 0;
 	TestCustomCharacterIcons();
 	TestRecordCharacterIcons();
 	TestAdventureCharacterIcons();
 	TestHostIconTextures();
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

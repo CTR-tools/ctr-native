@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 
 void CTR_Box_DrawWirePrims(s16 x1, s16 y1, s16 x2, s16 y2, s32 r, s32 g, s32 b, u32 *ot, struct PrimMem *primMem)
@@ -11,6 +12,7 @@ void CTR_Box_DrawWirePrims(s16 x1, s16 y1, s16 x2, s16 y2, s32 r, s32 g, s32 b, 
 	if (next <= (LINE_F2 *)primMem->guardEnd)
 	{
 		p = next;
+		ScreenElement(primMem, p, NULL, SCREEN_LINE, 0);
 		primMem->cursor = p + 1;
 	}
 	if (p)
@@ -34,6 +36,7 @@ void CTR_Box_DrawWireBox(RECT *r, const Color *color, void *ot, struct PrimMem *
 	if (next <= (LINE_F3 *)primMem->guardEnd)
 	{
 		p = next;
+		ScreenElement(primMem, p, color, SCREEN_OUTLINE_TOP, 0);
 		primMem->cursor = p + 1;
 	}
 	if (p)
@@ -56,6 +59,7 @@ void CTR_Box_DrawWireBox(RECT *r, const Color *color, void *ot, struct PrimMem *
 		if (next <= (LINE_F3 *)primMem->guardEnd)
 		{
 			p = next;
+			ScreenElement(primMem, p, color, SCREEN_OUTLINE_BOTTOM, 0);
 			primMem->cursor = p + 1;
 		}
 		if (p)
@@ -87,6 +91,7 @@ void CTR_Box_DrawClearBox(const RECT *r, const Color *color, s32 transparency, u
 	if (next <= (TPagePolyF4 *)primMem->guardEnd)
 	{
 		p = next;
+		ScreenElement(primMem, p, color, SCREEN_CLEAR, 0);
 		primMem->cursor = p + 1;
 	}
 	if (p)
@@ -120,6 +125,7 @@ void CTR_Box_DrawSolidBox(RECT *r, const Color *color, u32 *ot, struct PrimMem *
 	if (next <= (POLY_F4 *)primMem->guardEnd)
 	{
 		p = next;
+		ScreenElement(primMem, p, color, SCREEN_SOLID, 0);
 		primMem->cursor = p + 1;
 	}
 	if (p)
@@ -143,6 +149,7 @@ void CTR_Box_DrawGradientBox(RECT *r, const Color *top, const Color *bottom, u32
 	{
 		return;
 	}
+	ScreenElement(primMem, p, top, SCREEN_GRADIENT, 0);
 	primMem->cursor = p + 1;
 	p->tag.bits.size = (sizeof(*p) - sizeof(p->tag)) / sizeof(u32);
 

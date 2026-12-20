@@ -1,9 +1,8 @@
 #include <common.h>
 #include <platform.h>
 #include <platform/native_audio.h>
-#if defined(CTR_INTERNAL)
+#include <platform/native_bench.h>
 #include <platform/native_replay_scheduler.h>
-#endif
 
 enum
 {
@@ -13,17 +12,20 @@ enum
 	LOAD_FLAG_BUDGET_MS = 20,
 };
 
+// Both runs count loading frames. Neither can depend on worker or audio timing.
+bool LOAD_RequiresFixedPacing(void)
+{
+	return NativeReplayScheduler_IsCapturing() || NativeBench_Unpaced();
+}
+
 // The vanilla screen keeps the retail pace, which gives its flying text the time
 // to play.
 static bool LOAD_IsHurried(int levelID)
 {
-#if defined(CTR_INTERNAL)
-	// Replays count loading frames.
-	if (NativeReplayScheduler_IsCapturing())
+	if (LOAD_RequiresFixedPacing())
 	{
 		return false;
 	}
-#endif
 	// The intro holds its copyright screen and music for the length of the load.
 	return g_config.loadingScreen != LOADING_SCREEN_VANILLA && levelID != NAUGHTY_DOG_CRATE;
 }

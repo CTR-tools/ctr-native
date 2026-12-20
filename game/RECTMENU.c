@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 #include "RECTMENU_Text.c"
@@ -68,6 +69,7 @@ void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, stru
 	if (next <= (POLY_G4 *)primMem->guardEnd)
 	{
 		p = next;
+		ScreenElement(primMem, p, NULL, SCREEN_REWARD, 0);
 		primMem->cursor = p + 1;
 	}
 	if (p)
@@ -105,7 +107,10 @@ void RECTMENU_DrawRwdBlueRect(RECT *rect, char *metas, u32 *ot, struct PrimMem *
 		colors[2] = colors[3];
 		pos[1] = rect->y + ((u8)metas[i * 4 + 3] * rect->h / 100);
 		pos[3] = rect->y + ((u8)metas[i * 4 + 7] * rect->h / 100) - pos[1] + 1;
+		uint64_t parent = screenElements.scope;
+		screenElements.scope = ScreenKey(ScreenKey(parent, (uintptr_t)metas), i);
 		RECTMENU_DrawRwdBlueRect_Subset(pos, colors, ot, primMem);
+		screenElements.scope = parent;
 	}
 }
 
@@ -120,6 +125,7 @@ void RECTMENU_DrawRwdTriangle(s16 *position, char *color, u32 *otMem, struct Pri
 	if (primmemCurr <= primMem->guardEnd)
 	{
 		p = primmemCurr;
+		ScreenElement(primMem, p, NULL, SCREEN_TRIANGLE, 0);
 		primMem->cursor = p + 1;
 	}
 
@@ -166,26 +172,32 @@ void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Co
 {
 	s32 borderFlags;
 	RECT r;
+	enum { TOP_EDGE, BOTTOM_EDGE, LEFT_EDGE, RIGHT_EDGE };
+	uint64_t scope = screenElements.scope;
 
 	r.x = p->x;
 	borderFlags = param_5;
 	r.y = p->y;
 	r.w = p->w;
 	r.h = yOffset;
+	screenElements.scope = ScreenKey(scope, TOP_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
 
 	r.y += (p->h - yOffset);
+	screenElements.scope = ScreenKey(scope, BOTTOM_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
 
 	r.y = p->y + yOffset;
 	r.w = xOffset;
 	// NOTE(aalhendi): Double the signed short inset, retaining retail's shift/truncate order.
 	r.h = p->h - (s16)((s32)((u32)yOffset << 16) >> 15);
+	screenElements.scope = ScreenKey(scope, LEFT_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
 
 	r.x += (p->w - xOffset);
+	screenElements.scope = ScreenKey(scope, RIGHT_EDGE);
 	RECTMENU_DrawOuterRect_Edge(&r, color, borderFlags, otMem);
-	return;
+	screenElements.scope = scope;
 }
 
 
@@ -396,8 +408,24 @@ void RECTMENU_GetHeight(struct RectMenu *m, s16 *height, b16 boolCheckSubmenu)
 	}
 }
 
+static void RECTMENU_PrepareLayout(struct RectMenu *menu, s16 width)
+{
+	s16 height = 0;
+	menu->posX_prev = menu->posX_curr;
+	menu->posY_prev = menu->posY_curr;
+	RECTMENU_GetHeight(menu, &height, 0);
+	menu->width = width;
+	menu->state &= ~RECTMENU_CLOSE_TRANSIENT;
+	menu->height = height;
+}
+
+// Custom draw callbacks may emit primitives between a parent and its child.
+// Keep that order on the tick and exclude those hierarchies from generic redraw.
 void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 {
+	uint64_t parent = screenElements.scope;
+	uint64_t owner = ScreenKey(parent, (uintptr_t)menu);
+	screenElements.scope = owner;
 	s16 baseFlags = 0;
 	s16 fontType;
 	s16 rowHeight;
@@ -406,7 +434,6 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 	struct MenuRow *row;
 	RECT background;
 	RECT borders;
-	s16 height;
 	s16 hierarchyHeight;
 	s16 offsetY = posY;
 	s16 rowTopMargin;
@@ -427,6 +454,8 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 			menu->funcPtr(menu);
 		}
 	}
+	RECTMENU_PrepareLayout(menu, menuWidth);
+	const s16 height = menu->height;
 	fontType = FONT_SMALL;
 	if (menu->state & USE_SMALL_FONT)
 	{
@@ -448,17 +477,6 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 		rowHeight = RECTMENU_FONT_HEIGHT[FONT_BIG] + 3;
 		titleHeight = rowHeight;
 	}
-	height = 0;
-	menu->posX_prev = menu->posX_curr;
-	menu->posY_prev = menu->posY_curr;
-	RECTMENU_GetHeight(menu, &height, 0);
-	menu->width = menuWidth;
-	menu->state &= ~RECTMENU_CLOSE_TRANSIENT;
-	menu->height = height;
-	// NOTE(aalhendi): Keep the stored dimensions as the local layout snapshot.
-	// This round trip also preserves GCC 2.8's register lifetimes without a load.
-	height = menu->height;
-	menuWidth = menu->width;
 	if (menu->state & CENTER_ON_Y)
 	{
 		hierarchyHeight = 0;
@@ -500,6 +518,7 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 				// signed result; a direct OR changes GCC 2.8's loop constant folding.
 				if (textIndex > 0)
 				{
+					screenElements.scope = ScreenKey(owner, rowIndex + 1);
 					const char *text = LANG_GetString(textIndex);
 					if (menu->state & CENTER_MENU_TEXT)
 					{
@@ -518,6 +537,7 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 			++rowIndex;
 		} while (row->stringIndex != -1);
 	}
+	screenElements.scope = owner;
 	if (!(menu->state & (HIDE_ROW_HIGHLIGHT | ONLY_DRAW_TITLE)))
 	{
 		s32 baseY;
@@ -558,8 +578,9 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 	}
 	if (menu->state & DRAW_NEXT_MENU_IN_HIERARCHY)
 	{
-		RECTMENU_DrawSelf(menu->ptrNextBox_InHierarchy, (s16)(posX + menu->posX_prev), centerY + (offsetY + menu->posY_prev) + (s16)(rowHeight + 12),
-		                  menuWidth);
+		const s16 childX = posX + menu->posX_prev;
+		const s16 childY = centerY + offsetY + menu->posY_prev + rowHeight + 12;
+		RECTMENU_DrawSelf(menu->ptrNextBox_InHierarchy, childX, childY, menuWidth);
 	}
 	if (menu->state & ONLY_DRAW_TITLE)
 	{
@@ -582,6 +603,7 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 		}
 		RECTMENU_DrawFullRect(menu, &borders);
 	}
+	screenElements.scope = parent;
 }
 
 void RECTMENU_ClearInput(void)
@@ -609,7 +631,7 @@ void RECTMENU_ClearInputAndTaps(void)
 }
 
 
-void RECTMENU_CollectInput(void)
+static void RECTMENU_CollectInput(void)
 {
 	s16 i;
 	s16 numListen;
@@ -737,10 +759,9 @@ s32 RECTMENU_ProcessInput(struct RectMenu *m)
 	return result;
 }
 
-void RECTMENU_ProcessState(void)
+static void RECTMENU_AdvanceState(void)
 {
 	struct RectMenu *currMenu;
-	s16 width;
 	s16 remaining = RECTMENU_FRAMES_REMAINING;
 	if (remaining)
 	{
@@ -766,21 +787,43 @@ void RECTMENU_ProcessState(void)
 		currMenu->funcState = RECTMENU_FUNC_STATE_UPDATE;
 		currMenu->funcPtr(currMenu);
 	}
-	// NOTE(aalhendi): Callbacks may replace the active menu; do not retain the
-	// old pointer across update/input or skip the reload before drawing.
-	currMenu = sdata->ptrActiveMenu;
+}
+
+void RECTMENU_RunTick(struct GameTracker *game)
+{
+	if (sdata->ptrActiveMenu || (game->gameMode1 & END_OF_RACE))
+	{
+		RECTMENU_CollectInput();
+	}
+	if (!sdata->ptrActiveMenu || sdata->Loading.stage != LOAD_IDLE)
+	{
+		return;
+	}
+
+	RECTMENU_AdvanceState();
+	// NOTE(aalhendi): Callbacks may replace the active menu; reload after each one.
+	struct RectMenu *currMenu = sdata->ptrActiveMenu;
+	if (!currMenu)
+	{
+		return;
+	}
 	if (!(currMenu->state & DISABLE_INPUT_ALLOW_FUNCPTRS))
 	{
 		RECTMENU_ProcessInput(currMenu);
 		currMenu = sdata->ptrActiveMenu;
-		if (!(currMenu->state & INVISIBLE))
+		if (currMenu && !(currMenu->state & INVISIBLE))
 		{
-			width = 0;
+			s16 width = 0;
 			RECTMENU_GetWidth(currMenu, &width, 1);
-			RECTMENU_DrawSelf(sdata->ptrActiveMenu, 0, 0, width);
+			RECTMENU_DrawSelf(currMenu, 0, 0, width);
 		}
 	}
-	if (!(sdata->ptrActiveMenu->state & RECTMENU_UNKNOWN_0x800))
+	currMenu = sdata->ptrActiveMenu;
+	if (!currMenu)
+	{
+		return;
+	}
+	if (!(currMenu->state & RECTMENU_UNKNOWN_0x800))
 	{
 		if (!RaceFlag_GetCanDraw())
 		{
@@ -788,7 +831,7 @@ void RECTMENU_ProcessState(void)
 		}
 		GAME_TRACKER->renderFlags |= RENDER_FLAG_RENDER_BUCKET;
 	}
-	if (sdata->ptrActiveMenu->state & NEEDS_TO_CLOSE)
+	if (currMenu->state & NEEDS_TO_CLOSE)
 	{
 		sdata->ptrActiveMenu = NULL;
 	}

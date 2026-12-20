@@ -43,22 +43,19 @@ enum
 
 typedef u32 VehGroundSkidsWord CTR_MAY_ALIAS;
 
-void VehGroundSkids_Subset1(u32 *currXY, u32 *prevXY, int depth, struct VehGroundSkidsScratch *scratch)
+static void VehGroundSkids_Subset1(struct GameTracker *gGT, u32 *currXY, u32 *prevXY, int depth, struct VehGroundSkidsScratch *scratch)
 {
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$9");
 	register u32 *previousXY CTR_PSX_REGISTER("$10");
 	struct DB *backBuffer;
 	register CtrPackedU32 *polyCursor CTR_PSX_REGISTER("$5");
 	register CtrPackedU32 *nextPrim CTR_PSX_REGISTER("$8");
 	register CtrPackedU32 *poly CTR_PSX_REGISTER("$8");
-	struct GameTracker *uvGameTracker;
 	register u32 tpage CTR_PSX_REGISTER("$2");
 	u32 colorNear;
 	register u32 packetAddress CTR_PSX_REGISTER("$5");
 	struct PushBuffer *pb;
 	u32 *ot;
 
-	VEH_LOAD_GAME_TRACKER(gGT);
 	backBuffer = gGT->backBuffer;
 	previousXY = prevXY;
 	CTR_PSX_KEEP_VALUE(previousXY);
@@ -98,10 +95,9 @@ void VehGroundSkids_Subset1(u32 *currXY, u32 *prevXY, int depth, struct VehGroun
 	}
 	poly[6] = tpage;
 	CTR_PSX_MEMORY_BARRIER();
-	uvGameTracker = GAME_TRACKER;
-	CtrGpu_WritePackedUV((u8 *)&poly[9], CTR_ReadU16LE(&uvGameTracker->ptrIcons[VEH_GROUND_SKIDS_ICON_TIREMARK]->texLayout.u2));
+	CtrGpu_WritePackedUV((u8 *)&poly[9], CTR_ReadU16LE(&gGT->ptrIcons[VEH_GROUND_SKIDS_ICON_TIREMARK]->texLayout.u2));
 	packetAddress = CtrGpu_PrimToOTLink24(poly);
-	CtrGpu_WritePackedUV((u8 *)&poly[12], CTR_ReadU16LE(&uvGameTracker->ptrIcons[VEH_GROUND_SKIDS_ICON_TIREMARK]->texLayout.u3));
+	CtrGpu_WritePackedUV((u8 *)&poly[12], CTR_ReadU16LE(&gGT->ptrIcons[VEH_GROUND_SKIDS_ICON_TIREMARK]->texLayout.u3));
 
 	pb = scratch->pushBuffer;
 	ot = pb->ptrOT + ((s32)depth >> VEH_GROUND_SKIDS_OT_DEPTH_SHIFT);
@@ -126,7 +122,7 @@ void VehGroundSkids_Subset2(struct VehGroundSkidsScratch *scratch, const SVECTOR
 	scratch->projected[2].vz = (s16)(u16)(((u32)(u16)v3->vz - (u32)(u16)scratch->origin.z) << VEH_GROUND_SKIDS_PROJECT_SCALE_SHIFT);
 }
 
-void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
+void VehGroundSkids_Main(struct GameTracker *gGT, struct Thread *thread, struct PushBuffer *pb)
 {
 	register struct VehGroundSkidsScratch *scratch CTR_PSX_REGISTER("$18");
 	register u32 *currXY CTR_PSX_REGISTER("$20");
@@ -336,7 +332,7 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 										scratch->segment.segmentFlags = markBytes[offsetof(struct Driver, skidmarks) + 7];
 										depth = (currDepth[0] >> VEH_GROUND_SKIDS_DEPTH_SHIFT) +
 										        (markBytes[offsetof(struct Driver, skidmarks) + 6] << VEH_GROUND_SKIDS_OT_DEPTH_SHIFT);
-										VehGroundSkids_Subset1(&currXY[0], &prevXY[0], depth, scratch);
+										VehGroundSkids_Subset1(gGT, &currXY[0], &prevXY[0], depth, scratch);
 									}
 
 									if ((flags & prevFlags & DRIVER_SKIDMARK_BACK_RIGHT) != 0 && currDepth[2] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH &&
@@ -351,7 +347,7 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 										depth = (currDepth[2] >> VEH_GROUND_SKIDS_DEPTH_SHIFT) +
 										        (markBytes[offsetof(struct Driver, skidmarks) + sizeof(union VehEmitterSkidmark) + 6]
 										         << VEH_GROUND_SKIDS_OT_DEPTH_SHIFT);
-										VehGroundSkids_Subset1(&currXY[2], &prevXY[2], depth, scratch);
+										VehGroundSkids_Subset1(gGT, &currXY[2], &prevXY[2], depth, scratch);
 									}
 
 									if ((flags & prevFlags & DRIVER_SKIDMARK_FRONT_LEFT) != 0 && currDepth[4] > VEH_GROUND_SKIDS_MIN_VISIBLE_DEPTH &&
@@ -367,7 +363,7 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 										depth = (currDepth[4] >> VEH_GROUND_SKIDS_DEPTH_SHIFT) +
 										        (markBytes[offsetof(struct Driver, skidmarks) + 2 * sizeof(union VehEmitterSkidmark) + 6]
 										         << VEH_GROUND_SKIDS_OT_DEPTH_SHIFT);
-										VehGroundSkids_Subset1(&currXY[4], &prevXY[4], depth, scratch);
+										VehGroundSkids_Subset1(gGT, &currXY[4], &prevXY[4], depth, scratch);
 									}
 
 									// NOTE(aalhendi): Computing the first call argument in the final
@@ -389,7 +385,7 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 										depth = (currDepth[6] >> VEH_GROUND_SKIDS_DEPTH_SHIFT) +
 										        (markBytes[offsetof(struct Driver, skidmarks) + 3 * sizeof(union VehEmitterSkidmark) + 6]
 										         << VEH_GROUND_SKIDS_OT_DEPTH_SHIFT);
-										VehGroundSkids_Subset1((u32 *)(size_t)(u32)value, (u32 *)initialFrame, depth, callScratch);
+										VehGroundSkids_Subset1(gGT, (u32 *)(size_t)(u32)value, (u32 *)initialFrame, depth, callScratch);
 									}
 								}
 

@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <platform/native_gpu.h>
 
@@ -109,6 +110,18 @@ static void DecalFont_SetGlyphGeometry(POLY_GT4 *glyph, const struct Icon *icon,
 
 static void DecalFont_DrawLineStrlenScaled(char *str, s16 len, s16 posX, s16 posY, s16 fontType, s16 flags, s32 scale)
 {
+	uint64_t scope = screenElements.scope;
+	if (screenElements.memory)
+	{
+		uint64_t line = ScreenKey(scope, fontType);
+		for (int i = 0; i != len && str[i]; i++)
+		{
+			line = ScreenKey(line, (u8)str[i]);
+		}
+		screenElements.scope = line;
+		screenElements.text = true;
+		screenElements.glyph = 0;
+	}
 	s16 x = posX;
 	u8 *character;
 	int rawWidth = DecalFont_GetLineWidthRaw(str, len, fontType);
@@ -271,6 +284,8 @@ static void DecalFont_DrawLineStrlenScaled(char *str, s16 len, s16 posX, s16 pos
 		}
 		advance += charWidth;
 	}
+	screenElements.scope = scope;
+	screenElements.text = false;
 }
 
 void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontType, s16 flags)

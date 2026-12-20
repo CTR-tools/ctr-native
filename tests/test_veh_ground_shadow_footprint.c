@@ -100,7 +100,7 @@ static struct VehGroundShadowFootprint Setup(int distance)
 	gte_SetGeomOffset(0, 0);
 	static const u32 texture[4] = {0x00001020, 0x00402030, 0x00004050, 0x00006070};
 	return (struct VehGroundShadowFootprint){.driver = &s_driver, .x = 0, .y = 0, .z = (s16)distance, .color = 0x00404040,
-	                                         .depthBias = 0, .texture = texture, .ot = s_ot, .view = &storedView};
+	                                         .depthBias = 0, .texture = texture, .ot = s_ot, .view = &storedView, .memory = &s_back.primMem};
 }
 
 static void TestHelpers(void)

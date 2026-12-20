@@ -85,6 +85,9 @@ ctr_add_test_suite(test_character_select_grid SOURCES character-select/test_char
 ctr_add_test_suite(test_character_select_list SOURCES character-select/test_character_select_list.c)
 ctr_add_test_suite(test_character_policy SOURCES custom-characters/test_character_policy.c)
 ctr_add_test_suite(test_lap_clock SOURCES test_lap_clock.c)
+ctr_add_test_suite(test_frame_clock SOURCES graphics/test_frame_clock.c)
+ctr_add_test_suite(test_final_lap SOURCES hud/test_final_lap.c)
+ctr_add_test_suite(test_end_tick SOURCES test_end_tick.c)
 ctr_add_test_suite(test_native_libpad SOURCES config/test_native_libpad.c ${CMAKE_SOURCE_DIR}/platform/native_libpad.c)
 ctr_add_test_suite(test_gamepad SOURCES config/test_gamepad.c ${CMAKE_SOURCE_DIR}/platform/native_libpad.c)
 ctr_add_test_suite(test_character_model
@@ -109,9 +112,14 @@ ctr_add_test_suite(test_tracker_hud SOURCES hud/test_tracker_hud.c)
 if(UNIX)
     target_link_libraries(test_tracker_hud PRIVATE m)
 endif()
+ctr_add_test_suite(test_pause_background SOURCES graphics/test_pause_background.c)
+ctr_add_test_suite(test_race_flag SOURCES graphics/test_race_flag.c)
+ctr_add_test_suite(test_beaker_rain SOURCES graphics/test_beaker_rain.c)
+ctr_add_test_suite(test_weather_frame SOURCES graphics/test_weather_frame.c)
 ctr_add_test_suite(test_draw_env SOURCES graphics/test_draw_env.c)
 ctr_add_test_suite(test_gpu_split SOURCES graphics/test_gpu_split.c LIBRARIES SDL3::SDL3)
 ctr_add_test_suite(test_anisotropy SOURCES graphics/test_anisotropy.c LIBRARIES SDL3::SDL3)
+ctr_add_test_suite(test_cup_standings SOURCES hud/test_cup_standings.c)
 ctr_add_test_suite(test_cup_points SOURCES hud/test_cup_points.c)
 
 ctr_add_test_suite(test_disc_images
@@ -306,6 +314,7 @@ ctr_add_test_suite(test_config_menu
     SOURCES config/test_config_menu.c
 )
 
+ctr_add_test_suite(test_scene SOURCES graphics/test_scene.c)
 ctr_add_test_suite(test_render_scale
     SOURCES graphics/test_render_scale.c
 )
@@ -316,6 +325,7 @@ ctr_add_test_suite(test_race_field
 ctr_add_test_suite(test_load_roster SOURCES test_load_roster.c)
 ctr_add_test_suite(test_load_queue SOURCES test_load_queue.c)
 ctr_add_test_suite(test_load_pacing SOURCES test_load_pacing.c)
+ctr_add_test_suite(test_tick_trace SOURCES test_tick_trace.c LIBRARIES SDL3::SDL3)
 
 # The Chaos catalogue and race gate, both header-only, for the same reason.
 ctr_add_test_suite(test_chaos_effect
@@ -406,8 +416,12 @@ ctr_add_test_suite(test_chaos_save
 ctr_add_test_suite(test_pgxp
     SOURCES test_pgxp.c
 )
+ctr_add_test_suite(test_render_pose SOURCES graphics/test_render_pose.c)
+ctr_add_test_suite(test_requirement_digits SOURCES graphics/test_requirement_digits.c)
+ctr_add_test_suite(test_scene_packets SOURCES graphics/test_scene_packets.c ${CMAKE_SOURCE_DIR}/platform/native_gpu_links.c)
 ctr_add_test_suite(test_pgxp_gte SOURCES test_pgxp_gte.c)
 if(UNIX)
+    target_link_libraries(test_render_pose PRIVATE m)
     target_link_libraries(test_pgxp_gte PRIVATE m)
 endif()
 

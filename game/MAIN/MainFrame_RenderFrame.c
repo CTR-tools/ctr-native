@@ -1,6 +1,14 @@
 #include <common.h>
 #include <platform/graphics/native_draw_distance.h>
 #include "../RenderLevel/RenderLevelLod.h"
+#include "../UI/UI_FinalLap.h"
+#include "../UI/UI_CupStandings.h"
+#include "../DotLights.h"
+#include "../RenderWeather/WeatherFrame.h"
+#include "../RenderWeather/RedBeakerRain.h"
+#include "../WindowFade.h"
+#include "../CameraView.h"
+#include "../RaceFlagFrame.h"
 #include <platform/native_pgxp.h>
 #include <platform/native_gpu.h>
 
@@ -32,86 +40,9 @@ static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 	}
 }
 
-// Developer hacks that cut an event short: L3 ends it as it stands, R3 wins it.
-// They run outside the lap stats so battle and lapless arenas get them too, and
-// pressing one during the intro or countdown skips what is left of it.
-static void MainFrame_UpdateRaceEndHacks(struct GameTracker *gGT, const struct GamepadSystem *gGamepads)
+bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepads, struct Level *lev)
 {
-	// Menus, the adventure hub and cutscenes are not events to end, a pause menu
-	// belongs to the event it interrupted, and an attract demo has to run its
-	// own length.
-	if ((gGT->gameMode1 & (MAIN_MENU | ADVENTURE_ARENA | GAME_CUTSCENE | PAUSE_ALL | END_OF_RACE)) != 0 || gGT->boolDemoMode != 0)
-	{
-		return;
-	}
-
-	const bool isBattle = (gGT->gameMode1 & BATTLE_MODE) != 0;
-	const bool isCrystalChallenge = (gGT->gameMode1 & CRYSTAL_CHALLENGE) != 0;
-
-	if (g_config.endRaceWithL3 && (gGamepads->anyoneTapped & BTN_L3) != 0)
-	{
-		MainGameStart_FinishIntro(gGT);
-
-		if (isCrystalChallenge)
-		{
-			UI_Crystal_FinishChallenge(gGT);
-		}
-		else
-		{
-			// Battle has no VS blast on an early ending
-			PlayLevel_EndRace(gGT, isBattle);
-		}
-		return;
-	}
-
-	// Winning is not defined for battle.
-	if (!g_config.winRaceWithR3 || isBattle)
-	{
-		return;
-	}
-
-	for (int playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
-	{
-		struct Driver *winner = gGT->drivers[playerIndex];
-
-		if ((gGamepads->gamepad[playerIndex].buttonsTapped & BTN_R3) == 0 || (winner->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
-		{
-			continue;
-		}
-
-		MainGameStart_FinishIntro(gGT);
-
-		if (isCrystalChallenge)
-		{
-			UI_Crystal_WinChallenge(gGT);
-			return;
-		}
-
-		MainGameEnd_CollectAllCTRLetters(gGT, winner);
-
-		// The presser takes the better place; co-op and arcade wait for every human.
-		const bool coopRace = MainGameEnd_IsCoopRace(gGT);
-		PlayLevel_FinishRaceNow(winner, coopRace);
-
-		if (coopRace || (gGT->gameMode1 & ARCADE_MODE) != 0)
-		{
-			for (int otherIndex = 0; otherIndex < gGT->numPlyrCurrGame; otherIndex++)
-			{
-				struct Driver *other = gGT->drivers[otherIndex];
-
-				if ((other->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
-				{
-					PlayLevel_FinishRaceNow(other, coopRace);
-				}
-			}
-		}
-		return;
-	}
-}
-
-void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
-{
-	struct Level *lev = gGT->level1;
+	RenderCapture_Begin(gGT);
 	struct mesh_info *ptr_mesh_info = 0;
 	int decalEntries = 0;
 	for (int i = 0; i < (int)len(gGT->drivers); i++)
@@ -130,7 +61,10 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_SETUP);
 	DrawUnpluggedMsg(gGT, gGamepads);
 
-	ElimBG_HandleState(gGT);
+	if (ElimBG_Advance(gGT))
+	{
+		ElimBG_DrawScreenshot(&gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT);
+	}
 
 	if (lev != 0)
 	{
@@ -154,18 +88,9 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		}
 	}
 
-	if ((sdata->ptrActiveMenu != 0) || ((gGT->gameMode1 & END_OF_RACE) != 0))
-	{
-		RECTMENU_CollectInput();
-	}
-
-	if (sdata->ptrActiveMenu != 0)
-	{
-		if (sdata->Loading.stage == LOAD_IDLE)
-		{
-			RECTMENU_ProcessState();
-		}
-	}
+	screenElements.scope = (uintptr_t)sdata->ptrActiveMenu;
+	RECTMENU_RunTick(gGT);
+	screenElements.scope = 0;
 
 	if ((gGT->gameMode1 & MAIN_MENU) != 0)
 	{
@@ -174,7 +99,8 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 
 	MainFrame_UpdateUIProjection(gGT);
 
-	RainLogic(gGT);
+	CameraView_PrepareTick(gGT);
+	WeatherFrame_UpdateIntensity(gGT);
 	DropRain_MakeSound(gGT);
 	MenuHighlight();
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_SETUP);
@@ -184,8 +110,8 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	NativePgxp_SetWorldPhase(1);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
-	RenderAllWeather(gGT);
-	RenderAllConfetti(gGT);
+	const struct WeatherFrame weather = WeatherFrame_Advance(gGT);
+	WeatherFrame_Draw(gGT, &weather);
 	if (((gGT->renderFlags & RENDER_FLAG_STARS) != 0) && (gGT->stars.numStars != 0))
 	{
 		RenderStars(&gGT->pushBuffer[0], &gGT->backBuffer->primMem, &gGT->stars, gGT->numPlyrCurrGame);
@@ -203,15 +129,18 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	if ((gGT->gameMode1 & PAUSE_ALL) == 0 || !g_config.livePauseBackground)
 	{
 		RenderAllHUD(gGT);
-		// HUD layout reserves Final Lap's row before drawing decrements its timer.
-		DrawFinalLap(gGT);
+		// HUD layout reserves the row before the timer advances.
+		const struct FinalLapFrame finalLap = UI_FinalLap_Advance(gGT);
+		renderCapture.screen.panelCount += UI_FinalLap_Draw(gGT, &finalLap, renderCapture.panels + renderCapture.screen.panelCount);
 	}
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_HUD);
 
 	NativePgxp_SetWorldPhase(1);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
-	RenderAllBeakerRain(gGT);
+	struct BeakerRainFrame beakerRain;
+	RedBeaker_AdvanceRain(gGT, &beakerRain);
+	RedBeaker_DrawRain(gGT, &beakerRain);
 
 	RenderAllBoxSceneSplitLines(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
@@ -221,7 +150,17 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_QUEUE_INSTANCES);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
+	uintptr_t particleStart = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	RenderAllNormalParticles(gGT);
+	bool sampleParticles = !renderCapture.hudOnly && renderCapture.valid && (uintptr_t)gGT->backBuffer->primMem.cursor != particleStart;
+	for (int i = 0; sampleParticles && i < gGT->numPlyrCurrGame; i++)
+	{
+		sampleParticles = gGT->pushBuffer[i].cameraID == i;
+	}
+	if (sampleParticles)
+	{
+		renderCapture.layers.particles = (struct RenderSpan){particleStart, (uintptr_t)gGT->backBuffer->primMem.cursor};
+	}
 
 	RenderDispEnv_World(gGT); // == RenderDispEnv_World ==
 
@@ -231,11 +170,12 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	}
 
 	RenderAllFlag0x40(gGT); // I need a better name
-	RenderAllTitleDPP(gGT);
+	RenderAllTitleDPP(gGT, NULL);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EXECUTE_INSTANCES);
 	RenderBucket_ExecuteAllInstances(gGT);
+	renderCapture.recording = false;
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EXECUTE_INSTANCES);
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
@@ -243,9 +183,14 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 
 	RenderAllShadows(gGT);
 
+	renderCapture.layers.heat.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	RenderAllHeatParticles(gGT);
+	renderCapture.layers.heat.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 
-	PushBuffer_FadeAllWindows();
+	const struct WindowFadeFrame fades = PushBuffer_AdvanceFades(gGT);
+	renderCapture.screen.fades.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
+	PushBuffer_DrawFades(gGT, &fades);
+	renderCapture.screen.fades.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
 	if (((gGT->renderFlags & RENDER_FLAG_DRAW_LEVEL) != 0) && (ptr_mesh_info != 0))
@@ -255,7 +200,9 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 #endif
 		{
 			MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_LEVEL_GEOMETRY);
+			renderCapture.layers.level.first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 			RenderAllLevelGeometry(gGT, lev, ptr_mesh_info);
+			renderCapture.layers.level.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 			MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_LEVEL_GEOMETRY);
 		}
 
@@ -284,8 +231,14 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		    // if not in main menu
 		    ((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0) && dotLightsLoadReady)
 		{
-			DotLights_AudioAndVideo(gGT);
-			Chaos_DrawStartLights(gGT);
+			const struct DotLightSequence race = DotLights_AdvanceRace(gGT);
+			renderCapture.screen.panelCount += DotLights_Draw(gGT, &race, renderCapture.panels + renderCapture.screen.panelCount);
+			struct DotLightSequence restarts[CHAOS_MAX_HUMAN_PLAYERS];
+			const int count = Chaos_AdvanceStartLights(gGT, restarts);
+			for (int i = 0; i < count; i++)
+			{
+				renderCapture.screen.panelCount += DotLights_Draw(gGT, &restarts[i], renderCapture.panels + renderCapture.screen.panelCount);
+			}
 		}
 
 		if ((gGT->renderFlags & RENDER_FLAG_SPLIT_SCREEN_LINES) != 0)
@@ -295,38 +248,14 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 			WindowDivsionLines(gGT);
 		}
 
-		// if game is not loading
-		if (sdata->Loading.stage == LOAD_IDLE)
-		{
-			// If game is not paused
-			if ((gGT->gameMode1 & PAUSE_ALL) == 0 && !Chaos_IsTimeStopped())
-			{
-				PickupBots_Update();
-			}
-
-			MainFrame_UpdateRaceEndHacks(gGT, gGamepads);
-
-			// Battle still updates ranks and race-end state without a restart table.
-			if (gGT->level1 != NULL && ((gGT->gameMode1 & BATTLE_MODE) != 0 ||
-			    (gGT->level1->ptr_restart_points != NULL && gGT->level1->cnt_restart_points != 0)))
-			{
-				PlayLevel_UpdateLapStats();
-			}
-		}
 		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_POST_LEVEL);
+		return true;
 	}
+	return false;
+}
 
-	NativePgxp_SetWorldPhase(0);
-
-	// If in main menu, or in adventure arena,
-	// or in End-Of-Race menu
-	if ((gGT->gameMode1 & (ADVENTURE_ARENA | END_OF_RACE | MAIN_MENU)) != 0)
-	{
-		MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_REFRESHCARD);
-		RefreshCard_Entry();
-		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_REFRESHCARD);
-	}
-
+void MainFrame_FinishScene(struct GameTracker *gGT, struct Level *lev)
+{
 	// clear swapchain
 	if (((gGT->renderFlags & RENDER_FLAG_CLEAR_BACK_BUFFER) != 0) && ((lev->clearColor[0].enable != 0) || (lev->clearColor[1].enable != 0)))
 	{
@@ -338,17 +267,13 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_UI);
 	if ((gGT->renderFlags & RENDER_FLAG_CHECKERED_FLAG) != 0)
 	{
-		RaceFlag_DrawSelf();
+		const struct RaceFlagFrame flag = RaceFlag_PrepareFrame();
+		const bool complete = RaceFlag_DrawFrame(&flag);
+		RaceFlag_FinishFrame(&flag, complete);
 	}
 
 	RenderDispEnv_UI(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_UI);
-
-	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_RENDER_VSYNC);
-	RenderVSYNC(gGT);
-	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_RENDER_VSYNC);
-
-	RenderSubmit(gGT);
 }
 
 void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
@@ -443,107 +368,6 @@ void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	RECTMENU_DrawInnerRect(&window, 1, gGT->backBuffer->otMem.uiOT);
 }
 
-void DrawFinalLap(struct GameTracker *gGT)
-{
-	int i;
-	int textTimer;
-	struct PushBuffer *pb;
-
-	int startX;
-	int endX;
-	int posY;
-
-	SVec2 resultPos;
-
-	// number of players
-	for (i = 0; i < 4; i++)
-	{
-		// time remaining in animation
-		textTimer = sdata->finalLapTextTimer[i];
-
-		// skip if not drawing "FINAL LAP"
-		if (textTimer == 0)
-		{
-			continue;
-		}
-
-		// turn "time remaining" into "time elapsed",
-		// 90 frames total in animation, 1.5 seconds
-		textTimer = 90 - textTimer;
-
-		// camera
-		pb = &gGT->pushBuffer[i];
-
-		// << 0x10, >> 0x12
-		posY = pb->rect.h / 4;
-
-		// fly from right to center
-		if (textTimer <= 10)
-		{
-			startX = pb->rect.w + 100;
-			endX = pb->rect.w / 2;
-
-			goto DrawFinalLapString;
-		}
-
-		// sit in center
-		if (textTimer <= 0x50)
-		{
-			startX = pb->rect.w / 2;
-			endX = startX;
-
-			// for duration
-			textTimer -= 10;
-
-			goto DrawFinalLapString;
-		}
-
-		// fly from center to left
-		startX = pb->rect.w / 2;
-		endX = -100;
-		textTimer -= 0x50;
-
-	DrawFinalLapString:
-
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(resultPos)), (s16)startX, (s16)posY, (s16)endX, (s16)posY, textTimer, 10);
-
-		// need to specify OT, or else "FINAL LAP" will draw on top of character icons,
-		// and by doing this, "FINAL LAP" draws under the character icons instead
-		DecalFont_DrawLineOT(sdata->lngStrings[LNG_FINAL_LAP], resultPos.x, resultPos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE), pb->ptrOT);
-
-		sdata->finalLapTextTimer[i]--;
-	}
-}
-
-void RainLogic(struct GameTracker *gGT)
-{
-	int i;
-	struct QuadBlock *camQB;
-	int numPlyrCurrGame;
-
-	numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	for (i = 0; i < numPlyrCurrGame; i++)
-	{
-		PushBuffer_UpdateFrustum(&gGT->pushBuffer[i]);
-
-		camQB = gGT->cameraDC[i].ptrQuadBlock;
-
-		// skip if camera isn't over quadblock
-		if (camQB == 0)
-		{
-			continue;
-		}
-
-		// assume numPlayers is never zero,
-		// assume weather_intensity is always valid
-
-		gGT->rainBuffer[i].numParticles_max = (camQB->weather_intensity << 2) / numPlyrCurrGame;
-
-		gGT->rainBuffer[i].vanishRate = (camQB->weather_vanishRate << 2) / numPlyrCurrGame;
-	}
-}
-
 void MenuHighlight()
 {
 	int fc;
@@ -557,49 +381,6 @@ void MenuHighlight()
 	// sine curve of green, plus base color
 	ColorCode_SetPacked(&sdata->menuRowHighlight_Normal, ((trig + 0x40) * 0x100) | 0x80);
 	ColorCode_SetPacked(&sdata->menuRowHighlight_Green, ((trig + 0xA0) * 0x100) | 0x400040);
-}
-
-void RenderAllWeather(struct GameTracker *gGT)
-{
-	int numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	// only if rain is enabled
-	if ((gGT->renderFlags & RENDER_FLAG_RAIN) == 0)
-	{
-		return;
-	}
-
-	// only for single player,
-	// probably Naughty Dog's last-minute hack
-	if (numPlyrCurrGame > 1)
-	{
-		return;
-	}
-
-	RenderWeather(&gGT->pushBuffer[0], &gGT->backBuffer->primMem, &gGT->rainBuffer[0], numPlyrCurrGame, gGT->gameMode1 & PAUSE_ALL);
-}
-
-void RenderAllConfetti(struct GameTracker *gGT)
-{
-	int i;
-	int numWinners = gGT->numWinners;
-
-	// only if confetti is enabled
-	if ((gGT->renderFlags & RENDER_FLAG_CONFETTI) == 0)
-	{
-		return;
-	}
-
-	// only if someone needs confetti
-	if (numWinners == 0)
-	{
-		return;
-	}
-
-	for (i = 0; i < numWinners; i++)
-	{
-		DrawConfetti(&gGT->pushBuffer[gGT->winnerIndex[i]], &gGT->backBuffer->primMem, &gGT->confetti, gGT->frameTimer_Confetti, gGT->gameMode1 & PAUSE_ALL);
-	}
 }
 
 void RenderAllHUD(struct GameTracker *gGT)
@@ -625,7 +406,12 @@ void RenderAllHUD(struct GameTracker *gGT)
 			// if standings
 			if ((hudFlags & HUD_FLAG_CUP_STANDINGS) != 0)
 			{
-				UI_CupStandings_InputAndDraw();
+				struct CupStandingsFrame standings;
+				if (UI_CupStandings_Prepare(&standings))
+				{
+					UI_CupStandings_Draw(&standings);
+					UI_CupStandings_Finish(&standings);
+				}
 			}
 		}
 
@@ -768,28 +554,9 @@ void RenderAllHUD(struct GameTracker *gGT)
 	}
 }
 
-void RenderAllBeakerRain(struct GameTracker *gGT)
-{
-	int numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	// only if beaker rain is enabled
-	if ((gGT->renderFlags & RENDER_FLAG_BEAKER_RAIN) == 0)
-	{
-		return;
-	}
-
-	// The high-quality option keeps the effect active in every split-screen mode.
-	if ((numPlyrCurrGame > 2) && !sdata->highDetailSplitScreenLevel)
-	{
-		return;
-	}
-
-	RedBeaker_RenderRain(&gGT->pushBuffer[0], &gGT->backBuffer->primMem, &gGT->JitPools.rain, numPlyrCurrGame, gGT->gameMode1 & PAUSE_ALL);
-}
-
 void RenderAllBoxSceneSplitLines(struct GameTracker *gGT)
 {
-	// Check 233 overlay, cause levelID is set and MainFrame_RenderFrame runs before 233 loads.
+	// Check 233 overlay, cause levelID is set and MainFrame_BuildScene runs before 233 loads.
 	if (LOAD_IsOpen_Podiums())
 	{
 		if (gGT->levelID == NAUGHTY_DOG_CRATE)
@@ -810,6 +577,11 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 		return;
 	}
 
+	if (NativeBench_Redraws() || NativePresentation_Enabled())
+	{
+		RenderHistory_Begin(gGT);
+		RenderCapture_Queue();
+	}
 	lod = numPlyrCurrGame - 1;
 	if (sdata->fullDetailSplitScreenLevel)
 	{
@@ -857,6 +629,16 @@ void RenderDispEnv_World(struct GameTracker *gGT)
 }
 
 // I need a better name
+static void RenderGroundSkids(struct GameTracker *game)
+{
+	for (int i = 0; i < game->numPlyrCurrGame; i++)
+	{
+		struct PushBuffer *view = &game->pushBuffer[i];
+		VehGroundSkids_Main(game, game->threadBuckets[PLAYER].thread, view);
+		VehGroundSkids_Main(game, game->threadBuckets[ROBOT].thread, view);
+	}
+}
+
 void RenderAllFlag0x40(struct GameTracker *gGT)
 {
 	if ((gGT->renderFlags & RENDER_FLAG_EFFECT_BUCKETS) == 0)
@@ -880,33 +662,29 @@ void RenderAllFlag0x40(struct GameTracker *gGT)
 	{
 		if ((gGT->gameMode1 & ADVENTURE_ARENA) != 0)
 		{
-			AH_WarpPad_AllWarppadNum();
+			renderCapture.adventureDigits = renderCapture.recording;
+			AH_WarpPad_AllWarppadNum(NULL);
 		}
 	}
 
 	VehTurbo_ProcessBucket(gGT->threadBuckets[TURBO].thread);
 
-	int i;
-	struct PushBuffer *pb;
-	for (i = 0; i < gGT->numPlyrCurrGame; i++)
+	struct PrimMem *memory = &gGT->backBuffer->primMem;
+	uintptr_t first = (uintptr_t)memory->cursor;
+	RenderGroundSkids(gGT);
+	if (renderCapture.valid && first != (uintptr_t)memory->cursor)
 	{
-		pb = &gGT->pushBuffer[i];
-		VehGroundSkids_Main(gGT->threadBuckets[PLAYER].thread, pb);
-		VehGroundSkids_Main(gGT->threadBuckets[ROBOT].thread, pb);
+		renderCapture.layers.skids = (struct RenderSpan){first, (uintptr_t)memory->cursor};
 	}
 }
 
-void RenderAllTitleDPP(struct GameTracker *gGT)
+bool RenderAllTitleDPP(struct GameTracker *gGT, struct Instance *(*sample)(struct Instance *))
 {
-	if ((gGT->gameMode1 & MAIN_MENU) == 0)
+	if (!(gGT->gameMode1 & MAIN_MENU) || !LOAD_IsOpen_MainMenu())
 	{
-		return;
+		return true;
 	}
-	if (!LOAD_IsOpen_MainMenu())
-	{
-		return;
-	}
-	MM_Title_SetTrophyDPP();
+	return MM_Title_SetTrophyDPP(sample);
 }
 
 void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT)
@@ -921,40 +699,31 @@ void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT)
 
 void RenderAllTires(struct GameTracker *gGT)
 {
-	int numPlyrCurrGame;
-	struct PrimMem *gGT_primMem;
-
-	if ((gGT->renderFlags & RENDER_FLAG_TIRES) == 0)
+	if (!(gGT->renderFlags & RENDER_FLAG_TIRES))
 	{
 		return;
 	}
-
-	gGT_primMem = &gGT->backBuffer->primMem;
-	numPlyrCurrGame = gGT->numPlyrCurrGame;
-
-	if (gGT->threadBuckets[PLAYER].thread != 0)
+	struct PrimMem *prim = &gGT->backBuffer->primMem;
+	struct Thread *groups[] = {
+		gGT->threadBuckets[PLAYER].thread,
+		gGT->numBotsNextGame ? gGT->threadBuckets[ROBOT].thread : NULL,
+		gGT->threadBuckets[GHOST].thread,
+		DrawTires_GetStandIns(),
+	};
+	bool sample = !renderCapture.hudOnly && renderCapture.valid && renderCapture.epoch == renderHistoryEpoch;
+	uintptr_t first = (uintptr_t)prim->cursor;
+	for (size_t i = 0; i < len(groups); i++)
 	{
-		DrawTires_Solid(gGT->threadBuckets[PLAYER].thread, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(gGT->threadBuckets[PLAYER].thread, gGT_primMem, numPlyrCurrGame);
+		if (groups[i])
+		{
+			sample = sample && RenderCapture_BindTires(groups[i]);
+			DrawTires_Solid(groups[i], prim, gGT->numPlyrCurrGame);
+			DrawTires_Reflection(groups[i], prim, gGT->numPlyrCurrGame);
+		}
 	}
-
-	if (gGT->numBotsNextGame != 0)
+	if (sample)
 	{
-		DrawTires_Solid(gGT->threadBuckets[ROBOT].thread, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(gGT->threadBuckets[ROBOT].thread, gGT_primMem, numPlyrCurrGame);
-	}
-
-	if (gGT->threadBuckets[GHOST].thread != 0)
-	{
-		DrawTires_Solid(gGT->threadBuckets[GHOST].thread, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(gGT->threadBuckets[GHOST].thread, gGT_primMem, numPlyrCurrGame);
-	}
-
-	struct Thread *standIns = DrawTires_GetStandIns();
-	if (standIns != NULL)
-	{
-		DrawTires_Solid(standIns, gGT_primMem, numPlyrCurrGame);
-		DrawTires_Reflection(standIns, gGT_primMem, numPlyrCurrGame);
+		renderCapture.layers.tires = (struct RenderSpan){first, (uintptr_t)prim->cursor};
 	}
 }
 
@@ -964,7 +733,13 @@ void RenderAllShadows(struct GameTracker *gGT)
 	{
 		return;
 	}
-	VehGroundShadow_Main();
+	struct PrimMem *memory = &gGT->backBuffer->primMem;
+	uintptr_t first = (uintptr_t)memory->cursor;
+	VehGroundShadow_Main(gGT);
+	if (renderCapture.valid && first != (uintptr_t)memory->cursor)
+	{
+		renderCapture.layers.shadows = (struct RenderSpan){first, (uintptr_t)memory->cursor};
+	}
 }
 
 void RenderAllHeatParticles(struct GameTracker *gGT)
@@ -981,12 +756,13 @@ static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 {
 	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
 	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
-	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance);
+	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance,
+	                      NATIVE_PGXP_TEXTURES_ACTIVE());
 
 	RenderLists_PreInit();
 }
 
-void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struct mesh_info *ptr_mesh_info)
+static void RenderLevel_DrawViews(struct GameTracker *gGT, struct Level *level1, struct mesh_info *ptr_mesh_info, bool prepare)
 {
 	int i;
 	int numPlyrCurrGame;
@@ -1012,18 +788,14 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 	{
 		CTR_ClearRenderLists_1P2P(gGT, 1);
 
-		// === Temporary 60FPS macros ===
-		// Emulate 30fps on 60fps for SCVert and OVert
-
 		// if no SCVert
-		if ((level1->configFlags & 4) == 0)
+		if (prepare && (level1->configFlags & 4) == 0)
 		{
 			// assume OVert (no primitives generated here)
 			AnimateWater1P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0]);
 		}
 
-		// if SCVert
-		else
+		else if (prepare)
 		{
 			// draw SCVert (no primitives generated here
 			AnimateQuad(gGT->timer << 7, level1->numSCVert, level1->ptrSCVert, gGT->visMem1->visSCVertList[0]);
@@ -1058,7 +830,7 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 		CTR_ClearRenderLists_1P2P(gGT, 2);
 
 		// if no SCVert
-		if ((level1->configFlags & 4) == 0)
+		if (prepare && (level1->configFlags & 4) == 0)
 		{
 			// assume OVert (no primitives generated here)
 			AnimateWater2P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0],
@@ -1102,7 +874,7 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 	}
 
 	// if no SCVert
-	if ((level1->configFlags & 4) == 0)
+	if (prepare && (level1->configFlags & 4) == 0)
 	{
 		if (numPlyrCurrGame == 3)
 		{
@@ -1169,6 +941,17 @@ SkyboxGlow:
 	}
 
 	return;
+}
+
+void RenderAllLevelGeometry(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
+{
+	int animated = 0;
+	if (level && !renderCapture.hudOnly && renderCapture.valid && renderHistory.consecutive)
+	{
+		animated = (level->configFlags & 4) ? level->numSCVert : level->numWaterVertices;
+	}
+	WaterMotion_Begin(&renderHistory.water, mesh, animated);
+	RenderLevel_DrawViews(game, level, mesh, true);
 }
 
 void WindowBoxLines(struct GameTracker *gGT)
@@ -1325,8 +1108,38 @@ int ReadyToFlip(struct GameTracker *gGT)
 	    (gGT->bool_DrawOTag_InProgress == 0);
 }
 
+static void RenderVSYNC_Wait(struct GameTracker *gGT)
+{
+	if (NativePresentation_Enabled() && !(gGT->gameMode1 & LOADING))
+	{
+		const bool canSample = (renderCapture.valid && renderHistory.consecutive) || renderCapture.screen.elementCount;
+		Platform_WaitForFlip(gGT, sdata->vsyncTillFlip, canSample ? SceneRedraw_Present : NULL);
+	}
+	else
+	{
+		VSync(0);
+	}
+}
+
 void RenderVSYNC(struct GameTracker *gGT)
 {
+	if (renderCapture.hudOnly)
+	{
+		// During pause the confirmed world, particles and shadows are replayed
+		// verbatim. Only UI instances were admitted to the private model list.
+		renderCapture.layers = (struct SceneLayers){
+			.models = renderCapture.layers.models, .spans = renderCapture.layers.spans,
+		};
+		renderCapture.adventureDigits = false;
+	}
+	struct NativeScreenLayers *screen = &renderCapture.screen;
+	screen->elements = screenElements.items;
+	screen->elementCount = (gGT->gameMode1 & LOADING) ? 0 : screenElements.count;
+	screenElements.memory = NULL;
+	uint64_t context = ScreenKey(gGT->levelID, gGT->numPlyrCurrGame);
+	context = ScreenKey(context, gGT->gameMode1 & (PAUSE_ALL | MAIN_MENU | GAME_CUTSCENE | LOADING | END_OF_RACE));
+	screen->context = ScreenKey(context, (uintptr_t)sdata->ptrActiveMenu);
+	NativeGpu_PrepareScreenMotion(screen);
 	gGT->clockDurationStall = Timer_GetTime_Total();
 
 	// render checkered flag
@@ -1335,7 +1148,7 @@ void RenderVSYNC(struct GameTracker *gGT)
 		// Wait until "next" vsync,
 		// Main Menu at 45fps will cap to 30fps
 		// Levels+RaceFlag at 25fps will cap to 20fps
-		VSync(0);
+		RenderVSYNC_Wait(gGT);
 	}
 
 
@@ -1354,15 +1167,20 @@ void RenderVSYNC(struct GameTracker *gGT)
 
 		// NOTE(aalhendi): Retail waits on GPU/vblank hardware here. Native
 		// owns that wait in VSync(), which also emits the VBlank callback.
-		VSync(0);
+		RenderVSYNC_Wait(gGT);
 
 	}
 }
 
-void RenderSubmit(struct GameTracker *gGT)
+static void RenderSubmit_SetBoundaries(struct GameTracker *gGT)
 {
 	NativeGpu_SetUiBoundary(&gGT->pushBuffer_UI.ptrOT[UI_HUD_ORDERING_SLOT_LOWEST], Chaos_UsesTimePalette());
 	Chaos_ApplyViewStyles(gGT);
+}
+
+void RenderSubmit(struct GameTracker *gGT)
+{
+	RenderSubmit_SetBoundaries(gGT);
 	// 1 VSYNC = 60fps
 	// 2 VSYNCs = 30fps
 
@@ -1384,7 +1202,12 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	void *ot = &gGT->pushBuffer[0].ptrOT[0x3ff];
 
+	bool captureScreen = !(gGT->gameMode1 & LOADING) &&
+	                     (renderCapture.screen.elementCount || (renderCapture.valid && renderCapture.epoch == renderHistoryEpoch));
+	SceneRedraw_Validate(gGT);
+	NativeGpu_BeginScreenMotion(captureScreen ? &renderCapture.screen : NULL, FP_ONE);
 	DrawOTag(ot);
+	NativeGpu_EndScreenMotion();
 
 	gGT->frameTimer_notPaused = gGT->frameTimer_VsyncCallback;
 

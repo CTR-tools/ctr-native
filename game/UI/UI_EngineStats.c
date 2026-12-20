@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
 
@@ -77,6 +78,7 @@ static void UI_EngineStats_DrawBar(int x, int y, int length, int scale)
 			return;
 		}
 		POLY_G4 *p = buffer->primMem.cursor;
+		ScreenElement(&buffer->primMem, p, NULL, SCREEN_STAT, segment);
 		buffer->primMem.cursor = p + 1;
 		const u32 left = CS_GARAGE_STAT_COLORS[segment] | ENGINE_STATS_POLY_CODE;
 		const u32 right = CS_GARAGE_STAT_COLORS[segment + 1] | ENGINE_STATS_POLY_CODE;
@@ -179,7 +181,10 @@ void UI_EngineStats_Draw(int x, int y, int engine, enum EngineStatsFormat format
 		const int barY = rowY + (large ? 3 : -2);
 		DecalFont_DrawLineScaledOT(GAME_LANGUAGE_STRINGS[kEngineStatsLabels[row]], layout.labelX, rowY, font, JUSTIFY_RIGHT | kEngineStatsColors[row], labelScale, ot);
 		const int length = large ? CS_GARAGE_STAT_LENGTHS[row] : kEngineStatsValues[engine][row];
+		uint64_t parent = screenElements.scope;
+		screenElements.scope = ScreenKey(parent, row);
 		UI_EngineStats_DrawBar(layout.barX, barY, length, barScale);
+		screenElements.scope = parent;
 	}
 	if (large)
 	{

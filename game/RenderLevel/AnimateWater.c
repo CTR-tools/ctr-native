@@ -43,6 +43,7 @@ void AnimateQuadVertex(int timer, struct SCVert *scVert, u32 *visBits)
 	}
 
 	struct LevVertex *levVert = scVert->v;
+	WaterMotion_Record(&renderHistory.water, levVert);
 	u32 offsetPosZw = (u32)scVert->offset_pos_zw;
 	s32 flags = (s32)offsetPosZw >> 16;
 	struct AnimateQuadTrig trig = AnimateQuad_GetTrig((flags & 0x3fff) + timer);
@@ -116,6 +117,7 @@ void AnimateWaterVertex(struct WaterVert *waterVert, u16 colorOffset, int firstO
 	}
 
 	struct LevVertex *levVert = waterVert->v;
+	WaterMotion_Record(&renderHistory.water, levVert);
 	struct OVert *waterColor = waterVert->w;
 	u16 first = CTR_ReadU16LE((char *)waterColor + firstOffset);
 	u16 second = CTR_ReadU16LE((char *)waterColor + secondOffset);

@@ -478,7 +478,10 @@ struct RainBuffer
 	s16 vanishRate;
 
 	// 0x8
-	char unk_4[0x10];
+	u32 scrollXY;
+	u32 scrollZ;
+	u32 velocityXY;
+	u32 velocityZ;
 
 	// 0x18 (0x1a58)
 	SVec3 cameraPos;
@@ -901,6 +904,9 @@ struct Level
 };
 
 CTR_STATIC_ASSERT(sizeof(struct RainBuffer) == 0x30);
+CTR_STATIC_ASSERT(offsetof(struct RainBuffer, scrollXY) == 0x08);
+CTR_STATIC_ASSERT(offsetof(struct RainBuffer, velocityXY) == 0x10);
+CTR_STATIC_ASSERT(offsetof(struct RainBuffer, cameraPos) == 0x18);
 CTR_STATIC_ASSERT(sizeof(struct SpawnPosRot) == 0xc);
 CTR_STATIC_ASSERT(offsetof(struct SpawnPosRot, pos) == 0x0);
 CTR_STATIC_ASSERT(offsetof(struct SpawnPosRot, rot) == 0x6);

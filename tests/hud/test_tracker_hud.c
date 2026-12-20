@@ -157,3 +157,5 @@ int main(void)
 
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

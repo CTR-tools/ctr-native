@@ -8,7 +8,10 @@ static struct DB s_buffer;
 static struct GamepadSystem s_pads;
 static int s_drawCount;
 static const char *s_drawn[8];
+static s16 s_drawX[len(s_drawn)];
 static int s_callbackRow;
+static int s_rngCalls, s_soundCalls, s_updateCalls, s_inputCalls, s_customDraws;
+static struct RectMenu *s_replacement;
 static RECT s_boxes[8];
 static int s_boxCount;
 
@@ -23,8 +26,13 @@ const char *LANG_GetString(s32 index)
 s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text); }
 void DecalFont_DrawLine(char *text, s16 x, s16 y, s16 font, s16 flags)
 {
-	(void)x; (void)y; (void)font; (void)flags;
-	if (s_drawCount < (int)len(s_drawn)) { s_drawn[s_drawCount++] = text; }
+	(void)y; (void)font; (void)flags;
+	if (s_drawCount < (int)len(s_drawn))
+	{
+		s_drawX[s_drawCount] = x;
+		s_drawn[s_drawCount] = text;
+	}
+	s_drawCount++;
 }
 void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *memory, u32 *ot,
                           Color a, Color b, Color c, Color d, u8 transparency, s16 scale)
@@ -42,8 +50,8 @@ void CTR_Box_DrawSolidBox(RECT *rect, const Color *color, u32 *ot, struct PrimMe
 	(void)rect; (void)color; (void)ot; (void)memory;
 }
 int Widescreen_ScaleWidth(int width) { return width; }
-s32 RngDeadCoed(struct RngDeadCoedState *state) { (void)state; return 0; }
-int OtherFX_Play(u32 sound, int flags) { (void)sound; (void)flags; return 0; }
+s32 RngDeadCoed(struct RngDeadCoedState *state) { (void)state; s_rngCalls++; return 0; }
+int OtherFX_Play(u32 sound, int flags) { (void)sound; (void)flags; s_soundCalls++; return 0; }
 s32 RaceFlag_GetCanDraw(void) { return 1; }
 void RaceFlag_SetCanDraw(s16 enabled) { (void)enabled; }
 void NativePgxp_BindWrittenXY(const void *destination, u32 value) { (void)destination; (void)value; }
@@ -54,6 +62,87 @@ uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file,
 }
 
 static void RecordSelection(struct RectMenu *menu) { s_callbackRow = menu->rowSelected; }
+
+static void SwitchMenu(struct RectMenu *menu)
+{
+	switch (menu->funcState)
+	{
+	case RECTMENU_FUNC_STATE_UPDATE:
+		s_updateCalls++;
+		sdata->ptrActiveMenu = s_replacement;
+		break;
+	case RECTMENU_FUNC_STATE_INPUT:
+		s_inputCalls++;
+		break;
+	case RECTMENU_FUNC_STATE_DRAW:
+		s_customDraws++;
+		break;
+	}
+}
+
+static void CheckMenuTick(struct MenuRow *rows)
+{
+	struct RectMenu root = {.state = EXECUTE_FUNCPTR, .funcPtr = SwitchMenu};
+	struct RectMenu child = {.rows = rows, .stringIndexTitle = -1, .state = USE_SMALL_FONT};
+	struct RectMenu menu = {
+		.rows = rows, .stringIndexTitle = -1, .funcPtr = SwitchMenu,
+		.state = USE_SMALL_FONT | KEEP_INPUTS_IN_SUBMENU | RECTMENU_CLOSE_TRANSIENT,
+		.posX_curr = 12,
+	};
+	s_tracker.numPlyrNextGame = 1;
+	sdata->ptrActiveMenu = &root;
+	sdata->activeSubMenu = &menu;
+	s_replacement = &menu;
+	s_pads.gamepad[0].buttonsTapped = BTN_DOWN | BTN_CROSS_one;
+	sdata->framesRemainingInMenu = 3;
+	sdata->Loading.stage = LOAD_REQUESTED;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK(!s_updateCalls && !s_inputCalls, "loading skips menu callbacks");
+	CTR_TEST_CHECK_EQ(sdata->AnyPlayerTap, BTN_DOWN | BTN_CROSS_one, "loading still collects taps");
+	CTR_TEST_CHECK_EQ(sdata->framesRemainingInMenu, 3, "loading preserves the timer");
+
+	sdata->Loading.stage = LOAD_IDLE;
+	s_drawCount = s_rngCalls = s_soundCalls = 0;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK(sdata->ptrActiveMenu == &menu && menu.rowSelected == 1, "input targets the replacement menu");
+	CTR_TEST_CHECK_EQ(menu.posX_prev, 12, "first draw commits position");
+	CTR_TEST_CHECK(!(menu.state & RECTMENU_CLOSE_TRANSIENT), "first draw clears the transient marker");
+	CTR_TEST_CHECK_EQ(s_drawCount, 2, "first draw emits both rows");
+	CTR_TEST_CHECK_EQ(s_drawX[0], 13, "draw uses the committed origin");
+	CTR_TEST_CHECK_EQ(sdata->framesRemainingInMenu, 2, "timer advances once");
+	CTR_TEST_CHECK_EQ(s_rngCalls, 1, "input advances the RNG once");
+	CTR_TEST_CHECK_EQ(s_soundCalls, 2, "movement and confirm play once each");
+	CTR_TEST_CHECK(s_updateCalls == 1 && s_inputCalls == 1, "callbacks run once");
+
+	s_pads.gamepad[0].buttonsTapped = 0;
+	menu.state |= DRAW_NEXT_MENU_IN_HIERARCHY;
+	menu.ptrNextBox_InHierarchy = &child;
+	s_drawCount = 0;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK_EQ(s_drawCount, 4, "parent and child both draw");
+	child.state |= RECTMENU_DRAW_CALLBACK_FLAGS;
+	child.funcPtr = SwitchMenu;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK(s_customDraws == 1, "custom child callbacks stay on the original tick");
+
+	sdata->ptrActiveMenu = &root;
+	s_replacement = NULL;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK(!sdata->ptrActiveMenu, "update can remove the active menu");
+	sdata->ptrActiveMenu = &menu;
+	menu.state = NEEDS_TO_CLOSE | USE_SMALL_FONT;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK(!sdata->ptrActiveMenu, "closed menus cannot be redrawn");
+	s_drawCount = 0;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK_EQ(s_drawCount, 0, "inactive menus are ignored");
+	s_tracker.gameMode1 = END_OF_RACE;
+	s_pads.gamepad[0].buttonsTapped = BTN_TRIANGLE;
+	RECTMENU_RunTick(&s_tracker);
+	CTR_TEST_CHECK_EQ(sdata->AnyPlayerTap, BTN_TRIANGLE, "race results collect input without an active menu");
+	sdata->activeSubMenu = NULL;
+	s_replacement = NULL;
+}
 
 int main(void)
 {
@@ -107,5 +196,9 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_boxes[4].h, 57, "the left side is whole");
 	CTR_TEST_CHECK_EQ(s_boxes[6].y - s_boxes[5].y - s_boxes[5].h, 44, "the right side opens by its gap");
 	CTR_TEST_CHECK_EQ(s_boxes[6].y + s_boxes[6].h, frame.y + frame.h - 2, "the right side ends above the bottom one");
+	CTR_TEST_SECTION("menu tick and repeated drawing");
+	CheckMenuTick(rows);
 	return CtrTest_Summary();
 }
+
+struct ScreenElementCapture screenElements;

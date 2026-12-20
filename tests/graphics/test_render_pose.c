@@ -1,0 +1,460 @@
+#include <shared/ctr_test.h>
+#include <game/RenderBucket/RenderVertex.h>
+
+#include <game/RenderBucket/RenderHistory.c>
+
+struct CameraView CameraView_Capture(const struct PushBuffer *source)
+{
+	return (struct CameraView){.cameraID = source->cameraID, .pose.position = source->pos};
+}
+
+static void TestWaterMotion(void)
+{
+	struct LevVertex vertices[2] = {0};
+	struct mesh_info mesh = {.numVertex = 2, .ptrVertexArray = vertices};
+	struct WaterMotion motion = {0};
+	WaterMotion_Begin(&motion, &mesh, 1);
+	WaterMotion_Record(&motion, vertices + 2);
+	WaterMotion_Record(&motion, vertices);
+	vertices[0].pos.x = 20;
+	vertices[0].color_hi[0] = 100;
+	vertices[1].pos.y = 42;
+	struct mesh_info view = WaterMotion_Sample(&motion, &mesh, FP_ONE / 2);
+	CTR_TEST_CHECK(view.ptrVertexArray[0].pos.x == 10 && view.ptrVertexArray[0].color_hi[0] == 50, "waves and color share a phase");
+	view = WaterMotion_Sample(&motion, &mesh, FP_ONE / 4);
+	CTR_TEST_CHECK(view.ptrVertexArray[0].pos.x == 5 && view.ptrVertexArray[1].pos.y == 42, "sampling is independent of the last draw");
+	CTR_TEST_CHECK(vertices[0].pos.x == 20 && vertices[0].color_hi[0] == 100, "collision mesh remains canonical");
+	WaterMotion_Begin(&motion, &mesh, 0);
+	CTR_TEST_CHECK(WaterMotion_Sample(&motion, &mesh, FP_ONE / 2).ptrVertexArray == vertices, "dry tracks reuse the mesh");
+	WaterMotion_Reset(&motion);
+}
+
+static void TestHistory(void)
+{
+	static struct GameTracker game;
+	struct Model models[2] = {0};
+	struct
+	{
+		struct Instance inst;
+		struct InstDrawPerPlayer view[2];
+	} pool[2] = {0};
+	struct Instance *inst = &pool[1].inst;
+	inst->model = models;
+	game.JitPools.instance = (struct JitPool){.maxItems = 2, .itemSize = sizeof(pool[0]), .ptrPoolData = pool};
+	game.numPlyrCurrGame = 2;
+	struct Instance *effect = &pool[0].inst;
+	effect->idpp[0].instFlags = DRAW_SUCCESSFUL | DRAW_BILLBOARD;
+	effect->idpp[1].instFlags = DRAW_SUCCESSFUL;
+	inst->idpp[0].instFlags = DRAW_SUCCESSFUL;
+	inst->idpp[0].otRangeNormal = 123;
+	inst->idpp[0].depthOffset[0] = 4;
+	inst->idpp[0].depthOffset[1] = 12;
+	inst->idpp[1].otRangeNormal = 456;
+	RenderHistory_CopyRange(effect, inst, game.numPlyrCurrGame);
+	CTR_TEST_CHECK(effect->idpp[0].instFlags == (DRAW_SUCCESSFUL | DRAW_BILLBOARD) &&
+	               effect->idpp[0].otRangeNormal == 123 && effect->idpp[0].depthOffset[0] == 4 &&
+	               effect->idpp[0].depthOffset[1] == 12, "an explosion inherits its shockwave depth without losing its draw mode");
+	CTR_TEST_CHECK(!(effect->idpp[1].instFlags & DRAW_SUCCESSFUL) && effect->idpp[1].otRangeNormal == 456,
+	               "a culled shockwave suppresses only its own view");
+	inst->idpp[1].instFlags = DRAW_SUCCESSFUL;
+	RenderHistory_CopyRange(effect, inst, game.numPlyrCurrGame);
+	CTR_TEST_CHECK(!(effect->idpp[1].instFlags & DRAW_SUCCESSFUL), "a visible owner cannot revive a culled explosion");
+	game.pushBuffer[1].pos.x = 40;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!RenderHistory_Find((struct Instance *)pool[0].view), "reject interior addresses");
+	CTR_TEST_CHECK(!RenderHistory_Find((struct Instance *)(pool + 2)), "reject one past the pool");
+	struct RenderPose pose = RenderPose_Capture(inst), result;
+	RenderHistory_Record(inst, &pose);
+	pose.matrix.t[0] = 100;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && result.matrix.t[0] == 0, "secondary views reuse the first capture");
+	game.frameTimer_MainFrame_ResetDB++;
+	game.pushBuffer[1].pos.x = 90;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!RenderHistory_Sample(&game, inst, 0, &result), "no stale draw before capture");
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(renderHistory.previous[1].pose.position.x == 40 && renderHistory.current[1].pose.position.x == 90, "camera samples stay per view");
+	for (int i = 0; i <= 4; i++)
+	{
+		CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, i * FP_ONE / 4, &result) && result.matrix.t[0] == i * 25, "repeatable pose samples");
+	}
+	CTR_TEST_CHECK_EQ(inst->matrix.t[0], 0, "sampling leaves live instance unchanged");
+	RenderHistory_Forget(inst);
+	CTR_TEST_CHECK(!RenderHistory_Sample(&game, inst, 0, &result), "death immediately invalidates a slot");
+	pose.matrix.t[0] = 200;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && result.matrix.t[0] == 200, "same model and slot can respawn in the same tick");
+	game.frameTimer_MainFrame_ResetDB += 2;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 300;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && result.matrix.t[0] == 300, "missed tick breaks continuity");
+	inst->model++;
+	CTR_TEST_CHECK(!RenderHistory_Sample(&game, inst, 0, &result), "changed model rejects old pose");
+	for (int i = 0; i < 2; i++)
+	{
+		game.cameraDC[1].flags ^= CAMERA_FLAG_REVERSE;
+		game.cameraDC[1].flags |= CAMERA_FLAG_DIRECTION_CHANGED;
+		RenderHistory_ObserveCamera(&game.cameraDC[1]);
+		game.cameraDC[1].flags &= ~CAMERA_FLAG_DIRECTION_CHANGED;
+		RenderHistory_ObserveCamera(&game.cameraDC[0]);
+		game.frameTimer_MainFrame_ResetDB++;
+		RenderHistory_Begin(&game);
+		CTR_TEST_CHECK(!renderHistory.consecutive, "rear view switch cuts the camera");
+		game.frameTimer_MainFrame_ResetDB++;
+		RenderHistory_Begin(&game);
+		CTR_TEST_CHECK(renderHistory.consecutive, "stable camera resumes interpolation");
+	}
+	game.cameraDC[0].flags = CAMERA_FLAG_DIRECTION_CHANGED;
+	RenderHistory_ObserveCamera(&game.cameraDC[0]);
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "camera cut without reversing also breaks continuity");
+	game.gameMode1 = GAME_CUTSCENE;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "cutscene never inherits a gameplay pose");
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(renderHistory.consecutive, "stable cutscene resumes interpolation");
+	game.levelID++;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "a new level may reuse the same pool");
+	game.gameMode1 = PAUSE_ALL;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "pause cuts world history");
+	inst->model->id = STATIC_BIG1;
+	pose.flags = SCREENSPACE_INSTANCE;
+	pose.matrix.t[0] = 10;
+	pose.matrix.t[2] = 501;
+	RenderHistory_Record(inst, &pose);
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 21;
+	pose.matrix.t[2] = 508;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, FP_ONE / 2, &result) && result.matrix.t[0] == 15 &&
+	               result.translationFraction[0] == FP_ONE / 2 && result.matrix.t[2] == 508 && !result.translationFraction[2],
+	               "paused UI moves at subpixel precision without changing the rank glyph");
+	pose.flags |= HIDE_MODEL;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, inst, 0, &result) && (result.flags & HIDE_MODEL),
+	               "a hidden profile icon disappears on every sample");
+	game.gameMode1 = 0;
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	CTR_TEST_CHECK(!renderHistory.consecutive, "unpause starts fresh world history");
+	struct InstDrawPerPlayer views[2] = {{.instFlags = DRAW_SUCCESSFUL}, {0}};
+	CTR_TEST_CHECK(!RenderHistory_Suppressed(true, &views[0]) && RenderHistory_Suppressed(true, &views[1]),
+	               "invisible kart or follower stays visible only to its owner");
+	CTR_TEST_CHECK(!RenderHistory_Suppressed(false, &views[1]), "camera culling is evaluated again for the sampled view");
+	views[0].instFlags = 0;
+	CTR_TEST_CHECK(RenderHistory_Suppressed(true, &views[0]), "flicker suppresses even the owner's view");
+	RenderHistory_Reset();
+}
+
+static void TestFrameSelection(void)
+{
+	struct
+	{
+		struct ModelAnim anim;
+		struct ModelFrame frames[4];
+	} clip = {0};
+	u32 delta = 0;
+	clip.anim.ptrDeltaArray = &delta;
+	clip.anim.frameSize = sizeof(struct ModelFrame);
+	clip.anim.numFrames = 4;
+	struct ModelAnim *clips[] = {NULL, &clip.anim};
+	struct ModelHeader header = {.ptrAnimations = clips, .numAnimations = len(clips)};
+	struct Instance inst = {.animIndex = 1, .animFrame = 2, .vertSplit = 73, .flags = ANIM_LOOP};
+	struct RenderPose pose = RenderPose_Capture(&inst);
+	struct RenderPoseFrames frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == &clip.frames[2] && !frames.next, "ordinary clip selects a single frame");
+	CTR_TEST_CHECK(frames.deltaArray == (int)&delta && frames.lastTick == 3, "compression data and logical duration follow the selected clip");
+	u32 flags = pose.flags;
+	RenderPose_Advance(&inst, &pose, frames.lastTick, 0, 0, &flags);
+	CTR_TEST_CHECK(inst.animFrame == 3 && !inst.vertSplit && !pose.vertSplit, "word update also clears the water split");
+	CTR_TEST_CHECK(RenderPose_Resolve(&pose, &header).current == frames.current, "repeated selection retains the pre-step frame");
+	CTR_TEST_CHECK_EQ(inst.animFrame, 3, "sampling does not advance the instance");
+	clip.anim.numFrames = RENDER_POSE_HALF_STEPS | 7;
+	pose = RenderPose_Capture(&inst);
+	frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == &clip.frames[1] && frames.next == &clip.frames[2], "odd tick selects adjacent frames");
+	CTR_TEST_CHECK_EQ(frames.lastTick, 6, "half steps use the logical last tick");
+	pose.animFrame = 6;
+	frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == &clip.frames[3] && !frames.next, "last even tick has no following blend");
+	pose.animFrame = 10;
+	CTR_TEST_CHECK(RenderPose_Resolve(&pose, &header).current == &clip.frames[3], "frame selection clamps at the last stored frame");
+	clip.anim.numFrames = RENDER_POSE_HALF_STEPS;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&pose, &header).current, "empty half-step animation has no frame");
+	pose.animIndex = 0;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&pose, &header).current, "sparse animation table");
+	pose.animIndex = 2;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&pose, &header).current, "missing animation index");
+	header.ptrAnimations = NULL;
+	header.ptrFrameData = &clip.frames[0];
+	header.unk3 = 42;
+	frames = RenderPose_Resolve(&pose, &header);
+	CTR_TEST_CHECK(frames.current == header.ptrFrameData && frames.deltaArray == 42 && frames.lastTick < 0, "static LOD ignores clip index");
+}
+
+static void TestVertexSampling(void)
+{
+	static struct GameTracker game;
+	struct
+	{
+		struct ModelAnim anim;
+		struct ModelFrame frames[3];
+	} clip = {0};
+	clip.anim.frameSize = sizeof(struct ModelFrame);
+	clip.anim.numFrames = 3;
+	struct ModelAnim *clips[] = {&clip.anim};
+	struct ModelHeader header = {.ptrAnimations = clips, .numAnimations = 1};
+	struct RenderPose a = {0}, b = {.animFrame = 1}, c = {.animFrame = 2};
+	struct RenderPose sample = RenderPose_Sample(&game, &a, &b, FP_ONE / 4);
+	struct RenderPoseFrames frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK(frames.current == clip.frames && frames.next == clip.frames + 1, "ordinary adjacent samples share a vertex pair");
+	CTR_TEST_CHECK_EQ(frames.vertexBlend, FP_ONE / 4, "ordinary forward interpolation");
+	sample = RenderPose_Sample(&game, &b, &a, FP_ONE / 4);
+	frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK(frames.current == clip.frames && frames.vertexBlend == FP_ONE * 3 / 4, "reverse chooses the preceding pair");
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &c, &a, FP_ONE / 2).animPhase, 0, "discontinuous frame jump");
+	c.flags = ANIM_LOOP;
+	sample = RenderPose_Sample(&game, &c, &a, FP_ONE / 4);
+	frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK(frames.current == clip.frames + 2 && frames.next == clip.frames && frames.vertexBlend == FP_ONE / 4,
+	               "a looping clip blends the final pose into the first");
+	clip.anim.numFrames = 4;
+	CTR_TEST_CHECK(!RenderPose_Resolve(&sample, &header).next, "a reset before the last LOD frame is discrete");
+	clip.anim.numFrames = 3;
+	c.flags = 0;
+	game.gameMode1 = PAUSE_ALL;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &a, &b, FP_ONE / 2).animPhase, 0, "pause holds vertex positions");
+	game.gameMode1 = 0;
+	clip.anim.numFrames |= RENDER_POSE_HALF_STEPS;
+	sample = RenderPose_Sample(&game, &a, &b, FP_ONE / 2);
+	frames = RenderPose_Resolve(&sample, &header);
+	CTR_TEST_CHECK_EQ(frames.vertexBlend, FP_ONE / 4, "first half step");
+	sample = RenderPose_Sample(&game, &b, &c, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(RenderPose_Resolve(&sample, &header).vertexBlend, FP_ONE * 3 / 4, "second half step");
+	CTR_TEST_CHECK_EQ(RenderPose_Resolve(&b, &header).vertexBlend, FP_ONE / 2, "original odd step");
+	b.animIndex = 1;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &a, &b, FP_ONE / 2).animPhase, 0, "clip change holds the earlier frame");
+
+	struct ModelFrame *first = frames.current, *last = frames.next;
+	first->pos = (SVec3){-10, -5, -12};
+	last->pos = (SVec3){6, 9, 4};
+	SVec3 origin = RenderVertex_Origin(&frames);
+	CTR_TEST_CHECK(origin.x == -6 && origin.y == -1 && origin.z == -8, "bounds follow the quarter step");
+	RenderBucketVertex v = {2, 4, 1, 0}, w = {10, 12, 3, 0};
+	for (int i = 0; i <= 4; i++)
+	{
+		struct RenderBucketPackedVertex packed = RenderVertex_Blend(first, last, &v, &w, i * FP_ONE / 4);
+		CTR_TEST_CHECK_EQ((s16)packed.xy, -32 + 24 * i, "signed X");
+		CTR_TEST_CHECK_EQ((s16)(packed.xy >> 16), -16 + 16 * i, "packed Y");
+		CTR_TEST_CHECK_EQ((s32)packed.z, -32 + 24 * i, "vertical byte");
+	}
+	last->pos.y = 7;
+	struct RenderBucketPackedVertex mid = RenderVertex_Blend(first, last, &v, &w, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(mid.xy, CTR_PackS16Pair(16, 8), "retail midpoint masks the low three Y bits");
+}
+
+static void TestAdvance(void)
+{
+	struct Instance inst = {.animFrame = 3, .vertSplit = 17};
+	struct RenderPose pose = RenderPose_Capture(&inst);
+	u32 flags = ANIM_LOOP;
+	RenderPose_Advance(&inst, &pose, 3, PAUSE_ALL, 0, &flags);
+	RenderPose_Advance(&inst, &pose, 3, 0, 1, &flags);
+	RenderPose_Advance(&inst, &pose, -1, 0, 0, &flags);
+	CTR_TEST_CHECK(inst.animFrame == 3 && inst.vertSplit == 17, "pause, secondary views and static models preserve both halfwords");
+	RenderPose_Advance(&inst, &pose, 3, 0, 0, &flags);
+	CTR_TEST_CHECK_EQ(inst.animFrame, 0, "loop wraps");
+	flags = ANIM_STOP_AT_END;
+	const int expected[] = {1, 2, 3, 2, 1, 0, 1};
+	for (int i = 0; i < (int)len(expected); i++)
+	{
+		pose = RenderPose_Capture(&inst);
+		RenderPose_Advance(&inst, &pose, 3, 0, 0, &flags);
+		CTR_TEST_CHECK_EQ(inst.animFrame, expected[i], "direction reverses at clip endpoints");
+	}
+}
+
+static void TestPoseSampling(void)
+{
+	static struct GameTracker game;
+	struct Instance inst = {.scale = {100, 200, 300}, .animFrame = 1};
+	inst.matrix.t[0] = -100;
+	inst.matrix.t[2] = 1000;
+	struct RenderPose from = RenderPose_Capture(&inst);
+	inst.matrix.t[0] = 200;
+	inst.matrix.t[2] = 3000;
+	inst.scale.y = 400;
+	inst.animFrame = 2;
+	struct RenderPose to = RenderPose_Capture(&inst);
+	struct RenderPose mid = RenderPose_Sample(&game, &from, &to, FP_ONE / 2);
+	CTR_TEST_CHECK(mid.matrix.t[0] == 50 && mid.matrix.t[2] == 2000, "world translation interpolates before projection");
+	CTR_TEST_CHECK(mid.scale.y == 300 && mid.animFrame == 1, "interpolated scale keeps the selected animation");
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE).animFrame, 2, "endpoint selects the new clip sample");
+	from.matrix.t[1] = 4;
+	to.matrix.t[1] = 1;
+	mid = RenderPose_Sample(&game, &from, &to, FP_ONE / 4);
+	CTR_TEST_CHECK_EQ(mid.matrix.t[1] * FP_ONE + mid.translationFraction[1], 13 * FP_ONE / 4, "preserve negative sub-unit motion");
+	mid = RenderPose_Sample(&game, &to, &from, 3 * FP_ONE / 4);
+	CTR_TEST_CHECK_EQ(mid.matrix.t[1] * FP_ONE + mid.translationFraction[1], 13 * FP_ONE / 4, "same precise position in reverse");
+	game.gameMode1 = PAUSE_ALL;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE).matrix.t[0], -100, "pause freezes the pose");
+	game.gameMode1 = 0;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, NULL, &to, 0).matrix.t[0], 200, "new instance has no earlier pose");
+	to.uiProjection = true;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 200, "a podium prize snaps to the UI projection");
+	from.uiProjection = true;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 50, "the prize then moves smoothly toward the counter");
+	to.flags |= SCREENSPACE_INSTANCE;
+	CTR_TEST_CHECK_EQ(RenderPose_Sample(&game, &from, &to, FP_ONE / 2).matrix.t[0], 200, "world and screen coordinates never mix");
+}
+
+static struct RenderPose AxisPose(int axis, double degrees, int scaleX)
+{
+	struct RenderPose pose = {0};
+	const double angle = degrees * 3.141592653589793 / 180;
+	const int j = (axis + 1) % 3;
+	const int k = (axis + 2) % 3;
+	pose.matrix.m[axis][axis] = FP_ONE;
+	pose.matrix.m[j][j] = pose.matrix.m[k][k] = (s16)lround(cos(angle) * FP_ONE);
+	pose.matrix.m[k][j] = (s16)lround(sin(angle) * FP_ONE);
+	pose.matrix.m[j][k] = -pose.matrix.m[k][j];
+	for (int row = 0; row < 3; row++)
+	{
+		pose.matrix.m[row][0] = pose.matrix.m[row][0] * scaleX / FP_ONE;
+	}
+	return pose;
+}
+
+static void CheckOrientation(const struct RenderPose *actual, const struct RenderPose *expected)
+{
+	for (int row = 0; row < 3; row++)
+	{
+		for (int col = 0; col < 3; col++)
+		{
+			const int error = actual->matrix.m[row][col] - expected->matrix.m[row][col];
+			CTR_TEST_CHECK(error >= -2 && error <= 2, "orientation within fixed-point rounding tolerance");
+		}
+	}
+}
+
+static void TestRotations(void)
+{
+	static struct GameTracker game;
+	for (int axis = 0; axis < 3; axis++)
+	{
+		const struct RenderPose start = AxisPose(axis, 0, FP_ONE);
+		const struct RenderPose end = AxisPose(axis, 180, FP_ONE);
+		for (int step = 0; step <= 16; step++)
+		{
+			const struct RenderPose sample = RenderPose_Sample(&game, &start, &end, step * FP_ONE / 16);
+			const struct RenderPose expected = AxisPose(axis, 180.0 * step / 16, FP_ONE);
+			CheckOrientation(&sample, &expected);
+		}
+		const struct RenderPose before = AxisPose(axis, 170, FP_ONE);
+		const struct RenderPose after = AxisPose(axis, -170, FP_ONE);
+		const struct RenderPose half = RenderPose_Sample(&game, &before, &after, FP_ONE / 2);
+		CheckOrientation(&half, &end);
+		const struct RenderPose positive = AxisPose(axis, 110, FP_ONE);
+		const struct RenderPose negative = AxisPose(axis, -110, FP_ONE);
+		const struct RenderPose shortest = RenderPose_Sample(&game, &positive, &negative, FP_ONE / 2);
+		CheckOrientation(&shortest, &end);
+		const struct RenderPose small = AxisPose(axis, 1, FP_ONE);
+		const struct RenderPose smallHalf = RenderPose_Sample(&game, &start, &small, FP_ONE / 2);
+		const struct RenderPose expected = AxisPose(axis, 0.5, FP_ONE);
+		CheckOrientation(&smallHalf, &expected);
+	}
+
+	// Halfway between +90 degrees about X and Y, q = (1, 1, 0, 2) / sqrt(6).
+	const struct RenderPose pitch = AxisPose(0, 90, FP_ONE);
+	const struct RenderPose yaw = AxisPose(1, 90, FP_ONE);
+	const struct RenderPose combined = RenderPose_Sample(&game, &pitch, &yaw, FP_ONE / 2);
+	const int third = FP_ONE / 3;
+	const struct RenderPose diagonal = {.matrix.m = {
+		{2 * third, third, 2 * third},
+		{third, 2 * third, -2 * third},
+		{-2 * third, 2 * third, third},
+	}};
+	CheckOrientation(&combined, &diagonal);
+	const struct RenderPose reverse = RenderPose_Sample(&game, &yaw, &pitch, FP_ONE / 2);
+	CheckOrientation(&reverse, &combined);
+
+	const struct RenderPose left = AxisPose(1, 0, -FP_ONE);
+	const struct RenderPose right = AxisPose(1, 90, -FP_ONE / 2);
+	const struct RenderPose mirrored = RenderPose_Sample(&game, &left, &right, FP_ONE / 2);
+	const struct RenderPose expected = AxisPose(1, 45, -3 * FP_ONE / 4);
+	CheckOrientation(&mirrored, &expected);
+
+	struct RenderPose special = AxisPose(1, 90, FP_ONE);
+	struct RenderPose held = RenderPose_Sample(&game, &left, &special, FP_ONE / 2);
+	CheckOrientation(&held, &left);
+	special.matrix.m[0][1] = FP_ONE / 2;
+	const struct RenderPose identity = AxisPose(0, 0, FP_ONE);
+	held = RenderPose_Sample(&game, &identity, &special, FP_ONE / 2);
+	CheckOrientation(&held, &identity);
+	special = AxisPose(1, 90, 0);
+	held = RenderPose_Sample(&game, &identity, &special, FP_ONE / 2);
+	CheckOrientation(&held, &identity);
+	game.gameMode1 = LOADING;
+	held = RenderPose_Sample(&game, &left, &right, FP_ONE);
+	CheckOrientation(&held, &left);
+}
+
+static void TestParticleMotion(void)
+{
+	static struct GameTracker game;
+	struct Particle pool[2] = {0};
+	game.JitPools.particle = (struct JitPool){.ptrPoolData = pool, .maxItems = 2, .itemSize = sizeof(*pool)};
+	game.particleList_ordinary = pool;
+	game.particleList_heatWarp = pool + 1;
+	pool->flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
+	ParticleMotion_Begin(&game);
+	game.frameTimer_MainFrame_ResetDB++;
+	pool->axis[PARTICLE_AXIS_POS_X].startVal = 100;
+	pool->axis[PARTICLE_AXIS_ROT_X_OR_LINE_PREV_X].startVal = -40;
+	pool->axis[PARTICLE_AXIS_COLOR_R].startVal = 80;
+	ParticleMotion_Forget(pool + 1);
+	pool[1].axis[PARTICLE_AXIS_POS_X].startVal = 200;
+	ParticleMotion_Begin(&game);
+	struct Particle *sample = ParticleMotion_Sample(pool, FP_ONE / 2);
+	CTR_TEST_CHECK(sample != pool && sample->axis[PARTICLE_AXIS_POS_X].startVal == 50 &&
+	               sample->axis[PARTICLE_AXIS_ROT_X_OR_LINE_PREV_X].startVal == -20 &&
+	               sample->axis[PARTICLE_AXIS_COLOR_R].startVal == 80, "trail endpoints move together, color stays discrete");
+	sample = ParticleMotion_Sample(pool + 1, FP_ONE / 2);
+	CTR_TEST_CHECK(sample->axis[PARTICLE_AXIS_POS_X].startVal == 200, "reused heat slot starts at its own position");
+	sample = ParticleMotion_Sample(pool, FP_ONE / 4);
+	CTR_TEST_CHECK(sample->axis[PARTICLE_AXIS_POS_X].startVal == 25 &&
+	               pool->axis[PARTICLE_AXIS_POS_X].startVal == 100 && !pool->next, "extra draws preserve live particles");
+	ParticleMotion_Reset();
+}
+
+int main(void)
+{
+	TestParticleMotion();
+	TestWaterMotion();
+	TestHistory();
+	struct Driver shadow = {0};
+	struct RenderGroundPose start = {.instance = 1, .ground = -64, .yaw = ANG_TWO_PI - 10};
+	struct RenderGroundPose end = {.instance = 1, .ground = 64, .yaw = 10, .position.z = 100};
+	RenderHistory_SampleGround(&shadow, &start, &end, FP_ONE / 2);
+	CTR_TEST_CHECK(shadow.quadBlockHeight == 0 && shadow.posCurr.z == 50 && shadow.rotCurr.y == 0, "shadow follows ground and short yaw arc");
+	end.instance++;
+	RenderHistory_SampleGround(&shadow, &start, &end, FP_ONE / 2);
+	CTR_TEST_CHECK(shadow.posCurr.z == 100 && shadow.rotCurr.y == 10, "new kart never inherits a shadow");
+	TestFrameSelection();
+	TestVertexSampling();
+	TestAdvance();
+	TestPoseSampling();
+	TestRotations();
+	return CtrTest_Summary();
+}

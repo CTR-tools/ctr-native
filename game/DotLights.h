@@ -1,6 +1,20 @@
 #ifndef DOT_LIGHTS_H
 #define DOT_LIGHTS_H
 
+#include <common.h>
+#include <platform/native_gpu.h>
+
+struct DotLightSequence
+{
+	s32 timer;
+	s32 step;
+	u32 players;
+};
+
+struct DotLightSequence DotLights_Advance(const struct GameTracker *game, s32 timer, s32 previous, u32 players);
+struct DotLightSequence DotLights_AdvanceRace(const struct GameTracker *game);
+size_t DotLights_Draw(struct GameTracker *game, const struct DotLightSequence *sequence, struct NativeScreenGroup *groups);
+
 enum DotLightTimer
 {
 	DOT_LIGHT_TIMER_SHOW_MIN = -0x3bf,

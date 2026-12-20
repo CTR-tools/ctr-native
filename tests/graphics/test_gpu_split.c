@@ -5,6 +5,10 @@
 
 // Compile the dispatcher in its owning source, without extracting production code.
 #include <platform/native_gpu.c>
+#include <platform/graphics/native_vram_mirror.h>
+
+bool NativeRenderer_BeginSample(void) { return false; }
+void NativeRenderer_EndSample(void) {}
 
 struct sData sdata_static;
 NativeConfig g_config;
@@ -29,14 +33,14 @@ int NativeGpuLinks_IsRegisteredHostPointer(const void *pointer)
 }
 int NativeGpuLinks_IsTerminator(u32 token) { (void)token; CtrTest_Bail("unexpected OT traversal"); return 0; }
 void *NativeGpuLinks_ToHostPointer(u32 token) { (void)token; CtrTest_Bail("unexpected OT traversal"); return NULL; }
-int NativeRenderer_GetVRAMStateSize(void) { CtrTest_Bail("unexpected VRAM snapshot"); return 0; }
+int NativeRenderer_GetVRAMStateSize(void) { return sizeof(((struct NativeGpuSnapshot *)0)->vram); }
 int NativeRenderer_CaptureVRAMState(void *dst, int size)
 {
 	(void)dst; (void)size; CtrTest_Bail("unexpected VRAM snapshot"); return 0;
 }
 int NativeRenderer_RestoreVRAMState(const void *src, int size)
 {
-	(void)src; (void)size; CtrTest_Bail("unexpected VRAM restore"); return 0;
+	return src && size == NativeRenderer_GetVRAMStateSize();
 }
 b32 NativeTextVertices_Set(const void *primitive, float left, float right)
 {
@@ -47,13 +51,14 @@ b32 NativeTextVertices_Get(const void *primitive, float *left, float *right)
 	(void)primitive; (void)left; (void)right; CtrTest_Bail("unexpected text parsing"); return 0;
 }
  static bool s_testingUi;
-void NativeRenderer_UpdateVRAM(void) { CTR_TEST_CHECK(s_testingUi, "only the UI boundary submits a batch in this fixture"); }
+static int s_updates;
+void NativeRenderer_UpdateVRAM(void) { s_updates++; }
 void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
 {
 	CTR_TEST_CHECK(s_testingUi && vertices == s_gpu.vertexBuffer && count == 12, "all world vertices upload before UI");
 }
 static bool s_allowPrimitiveParsing;
-static bool s_clutHasStp;
+static enum NativeClutBlend s_clutBlend;
 TextureID NativeRenderer_GetVRAMTexture(void)
 {
 	if (!s_allowPrimitiveParsing)
@@ -62,10 +67,10 @@ TextureID NativeRenderer_GetVRAMTexture(void)
 	}
 	return 2;
 }
-bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit)
+enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit)
 {
 	(void)clut; (void)eightBit;
-	return s_clutHasStp;
+	return s_clutBlend;
 }
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 {
@@ -185,8 +190,166 @@ static void DrawOffscreen(int width, int height)
 	DrawSplit(&model);
 }
 
+static void TestScreenElements(void)
+{
+	struct NativeScreenElement elements[] = {{10, 7}, {20, 9}};
+	struct NativeScreenLayers layers = {.elements = elements, .elementCount = 2, .context = 1};
+	GrVertex start[] = {{.x = 2, .y = 4, .r = 20}, {.x = 8}, {.y = 8}};
+	GrVertex end[] = {{.x = 10, .y = 8, .r = 100}, {.x = 12}, {.x = 4, .y = 16}};
+	GrVertex sample[3];
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(10, start, 3);
+	NativeGpu_ScreenPacket(20, end, 3);
+	NativeGpu_EndScreenMotion();
+	elements[0] = (struct NativeScreenElement){30, 9};
+	elements[1] = (struct NativeScreenElement){40, 7};
+	NativeGpu_PrepareScreenMotion(&layers);
+	for (int i = 1; i <= 3; i++)
+	{
+		NativeGpu_BeginScreenMotion(&layers, i * FP_ONE / 4);
+		memcpy(sample, end, sizeof(sample));
+		NativeGpu_ScreenPacket(40, sample, 3);
+		CTR_TEST_CHECK(sample[0].x == 2 + i * 2 && sample[0].y == 4 + i && sample[0].r == 20 + i * 20 &&
+		               sample[1].x == 8 + i && sample[2].x == i && sample[2].y == 8 + 2 * i,
+		               "vertex motion and tint follow identity across packet reordering and repeated samples");
+		memcpy(sample, end, sizeof(sample));
+		sample[2].u++;
+		NativeGpu_ScreenPacket(40, sample, 3);
+		CTR_TEST_CHECK(sample[0].x == 10, "a texture change rejects the full primitive");
+		NativeGpu_EndScreenMotion();
+	}
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	elements[0].key = 7;
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, end, sizeof(sample));
+	NativeGpu_ScreenPacket(40, sample, 3);
+	NativeGpu_ScreenPacket(30, sample, 3);
+	CTR_TEST_CHECK(!memcmp(sample, end, sizeof(sample)), "ambiguous owners never borrow coordinates");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	elements[0].key = 9;
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	NativeGpu_ScreenPacket(40, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 10, "removing a duplicate cannot revive ambiguous history");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	static const struct NativeGpuSnapshot snapshot = {
+		.magic = NATIVE_GPU_STATE_MAGIC, .version = NATIVE_GPU_STATE_VERSION, .size = sizeof(snapshot),
+	};
+	CTR_TEST_CHECK(NativeGpu_RestoreState(&snapshot, sizeof(snapshot)), "restore a valid GPU snapshot");
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	NativeGpu_ScreenPacket(40, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 10, "restoring the same menu cuts motion history");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(40, start, 3);
+	NativeGpu_EndScreenMotion();
+	layers.context++;
+	NativeGpu_PrepareScreenMotion(&layers);
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	NativeGpu_ScreenPacket(40, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 10, "entering a different menu cuts motion history");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_ReleaseScreenMotion();
+}
+
+static void TestScreenMotion(void)
+{
+	struct NativeScreenLayers layers = {.fades = {10, 20}};
+	GrVertex previous[3] = {{.x = 4, .r = 8}, {.x = 10}, {.x = 18}};
+	GrVertex current[3] = {{.x = 12, .r = 64}, {.x = 18}, {.x = 26}};
+	GrVertex sample[3];
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE);
+	NativeGpu_ScreenPacket(1, previous, 3);
+	NativeGpu_ScreenPacket(10, previous, 3);
+	NativeGpu_EndScreenMotion();
+	for (int i = 1; i < 4; i++)
+	{
+		NativeGpu_BeginScreenMotion(&layers, i * FP_ONE / 4);
+		memcpy(sample, current, sizeof(sample));
+		NativeGpu_ScreenPacket(1, sample, 3);
+		CTR_TEST_CHECK(!memcmp(sample, current, sizeof(sample)), "identical glyphs at a different position retain their own coordinates");
+		memcpy(sample, previous, sizeof(sample));
+		sample[0].r = 64;
+		NativeGpu_ScreenPacket(10, sample, 3);
+		CTR_TEST_CHECK(sample[0].r == 8 + 14 * i, "fade samples the same confirmed endpoints");
+		NativeGpu_EndScreenMotion();
+	}
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, current, sizeof(sample));
+	sample[2].u++;
+	NativeGpu_ScreenPacket(1, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 12, "glyph changes keep the entire packet discrete");
+	NativeGpu_EndScreenMotion();
+	struct NativeScreenGroup group = {.packets = {30, 48}, .dx = 6, .dy = -12};
+	layers.groups = &group;
+	layers.groupCount = 1;
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, current, sizeof(sample));
+	sample[2].u++;
+	NativeGpu_ScreenPacket(30, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 9 && sample[2].x == 23 && sample[1].y == 6, "a row moves as one group across label changes");
+	memcpy(sample, current, sizeof(sample));
+	NativeGpu_ScreenPacket(48, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 12, "packets outside the row stay at their confirmed coordinates");
+	NativeGpu_EndScreenMotion();
+	struct NativeScreenGroup panel = {.packets = {50, 60}, .dy = 8};
+	layers.panels = &panel;
+	layers.panelCount = 1;
+	for (int step = 3; step > 0; step--)
+	{
+		NativeGpu_BeginScreenMotion(&layers, step * FP_ONE / 4);
+		memcpy(sample, current, sizeof(sample));
+		NativeGpu_ScreenPacket(50, sample, 3);
+		CTR_TEST_CHECK_EQ(sample[0].y, 2 * step - 8, "HUD panels replay the last tick displacement without drift");
+		NativeGpu_EndScreenMotion();
+	}
+	NativeGpu_BeginScreenMotion(&layers, FP_ONE / 2);
+	memcpy(sample, current, sizeof(sample));
+	NativeGpu_ScreenPacket(50, sample, 3);
+	CTR_TEST_CHECK(sample[0].x == 12 && sample[0].y == -4, "lamp motion is independent of preceding UI packets");
+	memcpy(sample, current, sizeof(sample));
+	NativeGpu_ScreenPacket(10, sample, 3);
+	CTR_TEST_CHECK(!memcmp(sample, current, sizeof(sample)), "a different fade window never inherits coordinates or color");
+	NativeGpu_EndScreenMotion();
+	NativeGpu_ReleaseScreenMotion();
+}
+
+static void TestVramMirror(void)
+{
+	static u16 live[VRAM_WIDTH * VRAM_HEIGHT], sample[VRAM_WIDTH * VRAM_HEIGHT];
+	struct NativeVramMirror mirror = {0};
+	live[0] = 9;
+	live[len(live) - 1] = 13;
+	NativeVramMirror_Mark(&mirror, 0, VRAM_HEIGHT);
+	NativeVramMirror_Sync(&mirror, sample, live);
+	CTR_TEST_CHECK(!memcmp(live, sample, sizeof(live)), "the first sample includes extended VRAM");
+	sample[0] = 99;
+	live[len(live) - 1] = 42;
+	NativeVramMirror_Mark(&mirror, 0, 1);
+	NativeVramMirror_Mark(&mirror, VRAM_HEIGHT - 2, 2);
+	NativeVramMirror_Sync(&mirror, sample, live);
+	CTR_TEST_CHECK(!memcmp(live, sample, sizeof(live)), "discard sample writes and inherit canonical readbacks");
+	sample[VRAM_WIDTH] = 7;
+	NativeVramMirror_Sync(&mirror, sample, live);
+	CTR_TEST_CHECK_EQ(sample[VRAM_WIDTH], 7, "an unchanged mirror does not copy untouched rows");
+}
+
 int main(void)
 {
+	TestVramMirror();
+	TestScreenMotion();
+	TestScreenElements();
 	CTR_TEST_SECTION("Wumpa-to-kart resizing rebinds the sampler before clearing");
 	for (int frame = 0; frame < 3; frame++)
 	{
@@ -255,21 +418,22 @@ int main(void)
 	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
 	s_allowPrimitiveParsing = true;
 	activeDrawEnv.tpage = 0; // 4-bit
-	for (int hasStp = 0; hasStp <= 1; hasStp++)
+	for (int blend = NATIVE_CLUT_OPAQUE; blend <= NATIVE_CLUT_BLENDED; blend++)
 	{
-		s_clutHasStp = hasStp != 0;
+		s_clutBlend = blend;
 		ClearSplits();
 		for (int polygon = 0; polygon < 3; polygon++)
 		{
 			AddSplit(true, true, false, 0x4000);
 			s_gpu.vertexIndex += 6;
 		}
-		CTR_TEST_CHECK_EQ(s_gpu.splitIndex, hasStp ? 3 : 1, hasStp ? "a CLUT with STP keeps one split per polygon" : "no STP means one plain split");
-		CTR_TEST_CHECK_EQ(s_gpu.splits[1].psxTexturedSemiTrans, hasStp != 0, "only STP polygons take the two-pass path");
+		CTR_TEST_CHECK_EQ(s_gpu.splitIndex, blend == NATIVE_CLUT_MIXED ? 3 : 1, "uniform palettes batch together");
+		CTR_TEST_CHECK_EQ(s_gpu.splits[1].psxTexturedSemiTrans, blend == NATIVE_CLUT_MIXED, "only mixed palettes require two passes");
+		CTR_TEST_CHECK_EQ(s_gpu.splits[1].blendMode, blend == NATIVE_CLUT_OPAQUE ? BM_NONE : BM_AVERAGE, "uniform STP retains blending");
 	}
 
 	CTR_TEST_SECTION("the indexed formats share a split and carry their format per vertex");
-	s_clutHasStp = false;
+	s_clutBlend = NATIVE_CLUT_OPAQUE;
 	ClearSplits();
 	for (int format = TF_4_BIT; format <= TF_8_BIT; format++)
 	{
@@ -282,6 +446,13 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[0].format, TF_4_BIT, "the first polygon keeps its format");
 	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[3].format, TF_8_BIT, "the second polygon keeps its own");
 	s_allowPrimitiveParsing = false;
+	CTR_TEST_SECTION("overdue screen batches keep VRAM updates and skip vertex upload");
+	s_gpu.splits[1].drawenv.dfe = 1;
+	NativeGpu_SkipScreenRaster(true);
+	DrawAllSplits();
+	NativeGpu_SkipScreenRaster(false);
+	CTR_TEST_CHECK_EQ(s_updates, 1, "VRAM transfers still run");
+	CTR_TEST_CHECK(!NativeGpu_HasPendingSplits() && !s_gpu.vertexIndex, "dropped vertices cannot leak into the next frame");
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();
 	s_testingUi = true;

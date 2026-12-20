@@ -18,6 +18,7 @@ static int s_stageCalls;
 static int s_queueCalls;
 static int s_vramReleases;
 static int s_capturing;
+static bool s_unpaced;
 static bool s_stall;
 static uint32_t s_clockMS;
 static uint32_t s_stepCostMS;
@@ -47,6 +48,7 @@ void LOAD_NextQueuedFile(void)
 }
 void LOAD_FinishVramUploadNow(void) { s_vramReleases++; }
 int NativeReplayScheduler_IsCapturing(void) { return s_capturing; }
+bool NativeBench_Unpaced(void) { return s_unpaced; }
 
 #include <game/LOAD/LOAD_Pacing.c>
 
@@ -143,6 +145,11 @@ int main(void)
 	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);
 	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "a slow read cannot change replay timing");
 	s_capturing = 0;
+	s_unpaced = true;
+	Run(LOADING_SCREEN_FADE, CRASH_COVE, XA_IDLE);
+	CTR_TEST_CHECK_EQ(s_stageCalls, 1, "an unpaced benchmark advances one stage even with silent audio");
+	CTR_TEST_CHECK(!FadedOutAt(LOAD_TEN_STAGES_0, LOADING_SCREEN_FADE), "the benchmark keeps the replay sound fade");
+	s_unpaced = false;
 	s_initialReadMS = 0;
 	s_building = true;
 	Run(LOADING_SCREEN_NO_TEXT, CRASH_COVE, XA_IDLE);

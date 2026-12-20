@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <character_icon.h>
 
@@ -102,9 +103,12 @@ void UI_DrawRankedDrivers(void)
 				DecalFont_DrawLine(text, UI_RANK_TEXT_X, UI_RANK_TEXT_START_Y + rowOffset, FONT_SMALL,
 				                   (driver->actionsFlagSet & ACTION_RACE_FINISHED) != 0 ? RED : WHITE);
 				const int id = driver->driverID;
+				uint64_t parent = screenElements.scope;
+				screenElements.scope = ScreenKey(parent, id);
 				UI_DrawDriverIcon(LOAD_GetCharacterIcon(Character_FromDriver(id)), UI_RANK_ICON_X,
 				                  UI_RANK_ICON_BASE_Y + rowOffset, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, 1,
 				                  UI_RANK_ICON_SCALE, UI_Rank_GetDamageColor(id));
+				screenElements.scope = parent;
 			}
 			return;
 		}
@@ -221,6 +225,8 @@ void UI_DrawRankedDrivers(void)
 					pos.y = iconPos.y;
 				}
 
+				uint64_t parent = screenElements.scope;
+				screenElements.scope = ScreenKey(parent, driverIndex);
 				UI_DrawDriverIcon(
 
 				    LOAD_GetCharacterIcon(Character_FromDriver(driverIndex)),
@@ -230,6 +236,7 @@ void UI_DrawRankedDrivers(void)
 				    gGT->pushBuffer_UI.ptrOT,
 
 				    1, iconScale, damageColor);
+				screenElements.scope = parent;
 
 				if (isTransitioning)
 				{
@@ -334,6 +341,8 @@ void UI_DrawRankedDrivers(void)
 			Color color;
 			ColorCode_SetPacked(&color, damageColor);
 
+			uint64_t parent = screenElements.scope;
+			screenElements.scope = ScreenKey(parent, driverIndex);
 			DecalHUD_DrawPolyGT4(LOAD_GetCharacterIcon(Character_FromDriver(driverIndex)), posX, posY,
 
 			                     // pointer to PrimMem struct
@@ -346,6 +355,7 @@ void UI_DrawRankedDrivers(void)
 			                     color, color, color, color,
 
 			                     TRANS_50_DECAL, UI_RANK_TRACK_ICON_SCALE);
+			screenElements.scope = parent;
 
 			if (trackIconX != NULL)
 			{

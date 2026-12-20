@@ -16,6 +16,7 @@ void Platform_InitScratchpad(void);
 const struct PlatformMempackArena *Platform_InitMempackArena(void);
 const struct PlatformMempackArena *Platform_GetMempackArena(void);
 void Platform_BeginFrame(void);
+bool Platform_CanDrawSample(void);
 int Platform_BeginScene(void);
 void Platform_EndScene(void);
 void Platform_EndFrame(void);
@@ -32,6 +33,9 @@ uint32_t Platform_GetTicksMS(void);
 // Drops the VBlanks that are due, instead of running them at once.
 void Platform_RebaseVBlanks(void);
 void Platform_WaitUntilVBlank(int targetVBlank);
+struct GameTracker;
+typedef bool (*PlatformDrawSample)(struct GameTracker *game, int phase);
+void Platform_WaitForFlip(struct GameTracker *game, int remaining, PlatformDrawSample draw);
 void Platform_PollHostEvents(void);
 int Platform_PollInput(void);
 

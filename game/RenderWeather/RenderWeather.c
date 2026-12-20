@@ -1,7 +1,6 @@
-#include <common.h>
+#include "WeatherFrame.h"
 #include <platform/native_pgxp.h>
 
-#define RENDER_WEATHER_XY_MASK   0xfffeffffu
 #define RENDER_WEATHER_WRAP_MASK 0x07fe07ffu
 
 struct RenderWeatherScratch
@@ -111,10 +110,9 @@ static int RenderWeather_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBo
 	return (s32)(bounds << 16) >= 0;
 }
 
-void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBuffer *rainBuffer, u8 numPlyr, int gameMode1)
+void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct RainFrame *rainBuffer)
 {
 	u32 *prim = (u32 *)primMem->cursor;
-	u32 *rainWords = (u32 *)(void *)rainBuffer;
 	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores callee
 	// registers in scratchpad 0x00-0x2c. Native C relies on the host ABI; restore
 	// the scratchpad register-save prologue/epilogue before PSX backfeed.
@@ -123,16 +121,7 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	u32 centerX;
 	u32 screenBounds;
 	u32 *ot;
-	s32 currentParticles;
-	u32 particleCount;
-	u32 scrollXY;
-	u32 scrollZ;
-	u32 velocityXY;
-	u32 velocityZ;
-	u32 scrollXYEnd;
-	u32 scrollZEnd;
-	u32 scrollXYStart;
-	u32 scrollZStart;
+	u32 particleCount = rainBuffer->particles;
 	u32 cameraXY;
 	s32 cameraZ;
 	u32 prevCameraXY;
@@ -152,8 +141,6 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	u32 state1;
 	u32 rngXY;
 	u32 rngZ;
-
-	(void)numPlyr;
 
 	CTC2(0, 5);
 	CTC2(0, 6);
@@ -178,75 +165,22 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	CTC2((u32)(s32)pb->rect.h << 15, 25);
 	CTC2((u32)pb->distanceToScreen_PREV, 26);
 
-	currentParticles = rainBuffer->numParticles_curr;
-	if (gameMode1 == 0)
-	{
-		s32 maxParticles = (u16)rainBuffer->numParticles_max;
-		s32 vanishRate = (u16)rainBuffer->vanishRate;
-		s32 diff = maxParticles - currentParticles;
-
-		if (maxParticles != currentParticles)
-		{
-			if (diff < 0)
-			{
-				currentParticles -= vanishRate;
-				if (diff + vanishRate > 0)
-				{
-					currentParticles = maxParticles;
-				}
-			}
-			else
-			{
-				currentParticles += vanishRate;
-				if (diff - vanishRate < 0)
-				{
-					currentParticles = maxParticles;
-				}
-			}
-
-			rainBuffer->numParticles_curr = currentParticles;
-		}
-	}
-
-	particleCount = (u32)currentParticles;
-
-	scrollXY = rainWords[2];
-	scrollZ = rainWords[3];
-	velocityXY = rainWords[4] & RENDER_WEATHER_XY_MASK;
-	velocityZ = rainWords[5];
-
-	scrollXYEnd = (scrollXY + velocityXY) & RENDER_WEATHER_XY_MASK;
-	scrollZEnd = scrollZ + velocityZ;
-	if (gameMode1 == 0)
-	{
-		rainWords[2] = scrollXYEnd;
-		rainWords[3] = (u32)scrollZEnd;
-	}
-
-	scrollXYStart = (scrollXY + ((u32)((s32)velocityXY >> 1) & RENDER_WEATHER_XY_MASK)) & RENDER_WEATHER_XY_MASK;
-	scrollZStart = scrollZ + (u32)CTR_MipsSra((s32)velocityZ, 1);
-
-	cameraXY = RenderWeather_ReadWord(pb, 0x00) & RENDER_WEATHER_XY_MASK;
+	cameraXY = CTR_PackS16Pair(pb->pos.x, pb->pos.y) & RENDER_WEATHER_XY_MASK;
 	cameraZ = pb->pos.z;
-	prevCameraXY = rainWords[6];
-	prevCameraZ = *(s16 *)(void *)((char *)rainBuffer + 0x1c);
-	if (gameMode1 == 0)
-	{
-		rainWords[6] = cameraXY;
-		*(s16 *)(void *)((char *)rainBuffer + 0x1c) = pb->pos.z;
-	}
+	prevCameraXY = CTR_PackS16Pair(rainBuffer->previousCamera.x, rainBuffer->previousCamera.y);
+	prevCameraZ = rainBuffer->previousCamera.z;
 
 	cameraDeltaXY = cameraXY - prevCameraXY;
 	cameraCorrectionXY = ((u32)CTR_MipsSra((s32)cameraDeltaXY, 20) << 17) | ((u32)CTR_MipsSra((s32)(cameraDeltaXY << 16), 19) & 0xffffu);
 	smoothedCameraXY = (cameraXY - cameraCorrectionXY) & RENDER_WEATHER_XY_MASK;
 	smoothedCameraZ = cameraZ - ((cameraZ - prevCameraZ) >> 3);
 
-	startXY = ((scrollXYStart - smoothedCameraXY) & RENDER_WEATHER_XY_MASK) + centerX;
+	startXY = ((rainBuffer->startXY - smoothedCameraXY) & RENDER_WEATHER_XY_MASK) + centerX;
 	startXY &= RENDER_WEATHER_XY_MASK;
-	endXY = ((scrollXYEnd - cameraXY) & RENDER_WEATHER_XY_MASK) + centerX;
+	endXY = ((rainBuffer->endXY - cameraXY) & RENDER_WEATHER_XY_MASK) + centerX;
 	endXY &= RENDER_WEATHER_XY_MASK;
-	startZ = (scrollZStart - (u32)smoothedCameraZ) + scratch->centerZ;
-	endZ = (scrollZEnd - (u32)cameraZ) + scratch->centerZ;
+	startZ = (rainBuffer->startZ - (u32)smoothedCameraZ) + scratch->centerZ;
+	endZ = (rainBuffer->endZ - (u32)cameraZ) + scratch->centerZ;
 	spanXY = endXY - startXY;
 	spanZ = (u32)(endZ - startZ);
 

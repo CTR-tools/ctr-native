@@ -1,6 +1,8 @@
 #ifndef CTR_MM_CAROUSEL_H
 #define CTR_MM_CAROUSEL_H
 
+#include <platform/native_gpu.h>
+
 /* The source and its context remain owned by the caller. Labels may be
    borrowed or written to the supplied buffer; font-encoded labels bypass UTF-8
    conversion. Selection fires on initialization and after an animated move;
@@ -17,8 +19,15 @@ struct MM_CarouselSource
 	void (*confirm)(void *context, int index);
 };
 
+enum { MM_CAROUSEL_VISIBLE_ROWS = 9 };
+
 struct MM_Carousel
 {
+	struct NativeScreenGroup groups[MM_CAROUSEL_VISIBLE_ROWS];
+	RECT16 previousRows[MM_CAROUSEL_VISIBLE_ROWS];
+	u32 previousFrame;
+	int previousSelection;
+	bool drawn;
 	int selected;
 	int next;
 	int changeFrames;
@@ -29,7 +38,7 @@ struct MM_Carousel
 void MM_Carousel_Init(struct MM_Carousel *carousel, const struct MM_CarouselSource *source, int selected, u32 frame);
 bool MM_Carousel_Update(struct MM_Carousel *carousel, const struct MM_CarouselSource *source, u32 buttons, u32 frame);
 int MM_Carousel_RowIndex(const struct MM_Carousel *carousel, const struct MM_CarouselSource *source, int row);
-void MM_Carousel_Draw(const struct MM_Carousel *carousel, const struct MM_CarouselSource *source,
+void MM_Carousel_Draw(struct MM_Carousel *carousel, const struct MM_CarouselSource *source,
                       struct GameTracker *tracker, int x, int y, u32 frame);
 
 #endif

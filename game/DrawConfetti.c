@@ -1,4 +1,4 @@
-#include <common.h>
+#include "RenderWeather/WeatherFrame.h"
 
 static const u8 sDrawConfettiColorTable8008a2a0[36] = {
     0x39, 0x39, 0x3a, 0x3b, 0x3d, 0x3f, 0x41, 0x44, 0x47, 0x4b, 0x4f, 0x53, 0x58, 0x5d, 0x63, 0x69, 0x6f, 0x76,
@@ -137,21 +137,18 @@ static void DrawConfetti_LinkPrimitive(POLY_F4 *poly, u32 *ot)
 	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x05000000);
 }
 
-void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTrackerConfetti *confetti, int frameTimer, int gameMode1)
+void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCount, u32 timer, s32 velocityY)
 {
 	POLY_F4 *prim = primMem->cursor;
 	struct DrawConfettiScratch *scratch = CTR_SCRATCHPAD_PTR(struct DrawConfettiScratch, 0x30);
 	struct TrigPair cameraTrig;
 	u32 screenBounds;
 	u32 *otBase;
-	u32 currentParticles;
-	u32 particleCount;
 	s32 centerX;
 	s32 centerZ;
 	s32 baseX;
 	s32 baseY;
 	s32 baseZ;
-	u32 timer;
 	u32 cycle;
 	u32 state0;
 	u32 state1;
@@ -183,41 +180,10 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 	CTC2((u32)(s32)pb->rect.h << 15, 25);
 	CTC2((u32)pb->distanceToScreen_PREV, 26);
 
-	currentParticles = confetti->numParticles_currWord;
-	if (gameMode1 == 0)
-	{
-		u32 maxParticles = (u16)confetti->numParticles_max;
-		u32 vanishRate = (u16)confetti->vanishRate;
-		u32 diff = maxParticles - currentParticles;
-
-		if (maxParticles != currentParticles)
-		{
-			if ((s32)diff < 0)
-			{
-				currentParticles -= vanishRate;
-				if ((s32)(diff + vanishRate) > 0)
-				{
-					currentParticles = maxParticles;
-				}
-			}
-			else
-			{
-				currentParticles += vanishRate;
-				if ((s32)(diff - vanishRate) < 0)
-				{
-					currentParticles = maxParticles;
-				}
-			}
-
-			confetti->numParticles_currWord = currentParticles;
-		}
-	}
-
 	screenBounds = DrawConfetti_ReadWord(pb, 0x20);
 	otBase = pb->ptrOT;
-	timer = (u32)frameTimer;
 	baseX = -pb->pos.x + centerX;
-	baseY = (s32)((u32)confetti->velY * timer - (u32)(s32)pb->pos.y);
+	baseY = (s32)((u32)velocityY * timer - (u32)(s32)pb->pos.y);
 	baseZ = -pb->pos.z + centerZ;
 
 	scratch->color = 0x28000000;
@@ -225,7 +191,6 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 	state0 = 0x30125400;
 	state1 = 0x493583fe;
 	rng = DrawConfetti_NextRng(&state0, &state1);
-	particleCount = currentParticles;
 
 	while (1)
 	{

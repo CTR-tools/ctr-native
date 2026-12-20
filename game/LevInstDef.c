@@ -95,6 +95,7 @@ void LevInstDef_RePack(struct mesh_info *ptr_mesh_info, b32 boolAdvHub)
 				}
 
 				// Return the level-owned instance to the free pool.
+				RenderHistory_Forget(inst);
 				LIST_AddFront(&GAME_TRACKER->JitPools.instance.free, (struct Item *)visInstSrc[0]);
 			}
 

@@ -19,6 +19,27 @@ const char *NativeTextRuntime_LanguageId(int slot) { (void)slot; return NULL; }
 #include <platform/config/native_profile.c>
 #include <platform/config/native_camera_preferences.c>
 
+static void TestFrameRateOption(void)
+{
+	const NativeConfig initial = g_config;
+	CTR_TEST_CHECK_EQ(g_config.frameRate, NATIVE_PRESENT_ORIGINAL, "frame interpolation is opt-in");
+	char path[512];
+	NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_testBaseDir), NATIVE_STR8_LIT("config.ini"));
+	for (int mode = NATIVE_PRESENT_ORIGINAL; mode <= NATIVE_PRESENT_UNLOCKED; mode++)
+	{
+		g_config.frameRate = mode;
+		NativeConfig_Save();
+		g_config.frameRate = -1;
+		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.frameRate == mode, "frame rate round trip");
+	}
+	FILE *file = fopen(path, "w");
+	CTR_TEST_CHECK(file && fputs("[Graphics]\nframe_rate = 99\n", file) >= 0 && fclose(file) == 0, "write invalid rate");
+	CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.frameRate == NATIVE_PRESENT_ORIGINAL,
+	               "unsupported rate falls back to original");
+	remove(path);
+	g_config = initial;
+}
+
 static void TestExpandedModesOption(void)
 {
 	CTR_TEST_SECTION("Expanded Modes is opt-in under General and persists independently of Expanded Options");
@@ -699,6 +720,7 @@ int main(void)
 	TestIniUpdate();
 	TestCameraPreferenceSaving();
 	CTR_TEST_SECTION("native_config tests");
+	TestFrameRateOption();
 	TestExpandedModesOption();
 	TestRaceKartCount();
 	TestDeveloperDefaultsAreImmutable();

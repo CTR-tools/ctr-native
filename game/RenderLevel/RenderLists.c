@@ -116,7 +116,7 @@ static int RenderLists_ProjectDistance(struct PushBuffer *pb, const struct Bound
 	return distance;
 }
 
-static int RenderLists_Select1P2PSlot(const struct BSP *bsp, struct PushBuffer *pb, int lodDistanceThreshold, u8 numPlyr)
+static int RenderLists_Select1P2PSlot(const struct BSP *bsp, struct PushBuffer *pb, int lodDistanceThreshold, bool trackRomLod)
 {
 	int slotIndex;
 
@@ -130,8 +130,7 @@ static int RenderLists_Select1P2PSlot(const struct BSP *bsp, struct PushBuffer *
 	}
 	else if (RenderLists_ProjectDistance(pb, &bsp->box) > lodDistanceThreshold)
 	{
-		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), GAME_TRACKER->levelID);
-		if (numPlyr == 1 && NativeTrackLibrary_TrackRomLod(track))
+		if (trackRomLod)
 		{
 			slotIndex = RENDER_LIST_SLOT_DYNAMIC_SUBDIV;
 		}
@@ -258,9 +257,11 @@ static int RenderLists_Walk1P2P(struct BSP *bspRoot, const int *visLeafList, str
 		return 0;
 	}
 
+	const bool trackRomLod = numPlyr == 1 && GAME_TRACKER && GAME_TRACKER->levelID >= NATIVE_TRACK_CUSTOM_ID_BASE &&
+	                         NativeTrackLibrary_TrackRomLod(NativeTrackRegistry_Get(NativeTrackLibrary_Current(), GAME_TRACKER->levelID));
 	if ((bspRoot->flag & BSP_NODE_FLAG_LEAF) != 0)
 	{
-		int slotIndex = RenderLists_Select1P2PSlot(bspRoot, pb, lodDistanceThreshold, numPlyr);
+		int slotIndex = RenderLists_Select1P2PSlot(bspRoot, pb, lodDistanceThreshold, trackRomLod);
 
 		RenderLists_LinkBsp(bspRoot, bspRoot, RenderLists_Get1P2PHead(LevRenderList, slotIndex), bspList);
 		return 1;
@@ -288,7 +289,7 @@ static int RenderLists_Walk1P2P(struct BSP *bspRoot, const int *visLeafList, str
 				continue;
 			}
 
-			int slotIndex = RenderLists_Select1P2PSlot(bsp, pb, lodDistanceThreshold, numPlyr);
+			int slotIndex = RenderLists_Select1P2PSlot(bsp, pb, lodDistanceThreshold, trackRomLod);
 			RenderLists_LinkBsp(bspRoot, bsp, RenderLists_Get1P2PHead(LevRenderList, slotIndex), bspList);
 			count++;
 		}

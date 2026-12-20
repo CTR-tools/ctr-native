@@ -1,4 +1,6 @@
 #include <platform/native_bench.h>
+#include <platform/native_audio.h>
+#include <platform.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -9,7 +11,54 @@ enum
 	NATIVE_BENCH_DEFAULT_SECONDS = 180,
 };
 
+static int s_benchRedraws;
+static enum NativePresentationMode s_presentation;
 static bool s_benchActive;
+
+enum NativePresentationMode NativePresentation_Mode(void)
+{
+	if (s_benchActive || s_presentation != NATIVE_PRESENT_ORIGINAL)
+	{
+		return s_presentation;
+	}
+	if (g_config.frameRate < NATIVE_PRESENT_ORIGINAL || g_config.frameRate > NATIVE_PRESENT_UNLOCKED)
+	{
+		return NATIVE_PRESENT_ORIGINAL;
+	}
+	return g_config.frameRate;
+}
+
+static enum NativePresentationMode NativePresentation_Parse(const char *arg, bool bench)
+{
+	const char *prefix = bench ? "--bench-present-" : "--play-";
+	size_t length = strlen(prefix);
+	if (strncmp(arg, prefix, length) != 0)
+	{
+		return NATIVE_PRESENT_ORIGINAL;
+	}
+	const char *value = arg + length;
+	if (strcmp(value, "auto") == 0)
+	{
+		return NATIVE_PRESENT_AUTO;
+	}
+	if (strcmp(value, "unlocked") == 0)
+	{
+		return NATIVE_PRESENT_UNLOCKED;
+	}
+	return strcmp(value, "60") == 0 ? NATIVE_PRESENT_60 : NATIVE_PRESENT_ORIGINAL;
+}
+
+bool NativePresentation_Enabled(void)
+{
+	return NativePresentation_Mode() != NATIVE_PRESENT_ORIGINAL;
+}
+
+int NativeBench_Redraws(void)
+{
+	return s_benchRedraws;
+}
+
+static bool s_benchUnpaced;
 static int s_benchLevelID;
 static int s_benchRaceFrames = NATIVE_BENCH_FPS * NATIVE_BENCH_DEFAULT_SECONDS;
 
@@ -31,10 +80,45 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	const char *level = NativeBench_ArgValue(argc, argv, "--bench-level");
 	const char *frames = NativeBench_ArgValue(argc, argv, "--bench-frames");
 
+	const char *redraws = NativeBench_ArgValue(argc, argv, "--bench-redraws");
 	s_benchActive = level != NULL;
-	if (s_benchActive)
+	s_benchRedraws = 0;
+	s_presentation = NATIVE_PRESENT_ORIGINAL;
+	s_benchUnpaced = false;
+	for (int i = 1; i < argc; i++)
 	{
-		s_benchLevelID = atoi(level);
+		s_presentation = NativePresentation_Parse(argv[i], s_benchActive);
+		if (s_presentation != NATIVE_PRESENT_ORIGINAL)
+		{
+			break;
+		}
+	}
+	if (!s_benchActive)
+	{
+		return;
+	}
+	if (redraws)
+	{
+		enum { MAX_BENCH_REDRAWS = 16 };
+		long count = strtol(redraws, NULL, 10);
+		if (count > 0 && count <= MAX_BENCH_REDRAWS)
+		{
+			s_benchRedraws = (int)count;
+			s_presentation = NATIVE_PRESENT_ORIGINAL;
+		}
+	}
+	s_benchLevelID = atoi(level);
+	for (int i = 1; i < argc; i++)
+	{
+		if (strcmp(argv[i], "--bench-unpaced") == 0)
+		{
+			s_presentation = NATIVE_PRESENT_ORIGINAL;
+			s_benchUnpaced = true;
+			Platform_RequestUnpacedVBlanks();
+			// Voice availability affects audio RNG even when the host cannot drain PCM in time.
+			NativeAudio_SetDeterministicRenderMode(1);
+			break;
+		}
 	}
 	if (frames != NULL && atoi(frames) > 0)
 	{
@@ -45,6 +129,11 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 bool NativeBench_Active(void)
 {
 	return s_benchActive;
+}
+
+bool NativeBench_Unpaced(void)
+{
+	return s_benchUnpaced;
 }
 
 int NativeBench_LevelID(void)

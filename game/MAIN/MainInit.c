@@ -440,6 +440,7 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 		gGT->DecalMP[i].pb.renderBucketOTRangeEnd = NULL;
 	}
 
+	RenderHistory_Reset();
 	MainInit_JitPoolsReset(gGT);
 	// Tracker animation and cached distances do not belong to the next race.
 	memset(data.trackerTimer, 0, sizeof(data.trackerTimer));

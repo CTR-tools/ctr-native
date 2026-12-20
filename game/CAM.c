@@ -1,6 +1,4 @@
 #include <common.h>
-#include <math.h>
-#include <platform/native_pgxp.h>
 #include <platform/config/native_config.h>
 #include <platform/config/native_camera_preferences.h>
 
@@ -523,61 +521,6 @@ static s32 CAM_MulLo(s32 a, s32 b)
 {
 	return (s32)(u32)((s64)a * (s64)b);
 }
-
-void CAM_ProcessTransition(SVec3 *currPos, SVec3 *currRot, SVec3 *startPos, SVec3 *startRot, SVec3 *endPos, SVec3 *endRot, s32 frame)
-{
-	float precisePos[3];
-	float preciseRot[3];
-	s32 deltaRot;
-
-	// The camera feeds every view transform, so its exact position and angles have
-	// to survive the transition rather than being rounded once at each end.
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		float start[3], end[3], startAngle[3], endAngle[3];
-		NativePgxp_GetPosition(startPos, &startPos->x, start);
-		NativePgxp_GetPosition(endPos, &endPos->x, end);
-		NativePgxp_GetPosition(startRot, &startRot->x, startAngle);
-		NativePgxp_GetPosition(endRot, &endRot->x, endAngle);
-		for (int i = 0; i < 3; i++)
-		{
-			precisePos[i] = start[i] + (end[i] - start[i]) * ((float)frame / 4096.0f);
-			const float delta = fmodf(endAngle[i] - startAngle[i] + 6144.0f, 4096.0f) - 2048.0f;
-			preciseRot[i] = startAngle[i] + delta * ((float)frame / 4096.0f);
-		}
-	}
-
-	currPos->x = startPos->x + (s16)(CAM_MulLo((s32)endPos->x - (s32)startPos->x, frame) >> 0xc);
-	currPos->y = startPos->y + (s16)(CAM_MulLo((s32)endPos->y - (s32)startPos->y, frame) >> 0xc);
-	currPos->z = startPos->z + (s16)(CAM_MulLo((s32)endPos->z - (s32)startPos->z, frame) >> 0xc);
-
-	deltaRot = ((s32)endRot->x - (s32)startRot->x) & 0xfff;
-	if (0x7ff < deltaRot)
-	{
-		deltaRot -= 0x1000;
-	}
-
-	currRot->x = (startRot->x + (s16)(CAM_MulLo(deltaRot, frame) >> 0xc)) & 0xfff;
-	deltaRot = ((s32)endRot->y - (s32)startRot->y) & 0xfff;
-	if (0x7ff < deltaRot)
-	{
-		deltaRot -= 0x1000;
-	}
-	currRot->y = (startRot->y + (s16)(CAM_MulLo(deltaRot, frame) >> 0xc)) & 0xfff;
-	deltaRot = ((s32)endRot->z - (s32)startRot->z) & 0xfff;
-	if (0x7ff < deltaRot)
-	{
-		deltaRot -= 0x1000;
-	}
-	currRot->z = (startRot->z + (s16)(CAM_MulLo(deltaRot, frame) >> 0xc)) & 0xfff;
-
-	if (NATIVE_PGXP_ACTIVE())
-	{
-		NativePgxp_SetPosition(currPos, &currPos->x, precisePos);
-		NativePgxp_SetPosition(currRot, &currRot->x, preciseRot);
-	}
-}
-
 
 void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC, struct Driver *d, const Vec3 *pos)
 {
@@ -2354,5 +2297,6 @@ LAB_8001c150:
 		gGT->rainBuffer[cDC->cameraID].cameraPos = pb->pos;
 		cDC->flags &= ~CAMERA_FLAG_RESET_RAIN_POS;
 	}
+	RenderHistory_ObserveCamera(cDC);
 	cDC->flags &= ~(CAMERA_FLAG_DIRECTION_CHANGED | CAMERA_FLAG_FIRE_SPEED_ZOOM);
 }

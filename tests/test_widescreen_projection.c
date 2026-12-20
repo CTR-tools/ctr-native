@@ -4,12 +4,26 @@
 
 NativeConfig g_config;
 struct sData sdata_static;
+struct Data data;
 
 #include "platform/native_pgxp.c"
 #include "platform/native_gte_core.c"
 #include "platform/native_inline_c.c"
 #include "game/widescreen.c"
+#include "game/MATH/MATH_7_MatrixStubs.c"
+#include "game/CameraView.c"
 #include "game/PushBuffer.c"
+#include <platform/native_memtrack.h>
+#include "game/RenderLevel/RenderLists.c"
+
+const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
+const struct NativeTrackMetadata *NativeTrackRegistry_Get(const struct NativeTrackRegistry *registry, int levelID)
+{
+	(void)registry;
+	(void)levelID;
+	return NULL;
+}
+int NativeTrackLibrary_TrackRomLod(const struct NativeTrackMetadata *track) { (void)track; return 0; }
 
 // Draw-environment and primitive emission belong to other PushBuffer paths; the
 // view-projection setup under test never reaches them.
@@ -25,25 +39,16 @@ void SetDrawEnv(DR_ENV *primitive, DRAWENV *drawEnv)
 	(void)drawEnv;
 }
 
-int SquareRoot0_stub(int value)
-{
-	return (int)sqrt((double)value);
-}
+static u8 s_scratchpad[CTR_SCRATCHPAD_SIZE];
 
-static u8 s_scratchpad[0x1000];
-
-// Identity camera rotation: the measurement only needs the aspect-dependent
-// scale terms, not the trigonometry of a particular camera angle.
-void ConvertRotToMatrix(MATRIX *m, const SVec3 *rot)
+// Populate the packed first quadrant used by the game matrix routines.
+static void InitTrigTable(void)
 {
-	(void)rot;
-	for (int row = 0; row < 3; row++)
+	for (int i = 0; i < ANG_HALF_PI; i++)
 	{
-		for (int column = 0; column < 3; column++)
-		{
-			m->m[row][column] = (row == column) ? 0x1000 : 0;
-		}
-		m->t[row] = 0;
+		const double angle = i * 6.283185307179586 / ANG_TWO_PI;
+		data.trigApprox[i].sin = (s16)lround(sin(angle) * FP_ONE);
+		data.trigApprox[i].cos = (s16)lround(cos(angle) * FP_ONE);
 	}
 }
 
@@ -105,10 +110,103 @@ static void TestCircleStaysRound(void)
 
 u8 *gCTRNativeScratchpadBase;
 
+static void TestCameraViews(void)
+{
+	static struct GameTracker game;
+	struct PushBuffer *source = &game.pushBuffer[0];
+	struct PushBuffer target = {0};
+	u32 ot = 0;
+	target.ptrOT = &ot;
+	game.numPlyrCurrGame = 2;
+	PushBuffer_Init(source, 0, 2);
+	PushBuffer_Init(&game.pushBuffer[1], 1, 2);
+	game.pushBuffer[1].pos.z = -321;
+	source->pos = (SVec3){10, -20, 100};
+	source->rot.y = ANG_TWO_PI - 32;
+	g_config.aspectRatio = 0;
+	CameraView_PrepareTick(&game);
+	const struct CameraView from = CameraView_Capture(source);
+	source->pos = (SVec3){110, 40, 300};
+	source->rot.y = 32;
+	source->distanceToScreen_PREV = 192;
+	CameraView_PrepareTick(&game);
+	const struct CameraView to = CameraView_Capture(source);
+	const struct PushBuffer saved = *source;
+	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE / 2);
+	CTR_TEST_CHECK(target.pos.x == 60 && target.pos.y == 10 && target.pos.z == 200, "midpoint in world coordinates");
+	CTR_TEST_CHECK_EQ(target.rot.y, 0, "heading crosses zero on the short arc");
+	CTR_TEST_CHECK_EQ(target.distanceToScreen_PREV, 224, "zoom uses the same phase");
+	CTR_TEST_CHECK_EQ(target.matrix_ViewProj.t[0], -60, "projection follows the moving camera");
+	CTR_TEST_CHECK_EQ(target.frustumReferencePoint.z, 312, "visibility reference uses sampled distance");
+	CTR_TEST_CHECK(memcmp(&source->bbox, &target.bbox, sizeof(target.bbox)) != 0, "visibility bounds move with the camera");
+	CTR_TEST_CHECK(target.ptrOT == &ot, "target retains its own ordering table");
+	CTR_TEST_CHECK_EQ(PushBuffer_GetFrustumSavedCameraZ(), -321, "presentation preserves the last logical viewport Z");
+	CTR_TEST_CHECK(memcmp(source, &saved, sizeof(saved)) == 0, "sampling leaves the original push buffer intact");
+	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE + 1);
+	CTR_TEST_CHECK(memcmp(&source->matrix_ViewProj, &target.matrix_ViewProj, sizeof(MATRIX)) == 0, "endpoint reproduces the projection");
+	CTR_TEST_CHECK(memcmp(source->frustumPlanes, target.frustumPlanes, sizeof(target.frustumPlanes)) == 0, "endpoint reproduces culling planes");
+	game.gameMode1 = PAUSE_ALL;
+	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(target.pos.z, 100, "pause holds the starting pose");
+	game.gameMode1 = 0;
+	CameraView_Rebuild(&target, NULL, &to, &game, 0);
+	CTR_TEST_CHECK_EQ(target.pos.z, 300, "a camera cut takes the new pose");
+	const struct CameraView second = CameraView_Capture(&game.pushBuffer[1]);
+	CameraView_Rebuild(&target, &to, &second, &game, FP_ONE / 2);
+	CTR_TEST_CHECK_EQ(target.pos.z, -321, "different viewports never blend");
+}
+
+static void TestMovingFrustum(void)
+{
+	static struct GameTracker game;
+	struct PushBuffer view = {0}, source = {0};
+	PushBuffer_Init(&source, 0, 1);
+	const struct BoundingBox box = {.min = {-16, -16, 496}, .max = {16, 16, 528}};
+	source.pos.x = -1200;
+	const struct CameraView left = CameraView_Capture(&source);
+	source.pos.x = 1200;
+	const struct CameraView right = CameraView_Capture(&source);
+	CameraView_Rebuild(&view, &left, &right, &game, 0);
+	CTR_TEST_CHECK(!RenderLists_BoxPassesFrustum(&view, &box), "level box starts outside the view");
+	CameraView_Rebuild(&view, &left, &right, &game, FP_ONE / 2);
+	CTR_TEST_CHECK(RenderLists_BoxPassesFrustum(&view, &box), "intermediate view finds geometry absent at both endpoints");
+	CameraView_Rebuild(&view, &left, &right, &game, FP_ONE);
+	CTR_TEST_CHECK(!RenderLists_BoxPassesFrustum(&view, &box), "level box exits the moving view");
+}
+
+static void TestPreciseCamera(void)
+{
+	static struct GameTracker game;
+	struct PushBuffer source = {0}, target = {0};
+	PushBuffer_Init(&source, 0, 1);
+	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	const float start[] = {10.25f, 0, 0};
+	const float end[] = {13.75f, 0, 0};
+	source.pos.x = 10;
+	NativePgxp_SetPosition(&source.pos, &source.pos.x, start);
+	const struct CameraView from = CameraView_Capture(&source);
+	source.pos.x = 13;
+	NativePgxp_SetPosition(&source.pos, &source.pos.x, end);
+	const struct CameraView to = CameraView_Capture(&source);
+	NativePgxp_EndFrame();
+	CameraView_Rebuild(&target, &from, &to, &game, FP_ONE / 2);
+	double rotation[9], translation[3];
+	const MATRIX *vp = &target.matrix_ViewProj;
+	NativePgxp_GetTransform(vp, &vp->m[0][0], vp->t, rotation, translation);
+	CTR_TEST_CHECK_EQ(target.pos.x, 11, "integer interpolation keeps fixed-point rounding");
+	CTR_TEST_CHECK(fabs(translation[0] + 12.0) < 0.0001, "PGXP retains precise endpoints across generations");
+	NativePgxp_EndFrame();
+}
+
 int main(void)
 {
 	gCTRNativeScratchpadBase = s_scratchpad;
 	g_config.aspectRatio = 0;
+	InitTrigTable();
 	TestCircleStaysRound();
+	CTR_TEST_SECTION("camera samples and world visibility");
+	TestCameraViews();
+	TestMovingFrustum();
+	TestPreciseCamera();
 	return CtrTest_Summary();
 }

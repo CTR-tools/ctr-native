@@ -526,7 +526,7 @@ struct InstDrawPerPlayer
 
 	// 0xf4
 	SVec3 halfVector;
-	s16 _pad_halfVector;
+	u16 vertexBlend;
 
 	// 0xfc = end of struct
 
@@ -556,6 +556,7 @@ CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, otRangeNormal) == 0x70);
 CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, otRangeSecondary) == 0x74);
 CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, unkEC) == 0x78);
 CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, unkF0) == 0x7c);
+CTR_STATIC_ASSERT(offsetof(struct InstDrawPerPlayer, vertexBlend) == 0x86);
 CTR_STATIC_ASSERT(sizeof(struct InstDrawPerPlayer) == 0x88);
 
 // draws anything with a model

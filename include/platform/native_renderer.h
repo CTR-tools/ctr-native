@@ -3,6 +3,8 @@
 
 #include <platform/native_renderer_types.h>
 
+bool NativeRenderer_BeginSample(void);
+void NativeRenderer_EndSample(void);
 // Call before initialising, for a run that must never show a window.
 void NativeRenderer_RequestHiddenWindow(void);
 int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int fullscreen);
@@ -14,16 +16,17 @@ void NativeRenderer_EndScene(void);
 void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa);
 void NativeRenderer_EndGpuFrame(void);
 void NativeRenderer_FinishGpuMeasurements(void);
-void NativeRenderer_UpdateSwapIntervalState(int swapInterval);
+int NativeRenderer_UpdateSwapIntervalState(int swapInterval);
 void NativeRenderer_SwapWindow(void);
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h);
-void NativeRenderer_PresentVRAMDisplay(void);
 void NativeRenderer_PresentVRAMRect(int x, int y, int w, int h);
 void NativeRenderer_PresentVRAMRect4x3(int x, int y, int w, int h);
 // Present the main render target directly to the window viewport, skipping the
 // VRAM roundtrip. Used by every render-scale mode except Original; the packed
 // PSX-sized VRAM copy is still produced for feedback effects.
-void NativeRenderer_PresentMainRenderTarget(void);
+// Returns false if the target or viewport is unavailable. The scene retains
+// the corresponding VRAM rectangle for that fallback.
+bool NativeRenderer_TryPresentMainRenderTarget(void);
 // True when the player's render-scale mode presents through the direct blit
 // (any mode except Original). Platform_EndScene picks its present path off it.
 int NativeRenderer_UsesDirectPresent(void);
@@ -32,8 +35,13 @@ void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b);
 void NativeRenderer_ClearVRAM(int x, int y, int w, int h, u8 r, u8 g, u8 b);
 void NativeRenderer_CopyVRAM(u16 *src, int x, int y, int w, int h, int dstX, int dstY);
 void NativeRenderer_ReadVRAM(u16 *dst, int x, int y, int dstW, int dstH);
-// True when any entry of the CLUT has the STP (semi-transparency) bit.
-bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit);
+enum NativeClutBlend
+{
+	NATIVE_CLUT_OPAQUE,
+	NATIVE_CLUT_MIXED,
+	NATIVE_CLUT_BLENDED,
+};
+enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit);
 void NativeRenderer_UpdateVRAM(void);
 u32 NativeRenderer_UploadTrackMap(const u16 *pixels);
 // The one full colour track preview texture, replaced by each upload. 0 on failure.

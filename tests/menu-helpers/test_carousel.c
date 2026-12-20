@@ -18,6 +18,22 @@ s32 MM_MenuAnimation_CountDown(s32 frame) { return frame > 0 ? frame - 1 : 0; }
 #define MM_DRAW_CLEAR_BOX CTR_Box_DrawClearBox
 #include <game/230/menu-helpers/MM_Carousel.c>
 
+static size_t groupCount;
+void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_t count)
+{
+	(void)groups;
+	groupCount = count;
+}
+
+static const char *Label(void *context, int index, char *buffer, size_t capacity)
+{
+	(void)context;
+	(void)index;
+	(void)buffer;
+	(void)capacity;
+	return "Track";
+}
+
 struct Fixture { int selected; int selections; int confirmed; unsigned int enabled; };
 static bool Enabled(void *context, int index) { return (((struct Fixture *)context)->enabled & (1u << index)) != 0; }
 static void Selected(void *context, int index) { struct Fixture *f = context; f->selected = index; f->selections++; }
@@ -54,6 +70,15 @@ int main(void)
 	CTR_TEST_CHECK(MM_Carousel_RowIndex(&carousel, &source, 0) == 0 &&
 	               MM_Carousel_Update(&carousel, &source, BTN_UP, 19) && carousel.changeFrames == 0,
 	               "a single enabled entry wraps without starting a pointless animation");
+	static struct GameTracker game;
+	game.backBuffer = &game.db[0];
+	source.label = Label;
+	MM_Carousel_Draw(&carousel, &source, &game, 200, 30, 20);
+	CTR_TEST_CHECK(groupCount == MM_CAROUSEL_VISIBLE_ROWS && carousel.groups[4].dx == 0, "initial rows have no prior motion");
+	MM_Carousel_Draw(&carousel, &source, &game, 212, 34, 21);
+	CTR_TEST_CHECK(carousel.groups[4].dx == 12 && carousel.groups[4].dy == 4, "row follows the menu transition");
+	MM_Carousel_Draw(&carousel, &source, &game, 200, 30, 23);
+	CTR_TEST_CHECK(!carousel.groups[4].dx && !carousel.groups[4].dy, "missing frames break row continuity");
 	source.count = 0;
 	MM_Carousel_Init(&carousel, &source, 0, 20);
 	CTR_TEST_CHECK(carousel.selected == -1 && !MM_Carousel_Update(&carousel, &source, BTN_CROSS_one, 21),

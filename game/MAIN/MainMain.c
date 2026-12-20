@@ -4,6 +4,7 @@
 
 #if defined(CTR_INTERNAL)
 #include <platform/native_bench.h>
+#include <platform/native_tick_trace.h>
 #include <platform/native_perf.h>
 #include <platform/native_replay_scheduler.h>
 #include <platform/native_savestate.h>
@@ -328,9 +329,15 @@ u32 CTR_Main(void)
 			}
 #endif
 			GAMEPAD_ProcessAnyoneVars(gGS);
+#if defined(CTR_INTERNAL)
+			NativeTickTrace_Begin(gGS);
+#endif
 
 			// Start new frame (ClearOTagR)
 			MainFrame_ResetDB(gGT);
+			screenElements.count = 0;
+			screenElements.scope = 0;
+			screenElements.memory = NativePresentation_Enabled() || NativeBench_Redraws() ? &gGT->backBuffer->primMem : NULL;
 
 			if (
 			    // If you're in Demo Mode
@@ -394,7 +401,8 @@ u32 CTR_Main(void)
 				DecalFont_DrawMultiLine(sdata->lngStrings[LNG_DEMO_MODE_PRESS_ANY_BUTTON_TO_EXIT], 0x100, uVar12, 0x200, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 			}
 
-			if ((gGT->gameMode1 & LOADING) == 0)
+			const bool runGameLogic = (gGT->gameMode1 & LOADING) == 0;
+			if (runGameLogic)
 			{
 #if defined(CTR_INTERNAL)
 				NativePerf_BeginScope(NATIVE_PERF_BUCKET_GAME_LOGIC);
@@ -412,31 +420,12 @@ u32 CTR_Main(void)
 				gGT->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
 			}
 
-			// reset vsync calls between drawsync
-			gGT->vSync_between_drawSync = 0;
-
-			Platform_BeginFrame();
-
-#if defined(CTR_INTERNAL)
-			NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
-#endif
-			MM_TrackPreviewCapture_Draw();
-			MainFrame_RenderFrame(gGT, gGS);
-#if defined(CTR_INTERNAL)
-			NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
-#endif
-			Platform_EndFrame();
-
-
-			// if mask is talking in Adventure Hub
-			if (sdata->boolDraw3D_AdvMask != 0)
-			{
-				AH_MaskHint_Update();
-			}
+			MainFrame_EndTick(gGT, gGS);
 #if defined(CTR_INTERNAL)
 			{
 				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(gGT);
 
+				NativeTickTrace_End(&replayFrameInfo, gGT, runGameLogic);
 				if (NativeReplayScheduler_EndFrame(&replayFrameInfo) != 0)
 				{
 					return 0;

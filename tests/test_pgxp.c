@@ -153,6 +153,62 @@ static void TestShadowGeneration(void)
 	Reset();
 }
 
+static void TestSampleIsolation(void)
+{
+	static u32 live[16], sample[16];
+	const u32 sxy = PackSxy(11, 22);
+	NativePgxpVertex found;
+	Reset();
+	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	NativePgxp_SetPrimRegion(0, live, sizeof(live));
+	NativePgxp_GteProject(11.5f, 22.5f, 700.0f, sxy);
+	NativePgxp_StoreGteSXY(live, 14, sxy);
+	static u32 keys[32768];
+	u32 *collision = NULL;
+	for (size_t i = 1; i < len(keys); i++)
+	{
+		if (NativePgxp_CacheSlot(keys, false) == NativePgxp_CacheSlot(&keys[i], false))
+		{
+			collision = &keys[i];
+			break;
+		}
+	}
+	CTR_TEST_CHECK(collision != NULL, "fixture has a direct-map collision");
+	const s16 vector[3] = {1, 2, 3};
+	const float precise[3] = {1.5f, 2, 3};
+	float out[3];
+	NativePgxp_SetPosition(keys, vector, precise);
+	NativePgxp_SetShadow(keys, (NativePgxpVertex){.value = sxy, .x = 11.5f});
+	for (int i = 0; i < 3; i++)
+	{
+		if (i == 2)
+		{
+			s_pgxpRegions[NATIVE_PGXP_SAMPLE_REGION].generation = UINT32_MAX;
+			s_pgxpRegions[NATIVE_PGXP_SAMPLE_REGION].slots[0].generation = 1;
+		}
+		CTR_TEST_CHECK(NativePgxp_BeginSample(sample, sizeof(sample)), "sample region available");
+		CTR_TEST_CHECK(NativePgxp_FindShadow(keys, sxy) && NativePgxp_GetPosition(keys, vector, out),
+		               "each sample starts with the live vertex and position");
+		NativePgxp_ClearPosition(keys);
+		NativePgxp_SetShadow(collision, (NativePgxpVertex){.value = sxy, .x = 99});
+		CTR_TEST_CHECK(!NativePgxp_FindShadow(keys, sxy) && !NativePgxp_GetPosition(keys, vector, out),
+		               "sample collisions and clears hide live entries locally");
+		NativePgxp_ClearShadow(collision);
+		CTR_TEST_CHECK(!NativePgxp_FindShadow(collision, sxy), "clearing a sample entry leaves it invalid");
+		CTR_TEST_CHECK(!NativePgxp_Lookup(sample, sxy, &found), "reused sample arena has no stale binding");
+		NativePgxp_GteProject(11.25f, 22.25f, 500.0f, sxy);
+		NativePgxp_StoreGteSXY(sample, 14, sxy);
+		CTR_TEST_CHECK(NativePgxp_Lookup(sample, sxy, &found) && found.x == 11.25f, "sample uses independent precision");
+		NativePgxp_EndSample();
+		NativePgxp_StoreGteSXY(live + 1, 14, sxy);
+		CTR_TEST_CHECK(NativePgxp_Lookup(live + 1, sxy, &found) && found.x == 11.5f, "canonical FIFO restored");
+		CTR_TEST_CHECK(NativePgxp_Lookup(live, sxy, &found) && found.x == 11.5f, "live primitive retained");
+	}
+	NativePgxp_ReleaseSample();
+	NativePgxp_SetPrimRegion(0, NULL, 0);
+	Reset();
+}
+
 static void TestPrimRegions(void)
 {
 	CTR_TEST_SECTION("primitive memory: registered ranges resolve, and a moved range is re-registered");
@@ -633,16 +689,22 @@ static void TestInstanceTranslationScaling(void)
 
 				// Before the fix this tested the already-scaled retailDepth, losing
 				// the near factor in [1024, 4095] and applying it twice for far DRAW_HUGE.
-				RenderBucket_StoreMvpTranslationPrecise(&pb, &inst, &idpp, cases[c].depth);
+				struct RenderPose pose = RenderPose_Capture(&inst);
+				pose.translationFraction[0] = FP_ONE / 2;
+				RenderBucket_StoreMvpTranslationPrecise(&pb, &pose, &idpp, cases[c].depth);
+				const double identity[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};
+				idpp.mvp.m[0][0] ^= 1;
+				RenderBucket_StoreMvpRotationPrecise(&idpp, identity);
+				NativePgxp_LoadTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, 4);
 				double rotation[9], translation[3];
 				NativePgxp_GetTransform(&idpp.mvp, &idpp.mvp.m[0][0], idpp.mvp.t, rotation, translation);
-				const double identity[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};
 				const double zero[3] = {0, 0, 0};
 				double transformed[3];
 				NativePgxp_Transform(0, 0, identity, zero, zero, transformed);
 				for (int axis = 0; axis < 3; axis++)
 				{
-					const double expected = original[axis] * scale * ((flags[f] & DRAW_HUGE) ? 0.25 : 1.0);
+					const double residual = axis == 0 ? 0.5 : 0.0;
+					const double expected = (original[axis] + residual) * scale * ((flags[f] & DRAW_HUGE) ? 0.25 : 1.0);
 					CTR_TEST_CHECK_NEAR(translation[axis], expected, "stored PGXP translation uses the original depth's scale");
 					CTR_TEST_CHECK_NEAR(transformed[axis] / 4096.0, expected, "live GTE translation uses the same scale as the stored transform");
 				}
@@ -652,14 +714,30 @@ static void TestInstanceTranslationScaling(void)
 	Reset();
 }
 
+static void TestRelativeMotion(void)
+{
+	const double view[9] = {FP_ONE, 0, 0, 0, FP_ONE, 0, 0, 0, FP_ONE};
+	const s32 position[3] = {17, -25, 1000};
+	const s16 camera[3] = {7, -16, 500};
+	const float precise[3] = {7.25f, -15.75f, 500.5f};
+	const s16 fraction[3] = {FP_ONE / 4, -3 * FP_ONE / 4, FP_ONE / 2};
+	double relative[3];
+	NativePgxp_ModelViewTranslation(view, position, fraction, camera, precise, relative);
+	CTR_TEST_CHECK_NEAR(relative[0], 10.0, "positive camera and kart motion cancel");
+	CTR_TEST_CHECK_NEAR(relative[1], -10.0, "opposite rounding directions preserve relative position");
+	CTR_TEST_CHECK_NEAR(relative[2], 500.0, "constant camera distance at the midpoint");
+}
+
 int main(void)
 {
+	TestRelativeMotion();
 	CTR_TEST_SECTION("sub-pixel vertex precision");
 	printf("  GrVertex=%zu bytes, mode default=%d\n", sizeof(GrVertex), PGXP_MODE_OFF);
 
 	TestModeLadder();
 	TestShadowRoundTrip();
 	TestShadowGeneration();
+	TestSampleIsolation();
 	TestPrimRegions();
 	TestCopyXY();
 	TestWorldPhaseGate();

@@ -392,7 +392,7 @@ void MM_MenuProc_QuitConfirm(struct RectMenu *menu)
 		MM_Menu_Detach(menu);
 		return;
 	}
-	// Called every frame from RECTMENU_ProcessState with funcState=1;
+	// Called every tick from RECTMENU_RunTick with funcState=1;
 	// only act on actual button presses (funcState=0 from ProcessInput).
 	if (menu->funcState != 0)
 		return;

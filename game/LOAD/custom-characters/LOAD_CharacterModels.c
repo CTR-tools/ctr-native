@@ -6,9 +6,6 @@
 #include <platform/native_log.h>
 #include <platform/native_memory.h>
 #include <platform/native_task.h>
-#if defined(CTR_INTERNAL)
-#include <platform/native_replay_scheduler.h>
-#endif
 #include <game/custom-characters/character_policy.h>
 #include <game/LOAD/LOAD_CharacterDetail.h>
 #include "LOAD_CharacterAnimations.c"
@@ -495,11 +492,7 @@ static void LOAD_PrepareDriverModels(void)
 void LOAD_StartCharacterModelBuilds(void)
 {
 	if (s_animationJobCount != 0) { return; }
-	s_deferAnimations = true;
-#if defined(CTR_INTERNAL)
-	// Replays count loading frames, which must not depend on the host's speed.
-	s_deferAnimations = !NativeReplayScheduler_IsCapturing();
-#endif
+	s_deferAnimations = !LOAD_RequiresFixedPacing();
 	LOAD_PrepareDriverModels();
 	s_deferAnimations = false;
 }

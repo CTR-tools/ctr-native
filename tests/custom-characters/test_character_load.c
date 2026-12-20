@@ -27,6 +27,7 @@ static int s_retailLookups;
 static int s_iconPreparations;
 
 void LOAD_FinalizeCharacterIcons(void) { s_iconPreparations++; }
+bool LOAD_RequiresFixedPacing(void) { return false; }
 
 size_t NativeCharacterLibrary_Count(void) { return s_characterCount; }
 

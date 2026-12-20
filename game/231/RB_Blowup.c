@@ -13,23 +13,7 @@ void RB_Blowup_ProcessBucket(struct Thread *thread)
 	for (; thread != NULL; thread = thread->siblingThread)
 	{
 		struct Blowup *blowup = thread->object;
-
-		{
-			s32 i;
-			// The explosion inherits the shockwave's per-view visibility and depth.
-			for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
-			{
-				if (blowup->shockwave == NULL || blowup->explosion == NULL)
-				{
-					continue;
-				}
-
-				blowup->explosion->idpp[i].instFlags &= blowup->shockwave->idpp[i].instFlags | ~DRAW_SUCCESSFUL;
-				blowup->explosion->idpp[i].otRangeNormal = blowup->shockwave->idpp[i].otRangeNormal;
-				blowup->explosion->idpp[i].depthOffset[0] = blowup->shockwave->idpp[i].depthOffset[0];
-				blowup->explosion->idpp[i].depthOffset[1] = blowup->shockwave->idpp[i].depthOffset[1];
-			}
-		}
+		RenderBucket_ShareRange(blowup->explosion, blowup->shockwave);
 	}
 }
 

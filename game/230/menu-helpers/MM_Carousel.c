@@ -142,12 +142,16 @@ static void MM_Carousel_DrawRow(RECT16 *row, const char *title, bool selected, s
 	RECTMENU_DrawInnerRect(row, 0, gGT->backBuffer->otMem.uiOT);
 }
 
-void MM_Carousel_Draw(const struct MM_Carousel *carousel, const struct MM_CarouselSource *source,
+void MM_Carousel_Draw(struct MM_Carousel *carousel, const struct MM_CarouselSource *source,
                       struct GameTracker *tracker, int x, int y, u32 frame)
 {
-	enum { VISIBLE_ROWS = 9, LABEL_BYTES = 256, LABEL_MARGIN = 16 };
+	enum { LABEL_BYTES = 256, LABEL_MARGIN = 16 };
 	if (source == NULL || source->count <= 0 || source->label == NULL || carousel->selected < 0) { return; }
-	for (int rowIndex = 0; rowIndex < VISIBLE_ROWS; rowIndex++)
+	bool continuous = carousel->drawn && frame == carousel->previousFrame + 1;
+	int shift = carousel->selected == carousel->previousSelection ? 0 : carousel->direction;
+	RECT16 rows[MM_CAROUSEL_VISIBLE_ROWS] = {0};
+	size_t count = 0;
+	for (int rowIndex = 0; rowIndex < MM_CAROUSEL_VISIBLE_ROWS; rowIndex++)
 	{
 		int index = MM_Carousel_RowIndex(carousel, source, rowIndex);
 		if (index < 0) { continue; }
@@ -163,7 +167,23 @@ void MM_Carousel_Draw(const struct MM_Carousel *carousel, const struct MM_Carous
 			ContentText_Scroll(label, MM_CAROUSEL_WIDTH - LABEL_MARGIN, FONT_BIG, scrollFrame);
 			text = label;
 		}
+		rows[rowIndex] = row;
+		struct NativeScreenGroup *group = &carousel->groups[count++];
+		*group = (struct NativeScreenGroup){0};
+		int previous = rowIndex - shift;
+		if (continuous && previous >= 0 && previous < MM_CAROUSEL_VISIBLE_ROWS)
+		{
+			group->dx = row.x - carousel->previousRows[previous].x;
+			group->dy = row.y - carousel->previousRows[previous].y;
+		}
+		group->packets.first = (uintptr_t)tracker->backBuffer->primMem.cursor;
 		if (source->decorate != NULL) { source->decorate(source->context, index, &row, selected, scrollFrame); }
 		MM_Carousel_DrawRow(&row, text, selected, tracker);
+		group->packets.end = (uintptr_t)tracker->backBuffer->primMem.cursor;
 	}
+	memcpy(carousel->previousRows, rows, sizeof(rows));
+	carousel->previousFrame = frame;
+	carousel->previousSelection = carousel->selected;
+	carousel->drawn = true;
+	RenderCapture_SetScreenGroups(carousel->groups, count);
 }
