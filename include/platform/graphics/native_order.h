@@ -92,6 +92,26 @@ static inline u32 *SceneOrder_Command(const u32 *slot)
 	return *slot && *slot <= sceneOrder.count ? sceneOrder.entries[*slot - 1].command : NULL;
 }
 
+// Splice temporary command lists into one slot, keeping far-to-near order.
+// No pointers into the temporary slots survive into a sampled redraw.
+static inline void SceneOrder_PrependSlots(u32 *slot, const u32 *heads, size_t count)
+{
+	for (size_t i = 0; i < count; i++)
+	{
+		if (!heads[i])
+		{
+			continue;
+		}
+		struct SceneEntry *tail = &sceneOrder.entries[heads[i] - 1];
+		while (tail->previous)
+		{
+			tail = &sceneOrder.entries[tail->previous - 1];
+		}
+		tail->previous = *slot;
+		*slot = heads[i];
+	}
+}
+
 static inline void SceneOrder_AttachRange(u32 *slot, u32 *first, u32 *last)
 {
 	if (sceneOrder.root)

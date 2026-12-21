@@ -1,5 +1,6 @@
 #include "LevelRenderer.h"
 #include "LevelFaces.h"
+#include "LevelOrder.h"
 #include "RenderLevelLod.h"
 #include <platform/native_bench.h>
 #include <platform/native_perf.h>
@@ -296,6 +297,7 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 	for (int i = 0; i < view->players; i++)
 	{
 		RenderLevel_Projection(&view->game->pushBuffer[i], nativeLevelFaces.viewRows[i], nativeLevelFaces.lens[i]);
+		LevelOrder_Begin(i, view->extendedFaces ? view->game->visMem1->visFaceList[i] : NULL, view->mesh->numQuadBlock);
 	}
 	if (view->players == 1)
 	{
@@ -313,6 +315,10 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 	LevelPositions_Begin(MainDB_GetClipSize(view->game->levelID, view->players) * sizeof(u32), view->players);
 	RenderLevel_DrawClassic(view);
 	LevelPositions_End();
+	for (int i = 0; i < view->players; i++)
+	{
+		LevelOrder_End(i, view->game->pushBuffer[i].ptrOT);
+	}
 	drawingMesh = NULL;
 	preparedSurfaces = NULL;
 	sectorsReady = false;

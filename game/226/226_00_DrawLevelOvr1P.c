@@ -5,6 +5,7 @@
 #include <platform/native_bench.h>
 #include "../RenderLevel/RenderLevelLod.h"
 #include "../RenderLevel/LevelSectors.h"
+#include "../RenderLevel/LevelOrder.h"
 
 struct DrawLevelOvr1PFaceSelector
 {
@@ -2090,7 +2091,7 @@ static u32 *Ovr226_800a2690_ResolveWaterListInheritedOtEntry(struct PushBuffer *
 	drawOrder = DrawLevelOvr1P_ReadRetailQuadBlockByte(block, 0x18 + (slotWord >> 2));
 	otIndex = (s32)(selectedDepth >> 6) + drawOrder;
 
-	return &pb->ptrOT[otIndex];
+	return LevelOrder_Slot(pb, block, otIndex);
 }
 
 static void DrawLevelOvr1P_AddRawPrimToOt(struct PrimMem *primMem, void *packet, u32 header, u32 *otEntry)
@@ -2203,7 +2204,7 @@ static int DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOt(struct PushBuffer
 {
 	int otIndex = DrawLevelOvr1P_ResolveProjectedOtIndex(block, projected, maxDepth, faceIndex, otIndexOverride);
 
-	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, &pb->ptrOT[otIndex], primCodeOverride);
+	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, LevelOrder_Slot(pb, block, otIndex), primCodeOverride);
 }
 
 static int DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -2232,7 +2233,7 @@ static int DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOt(struct PushBuffer 
 {
 	int otIndex = DrawLevelOvr1P_ResolveProjectedOtIndex(block, projected, maxDepth, faceIndex, otIndexOverride);
 
-	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, &pb->ptrOT[otIndex], primCodeOverride);
+	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, indices, texture, LevelOrder_Slot(pb, block, otIndex), primCodeOverride);
 }
 
 static int DrawLevelOvr1P_IsClipByteSet(u8 clipByte)
@@ -4660,14 +4661,14 @@ static int Ovr226_800a3f74_DispatchGround4x1Deepest(struct PushBuffer *pb, struc
 	return result;
 }
 
-static u32 *Ovr226_800a4158_ResolveGround4x1DirectOtEntry(struct PushBuffer *pb, int inheritedOtIndex)
+static u32 *DrawLevelOvr1P_ResolveGroundDirectOtEntry(struct PushBuffer *pb, const struct QuadBlock *block, int inheritedOtIndex)
 {
 	if (inheritedOtIndex < 0)
 	{
 		return NULL;
 	}
 
-	return &pb->ptrOT[inheritedOtIndex];
+	return LevelOrder_Slot(pb, block, inheritedOtIndex);
 }
 
 static int Ovr226_800a4034_EmitGround4x1GT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -4675,9 +4676,8 @@ static int Ovr226_800a4034_EmitGround4x1GT3Raw(struct PushBuffer *pb, struct Pri
                                                int inheritedOtIndex, int secondary)
 {
 	int triIndices[3];
-	u32 *otEntry = Ovr226_800a4158_ResolveGround4x1DirectOtEntry(pb, inheritedOtIndex);
+	u32 *otEntry = DrawLevelOvr1P_ResolveGroundDirectOtEntry(pb, block, inheritedOtIndex);
 
-	(void)block;
 	(void)texture;
 
 	if (otEntry == NULL)
@@ -4711,9 +4711,8 @@ static int Ovr226_800a40b8_EmitGround4x1GT4Raw(struct PushBuffer *pb, struct Pri
                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
                                                int inheritedOtIndex)
 {
-	u32 *otEntry = Ovr226_800a4158_ResolveGround4x1DirectOtEntry(pb, inheritedOtIndex);
+	u32 *otEntry = DrawLevelOvr1P_ResolveGroundDirectOtEntry(pb, block, inheritedOtIndex);
 
-	(void)block;
 	(void)texture;
 
 	if (otEntry == NULL)
@@ -4780,7 +4779,7 @@ static u32 *Ovr226_800a4978_ResolveGround4x1RenderedOtEntry(struct PushBuffer *p
 {
 	int otIndex = Ovr226_800a3d98_ResolveGround4x1SelectorOtIndex(block, projected, maxDepth, faceIndex);
 
-	return &pb->ptrOT[otIndex];
+	return LevelOrder_Slot(pb, block, otIndex);
 }
 
 static struct TextureLayout *Ovr226_800a49e0_SelectGround4x1RenderedTexture(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
@@ -5355,22 +5354,12 @@ static int Ovr226_800a5c54_DispatchGround4x2Deepest(struct PushBuffer *pb, struc
 	return result;
 }
 
-static u32 *Ovr226_800a5e38_ResolveGround4x2DirectOtEntry(struct PushBuffer *pb, int inheritedOtIndex)
-{
-	if (inheritedOtIndex < 0)
-	{
-		return NULL;
-	}
-
-	return &pb->ptrOT[inheritedOtIndex];
-}
-
 static int Ovr226_800a5d14_EmitGround4x2GT3Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
                                                int inheritedOtIndex, int secondary)
 {
 	int triIndices[3];
-	u32 *otEntry = Ovr226_800a5e38_ResolveGround4x2DirectOtEntry(pb, inheritedOtIndex);
+	u32 *otEntry = DrawLevelOvr1P_ResolveGroundDirectOtEntry(pb, block, inheritedOtIndex);
 
 	if (otEntry == NULL)
 	{
@@ -5398,7 +5387,7 @@ static int Ovr226_800a5d98_EmitGround4x2GT4Raw(struct PushBuffer *pb, struct Pri
                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, const struct TextureLayout *texture,
                                                int inheritedOtIndex)
 {
-	u32 *otEntry = Ovr226_800a5e38_ResolveGround4x2DirectOtEntry(pb, inheritedOtIndex);
+	u32 *otEntry = DrawLevelOvr1P_ResolveGroundDirectOtEntry(pb, block, inheritedOtIndex);
 
 	if (otEntry == NULL)
 	{
@@ -5660,7 +5649,7 @@ static int Ovr226_800a78a8_DynamicListNearOrDirect(struct PushBuffer *pb, struct
 	}
 
 	if (!depth && drawingMesh && inheritedOtIndex >= 0 &&
-	    DrawLevelOvr1P_SubmitTiles(primMem, &pb->ptrOT[inheritedOtIndex], block, projected, indices, nearMask, false))
+	    DrawLevelOvr1P_SubmitTiles(primMem, LevelOrder_Slot(pb, block, inheritedOtIndex), block, projected, indices, nearMask, false))
 	{
 		return 1;
 	}
@@ -5964,7 +5953,7 @@ static int Ovr226_800a94c8_WideDynamicNearOrDirect(struct PushBuffer *pb, struct
 	}
 
 	if (!depth && drawingMesh && inheritedOtIndex >= 0 &&
-	    DrawLevelOvr1P_SubmitTiles(primMem, &pb->ptrOT[inheritedOtIndex], block, projected, indices, nearMask, true))
+	    DrawLevelOvr1P_SubmitTiles(primMem, LevelOrder_Slot(pb, block, inheritedOtIndex), block, projected, indices, nearMask, true))
 	{
 		return 1;
 	}
@@ -8012,7 +8001,7 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		static const u8 columns[2][4] = {{0, 4, 8, 2}, {4, 1, 3, 8}};
 		const u8 (*tiles)[4] = repeat == LEVEL_REPEAT_ROWS ? rows : columns;
 		memcpy(cmd->corners, tiles[0], sizeof(cmd->corners));
-		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), LevelOrder_Slot(pb, block, slot));
 		cmd[1] = cmd[0];
 		cmd++;
 		memcpy(cmd->corners, tiles[1], sizeof(cmd->corners));
@@ -8020,7 +8009,7 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		residentMesh.surfaceDraws++;
 #endif
 	}
-	DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
+	DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), LevelOrder_Slot(pb, block, slot));
 	memory->cursor = cmd + 1;
 #if defined(CTR_DIAGNOSTICS)
 	residentMesh.surfaceDraws++;
@@ -8612,7 +8601,7 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 			cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
 		}
 		const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, face);
-		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), &pb->ptrOT[slot]);
+		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), LevelOrder_Slot(pb, block, slot));
 		memory->cursor = cmd + 1;
 #if defined(CTR_DIAGNOSTICS)
 		residentMesh.gridDraws++;
@@ -9701,7 +9690,7 @@ static u32 *Ovr226_800a31f0_ResolveWaterRenderedInheritedOtEntry(struct PushBuff
 	s8 drawOrder = DrawLevelOvr1P_ReadRetailQuadBlockByte(block, 0x18 + (slotWord >> 2));
 	s32 otIndex = (s32)(selectedDepth >> 6) + drawOrder;
 
-	return &pb->ptrOT[otIndex];
+	return LevelOrder_Slot(pb, block, otIndex);
 }
 
 static int Ovr226_800a333c_EmitWaterRenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
