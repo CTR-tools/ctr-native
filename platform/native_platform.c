@@ -140,46 +140,6 @@ extern int g_windowWidth;
 #define HOST_ALT_RIGHT (1 << 1)
 global_variable int s_hostAltKeyState = 0;
 global_variable int s_platformInitialized = 0;
-#define NATIVE_FPS_REPORT_FRAME_WINDOW 2000
-global_variable int s_fpsFrameCount = 0;
-global_variable u64 s_fpsLastCounter = 0;
-
-internal void Platform_CalcFPS(void)
-{
-#if defined(CTR_INTERNAL)
-	const u64 freq = SDL_GetPerformanceFrequency();
-	const u64 now = SDL_GetPerformanceCounter();
-
-	if (freq == 0)
-	{
-		return;
-	}
-
-	if (s_fpsLastCounter == 0)
-	{
-		s_fpsLastCounter = now;
-		s_fpsFrameCount = 0;
-		return;
-	}
-
-	s_fpsFrameCount++;
-	if (s_fpsFrameCount < NATIVE_FPS_REPORT_FRAME_WINDOW)
-	{
-		return;
-	}
-
-	if (now > s_fpsLastCounter)
-	{
-		const f64 elapsedSeconds = (f64)(now - s_fpsLastCounter) / (f64)freq;
-		const f64 fps = (f64)s_fpsFrameCount / elapsedSeconds;
-
-		Platform_Log(NATIVE_LOG_PREFIX "FPS: %.2f (last %d frames)\n", fps, s_fpsFrameCount);
-	}
-
-	s_fpsFrameCount = 0;
-	s_fpsLastCounter = now;
-#endif
-}
 
 internal void Platform_GetWindowName(const char *appName, char *buffer, size_t bufferSize)
 {
@@ -444,7 +404,6 @@ void Platform_EndFrame(void)
 	NativeGpu_SkipScreenRaster(false);
 	NativeScene_Finish(!s_skipPresentation);
 	s_skipPresentation = false;
-	Platform_CalcFPS();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_FRAME);
 }
 

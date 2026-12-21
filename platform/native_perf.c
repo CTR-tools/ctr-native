@@ -709,8 +709,35 @@ void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick, const struct
 	}
 }
 
+// Include every successful swap, even outside a profiled frame. Extra redraws
+// and loading screens can present without advancing the simulation.
+static unsigned s_windowPresents;
+
+void NativePerf_CountTick(void)
+{
+	enum { REPORT_TICKS = 2000 };
+	static unsigned ticks;
+	static u64 start;
+	if (start && ++ticks < REPORT_TICKS)
+	{
+		return;
+	}
+
+	const u64 now = SDL_GetPerformanceCounter();
+	if (start && now > start)
+	{
+		const double scale = (double)SDL_GetPerformanceFrequency() / (now - start);
+		Platform_Log(NATIVE_LOG_PREFIX "Simulation: %.2f ticks/s | Presentation: %.2f FPS (last %u ticks)\n",
+		             ticks * scale, s_windowPresents * scale, ticks);
+	}
+	start = now;
+	ticks = 0;
+	s_windowPresents = 0;
+}
+
 void NativePerf_CountPresent(int phase, int width, int height)
 {
+	s_windowPresents++;
 	if (!s_enabled || !s_frameOpen)
 	{
 		return;

@@ -118,6 +118,7 @@ u32 NativePerf_CurrentFrameIndex(void);
 void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick, const struct NativeGpuPhases *phases);
 // Adds what one batch handed to the renderer to the current frame's row.
 void NativePerf_CountBatch(u32 vertices, u32 splits, u32 emptyPasses);
+void NativePerf_CountTick(void);
 void NativePerf_CountPresent(int phase, int width, int height);
 void NativePerf_RecordGrid(u32 spawned, u32 submitted, u32 moving);
 // Optional --perf-detail timings on the render thread. A zero token is inactive.

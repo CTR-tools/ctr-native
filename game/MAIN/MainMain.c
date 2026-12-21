@@ -422,6 +422,7 @@ u32 CTR_Main(void)
 
 			MainFrame_EndTick(gGT, gGS);
 #if defined(CTR_INTERNAL)
+			NativePerf_CountTick();
 			{
 				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(gGT);
 
