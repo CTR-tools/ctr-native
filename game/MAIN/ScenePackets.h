@@ -12,6 +12,7 @@ struct SceneLayers
 {
 	struct RenderSpan level, tires, particles, shadows, skids, heat;
 	struct RenderSpan worldStart, worldResume;
+	u32 **particleReplacements;
 	struct RenderSpan *models;
 	size_t spans;
 };
@@ -132,6 +133,14 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 			budget--;
 			if (live != liveEnd && ((!native && !getlen(live)) || (sampleRoot && ScenePackets_Replaced(layers, (uintptr_t)live))))
 			{
+				if (layers->particleReplacements && (uintptr_t)live >= layers->particles.first && (uintptr_t)live < layers->particles.end)
+				{
+					u32 *particle = layers->particleReplacements[((uintptr_t)live - layers->particles.first) / sizeof(u32)];
+					if (particle && !ScenePackets_Append(buf, particle))
+					{
+						return false;
+					}
+				}
 				live = ScenePackets_Next(source, live, &budget);
 				continue;
 			}

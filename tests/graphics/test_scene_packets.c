@@ -172,6 +172,15 @@ static void TestNativeOrder(void)
 	u32 *expected[] = {root + 1, &commands.front, &commands.effect, &commands.geometry, &commands.back, root, &commands.hud};
 	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, NULL, 2, 3, 0) &&
 	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)), "private depths and empty slots");
+	u32 *replacement[] = {&rebuilt};
+	layers.particles = (struct RenderSpan){(uintptr_t)&commands.effect, (uintptr_t)&commands.hud};
+	layers.particleReplacements = replacement;
+	expected[2] = &rebuilt;
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, root, sample, 2, 3, 0) &&
+	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)),
+	               "sampled smoke stays at its original depth inside the retained kart");
+	layers = (struct SceneLayers){0};
+	expected[2] = &commands.effect;
 	SceneOrder_Push(sample + 1, &rebuilt);
 	layers.level = (struct RenderSpan){(uintptr_t)&commands.geometry, (uintptr_t)&commands.effect};
 	expected[3] = &rebuilt;

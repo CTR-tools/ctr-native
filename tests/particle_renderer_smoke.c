@@ -217,6 +217,26 @@ int main(void)
 	retainedKart.views[0].otRangeNormal = (int)(uintptr_t)privateOT;
 	privateOT[0] = privateOT[1] = 0x00ffffff;
 	exhaust.owner.driverInst = &retainedKart.inst;
+	game.JitPools.particle = (struct JitPool){.ptrPoolData = &exhaust, .maxItems = 1, .itemSize = sizeof(exhaust)};
+	game.particleList_ordinary = &exhaust;
+	ParticleMotion_Begin(&game);
+	backBuffer.primMem.cursor = prim;
+	Particle_RenderList(&pushBuffer, &exhaust);
+	CHECK(privateOT[0] == NativeGpuLinks_FromHostPointer(prim));
+	uintptr_t end = (uintptr_t)backBuffer.primMem.cursor;
+	CHECK(ParticleMotion_PrepareReplay((uintptr_t)prim, end));
+	struct Particle *sample = ParticleMotion_Sample(&exhaust, FP_ONE / 2);
+	u32 *replacement = backBuffer.primMem.cursor;
+	Particle_RenderView(&game, &pushBuffer, sample, ResolveKart);
+	CHECK(particleMotion.words && particleMotion.replacements[0] == replacement);
+	CHECK(getlen(replacement) == getlen(prim) && ot[4] == 0x00ffffff);
+	CHECK(privateOT[0] == NativeGpuLinks_FromHostPointer(prim));
+	CHECK(ParticleMotion_PrepareReplay((uintptr_t)prim, end) && !particleMotion.replacements[0]);
+	ParticleMotion_Reset();
+
+	// The other camera uses a flat kart image, without a private depth range.
+	retainedKart.views[0].instFlags |= PUSHBUFFER_EXISTS;
+	privateOT[0] = 0x00ffffff;
 	backBuffer.primMem.cursor = prim;
 	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
 	CHECK(ot[4] == NativeGpuLinks_FromHostPointer(prim));

@@ -217,6 +217,11 @@ static bool SceneRedraw_Models(struct SceneBuffers *buf, int phase)
 	}
 	if (renderCapture.layers.particles.first)
 	{
+		if (!ParticleMotion_PrepareReplay(renderCapture.layers.particles.first, renderCapture.layers.particles.end))
+		{
+			return false;
+		}
+		renderCapture.layers.particleReplacements = particleMotion.words ? particleMotion.replacements : NULL;
 		struct Particle *particles = ParticleMotion_Sample(game->particleList_ordinary, phase);
 		for (int i = 0; i < renderHistory.views; i++)
 		{

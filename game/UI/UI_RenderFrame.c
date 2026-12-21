@@ -1309,7 +1309,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 			ScreenElement(&gGT->backBuffer->primMem, flat, driver, SCREEN_WUMPA, 0);
 			gGT->backBuffer->primMem.cursor = flat + 1;
 			AddPrim(gGT->pushBuffer_UI.ptrOT, flat);
-			return;
+			continue;
 		}
 		prim->tag = 0x09000000;
 		CtrGpu_WriteColorCode(&prim->r0, 0x2c808080);

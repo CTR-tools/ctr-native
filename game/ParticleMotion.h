@@ -9,6 +9,7 @@
 struct ParticleMotionSlot
 {
 	struct Particle sample;
+	u32 *privatePacket[len(((struct GameTracker *)0)->pushBuffer)];
 	int previous[PARTICLE_AXIS_COLOR_R], current[PARTICLE_AXIS_COLOR_R];
 	u32 tick;
 	bool valid;
@@ -17,6 +18,10 @@ struct ParticleMotionSlot
 static struct
 {
 	struct ParticleMotionSlot *slots;
+	u32 **replacements;
+	size_t capacity, words;
+	uintptr_t first;
+	bool privatePackets;
 	uintptr_t base;
 	size_t stride, count;
 	u32 tick;
@@ -24,6 +29,7 @@ static struct
 
 static inline void ParticleMotion_Reset(void)
 {
+	free(particleMotion.replacements);
 	free(particleMotion.slots);
 	memset(&particleMotion, 0, sizeof(particleMotion));
 }
@@ -41,6 +47,57 @@ static inline struct ParticleMotionSlot *ParticleMotion_Find(const struct Partic
 		return NULL;
 	}
 	return &particleMotion.slots[index];
+}
+
+// Only driver-local particles in a retained kart's private depth range need
+// substitution. Their commands stay in the same position in the merged list.
+static inline bool ParticleMotion_PrepareReplay(uintptr_t first, uintptr_t end)
+{
+	particleMotion.words = 0;
+	if (!particleMotion.privatePackets)
+	{
+		return true;
+	}
+	size_t words = (end - first) / sizeof(u32);
+	if (words > particleMotion.capacity)
+	{
+		u32 **items = realloc(particleMotion.replacements, words * sizeof(*items));
+		if (!items)
+		{
+			return false;
+		}
+		particleMotion.replacements = items;
+		particleMotion.capacity = words;
+	}
+	particleMotion.first = first;
+	particleMotion.words = words;
+	memset(particleMotion.replacements, 0, words * sizeof(*particleMotion.replacements));
+	return true;
+}
+
+static inline u32 **ParticleMotion_PrivatePacket(const struct Particle *p, int camera, bool sample)
+{
+	struct ParticleMotionSlot *slot = ParticleMotion_Find(p);
+	if (!slot && sample)
+	{
+		uintptr_t offset = (uintptr_t)p - (uintptr_t)particleMotion.slots;
+		if (offset >= particleMotion.count * sizeof(*slot) || offset % sizeof(*slot))
+		{
+			return NULL;
+		}
+		slot = &particleMotion.slots[offset / sizeof(*slot)];
+	}
+	if (!slot || !slot->valid || slot->tick != particleMotion.tick || (unsigned)camera >= len(slot->privatePacket))
+	{
+		return NULL;
+	}
+	if (!sample)
+	{
+		particleMotion.privatePackets = true;
+		return &slot->privatePacket[camera];
+	}
+	uintptr_t offset = (uintptr_t)slot->privatePacket[camera] - particleMotion.first;
+	return offset / sizeof(u32) < particleMotion.words ? &particleMotion.replacements[offset / sizeof(u32)] : NULL;
 }
 
 static inline void ParticleMotion_Forget(const struct Particle *particle)
@@ -68,6 +125,7 @@ static inline void ParticleMotion_Record(const struct Particle *particle)
 			slot->previous[i] = pair ? slot->current[i] : value;
 			slot->current[i] = value;
 		}
+		memset(slot->privatePacket, 0, sizeof(slot->privatePacket));
 		slot->valid = true;
 		slot->tick = particleMotion.tick;
 	}
@@ -94,6 +152,7 @@ static inline void ParticleMotion_Begin(const struct GameTracker *game)
 		particleMotion.base = (uintptr_t)pool->ptrPoolData;
 		particleMotion.stride = pool->itemSize;
 	}
+	particleMotion.privatePackets = false;
 	particleMotion.tick = game->frameTimer_MainFrame_ResetDB;
 	ParticleMotion_Record(game->particleList_ordinary);
 	ParticleMotion_Record(game->particleList_heatWarp);
