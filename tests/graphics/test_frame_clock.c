@@ -205,9 +205,11 @@ int main(void)
 	NativeFrameClock_Advance(&menu);
 	CTR_TEST_CHECK(menu.next == 162 && !NativeFrameClock_TickDue(menu, 145),
 	               "the next audio update waits a full interval and retains fractional carry");
-	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(2, 1, false), "unused midpoint has a second window");
-	CTR_TEST_CHECK(!NativeFrameClock_RetryMidpoint(2, 1, true) && !NativeFrameClock_RetryMidpoint(2, 2, false) &&
-	               !NativeFrameClock_RetryMidpoint(1, 1, false) && !NativeFrameClock_RetryMidpoint(4, 1, false),
+	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(2, 1, 0, 10, 16, true), "unused midpoint has a second window");
+	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(6, 1, 2, 4, 16, false), "room for the midpoint and two later draws");
+	CTR_TEST_CHECK(!NativeFrameClock_RetryMidpoint(2, 1, 1, 4, 16, false) && !NativeFrameClock_RetryMidpoint(2, 2, 0, 4, 16, false) &&
+	               !NativeFrameClock_RetryMidpoint(5, 1, 1, 4, 16, false) && !NativeFrameClock_RetryMidpoint(4, 1, 1, 4, 16, true) &&
+	               !NativeFrameClock_RetryMidpoint(6, 1, 3, 4, 16, false) && !NativeFrameClock_RetryMidpoint(6, 1, 2, 6, 16, false),
 	               "never duplicate a frame or displace another scheduled slot");
 	TestRate(53693175, 897619);
 	TestRate(50, 1);

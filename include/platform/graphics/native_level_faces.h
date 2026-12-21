@@ -39,8 +39,15 @@ struct NativeLevelPoint
 	u8 rgb[3];
 };
 
+struct NativeLevelTexture
+{
+	u16 page, clut;
+	u8 format, left, top, right, bottom;
+};
+
 struct NativeLevelFaces
 {
+	struct NativeLevelTexture water;
 	float viewRows[4][3][4];
 	float lens[4][3];
 	unsigned viewCount, currentView;
@@ -76,6 +83,7 @@ static inline void NativeLevelFaces_Release(struct NativeLevelFaces *faces)
 
 static inline void NativeLevelFaces_Begin(struct NativeLevelFaces *faces)
 {
+	faces->water = (struct NativeLevelTexture){0};
 	faces->viewCount = 0;
 	faces->currentView = 0;
 	faces->pointCount = 0;

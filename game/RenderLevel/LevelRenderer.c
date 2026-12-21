@@ -293,6 +293,17 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 {
 	subdivision.grid = NULL;
 	NativeLevelFaces_Begin(&nativeLevelFaces);
+	const struct TextureLayout *water = view->level->ptr_tex_waterEnvMap;
+	if (!(view->level->configFlags & 4) && view->level->numWaterVertices > 0 && water &&
+	    water->u0 < water->u1 && water->v0 < water->v2 &&
+	    water->u0 == water->u2 && water->u1 == water->u3 && water->v0 == water->v1 && water->v2 == water->v3)
+	{
+		const TexFormat format = GetTPageFormat(water->tpage);
+		nativeLevelFaces.water = (struct NativeLevelTexture){
+			GetTPageBase(water->tpage), format == TF_16_BIT ? 0 : water->clut, format,
+			water->u0, water->v0, water->u3, water->v3,
+		};
+	}
 	nativeLevelFaces.viewCount = view->players;
 	for (int i = 0; i < view->players; i++)
 	{

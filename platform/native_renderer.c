@@ -2426,7 +2426,7 @@ enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit)
 	return blend;
 }
 
-internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
+internal void NativeRenderer_MarkCpuVRAMWrite(int x, int y, int w, int h, bool uploaded)
 {
 	RECT16 rect;
 	s_clutStpEpoch++;
@@ -2437,13 +2437,16 @@ internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
 	}
 
 	NativeFilter_Invalidate(rect);
-	if (s_activeVram == s_sampleVram)
+	if (uploaded || s_activeVram == s_sampleVram)
 	{
 		// A temporary CPU write can be decoded before its packed upload.
 		NativeVram_IncludeWrite(&sampleGpuWrites, rect);
 	}
 	NativeVramMirror_Mark(&s_sampleMirror, rect.y, rect.h);
-	NativeRenderer_AppendCpuDirtyRect(&rect);
+	if (!uploaded)
+	{
+		NativeRenderer_AppendCpuDirtyRect(&rect);
+	}
 }
 
 internal void NativeRenderer_MarkGpuVRAMNewer(int x, int y, int w, int h)
@@ -2471,6 +2474,28 @@ internal void NativeRenderer_MarkGpuVRAMNewer(int x, int y, int w, int h)
 			s_vram.gpuNewerTiles[tileIndex >> 5] |= 1u << (tileIndex & 31);
 		}
 	}
+}
+
+// Clear the framebuffer in place instead of uploading a solid CPU image
+// while the previous draw still samples the same VRAM texture.
+internal void NativeRenderer_ClearVramTarget(int x, int y, int w, int h, u8 r, u8 g, u8 b)
+{
+	GLint target, box[4];
+	glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &target);
+	glGetIntegerv(GL_SCISSOR_BOX, box);
+	const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_glVramFramebuffer);
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(x, y, w, h);
+	// Match the normalized GL_UNSIGNED_SHORT_1_5_5_5_REV upload.
+	const GLfloat color[] = {(r >> 3) / 31.0f, (g >> 3) / 31.0f, (b >> 3) / 31.0f, 0.0f};
+	glClearBufferfv(GL_COLOR, 0, color);
+	glScissor(box[0], box[1], box[2], box[3]);
+	if (!scissor)
+	{
+		glDisable(GL_SCISSOR_TEST);
+	}
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target);
 }
 
 void NativeRenderer_ClearVRAM(int x, int y, int w, int h, u8 r, u8 g, u8 b)
@@ -2501,7 +2526,13 @@ void NativeRenderer_ClearVRAM(int x, int y, int w, int h, u8 r, u8 g, u8 b)
 		dst += VRAM_WIDTH;
 	}
 
-	NativeRenderer_MarkVRAMDirty(x, y, w, h);
+	const bool direct = s_glVramFramebuffer && !s_vram.cpuDirtyRectCount && w > 0 && h > 0 &&
+	                    !NativeFilter_Readable((RECT16){x, y, w, h});
+	if (direct)
+	{
+		NativeRenderer_ClearVramTarget(x, y, w, h, r, g, b);
+	}
+	NativeRenderer_MarkCpuVRAMWrite(x, y, w, h, direct);
 }
 
 void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b)
@@ -2918,7 +2949,7 @@ void NativeRenderer_CopyVRAM(u16 *src, int x, int y, int w, int h, int dst_x, in
 		src += stride;
 	}
 
-	NativeRenderer_MarkVRAMDirty(dst_x, dst_y, w, h);
+	NativeRenderer_MarkCpuVRAMWrite(dst_x, dst_y, w, h, false);
 }
 
 void NativeRenderer_ReadVRAM(u16 *dst, int x, int y, int dst_w, int dst_h)
@@ -2969,7 +3000,7 @@ int NativeRenderer_RestoreVRAMState(const void *src, int srcSize)
 	// are rebuildable, so mark all of VRAM dirty and drop stale bindings.
 	s_vram.cpuDirtyRectCount = 0;
 	SDL_memset(s_vram.gpuNewerTiles, 0, sizeof(s_vram.gpuNewerTiles));
-	NativeRenderer_MarkVRAMDirty(0, 0, VRAM_WIDTH, VRAM_HEIGHT);
+	NativeRenderer_MarkCpuVRAMWrite(0, 0, VRAM_WIDTH, VRAM_HEIGHT, false);
 	s_mainRenderTarget.width = 0;
 	s_mainRenderTarget.height = 0;
 	s_offscreenRenderTarget.width = 0;

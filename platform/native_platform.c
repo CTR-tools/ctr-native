@@ -538,7 +538,7 @@ static struct NativeFrameClock s_vblankClock;
 static struct NativeTickFrames s_tickFrames;
 static bool s_unlocked, s_paceQueuedSwap;
 static u64 s_sampleBudget;
-static bool s_attemptedThisTick;
+static unsigned s_lastAttemptedSlot;
 #if defined(CTR_DIAGNOSTICS)
 static unsigned s_samplePresented, s_sampleDropped, s_skippedFlips;
 static u64 s_peakSampleSwap;
@@ -751,7 +751,6 @@ static void Native_RefreshPresentation(void)
 static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample draw, int phase,
                                  u64 now, u64 target, u64 margin)
 {
-	s_attemptedThisTick = true;
 	if (!draw(game, phase))
 	{
 #if defined(CTR_DIAGNOSTICS)
@@ -806,8 +805,9 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 	const u64 step = s_vblankClock.step;
 	const u64 start = s_vblankClock.next - (3 - remaining) * step;
 	const unsigned count = s_tickFrames.count;
-	const bool retry = !s_unlocked && NativeFrameClock_RetryMidpoint(count, remaining, s_attemptedThisTick);
-	unsigned slot = remaining == 2 || retry ? 1 : count / 2 + 1;
+	const bool retry = !s_unlocked && NativeFrameClock_RetryMidpoint(count, remaining, s_lastAttemptedSlot,
+	                                                               s_sampleBudget + margin, step, s_visualVsync);
+	unsigned slot = remaining == 2 ? 1 : count / 2 + !retry;
 	const unsigned end = remaining == 2 && count > 1 ? count / 2 + 1 : count;
 	int previousPhase = 0;
 	while (s_unlocked || slot < end)
@@ -819,11 +819,12 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 		}
 		const u64 offset = s_unlocked ? now + s_sampleBudget - start : 2 * step * slot / count;
 		const u64 target = start + offset;
-		slot++;
-		if (!s_unlocked && !retry && now > target + margin)
+		if (!s_unlocked && !(retry && slot == count / 2) && now > target + margin)
 		{
+			slot++;
 			continue;
 		}
+		s_lastAttemptedSlot = slot++;
 		const int phase = (int)(offset * FP_ONE / (2 * step));
 		if (phase <= previousPhase || phase >= FP_ONE || !Native_PresentSample(game, draw, phase, now, target, margin))
 		{
@@ -863,11 +864,11 @@ static int Native_VSync(int mode, struct GameTracker *game, int remaining, Platf
 	// A camera cut removes the sample, but the display budget still advances.
 	if (pacedFlip && remaining == 2)
 	{
-		if (!s_attemptedThisTick && s_sampleBudget > s_vblankClock.step / 4)
+		if (!s_lastAttemptedSlot && s_sampleBudget > s_vblankClock.step / 4)
 		{
 			s_sampleBudget = NativeFrameClock_SampleBudget(s_sampleBudget, 0, s_vblankClock.step);
 		}
-		s_attemptedThisTick = false;
+		s_lastAttemptedSlot = 0;
 		NativeFrameClock_NextTick(&s_tickFrames);
 	}
 	if (pacedFlip && draw && !emittedVBlanks)

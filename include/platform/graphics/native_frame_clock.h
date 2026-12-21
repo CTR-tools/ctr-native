@@ -127,9 +127,16 @@ static inline struct NativeTickFrames NativeFrameClock_Rate(struct NativeRefresh
 
 // A busy first half may leave the midpoint undrawn. Retry once after
 // polling input, using the remaining budget before the confirmed flip.
-static inline bool NativeFrameClock_RetryMidpoint(unsigned count, unsigned remaining, bool attempted)
+static inline bool NativeFrameClock_RetryMidpoint(unsigned count, unsigned remaining, unsigned lastAttempt,
+                                                 uint64_t budget, uint64_t step, bool vsync)
 {
-	return count == 2 && remaining == 1 && !attempted;
+	if (remaining != 1 || count % 2 || lastAttempt >= count / 2)
+	{
+		return false;
+	}
+	// With more slots, reserve time for every later sample. A blocking
+	// VSync swap could consume the entire next slot by itself.
+	return count == 2 || (!vsync && budget < step / (count / 2));
 }
 
 static inline void NativeFrameClock_NextTick(struct NativeTickFrames *frames)

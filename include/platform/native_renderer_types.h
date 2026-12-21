@@ -111,4 +111,23 @@ typedef enum
 typedef u32 TextureID;
 typedef u32 ShaderID;
 
+static inline TexFormat GetTPageFormat(int tpage)
+{
+	const int mode = (tpage >> 7) & 0x3;
+
+	// NOTE(aalhendi): ctr-native local divergence from upstream PsyCross. PS1
+	// mode 3 is reserved; TF_32_BIT_RGBA is only for explicit native override
+	// textures, not raw retail TPAGE mode bits.
+	return mode == 3 ? TF_16_BIT : (TexFormat)mode;
+}
+
+static inline short GetTPageBase(int tpage)
+{
+	const u16 page = (u16)tpage;
+
+	// NOTE(aalhendi): ctr-native local divergence for CTR retail emitters. The
+	// shader wants xPage + yPage * 16, not raw draw-mode bits.
+	return (s16)((page & 0xf) | ((page & 0x10) ? 0x10 : 0) | ((page & TPAGE_EXTENSION_BIT) ? 0x20 : 0));
+}
+
 #endif
