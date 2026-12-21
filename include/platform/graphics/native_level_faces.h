@@ -32,6 +32,8 @@ enum { NATIVE_LEVEL_WORDS = sizeof(struct NativeLevelCommand) / sizeof(u32) - 1 
 
 // A generated command addresses shared points in a subdivision grid instead
 // of resident corners. Its base is a 24-bit vertex index, never a borrowed pointer.
+// Corner 1 reserves three high bits for foreground priority in OT units.
+enum { NATIVE_LEVEL_PRIORITY_SHIFT = 5, NATIVE_LEVEL_CORNER_MASK = (1 << NATIVE_LEVEL_PRIORITY_SHIFT) - 1 };
 enum { NATIVE_LEVEL_GENERATED = 0x80, NATIVE_LEVEL_BASE_LIMIT = 1u << 24 };
 struct NativeLevelPoint
 {
@@ -39,8 +41,15 @@ struct NativeLevelPoint
 	u8 rgb[3];
 };
 
+struct NativeLevelTexture
+{
+	u16 page, clut;
+	u8 format, left, top, right, bottom;
+};
+
 struct NativeLevelFaces
 {
+	struct NativeLevelTexture water;
 	float viewRows[4][3][4];
 	float lens[4][3];
 	unsigned viewCount, currentView;
@@ -76,6 +85,7 @@ static inline void NativeLevelFaces_Release(struct NativeLevelFaces *faces)
 
 static inline void NativeLevelFaces_Begin(struct NativeLevelFaces *faces)
 {
+	faces->water = (struct NativeLevelTexture){0};
 	faces->viewCount = 0;
 	faces->currentView = 0;
 	faces->pointCount = 0;

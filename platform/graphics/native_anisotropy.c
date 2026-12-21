@@ -1,6 +1,7 @@
 // Included by native_renderer.c. Cache decoded UV rectangles independently so
 // mip generation and edge filtering cannot reach neighbouring atlas entries.
 #include <platform/native_renderer.h>
+#include <platform/graphics/native_level_faces.h>
 #include <platform/native_perf.h>
 #include <emmintrin.h>
 #include <string.h>
@@ -17,11 +18,7 @@ enum
 	FILTER_BASE_ONLY = -2,
 };
 
-typedef struct
-{
-	u16 page, clut;
-	u8 format, left, top, right, bottom;
-} FilterRegion;
+typedef struct NativeLevelTexture FilterRegion;
 
 typedef struct
 {
@@ -153,8 +150,17 @@ internal FilterRegion NativeFilter_CommandRegion(const struct NativeLevelTriangl
 	const __m128i lo = _mm_min_epu8(_mm_min_epu8(uv, b), c);
 	const __m128i hi = _mm_max_epu8(_mm_max_epu8(uv, b), c);
 	const u32 bounds = _mm_cvtsi128_si32(_mm_unpacklo_epi16(lo, hi));
-	return (FilterRegion){t->page, t->format == TF_16_BIT ? 0 : t->clut, t->format,
-	                      (u8)bounds, (u8)(bounds >> 8), (u8)(bounds >> 16), (u8)(bounds >> 24)};
+	const FilterRegion r = {t->page, t->format == TF_16_BIT ? 0 : t->clut, t->format,
+	                        (u8)bounds, (u8)(bounds >> 8), (u8)(bounds >> 16), (u8)(bounds >> 24)};
+	// Animated UVs move inside one reflection map. Share its mip chain and
+	// keep each triangle's UVs relative to the same texture origin.
+	const FilterRegion water = nativeLevelFaces.water;
+	if (water.right && r.page == water.page && r.clut == water.clut && r.format == water.format &&
+	    r.left >= water.left && r.top >= water.top && r.right <= water.right && r.bottom <= water.bottom)
+	{
+		return water;
+	}
+	return r;
 }
 
 internal bool NativeFilter_Same(FilterRegion a, FilterRegion b)
@@ -471,6 +477,10 @@ internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct Na
 			{
 				break;
 			}
+		}
+		if (r.format == NATIVE_SOLID_FORMAT)
+		{
+			continue;
 		}
 		const int extent = SDL_max(r.right - r.left, r.bottom - r.top) + 1;
 		int bank = 0;

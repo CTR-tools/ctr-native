@@ -477,6 +477,7 @@ static void SceneRedraw_Shutdown(void)
 		printf("[ModelPose] decoded=%zu reused=%zu\n", renderPoseCache.decoded, renderPoseCache.reused);
 	}
 	RenderPoseCache_Release(&renderPoseCache);
+	RenderFaceOrder_Release(&renderFaceOrder);
 	NativeModels_Release();
 	NativeGpu_ReleaseScreenMotion();
 	NativePgxp_Shutdown();

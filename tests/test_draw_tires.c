@@ -9,6 +9,7 @@ struct sData sdata_static;
 #include "platform/native_gte_core.c"
 #include "platform/native_inline_c.c"
 #include "game/DrawTires.c"
+#include "game/MAIN/ScenePackets.h"
 #include "game/Vehicle/VehGroundSkids.c"
 
 u8 *gCTRNativeScratchpadBase;
@@ -148,7 +149,10 @@ static int AxesAndProjectionStayBounded(int reflected)
 			}
 			struct NativeQuadPoint direct[4];
 			const struct DrawTiresProjectedWheel wheel = DrawTires_ProjectNative(&scratch, &inst, &pb, 0, reflected, direct);
-			if (wheel.selectedOTSlot != wheel.selectedOT + (z / 32) * 4)
+			const int modelZ = z / 4 < MODEL_FAR_DEPTH ? z : z / 4;
+			const u32 depth = 3 * modelZ * (FP_ONE / 3);
+			if (wheel.selectedOTSlot != wheel.selectedOT + (int)(depth >> FACE_OT_SHIFT) * 4 ||
+			    wheel.fineDepth != RenderFaceOrder_FineDepth(depth))
 			{
 				printf("incorrect wheel depth at z=%d\n", z);
 				return 0;
@@ -448,6 +452,56 @@ static void TestWideProjectionCompatibility(void)
 	g_config.renderer = RENDERER_CLASSIC;
 }
 
+static void TestHubDepth(void)
+{
+	CTR_TEST_SECTION("Wheel and model share the same camera-space origin");
+	const s16 row[] = {FP_ONE / 2, 0, 3547};
+	const int hub[] = {144, 64, -96};
+	const int local = (144 * row[0] - 96 * row[2]) >> 12;
+	for (int x = -8; x <= 8; x++)
+	{
+		const int origin[] = {x, 0, 243};
+		const int view = (x * row[0] + 243 * row[2]) >> 12;
+		const int model = 4 * view + local;
+		CTR_TEST_CHECK_EQ(DrawTires_HubDepth(row, origin, hub, 0), (u32)(3 * model * (FP_ONE / 3)),
+		                  "fractional camera movement cannot bias a hub against a coincident face");
+	}
+	const s16 forward[] = {0, 0, FP_ONE};
+	const int far[] = {0, 0, MODEL_FAR_DEPTH};
+	CTR_TEST_CHECK_EQ(DrawTires_HubDepth(forward, far, hub, 0), (u32)RenderFaceOrder_Average(3 * (MODEL_FAR_DEPTH - 24)),
+	                  "the wheel offset changes scale with the model at the far threshold");
+}
+
+static void TestWheelOrder(void)
+{
+	CTR_TEST_SECTION("Native wheels share the model's fine depth order");
+	g_config.renderer = RENDERER_NATIVE;
+	u32 slot, fender, body;
+	SceneOrder_Begin(&slot, 1);
+	struct RenderFaceOrder order = {0};
+	RenderFaceOrder_Queue(&order, &slot, &body, 24 * FP_ONE);
+	RenderFaceOrder_Queue(&order, &slot, &fender, 8 * FP_ONE);
+	RenderFaceOrder_Flush(&order);
+	struct DrawTiresScratch scratch = {.otRangeStart = (int)&slot, .otRangeEnd = (int)&slot};
+	int selected = (int)&slot;
+	DrawTires_CornerOrder(&scratch, 7, &selected);
+	CTR_TEST_CHECK_EQ(selected, (int)&slot, "reversing the sprite preserves native depth");
+
+	POLY_FT4 wheel = {0}, tied = {0};
+	DrawTires_LinkPrimitive(&scratch, &wheel, selected, FACE_FINE_COUNT / 2);
+	DrawTires_LinkPrimitive(&scratch, &tied, selected, FACE_FINE_COUNT / 2);
+	struct SceneCursor cursor = {.head = slot};
+	size_t budget = 8;
+	void *expected[] = {&body, &tied, &wheel, &fender, NULL};
+	for (size_t i = 0; i < len(expected); i++)
+	{
+		CTR_TEST_CHECK(SceneCursor_Next(&cursor, &budget) == expected[i], "wheels stay between body and fender and prepend on ties");
+	}
+	RenderFaceOrder_Release(&order);
+	SceneOrder_Shutdown();
+	g_config.renderer = RENDERER_CLASSIC;
+}
+
 static void TestCoincidentCorners(void)
 {
 	CTR_TEST_SECTION("Wheels and shadows retain distinct depths at identical screen coordinates");
@@ -517,6 +571,8 @@ static void TestSkidSegment(void)
 int main(void)
 {
 	TestSkidSegment();
+	TestHubDepth();
+	TestWheelOrder();
 	TestCoincidentCorners();
 	setbuf(stdout, NULL);
 	CTR_TEST_SECTION("wheel square roots retain their GTE side effects");

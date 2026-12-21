@@ -126,6 +126,7 @@ static TextureID s_expectedTexture;
 static int s_targetW;
 static int s_targetH;
 static int s_draws;
+static int s_levelPasses;
 static int s_resizes;
 static int s_semiTransPass;
 static int s_debugDepth;
@@ -195,7 +196,13 @@ enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTri
 void NativeRenderer_EndSubmission(void) {}
 void NativeRenderer_DrawTriangles(int first, int triangles, bool level)
 {
-	CTR_TEST_CHECK(!level, "UI uses regular vertices");
+	if (level)
+	{
+		CTR_TEST_CHECK_EQ(s_semiTransPass, s_levelPasses ? NATIVE_STP_LEVEL_BLENDED : NATIVE_STP_LEVEL_OPAQUE,
+		                  "mixed level batches draw opaque texels before blending");
+		CTR_TEST_CHECK_EQ(s_blend, s_levelPasses ? BM_AVERAGE : BM_NONE, "only the opaque pass writes depth");
+		s_levelPasses++;
+	}
 	CTR_TEST_CHECK(first == 6 && triangles == 2, "the split retains its vertex range");
 	CTR_TEST_CHECK_EQ(s_boundTexture, s_expectedTexture,
 	                  "target resizing cannot discard the sampler needed by the clear or model");
@@ -764,12 +771,13 @@ int main(void)
 	level.command.code = NATIVE_LEVEL_QUAD | NativeLevel_ViewBits(3);
 	memset(level.command.base, 0, sizeof(level.command.base));
 	level.command.corners[0] = NATIVE_LEVEL_GENERATED | 2;
-	level.command.corners[1] = 0;
+	level.command.corners[1] = 4 << NATIVE_LEVEL_PRIORITY_SHIFT;
 	level.command.corners[2] = 3;
 	level.command.corners[3] = 1;
 	int start = s_gpu.levelCount;
 	NativeGpu_TryNativePacket(tag, tag->len);
-	CTR_TEST_CHECK(t[start].source == 7 && t[start + 1].source == 7 && t[start + 1].format == TF_8_BIT, "generated quad copies format and source");
+	CTR_TEST_CHECK(t[start].source == (7 | (4 << 3)) && t[start + 1].source == t[start].source && t[start + 1].format == TF_8_BIT,
+	               "both sign triangles retain priority, camera, generated source and format");
 	CTR_TEST_CHECK(!memcmp(t[start].corners, (u8[]){2,0,1}, 3) && !memcmp(t[start+1].corners, (u8[]){0,1,3}, 3),
 	               "generated triangles retain point indices and winding");
 	level.command.corners[3] = 4;
@@ -815,6 +823,38 @@ int main(void)
 	NativeGpu_TryNativePacket(&sampleModel.tag, sampleModel.tag.len);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[3].x == offsetX + 11.25f && !v[3].w && !v[4].w && !v[5].w &&
 	               !v[3].u && !v[3].v, "one missing depth keeps an untextured sample affine");
+	CTR_TEST_SECTION("Opaque model faces share sampler state without reordering");
+	const int modelDfe = activeDrawEnv.dfe;
+	activeDrawEnv.dfe = 1;
+	ClearSplits();
+	bool append = NativeGpu_DrawModelCommand(&model.command, false, false);
+	CTR_TEST_CHECK(append, "an opaque indexed face starts a model run");
+	append = NativeGpu_DrawModelCommand(&sampleModel.command, false, append);
+	CTR_TEST_CHECK(append, "solid faces can extend the same model run");
+	NativeGpu_DrawModelCommand(&model.command, false, append);
+	CTR_TEST_CHECK(s_gpu.splitIndex == 1 && s_gpu.vertexIndex == 9 && s_gpu.splits[1].textureId == VRAM_TEXTURE,
+	               "a solid face between two indexed faces does not break the draw");
+	CTR_TEST_CHECK(v[0].format == TF_4_BIT && v[3].format == NATIVE_SOLID_FORMAT && v[5].format == NATIVE_SOLID_FORMAT &&
+	               v[6].format == TF_4_BIT && v[3].x == offsetX + 11.25f, "the middle triangle retains its position and solid format");
+	sampleModel.command.code |= NATIVE_MODEL_BLEND;
+	CTR_TEST_CHECK(!NativeGpu_DrawModelCommand(&sampleModel.command, false, true), "blending ends an opaque run");
+	CTR_TEST_CHECK(s_gpu.splitIndex == 2 && s_gpu.splits[2].textureId == WHITE_TEXTURE, "blended faces retain their own draw");
+	sampleModel.command.code &= ~NATIVE_MODEL_BLEND;
+	CTR_TEST_SECTION("Opaque runs preserve stream boundaries");
+	ClearSplits();
+	nativeLevelFaces.viewCount = 1;
+	struct NativeLevelCommand face = {.code = NATIVE_LEVEL_TRI};
+	bool run = false;
+	NativeGpu_TryPacket(&model.command, NATIVE_MODEL_WORDS, &run);
+	NativeGpu_TryPacket(&face, NATIVE_LEVEL_WORDS, &run);
+	face.uv[1] = (u32)TF_8_BIT << 23;
+	NativeGpu_TryPacket(&face, NATIVE_LEVEL_WORDS, &run);
+	NativeGpu_TryPacket(&sampleModel.command, NATIVE_MODEL_WORDS, &run);
+	CTR_TEST_CHECK(run && s_gpu.splitIndex == 3 && s_gpu.splits[2].levelTriangles && !s_gpu.splits[3].levelTriangles,
+	               "returning to model vertices after two level faces opens a new split");
+	CTR_TEST_CHECK(t[0].format == TF_4_BIT && t[1].format == TF_8_BIT, "the second level face keeps its own texture depth");
+	nativeLevelFaces.viewCount = 0;
+	activeDrawEnv.dfe = modelDfe;
 	struct NativeModelStream *sampleStream = NativeModels_Begin(true);
 	CTR_TEST_CHECK(!NativeModels_Get(&sampleModel.command) && NativeModels_Get(&model.command), "new sample retains confirmed models");
 	CTR_TEST_SECTION("Native ghosts subtract their mask before drawing the body");
@@ -1033,6 +1073,14 @@ int main(void)
 			CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[j].format, TF_8_BIT + offset, "only mixed vertices select STP coverage");
 		}
 	}
+	CTR_TEST_SECTION("merged level triangles retain opaque depth coverage");
+	GPUDrawSplit levelBatch = MakeSplit(512, 216, VRAM_TEXTURE);
+	levelBatch.drawOnScreen = 1;
+	levelBatch.levelTriangles = true;
+	levelBatch.blendMode = BM_AVERAGE_STP;
+	DrawSplit(&levelBatch);
+	CTR_TEST_CHECK_EQ(s_levelPasses, 2, "one opaque and one blended pass for the entire batch");
+	CTR_TEST_CHECK_EQ(s_semiTransPass, NATIVE_STP_ALL, "level coverage does not leak to subsequent draws");
 	s_dualSource = false;
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();

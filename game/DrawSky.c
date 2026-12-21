@@ -3,22 +3,12 @@
 
 struct DrawSkyContext
 {
-	struct EffectView view;
+	const struct PushBuffer *pb;
 	const struct ShortVertex *verts;
 	u32 *ot;
 	u32 screenBounds;
 	const u8 *primGuardEnd;
 };
-
-struct DrawSkyScratch
-{
-	u32 baseFaceOffset;
-	u32 baseCountOffset;
-};
-
-CTR_STATIC_ASSERT(sizeof(struct DrawSkyScratch) == 0x8);
-CTR_STATIC_ASSERT(offsetof(struct DrawSkyScratch, baseFaceOffset) == 0x0);
-CTR_STATIC_ASSERT(offsetof(struct DrawSkyScratch, baseCountOffset) == 0x4);
 
 static u32 DrawSky_ReadWord(const void *base, int offset)
 {
@@ -80,53 +70,110 @@ static void DrawSky_EmitPrimitive(u32 **primCursor, u32 *ot)
 	*primCursor = (u32 *)(poly + 1);
 }
 
-static u32 *DrawSky_Piece(struct Skybox *skybox, struct DrawSkyContext *ctx, int faceIndex, int countIndex, u32 *prim)
+struct SkyPoint
 {
-	u32 numFaces = (u16)skybox->numFaces[countIndex];
-	const struct SkyboxFace *face = skybox->ptrFaces[faceIndex];
+	double x, y, z;
+	u32 color;
+};
 
-	if (numFaces == 0)
+static struct SkyPoint DrawSky_Intersect(struct SkyPoint a, struct SkyPoint b)
+{
+	const double t = (1 - a.z) / (b.z - a.z);
+	struct SkyPoint p = {a.x + t * (b.x - a.x), a.y + t * (b.y - a.y), 1, 0};
+	for (int shift = 0; shift < 24; shift += 8)
+	{
+		const int start = (u8)(a.color >> shift);
+		const int end = (u8)(b.color >> shift);
+		p.color |= (u32)(start + t * (end - start) + 0.5) << shift;
+	}
+	return p;
+}
+
+// Sky vertices are directions. Clip only at positive depth, before dividing.
+// The GPU clips the projected polygon to the viewport.
+static int DrawSky_Clip(const struct SkyPoint input[3], struct SkyPoint output[4])
+{
+	int count = 0;
+	struct SkyPoint a = input[2];
+	for (int i = 0; i < 3; i++)
+	{
+		const struct SkyPoint b = input[i];
+		if ((a.z < 1 && b.z > 1) || (a.z > 1 && b.z < 1))
+		{
+			output[count++] = DrawSky_Intersect(a, b);
+		}
+		if (b.z >= 1)
+		{
+			output[count++] = b;
+		}
+		a = b;
+	}
+	return count;
+}
+
+static u32 *DrawSky_NativeFace(const struct DrawSkyContext *ctx, const struct SkyboxFace *face, u32 *prim, u32 *ot)
+{
+	const struct PushBuffer *pb = ctx->pb;
+	const int offsets[] = {face->A, face->B, face->C};
+	struct SkyPoint input[3], clipped[4];
+	for (int i = 0; i < 3; i++)
+	{
+		const struct ShortVertex *v = (const void *)((const char *)ctx->verts + offsets[i]);
+		double pos[3];
+		for (int j = 0; j < 3; j++)
+		{
+			const s16 *r = pb->matrix_ViewProj.m[j];
+			pos[j] = ((double)r[0] * v->Position.vx + (double)r[1] * v->Position.vy + (double)r[2] * v->Position.vz) / FP_ONE;
+		}
+		input[i] = (struct SkyPoint){pos[0], pos[1], pos[2], DrawSky_ReadWord(&v->Color, 0)};
+	}
+	const int count = DrawSky_Clip(input, clipped);
+	if (count < 3)
 	{
 		return prim;
 	}
+	struct NativeEffectPoint points[4];
+	u32 colors[4];
+	unsigned outside = 0xf;
+	for (int i = 0; i < count; i++)
+	{
+		const double scale = (u16)pb->distanceToScreen_PREV / clipped[i].z;
+		const float x = pb->rect.w * 0.5 + scale * clipped[i].x;
+		const float y = pb->rect.h * 0.5 + scale * clipped[i].y;
+		outside &= (x < 0) | ((x > pb->rect.w) << 1) | ((y < 0) << 2) | ((y > pb->rect.h) << 3);
+		// Native quads expect strip order, clipping returns perimeter order.
+		const int slot = count == 4 && i >= 2 ? 5 - i : i;
+		points[slot] = (struct NativeEffectPoint){x, y};
+		colors[slot] = clipped[i].color;
+	}
+	if (outside)
+	{
+		return prim;
+	}
+	const unsigned flags = NATIVE_SKY_GRADIENT | ((input[0].color >> 24) & NATIVE_SKY_BLEND) |
+	                       (count == 4 ? NATIVE_SKY_QUAD : 0);
+	return ProjectedEffects_Sky(prim, ctx->primGuardEnd, ot, NULL, colors, flags, points);
+}
 
+static u32 *DrawSky_Piece(struct Skybox *skybox, struct DrawSkyContext *ctx, int index, u32 *prim)
+{
+	const u32 numFaces = (u16)skybox->numFaces[index];
+	const struct SkyboxFace *face = skybox->ptrFaces[index];
+	const bool native = g_config.renderer == RENDERER_NATIVE;
+	const size_t bytes = native ? (NATIVE_SKY_TRI_WORDS + 1) * sizeof(u32) : sizeof(POLY_G3);
 	for (u32 i = 0; i < numFaces; i++, face++)
 	{
-		// Custom skies can exceed retail's per-level primitive budget. Stop before
-		// projecting more faces once no complete packet fits (CTR Archipelago).
-		size_t bytes = g_config.renderer == RENDERER_NATIVE ? (NATIVE_SKY_TRI_WORDS + 1) * sizeof(u32) : sizeof(POLY_G3);
 		if (!ProjectedEffects_HasRoom(prim, ctx->primGuardEnd, bytes))
 		{
 			break;
 		}
 		u32 *ot = (u32 *)(void *)((char *)ctx->ot + (s16)face->D);
-		u32 sxy0;
-		u32 sxy1;
-		u32 sxy2;
-		u32 gteFlag;
-
-		if (g_config.renderer == RENDERER_NATIVE)
+		if (native)
 		{
-			const int offsets[] = {face->A, face->B, face->C};
-			struct NativeEffectPoint points[3];
-			u32 xy[3], colors[3];
-			gteFlag = 0;
-			for (int k = 0; k < 3; k++)
-			{
-				const struct ShortVertex *vertex = (const void *)((const char *)ctx->verts + offsets[k]);
-				const NativeProjectionVertex v = EffectView_Project(&ctx->view, DrawSky_ReadWord(&vertex->Position, 0),
-				                                                    (s16)DrawSky_ReadWord(&vertex->Position, 4), &gteFlag);
-				xy[k] = v.value;
-				colors[k] = DrawSky_ReadWord(&vertex->Color, 0);
-				points[k] = (struct NativeEffectPoint){v.x, v.y};
-			}
-			if (DrawSky_IsVisible(gteFlag, xy[0], xy[1], xy[2], ctx->screenBounds))
-			{
-				const unsigned flags = NATIVE_SKY_GRADIENT | ((colors[0] >> 24) & NATIVE_SKY_BLEND);
-				prim = ProjectedEffects_Sky(prim, ctx->primGuardEnd, ot, xy, colors, flags, points);
-			}
+			prim = DrawSky_NativeFace(ctx, face, prim, ot);
 			continue;
 		}
+		u32 sxy0, sxy1, sxy2, gteFlag;
 		DrawSky_LoadFaceVertices(ctx, face);
 		gte_rtpt_b();
 
@@ -149,64 +196,42 @@ void DrawSky_Full(void *skybox, struct PushBuffer *pb, struct PrimMem *primMem)
 	struct Skybox *sky = skybox;
 	u32 *prim = (u32 *)primMem->cursor;
 
-	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores ra and s0-s2 in scratchpad 0x00-0x0c.
-	// Native C relies on the host ABI because the only retail data temporaries live in 0x10 and 0x14 and are explicit below.
-	if (sky != NULL)
+	if (!sky)
 	{
-		struct DrawSkyScratch *scratch = CTR_SCRATCHPAD_PTR(struct DrawSkyScratch, 0x10);
-		struct DrawSkyContext ctx;
-		u32 baseFaceOffset;
-		u32 baseCountOffset;
-		int faceIndex;
-		int countIndex;
-
-		ctx.view = EffectView_Begin(pb);
-		ctx.view.camera = NULL;
-		if (g_config.renderer != RENDERER_NATIVE)
-		{
-			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
-			CTC2(0, 5);
-			CTC2(0, 6);
-			CTC2(0, 7);
-		}
-
-		baseFaceOffset = ((DrawSky_ReadWord(pb, 0x08) + 0x500) >> 7) & 0x1c;
-		baseCountOffset = (baseFaceOffset >> 1) & 0xe;
-
-		scratch->baseFaceOffset = baseFaceOffset;
-		scratch->baseCountOffset = baseCountOffset;
-
-		ctx.verts = sky->ptrVertex;
-		ctx.ot = &pb->ptrOT[0x3ff];
-		ctx.screenBounds = DrawSky_ReadWord(pb, 0x20);
-		ctx.primGuardEnd = primMem->guardEnd;
-
-		faceIndex = (int)(baseFaceOffset >> 2);
-		countIndex = (int)(baseCountOffset >> 1);
-		prim = DrawSky_Piece(sky, &ctx, faceIndex, countIndex, prim);
-
-		baseFaceOffset = (baseFaceOffset + 4) & 0x1c;
-		baseCountOffset = (baseCountOffset + 2) & 0xe;
-		faceIndex = (int)(baseFaceOffset >> 2);
-		countIndex = (int)(baseCountOffset >> 1);
-		prim = DrawSky_Piece(sky, &ctx, faceIndex, countIndex, prim);
-
-		baseFaceOffset = (scratch->baseFaceOffset - 4) & 0x1c;
-		baseCountOffset = (scratch->baseCountOffset - 2) & 0xe;
-		faceIndex = (int)(baseFaceOffset >> 2);
-		countIndex = (int)(baseCountOffset >> 1);
-		prim = DrawSky_Piece(sky, &ctx, faceIndex, countIndex, prim);
-
-		baseFaceOffset = (scratch->baseFaceOffset - 8) & 0x1c;
-		baseCountOffset = (scratch->baseCountOffset - 4) & 0xe;
-		faceIndex = (int)(baseFaceOffset >> 2);
-		countIndex = (int)(baseCountOffset >> 1);
-		prim = DrawSky_Piece(sky, &ctx, faceIndex, countIndex, prim);
+		return;
 	}
+	struct DrawSkyContext ctx = {
+	    .pb = pb,
+	    .verts = sky->ptrVertex,
+	    .ot = &pb->ptrOT[0x3ff],
+	    .screenBounds = DrawSky_ReadWord(pb, 0x20),
+	    .primGuardEnd = primMem->guardEnd,
+	};
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		// Custom faces can span multiple sectors. Keep their order stable across yaw changes.
+		for (int i = 0; i < NUM_SKYBOX_SEGMENTS; i++)
+		{
+			prim = DrawSky_Piece(sky, &ctx, i, prim);
+		}
+	}
+	else
+	{
+		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
+		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
+		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
+		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
+		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+		CTC2(0, 5);
+		CTC2(0, 6);
+		CTC2(0, 7);
 
+		const int base = ((DrawSky_ReadWord(pb, 0x08) + 0x500) >> 9) & 7;
+		const int offsets[] = {0, 1, -1, -2};
+		for (size_t i = 0; i < len(offsets); i++)
+		{
+			prim = DrawSky_Piece(sky, &ctx, (base + offsets[i]) & 7, prim);
+		}
+	}
 	primMem->cursor = prim;
 }

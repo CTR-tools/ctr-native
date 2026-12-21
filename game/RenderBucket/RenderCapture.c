@@ -1,11 +1,13 @@
 #include "ScreenElements.h"
 #include "RenderPoseCache.h"
+#include "RenderFaceOrder.h"
 #include <platform/native_gpu.h>
 #include "../MAIN/ScenePackets.h"
 #include "../MAIN/SceneRenderer.h"
 
 struct ScreenElementCapture screenElements;
 static struct RenderPoseCache renderPoseCache;
+static struct RenderFaceOrder renderFaceOrder;
 
 // Borrowed data is usable only inside this tick, before DrawOTag consumes it.
 struct RenderCandidate

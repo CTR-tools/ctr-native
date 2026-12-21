@@ -3,6 +3,7 @@
 
 #include <platform/native_pgxp.h>
 #include "RenderPose.h"
+#include "RenderMatrix.h"
 #include "../CameraView.h"
 
 // Exact counterpart of GetViewPosition + AdjustViewPositionForMvp.
@@ -39,11 +40,11 @@ static void RenderBucket_StoreMvpTranslationPrecise(struct PushBuffer *pb, const
 
 	// Mirror RenderBucket_AdjustViewPositionForMvp: near instances are shifted up
 	// to the full-scale model matrix, and DRAW_HUGE shifts them back down.
-	if ((s32)((u32)viewDepth - 0x1000u) < 0)
+	if (RenderMatrix_ModelShift(viewDepth))
 	{
-		result[0] *= 4.0;
-		result[1] *= 4.0;
-		result[2] *= 4.0;
+		result[0] *= MODEL_COORD_SCALE;
+		result[1] *= MODEL_COORD_SCALE;
+		result[2] *= MODEL_COORD_SCALE;
 	}
 	if ((pose->flags & DRAW_HUGE) != 0)
 	{

@@ -4,6 +4,11 @@
 #include "../MAIN/PresentationPhase.h"
 #include "RenderRotation.h"
 
+static inline bool RenderPose_IsTurboFrame(const struct Instance *inst)
+{
+	return inst->model && inst->model->id >= STATIC_TURBO_EFFECT && inst->model->id <= STATIC_TURBO_EFFECT7;
+}
+
 // Value data only. Resolve the frame against the LOD chosen for each view.
 struct RenderPose
 {

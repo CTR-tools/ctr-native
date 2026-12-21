@@ -204,6 +204,15 @@ int main(void)
 	const u64 before = s_filterClock;
 	NativeRenderer_PrepareTextures(shared, 9, false);
 	CTR_TEST_CHECK(s_filterClock == before + 2, "shared rectangle uses one lookup, changed bounds start another");
+	GrVertex mixed[9] = {
+	    {.clut = 1, .u = 1}, {.u = 3}, {.u = 2},
+	    {.format = NATIVE_SOLID_FORMAT}, {.format = NATIVE_SOLID_FORMAT}, {.format = NATIVE_SOLID_FORMAT},
+	    {.clut = 1, .u = 1}, {.u = 4}, {.u = 2},
+	};
+	NativeRenderer_PrepareTextures(mixed, 9, false);
+	CTR_TEST_CHECK(s_filterClock == before + 4 && mixed[0].format == FILTER_DECODED &&
+	               mixed[3].format == NATIVE_SOLID_FORMAT && mixed[8].format == FILTER_DECODED,
+	               "solid faces skip atlas lookups and retain their format between decoded runs");
 	CTR_TEST_CHECK(shared[0].page == shared[5].page && shared[3].u == 2 && shared[5].u == 0 &&
 	               shared[8].format == FILTER_DECODED, "all corners retain their own UVs across runs");
 	NativeFilter_EndBatch();
@@ -301,6 +310,28 @@ int main(void)
 	NativeRenderer_PrepareTextures(hud, 3, true);
 	CTR_TEST_CHECK(hud[0].format == FILTER_BASE_ONLY && uploads == 3, "HUD reuses world layers at base resolution");
 	NativeFilter_EndBatch();
+	NativeFilter_Shutdown();
+	CTR_TEST_SECTION("Animated level UVs");
+	nativeLevelFaces.water = (FilterRegion){0, 1, TF_4_BIT, 16, 32, 31, 47};
+	struct NativeLevelTriangle wave = {.clut = 1, .uv = {0x2112, 0x2213, 0x2614}};
+	const int beforeWater = uploads;
+	draw = wave;
+	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
+	NativeFilter_EndBatch();
+	CTR_TEST_CHECK(draw.format == FILTER_DECODED && draw.uv[0] == 0x0102, "water retains the offset within its map");
+	wave.uv[0] = 0x2011;
+	draw = wave;
+	NativeRenderer_PrepareLevelAnisotropy(&draw, 1);
+	NativeFilter_EndBatch();
+	CTR_TEST_CHECK(uploads == beforeWater + 1 && draw.uv[0] == 1, "moving UVs reuse the same mip chain");
+	wave.clut++;
+	CTR_TEST_CHECK(NativeFilter_CommandRegion(&wave).left == 17, "another palette keeps its own bounds");
+	wave.clut--;
+	wave.uv[2] = 0x3014;
+	CTR_TEST_CHECK(NativeFilter_CommandRegion(&wave).bottom == 48, "a triangle crossing the map edge keeps its bounds");
+	NativeLevelFaces_Begin(&nativeLevelFaces);
+	wave.uv[2] = 0x2614;
+	CTR_TEST_CHECK(NativeFilter_CommandRegion(&wave).left == 17, "a new frame drops the map");
 	NativeFilter_Shutdown();
 	s_vram.gpuNewerTiles[0] = 1;
 	draw = source;

@@ -15,6 +15,16 @@
 
 #define NATIVE_DRAW_DISTANCE_SCALE 4
 
+static inline int NativeDrawDistance_ExhaustLimit(int limit, bool extended)
+{
+	return extended ? limit * NATIVE_DRAW_DISTANCE_SCALE : limit;
+}
+
+static inline int NativeDrawDistance_TurboFadeDepth(int depth, bool extended)
+{
+	return extended ? depth / NATIVE_DRAW_DISTANCE_SCALE : depth;
+}
+
 // Retail's far clip: how far the frustum corner direction is extrapolated to
 // land on the plane. A length in world units, not a ratio, so it is the one
 // number here that starts from a constant instead of a caller-supplied value.

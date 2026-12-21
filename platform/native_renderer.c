@@ -530,7 +530,8 @@ static void NativeRenderer_PrepareScene(void)
 	}
 	else
 	{
-		glClear(GL_STENCIL_BUFFER_BIT);
+		NativeRenderer_SetScissorState(0);
+		glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 	}
 	NativePerf_DetailEnd(NATIVE_DETAIL_GL_SEED, seedStart);
 	NativeRenderer_SetViewPort(0, 0, s_mainRenderTarget.width, s_mainRenderTarget.height);
@@ -720,6 +721,12 @@ internal void NativeRenderer_UpdatePresentationViewport(void)
 	s_presentViewport.y = (g_windowHeight - viewportH) / 2;
 }
 
+// Only the confirmed and interpolated scenes draw the level mesh.
+static GLenum NativeRenderer_StencilFormat(const struct NativeRenderTarget *target)
+{
+	return target == &s_mainRenderTarget || target == &s_sampleTarget ? GL_DEPTH24_STENCIL8 : GL_STENCIL_INDEX8;
+}
+
 internal void NativeRenderer_InitRenderTarget(struct NativeRenderTarget *target)
 {
 	target->texture = (TextureID)-1;
@@ -732,13 +739,15 @@ internal void NativeRenderer_InitRenderTarget(struct NativeRenderTarget *target)
 
 	glGenRenderbuffers(1, &target->stencilBuffer);
 	glBindRenderbuffer(GL_RENDERBUFFER, target->stencilBuffer);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, 1, 1);
+	const GLenum format = NativeRenderer_StencilFormat(target);
+	glRenderbufferStorage(GL_RENDERBUFFER, format, 1, 1);
 	glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
 	glGenFramebuffers(1, &target->framebuffer);
 	glBindFramebuffer(GL_FRAMEBUFFER, target->framebuffer);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target->texture, 0);
-	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, target->stencilBuffer);
+	const GLenum attachment = format == GL_DEPTH24_STENCIL8 ? GL_DEPTH_STENCIL_ATTACHMENT : GL_STENCIL_ATTACHMENT;
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER, target->stencilBuffer);
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 	{
 		NATIVE_RENDERER_ERROR("%s\n", "failed to create RGBA/stencil render target");
@@ -776,7 +785,7 @@ internal void NativeRenderer_EnsureRenderTarget(struct NativeRenderTarget *targe
 	glBindTexture(GL_TEXTURE_2D, 0);
 
 	glBindRenderbuffer(GL_RENDERBUFFER, target->stencilBuffer);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, width, height);
+	glRenderbufferStorage(GL_RENDERBUFFER, NativeRenderer_StencilFormat(target), width, height);
 	glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
 	target->width = width;
@@ -876,7 +885,7 @@ internal void NativeRenderer_LoadRenderTargetFromVRAM(struct NativeRenderTarget 
 		sourceHeight = 1;
 	}
 	NativeRenderer_DrawVRAMRegion(x, y, sourceWidth, sourceHeight);
-	glClear(GL_STENCIL_BUFFER_BIT);
+	glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 	glEnable(GL_STENCIL_TEST);
 
 	if (s_boundVertexBuffer >= 0)
@@ -1011,7 +1020,11 @@ GLint u_viewPaletteLoc;
 	"		if(visible < 0.5) { return true; }\n"                                                  \
 	"		if(psxSemiTransPass == 1 && nonStpVisible < 0.5) { return true; }\n"                   \
 	"		if(psxSemiTransPass == 2 && stpVisible < 0.5) { return true; }\n"                      \
-	"		if(psxSemiTransPass == 3 && v_mixedStp != 0 && max(stpVisible, nonStpVisible) < 0.5) { return true; }\n" \
+	"		if(psxSemiTransPass >= 3 && v_mixedStp != 0 && max(stpVisible, nonStpVisible) < 0.5) { return true; }\n" \
+	"		if(psxSemiTransPass >= LEVEL_OPAQUE) {\n" \
+	"			bool blended = v_mixedStp != 0 && stpVisible >= 0.5 && nonStpVisible < 0.5;\n" \
+	"			return blended != (psxSemiTransPass == LEVEL_BLENDED);\n" \
+	"		}\n" \
 	"		return false;\n"                                                                       \
 	"	}\n"
 
@@ -1041,6 +1054,7 @@ GLint u_viewPaletteLoc;
 #define GPU_FRAGMENT_SAMPLE_SHADER \
 	"	uniform sampler2D s_texture;\n" \
 	"	const vec2 c_VRAMTexel = vec2(1.0 / 1024.0);\n" \
+	"	vec3 expandPSXColor(vec3 rgb) { return floor(rgb * 31.0 + 0.5) * (8.0 / 255.0); }\n" \
 	"	vec4 sampleColor(vec2 tc) {\n" \
 	"		vec2 uv = tc;\n" \
 	"		if (v_format < 1.5) uv.x *= v_format < 0.5 ? 0.25 : 0.5;\n" \
@@ -1053,7 +1067,7 @@ GLint u_viewPaletteLoc;
 	"			else index = (word >> (int(mod(tc.x, 2.0)) * 8)) & 255;\n" \
 	"			c = texture2D(s_texture, v_page_clut.zw + vec2(float(index), 0.0) * c_VRAMTexel);\n" \
 	"		}\n" \
-	"		return vec4(floor(c.rgb * 31.0 + 0.5) * (8.0 / 255.0), c.a);\n" \
+	"		return vec4(expandPSXColor(c.rgb), c.a);\n" \
 	"	}\n" \
 	    "	uniform int bilinearFilter;\n"                                                                                                              \
 	    "	uniform int psxSemiTransPass;\n"                                                                                                            \
@@ -1135,7 +1149,8 @@ GLint u_viewPaletteLoc;
 	    "	}\n"                                                                                                                                        \
 	    "	void main() {\n"                                                                                                                            \
 	    "		vec4 color;\n"                                                                                                                             \
-	    "		if (bilinearFilter > 0 || v_format < 0.0) {\n"                                                                                           \
+	    "		if (v_format == SOLID_FORMAT) { color = vec4(expandPSXColor(vec3(1.0)), 1.0); }\n" \
+	    "		else if (bilinearFilter > 0 || v_format < 0.0) {\n" \
 	    "			color = v_format < 0.0 ? anisotropicTextureSample(v_texcoord.xy) : bilinearTextureSample(v_texcoord.xy);\n"                             \
 	    "			if(discardForSemiTransPass(sampledVisible, sampledStp, sampledNonStp)) { discard; }\n"                                                   \
 	    "		} else { color = nearestTextureSample(v_texcoord.xy); }\n"                                                                                 \
@@ -1186,9 +1201,17 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 // divide but makes the rasteriser interpolate varyings in perspective, which is
 // the perspective-correct texture mapping the option asks for. Affine polygons
 // keep w at 0 and multiply by 1, so this is a no-op in Classic.
+// Use a 64-unit near distance for the level's 24-bit depth buffer. At 16k
+// units a one-unit near plane loses about 16 world units per depth step.
+// Clamp closer corners to the near plane without clipping projected faces.
 #define GTE_PERSPECTIVE_CORRECTION                                                                          \
 	"	gl_Position = Projection * vec4(screen.xy, 0.0, 1.0);\n" \
-	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n"
+	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n" \
+	"	if (gl_VertexID >= COMMAND_FIRST) {\n" \
+	"		float w = gl_Position.w;\n" \
+	"		gl_Position.z = w - 2.0 * min(w, 64.0);\n" \
+	"		if (priority > 0.0) gl_Position.z = w * (1.0 - 128.0 / max(64.0, w - priority * 64.0));\n" \
+	"	}\n"
 
 #define GTE_VERTEX_SHADER                                                                                          \
 	"	attribute vec4 a_position; // x, y, PGXP w, unused\n"                                                       \
@@ -1201,6 +1224,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"uniform vec3 lens[4];\n" \
 	"uniform samplerBuffer modelTransforms;\n" \
 	"uniform usamplerBuffer levelCommands;\n" \
+	"uniform int psxSemiTransPass;\n" \
+	"bool mixedStpFormat(float code) { return code >= STP_FORMAT_OFFSET - 2.0; }\n" \
 	"uniform samplerBuffer levelPoints, levelColors;\n" \
 	"attribute vec2 a_levelOffset;\n" \
 	"vec2 unpackShorts(vec4 packedBytes) {\n" \
@@ -1223,6 +1248,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"	const vec2 c_UVFudge = vec2(0.00025, 0.00025);\n"                                                            \
 	"	void main() {\n"                                                                                             \
 	"    vec3 screen;\n" \
+	"    float priority = 0.0;\n" \
 	"    vec2 pageClut;\n" \
 	"    float formatCode;\n" \
 	"    if (gl_VertexID >= COMMAND_FIRST) {\n" \
@@ -1230,13 +1256,18 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"        int corner = relative % 3;\n" \
 	"        int id = relative - corner;\n" \
 	"        uvec4 first = texelFetch(levelCommands, id / 2);\n" \
-	"        uvec4 last = texelFetch(levelCommands, id / 2 + 1);\n" \
 	"        bool odd = (id & 1) != 0;\n" \
 	"        uvec2 a = odd ? first.zw : first.xy;\n" \
+	"        formatCode = float(int(a.y) >> 24);\n" \
+	"        // Clip opaque triangles before fetching their geometry on the second pass.\n" \
+	"        if (psxSemiTransPass == LEVEL_BLENDED && !mixedStpFormat(formatCode)) {\n" \
+	"            gl_Position = vec4(2.0, 0.0, 0.0, 1.0);\n" \
+	"            return;\n" \
+	"        }\n" \
+	"        uvec4 last = texelFetch(levelCommands, id / 2 + 1);\n" \
 	"        uvec2 b = odd ? last.xy : first.zw;\n" \
 	"        uvec2 c = odd ? last.zw : last.xy;\n" \
 	"        int slot = int(a.x + ((a.y >> (8 * corner)) & 255u));\n" \
-	"        formatCode = float(int(a.y) >> 24);\n" \
 	"        pageClut = vec2(b.x & 65535u, b.x >> 16);\n" \
 	"        vec2 offset = vec2(ivec2(int(b.y << 16), int(b.y)) >> 16);\n" \
 	"        uint uv = corner == 2 ? c.y : c.x >> (16 * corner);\n" \
@@ -1248,7 +1279,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"        } else {\n" \
 	"            p = residentPoint(slot, v_color);\n" \
 	"        }\n" \
-	"        vec3 levelPoint = projectPoint(p, int(c.y >> 25));\n" \
+	"        vec3 levelPoint = projectPoint(p, int((c.y >> 25) & 3u));\n" \
+	"        priority = float(c.y >> 27);\n" \
 	"        screen = vec3(levelPoint.xy + offset, levelPoint.z);\n" \
 	"    } else\n" \
 	"    {\n" \
@@ -1269,7 +1301,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"            v_color.a = 1.0;\n" \
 	"        }\n" \
 	"    }\n" \
-	"    v_mixedStp = int(formatCode >= STP_FORMAT_OFFSET - 2.0);\n" \
+	"    v_mixedStp = int(mixedStpFormat(formatCode));\n" \
 	"    v_format = formatCode - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
 	"		v_ditherCoord = screen.xy;\n" \
 	"		v_color.xyz *= v_texcoord.z;\n"                                                                             \
@@ -1338,9 +1370,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	                               "	#define attribute in\n"
 	                               "	#define texture2D texture\n";
 
-#undef GLSL_FLOAT
-#undef GLSL_FLOAT_LITERAL
-	const char *GLSL_HEADER_FRAG = "	precision lowp  int;\n"
+	const char *GLSL_HEADER_FRAG = "#define SOLID_FORMAT " GLSL_FLOAT(NATIVE_SOLID_FORMAT) "\n"
+	                               "	precision lowp  int;\n"
 	                               "	precision highp float;\n"
 	                               "	#define varying     in\n"
 	                               "	#define texture2D   texture\n"
@@ -1351,6 +1382,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	                               "out vec4 fragColor;\n"
 	                               "#endif\n";
 
+#undef GLSL_FLOAT
+#undef GLSL_FLOAT_LITERAL
 	char extra_vs_defines[1024];
 	char extra_fs_defines[1024];
 	extra_vs_defines[0] = 0;
@@ -1366,7 +1399,9 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	if (isPsxShader)
 	{
 		snprintf(extra_vs_defines + strlen(extra_vs_defines), sizeof(extra_vs_defines) - strlen(extra_vs_defines),
-		         "#define COMMAND_FIRST %d\n", (int)MAX_VERTEX_BUFFER_SIZE);
+		         "#define COMMAND_FIRST %d\n#define LEVEL_BLENDED %d\n", (int)MAX_VERTEX_BUFFER_SIZE, NATIVE_STP_LEVEL_BLENDED);
+		snprintf(extra_fs_defines + strlen(extra_fs_defines), sizeof(extra_fs_defines) - strlen(extra_fs_defines),
+		         "#define LEVEL_OPAQUE %d\n#define LEVEL_BLENDED %d\n", NATIVE_STP_LEVEL_OPAQUE, NATIVE_STP_LEVEL_BLENDED);
 	}
 
 	const char *vs_list_psx[] = {version, GLSL_HEADER_VERT, extra_vs_defines, gpu_shader_common, GTE_VERTEX_SHADER};
@@ -2397,7 +2432,7 @@ enum NativeClutBlend NativeRenderer_ClutBlend(u16 clut, bool eightBit)
 	return blend;
 }
 
-internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
+internal void NativeRenderer_MarkCpuVRAMWrite(int x, int y, int w, int h, bool uploaded)
 {
 	RECT16 rect;
 	s_clutStpEpoch++;
@@ -2408,13 +2443,16 @@ internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
 	}
 
 	NativeFilter_Invalidate(rect);
-	if (s_activeVram == s_sampleVram)
+	if (uploaded || s_activeVram == s_sampleVram)
 	{
 		// A temporary CPU write can be decoded before its packed upload.
 		NativeVram_IncludeWrite(&sampleGpuWrites, rect);
 	}
 	NativeVramMirror_Mark(&s_sampleMirror, rect.y, rect.h);
-	NativeRenderer_AppendCpuDirtyRect(&rect);
+	if (!uploaded)
+	{
+		NativeRenderer_AppendCpuDirtyRect(&rect);
+	}
 }
 
 internal void NativeRenderer_MarkGpuVRAMNewer(int x, int y, int w, int h)
@@ -2442,6 +2480,28 @@ internal void NativeRenderer_MarkGpuVRAMNewer(int x, int y, int w, int h)
 			s_vram.gpuNewerTiles[tileIndex >> 5] |= 1u << (tileIndex & 31);
 		}
 	}
+}
+
+// Clear the framebuffer in place instead of uploading a solid CPU image
+// while the previous draw still samples the same VRAM texture.
+internal void NativeRenderer_ClearVramTarget(int x, int y, int w, int h, u8 r, u8 g, u8 b)
+{
+	GLint target, box[4];
+	glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &target);
+	glGetIntegerv(GL_SCISSOR_BOX, box);
+	const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_glVramFramebuffer);
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(x, y, w, h);
+	// Match the normalized GL_UNSIGNED_SHORT_1_5_5_5_REV upload.
+	const GLfloat color[] = {(r >> 3) / 31.0f, (g >> 3) / 31.0f, (b >> 3) / 31.0f, 0.0f};
+	glClearBufferfv(GL_COLOR, 0, color);
+	glScissor(box[0], box[1], box[2], box[3]);
+	if (!scissor)
+	{
+		glDisable(GL_SCISSOR_TEST);
+	}
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target);
 }
 
 void NativeRenderer_ClearVRAM(int x, int y, int w, int h, u8 r, u8 g, u8 b)
@@ -2472,7 +2532,13 @@ void NativeRenderer_ClearVRAM(int x, int y, int w, int h, u8 r, u8 g, u8 b)
 		dst += VRAM_WIDTH;
 	}
 
-	NativeRenderer_MarkVRAMDirty(x, y, w, h);
+	const bool direct = s_glVramFramebuffer && !s_vram.cpuDirtyRectCount && w > 0 && h > 0 &&
+	                    !NativeFilter_Readable((RECT16){x, y, w, h});
+	if (direct)
+	{
+		NativeRenderer_ClearVramTarget(x, y, w, h, r, g, b);
+	}
+	NativeRenderer_MarkCpuVRAMWrite(x, y, w, h, direct);
 }
 
 void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b)
@@ -2544,7 +2610,7 @@ void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b)
 	NativeRenderer_SetScissorState(1);
 	glScissor(scissorX, scissorY, scissorW, scissorH);
 	glClearColor(NativeRenderer_PSXColorComponentFloat(r), NativeRenderer_PSXColorComponentFloat(g), NativeRenderer_PSXColorComponentFloat(b), 0.0f);
-	glClear(GL_COLOR_BUFFER_BIT);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	if (previousScissorEnabled)
 	{
@@ -2722,6 +2788,7 @@ void NativeRenderer_SetOffscreenState(const RECT16 *offscreenRect, int enable)
 		return;
 	}
 
+	NativeRenderer_EnableDepth(0);
 	if (enable)
 	{
 		if (s_previousOffscreenState)
@@ -2888,7 +2955,7 @@ void NativeRenderer_CopyVRAM(u16 *src, int x, int y, int w, int h, int dst_x, in
 		src += stride;
 	}
 
-	NativeRenderer_MarkVRAMDirty(dst_x, dst_y, w, h);
+	NativeRenderer_MarkCpuVRAMWrite(dst_x, dst_y, w, h, false);
 }
 
 void NativeRenderer_ReadVRAM(u16 *dst, int x, int y, int dst_w, int dst_h)
@@ -2939,7 +3006,7 @@ int NativeRenderer_RestoreVRAMState(const void *src, int srcSize)
 	// are rebuildable, so mark all of VRAM dirty and drop stale bindings.
 	s_vram.cpuDirtyRectCount = 0;
 	SDL_memset(s_vram.gpuNewerTiles, 0, sizeof(s_vram.gpuNewerTiles));
-	NativeRenderer_MarkVRAMDirty(0, 0, VRAM_WIDTH, VRAM_HEIGHT);
+	NativeRenderer_MarkCpuVRAMWrite(0, 0, VRAM_WIDTH, VRAM_HEIGHT, false);
 	s_mainRenderTarget.width = 0;
 	s_mainRenderTarget.height = 0;
 	s_offscreenRenderTarget.width = 0;
@@ -3069,7 +3136,14 @@ internal void NativeRenderer_EnableDepth(int enable)
 
 	s_previousDepthMode = enable;
 
-	glDisable(GL_DEPTH_TEST);
+	if (enable)
+	{
+		glEnable(GL_DEPTH_TEST);
+	}
+	else
+	{
+		glDisable(GL_DEPTH_TEST);
+	}
 }
 
 void NativeRenderer_SetStencilMode(int drawPrim)
@@ -3142,7 +3216,6 @@ void NativeRenderer_SetBlendMode(BlendMode blendMode)
 	if (blendMode == BM_NONE)
 	{
 		glDisable(GL_BLEND);
-		NativeRenderer_EnableDepth(1);
 	}
 	else
 	{
@@ -3150,7 +3223,6 @@ void NativeRenderer_SetBlendMode(BlendMode blendMode)
 		{
 			glEnable(GL_BLEND);
 		}
-		NativeRenderer_EnableDepth(0);
 		if (blendMode != s_configuredBlend)
 		{
 			NativeRenderer_ConfigureBlend(blendMode);
@@ -3250,12 +3322,20 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 
 void NativeRenderer_EndSubmission(void)
 {
+	NativeRenderer_EnableDepth(0);
 	NativeRenderer_MarkPhase(NATIVE_PHASE_SUBMIT);
 }
 
 void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
+	const bool levelDepth = level && !s_previousOffscreenState;
+	const bool readOnlyDepth = levelDepth && s_previousBlendMode != BM_NONE;
+	NativeRenderer_EnableDepth(levelDepth);
+	if (readOnlyDepth)
+	{
+		glDepthMask(GL_FALSE);
+	}
 	if (commandBound != level)
 	{
 		glBindVertexArray(level ? commandArray : s_glVertexArray[s_boundVertexBuffer]);
@@ -3274,6 +3354,10 @@ void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
 	else
 	{
 		glDrawArrays(GL_TRIANGLES, start_vertex, triangles * 3);
+	}
+	if (readOnlyDepth)
+	{
+		glDepthMask(GL_TRUE);
 	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
 }

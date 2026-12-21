@@ -43,10 +43,20 @@ static inline void NativeFrameClock_Advance(struct NativeFrameClock *clock)
 // sampling forever. Costs beyond a whole VBlank are equally unschedulable.
 static inline uint64_t NativeFrameClock_SampleBudget(uint64_t previous, uint64_t cost, uint64_t step)
 {
-	const uint64_t decayed = previous - previous / 8;
 	if (cost > step)
 	{
 		cost = step;
+	}
+	// After a transient stall, a completed fast draw is better evidence
+	// than an idle tick. Halve the excess while retaining a safety margin.
+	uint64_t decayed = previous - previous / 8;
+	if (cost && cost < decayed)
+	{
+		const uint64_t halfway = cost + (previous - cost) / 2;
+		if (halfway < decayed)
+		{
+			decayed = halfway;
+		}
 	}
 	return cost > decayed ? cost : decayed;
 }
@@ -62,9 +72,12 @@ static inline bool NativeFrameClock_PaceQueuedSwap(bool previous, uint64_t compl
 	return previous && completed - target <= margin;
 }
 
-static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clock, uint64_t now, uint64_t budget)
+// Only the intermediate callback has slack. Do not start a new draw
+// after it is due, or let a draw consume time reserved for the next slot.
+static inline bool NativeFrameClock_CanSample(const struct NativeFrameClock *clock, uint64_t now,
+                                                   uint64_t budget, uint64_t slack)
 {
-	return clock->step && now < clock->next && clock->next - now > budget;
+	return clock->step && now < clock->next && clock->next - now + slack > budget;
 }
 
 // A cold renderer can take longer than the interval between two callbacks.
@@ -125,11 +138,35 @@ static inline struct NativeTickFrames NativeFrameClock_Rate(struct NativeRefresh
 	};
 }
 
+// The confirmed image reaches the window after the flip callback. Align
+// software-paced swaps to that image without shifting the simulation phases.
+static inline uint64_t NativeFrameClock_SampleTarget(uint64_t start, uint64_t step, uint64_t offset,
+                                                    unsigned count, uint64_t confirmed)
+{
+	const uint64_t target = start + offset;
+	if (count < 3 || confirmed <= start || confirmed >= start + step)
+	{
+		return target;
+	}
+	// Reserve at least half the final slot for the next callback.
+	const uint64_t lag = confirmed - start;
+	const uint64_t limit = step / count;
+	const uint64_t shifted = target + (lag < limit ? lag : limit);
+	return offset <= step && shifted > start + step ? start + step : shifted;
+}
+
 // A busy first half may leave the midpoint undrawn. Retry once after
 // polling input, using the remaining budget before the confirmed flip.
-static inline bool NativeFrameClock_RetryMidpoint(unsigned count, unsigned remaining, bool attempted)
+static inline bool NativeFrameClock_RetryMidpoint(unsigned count, unsigned remaining, unsigned lastAttempt,
+                                                 uint64_t budget, uint64_t step, bool vsync)
 {
-	return count == 2 && remaining == 1 && !attempted;
+	if (remaining != 1 || count % 2 || lastAttempt >= count / 2)
+	{
+		return false;
+	}
+	// With more slots, reserve time for every later sample. A blocking
+	// VSync swap could consume the entire next slot by itself.
+	return count == 2 || (!vsync && budget < step / (count / 2));
 }
 
 static inline void NativeFrameClock_NextTick(struct NativeTickFrames *frames)

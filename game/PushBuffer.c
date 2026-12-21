@@ -765,12 +765,19 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct
 		posY = CTR_MipsAddLo(CTR_MipsMulLo(ty, farClip), cameraPosY);
 		posZ = CTR_MipsAddLo(CTR_MipsMulLo(tz, farClip), cameraPosZ);
 
-		iVar19 = 0x1000;
-
 		fcOUT->pos.x = tx + cameraPosX;
 		fcOUT->pos.y = ty + cameraPosY;
 		fcOUT->pos.z = tz + cameraPosZ;
 
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			ViewProjection_IncludeFarAxis(posX, &min_X, &max_X);
+			ViewProjection_IncludeFarAxis(posY, &min_Y, &max_Y);
+			ViewProjection_IncludeFarAxis(posZ, &min_Z, &max_Z);
+			continue;
+		}
+
+		iVar19 = 0x1000;
 		spf->clippedFarPos.x = posX;
 		spf->clippedFarPos.y = posY;
 		spf->clippedFarPos.z = posZ;

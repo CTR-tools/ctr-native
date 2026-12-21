@@ -94,8 +94,8 @@ static void TestPacedRace(void)
 	const uint64_t origin = 10000000;
 	struct NativeFrameClock logic = NativeFrameClock_Start(origin, 10000000, 53693175, 897619);
 	NativeFrameClock_Advance(&logic);
-	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&logic, logic.next - 10, 10), "respect render budget");
-	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&logic, logic.next, 0), "skip late samples");
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&logic, logic.next - 10, 10, 0), "respect render budget");
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&logic, logic.next, 0, 0), "skip late samples");
 	uint64_t now = origin;
 	bool ordered = true;
 	enum { TICKS = 30000 };
@@ -103,7 +103,7 @@ static void TestPacedRace(void)
 	{
 		for (int remaining = 2; remaining > 0; remaining--)
 		{
-			ordered &= NativeFrameClock_CanSample(&logic, now, 40000);
+			ordered &= NativeFrameClock_CanSample(&logic, now, 40000, 0);
 			now = logic.next;
 			NativeFrameClock_Advance(&logic);
 		}
@@ -169,17 +169,22 @@ static void TestSampleBudget(void)
 	const struct NativeFrameClock clock = {.step = 16716, .next = 16716};
 	const uint64_t now = 6716, margin = 500;
 	uint64_t budget = NativeFrameClock_SampleBudget(4000, 13000, clock.step);
-	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, now, budget + margin), "a 13 ms redraw cannot fit in a 10 ms window");
-	CTR_TEST_CHECK(NativeFrameClock_CanSample(&clock, 0, budget + margin), "the same redraw can use a full window");
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, now, budget + margin, 0), "a 13 ms redraw cannot fit in a 10 ms window");
+	CTR_TEST_CHECK(NativeFrameClock_CanSample(&clock, now, 11000, 1200), "allow a draw to finish inside the available slack");
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, now, 11000, 0), "protect the final flip");
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, clock.next, 500, 1200), "a due callback takes priority");
+	CTR_TEST_CHECK(NativeFrameClock_CanSample(&clock, 0, budget + margin, 0), "the same redraw can use a full window");
 	budget = NativeFrameClock_SampleBudget(budget, 50000, clock.step);
-	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, 0, budget + margin), "an overrun suppresses the next attempt");
+	CTR_TEST_CHECK(!NativeFrameClock_CanSample(&clock, 0, budget + margin, 0), "an overrun suppresses the next attempt");
 	for (int i = 0; i < 5; i++)
 	{
 		budget = NativeFrameClock_SampleBudget(budget, 0, clock.step);
 	}
-	CTR_TEST_CHECK(NativeFrameClock_CanSample(&clock, now, budget + margin), "idle ticks allow a fresh measurement");
+	CTR_TEST_CHECK(NativeFrameClock_CanSample(&clock, now, budget + margin, 0), "idle ticks allow a fresh measurement");
 	budget = NativeFrameClock_SampleBudget(budget, 13000, clock.step);
 	CTR_TEST_CHECK_EQ(budget, 13000, "a second expensive draw restores the peak immediately");
+	CTR_TEST_CHECK_EQ(NativeFrameClock_SampleBudget(budget, 3000, clock.step), 8000, "a fresh draw halves the excess after a stall");
+	CTR_TEST_CHECK_EQ(NativeFrameClock_SampleBudget(budget, 0, clock.step), 11375, "idle ticks decay cautiously");
 	for (int i = 0; i < 12; i++)
 	{
 		budget = NativeFrameClock_SampleBudget(budget, 3000, clock.step);
@@ -190,6 +195,10 @@ static void TestSampleBudget(void)
 int main(void)
 {
 	TestSampleBudget();
+	CTR_TEST_CHECK_EQ(NativeFrameClock_SampleTarget(100, 18, 6, 6, 102), 108, "pace from the previous confirmed swap");
+	CTR_TEST_CHECK_EQ(NativeFrameClock_SampleTarget(100, 18, 18, 6, 102), 118, "keep the midpoint callback on time");
+	CTR_TEST_CHECK_EQ(NativeFrameClock_SampleTarget(100, 18, 30, 6, 110), 133, "cap the shift after a late flip");
+	CTR_TEST_CHECK_EQ(NativeFrameClock_SampleTarget(100, 18, 6, 6, 90), 106, "ignore a stale confirmed swap");
 	CTR_TEST_CHECK(NativeFrameClock_PaceQueuedSwap(false, 4, 17, 1), "early swap enables pacing");
 	CTR_TEST_CHECK(NativeFrameClock_PaceQueuedSwap(true, 16, 17, 1), "paced swap keeps its submission margin");
 	CTR_TEST_CHECK(!NativeFrameClock_PaceQueuedSwap(false, 17, 17, 1), "blocking swap supplies its own wait");
@@ -205,9 +214,11 @@ int main(void)
 	NativeFrameClock_Advance(&menu);
 	CTR_TEST_CHECK(menu.next == 162 && !NativeFrameClock_TickDue(menu, 145),
 	               "the next audio update waits a full interval and retains fractional carry");
-	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(2, 1, false), "unused midpoint has a second window");
-	CTR_TEST_CHECK(!NativeFrameClock_RetryMidpoint(2, 1, true) && !NativeFrameClock_RetryMidpoint(2, 2, false) &&
-	               !NativeFrameClock_RetryMidpoint(1, 1, false) && !NativeFrameClock_RetryMidpoint(4, 1, false),
+	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(2, 1, 0, 10, 16, true), "unused midpoint has a second window");
+	CTR_TEST_CHECK(NativeFrameClock_RetryMidpoint(6, 1, 2, 4, 16, false), "room for the midpoint and two later draws");
+	CTR_TEST_CHECK(!NativeFrameClock_RetryMidpoint(2, 1, 1, 4, 16, false) && !NativeFrameClock_RetryMidpoint(2, 2, 0, 4, 16, false) &&
+	               !NativeFrameClock_RetryMidpoint(5, 1, 1, 4, 16, false) && !NativeFrameClock_RetryMidpoint(4, 1, 1, 4, 16, true) &&
+	               !NativeFrameClock_RetryMidpoint(6, 1, 3, 4, 16, false) && !NativeFrameClock_RetryMidpoint(6, 1, 2, 6, 16, false),
 	               "never duplicate a frame or displace another scheduled slot");
 	TestRate(53693175, 897619);
 	TestRate(50, 1);

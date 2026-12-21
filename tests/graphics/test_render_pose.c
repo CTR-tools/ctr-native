@@ -1,6 +1,7 @@
 #include <shared/ctr_test.h>
 #include <game/RenderBucket/RenderPoseCache.h>
 #include <game/RenderBucket/RenderFace.h>
+#include <game/RenderBucket/RenderFaceOrder.h>
 #include <game/MAIN/SceneRenderer.h>
 
 #include <game/RenderBucket/RenderHistory.c>
@@ -8,6 +9,38 @@
 struct CameraView CameraView_Capture(const struct PushBuffer *source)
 {
 	return (struct CameraView){.cameraID = source->cameraID, .pose.position = source->pos};
+}
+
+void AddPrim(void *slot, void *prim)
+{
+	*(u32 *)prim = *(u32 *)slot;
+	*(u32 *)slot = (u32)prim;
+}
+
+static void TestFaceOrder(void)
+{
+	CTR_TEST_SECTION("Model faces sharing a depth slot");
+	struct RenderFaceOrder order = {0};
+	u32 slot = 1, other = 2, near, far, tie, adjacent;
+	const u32 depth = 300 * (FP_ONE / 3);
+	RenderFaceOrder_Queue(&order, &slot, &far, depth + FP_ONE / 3);
+	RenderFaceOrder_Queue(&order, &other, &adjacent, depth + (1u << FACE_OT_SHIFT));
+	RenderFaceOrder_Queue(&order, &slot, &near, depth);
+	RenderFaceOrder_Queue(&order, &slot, &tie, depth + FP_ONE / 3);
+	RenderFaceOrder_Flush(&order);
+	CTR_TEST_CHECK(slot == (u32)&tie && tie == (u32)&far && far == (u32)&near && near == 1,
+	               "far faces are drawn first and equal depths retain prepend order");
+	CTR_TEST_CHECK(other == (u32)&adjacent && adjacent == 2, "independent slots keep their continuations");
+	u32 faces[FACE_FINE_COUNT + 1];
+	slot = 0;
+	for (size_t i = 0; i < len(faces); i++)
+	{
+		RenderFaceOrder_Queue(&order, &slot, &faces[i], depth);
+	}
+	RenderFaceOrder_Flush(&order);
+	CTR_TEST_CHECK(slot == (u32)&faces[FACE_FINE_COUNT] && faces[FACE_FINE_COUNT] == (u32)&faces[FACE_FINE_COUNT - 1] && !faces[0],
+	               "reuse and growth preserve ties without linking the previous model");
+	RenderFaceOrder_Release(&order);
 }
 
 static void TestWaterMotion(void)
@@ -60,6 +93,7 @@ static void TestSceneRenderer(void)
 	CTR_TEST_CHECK(route.nativeWorld, "a transition cannot change an existing sample");
 	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
 	CTR_TEST_CHECK(route.nativeModels && !route.nativeWorld, "title trophy retains its title projection");
+	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0), "character previews keep menu projection");
 	game.gameMode1 = ADVENTURE_ARENA;
 	game.numPlyrCurrGame = 1;
 	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
@@ -81,6 +115,7 @@ static void TestSceneRenderer(void)
 		{
 			route = SceneRenderer_Select(&game, mode);
 			CTR_TEST_CHECK(!route.nativeModels && !route.nativeWorld, "compatibility split routes stay independent");
+			CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0), "compatibility models retain their projection");
 		}
 	}
 }
@@ -776,6 +811,7 @@ int main(void)
 	TestSceneRenderer();
 	TestPoseCache();
 	TestModelFace();
+	TestFaceOrder();
 	TestAdvance();
 	TestPoseSampling();
 	TestRotations();

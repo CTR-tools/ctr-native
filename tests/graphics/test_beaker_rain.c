@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/RenderWeather/RedBeaker_RenderRain.c>
+#include <game/DrawSky.c>
 
 struct sData sdata_static;
 static u32 scratch[CTR_SCRATCHPAD_SIZE / sizeof(u32)];
@@ -34,6 +35,50 @@ uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file,
 	(void)line;
 	(void)function;
 	return 1;
+}
+
+static void TestSkyVisibility(void)
+{
+	struct PushBuffer pb = {.ptrOT = ot[0], .distanceToScreen_PREV = 100, .rect = {0, 0, 200, 200}};
+	for (int i = 0; i < 3; i++)
+	{
+		pb.matrix_ViewProj.m[i][i] = FP_ONE;
+	}
+	struct ShortVertex vertices[] = {
+	    {.Position = {-20, 10, 101, 0}},
+	    {.Position = {20, 10, 101, 0}},
+	    {.Position = {0, -20, -99, 0}, .Color = {200, 100, 50, 0}},
+	};
+	struct SkyboxFace face = {.B = sizeof(*vertices), .C = 2 * sizeof(*vertices)};
+	struct Skybox sky = {.ptrVertex = vertices, .numFaces = {[5] = 1}, .ptrFaces = {[5] = &face}};
+	struct NativeSkyFace packet = {0};
+	u8 *triangleEnd = (u8 *)&packet + (NATIVE_SKY_TRI_WORDS + 1) * sizeof(u32);
+	struct PrimMem mem = {.cursor = (void *)&packet, .guardEnd = (void *)(&packet + 1)};
+	DrawSky_Full(&sky, &pb, &mem);
+	CTR_TEST_CHECK((void *)mem.cursor == (void *)(&packet + 1) && (packet.code & NATIVE_SKY_QUAD),
+	               "a visible face outside the yaw window clips to a quad");
+	CTR_TEST_CHECK(packet.rgb[0] == 100 && packet.rgb[1] == 50 && packet.rgb[2] == 25,
+	               "the clipped edge preserves the color gradient");
+	mem.cursor = (void *)&packet;
+	vertices[0].Position.vz = -10;
+	DrawSky_Full(&sky, &pb, &mem);
+	CTR_TEST_CHECK((u8 *)mem.cursor == triangleEnd,
+	               "a single front corner keeps the visible triangle");
+	mem.cursor = (void *)&packet;
+	vertices[1].Position.vz = -10;
+	DrawSky_Full(&sky, &pb, &mem);
+	CTR_TEST_CHECK((void *)mem.cursor == (void *)&packet, "a sky face behind the view emits nothing");
+
+	vertices[0].Position.vz = 1;
+	vertices[1].Position.vz = 101;
+	DrawSky_Full(&sky, &pb, &mem);
+	CTR_TEST_CHECK((u8 *)mem.cursor == triangleEnd,
+	               "a corner on the clipping plane is emitted only once");
+	mem.cursor = (void *)&packet;
+	vertices[0].Position.vz = 101;
+	mem.guardEnd = (void *)triangleEnd;
+	DrawSky_Full(&sky, &pb, &mem);
+	CTR_TEST_CHECK((void *)mem.cursor == (void *)&packet, "a clipped quad cannot overrun a triangle-sized buffer");
 }
 
 int main(void)
@@ -94,6 +139,7 @@ int main(void)
 	}
 	CTR_TEST_CHECK(memcmp(packets[0], packets[1], sizeof(packets[0])) == 0, "same frame emits identical packets");
 	g_config.renderer = RENDERER_NATIVE;
+	TestSkyVisibility();
 	struct NativeEffectLine line;
 	u32 *cursor = packets[0];
 	const struct NativeEffectPoint points[] = {{0.25f, 0.5f}, {0.25f, 1.5f}, {0.25f, 2.5f}};

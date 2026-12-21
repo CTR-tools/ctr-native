@@ -59,7 +59,7 @@ struct NativeLevelTriangle
 	u16 page, clut;
 	s16 offsetX, offsetY;
 	u16 uv[3];
-	u8 dither, source; // bit 0 selects generated points, bits 1-2 select the view
+	u8 dither, source; // bit 0 selects generated points, bits 1-2 select the view, bits 3-5 hold foreground priority
 };
 CTR_STATIC_ASSERT(sizeof(struct NativeLevelTriangle) == 24);
 
@@ -85,6 +85,8 @@ typedef enum
 
 // Shift formats (including decoded -1 and base-only -2) into a separate range for mixed STP draws.
 #define NATIVE_STP_FORMAT_OFFSET 8
+// Vertex-only format for opaque model faces sharing the PSX shader with indexed textures.
+#define NATIVE_SOLID_FORMAT 4
 
 // Values shared with discardForSemiTransPass in the PSX fragment shader.
 enum NativeStpPass
@@ -92,7 +94,9 @@ enum NativeStpPass
 	NATIVE_STP_ALL,
 	NATIVE_STP_OPAQUE,
 	NATIVE_STP_BLENDED,
-	NATIVE_STP_COMBINED
+	NATIVE_STP_COMBINED,
+	NATIVE_STP_LEVEL_OPAQUE,
+	NATIVE_STP_LEVEL_BLENDED
 };
 
 typedef enum
@@ -106,5 +110,24 @@ typedef enum
 
 typedef u32 TextureID;
 typedef u32 ShaderID;
+
+static inline TexFormat GetTPageFormat(int tpage)
+{
+	const int mode = (tpage >> 7) & 0x3;
+
+	// NOTE(aalhendi): ctr-native local divergence from upstream PsyCross. PS1
+	// mode 3 is reserved; TF_32_BIT_RGBA is only for explicit native override
+	// textures, not raw retail TPAGE mode bits.
+	return mode == 3 ? TF_16_BIT : (TexFormat)mode;
+}
+
+static inline short GetTPageBase(int tpage)
+{
+	const u16 page = (u16)tpage;
+
+	// NOTE(aalhendi): ctr-native local divergence for CTR retail emitters. The
+	// shader wants xPage + yPage * 16, not raw draw-mode bits.
+	return (s16)((page & 0xf) | ((page & 0x10) ? 0x10 : 0) | ((page & TPAGE_EXTENSION_BIT) ? 0x20 : 0));
+}
 
 #endif

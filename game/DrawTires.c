@@ -1,4 +1,6 @@
 #include <common.h>
+#include "RenderBucket/RenderFaceOrder.h"
+#include "RenderBucket/RenderMatrix.h"
 #include "RenderLevel/ProjectedQuad.h"
 #include "RenderLevel/ViewProjection.h"
 
@@ -34,6 +36,7 @@ struct DrawTiresProjectedWheel
 	int selectedOT;
 	int selectedOTSlot;
 	int jumpIndex;
+	unsigned fineDepth;
 };
 
 static int DrawTiresSolid_ReadMatrixWord(const MATRIX *matrix, int offset)
@@ -419,11 +422,15 @@ static const u8 *DrawTires_CornerOrder(struct DrawTiresScratch *scratch, int jum
 	}
 	const int side = jumpIndex % 2;
 	const bool reversed = jumpIndex >= WHEELS;
-	if (jumpIndex % WHEELS >= 2)
+	// The legacy two-slot bias would override the native sub-slot depth.
+	if (!sceneOrder.root)
 	{
-		scratch->cornerDepthBias[side] = reversed ? REVERSE_BIAS : 0;
+		if (jumpIndex % WHEELS >= 2)
+		{
+			scratch->cornerDepthBias[side] = reversed ? REVERSE_BIAS : 0;
+		}
+		*selectedOTSlot -= scratch->cornerDepthBias[side];
 	}
-	*selectedOTSlot -= scratch->cornerDepthBias[side];
 	return order[2 * reversed + side];
 }
 
@@ -439,7 +446,7 @@ static void DrawTires_ProjectCorners(struct DrawTiresScratch *scratch, int wheel
 	}
 }
 
-static void DrawTires_LinkPrimitive(struct DrawTiresScratch *scratch, POLY_FT4 *p, int selectedOTSlot)
+static void DrawTires_LinkPrimitive(struct DrawTiresScratch *scratch, POLY_FT4 *p, int selectedOTSlot, unsigned fineDepth)
 {
 	int otRangeStart = scratch->otRangeStart;
 	int otRangeEnd = scratch->otRangeEnd;
@@ -447,15 +454,18 @@ static void DrawTires_LinkPrimitive(struct DrawTiresScratch *scratch, POLY_FT4 *
 	if ((otRangeStart - selectedOTSlot) > 0)
 	{
 		selectedOTSlot = otRangeStart;
+		fineDepth = 0;
 	}
 
 	if ((otRangeEnd - selectedOTSlot) < 0)
 	{
 		selectedOTSlot = otRangeEnd;
+		fineDepth = FACE_FINE_COUNT - 1;
 	}
 
 	u32 *otSlot = (u32 *)(u32)selectedOTSlot;
-	CtrGpu_SubmitPacket(otSlot, p, ProjectedQuad_Tag());
+	CTR_GPU_WriteTagWord(p, ProjectedQuad_Tag());
+	RenderFaceOrder_Link(otSlot, (u32 *)p, fineDepth);
 }
 
 static int DrawTiresSolid_EmitProjectedWheel(struct DrawTiresScratch *scratch, struct DrawTiresProjectedWheel *selected, struct PrimMem *primMem,
@@ -486,7 +496,7 @@ static int DrawTiresSolid_EmitProjectedWheel(struct DrawTiresScratch *scratch, s
 
 	ProjectedQuad_Write(p, scratch->projectedSxy, precise, order);
 
-	DrawTires_LinkPrimitive(scratch, p, selectedOTSlot);
+	DrawTires_LinkPrimitive(scratch, p, selectedOTSlot, selected->fineDepth);
 	primMem->cursor = (char *)primMem->cursor + ProjectedQuad_Size();
 	(*primCount)++;
 
@@ -545,6 +555,18 @@ static void DrawTires_Cross(const int normal[3], const int vector[3], int out[3]
 	}
 }
 
+// Order the hub in the same space as the model faces. Projecting the scaled
+// world position first would introduce a camera-dependent rounding error.
+static u32 DrawTires_HubDepth(const s16 row[3], const int origin[3], const int offset[3], int flags)
+{
+	const int viewDepth = RenderMatrix_Dot(row, origin[0], origin[1], origin[2]);
+	const int shift = RenderMatrix_ModelShift(viewDepth);
+	const int translation = RenderMatrix_ModelTranslation(viewDepth, shift, flags);
+	const int local = RenderMatrix_Dot(row, offset[0], offset[1], offset[2]);
+	const int depth = translation + (local >> (MODEL_COORD_SHIFT - shift));
+	return RenderFaceOrder_Average(3 * (depth < 0 ? 0 : depth > UINT16_MAX ? UINT16_MAX : depth));
+}
+
 // The mirrored centre uses the original distance for normalization.
 // Mirroring the rim affects sprite selection, while the axes keep their winding.
 static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresScratch *scratch, const struct Instance *inst,
@@ -552,14 +574,15 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
                                                               struct NativeQuadPoint points[4])
 {
 	const struct DrawTiresWheelLocal *wheel = &scratch->wheelLocal[index];
-	int center[3], rim[3], normal[3], a[3], b[3];
-	ViewProjection_Rotate(inst->matrix.m, wheel->center.x, wheel->center.y, wheel->center.z.word, center);
+	int origin[3], offset[3], center[3], rim[3], normal[3], a[3], b[3];
+	ViewProjection_Rotate(inst->matrix.m, wheel->center.x, wheel->center.y, wheel->center.z.word, offset);
 	ViewProjection_Rotate(inst->matrix.m, wheel->rim.x, wheel->rim.y, wheel->rim.z.word, rim);
 	const int camera[] = {pb->pos.x, pb->pos.y, pb->pos.z};
-	const int split = (scratch->vertSplit - pb->pos.y) * 4;
+	const int split = (scratch->vertSplit - pb->pos.y) * MODEL_COORD_SCALE;
 	for (int i = 0; i < 3; i++)
 	{
-		center[i] += (inst->matrix.t[i] - camera[i]) * 4;
+		origin[i] = inst->matrix.t[i] - camera[i];
+		center[i] = offset[i] + origin[i] * MODEL_COORD_SCALE;
 		normal[i] = center[i] < INT16_MIN ? INT16_MIN : center[i] > INT16_MAX ? INT16_MAX : center[i];
 		rim[i] = rim[i] < INT16_MIN ? INT16_MIN : rim[i] > INT16_MAX ? INT16_MAX : rim[i];
 	}
@@ -568,6 +591,7 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
 	if (reflected)
 	{
 		center[1] = 2 * split - center[1];
+		offset[1] = center[1] - origin[1] * MODEL_COORD_SCALE;
 		normal[1] = 2 * split - normal[1];
 		scratch->wheelCenters[index].y = center[1];
 	}
@@ -589,7 +613,6 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
 		a[i] = (s16)((a[i] * size) >> 18);
 		b[i] = (s16)((b[i] * rimScale) >> 10);
 	}
-	u32 depthSum = 0;
 	for (int corner = 0; corner < 4; corner++)
 	{
 		int pos[3], eye[3];
@@ -606,7 +629,6 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
 			precise[i] = (double)d / FP_ONE;
 		}
 		const struct LevelPoint point = ViewProjection_Screen(pb, eye, precise);
-		depthSum += point.depth;
 		const NativeProjectionVertex v = point.screen;
 		points[corner ^ reflected] = (struct NativeQuadPoint){v.x, v.y, v.w};
 	}
@@ -614,10 +636,10 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
 	const int slot = reflected || center[1] <= split ? scratch->otRangeSecondary : scratch->otRangeNormal;
 	scratch->otRangeStart = scratch->depthOffsetStartBytes + slot;
 	scratch->otRangeEnd = scratch->depthOffsetEndBytes + slot;
-	// Wheel bins span 32 depth units, measured at the average of all corners.
-	const int selected = slot + (depthSum / (4 * 32)) * sizeof(u32);
+	const u32 depth = DrawTires_HubDepth(pb->matrix_ViewProj.m[2], origin, offset, inst->flags);
+	const int selected = slot + (depth >> FACE_OT_SHIFT) * sizeof(u32);
 	return (struct DrawTiresProjectedWheel){scratch->wheelSprites[DrawTiresSolid_SelectSpriteIndex(angle)], slot, selected,
-	                                        index + (angle < 0 ? 4 : 0)};
+	                                        index + (angle < 0 ? 4 : 0), RenderFaceOrder_FineDepth(depth)};
 }
 
 static int DrawTiresSolid_StagePlayer(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, int playerIndex, struct PrimMem *primMem,
@@ -972,7 +994,7 @@ static void DrawTiresReflection_EmitProjectedWheel(struct DrawTiresScratch *scra
 	}
 
 	ProjectedQuad_Write(p, scratch->projectedSxy, precise, order);
-	DrawTires_LinkPrimitive(scratch, p, selectedOTSlot);
+	DrawTires_LinkPrimitive(scratch, p, selectedOTSlot, selected->fineDepth);
 	primMem->cursor = (char *)primMem->cursor + ProjectedQuad_Size();
 	(*primCount)++;
 }

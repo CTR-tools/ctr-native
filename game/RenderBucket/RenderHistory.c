@@ -164,11 +164,6 @@ static void RenderHistory_Begin(const struct GameTracker *game)
 	}
 }
 
-static bool RenderHistory_IsTurboFrame(const struct Instance *inst)
-{
-	return inst->model && inst->model->id >= STATIC_TURBO_EFFECT && inst->model->id <= STATIC_TURBO_EFFECT7;
-}
-
 static void RenderHistory_Record(const struct Instance *inst, const struct RenderPose *pose)
 {
 	struct RenderHistorySlot *slot = RenderHistory_Find(inst);
@@ -177,7 +172,7 @@ static void RenderHistory_Record(const struct Instance *inst, const struct Rende
 		return;
 	}
 	// Each exhaust cycles through eight models while remaining the same attachment.
-	const bool turboFrame = RenderHistory_IsTurboFrame(inst);
+	const bool turboFrame = RenderPose_IsTurboFrame(inst);
 	slot->consecutive = renderHistory.consecutive && slot->model && slot->tick + 1 == renderHistory.tick &&
 	                    (slot->model == (uintptr_t)inst->model || (slot->turboFrame && turboFrame));
 	slot->turboFrame = turboFrame;
@@ -201,7 +196,7 @@ static void RenderHistory_Record(const struct Instance *inst, const struct Rende
 // owner's OT addresses must always come from the destination frame.
 static inline void RenderHistory_CopyRange(struct Instance *child, const struct Instance *owner, int views)
 {
-	const bool turbo = RenderHistory_IsTurboFrame(child);
+	const bool turbo = RenderPose_IsTurboFrame(child);
 	for (int i = 0; i < views; i++)
 	{
 		struct InstDrawPerPlayer *dst = &child->idpp[i];

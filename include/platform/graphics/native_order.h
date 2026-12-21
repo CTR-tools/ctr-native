@@ -26,7 +26,8 @@ struct SceneEntry
 {
 	u32 *command;
 	u32 *rangeEnd;
-	size_t previous;
+	u32 previous;
+	unsigned fineDepth;
 };
 
 static struct
@@ -60,7 +61,7 @@ static inline void SceneOrder_Shutdown(void)
 	memset(&sceneOrder, 0, sizeof(sceneOrder));
 }
 
-static inline void SceneOrder_Insert(u32 *slot, u32 *command, u32 *rangeEnd)
+static inline struct SceneEntry *SceneOrder_Allocate(void)
 {
 	if (sceneOrder.count == sceneOrder.capacity)
 	{
@@ -73,7 +74,26 @@ static inline void SceneOrder_Insert(u32 *slot, u32 *command, u32 *rangeEnd)
 		sceneOrder.entries = entries;
 		sceneOrder.capacity = capacity;
 	}
-	sceneOrder.entries[sceneOrder.count++] = (struct SceneEntry){command, rangeEnd, *slot};
+	return &sceneOrder.entries[sceneOrder.count++];
+}
+
+static inline void SceneOrder_Insert(u32 *slot, u32 *command, u32 *rangeEnd)
+{
+	struct SceneEntry *entry = SceneOrder_Allocate();
+	*entry = (struct SceneEntry){command, rangeEnd, *slot, 0};
+	*slot = sceneOrder.count;
+}
+
+// Model faces arrive near to far. Late quads can land inside that chain.
+static inline void SceneOrder_InsertByDepth(u32 *slot, u32 *command, unsigned depth)
+{
+	// Allocate before taking links into the resizable entry array.
+	struct SceneEntry *entry = SceneOrder_Allocate();
+	while (*slot && sceneOrder.entries[*slot - 1].fineDepth > depth)
+	{
+		slot = &sceneOrder.entries[*slot - 1].previous;
+	}
+	*entry = (struct SceneEntry){command, NULL, *slot, depth};
 	*slot = sceneOrder.count;
 }
 
@@ -90,6 +110,26 @@ static inline bool SceneOrder_Push(u32 *slot, u32 *command)
 static inline u32 *SceneOrder_Command(const u32 *slot)
 {
 	return *slot && *slot <= sceneOrder.count ? sceneOrder.entries[*slot - 1].command : NULL;
+}
+
+// Splice temporary command lists into one slot, keeping far-to-near order.
+// No pointers into the temporary slots survive into a sampled redraw.
+static inline void SceneOrder_PrependSlots(u32 *slot, const u32 *heads, size_t count)
+{
+	for (size_t i = 0; i < count; i++)
+	{
+		if (!heads[i])
+		{
+			continue;
+		}
+		struct SceneEntry *tail = &sceneOrder.entries[heads[i] - 1];
+		while (tail->previous)
+		{
+			tail = &sceneOrder.entries[tail->previous - 1];
+		}
+		tail->previous = *slot;
+		*slot = heads[i];
+	}
 }
 
 static inline void SceneOrder_AttachRange(u32 *slot, u32 *first, u32 *last)

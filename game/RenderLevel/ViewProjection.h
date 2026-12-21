@@ -10,11 +10,44 @@ struct LevelPoint
 	u16 depth;
 };
 
+static inline s16 ViewProjection_ClampAxis(int value)
+{
+	return value < INT16_MIN ? INT16_MIN : value > INT16_MAX ? INT16_MAX : value;
+}
+
+// Bound the whole frustum, then intersect its bounds with the world.
+// Clipping each corner ray first loses distant points between the rays.
+static inline void ViewProjection_IncludeFarAxis(int position, int *minimum, int *maximum)
+{
+	const int value = ViewProjection_ClampAxis(position);
+	if (value < *minimum)
+	{
+		*minimum = value;
+	}
+	if (value > *maximum)
+	{
+		*maximum = value;
+	}
+}
+
 static inline int LevelProjection_Pixel(int axis, int extent, double scale)
 {
-	const int value = axis < INT16_MIN ? INT16_MIN : axis > INT16_MAX ? INT16_MAX : axis;
+	const int value = ViewProjection_ClampAxis(axis);
 	const double pixel = extent * 0.5 + value * scale;
 	return pixel < -1024 ? -1024 : pixel > 1023 ? 1023 : (int)floor(pixel);
+}
+
+static inline NativeProjectionVertex ViewProjection_Precise(const struct PushBuffer *pb, const double precise[3], double scale, float w)
+{
+	double x = pb->rect.w * 0.5 + scale * (precise[0] < -32768 ? -32768 : precise[0] > 32767 ? 32767 : precise[0]);
+	double y = pb->rect.h * 0.5 + scale * (precise[1] < -32768 ? -32768 : precise[1] > 32767 ? 32767 : precise[1]);
+	if (w <= 0 || fabs(x) > 16384 || fabs(y) > 16384)
+	{
+		x = x < -1024 ? -1024 : x > 1023 ? 1023 : x;
+		y = y < -1024 ? -1024 : y > 1023 ? 1023 : y;
+		w = 0;
+	}
+	return (NativeProjectionVertex){(float)x, (float)y, w, 0};
 }
 
 static inline struct LevelPoint ViewProjection_Screen(const struct PushBuffer *pb, const int eye[3], const double precise[3])
@@ -27,15 +60,9 @@ static inline struct LevelPoint ViewProjection_Screen(const struct PushBuffer *p
 	                               LevelProjection_Pixel(eye[1], pb->rect.h, packedScale));
 	float w = nearPlane || precise[2] <= 0 ? 0 : (float)precise[2];
 	const double scale = w > 0 ? lens / precise[2] : packedScale;
-	double x = pb->rect.w * 0.5 + scale * (precise[0] < -32768 ? -32768 : precise[0] > 32767 ? 32767 : precise[0]);
-	double y = pb->rect.h * 0.5 + scale * (precise[1] < -32768 ? -32768 : precise[1] > 32767 ? 32767 : precise[1]);
-	if (w <= 0 || fabs(x) > 16384 || fabs(y) > 16384)
-	{
-		x = x < -1024 ? -1024 : x > 1023 ? 1023 : x;
-		y = y < -1024 ? -1024 : y > 1023 ? 1023 : y;
-		w = 0;
-	}
-	return (struct LevelPoint){{(float)x, (float)y, w, xy}, depth};
+	NativeProjectionVertex screen = ViewProjection_Precise(pb, precise, scale, w);
+	screen.value = xy;
+	return (struct LevelPoint){screen, depth};
 }
 
 // Sky and weather vertices rotate around the camera. Local effects such

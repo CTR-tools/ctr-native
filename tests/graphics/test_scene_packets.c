@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/MAIN/ScenePackets.h>
+#include <game/RenderLevel/LevelOrder.h>
 #include <platform/native_prim.c>
 
 static void Link(u32 *packet, u32 *next, u32 words)
@@ -204,9 +205,48 @@ static void TestNativeOrder(void)
 	SceneOrder_Shutdown();
 }
 
+static void TestExtendedLevelOrder(void)
+{
+	CTR_TEST_SECTION("Extended scenery stays behind camera-visible faces");
+	u32 root[SCENE_VIEW_WORDS], other[SCENE_VIEW_WORDS] = {0};
+	struct PushBuffer camera = {.ptrOT = root}, second = {.ptrOT = other};
+	const int visible[] = {1, 0}, opposite[] = {0, (int)0x80000000u};
+	struct QuadBlock wall = {.blockID = 31}, extra = {.blockID = 32};
+	u32 sky, stone, grass, hill, tree;
+	u32 *back = &root[SCENE_VIEW_WORDS - 1];
+	SceneOrder_Begin(root, len(root));
+	LevelOrder_Begin(0, visible, 64);
+	LevelOrder_Begin(1, opposite, 64);
+	nativeLevelFaces.currentView = 1;
+	CTR_TEST_CHECK(LevelOrder_Slot(&second, &extra, 3) == other + 3, "the second camera sees a different set of faces");
+	nativeLevelFaces.currentView = 0;
+	CTR_TEST_CHECK(LevelOrder_Slot(&camera, &wall, 5) == root + 5, "a visible wall keeps its original depth");
+	SceneOrder_Push(LevelOrder_Slot(&camera, &wall, SCENE_VIEW_WORDS - 1), &stone);
+	SceneOrder_Push(LevelOrder_Slot(&camera, &extra, 2), &grass);
+	SceneOrder_Push(LevelOrder_Slot(&camera, &extra, 8), &hill);
+	SceneOrder_Push(LevelOrder_Slot(&camera, &extra, 2), &tree);
+	LevelOrder_End(0, root);
+	LevelOrder_End(1, other);
+	SceneOrder_Push(back, &sky);
+
+	// A sample can reuse the scratch slots before the confirmed draw is consumed.
+	LevelOrder_Begin(0, visible, 64);
+	LevelOrder_End(0, other);
+	struct SceneCursor cursor = {.head = *back};
+	size_t budget = 16;
+	u32 *expected[] = {&sky, &hill, &tree, &grass, &stone, NULL};
+	for (size_t i = 0; i < len(expected); i++)
+	{
+		CTR_TEST_CHECK(SceneCursor_Next(&cursor, &budget) == expected[i], "sky, extended depths, then normal geometry");
+	}
+	CTR_TEST_CHECK(LevelOrder_Slot(&camera, &extra, 2) == root + 2, "the visibility override ends with the view");
+	SceneOrder_Shutdown();
+}
+
 int main(void)
 {
 	TestNativeOrder();
+	TestExtendedLevelOrder();
 	TestKartPass();
 	TestOffscreenRange();
 	TestTokenRanges();

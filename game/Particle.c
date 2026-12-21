@@ -1090,14 +1090,37 @@ static void Particle_RenderList_WriteNormalPrimitive(POLY_FT4 *poly, struct Icon
 		s16 rotation[3][3];
 		memcpy(rotation, matrix, sizeof(rotation));
 		struct NativeQuadPoint points[4];
-		for (int i = 0; i < 4; i++)
+		// Camera-facing particles share one perspective scale. Keep the
+		// general projection for tilted quads and near-plane clamping.
+		const int lens = (u16)pb->distanceToScreen_PREV;
+		if (!rotation[2][0] && !rotation[2][1] && origin[2] > lens / 2)
 		{
-			input = Particle_RenderList_PackXY(i & 1 ? halfWidth : -halfWidth, i & 2 ? halfHeight : -halfHeight);
-			const struct LevelPoint v = ViewProjection_Local(pb, rotation, origin, input, 0);
-			points[i] = (struct NativeQuadPoint){v.screen.x, v.screen.y, v.screen.w};
-			if (!i)
+			*scratchDepth = origin[2] > UINT16_MAX ? UINT16_MAX : origin[2];
+			const double scale = (double)lens / origin[2];
+			const int dx = (s16)halfWidth, dy = (s16)halfHeight;
+			const int xx = rotation[0][0] * dx, xy = rotation[0][1] * dy;
+			const int yx = rotation[1][0] * dx, yy = rotation[1][1] * dy;
+			for (int i = 0; i < 4; i++)
 			{
-				*scratchDepth = v.depth;
+				const double precise[] = {
+				    origin[0] + (double)((i & 1 ? xx : -xx) + (i & 2 ? xy : -xy)) / FP_ONE,
+				    origin[1] + (double)((i & 1 ? yx : -yx) + (i & 2 ? yy : -yy)) / FP_ONE,
+				    origin[2]};
+				const NativeProjectionVertex v = ViewProjection_Precise(pb, precise, scale, (float)origin[2]);
+				points[i] = (struct NativeQuadPoint){v.x, v.y, v.w};
+			}
+		}
+		else
+		{
+			for (int i = 0; i < 4; i++)
+			{
+				input = Particle_RenderList_PackXY(i & 1 ? halfWidth : -halfWidth, i & 2 ? halfHeight : -halfHeight);
+				const struct LevelPoint v = ViewProjection_Local(pb, rotation, origin, input, 0);
+				points[i] = (struct NativeQuadPoint){v.screen.x, v.screen.y, v.screen.w};
+				if (!i)
+				{
+					*scratchDepth = v.depth;
+				}
 			}
 		}
 		static const u8 order[] = {0, 1, 2, 3};

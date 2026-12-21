@@ -56,5 +56,13 @@ int main(void)
 	                   NATIVE_DRAW_DISTANCE_SCALE,
 	               "the texture LOD depth is scaled by the shared factor");
 
+	CTR_TEST_SECTION("exhaust smoke and turbo flames");
+	CTR_TEST_CHECK(NativeDrawDistance_ExhaustLimit(0x400, false) == 0x400, "smoke keeps its retail cutoff");
+	CTR_TEST_CHECK(NativeDrawDistance_ExhaustLimit(0x400, true) == 0x400 * NATIVE_DRAW_DISTANCE_SCALE,
+	               "smoke reaches the extended cutoff");
+	CTR_TEST_CHECK(NativeDrawDistance_TurboFadeDepth(0x800, false) == 0x800, "turbo keeps its retail fade");
+	CTR_TEST_CHECK(NativeDrawDistance_TurboFadeDepth(0x800 * NATIVE_DRAW_DISTANCE_SCALE, true) == 0x800,
+	               "turbo reaches the same fade at the extended distance");
+
 	return CtrTest_Summary();
 }

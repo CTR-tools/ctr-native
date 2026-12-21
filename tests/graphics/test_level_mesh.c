@@ -423,6 +423,15 @@ static void TestProjectedFaces(void)
 
 int main(void)
 {
+	CTR_TEST_SECTION("Foreground signs keep their authored priority across LODs");
+	struct QuadBlock sign = {.draw_order_low = 0xfc, .draw_order_high = 0xfcfcfcfc};
+	struct NativeLevelCommand panel = {.corners = {0, 24, 2, 3}};
+	LevelFaces_ApplyPriority(&panel, &sign);
+	CTR_TEST_CHECK(panel.corners[1] == (24 | (4 << NATIVE_LEVEL_PRIORITY_SHIFT)), "Tiny Arena sign retains its tile corner and four-slot priority");
+	panel.corners[1] = 24;
+	sign.draw_order_high = 0xfcfcfc00;
+	LevelFaces_ApplyPriority(&panel, &sign);
+	CTR_TEST_CHECK(panel.corners[1] == 24, "mixed face orders do not shift an entire wall");
 	TestProjectedFaces();
 	TestGridTextureLod();
 	TestSurfaceUvSeams();

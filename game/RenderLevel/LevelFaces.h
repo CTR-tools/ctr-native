@@ -64,6 +64,20 @@ enum
 	LEVEL_TILE_POINTS = LEVEL_TILE_STRIDE * LEVEL_TILE_STRIDE,
 };
 
+CTR_STATIC_ASSERT(LEVEL_TILE_POINTS <= NATIVE_LEVEL_CORNER_MASK + 1);
+
+// Only surfaces consistently marked as foreground at both LODs get a
+// depth bias. Per-face sorting adjustments stay in the ordering table.
+static inline void LevelFaces_ApplyPriority(struct NativeLevelCommand *cmd, const struct QuadBlock *block)
+{
+	const int order = (s8)block->draw_order_low;
+	if (order < 0 && block->draw_order_high == (u8)order * 0x01010101u)
+	{
+		const int maximum = UINT8_MAX >> NATIVE_LEVEL_PRIORITY_SHIFT;
+		cmd->corners[1] |= (-order > maximum ? maximum : -order) << NATIVE_LEVEL_PRIORITY_SHIFT;
+	}
+}
+
 static inline void LevelFaces_Average(struct NativeLevelPoint *out, const struct NativeLevelPoint *a, const struct NativeLevelPoint *b)
 {
 	for (int axis = 0; axis < 3; axis++)
@@ -290,6 +304,7 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 		}
 		LevelFaces_SetCommand(cmd, number * len(block->index), count, code);
 	}
+	LevelFaces_ApplyPriority(cmd, block);
 #if defined(CTR_DIAGNOSTICS)
 	nativeLevelFaces.matched++;
 #endif
