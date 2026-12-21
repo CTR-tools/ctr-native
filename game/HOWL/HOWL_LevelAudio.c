@@ -463,8 +463,7 @@ void Level_AmbientSound(void)
 	}
 	for (soundSlot = 0; soundSlot < 2; soundSlot++)
 	{
-		// NOTE(aalhendi): Retail retains the spawn index while the GTE helper runs.
-		register s32 spawnIndex CTR_PSX_REGISTER("$23");
+		s32 spawnIndex;
 		s32 spawnCount;
 		soundID = levAmbientSound[soundSlot + levelID * 2];
 		if (soundID == 0)
@@ -472,11 +471,7 @@ void Level_AmbientSound(void)
 			continue;
 		}
 		spawnCount = GAME_TRACKER->level1->numSpawnType2;
-		// NOTE(aalhendi): The count load precedes the index add in its load delay.
-		CTR_PSX_OBSERVE_VALUE(spawnCount);
 		spawnIndex = soundSlot + 5;
-		// NOTE(aalhendi): Preserve the index rather than carrying a byte offset.
-		CTR_PSX_KEEP_VALUE(spawnIndex);
 		if (spawnIndex < spawnCount)
 		{
 			struct SpawnType2 *spawn = &level->ptrSpawnType2[spawnIndex];

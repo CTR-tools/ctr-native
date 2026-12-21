@@ -2,10 +2,8 @@
 
 void *setIntr(s32 irqArg, void (*funcArg)(void))
 {
-	// NOTE(aalhendi): Pin irq, func, callback table base, and slot pointer to
-	// match retail libetc's prologue save order and register allocation.
 	s32 irq = irqArg;
-	register void (*func)(void) CTR_PSX_REGISTER("$18") = funcArg;
+	void (*func)(void) = funcArg;
 	void (**table)(void);
 	void (**slot)(void);
 	void (*old)(void);
@@ -34,11 +32,9 @@ void *setIntr(s32 irqArg, void (*funcArg)(void))
 		}
 		else
 		{
-			// NOTE(aalhendi): Pin the inverted bitmask in $v0 and forget func's
-			// zero value so GCC emits sw zero,0(a0) and loads mask into $v1.
+			// NOTE(aalhendi): Pin the inverted bitmask in $v0 matching retail.
 			register u32 clrMask CTR_PSX_REGISTER("$2") = ~(1u << irq);
 
-			CTR_PSX_FORGET_VALUE(func);
 			*slot = NULL;
 			savedMask &= clrMask;
 			psxIntrEnv.mask &= (u16)clrMask;

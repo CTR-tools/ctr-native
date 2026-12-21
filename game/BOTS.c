@@ -1295,10 +1295,9 @@ static inline struct GameTracker *BOTS_Adv_LerpRemainingDifficulty(s16 *dst, s32
 
 	{
 		s32 hiValue;
-		register s32 loValue CTR_PSX_REGISTER("$2");
+		s32 loValue;
 		s32 blend;
 		hiValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)hi + 11 * sizeof(s16)));
-		CTR_PSX_OBSERVE_VALUE(hiValue);
 		loValue = BOTS_ReadDifficultyHalf((const s16 *)((const u8 *)lo + 11 * sizeof(s16)));
 		factor = CTR_MipsSra(shiftedFactor, 16);
 		hiValue -= loValue;
@@ -2207,12 +2206,10 @@ void BOTS_Killplane(struct Thread *botThread)
 	b32 usingTinyArenaOverride;
 	register b32 overrideActive CTR_PSX_REGISTER("$2");
 	struct GameTracker *tracker;
-	register u32 arenaPage CTR_PSX_REGISTER("$5");
 	const char *arenaName;
 	usingTinyArenaOverride = false;
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(arenaPage, "s_asphalt2_thisAppearsTwice", usingTinyArenaOverride);
 	tracker = GAME_TRACKER;
-	CTR_PSX_ADD_SYMBOL_LOW(arenaName, arenaPage, "s_asphalt2_thisAppearsTwice", s_asphalt2_thisAppearsTwice);
+	arenaName = s_asphalt2_thisAppearsTwice;
 	bot = savedThread->object;
 
 	// check for Tiny Arena
@@ -4436,16 +4433,14 @@ u32 BOTS_ChangeState(struct Driver *driverVictim, int damageType, struct Driver 
 	{
 		s16 *characters;
 		u32 victimID;
-		u32 characterPage;
 		s32 spinState;
 		if ((driverVictim->botData.botFlags & BOT_FLAG_DAMAGE_ACTIVE) == 0)
 		{
 			// Keep the canonical character array address whole during the first lookup.
 			spinState = BOTS_DAMAGE_STATE_SPIN;
-			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(characterPage, "g_characterIDs", spinState);
 			driverVictim->botData.aiDamageState = (s16)(spinState);
 			victimID = driverVictim->driverID;
-			CTR_PSX_ADD_SYMBOL_LOW(characters, characterPage, "g_characterIDs", g_characterIDs);
+			characters = g_characterIDs;
 			driverVictim->botData.aiPhysics.turboMeter = 0;
 
 			if ((characters[victimID] != NITROS_OXIDE) || ((driverVictim->actionsFlagSet & ACTION_TOUCH_GROUND) != 0))
@@ -4523,8 +4518,6 @@ u32 BOTS_ChangeState(struct Driver *driverVictim, int damageType, struct Driver 
 			s16 *characters;
 			s16 *characterEntry;
 			u32 victimOffset;
-			CTR_PSX_OBSERVE_VALUE(voiceKind);
-			CTR_PSX_FORGET_VALUE(voiceKind);
 			victimID = driverVictim->driverID;
 			CTR_PSX_DEPEND_VALUE(characterPage, victimID);
 			CTR_PSX_ADD_PAGE_OFFSET(characters, characterPage, 0x6e84, g_characterIDs);

@@ -14,12 +14,10 @@ int SpuSetReverbModeParam(SpuReverbAttr *attr)
 	s32 clearWa = 0;
 	s32 revOn;
 
-	// NOTE(aalhendi): Retail GCC 2.6.3 zeroes each boolean flag directly from
-	// $zero rather than CSE-copying from an earlier zeroed register.
 	revOn = 0;
-	CTR_PSX_ZERO_VALUE(modeChanged);
-	CTR_PSX_ZERO_VALUE(delayChanged);
-	CTR_PSX_ZERO_VALUE(fbChanged);
+	modeChanged = 0;
+	delayChanged = 0;
+	fbChanged = 0;
 	mask = attr->mask;
 	all = (mask == 0);
 	param.mask = 0;

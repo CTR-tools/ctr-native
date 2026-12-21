@@ -1073,10 +1073,9 @@ trackSelectionMenuDone:
 					timeTrialFlags = gameSave.progress.highScoreTracks[rowTracker->levelID].timeTrialFlags;
 #else
 					{
-						register u32 starFlagsAddress CTR_PSX_REGISTER("$2");
+						u32 starFlagsAddress;
 						register u32 gameProgressBase CTR_PSX_REGISTER("$14");
-						CTR_PSX_LOAD_SYMBOL_PAGE(starFlagsAddress, "mm_timeTrialStarFlags");
-						CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(starFlagsAddress, "mm_timeTrialStarFlags", (u32)mm_timeTrialStarFlags);
+						starFlagsAddress = (u32)mm_timeTrialStarFlags;
 						starFlagsAddress = (starIndex << 1) + starFlagsAddress;
 						CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(gameProgressBase, "gameSave", starFlagsAddress);
 						CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(gameProgressBase, "gameSave", (u32)&gameSave);
@@ -1180,7 +1179,6 @@ trackSelectionMenuDone:
 				{
 					RECT16 highlightRect;
 					RECT16 *clearRectArg;
-					register u32 highlightColorPage CTR_PSX_REGISTER("$5");
 					register struct GameTracker *highlightTracker CTR_PSX_REGISTER("$2");
 					if ((CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->gameMode1 & TIME_TRIAL) != 0)
 					{
@@ -1224,19 +1222,13 @@ trackSelectionMenuDone:
 						}
 					}
 					clearRectArg = &highlightRect;
-					CTR_PSX_KEEP_VALUE(clearRectArg);
-					CTR_PSX_LOAD_SYMBOL_PAGE(highlightColorPage, "menuRowHighlight_Normal");
 					highlightRect.x = rowRect.x + MM_TRACK_SELECT_HIGHLIGHT_INSET_X;
 					highlightRect.w = rowRect.w - MM_TRACK_SELECT_HIGHLIGHT_W_SHRINK;
 					highlightRect.y = rowRect.y + MM_TRACK_SELECT_HIGHLIGHT_INSET_Y;
 					highlightTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 					highlightRect.h = rowRect.h - MM_TRACK_SELECT_HIGHLIGHT_H_SHRINK;
-					{
-						Color *highlightColorPtr;
-						CTR_PSX_ADD_SYMBOL_LOW(highlightColorPtr, highlightColorPage, "menuRowHighlight_Normal", &menuRowHighlight_Normal);
-						CTR_Box_DrawClearBox(clearRectArg, highlightColorPtr, TRANS_50_DECAL, highlightTracker->backBuffer->otMem.uiOT,
-						                     &highlightTracker->backBuffer->primMem);
-					}
+					CTR_Box_DrawClearBox(clearRectArg, &menuRowHighlight_Normal, TRANS_50_DECAL, highlightTracker->backBuffer->otMem.uiOT,
+					                     &highlightTracker->backBuffer->primMem);
 					rowDrawRectArg = &rowRect;
 				}
 				rowDrawTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);

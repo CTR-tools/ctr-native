@@ -237,9 +237,9 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 			}
 			else
 			{
-				register struct GameTracker *loopTracker CTR_PSX_REGISTER("$3") = GAME_TRACKER;
-				register struct Level *loopLevel CTR_PSX_REGISTER("$3");
-				register struct CheckpointNode *restartPoints CTR_PSX_REGISTER("$3");
+				struct GameTracker *loopTracker = GAME_TRACKER;
+				struct Level *loopLevel;
+				struct CheckpointNode *restartPoints;
 				u32 restartIndex = respawn->nextIndex_forward;
 				size_t restartOffset;
 

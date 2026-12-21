@@ -194,13 +194,9 @@ int CD_ReadyController(int mode, u8 *result)
 		s32 deadline = VSync(-1);
 
 		comStr = psxCdComStr;
-		CTR_PSX_KEEP_VALUE(comStr);
 		intStr = psxCdIntStr;
-		CTR_PSX_ORDER_VALUES(comStr, intStr);
 		CTR_PSX_KEEP_VALUE(intStr);
 		st = CD_controllerState;
-		CTR_PSX_ORDER_VALUES(intStr, st);
-		CTR_PSX_KEEP_VALUE(st);
 		st1 = st + 1;
 		st2 = st + 2;
 		psxCdAlarmVSync = deadline + 960;
@@ -213,8 +209,6 @@ int CD_ReadyController(int mode, u8 *result)
 		// NOTE(aalhendi): Keep result ($s3) and mode ($s7) ahead of comStr ($s8)
 		// in GCC's register-priority order so all nine saved registers match.
 		CTR_PSX_KEEP_VALUE(result);
-		CTR_PSX_KEEP_VALUE(result);
-		CTR_PSX_KEEP_VALUE(mode);
 		CTR_PSX_KEEP_VALUE(mode);
 		PSX_CD_CHECK_ALARM(comStr, intStr, st);
 		if (CheckCallback() != 0)
@@ -392,26 +386,19 @@ s32 CD_cw(s32 comArg, u8 *param, u8 *result, s32 noblock)
 		psxCdAlarmTag = "CD_cw";
 		if (CD_controllerState[0] == 0)
 		{
-			// NOTE(aalhendi): Hoist the string tables and state pointers into
-			// retail's saved registers for the synchronous command wait loop.
-			register const char *const *comStr CTR_PSX_REGISTER("$21") = psxCdComStr;
+			const char *const *comStr = psxCdComStr;
 			const char *const *intStr = psxCdIntStr;
 			volatile u8 *st = CD_controllerState;
 			volatile u8 *st1;
 
-			CTR_PSX_KEEP_VALUE(comStr);
-			CTR_PSX_KEEP_VALUE(intStr);
-			CTR_PSX_KEEP_VALUE(st);
 			st1 = st + 1;
 			do
 			{
 				PSX_CD_CHECK_ALARM(comStr, intStr, st);
 				if (CheckCallback() != 0)
 				{
-					// NOTE(aalhendi): Load reg0 into $v0 before masking into $s1
-					// so bank keeps $s1 and st takes $s2 matching retail libcd.
-					register u8 raw CTR_PSX_REGISTER("$2") = *psxCdReg0;
-					register u8 bank CTR_PSX_REGISTER("$17");
+					u8 raw = *psxCdReg0;
+					u8 bank;
 					s32 ev;
 
 					bank = raw & 3u;

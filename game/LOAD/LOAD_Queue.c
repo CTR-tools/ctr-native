@@ -174,7 +174,7 @@ void LOAD_NextQueuedFile(void)
 			destination = curr->ptrDestination;
 			sizePtr = &curr->size_UNUSED;
 #ifdef CTR_NATIVE
-			bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
+			bigfile = curr->ptrBigfileCdPos_UNUSED;
 			curr->ptrDestination = LOAD_ReadFile_ex(bigfile, requestType, subfileIndex, destination, sizePtr, LOAD_CDRequestCallback);
 #else
 			// NOTE(aalhendi): GCC hoists the bigfile load ahead of the outgoing

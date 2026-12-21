@@ -475,8 +475,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		u32 ghostV0;
 
 		ghostStarIndex = 0;
-		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, "gameSave");
-		CTR_PSX_ADD_SYMBOL_LOW(layoutSlot, ghostV0, "gameSave", (u32)&gameSave.progress);
+		layoutSlot = (u32)&gameSave.progress;
 		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, "mm_highScoreGhostStarFlags");
 		CTR_PSX_ADD_SYMBOL_LOW(displayData, ghostV0, "mm_highScoreGhostStarFlags", (void *)mm_highScoreGhostStarFlags);
 		ghostV0 = (u32)GAME_TRACKER;

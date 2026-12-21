@@ -47,7 +47,7 @@ s32 CD_init(void)
 		{
 			u8 z = st[2];
 
-			CTR_PSX_ZERO_VALUE(r);
+			r = NULL;
 			st[1] = z;
 		}
 		r0 = psxCdReg0;

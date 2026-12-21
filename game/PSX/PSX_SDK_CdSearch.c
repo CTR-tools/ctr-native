@@ -141,7 +141,7 @@ parsed:
 		tableNameBase = (s8 *)(void *)&psxCdFileTable[0] + 8;
 		entry = (CdlFILE *)(void *)(tableNameBase - 8);
 		entryName = tableNameBase;
-		CTR_PSX_ZERO_VALUE(byteOff);
+		byteOff = 0;
 		for (; depth < 64 && *(const s8 *)((const u8 *)psxCdFileTable + byteOff + 8) != '\0'; depth++)
 		{
 			if (psxCdCompareName(entryName, part) != 0)
@@ -212,7 +212,7 @@ s32 CD_searchdir(s32 parent, const s8 *name)
 
 	i = 0;
 	entryName = psxCdDirTable[0].name;
-	CTR_PSX_ZERO_VALUE(byteOff);
+	byteOff = 0;
 	for (; i < 128 && ((const struct PsxCdDirEntry *)(const void *)((const u8 *)psxCdDirTable + byteOff))->parent != 0; i++)
 	{
 		if (((const struct PsxCdDirEntry *)(const void *)((const u8 *)psxCdDirTable + byteOff))->parent == parent &&

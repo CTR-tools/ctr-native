@@ -167,7 +167,6 @@ u32 Music_AsyncParseBanks(void)
 		struct GameTracker *gGT;
 		s32 level;
 		u32 mode;
-		u32 modeBits;
 		if (Bank_AssignSpuAddrs() == 0)
 			goto PARSE_FINISH;
 		gGT = GAME_TRACKER;
@@ -179,10 +178,10 @@ u32 Music_AsyncParseBanks(void)
 			goto DEFAULT_DRIVERS_DONE;
 		mode = gGT->gameMode1;
 		// NOTE(aalhendi): Keep the separate retail mask tests instead of a combined comparison.
-		if (CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_MODE, mode))
+		if ((mode & ADVENTURE_MODE) != 0)
 		{
-			if (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_BOSS | ADVENTURE_ARENA | CRYSTAL_CHALLENGE | RELIC_RACE, mode) &&
-			    (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_CUP, mode) || gGT->cup.cupID != 4))
+			if (((mode & (ADVENTURE_BOSS | ADVENTURE_ARENA | CRYSTAL_CHALLENGE | RELIC_RACE)) == 0) &&
+			    (((mode & ADVENTURE_CUP) == 0) || gGT->cup.cupID != 4))
 				goto LOAD_DEFAULT8;
 		}
 		if ((GAME_TRACKER_RELOAD()->gameMode1 & ARCADE_MODE) != 0)
@@ -202,7 +201,6 @@ u32 Music_AsyncParseBanks(void)
 		struct GameTracker *gGT;
 		s32 level;
 		u32 mode;
-		u32 modeBits;
 		if (Bank_AssignSpuAddrs() == 0)
 			goto PARSE_FINISH;
 		gGT = GAME_TRACKER;
@@ -211,9 +209,9 @@ u32 Music_AsyncParseBanks(void)
 		{
 			// Purple gem cup loads five character banks; other races use their player count.
 			mode = gGT->gameMode1;
-			if (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_MODE, mode))
+			if ((mode & ADVENTURE_MODE) == 0)
 				goto ORDINARY_PLAYERS;
-			if (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_CUP, mode) || gGT->cup.cupID != 4)
+			if (((mode & ADVENTURE_CUP) == 0) || gGT->cup.cupID != 4)
 				goto ORDINARY_PLAYERS;
 			{
 				s32 characterIndex = bankCount;

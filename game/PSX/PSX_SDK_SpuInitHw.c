@@ -151,13 +151,11 @@ void psxSpuWriteByIO(u8 *addr, u32 size)
 		// NOTE(aalhendi): Keep psxSpuRegs in $v0 and SPUCNT in $a0 so GCC
 		// schedules andi a1,s3,0xffff into the lhu load-delay slot matching retail.
 		register volatile u16 *regs CTR_PSX_REGISTER("$2") = psxSpuRegs;
-		register u16 ctrl CTR_PSX_REGISTER("$4") = regs[213];
+		u16 ctrl = regs[213];
 		u32 mask;
 		u32 count;
 
-		CTR_PSX_KEEP_VALUE(ctrl);
 		mask = status;
-		CTR_PSX_ORDER_VALUES(mask, ctrl);
 		regs[213] = ctrl & (u16)~0x30;
 		CTR_PSX_OBSERVE_VALUE(ctrl);
 		count = 0;

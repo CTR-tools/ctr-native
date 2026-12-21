@@ -241,7 +241,6 @@ void AA_EndEvent_DrawMenu(void)
 						{
 							register struct Instance *growthHudT CTR_PSX_REGISTER("$5");
 							register u16 growthScale CTR_PSX_REGISTER("$2");
-							u32 growthHudPage;
 
 							// NOTE(aalhendi): GCC 2.8.1 interleaves the next HUD pointer load
 							// with each letter's scale stores. Keep the split updates in order.
@@ -249,19 +248,17 @@ void AA_EndEvent_DrawMenu(void)
 							growthScale = hudC->scale.x + AA_CTR_LETTER_GROW_STEP;
 							hudC->scale.y += AA_CTR_LETTER_GROW_STEP;
 							CTR_PSX_MEMORY_BARRIER();
-							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, "ptrHudT");
 							hudC->scale.x = growthScale;
 							growthScale = hudC->scale.z;
-							CTR_PSX_LOAD_WORD_FROM_PAGE(growthHudT, growthHudPage, "ptrHudT", ptrHudT);
+							growthHudT = ptrHudT;
 							hudC->scale.z = growthScale + AA_CTR_LETTER_GROW_STEP;
 
 							growthScale = growthHudT->scale.x + AA_CTR_LETTER_GROW_STEP;
 							growthHudT->scale.y += AA_CTR_LETTER_GROW_STEP;
 							CTR_PSX_MEMORY_BARRIER();
-							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, "ptrHudR");
 							growthHudT->scale.x = growthScale;
 							growthScale = growthHudT->scale.z;
-							CTR_PSX_LOAD_WORD_FROM_PAGE(hudWork, growthHudPage, "ptrHudR", ptrHudR);
+							hudWork = ptrHudR;
 							growthHudT->scale.z = growthScale + AA_CTR_LETTER_GROW_STEP;
 
 							hudWork->scale.x += AA_CTR_LETTER_GROW_STEP;
@@ -336,7 +333,6 @@ void AA_EndEvent_DrawMenu(void)
 	{
 		// Draw how much time it took to finish laps and race
 		AA_EndEvent_DisplayTime(i, timeOffsetFrames);
-		CTR_PSX_CLOBBER("$23");
 	}
 
 	// NOTE(aalhendi): Keep the repeated frame test. GCC 2.8.1 emits the two
@@ -344,7 +340,7 @@ void AA_EndEvent_DrawMenu(void)
 	if ((framesSinceRaceEnded >= AA_RESULT_WAIT_FRAMES) && (framesSinceRaceEnded >= AA_RESULT_WAIT_FRAMES) && (GAME_TRACKER->numPlyrCurrGame == 1))
 	{
 		struct GameTracker *iconGameTracker;
-		register struct MetaDataCHAR *characterMetadata CTR_PSX_REGISTER("$23");
+		struct MetaDataCHAR *characterMetadata;
 		s32 totalRacers;
 		register s32 totalRacersPending CTR_PSX_REGISTER("$7");
 		s32 loopTotalRacers;

@@ -24,7 +24,7 @@ void MEMCARD_GetFreeBytes(int slotIdx)
 		struct DIRENTRY *expected;
 
 		blockMask = -8192;
-		CTR_PSX_COPY_VALUE(expected, found);
+		expected = found;
 		do
 		{
 			totalBytes += (dirEntry.size + 8191) & blockMask;

@@ -878,10 +878,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 	}
 
 	profile = &g_memcardState.ghostProfile_memcard[0];
-	rowsWithEmpty =
-	    (u16)CTR_PSX_PAGE_LVALUE(s16, profile, offsetof(struct MemcardState, numGhostProfilesSaved) - offsetof(struct MemcardState, ghostProfile_memcard),
-		                         g_memcardState.numGhostProfilesSaved) +
-	    canChooseEmptySlot;
+	rowsWithEmpty = (u16)g_memcardState.numGhostProfilesSaved + canChooseEmptySlot;
 	row = 0;
 	if ((s16)rowsWithEmpty > 0)
 	{
@@ -1080,7 +1077,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	{
 		firstString = 0xfc;
 	}
-	multiLine = (s16)(CTR_PSX_PAGE_LVALUE(s16, descriptor, 2, (s16)((u32)*descriptor >> 16)));
+	multiLine = (s16)((u32)*descriptor >> 16);
 	if (multiLine == 0)
 	{
 		DecalFont_DrawLine(lngStrings[(s16)firstString], 0x108, 0x12, FONT_BIG, ((s16)JUSTIFY_CENTER) | color);

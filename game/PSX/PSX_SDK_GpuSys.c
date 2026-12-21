@@ -2,15 +2,11 @@
 
 void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 {
-	// NOTE(aalhendi): Pin env in $s0 and the DR_ENV word pointer in $s1 and
-	// establish $s0 ahead of $s1 so sched2 emits the retail sw $s0 / sw $s1
-	// prologue save order.
-	register DRAWENV *e CTR_PSX_REGISTER("$16") = env;
+	DRAWENV *e = env;
 	PsxGpuWord *code = (PsxGpuWord *)(void *)dr_env;
 	s32 n;
 	RECT16 clip;
 
-	CTR_PSX_KEEP_VALUE(e);
 	code[1] = psxGpuGetClipStart(e->clip.x, e->clip.y);
 	code[2] = psxGpuGetClipEnd(e->clip.w + e->clip.x - 1, e->clip.y + e->clip.h - 1);
 	code[3] = psxGpuGetOffset(e->ofs[0], e->ofs[1]);
@@ -37,15 +33,11 @@ void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 
 void psxGpuBuildDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 {
-	// NOTE(aalhendi): Pin env in $s0 and the DR_ENV word pointer in $s1 and
-	// establish $s0 ahead of $s1 so sched2 emits the retail sw $s0 / sw $s1
-	// prologue save order.
-	register DRAWENV *e CTR_PSX_REGISTER("$16") = env;
+	DRAWENV *e = env;
 	PsxGpuWord *code = (PsxGpuWord *)(void *)dr_env;
 	s32 n;
 	RECT16 clip;
 
-	CTR_PSX_KEEP_VALUE(e);
 	code[1] = psxGpuGetClipStart(e->clip.x, e->clip.y);
 	code[2] = psxGpuGetClipEnd(e->clip.w + e->clip.x - 1, e->clip.y + e->clip.h - 1);
 	code[3] = psxGpuGetOffset(e->ofs[0], e->ofs[1]);

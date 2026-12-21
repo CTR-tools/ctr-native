@@ -679,8 +679,7 @@ LAB_Characters_DrawWindows_Loop:
 	driverWithIDPP->idpp[indexOrSlideFactor].pushBuffer = pb;
 
 	CTR_PSX_CLOBBER("$2");
-	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectCurrentIDs");
-	CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, "mm_characterSelectCurrentIDs", (u32)mm_characterSelectCurrentIDs);
+	dataPointer = (u32)mm_characterSelectCurrentIDs;
 	currCharacterID = (s16 *)(indexOrSlideFactor * sizeof(*currCharacterID) + dataPointer);
 
 	driverInst->animFrame = 0;
@@ -725,8 +724,7 @@ LAB_Characters_DrawWindows_Loop:
 
 			transitionOffsetOrPointer = (s16)mm_characterSelectSlideDistance;
 			slideProduct = moveFrameScale * (s32)transitionOffsetOrPointer;
-			CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, "mm_characterSelectMoveDir");
-			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, "mm_characterSelectMoveDir", (u32)mm_characterSelectMoveDir);
+			dataPointer = (u32)mm_characterSelectMoveDir;
 			dataPointer = (indexOrSlideFactor * (s32)sizeof(s16)) + dataPointer;
 			dataPointer = *(s16 *)dataPointer;
 			CTR_PSX_OBSERVE_VALUE(slideProduct);
@@ -784,8 +782,7 @@ LAB_Characters_DrawWindows_Loop:
 		transitionOffsetOrPointer = ((u16 *)transitionOffsetOrPointer)[2];
 		driverMatrix = &driverInst->matrix;
 		rot.z = transitionOffsetOrPointer;
-		CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, "mm_characterSelectAngle");
-		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, "mm_characterSelectAngle", (u32)mm_characterSelectAngle);
+		transitionOffsetOrPointer = (u32)mm_characterSelectAngle;
 		rot.x = dataPointer;
 		rot.y = rotationY;
 		dataPointer = ((u16 *)transitionOffsetOrPointer)[playerIndex];

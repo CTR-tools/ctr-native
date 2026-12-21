@@ -975,7 +975,7 @@ void VehBirth_TireSprites(struct Thread *t)
 
 void VehBirth_NonGhost(struct Thread *t, int index)
 {
-	register int playerIndex CTR_PSX_REGISTER("$19") = index;
+	int playerIndex = index;
 	struct Driver *d;
 	struct MetaDataCHAR *characterMetadata;
 	int collisionValue;
@@ -989,7 +989,6 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	// AI will override this right after
 	// the end of the function
 	collisionValue = DYNAMIC_PLAYER;
-	CTR_PSX_KEEP_VALUE(playerIndex);
 	t->modelIndex = (s16)collisionValue;
 
 	collisionValue = THREAD_DRIVER_HIT_RADIUS;

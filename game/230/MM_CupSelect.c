@@ -145,11 +145,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 			DecalFont_DrawLine(lngStrings[LNG_SELECT_CUP_RACE], (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currX + MM_CUP_SELECT_TITLE_X_OFFSET,
 			                   (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currY + MM_CUP_SELECT_TITLE_Y_OFFSET, titleFont, MM_CUP_SELECT_TEXT_COLOR);
 		}
-		{
-			u32 arcadeCupsPage;
-			CTR_PSX_LOAD_SYMBOL_PAGE(arcadeCupsPage, "ArcadeCups");
-			CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsAddress, arcadeCupsPage, "ArcadeCups", (u32)ArcadeCups);
-		}
+		arcadeCupsAddress = (u32)ArcadeCups;
 
 		// Draw the four cup names before the cup contents.
 		{
@@ -170,9 +166,8 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					coordinateOffset = (cupIndex & 1) * MM_CUP_SELECT_COLUMN_WIDTH;
 					cupOrNameYWork = signedCupIndex + ((u32)cupOrNameYWork >> 31);
 					cupOrNameYWork >>= 1;
-					CTR_PSX_LOAD_SYMBOL_PAGE(languageStringAddress, "lngStrings");
 					nameY = (u16)((struct TransitionMeta *)transitionAddressOrNameX)->currX;
-					CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(languageStringAddress, languageStringAddress, "lngStrings", (u32)lngStrings, nameY);
+					languageStringAddress = (u32)lngStrings;
 					nameY += coordinateOffset;
 					coordinateOffset = cupOrNameYWork << 2;
 					coordinateOffset += cupOrNameYWork;
@@ -241,11 +236,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 		register u32 gameTrackerPage CTR_PSX_REGISTER("$16");
 
 		cupIndex = 0;
-		{
-			u32 symbolPage;
-			CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, "gameSave");
-			CTR_PSX_ADD_SYMBOL_LOW(gameUnlocksBase, symbolPage, "gameSave", (u32)gameSave.progress.unlocks - sizeof(u32));
-		}
+		gameUnlocksBase = (u32)gameSave.progress.unlocks - sizeof(u32);
 		CTR_PSX_ZERO_VALUE(starIndex);
 
 		{
@@ -271,8 +262,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					CTR_PSX_KEEP_VALUE(signedCupWork);
 					signedCupIndex = signedCupWork;
 					transitionAddress = signedCupIndex * 10;
-					CTR_PSX_LOAD_SYMBOL_PAGE(transitionPage, "mm_cupTransitions");
-					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(transitionPage, "mm_cupTransitions", (u32)mm_cupTransitions);
+					transitionPage = (u32)mm_cupTransitions;
 					transitionAddress += transitionPage;
 					coordinateOffset = (cupIndex & 1) * MM_CUP_SELECT_COLUMN_WIDTH;
 					coordinateOffset += MM_CUP_SELECT_CONTENT_X_OFFSET;
@@ -346,8 +336,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							iconGroup = gameTracker->iconGroup[MM_CUP_SELECT_STAR_ICON_GROUP];
 							backBuffer = gameTracker->backBuffer;
 							CTR_PSX_OBSERVE_VALUE(backBuffer);
-							CTR_PSX_LOAD_SYMBOL_PAGE(starWork, "g_ptrColor");
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(starWork, "g_ptrColor", (u32)g_ptrColor);
+							starWork = (u32)g_ptrColor;
 							{
 								MM_DECALHUD_DRAW_POLY_GT4(
 								    (ICONGROUP_GETICONS(iconGroup))[MM_CUP_SELECT_STAR_ICON_ID], starX, MM_CupSelect_GetStarY(starIndex, startY),

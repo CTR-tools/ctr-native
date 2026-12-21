@@ -714,15 +714,12 @@ void _mtapEndCom(s32 status)
 	// NOTE(aalhendi): Hoist loop-invariant table bases and sentinel into retail
 	// saved registers ($s0=slots, $s1=subCount, $s2=-9, $s3=statusTbl) with $a1=status.
 	s32 st = status;
-	register struct PsxPadSlot *slots CTR_PSX_REGISTER("$16") = psxPadSlots;
+	struct PsxPadSlot *slots = psxPadSlots;
 	s32 *statusTbl = psxPadPortStatus;
 	s32 neg9 = -9;
-	register s32 *subCountTbl CTR_PSX_REGISTER("$17") = psxPadPortSubCount;
+	s32 *subCountTbl = psxPadPortSubCount;
 	s32 started;
 
-	CTR_PSX_KEEP_VALUE(slots);
-	CTR_PSX_KEEP_VALUE(statusTbl);
-	CTR_PSX_KEEP_VALUE(neg9);
 	do
 	{
 		s32 cur = psxPadPollCur;

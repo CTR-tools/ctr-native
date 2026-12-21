@@ -42,9 +42,7 @@ void MainDrawCb_Vsync(void)
 	drawSyncTracker = GAME_TRACKER_RELOAD();
 	flipTicks = vsyncTillFlip;
 	betweenSync = drawSyncTracker->vSync_between_drawSync;
-	CTR_PSX_OBSERVE_VALUE(betweenSync);
 	vsyncTillFlip = flipTicks - 1;
-	CTR_PSX_OBSERVE_MEMORY(vsyncTillFlip);
 	drawSyncTracker->vSync_between_drawSync = betweenSync + 1;
 
 	// NOTE(aalhendi): Accumulate root-counter 1 units between VSync callbacks;

@@ -32,7 +32,7 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
 		CTR_PSX_DEPEND_VALUE(playerCount, loadType);
 		packIndex = BI_OVERLAYSECT2 + playerCount - 1;
-		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, packIndex);
+		bigfile = ptrBigfileCdPos_2;
 		destination = &OVR_Region2;
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
 #endif
@@ -48,7 +48,7 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 
 void LOAD_OvrEndRace(u32 overlayIndex)
 {
-	register u32 endRaceIndex CTR_PSX_REGISTER("$16");
+	u32 endRaceIndex;
 	struct GameTracker *gGT;
 	struct GameTracker *lodTracker;
 #ifndef CTR_NATIVE
@@ -68,11 +68,9 @@ void LOAD_OvrEndRace(u32 overlayIndex)
 		// EndOfRace overlay 221-225
 		load_inProgress = 1;
 		callback = LOAD_Callback_Overlay_Generic;
-		CTR_PSX_KEEP_VALUE(endRaceIndex);
 		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
-		CTR_PSX_DEPEND_VALUE(endRaceIndex, loadType);
 		packIndex = BI_OVERLAYSECT1 + endRaceIndex;
-		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, packIndex);
+		bigfile = ptrBigfileCdPos_2;
 		destination = &OVR_Region1;
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
 #endif
@@ -142,7 +140,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
 		CTR_PSX_DEPEND_VALUE(threadIndex, loadType);
 		packIndex = BI_OVERLAYSECT3 + threadIndex;
-		CTR_PSX_LOAD_WORD_AFTER(callback, *callbackSlot, packIndex);
+		callback = *callbackSlot;
 		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, callback);
 		destination = &OVR_Region3;
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);

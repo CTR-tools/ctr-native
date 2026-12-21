@@ -476,7 +476,7 @@ void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadSt
 {
 	s32 distX;
 	s32 distY;
-	register s32 distZ CTR_PSX_REGISTER("$3");
+	s32 distZ;
 	register s32 dist CTR_PSX_REGISTER("$7");
 	// NOTE(aalhendi): Separate Y/Z operands retain retail's position-then-matrix load order.
 	register s32 posY CTR_PSX_REGISTER("$6");
@@ -517,8 +517,6 @@ void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadSt
 		matrixZ = inst->matrix.t[2];
 		distY = (s32)((u32)posY - (u32)matrixY);
 		distZ = CTR_MipsSubLo(posZ, matrixZ);
-		// NOTE(aalhendi): Keep the Z delta in v1 without a later register move.
-		CTR_PSX_DEPEND_VALUE(distZ, distY);
 		if (dist > 0x0fffffff)
 		{
 			continue;

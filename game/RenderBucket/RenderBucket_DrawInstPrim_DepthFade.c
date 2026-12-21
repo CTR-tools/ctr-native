@@ -184,7 +184,7 @@ static void RenderBucket_DepthFadeColors(u32 color0, u32 color1, u32 color2, s32
 	s32 branchZero;
 
 	// Generated triangles supply explicit SZ values, not the live GTE depth FIFO.
-	CTR_PSX_CAPTURE_REGISTER(branchZero, 0);
+	branchZero = 0;
 	scratch->primitiveState.split.depthFadeColors[0] = color0;
 	scratch->primitiveState.split.depthFadeColors[1] = color1;
 	scratch->primitiveState.split.depthFadeColors[2] = color2;

@@ -227,7 +227,7 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	s32 sideX;
 	s32 sideY;
 	s32 leftCos, leftSin, rightCos, topCos, topSin;
-	register s32 rightSin CTR_PSX_REGISTER("$24");
+	s32 rightSin;
 	s32 lowerLeftCos, lowerLeftSin, lowerRightCos, lowerRightSin, bottomCos, bottomSin;
 	u32 xy0, xy1, xy2, xy3;
 	POLY_GT4 *p;
@@ -322,7 +322,6 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	CtrGpu_WritePackedXY(&p->x2, xy2);
 	CtrGpu_WritePackedXY(&p->x3, xy3);
 	// NOTE(aalhendi): Retain raw products through the XY stores so their shifts use scratch registers.
-	CTR_PSX_OBSERVE_VALUE(rightSin);
 	{
 		s32 bottomRightSin = lowerRightSin;
 		CTR_PSX_OBSERVE_VALUE(bottomRightSin);

@@ -242,11 +242,10 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 					int botZ = bot->instSelf->matrix.t[2];
 					int z = playerZ - botZ;
 					int zSquared = z * z;
-					register u32 range CTR_PSX_REGISTER("v0") = PICKUPBOTS_CLOSE_DIST_SQ_RANGE - 1;
 					register u32 negativeBias CTR_PSX_REGISTER("v1") = (u32)-PICKUPBOTS_CLOSE_DIST_SQ_BIAS;
 					register u32 distance CTR_PSX_REGISTER("a0") = xSquared + zSquared;
 
-					if (distance + negativeBias <= range)
+					if (distance + negativeBias <= PICKUPBOTS_CLOSE_DIST_SQ_RANGE - 1)
 					{
 						int rng = MixRNG_Scramble() % PICKUPBOTS_TRAILING_ATTACK_ROLL_MOD;
 						int weaponID;

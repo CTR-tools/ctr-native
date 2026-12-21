@@ -362,7 +362,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 		// NOTE(aalhendi): Hoist the root-counter 2 MMIO addresses, wrap
 		// constant, IRQ pointer, and wait window into retail's exact
 		// temporary registers across the ACK wait loop.
-		register volatile u32 *irq0 CTR_PSX_REGISTER("$3") = psxPadIrqRegs;
+		volatile u32 *irq0 = psxPadIrqRegs;
 
 		if ((*irq0 & 0x80u) == 0)
 		{
@@ -370,7 +370,7 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 			volatile u16 *rcntVal = (volatile u16 *)0x1f801120u;
 			volatile u16 *rcntTgt = (volatile u16 *)0x1f801128u;
 			s32 wrap = 0x10000;
-			register volatile u32 *irq CTR_PSX_REGISTER("$8") = irq0;
+			volatile u32 *irq = irq0;
 			s32 start;
 			s32 limit;
 

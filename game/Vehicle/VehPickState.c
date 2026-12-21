@@ -56,7 +56,7 @@ int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Dr
 	SVec4 worldPosition;
 	SVec2 posScreen;
 	s16 *screenPosition;
-	register int one CTR_PSX_REGISTER("$20") = 1;
+	int one = 1;
 
 	victimDriver->pendingDamageType = 0;
 
@@ -359,7 +359,6 @@ DamageApplied:
 			}
 		}
 
-		CTR_PSX_KEEP_VALUE(one);
 		attackDriver->BattleHUD.cooldown = VEH_PICK_BATTLE_HUD_COOLDOWN;
 		victimDriver->numTimesAttackedByPlayer[attackDriver->driverID]++;
 		attackDriver->numTimesAttackingPlayer[victimDriver->driverID]++;

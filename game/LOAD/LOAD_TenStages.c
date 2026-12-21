@@ -186,14 +186,13 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			char *garagePrefix;
 			u8 hudFlags = screenTracker->hudFlags;
 			register u32 gameMode1 CTR_PSX_REGISTER("$2");
-			CTR_PSX_LOAD_SYMBOL_PAGE(garagePrefix, "s_garage");
 			gameMode1 = screenTracker->gameMode1;
 			screenTracker->hudFlags = hudFlags & HUD_FLAG_CLEAR_RACE_HUD_MASK;
 			screenTracker->gameMode1 = gameMode1 | MAIN_MENU;
 			GAME_TRACKER->numPlyrNextGame = GAME_TRACKER->numPlyrCurrGame;
 			GAME_TRACKER->numPlyrCurrGame = 4;
 
-			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(garagePrefix, "s_garage", s_garage);
+			garagePrefix = s_garage;
 			if (strncmp(GAME_TRACKER->levelName, garagePrefix, LOAD_LEVEL_PREFIX_GARAGE_LENGTH) == 0)
 			{
 				GAME_TRACKER->numPlyrCurrGame = 1;

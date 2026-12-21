@@ -168,8 +168,6 @@ DISPENV *PutDispEnv(DISPENV *env)
 				u32 lo = (u32)(x0 & 0xfff);
 				u32 cmd;
 
-				CTR_PSX_KEEP_VALUE(hi);
-				CTR_PSX_KEEP_VALUE(lo);
 				cmd = 0x06000000u;
 				CTR_PSX_KEEP_VALUE(cmd);
 				psxGpuJtb->cwc(hi | (lo | cmd));
