@@ -98,11 +98,11 @@ static struct
 {
 	struct Instance inst;
 	struct InstDrawPerPlayer views[len(((struct GameTracker *)0)->pushBuffer)];
-} sampledKart;
+} sampledKart, retainedKart;
 
 static struct Instance *ResolveKart(struct Instance *inst)
 {
-	return inst ? &sampledKart.inst : NULL;
+	return inst && inst != &retainedKart.inst ? &sampledKart.inst : NULL;
 }
 
 int main(void)
@@ -210,6 +210,23 @@ int main(void)
 	CHECK(privateOT[1] == NativeGpuLinks_FromHostPointer(prim));
 	CHECK(ot[4] == 0x00ffffff);
 	CHECK(memcmp(&saved, &exhaust, sizeof(saved)) == 0);
+
+	CTR_TEST_SECTION("retained multiplayer karts keep their exhaust in sampled views");
+	retainedKart.inst.flags = PUSHBUFFER_EXISTS | PIXEL_LOD;
+	retainedKart.views[0].instFlags = DRAW_SUCCESSFUL;
+	retainedKart.views[0].otRangeNormal = (int)(uintptr_t)privateOT;
+	privateOT[0] = privateOT[1] = 0x00ffffff;
+	exhaust.owner.driverInst = &retainedKart.inst;
+	backBuffer.primMem.cursor = prim;
+	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+	CHECK(ot[4] == NativeGpuLinks_FromHostPointer(prim));
+	CHECK(privateOT[0] == 0x00ffffff && privateOT[1] == 0x00ffffff);
+	ot[4] = 0x00ffffff;
+	retainedKart.views[0].instFlags = 0;
+	backBuffer.primMem.cursor = prim;
+	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+	CHECK(backBuffer.primMem.cursor == prim);
+	exhaust = saved;
 
 	CTR_TEST_SECTION("native particles retain precise corners and line colours");
 	g_config.renderer = RENDERER_NATIVE;

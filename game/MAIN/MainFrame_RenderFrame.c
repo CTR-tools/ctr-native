@@ -25,6 +25,7 @@
 volatile int gCtrDebugSkipLevelGeometry = 0;
 #endif
 
+static struct RenderSpan RenderDispEnv_World(struct GameTracker *gGT);
 static bool RenderLevel_StartSectors(struct GameTracker *game, struct Level *level, struct mesh_info *mesh);
 static void RenderLevel_FinishSectors(void);
 
@@ -211,7 +212,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		renderCapture.layers.particles = (struct RenderSpan){particleStart, (uintptr_t)gGT->backBuffer->primMem.cursor};
 	}
 
-	RenderDispEnv_World(gGT); // == RenderDispEnv_World ==
+	renderCapture.layers.worldResume = RenderDispEnv_World(gGT);
 
 	if (useMultiplayerDecals)
 	{
@@ -261,7 +262,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		}
 
 		MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_POST_LEVEL);
-		RenderDispEnv_World(gGT); // == RenderDispEnv_World ==
+		renderCapture.layers.worldStart = RenderDispEnv_World(gGT);
 
 		if (((gGT->hudFlags & HUD_FLAG_RACE_HUD) != 0) && (gGT->numPlyrCurrGame > 1) &&
 		    ((gGT->gameMode1 & PAUSE_ALL) == 0 || !g_config.livePauseBackground))
@@ -675,8 +676,9 @@ void RenderAllNormalParticles(struct GameTracker *gGT)
 	}
 }
 
-void RenderDispEnv_World(struct GameTracker *gGT)
+static struct RenderSpan RenderDispEnv_World(struct GameTracker *gGT)
 {
+	uintptr_t first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	int i;
 	struct PushBuffer *pb;
 	for (i = 0; i < gGT->numPlyrCurrGame; i++)
@@ -684,6 +686,7 @@ void RenderDispEnv_World(struct GameTracker *gGT)
 		pb = &gGT->pushBuffer[i];
 		PushBuffer_SetDrawEnv_Normal(&pb->ptrOT[0x3ff], pb, gGT->backBuffer, 0, 0);
 	}
+	return (struct RenderSpan){first, (uintptr_t)gGT->backBuffer->primMem.cursor};
 }
 
 // I need a better name

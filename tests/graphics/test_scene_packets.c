@@ -104,6 +104,50 @@ static void TestOffscreenRange(void)
 	CTR_TEST_CHECK(nextPrim(&root) == &world && !nextPrim(&world) && getlen(&world) == 1, "classic submission restores tagged links");
 }
 
+static void TestKartPass(void)
+{
+	CTR_TEST_SECTION("the sampled sky stays outside the kart texture");
+	u32 root, sample = 0, depths[2] = {0};
+	u32 live[5], rebuilt[2];
+	u32 *items[7];
+	struct ScenePacketList list = {.items = items, .capacity = len(items)};
+	struct SceneLayers layers = {
+	    .worldResume = {(uintptr_t)live, (uintptr_t)(live + 1)},
+	    .level = {(uintptr_t)(live + 2), (uintptr_t)(live + 3)},
+	    .worldStart = {(uintptr_t)(live + 3), (uintptr_t)(live + 4)},
+	};
+	SceneOrder_Begin(&root, 1);
+	SceneOrder_Push(&root, live);
+	SceneOrder_AttachRange(&root, depths, depths + 1);
+	SceneOrder_Push(depths, live + 1);
+	SceneOrder_Push(&root, live + 2);
+	SceneOrder_Push(&root, live + 3);
+	SceneOrder_Push(depths + 1, live + 4);
+	SceneOrder_Push(&sample, rebuilt);
+	SceneOrder_Push(&sample, rebuilt + 1);
+	u32 *expected[] = {&root, live + 3, rebuilt + 1, live + 4, live + 1, live, rebuilt};
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, &root, &sample, 1, 2, (uintptr_t)(rebuilt + 1)) &&
+	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)),
+	               "sky before offscreen pass, particles after viewport restoration");
+	SceneOrder_Shutdown();
+
+	NativeGpuLinks_Reset();
+	NativeGpuLinks_RegisterRangeChecked("views", live, sizeof(live));
+	NativeGpuLinks_RegisterRangeChecked("redraw", rebuilt, sizeof(rebuilt));
+	Link(&root, live + 3, 0);
+	Link(live + 3, live + 2, 1);
+	Link(live + 2, live + 4, 1);
+	Link(live + 4, live + 1, 1);
+	Link(live + 1, live, 1);
+	Link(live, NULL, 1);
+	Link(&sample, rebuilt + 1, 0);
+	Link(rebuilt + 1, rebuilt, 1);
+	Link(rebuilt, NULL, 1);
+	CTR_TEST_CHECK(ScenePackets_Collect(&list, &layers, &root, &sample, 1, 2, (uintptr_t)(rebuilt + 1)) &&
+	               list.count == len(expected) && !memcmp(items, expected, sizeof(expected)),
+	               "classic and PGXP preserve the same offscreen boundaries");
+}
+
 static void TestNativeOrder(void)
 {
 	CTR_TEST_SECTION("Native geometry and effects use no registered links");
@@ -154,6 +198,7 @@ static void TestNativeOrder(void)
 int main(void)
 {
 	TestNativeOrder();
+	TestKartPass();
 	TestOffscreenRange();
 	TestTokenRanges();
 	TestPausedViews();

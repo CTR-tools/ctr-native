@@ -11,6 +11,7 @@ struct RenderSpan
 struct SceneLayers
 {
 	struct RenderSpan level, tires, particles, shadows, skids, heat;
+	struct RenderSpan worldStart, worldResume;
 	struct RenderSpan *models;
 	size_t spans;
 };
@@ -121,6 +122,7 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 		u32 *sample = sampleRoot ? ScenePackets_Next(replacement, sampleRoot + i, &budget) : NULL;
 		u32 *liveEnd = !native && i ? original + i - 1 : NULL;
 		u32 *sampleEnd = sampleRoot && !native && i ? sampleRoot + i - 1 : NULL;
+		bool insideWorldPass = false;
 		while (live != liveEnd || sample != sampleEnd)
 		{
 			if (!budget || (!live && live != liveEnd) || (!sample && sample != sampleEnd))
@@ -138,9 +140,11 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 				sample = ScenePackets_Next(replacement, sample, &budget);
 				continue;
 			}
-			uintptr_t boundary = (uintptr_t)sample >= modelEnd ? layers->level.first :
-			                     (layers->spans ? layers->models[0].first : layers->level.first);
-			bool takeSample = live == liveEnd || (sample != sampleEnd && (uintptr_t)live < boundary);
+			// A kart texture can start with a late view command and contain earlier
+			// model packets. Keep the sky before that pass and effects after it.
+			bool level = (uintptr_t)sample >= modelEnd;
+			uintptr_t boundary = level || !layers->spans ? layers->level.first : layers->models[0].first;
+			bool takeSample = live == liveEnd || (sample != sampleEnd && (insideWorldPass ? level : (uintptr_t)live < boundary));
 			if (!ScenePackets_Append(buf, takeSample ? sample : live))
 			{
 				return false;
@@ -149,6 +153,14 @@ static inline bool ScenePackets_Collect(struct ScenePacketList *buf, const struc
 			{
 				sample = ScenePackets_Next(replacement, sample, &budget);
 				continue;
+			}
+			if (sample != sampleEnd && (uintptr_t)live >= layers->worldStart.first && (uintptr_t)live < layers->worldStart.end)
+			{
+				insideWorldPass = true;
+			}
+			else if (insideWorldPass && (uintptr_t)live >= layers->worldResume.first && (uintptr_t)live < layers->worldResume.end)
+			{
+				insideWorldPass = false;
 			}
 			const struct SceneOffscreen *pass = &buf->offscreen;
 			if (live == pass->environment)

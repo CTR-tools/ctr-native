@@ -1239,7 +1239,10 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 				struct Instance *inst = particle->owner.driverInst;
 				u32 idppFlags;
 
-				if (resolveOwner)
+				// Multiplayer decals retain the confirmed kart. Use its visible pose,
+				// but never link new particles into the confirmed frame's private range.
+				bool retained = resolveOwner && (inst->flags & PUSHBUFFER_EXISTS);
+				if (resolveOwner && !retained)
 				{
 					inst = resolveOwner(inst);
 				}
@@ -1258,7 +1261,7 @@ static void Particle_RenderView(struct GameTracker *gGT, struct PushBuffer *pb, 
 				}
 				posZ += CTR_MipsSll(inst->matrix.t[2], 2);
 
-				if ((idppFlags & PUSHBUFFER_EXISTS) != 0)
+				if (retained || (idppFlags & PUSHBUFFER_EXISTS) != 0)
 				{
 					idpp = NULL;
 				}
