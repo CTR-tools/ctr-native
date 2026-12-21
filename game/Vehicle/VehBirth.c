@@ -244,17 +244,16 @@ enum
 
 typedef u32 VehBirthInstDefNameWord CTR_MAY_ALIAS;
 
-void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
+void VehBirth_TeleportSelf(struct Driver *driver, u32 spawnFlag, int spawnPosY)
 {
 	SVec3 posTop;
 	SVec3 posBottom;
 	SVec3 warppadPos;
-	struct Driver *driver = d;
 	s16 *warppadRot = NULL;
 	int spawnOutsideBoss = 0;
 	struct InstDef *doorInst;
 	struct ScratchpadStruct *sps;
-	register struct GameTracker *initialTracker CTR_PSX_REGISTER("$4");
+	struct GameTracker *initialTracker;
 
 	initialTracker = GAME_TRACKER;
 	doorInst = NULL;

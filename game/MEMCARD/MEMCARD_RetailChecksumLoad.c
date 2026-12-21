@@ -1,13 +1,11 @@
 #include <common.h>
 
-int MEMCARD_ChecksumLoad(u8 *saveBytes, int len)
+int MEMCARD_ChecksumLoad(u8 *bytes, int byteIndexEnd)
 {
 	// NOTE(aalhendi): Retail keeps payload, index, limit and finish state across CRC calls.
-	u8 *bytes = saveBytes;
-	register int crc CTR_PSX_REGISTER("$4") = crc16_checkpoint_status;
+	int crc = crc16_checkpoint_status;
 	u32 flags = memcardStatusFlags;
 	int byteIndex = crc16_checkpoint_byteIndex;
-	int byteIndexEnd = len;
 	register b32 boolFinishThisFrame CTR_PSX_REGISTER("$18");
 	int chunkEnd;
 	u8 *checksumByte;

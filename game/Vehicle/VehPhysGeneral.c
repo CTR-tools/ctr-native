@@ -1114,12 +1114,11 @@ static inline int VehPhysGeneral_Jump_Div4TowardZero(int value)
 	return CTR_MipsSra(value, 2);
 }
 
-void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *driverArg)
+void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *d)
 {
-	struct Driver *d = driverArg;
 	Vec3 movement;
 	int speedLoss;
-	register int acceleration CTR_PSX_REGISTER("$16");
+	int acceleration;
 	int bestJumpVelY;
 	int jumpVelY;
 	s16 *normalVec;

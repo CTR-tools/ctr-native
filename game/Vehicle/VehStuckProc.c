@@ -163,9 +163,8 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 	}
 }
 
-void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
+void VehStuckProc_MaskGrab_FindDestPos(struct Driver *driver, struct QuadBlock *quad)
 {
-	struct Driver *driver = d;
 	struct ScratchpadStruct *sps;
 	struct CheckpointNode *nextRespawn;
 	struct CheckpointNode *respawn;
@@ -178,7 +177,6 @@ void VehStuckProc_MaskGrab_FindDestPos(struct Driver *d, struct QuadBlock *quad)
 	int searchDirection;
 
 	gGT = GAME_TRACKER;
-	CTR_PSX_KEEP_VALUE(gGT);
 	initialLevel = gGT->level1;
 	restartCount = initialLevel->cnt_restart_points;
 	sourceQuad = inputQuad;

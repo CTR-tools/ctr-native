@@ -126,7 +126,6 @@ s16 SubmitName_DrawMenu(u16 string)
 {
 	char keyboardString[3];
 	RECT r;
-	u16 stringCopy = string;
 	s16 nameLength;
 	s16 selectionResult;
 #if defined(CTR_NATIVE)
@@ -154,7 +153,7 @@ s16 SubmitName_DrawMenu(u16 string)
 	nameLength = 0;
 	{
 		s32 initialNameLength;
-		register struct GameTracker *initialTracker CTR_PSX_REGISTER("$4") = SUBMIT_NAME_FRAME_TRACKER(gGT);
+		struct GameTracker *initialTracker = SUBMIT_NAME_FRAME_TRACKER(gGT);
 		soundID = 0;
 		initialNameLength = strlen(initialTracker->currNameEntered);
 		{
@@ -366,7 +365,7 @@ s16 SubmitName_DrawMenu(u16 string)
 		{
 			register s32 drawX CTR_PSX_REGISTER("$5") = SUBMIT_NAME_ACTION_X;
 			register s32 drawY CTR_PSX_REGISTER("$6") = SUBMIT_NAME_ACTION_Y;
-			u32 languageIndex = stringCopy;
+			u32 languageIndex = string;
 			char **strings;
 			register s32 saveFlags CTR_PSX_REGISTER("$2");
 			// NOTE(aalhendi): X, Y and blink remain live; strings and flags are initialized after this binding.

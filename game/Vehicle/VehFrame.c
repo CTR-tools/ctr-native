@@ -125,9 +125,7 @@ void VehFrameProc_Driving(struct Thread *t, struct Driver *d)
 	}
 
 	{
-		register int currAnim CTR_PSX_REGISTER("$5") = inst->animIndex;
-
-		if (desiredAnim != currAnim)
+		if (desiredAnim != inst->animIndex)
 		{
 			goto TransitionAnimation;
 		}
@@ -223,13 +221,13 @@ void VehFrameProc_Driving(struct Thread *t, struct Driver *d)
 		return;
 
 	TransitionAnimation:
-		if (currAnim == VEH_FRAME_ANIM_MATRIX_FIRST)
+		if (inst->animIndex == VEH_FRAME_ANIM_MATRIX_FIRST)
 		{
-			numFrames = VehFrameInst_GetNumAnimFrames(inst, currAnim) - 1;
+			numFrames = VehFrameInst_GetNumAnimFrames(inst, inst->animIndex) - 1;
 		}
 		else
 		{
-			numFrames = VehFrameInst_GetStartFrame(currAnim, numFrames);
+			numFrames = VehFrameInst_GetStartFrame(inst->animIndex, numFrames);
 		}
 
 		if (inst->animFrame == numFrames)

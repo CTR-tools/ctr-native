@@ -128,12 +128,9 @@ void howl_InitChannelAttr_EngineFX(struct EngineFX *engineFX, struct ChannelAttr
 	}
 }
 
-void howl_InitChannelAttr_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *attr, int vol, int LR, int distort)
+void howl_InitChannelAttr_OtherFX(struct OtherFX *source, struct ChannelAttr *output, int vol, int LR, int distortion)
 {
-	struct OtherFX *source = otherFX;
-	struct ChannelAttr *output = attr;
 	register u32 master CTR_PSX_REGISTER("$3");
-	register int distortion CTR_PSX_REGISTER("$4") = distort;
 	register u32 product CTR_PSX_REGISTER("$8");
 	u32 volume;
 	u32 pitch;
