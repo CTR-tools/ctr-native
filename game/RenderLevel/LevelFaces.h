@@ -11,7 +11,7 @@ static const struct mesh_info *drawingMesh;
 
 static inline void LevelFaces_SelectView(unsigned index)
 {
-	if (drawingMesh && nativeLevelFaces.direct)
+	if (drawingMesh)
 	{
 		nativeLevelFaces.currentView = index;
 		LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows[index], nativeLevelFaces.lens[index]);
@@ -41,7 +41,7 @@ static inline bool LevelFaces_CanDrawUnsplit(const struct QuadBlock *block, cons
                                               const int *indices, bool tiled)
 {
 	size_t number;
-	if (tiled || !drawingMesh || !nativeLevelFaces.direct || !LevelFaces_StaticBlock(block, &number))
+	if (tiled || !drawingMesh || !LevelFaces_StaticBlock(block, &number))
 	{
 		return false;
 	}
@@ -234,52 +234,37 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 	nativeLevelFaces.candidates++;
 #endif
 	size_t number;
-	const bool direct = nativeLevelFaces.direct;
-	if (!LevelFaces_Block(block, &number) || (!direct && residentMesh.animated[number]))
+	if (!LevelFaces_Block(block, &number))
 	{
 		return false;
 	}
 	// Animated surfaces must use this view's positions and faded colors.
-	bool generated = direct && (subdivided || residentMesh.animated[number]);
-	if (direct && !generated && number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
+	bool generated = subdivided || residentMesh.animated[number];
+	if (!generated && number >= NATIVE_LEVEL_BASE_LIMIT / len(block->index))
 	{
 		return false;
 	}
-	struct NativeLevelFace face = {.packet = (uintptr_t)packet, .count = count};
+	u32 slots[4];
 	for (int i = 0; i < count; i++)
 	{
 		// MakeVertexQuad swaps the last two corners before triangulation.
 		static const int quadOrder[] = {0, 1, 3, 2};
 		int corner = indices[count == 4 ? quadOrder[i] : i];
-		if ((unsigned)corner >= len(block->index) || (direct && !projected[corner].depth))
+		if ((unsigned)corner >= len(block->index) || !projected[corner].depth)
 		{
 			return false;
 		}
-		face.slot[i] = corner;
+		slots[i] = corner;
 		if (generated)
 		{
 			continue;
 		}
 		const struct LevVertex *vertex = &residentVertices[residentMesh.indices[number][corner]];
 		if (memcmp(&vertex->pos, projected[corner].pos, sizeof(vertex->pos)) ||
-		    memcmp(vertex->color_hi, projected[corner].color_hi, sizeof(face.rgb[i])))
+		    memcmp(vertex->color_hi, projected[corner].color_hi, sizeof(nativeLevelFaces.points->rgb)))
 		{
-			if (!direct)
-			{
-				return false;
-			}
 			generated = true;
 		}
-		if (!direct)
-		{
-			face.slot[i] += number * len(block->index);
-			memcpy(face.rgb[i], vertex->color_hi, sizeof(face.rgb[i]));
-		}
-	}
-	if (!direct)
-	{
-		NativeLevelFaces_Add(&nativeLevelFaces, &face);
-		return false;
 	}
 	struct NativeLevelCommand *cmd = packet;
 	if (generated)
@@ -290,7 +275,7 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 		{
 			subdivision.grid = NULL;
 		}
-		if (!LevelFaces_RecordGrid(cmd, projected, face.slot, count, code))
+		if (!LevelFaces_RecordGrid(cmd, projected, slots, count, code))
 		{
 			return false;
 		}
@@ -299,7 +284,7 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 	{
 		for (int i = 0; i < count; i++)
 		{
-			cmd->corners[i] = (u8)face.slot[i];
+			cmd->corners[i] = (u8)slots[i];
 		}
 		LevelFaces_SetCommand(cmd, number * len(block->index), count, code);
 	}

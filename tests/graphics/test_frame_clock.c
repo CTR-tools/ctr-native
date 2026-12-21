@@ -50,10 +50,9 @@ static void TestPlayableMode(void)
 	NativeBench_ConfigureFromArgs(3, demo);
 	CTR_TEST_CHECK(!NativePresentation_Enabled(), "baseline demo ignores the user's video mode");
 	CTR_TEST_CHECK(NativeBench_ResolveLevel(NULL) && NativeBench_LevelID() == 0, "numeric benchmark without a library");
-	char *custom[] = {"game", "--bench-level", "local:test", "--bench-full-detail", "--bench-no-vsync", "--bench-level-mesh"};
+	char *custom[] = {"game", "--bench-level", "local:test", "--bench-full-detail", "--bench-no-vsync"};
 	g_config.vsync = true;
-	NativeBench_ConfigureFromArgs(6, custom);
-	CTR_TEST_CHECK(NativeBench_LevelMesh() && !NativeBench_LevelProjection(), "mesh probe alone avoids readback");
+	NativeBench_ConfigureFromArgs(5, custom);
 	CTR_TEST_CHECK(!NativeBench_ResolveLevel(NULL), "unknown identity must not run level zero");
 	CTR_TEST_CHECK(NativeBench_FullDetail() && !g_config.vsync && saveDisabled, "temporary reference settings");
 	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
@@ -62,22 +61,13 @@ static void TestPlayableMode(void)
 	CTR_TEST_CHECK(NativeTrackRegistry_Add(registry, &track, &id) && NativeBench_ResolveLevel(registry) &&
 	               NativeBench_LevelID() == id, "resolve installed identity after scanning");
 	NativeTrackRegistry_Destroy(registry);
-	char *projection[] = {"game", "--bench-level", "0", "--bench-level-projection"};
-	NativeBench_ConfigureFromArgs(4, projection);
-	CTR_TEST_CHECK(NativeBench_LevelMesh() && NativeBench_LevelProjection() && !NativeBench_LevelRaster(), "projection probe keeps Classic rasterization");
-	char *raster[] = {"game", "--bench-level", "0", "--bench-level-raster", "--bench-level-projection"};
-	NativeBench_ConfigureFromArgs(4, raster);
-	CTR_TEST_CHECK(NativeBench_LevelMesh() && NativeBench_LevelRaster() && !NativeBench_LevelProjection(), "GPU rasterization without readback");
-	NativeBench_ConfigureFromArgs(5, raster);
-	CTR_TEST_CHECK(NativeBench_LevelRaster() && NativeBench_LevelProjection(), "rasterization and projection checks can run together");
-	NativeBench_ConfigureFromArgs(1, normal);
 	char *grid[] = {"game", "--bench-level", "0", "--bench-grid16"};
 	saveDisabled = false;
 	NativeBench_ConfigureFromArgs(4, grid);
 	CTR_TEST_CHECK(NativeBench_Grid16() && g_config.raceKartCount == 16 && saveDisabled, "16-kart benchmark overrides only this session");
 	NativeBench_ConfigureFromArgs(1, normal);
 	CTR_TEST_CHECK(!NativeBench_Grid16(), "regular launch clears the grid camera");
-	CTR_TEST_CHECK(!NativeBench_LevelMesh() && !NativeBench_FullDetail() && NativeBench_ResolveLevel(NULL), "normal launch needs no benchmark track");
+	CTR_TEST_CHECK(!NativeBench_FullDetail() && NativeBench_ResolveLevel(NULL), "normal launch needs no benchmark track");
 }
 
 static void TestRate(uint32_t numerator, uint32_t denominator)

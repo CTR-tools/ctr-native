@@ -721,8 +721,7 @@ int main(void)
 	               activeDrawEnv.tpage == 0x20 && activeDrawEnv.dtd && quad[17].r == 63, "additive warp strip");
 	CTR_TEST_SECTION("Resident level commands bypass PGXP");
 	ClearSplits();
-	nativeLevelFaces.direct = true;
-	g_config.renderer = RENDERER_PGXP;
+	g_config.renderer = RENDERER_NATIVE;
 	union
 	{
 		P_TAG tag;
@@ -733,9 +732,9 @@ int main(void)
 	}};
 	const P_TAG *tag = &level.tag;
 	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(tag, NATIVE_LEVEL_WORDS + 1), "a longer packet is not a standalone native command");
-	nativeLevelFaces.direct = false;
+	nativeLevelFaces.viewCount = 0;
 	CTR_TEST_CHECK(!NativeGpu_TryNativePacket(tag, tag->len), "level decoding requires the direct mesh path");
-	nativeLevelFaces.direct = true;
+	nativeLevelFaces.viewCount = 1;
 	CTR_TEST_CHECK(NativeGpu_TryNativePacket(tag, tag->len), "a complete native quad bypasses legacy parsing");
 	const GrVertex *v = s_gpu.vertexBuffer;
 	const struct NativeLevelTriangle *t = s_gpu.levelTriangles;

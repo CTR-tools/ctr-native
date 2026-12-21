@@ -1,6 +1,5 @@
 #include <platform/native_renderer.h>
 #include <platform/native_glad.h>
-#include <string.h>
 
 static GLuint levelVertices;
 static GLuint levelIndices;
@@ -41,19 +40,7 @@ static bool NativeLevelMesh_Upload(GLuint *buffer, const void *data, int bytes)
 	glBufferData(GL_COPY_WRITE_BUFFER, bytes, data, GL_STATIC_DRAW);
 	GLint size = 0;
 	glGetBufferParameteriv(GL_COPY_WRITE_BUFFER, GL_BUFFER_SIZE, &size);
-	if (size != bytes)
-	{
-		return false;
-	}
-
-	// Benchmark preflight only. Never map these buffers during a draw.
-	const void *stored = glMapBufferRange(GL_COPY_WRITE_BUFFER, 0, bytes, GL_MAP_READ_BIT);
-	if (!stored)
-	{
-		return false;
-	}
-	bool identical = memcmp(stored, data, bytes) == 0;
-	return glUnmapBuffer(GL_COPY_WRITE_BUFFER) && identical;
+	return size == bytes;
 }
 
 static bool NativeLevelMesh_Bind(GLuint *texture, int unit, GLenum format, GLuint buffer, int texels)
@@ -73,8 +60,7 @@ static bool NativeLevelMesh_Bind(GLuint *texture, int unit, GLenum format, GLuin
 
 bool NativeRenderer_UploadLevelMesh(const void *vertices, int vertexBytes, const void *indices, int indexBytes)
 {
-	if (levelVertices || levelIndices || !vertices || !indices || vertexBytes <= 0 || indexBytes <= 0 ||
-	    !glMapBufferRange || !glUnmapBuffer || !glTexBuffer)
+	if (levelVertices || levelIndices || !vertices || !indices || vertexBytes <= 0 || indexBytes <= 0 || !glTexBuffer)
 	{
 		return false;
 	}

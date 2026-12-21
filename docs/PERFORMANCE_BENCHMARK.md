@@ -61,59 +61,9 @@ includes loading. Choose a completed race tick from a previous run, use
 a fresh output directory and check the log for confirmation. Capture forces
 GPU readback, so collect timing data in separate runs.
 
-Add `--bench-level-mesh` to exercise indexed vertex colors on the selected
-single-player track. The probe uploads the source vertices and nine indices
-per block, verifies both buffers by reading them back, and retains them until
-the level renderer releases the scene. Classic still handles projection,
-visibility, packet ordering and texture selection. The vertex shader fetches
-the original color for matching opaque faces. Animated blocks, altered
-vertices and blended draws retain their streamed colors.
-
-Check the `[LevelMesh]` log for one verified upload per scene. At release,
-`candidates` counts direct shaded faces on confirmed ticks, `matched` counts
-those matching source geometry and colors, and `indexed` counts those using
-the buffer lookup after the palette blend decision. `sampleIndexed` counts
-the same lookup on interpolated draws. `replayIndexed` counts intermediate
-draws reusing a frozen confirmed scene. Use `--bench-redraws 2` to exercise
-both paths, then compare the confirmed image, VRAM and tick trace against
-a run without the probe. A zero indexed count means the tested scene did
-not exercise the shader lookup.
-
-Use `--bench-level-projection` with PGXP to compare GPU projection
-against the positions submitted by Classic. This implies `--bench-level-mesh`.
-The vertex shader projects resident positions with the view's PGXP matrix.
-A separate transform feedback pass reads the results without rasterizing them.
-The displayed image still uses Classic coordinates. GPU readback stalls the
-pipeline, so exclude these runs from performance comparisons.
-
-The `[Projection]` line counts streamed vertex occurrences, including repeated
-corners after triangulation. `measured` covers indexed vertices with positive
-reference depth and a valid GPU result. `exact` requires matching X, Y and
-depth. `meanXY` and `maxXY` use the larger absolute axis error in game screen
-coordinates. `over1/256` counts errors above 1/256 of a game pixel. Inspect
-`affine`, `invalid` and readback `failures` separately. A zero measured count
-cannot establish projection accuracy.
-
-Use `--bench-level-raster` with PGXP to draw eligible resident
-faces with GPU-projected screen coordinates, depth and dithering. The 1P
-renderer links a 24-byte native command into the existing ordering table
-instead of writing a GT3 or GT4 and its PGXP shadow. The command carries
-the block base, corner indices, UVs, page, palette and blend flag. Each
-draw supplies its own display offset. Palette classification and split
-ordering remain shared with the regular renderer. The CPU still computes
-visibility, clipping, depth order and the camera transform. The Native
-renderer can resolve animated textures per draw and project nearby grids
-with inline detail textures on the GPU. Clipping and multi-tile detail
-textures still require CPU work.
-
-Combining it with `--bench-level-projection` deliberately retains the GT3/GT4
-and PGXP reference data for coordinate comparisons on opaque faces. This
-diagnostic path uses synchronous transform feedback and does not measure
-direct command throughput. For validation, compare the
-image and VRAM against Classic at the same tick, then compare the GPU run
-with and without intermediate redraws. Small rounding differences can change
-texture samples. Check spatial clusters, shared edges and stability in motion
-alongside the number of differing pixels.
+The Native renderer logs `[LevelMesh] uploaded` after the track buffers are ready.
+Compare captures at the same tick with and without intermediate redraws.
+Inspect shared edges and texture stability in motion as well as pixel differences.
 
 In Native mode, `draw_otag_parse_ms` includes decoding the confirmed command
 array. The historical column name alone does not indicate a linked ordering
@@ -160,7 +110,7 @@ including the extra draws. This does not measure monitor refresh rate.
 
 ## Comparing
 
-For `--grid16` and `--suite`, select Native in the graphics menu or set
+For all three comparison suites, select Native in the graphics menu or set
 `renderer = Native` in the graphics section of `config.ini` before running the baseline.
 
 ### 16-kart race start on Windows
@@ -217,7 +167,7 @@ Sunset Vista protocol below.
 
 ### Repeated Sunset Vista runs on Windows
 
-Build the Release diagnostics target in `build-diag` with PGXP
+Build the Release diagnostics target in `build-diag` with Native
 selected. From the repository root, freeze the initial build once. After
 each code change rebuild the target and provide the last measured series.
 
@@ -238,9 +188,8 @@ snapshot and candidate. It checks hashes for the executables, local INIs and
 Sunset Vista files. A changed setup requires a new baseline. Historical
 averages remain separate from newly measured reference runs.
 
-Each process runs unpaced at full detail with VSync off and GPU raster
-enabled. Timing runs exclude screenshots, tick tracing and projection
-readback. The report skips 106 completed race ticks, then measures 130
+Each process runs unpaced at full detail with VSync off. Timing runs exclude
+screenshots and tick tracing. The report skips 106 completed race ticks, then measures 130
 consecutive ticks with one confirmed swap each. It checks driver, resolution
 and race metadata. Check gameplay separately with deterministic traces.
 

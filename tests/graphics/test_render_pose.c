@@ -49,26 +49,26 @@ static void TestSceneRenderer(void)
 	static struct GameTracker game;
 	game.numPlyrCurrGame = 1;
 	game.gameMode1 = ARCADE_MODE;
-	struct SceneRenderer route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
-	CTR_TEST_CHECK(route.nativeLevel && route.nativeModels && SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0),
+	struct SceneRenderer route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+	CTR_TEST_CHECK(route.nativeWorld && route.nativeModels && SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0),
 	               "single-player world models share the native route");
 	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
 	               !SceneRenderer_TransformModel(&route, &game, game.pushBuffer, SCREENSPACE_INSTANCE),
 	               "HUD and screen instances keep their own projection");
 	game.gameMode1 = MAIN_MENU;
 	game.numPlyrCurrGame = 4;
-	CTR_TEST_CHECK(route.transformWorld, "a transition cannot change an existing sample");
-	route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
-	CTR_TEST_CHECK(route.nativeModels && !route.transformWorld, "title trophy retains its title projection");
+	CTR_TEST_CHECK(route.nativeWorld, "a transition cannot change an existing sample");
+	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+	CTR_TEST_CHECK(route.nativeModels && !route.nativeWorld, "title trophy retains its title projection");
 	game.gameMode1 = ADVENTURE_ARENA;
 	game.numPlyrCurrGame = 1;
-	route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
-	CTR_TEST_CHECK(route.nativeModels && route.transformWorld, "hub world models use native transforms");
+	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+	CTR_TEST_CHECK(route.nativeModels && route.nativeWorld, "hub world models use native transforms");
 	for (int players = 2; players <= 4; players++)
 	{
 		game.numPlyrCurrGame = players;
-		route = SceneRenderer_Select(&game, RENDERER_NATIVE, false, 0, true);
-		CTR_TEST_CHECK(route.nativeModels && route.nativeLevel && route.transformWorld, "split models and tracks use the native world route");
+		route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+		CTR_TEST_CHECK(route.nativeModels && route.nativeWorld, "split models and tracks use the native world route");
 		for (int i = 0; i < (int)len(game.pushBuffer); i++)
 		{
 			CTR_TEST_CHECK(SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),
@@ -79,15 +79,9 @@ static void TestSceneRenderer(void)
 		               "split HUD retains its own projection");
 		for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 		{
-			route = SceneRenderer_Select(&game, mode, false, 0, true);
-			CTR_TEST_CHECK(!route.nativeModels && !route.nativeLevel && !route.transformWorld, "compatibility split routes stay independent");
+			route = SceneRenderer_Select(&game, mode);
+			CTR_TEST_CHECK(!route.nativeModels && !route.nativeWorld, "compatibility split routes stay independent");
 		}
-	}
-	game.numPlyrCurrGame = 1;
-	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
-	{
-		route = SceneRenderer_Select(&game, mode, true, game.levelID, false);
-		CTR_TEST_CHECK(route.nativeLevel && !route.nativeModels, "level diagnostics leave model settings unchanged");
 	}
 }
 

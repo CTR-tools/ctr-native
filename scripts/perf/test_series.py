@@ -96,7 +96,7 @@ class SeriesTests(unittest.TestCase):
             root = Path(tmp)
             (root / "summary.txt").touch()
             (root / "run.log").write_text("Version: test\n*Video adapter: test\n*OpenGL version: test\n"
-                                          "[Projection] raster=GPU fp32\n[LevelMesh] verified\n")
+                                          "[LevelMesh] uploaded\n")
 
             def write(name, data):
                 with (root / name).open("w", newline="") as stream:
@@ -118,10 +118,9 @@ class SeriesTests(unittest.TestCase):
             self.assertEqual(series.measure(root, "local:sunset-vista")["geometry_ms"], 2.5)
             write("gpu_frame_times.csv", [dict(frame_index=1, gpu_ms=1)])
             self.assertIsNone(series.measure(root)["gpu"])
-            (root / "run.log").write_text("[LevelMesh] verified\n")
-            with self.assertRaisesRegex(ValueError, "missing native raster"):
-                series.measure(root)
             (root / "run.log").write_text("")
+            with self.assertRaisesRegex(ValueError, "missing native mesh"):
+                series.measure(root)
             with self.assertRaisesRegex(ValueError, "missing native mesh"):
                 series.measure(root, "local:sunset-vista")
             write("frame_times.csv", frames[:-1])

@@ -204,7 +204,7 @@ static bool RenderLevel_PrepareMesh(const struct LevelView *view)
 			}
 		}
 #if defined(CTR_DIAGNOSTICS)
-		Platform_Log("[LevelMesh] verified vertices=%d blocks=%d animated=%d vertexBytes=%d indexBytes=%d\n",
+		Platform_Log("[LevelMesh] uploaded vertices=%d blocks=%d animated=%d vertexBytes=%d indexBytes=%d\n",
 		             source->numVertex, source->numQuadBlock, mesh.animatedBlocks, vertexBytes, indexBytes);
 		Platform_Log("[LevelMesh] repeated layouts=%d\n", repeated);
 #endif
@@ -239,7 +239,7 @@ static void RenderLevel_Projection(const struct PushBuffer *camera, float rows[3
 	}
 	else
 	{
-		// Mesh diagnostics can also run with integer camera precision.
+		// Use the view matrix when the camera has no registered projection.
 		const MATRIX *matrix = &camera->matrix_ViewProj;
 		for (int row = 0; row < 3; row++)
 		{
@@ -260,7 +260,7 @@ static void RenderLevel_Projection(const struct PushBuffer *camera, float rows[3
 static bool RenderLevel_StartSectors(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
 {
 	sectorsReady = false;
-	if (!sectorWorker || !(game->renderFlags & RENDER_FLAG_DRAW_LEVEL) || !renderCapture.renderer.nativeLevel ||
+	if (!sectorWorker || !(game->renderFlags & RENDER_FLAG_DRAW_LEVEL) || !renderCapture.renderer.nativeWorld ||
 	    !LevelRenderRoute_CanSample(&levelRenderRoute, level, mesh, game->numPlyrCurrGame))
 	{
 		return false;
@@ -292,33 +292,25 @@ static void RenderLevel_DrawMesh(const struct LevelView *view)
 {
 	subdivision.grid = NULL;
 	NativeLevelFaces_Begin(&nativeLevelFaces);
-	if (NativeBench_LevelProjection() || NativeBench_AllowLevelRaster())
+	nativeLevelFaces.viewCount = view->players;
+	for (int i = 0; i < view->players; i++)
 	{
-		nativeLevelFaces.viewCount = view->players;
-		for (int i = 0; i < view->players; i++)
+		RenderLevel_Projection(&view->game->pushBuffer[i], nativeLevelFaces.viewRows[i], nativeLevelFaces.lens[i]);
+	}
+	if (view->players == 1)
+	{
+		LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows[0], nativeLevelFaces.lens[0]);
+		if (sectorsReady && LevelSectors_Matches(&sectorJob, &residentMesh.surfaceView, &view->game->pushBuffer[0].matrix_ViewProj,
+		                                          DrawLevelOvr1P_RenderScratch()->depthScale))
 		{
-			RenderLevel_Projection(&view->game->pushBuffer[i], nativeLevelFaces.viewRows[i], nativeLevelFaces.lens[i]);
-		}
-		nativeLevelFaces.hasProjection = true;
-		nativeLevelFaces.direct = NativeBench_AllowLevelRaster() && !NativeBench_LevelProjection() && (renderCapture.renderer.nativeModels || NATIVE_PGXP_ACTIVE());
-		if (nativeLevelFaces.direct && view->players == 1)
-		{
-			LevelSurface_Begin(&residentMesh.surfaceView, nativeLevelFaces.viewRows[0], nativeLevelFaces.lens[0]);
-			if (sectorsReady && LevelSectors_Matches(&sectorJob, &residentMesh.surfaceView, &view->game->pushBuffer[0].matrix_ViewProj,
-			                                          DrawLevelOvr1P_RenderScratch()->depthScale))
-			{
-				preparedSurfaces = sectorJob.results;
+			preparedSurfaces = sectorJob.results;
 #if defined(CTR_DIAGNOSTICS)
-				sectorBatches++;
+			sectorBatches++;
 #endif
-			}
 		}
 	}
 	drawingMesh = view->mesh;
-	if (g_config.renderer == RENDERER_NATIVE)
-	{
-		LevelPositions_Begin(MainDB_GetClipSize(view->game->levelID, view->players) * sizeof(u32), view->players);
-	}
+	LevelPositions_Begin(MainDB_GetClipSize(view->game->levelID, view->players) * sizeof(u32), view->players);
 	RenderLevel_DrawClassic(view);
 	LevelPositions_End();
 	drawingMesh = NULL;
@@ -369,7 +361,7 @@ static void RenderLevel_DrawViews(struct GameTracker *game, struct Level *level,
 	struct LevelView view = {game, level, mesh, players, players == 1 || sdata->highDetailSplitScreenLevel, NULL};
 	if (confirmed)
 	{
-		const struct LevelRenderer *requested = renderCapture.renderer.nativeLevel ? &nativeLevelRenderer : NULL;
+		const struct LevelRenderer *requested = renderCapture.renderer.nativeWorld ? &nativeLevelRenderer : NULL;
 		LevelRenderRoute_Begin(&levelRenderRoute, &view, requested, &classicLevelRenderer);
 	}
 	else

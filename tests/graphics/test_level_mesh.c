@@ -1,7 +1,6 @@
 #include <shared/ctr_test.h>
 #include <game/RenderLevel/LevelSectors.h>
 #include <game/226/R226.c>
-#include <platform/graphics/native_projection_stats.h>
 
 struct sData sdata_static;
 
@@ -12,26 +11,6 @@ int NativePgxp_GetPosition(const void *key, const s16 *vector, float *out)
 	out[1] = vector[1];
 	out[2] = vector[2];
 	return 1;
-}
-
-static void TestProjectionStats(void)
-{
-	struct NativeProjectionStats stats = {0};
-	GrVertex reference = {.x = -2, .y = 7, .w = 64};
-	float point[] = {-2, 7, 64};
-	NativeProjectionStats_Add(&stats, &reference, point);
-	point[1] += 1.0f / 256;
-	NativeProjectionStats_Add(&stats, &reference, point);
-	CTR_TEST_CHECK(stats.exact == 1 && !stats.overThreshold, "exact match and subpixel boundary");
-	point[0] -= 0.125f;
-	point[2] += 0.25f;
-	NativeProjectionStats_Add(&stats, &reference, point);
-	CTR_TEST_CHECK(stats.overThreshold == 1 && stats.maxXY == 0.125 && stats.maxDepth == 0.25, "independent screen and depth errors");
-	point[2] = 0;
-	NativeProjectionStats_Add(&stats, &reference, point);
-	reference.w = 0;
-	NativeProjectionStats_Add(&stats, &reference, point);
-	CTR_TEST_CHECK(stats.measured == 3 && stats.invalid == 1 && stats.affine == 1, "invalid and affine samples excluded from mean");
 }
 
 static void TestGridTextureLod(void)
@@ -306,46 +285,9 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	drawingMesh = source;
 	struct DrawLevelOvr1PScratchVertex grid[9] = {0};
 	const int corners[] = {1, 0, 3, 2};
-	POLY_GT4 packets[4] = {0};
 	const struct QuadBlock *block = source->ptrQuadBlockArray;
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3d, false);
-	residentMesh.animated[0] = true;
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c, false);
-	residentMesh.animated[0] = false;
-	grid[2].pos[0] = 1;
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c, false);
-	grid[2].pos[0] = 0;
-	CTR_TEST_CHECK(!nativeLevelFaces.used, "unshaded, animated and displaced faces stay classic");
-
-	LevelFaces_Record(packets, block, grid, corners, 4, 0x3c, false);
-	LevelFaces_Record(packets + 3, block + 1, grid, corners, 3, 0x34, false);
-	NativeLevelFaces_SwapSample(true);
-	LevelFaces_Record(packets, block + 1, grid, corners, 4, 0x3c, false);
-	NativeLevelFaces_SwapSample(true);
-	CTR_TEST_CHECK(nativeSampleFaces.matched == 1 && nativeLevelFaces.matched == 2, "sample packets cannot overwrite the confirmed map");
-	GrVertex output[4] = {{.a = 255}, {.a = 255}, {.a = 255}, {.a = 255}};
-	NativeLevelFaces_Apply(&nativeLevelFaces, packets + 1, output, 4);
-	output[3].b = 1;
-	NativeLevelFaces_Apply(&nativeLevelFaces, packets, output, 4);
-	CTR_TEST_CHECK(!nativeLevelFaces.draws && output[0].a == 255, "gaps and recolored faces leave the whole packet intact");
-	output[3].b = 0;
-	NativeLevelFaces_Apply(&nativeLevelFaces, packets + 3, output, 3);
-	CTR_TEST_CHECK(output[0].r == 10 && output[1].r == 9 && output[2].r == 12 && !output[0].a, "triangle keeps its block offset");
-	for (int i = 0; i < 3; i++)
-	{
-		output[i] = (GrVertex){.a = 255};
-	}
-	NativeLevelFaces_Apply(&nativeLevelFaces, packets, output, 4);
-	CTR_TEST_CHECK(output[0].r == 1 && output[1].r == 0 && output[2].r == 2 && output[3].r == 3, "quad respects packet traversal and corner swap");
-	GrVertex replay[3] = {{.a = 255}, {.a = 255}, {.a = 255}};
-	nativeLevelFaces.replay = true;
-	NativeLevelFaces_Apply(&nativeLevelFaces, packets + 3, replay, 3);
-	nativeLevelFaces.replay = false;
-	CTR_TEST_CHECK(nativeLevelFaces.replayDraws == 1 && nativeLevelFaces.draws == 2, "frozen replays retain the confirmed map and separate counts");
 	NativeLevelFaces_Begin(&nativeLevelFaces);
-	CTR_TEST_CHECK(nativeLevelFaces.used == 0 && nativeLevelFaces.draws == 2, "fresh frame drops stale references");
 	struct NativeLevelCommand cmd = {0};
-	nativeLevelFaces.direct = true;
 	CTR_TEST_CHECK(!LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c, false), "near-plane vertices require clipping");
 	for (int i = 0; i < 4; i++)
 	{
@@ -358,9 +300,9 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	residentMesh.animated[0] = true;
 	CTR_TEST_CHECK(!LevelFaces_CanDrawUnsplit(block, grid, corners, false), "animated blocks retain subdivision");
 	residentMesh.animated[0] = false;
-	nativeLevelFaces.direct = false;
+	drawingMesh = NULL;
 	CTR_TEST_CHECK(!LevelFaces_CanDrawUnsplit(block, grid, corners, false), "non-native views retain subdivision");
-	nativeLevelFaces.direct = true;
+	drawingMesh = source;
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, false) && (cmd.code & NATIVE_LEVEL_BLEND),
 	               "palette-dependent blend handling survives direct emission");
 	for (int i = 3; i >= 0; i--)
@@ -375,7 +317,7 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	CTR_TEST_CHECK(cmd.code == NATIVE_LEVEL_QUAD && cmd.base[0] == 9 && cmd.corners[2] == 2 && cmd.corners[3] == 3,
 	               "direct quad uses strip order and the resident block base");
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 3, 0x34, false) && cmd.code == NATIVE_LEVEL_TRI &&
-	               cmd.corners[2] == 3 && !nativeLevelFaces.used, "direct triangles need no packet side table");
+	               cmd.corners[2] == 3, "direct triangles preserve corner order");
 	grid[2].pos[0] = -12;
 	grid[2].color_hi[0] = 123;
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, true) &&
@@ -383,7 +325,7 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	grid[2].pos[0] = 0;
 	grid[2].color_hi[0] = 0;
 	NativeLevelFaces_SwapSample(false);
-	CTR_TEST_CHECK(nativeLevelFaces.direct && nativeLevelFaces.pointCount == 4 &&
+	CTR_TEST_CHECK(nativeLevelFaces.pointCount == 4 &&
 	               nativeLevelFaces.points[2].pos[0] == -11.5f, "pause UI replays confirmed native geometry");
 	NativeLevelFaces_SwapSample(false);
 	NativeLevelFaces_SwapSample(true);
@@ -406,7 +348,6 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	               nativeLevelFaces.points[2].pos[0] == -11.5f, "a rebuilt grid preserves the previous snapshot");
 	NativeLevelFaces_Begin(&nativeLevelFaces);
 	CTR_TEST_CHECK(!nativeLevelFaces.pointCount, "next view drops generated references");
-	nativeLevelFaces.direct = true;
 	grid[2].pos[2] = 1;
 	CTR_TEST_CHECK(LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3e, false) &&
 	               cmd.code == (NATIVE_LEVEL_QUAD | NATIVE_LEVEL_BLEND) && cmd.corners[0] == NATIVE_LEVEL_GENERATED &&
@@ -438,7 +379,6 @@ static void TestOpaqueFaces(struct mesh_info *source)
 
 int main(void)
 {
-	TestProjectionStats();
 	TestGridTextureLod();
 	TestSurfaceUvSeams();
 	TestSurfaceRepeat();

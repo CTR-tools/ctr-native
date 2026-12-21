@@ -1541,7 +1541,7 @@ static u32 DrawLevelOvr1P_GetFaceSubdivisionMask(const struct QuadBlock *block, 
                                                   const int *indices, u32 scratchOffset)
 {
 	u32 mask = DrawLevelOvr1P_GetProjectedNearMaskAtScratchOffset(projected, indices, scratchOffset);
-	if (mask && drawingMesh && nativeLevelFaces.direct)
+	if (mask && drawingMesh)
 	{
 		const bool tiled = DrawLevelOvr1P_IsNativeLevelTexturePointer(DrawLevelOvr1P_Scratch()->mosaicTextureWord);
 		if (LevelFaces_CanDrawUnsplit(block, projected, indices, tiled))
@@ -5693,7 +5693,7 @@ static int Ovr226_800a78a8_DynamicListNearOrDirect(struct PushBuffer *pb, struct
 		return Ovr226_800a7a58_DispatchDynamicListDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtIndex);
 	}
 
-	if (!depth && nativeLevelFaces.direct && inheritedOtIndex >= 0 &&
+	if (!depth && drawingMesh && inheritedOtIndex >= 0 &&
 	    DrawLevelOvr1P_SubmitTiles(primMem, &pb->ptrOT[inheritedOtIndex], block, projected, indices, nearMask, false))
 	{
 		return 1;
@@ -5997,7 +5997,7 @@ static int Ovr226_800a94c8_WideDynamicNearOrDirect(struct PushBuffer *pb, struct
 		return Ovr226_800a9678_DispatchWideDynamicDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtIndex);
 	}
 
-	if (!depth && nativeLevelFaces.direct && inheritedOtIndex >= 0 &&
+	if (!depth && drawingMesh && inheritedOtIndex >= 0 &&
 	    DrawLevelOvr1P_SubmitTiles(primMem, &pb->ptrOT[inheritedOtIndex], block, projected, indices, nearMask, true))
 	{
 		return 1;
@@ -6678,7 +6678,7 @@ static int Ovr226_800a861c_DynamicRenderedNearOrDirect(struct PushBuffer *pb, st
 		return Ovr226_800a87cc_DispatchDynamicRenderedDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtEntry);
 	}
 
-	if (!depth && nativeLevelFaces.direct && inheritedOtEntry &&
+	if (!depth && drawingMesh && inheritedOtEntry &&
 	    DrawLevelOvr1P_SubmitTiles(primMem, inheritedOtEntry, block, projected, indices, nearMask, false))
 	{
 		return 1;
@@ -7078,7 +7078,7 @@ static int Ovr226_800aa23c_Quad4x4RenderedNearOrDirect(struct PushBuffer *pb, st
 		return Ovr226_800aa3ec_DispatchQuad4x4RenderedDirectTail(pb, primMem, block, projected, indices, faceIndex, texture, inheritedOtEntry);
 	}
 
-	if (!depth && nativeLevelFaces.direct && inheritedOtEntry &&
+	if (!depth && drawingMesh && inheritedOtEntry &&
 	    DrawLevelOvr1P_SubmitTiles(primMem, inheritedOtEntry, block, projected, indices, nearMask, true))
 	{
 		return 1;
@@ -8068,7 +8068,7 @@ static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struc
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
 	enum LevelRepeat repeat = LEVEL_REPEAT_NONE;
-	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitSurface(pb, primMem, block, job, &repeat))
+	if (drawingMesh && DrawLevelOvr1P_SubmitSurface(pb, primMem, block, job, &repeat))
 	{
 		return 1;
 	}
@@ -8124,7 +8124,7 @@ static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot
 {
 	struct LevVertex *vertices = mesh->ptrVertexArray;
 	struct LevelSectorJob job = {0};
-	if (drawingMesh && nativeLevelFaces.direct)
+	if (drawingMesh)
 	{
 		job.mesh = &residentMesh;
 		job.vertices = residentVertices;
@@ -8658,7 +8658,7 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 static int DrawLevelOvr1P_EmitBspListQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block, int role)
 {
 	size_t number;
-	if (drawingMesh && nativeLevelFaces.direct && LevelFaces_Block(block, &number))
+	if (drawingMesh && LevelFaces_Block(block, &number))
 	{
 		if (!residentMesh.animated[number] &&
 		    (preparedSurfaces ? preparedSurfaces[number].surface.outside : LevelSurface_Outside(&residentMesh.surfaces[number], &residentMesh.surfaceView)))
@@ -9402,7 +9402,7 @@ static int Ovr226_800a1ee0_EmitWaterListQuadBlock(struct PushBuffer *pb, struct 
 	struct LevVertex *vertices = mesh->ptrVertexArray;
 	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
 
-	if (drawingMesh && nativeLevelFaces.direct && DrawLevelOvr1P_SubmitWaterGrid(pb, primMem, block, vertices, projected))
+	if (drawingMesh && DrawLevelOvr1P_SubmitWaterGrid(pb, primMem, block, vertices, projected))
 	{
 		return 1;
 	}

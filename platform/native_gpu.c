@@ -1927,7 +1927,7 @@ static inline bool NativeGpu_TryNativePacket(const void *tag, int words)
 		NativeGpu_DrawEffectQuad((const struct NativeEffectQuad *)tag);
 		return true;
 	}
-	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.direct)
+	if (words == NATIVE_LEVEL_WORDS && nativeLevelFaces.viewCount)
 	{
 		const int shape = code & ~(NATIVE_LEVEL_BLEND | NATIVE_LEVEL_VIEW_MASK);
 		if (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD)
@@ -2456,28 +2456,6 @@ internal int ProcessFlatPoly(P_TAG *polyTag)
 	return 0;
 }
 
-static void NativeGpu_ApplyLevelFace(const void *packet, GrVertex *vertices, int count)
-{
-	if (!nativeLevelFaces.used || NativeGpu_ScreenCoordinates() || s_gpu.splits[s_gpu.splitIndex].blendMode != BM_NONE)
-	{
-		return;
-	}
-	NativeLevelFaces_Apply(&nativeLevelFaces, packet, vertices, count);
-	if (nativeLevelFaces.hasProjection && vertices[0].a == 0)
-	{
-		float x, y;
-		DrawEnvOffset(&x, &y);
-		if (nativeLevelFaces.hasOffset && (x != nativeLevelFaces.offset[0] || y != nativeLevelFaces.offset[1]))
-		{
-			nativeLevelFaces.hasProjection = false;
-			return;
-		}
-		nativeLevelFaces.offset[0] = x;
-		nativeLevelFaces.offset[1] = y;
-		nativeLevelFaces.hasOffset = true;
-	}
-}
-
 static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, bool ghost)
 {
 	struct NativeModelTriangle *triangle = NativeModels_Get(cmd);
@@ -2601,7 +2579,6 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 		second->uv[1] = first->uv[2];
 		second->uv[2] = cmd->uv[2] >> 16;
 	}
-	nativeLevelFaces.hasOffset = true;
 #if defined(CTR_DIAGNOSTICS)
 	NativeLevelFaces_CountDraw(&nativeLevelFaces);
 #endif
@@ -2641,7 +2618,6 @@ internal int ProcessGouraudPoly(P_TAG *polyTag)
 		MakeVertexTriangle(firstVertex, &poly->x0, &poly->x1, &poly->x2);
 		MakeTexcoordTriangle(firstVertex, &poly->u0, &poly->u1, &poly->u2, poly->tpage, poly->clut, GET_TPAGE_DITHER(activeDrawEnv.tpage) || activeDrawEnv.dtd);
 		MakeColourTriangle(firstVertex, shadeTexOn, &poly->r0, &poly->r1, &poly->r2);
-		NativeGpu_ApplyLevelFace(poly, firstVertex, 3);
 
 		s_gpu.vertexIndex += 3;
 
@@ -2676,7 +2652,6 @@ internal int ProcessGouraudPoly(P_TAG *polyTag)
 		MakeTexcoordQuad(firstVertex, &poly->u0, &poly->u1, &poly->u3, &poly->u2, poly->tpage, poly->clut,
 		                 GET_TPAGE_DITHER(activeDrawEnv.tpage) || activeDrawEnv.dtd);
 		MakeColourQuad(firstVertex, shadeTexOn, &poly->r0, &poly->r1, &poly->r3, &poly->r2);
-		NativeGpu_ApplyLevelFace(poly, firstVertex, 4);
 
 		TriangulateQuad();
 

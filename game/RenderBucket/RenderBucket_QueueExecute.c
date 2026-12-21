@@ -2065,7 +2065,7 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	{
 		// One slot per admitted queue entry. The retail entry ABI is eight bytes.
 		struct NativeModelTransform transform = {0};
-		if (renderCapture.renderer.transformWorld && matrixState.projection && matrixState.composed && !(inst->flags & SCREENSPACE_INSTANCE))
+		if (renderCapture.renderer.nativeWorld && matrixState.projection && matrixState.composed && !(inst->flags & SCREENSPACE_INSTANCE))
 		{
 			CameraProjection_Rows(transform.rows, matrixState.rotation, matrixState.translation);
 			transform.lens[0] = pb->rect.w >> 1;

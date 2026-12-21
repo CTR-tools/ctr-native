@@ -14,7 +14,7 @@ ROOT = Path("debug/perf/series")
 EXE = Path("build-diag/crash_team_racing_expanded.exe")
 TRACK = Path("assets/tracks/sunset-vista")
 ARGS = ["--bench-level", "local:sunset-vista", "--bench-frames", "250",
-        "--bench-no-vsync", "--bench-full-detail", "--bench-level-raster", "--bench-unpaced"]
+        "--bench-no-vsync", "--bench-full-detail", "--bench-unpaced"]
 WARMUP, COUNT = 106, 130
 GRID_WINDOW = (4, 60)  # Offset from the first tick with all 16 karts moving.
 GRID_STAGES = ("mainframe_queue_instances_ms", "mainframe_execute_instances_ms",
@@ -82,14 +82,10 @@ def variant_args(snapshot):
     return args
 
 
-def verified_log(path, raster):
+def verified_log(path):
     log = (path / "run.log").read_text(errors="replace")
-    # Only the standalone raster benchmark requests a mesh independently of the renderer.
-    if "[LevelMesh] verified" not in log:
-        hint = "check the diagnostics build" if raster else "check renderer = Native and the diagnostics build"
-        raise ValueError(f"{path}: missing native mesh; {hint}")
-    if raster and "[Projection] raster=GPU fp32" not in log:
-        raise ValueError(f"{path}: missing native raster")
+    if "[LevelMesh] uploaded" not in log:
+        raise ValueError(f"{path}: missing native mesh; check renderer = Native and the diagnostics build")
     return log.splitlines()
 
 
@@ -136,7 +132,7 @@ def run(name, previous, repeats, suite=False, grid16=False, parallel_sectors=Fal
                            stderr=subprocess.STDOUT, check=True, timeout=180)
         if not (out / "summary.txt").exists() or inputs() != settings["inputs"]:
             raise ValueError(f"{out}: missing summary or changed inputs")
-        verified_log(out, raster=not track)
+        verified_log(out)
 
 
 def rows(path):
@@ -226,7 +222,7 @@ def measure(path, level=None, grid16=False, detail=False):
         raise ValueError(f"{path}: inconsistent presentation")
     gpu = [r for r in rows(path/"gpu_frame_times.csv") if start <= int(r["frame_index"]) < start+count]
     gpu_ms = stats.mean(float(r["gpu_ms"]) for r in gpu) if sorted(int(r["frame_index"]) for r in gpu) == ids else None
-    log = verified_log(path, raster=level is None)
+    log = verified_log(path)
     def line(key):
         return next(v for v in log if key in v)
     if level is not None and level.isdecimal() and any(r["level_id"] != level for r in frames):

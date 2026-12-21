@@ -14,15 +14,6 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv);
 void NativeBench_StartTiming(void);
 bool NativeBench_ResolveLevel(const struct NativeTrackRegistry *registry);
 bool NativeBench_FullDetail(void);
-bool NativeBench_LevelMesh(void);
-bool NativeBench_LevelProjection(void);
-bool NativeBench_LevelRaster(void);
-
-// Only isolated mesh and projection probes omit the playable raster path.
-static inline bool NativeBench_AllowLevelRaster(void)
-{
-	return !NativeBench_LevelMesh() || NativeBench_LevelRaster();
-}
 bool NativeBench_Active(void);
 bool NativeBench_Grid16(void);
 bool NativeBench_ParallelSectors(void);

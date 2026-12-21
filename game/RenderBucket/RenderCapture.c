@@ -1,6 +1,5 @@
 #include "ScreenElements.h"
 #include "RenderPoseCache.h"
-#include <platform/native_bench.h>
 #include <platform/native_gpu.h>
 #include "../MAIN/ScenePackets.h"
 #include "../MAIN/SceneRenderer.h"
@@ -47,8 +46,7 @@ void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_
 
 static void RenderCapture_Begin(const struct GameTracker *game)
 {
-	renderCapture.renderer = SceneRenderer_Select(game, g_config.renderer, NativeBench_LevelMesh(),
-	                                              NativeBench_LevelID(), NativeBench_AllowLevelRaster());
+	renderCapture.renderer = SceneRenderer_Select(game, g_config.renderer);
 	RenderPoseCache_BeginTick(&renderPoseCache);
 	renderCapture.hudOnly = (game->gameMode1 & PAUSE_ALL) != 0;
 	renderCapture.adventureDigits = false;
