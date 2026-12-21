@@ -126,6 +126,7 @@ static TextureID s_expectedTexture;
 static int s_targetW;
 static int s_targetH;
 static int s_draws;
+static int s_levelPasses;
 static int s_resizes;
 static int s_semiTransPass;
 static int s_debugDepth;
@@ -195,7 +196,13 @@ enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTri
 void NativeRenderer_EndSubmission(void) {}
 void NativeRenderer_DrawTriangles(int first, int triangles, bool level)
 {
-	CTR_TEST_CHECK(!level, "UI uses regular vertices");
+	if (level)
+	{
+		CTR_TEST_CHECK_EQ(s_semiTransPass, s_levelPasses ? NATIVE_STP_LEVEL_BLENDED : NATIVE_STP_LEVEL_OPAQUE,
+		                  "mixed level batches draw opaque texels before blending");
+		CTR_TEST_CHECK_EQ(s_blend, s_levelPasses ? BM_AVERAGE : BM_NONE, "only the opaque pass writes depth");
+		s_levelPasses++;
+	}
 	CTR_TEST_CHECK(first == 6 && triangles == 2, "the split retains its vertex range");
 	CTR_TEST_CHECK_EQ(s_boundTexture, s_expectedTexture,
 	                  "target resizing cannot discard the sampler needed by the clear or model");
@@ -1049,6 +1056,14 @@ int main(void)
 			CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[j].format, TF_8_BIT + offset, "only mixed vertices select STP coverage");
 		}
 	}
+	CTR_TEST_SECTION("merged level triangles retain opaque depth coverage");
+	GPUDrawSplit levelBatch = MakeSplit(512, 216, VRAM_TEXTURE);
+	levelBatch.drawOnScreen = 1;
+	levelBatch.levelTriangles = true;
+	levelBatch.blendMode = BM_AVERAGE_STP;
+	DrawSplit(&levelBatch);
+	CTR_TEST_CHECK_EQ(s_levelPasses, 2, "one opaque and one blended pass for the entire batch");
+	CTR_TEST_CHECK_EQ(s_semiTransPass, NATIVE_STP_ALL, "level coverage does not leak to subsequent draws");
 	s_dualSource = false;
 	CTR_TEST_SECTION("the world is filtered before the UI");
 	ClearSplits();

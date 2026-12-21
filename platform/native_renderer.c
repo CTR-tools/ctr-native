@@ -1020,7 +1020,11 @@ GLint u_viewPaletteLoc;
 	"		if(visible < 0.5) { return true; }\n"                                                  \
 	"		if(psxSemiTransPass == 1 && nonStpVisible < 0.5) { return true; }\n"                   \
 	"		if(psxSemiTransPass == 2 && stpVisible < 0.5) { return true; }\n"                      \
-	"		if(psxSemiTransPass == 3 && v_mixedStp != 0 && max(stpVisible, nonStpVisible) < 0.5) { return true; }\n" \
+	"		if(psxSemiTransPass >= 3 && v_mixedStp != 0 && max(stpVisible, nonStpVisible) < 0.5) { return true; }\n" \
+	"		if(psxSemiTransPass >= LEVEL_OPAQUE) {\n" \
+	"			bool blended = v_mixedStp != 0 && stpVisible >= 0.5 && nonStpVisible < 0.5;\n" \
+	"			return blended != (psxSemiTransPass == LEVEL_BLENDED);\n" \
+	"		}\n" \
 	"		return false;\n"                                                                       \
 	"	}\n"
 
@@ -1197,12 +1201,13 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 // divide but makes the rasteriser interpolate varyings in perspective, which is
 // the perspective-correct texture mapping the option asks for. Affine polygons
 // keep w at 0 and multiply by 1, so this is a no-op in Classic.
-// Level commands map eye distance to 1 - 1/w in the depth buffer, clamping
-// the first unit to the near plane without clipping already projected faces.
+// Use a 64-unit near distance for the level's 24-bit depth buffer. At 16k
+// units a one-unit near plane loses about 16 world units per depth step.
+// Clamp closer corners to the near plane without clipping projected faces.
 #define GTE_PERSPECTIVE_CORRECTION                                                                          \
 	"	gl_Position = Projection * vec4(screen.xy, 0.0, 1.0);\n" \
 	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n" \
-	"	if (gl_VertexID >= COMMAND_FIRST) gl_Position.z = gl_Position.w - 2.0 * min(gl_Position.w, 1.0);\n"
+	"	if (gl_VertexID >= COMMAND_FIRST) gl_Position.z = gl_Position.w - 2.0 * min(gl_Position.w, 64.0);\n"
 
 #define GTE_VERTEX_SHADER                                                                                          \
 	"	attribute vec4 a_position; // x, y, PGXP w, unused\n"                                                       \
@@ -1215,6 +1220,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"uniform vec3 lens[4];\n" \
 	"uniform samplerBuffer modelTransforms;\n" \
 	"uniform usamplerBuffer levelCommands;\n" \
+	"uniform int psxSemiTransPass;\n" \
+	"bool mixedStpFormat(float code) { return code >= STP_FORMAT_OFFSET - 2.0; }\n" \
 	"uniform samplerBuffer levelPoints, levelColors;\n" \
 	"attribute vec2 a_levelOffset;\n" \
 	"vec2 unpackShorts(vec4 packedBytes) {\n" \
@@ -1244,13 +1251,18 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"        int corner = relative % 3;\n" \
 	"        int id = relative - corner;\n" \
 	"        uvec4 first = texelFetch(levelCommands, id / 2);\n" \
-	"        uvec4 last = texelFetch(levelCommands, id / 2 + 1);\n" \
 	"        bool odd = (id & 1) != 0;\n" \
 	"        uvec2 a = odd ? first.zw : first.xy;\n" \
+	"        formatCode = float(int(a.y) >> 24);\n" \
+	"        // Clip opaque triangles before fetching their geometry on the second pass.\n" \
+	"        if (psxSemiTransPass == LEVEL_BLENDED && !mixedStpFormat(formatCode)) {\n" \
+	"            gl_Position = vec4(2.0, 0.0, 0.0, 1.0);\n" \
+	"            return;\n" \
+	"        }\n" \
+	"        uvec4 last = texelFetch(levelCommands, id / 2 + 1);\n" \
 	"        uvec2 b = odd ? last.xy : first.zw;\n" \
 	"        uvec2 c = odd ? last.zw : last.xy;\n" \
 	"        int slot = int(a.x + ((a.y >> (8 * corner)) & 255u));\n" \
-	"        formatCode = float(int(a.y) >> 24);\n" \
 	"        pageClut = vec2(b.x & 65535u, b.x >> 16);\n" \
 	"        vec2 offset = vec2(ivec2(int(b.y << 16), int(b.y)) >> 16);\n" \
 	"        uint uv = corner == 2 ? c.y : c.x >> (16 * corner);\n" \
@@ -1283,7 +1295,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"            v_color.a = 1.0;\n" \
 	"        }\n" \
 	"    }\n" \
-	"    v_mixedStp = int(formatCode >= STP_FORMAT_OFFSET - 2.0);\n" \
+	"    v_mixedStp = int(mixedStpFormat(formatCode));\n" \
 	"    v_format = formatCode - float(v_mixedStp) * STP_FORMAT_OFFSET;\n" \
 	"		v_ditherCoord = screen.xy;\n" \
 	"		v_color.xyz *= v_texcoord.z;\n"                                                                             \
@@ -1381,7 +1393,9 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	if (isPsxShader)
 	{
 		snprintf(extra_vs_defines + strlen(extra_vs_defines), sizeof(extra_vs_defines) - strlen(extra_vs_defines),
-		         "#define COMMAND_FIRST %d\n", (int)MAX_VERTEX_BUFFER_SIZE);
+		         "#define COMMAND_FIRST %d\n#define LEVEL_BLENDED %d\n", (int)MAX_VERTEX_BUFFER_SIZE, NATIVE_STP_LEVEL_BLENDED);
+		snprintf(extra_fs_defines + strlen(extra_fs_defines), sizeof(extra_fs_defines) - strlen(extra_fs_defines),
+		         "#define LEVEL_OPAQUE %d\n#define LEVEL_BLENDED %d\n", NATIVE_STP_LEVEL_OPAQUE, NATIVE_STP_LEVEL_BLENDED);
 	}
 
 	const char *vs_list_psx[] = {version, GLSL_HEADER_VERT, extra_vs_defines, gpu_shader_common, GTE_VERTEX_SHADER};
@@ -3278,9 +3292,13 @@ void NativeRenderer_EndSubmission(void)
 void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
-	// Retail depth biases can reverse disjoint surfaces. Keep OT order for
-	// equal depths, blended passes and everything outside the level mesh.
-	NativeRenderer_EnableDepth(level && !s_previousOffscreenState && s_previousBlendMode == BM_NONE);
+	const bool levelDepth = level && !s_previousOffscreenState;
+	const bool readOnlyDepth = levelDepth && s_previousBlendMode != BM_NONE;
+	NativeRenderer_EnableDepth(levelDepth);
+	if (readOnlyDepth)
+	{
+		glDepthMask(GL_FALSE);
+	}
 	if (commandBound != level)
 	{
 		glBindVertexArray(level ? commandArray : s_glVertexArray[s_boundVertexBuffer]);
@@ -3299,6 +3317,10 @@ void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
 	else
 	{
 		glDrawArrays(GL_TRIANGLES, start_vertex, triangles * 3);
+	}
+	if (readOnlyDepth)
+	{
+		glDepthMask(GL_TRUE);
 	}
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
 }

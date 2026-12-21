@@ -1209,18 +1209,17 @@ void DrawSplit(const GPUDrawSplit *split)
 
 	NativeRenderer_SetProjection(&split->clip, &display, !drawOnScreen);
 
-	if (split->psxTexturedSemiTrans)
+	// A merged level batch can contain fully opaque triangles as well as
+	// mixed textures. Only the opaque texels may populate the depth buffer.
+	const bool mixedLevel = split->levelTriangles && split->drawOnScreen && split->blendMode == BM_AVERAGE_STP;
+	if (split->psxTexturedSemiTrans || mixedLevel)
 	{
-		// NOTE(aalhendi): CTR native renderer divergence from upstream PsyCross.
-		// PS1 textured ABE only blends texels whose sampled 16-bit color has STP
-		// set; non-STP texels remain opaque. Native split state is per draw,
-		// so draw this primitive-sized split twice with shader-side STP masks.
 		NativeRenderer_SetBlendMode(BM_NONE);
-		NativeRenderer_SetPSXTextureSemiTransPass(NATIVE_STP_OPAQUE);
+		NativeRenderer_SetPSXTextureSemiTransPass(mixedLevel ? NATIVE_STP_LEVEL_OPAQUE : NATIVE_STP_OPAQUE);
 		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->levelTriangles);
 
-		NativeRenderer_SetBlendMode(split->blendMode);
-		NativeRenderer_SetPSXTextureSemiTransPass(NATIVE_STP_BLENDED);
+		NativeRenderer_SetBlendMode(mixedLevel ? BM_AVERAGE : split->blendMode);
+		NativeRenderer_SetPSXTextureSemiTransPass(mixedLevel ? NATIVE_STP_LEVEL_BLENDED : NATIVE_STP_BLENDED);
 		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->levelTriangles);
 
 		NativeRenderer_SetPSXTextureSemiTransPass(NATIVE_STP_ALL);
