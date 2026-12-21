@@ -2484,6 +2484,10 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, boo
 		activeDrawEnv.tpage = 0x20;
 	}
 	const bool textured = (cmd->code & NATIVE_MODEL_TEXTURE) != 0;
+	// Use the same sampler state as adjacent textured faces. The vertex format
+	// supplies the white texel without fetching VRAM or changing primitive order.
+	const bool solid = !textured && !ghost && !(cmd->code & NATIVE_MODEL_BLEND) &&
+	                   !s_gpu.overrideTexture && !s_gpu.viewStyle.textureless && activeDrawEnv.dfe;
 	if (textured)
 	{
 		activeDrawEnv.tpage = triangle->uv[1] >> 16;
@@ -2491,7 +2495,7 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, boo
 	}
 	else
 	{
-		AddSplit(cmd->code & NATIVE_MODEL_BLEND, false, false, -1);
+		AddSplit(cmd->code & NATIVE_MODEL_BLEND, solid, false, -1);
 	}
 
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
@@ -2500,7 +2504,7 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, boo
 	{
 		s_gpu.modelVertices += 3;
 	}
-	GrVertex attrs = {.a = 255, .format = (s8)s_gpu.pendingFormat};
+	GrVertex attrs = {.a = 255, .format = solid ? NATIVE_SOLID_FORMAT : (s8)s_gpu.pendingFormat};
 	if (triangle->transform)
 	{
 		// Alpha 0 selects track geometry and 255 selects projected coordinates.

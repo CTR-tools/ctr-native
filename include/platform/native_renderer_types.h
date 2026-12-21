@@ -85,6 +85,8 @@ typedef enum
 
 // Shift formats (including decoded -1 and base-only -2) into a separate range for mixed STP draws.
 #define NATIVE_STP_FORMAT_OFFSET 8
+// Vertex-only format for opaque model faces sharing the PSX shader with indexed textures.
+#define NATIVE_SOLID_FORMAT 4
 
 // Values shared with discardForSemiTransPass in the PSX fragment shader.
 enum NativeStpPass

@@ -1041,6 +1041,7 @@ GLint u_viewPaletteLoc;
 #define GPU_FRAGMENT_SAMPLE_SHADER \
 	"	uniform sampler2D s_texture;\n" \
 	"	const vec2 c_VRAMTexel = vec2(1.0 / 1024.0);\n" \
+	"	vec3 expandPSXColor(vec3 rgb) { return floor(rgb * 31.0 + 0.5) * (8.0 / 255.0); }\n" \
 	"	vec4 sampleColor(vec2 tc) {\n" \
 	"		vec2 uv = tc;\n" \
 	"		if (v_format < 1.5) uv.x *= v_format < 0.5 ? 0.25 : 0.5;\n" \
@@ -1053,7 +1054,7 @@ GLint u_viewPaletteLoc;
 	"			else index = (word >> (int(mod(tc.x, 2.0)) * 8)) & 255;\n" \
 	"			c = texture2D(s_texture, v_page_clut.zw + vec2(float(index), 0.0) * c_VRAMTexel);\n" \
 	"		}\n" \
-	"		return vec4(floor(c.rgb * 31.0 + 0.5) * (8.0 / 255.0), c.a);\n" \
+	"		return vec4(expandPSXColor(c.rgb), c.a);\n" \
 	"	}\n" \
 	    "	uniform int bilinearFilter;\n"                                                                                                              \
 	    "	uniform int psxSemiTransPass;\n"                                                                                                            \
@@ -1135,7 +1136,8 @@ GLint u_viewPaletteLoc;
 	    "	}\n"                                                                                                                                        \
 	    "	void main() {\n"                                                                                                                            \
 	    "		vec4 color;\n"                                                                                                                             \
-	    "		if (bilinearFilter > 0 || v_format < 0.0) {\n"                                                                                           \
+	    "		if (v_format == SOLID_FORMAT) { color = vec4(expandPSXColor(vec3(1.0)), 1.0); }\n" \
+	    "		else if (bilinearFilter > 0 || v_format < 0.0) {\n" \
 	    "			color = v_format < 0.0 ? anisotropicTextureSample(v_texcoord.xy) : bilinearTextureSample(v_texcoord.xy);\n"                             \
 	    "			if(discardForSemiTransPass(sampledVisible, sampledStp, sampledNonStp)) { discard; }\n"                                                   \
 	    "		} else { color = nearestTextureSample(v_texcoord.xy); }\n"                                                                                 \
@@ -1338,9 +1340,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	                               "	#define attribute in\n"
 	                               "	#define texture2D texture\n";
 
-#undef GLSL_FLOAT
-#undef GLSL_FLOAT_LITERAL
-	const char *GLSL_HEADER_FRAG = "	precision lowp  int;\n"
+	const char *GLSL_HEADER_FRAG = "#define SOLID_FORMAT " GLSL_FLOAT(NATIVE_SOLID_FORMAT) "\n"
+	                               "	precision lowp  int;\n"
 	                               "	precision highp float;\n"
 	                               "	#define varying     in\n"
 	                               "	#define texture2D   texture\n"
@@ -1351,6 +1352,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	                               "out vec4 fragColor;\n"
 	                               "#endif\n";
 
+#undef GLSL_FLOAT
+#undef GLSL_FLOAT_LITERAL
 	char extra_vs_defines[1024];
 	char extra_fs_defines[1024];
 	extra_vs_defines[0] = 0;

@@ -815,6 +815,22 @@ int main(void)
 	NativeGpu_TryNativePacket(&sampleModel.tag, sampleModel.tag.len);
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 6 && v[3].x == offsetX + 11.25f && !v[3].w && !v[4].w && !v[5].w &&
 	               !v[3].u && !v[3].v, "one missing depth keeps an untextured sample affine");
+	CTR_TEST_SECTION("Opaque model faces share sampler state without reordering");
+	const int modelDfe = activeDrawEnv.dfe;
+	activeDrawEnv.dfe = 1;
+	ClearSplits();
+	NativeGpu_DrawModelCommand(&model.command, false);
+	NativeGpu_DrawModelCommand(&sampleModel.command, false);
+	NativeGpu_DrawModelCommand(&model.command, false);
+	CTR_TEST_CHECK(s_gpu.splitIndex == 1 && s_gpu.vertexIndex == 9 && s_gpu.splits[1].textureId == VRAM_TEXTURE,
+	               "a solid face between two indexed faces does not break the draw");
+	CTR_TEST_CHECK(v[0].format == TF_4_BIT && v[3].format == NATIVE_SOLID_FORMAT && v[5].format == NATIVE_SOLID_FORMAT &&
+	               v[6].format == TF_4_BIT && v[3].x == offsetX + 11.25f, "the middle triangle retains its position and solid format");
+	sampleModel.command.code |= NATIVE_MODEL_BLEND;
+	NativeGpu_DrawModelCommand(&sampleModel.command, false);
+	CTR_TEST_CHECK(s_gpu.splitIndex == 2 && s_gpu.splits[2].textureId == WHITE_TEXTURE, "blended faces retain their own draw");
+	sampleModel.command.code &= ~NATIVE_MODEL_BLEND;
+	activeDrawEnv.dfe = modelDfe;
 	struct NativeModelStream *sampleStream = NativeModels_Begin(true);
 	CTR_TEST_CHECK(!NativeModels_Get(&sampleModel.command) && NativeModels_Get(&model.command), "new sample retains confirmed models");
 	CTR_TEST_SECTION("Native ghosts subtract their mask before drawing the body");

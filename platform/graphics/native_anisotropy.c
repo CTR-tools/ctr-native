@@ -472,6 +472,10 @@ internal enum NativeClutBlend NativeFilter_Prepare(GrVertex *vertices, struct Na
 				break;
 			}
 		}
+		if (r.format == NATIVE_SOLID_FORMAT)
+		{
+			continue;
+		}
 		const int extent = SDL_max(r.right - r.left, r.bottom - r.top) + 1;
 		int bank = 0;
 		while (extent > s_atlases[bank].size)

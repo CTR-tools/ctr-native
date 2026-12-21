@@ -204,6 +204,15 @@ int main(void)
 	const u64 before = s_filterClock;
 	NativeRenderer_PrepareTextures(shared, 9, false);
 	CTR_TEST_CHECK(s_filterClock == before + 2, "shared rectangle uses one lookup, changed bounds start another");
+	GrVertex mixed[9] = {
+	    {.clut = 1, .u = 1}, {.u = 3}, {.u = 2},
+	    {.format = NATIVE_SOLID_FORMAT}, {.format = NATIVE_SOLID_FORMAT}, {.format = NATIVE_SOLID_FORMAT},
+	    {.clut = 1, .u = 1}, {.u = 4}, {.u = 2},
+	};
+	NativeRenderer_PrepareTextures(mixed, 9, false);
+	CTR_TEST_CHECK(s_filterClock == before + 4 && mixed[0].format == FILTER_DECODED &&
+	               mixed[3].format == NATIVE_SOLID_FORMAT && mixed[8].format == FILTER_DECODED,
+	               "solid faces skip atlas lookups and retain their format between decoded runs");
 	CTR_TEST_CHECK(shared[0].page == shared[5].page && shared[3].u == 2 && shared[5].u == 0 &&
 	               shared[8].format == FILTER_DECODED, "all corners retain their own UVs across runs");
 	NativeFilter_EndBatch();
