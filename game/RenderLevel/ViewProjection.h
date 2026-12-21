@@ -10,9 +10,29 @@ struct LevelPoint
 	u16 depth;
 };
 
+static inline s16 ViewProjection_ClampAxis(int value)
+{
+	return value < INT16_MIN ? INT16_MIN : value > INT16_MAX ? INT16_MAX : value;
+}
+
+// Bound the whole frustum, then intersect its bounds with the world.
+// Clipping each corner ray first loses distant points between the rays.
+static inline void ViewProjection_IncludeFarAxis(int position, int *minimum, int *maximum)
+{
+	const int value = ViewProjection_ClampAxis(position);
+	if (value < *minimum)
+	{
+		*minimum = value;
+	}
+	if (value > *maximum)
+	{
+		*maximum = value;
+	}
+}
+
 static inline int LevelProjection_Pixel(int axis, int extent, double scale)
 {
-	const int value = axis < INT16_MIN ? INT16_MIN : axis > INT16_MAX ? INT16_MAX : axis;
+	const int value = ViewProjection_ClampAxis(axis);
 	const double pixel = extent * 0.5 + value * scale;
 	return pixel < -1024 ? -1024 : pixel > 1023 ? 1023 : (int)floor(pixel);
 }

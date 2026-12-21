@@ -180,6 +180,26 @@ static void TestIntegerCameraParity(void)
 	}
 }
 
+static void TestDistantRidge(void)
+{
+	// Sunset Vista. Both outer rays meet the X limits before reaching the
+	// ridge, while the middle of the view still extends past it.
+	struct PushBuffer view = {0};
+	PushBuffer_Init(&view, 0, 1);
+	view.pos = (SVec3){2769, 28, 3385};
+	view.rot = (SVec3){1940, 7, 0};
+	view.distanceToScreen_PREV = 256;
+	const struct BoundingBox ridge = {.min = {-1594, 11296, -30959}, .max = {824, 12620, -30518}};
+	const struct CameraPose pose = CameraPose_FromVectors(&view.pos, &view.rot);
+	g_config.aspectRatio = 1;
+	g_config.increaseDrawDistance = true;
+	PushBuffer_UpdateFrustum(&view, 0, &pose);
+	CTR_TEST_CHECK(RenderLists_BoxPassesFrustum(&view, &ridge), "the distant ridge lies between the side planes");
+	CTR_TEST_CHECK(RenderLists_BoxOverlapsPushBuffer(&ridge, &view.bbox), "the broad visibility test retains the ridge");
+	g_config.increaseDrawDistance = false;
+	g_config.aspectRatio = 0;
+}
+
 static void TestMovingFrustum(void)
 {
 	static struct GameTracker game;
@@ -342,5 +362,6 @@ int main(void)
 	TestNativeDriverTransition();
 	TestSplitProjections();
 	TestIntegerCameraParity();
+	TestDistantRidge();
 	return CtrTest_Summary();
 }
