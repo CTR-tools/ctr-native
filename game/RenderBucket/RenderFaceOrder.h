@@ -1,0 +1,67 @@
+#pragma once
+
+#include <common.h>
+#include <stdlib.h>
+
+// The OT selects the high bits of AVSZ3. The next seven distinguish
+// consecutive vertex-depth sums (one step is FP_ONE / 3).
+enum { FACE_OT_SHIFT = 17, FACE_FINE_BITS = 7, FACE_FINE_COUNT = 1 << FACE_FINE_BITS };
+
+struct RenderFaceLink
+{
+	u32 *slot, *prim;
+	size_t next;
+};
+
+struct RenderFaceOrder
+{
+	struct RenderFaceLink *links;
+	size_t count, capacity;
+	size_t first[FACE_FINE_COUNT], last[FACE_FINE_COUNT];
+};
+
+static inline void RenderFaceOrder_Queue(struct RenderFaceOrder *order, u32 *slot, u32 *prim, u32 depth)
+{
+	if (order->count == order->capacity)
+	{
+		size_t capacity = order->capacity ? order->capacity * 2 : FACE_FINE_COUNT;
+		struct RenderFaceLink *links = realloc(order->links, capacity * sizeof(*links));
+		if (!links)
+		{
+			abort();
+		}
+		order->links = links;
+		order->capacity = capacity;
+	}
+	const unsigned bin = (depth >> (FACE_OT_SHIFT - FACE_FINE_BITS)) & (FACE_FINE_COUNT - 1);
+	order->links[order->count++] = (struct RenderFaceLink){.slot = slot, .prim = prim};
+	if (order->first[bin])
+	{
+		order->links[order->last[bin] - 1].next = order->count;
+	}
+	else
+	{
+		order->first[bin] = order->count;
+	}
+	order->last[bin] = order->count;
+}
+
+// AddPrim prepends. Submit near to far, retaining submission order on ties.
+static inline void RenderFaceOrder_Flush(struct RenderFaceOrder *order)
+{
+	for (unsigned bin = 0; bin < FACE_FINE_COUNT; bin++)
+	{
+		for (size_t i = order->first[bin]; i; i = order->links[i - 1].next)
+		{
+			AddPrim(order->links[i - 1].slot, order->links[i - 1].prim);
+		}
+		order->first[bin] = 0;
+	}
+	order->count = 0;
+}
+
+static inline void RenderFaceOrder_Release(struct RenderFaceOrder *order)
+{
+	free(order->links);
+	*order = (struct RenderFaceOrder){0};
+}

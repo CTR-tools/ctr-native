@@ -7,6 +7,7 @@
 #include "RenderBucket_ModelProjection.h"
 #include "RenderPoseCache.h"
 #include "RenderFace.h"
+#include "RenderFaceOrder.h"
 #include "../ProjectionEye.h"
 #include <widescreen.h>
 
@@ -350,8 +351,9 @@ struct RenderBucketProjectedRegs
 
 struct RenderBucketDrawContext
 {
-	struct NativeModelStream *models;
+	struct RenderFaceOrder *faceOrder;
 	bool transformWorld;
+	struct NativeModelStream *models;
 	bool projectScreen;
 	u32 fadeTarget;
 	NativeProjectionVertex screen[3];
@@ -2468,7 +2470,7 @@ static struct RenderBucketUncompressResult RenderBucket_DispatchUncompressAnimat
 
 static u32 *RenderBucket_GetNormalOTEntry(int activeRange, int depthMac0)
 {
-	int depthBin = (int)((u32)depthMac0 >> 17);
+	int depthBin = (int)((u32)depthMac0 >> FACE_OT_SHIFT);
 
 	if (activeRange == 0)
 	{
@@ -2482,22 +2484,25 @@ static u32 *RenderBucket_GetNormalOTEntry(int activeRange, int depthMac0)
 	return (u32 *)activeRange + depthBin;
 }
 
-static u32 *RenderBucket_GetClampedOTEntry(struct RenderBucketDrawContext *ctx, int activeRange, int depthMac0)
+static u32 *RenderBucket_GetClampedOTEntry(struct RenderBucketDrawContext *ctx, int activeRange, int *depthMac0)
 {
-	int depthBin = (int)((u32)depthMac0 >> 17);
+	int depthBin = (int)((u32)*depthMac0 >> FACE_OT_SHIFT);
 
 	if (activeRange == 0)
 	{
 		return 0;
 	}
 
+	// Saturate the fine bits too, so out-of-range faces never wrap within the boundary slot.
 	if (depthBin < ctx->idpp->depthOffset[0])
 	{
 		depthBin = ctx->idpp->depthOffset[0];
+		*depthMac0 = 0;
 	}
 	else if (depthBin > ctx->idpp->depthOffset[1])
 	{
 		depthBin = ctx->idpp->depthOffset[1];
+		*depthMac0 = (1 << FACE_OT_SHIFT) - 1;
 	}
 
 	return (u32 *)activeRange + depthBin;
@@ -2843,7 +2848,20 @@ static int RenderBucket_EmitSpecial(struct RenderBucketDrawContext *ctx, u32 *ot
 	return 0;
 }
 
-static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct TextureLayout *tex, u32 *otEntry)
+static void RenderBucket_LinkFace(struct RenderBucketDrawContext *ctx, u32 *slot, void *prim, u32 header, int depth)
+{
+	if (ctx->faceOrder)
+	{
+		RenderBucket_WritePackedWord(prim, header);
+		RenderFaceOrder_Queue(ctx->faceOrder, slot, prim, depth);
+	}
+	else
+	{
+		RenderBucket_LinkPrimRaw(slot, prim, header);
+	}
+}
+
+static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct TextureLayout *tex, u32 *otEntry, int depth)
 {
 	struct NativeModelCommand *cmd = ctx->primMem->cursor;
 	struct NativeModelTriangle *triangle = NativeModels_Append(ctx->models, cmd);
@@ -2883,14 +2901,13 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			cmd->code |= NATIVE_MODEL_BLEND;
 		}
 	}
-	RenderBucket_LinkPrimRaw(otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS));
+	RenderBucket_LinkFace(ctx, otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS), depth);
 	ctx->primMem->cursor = cmd + 1;
 	return true;
 }
 
-static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, u32 *otEntry)
+static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawContext *ctx, int depth, struct TextureLayout *tex, u32 *otEntry)
 {
-	(void)command;
 	if ((char *)ctx->primMem->cursor + sizeof(POLY_GT3) >= (char *)ctx->primMem->guardEnd)
 	{
 		return -1;
@@ -2903,7 +2920,7 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 
 	if (ctx->models)
 	{
-		return RenderBucket_EmitModel(ctx, tex, otEntry) ? 0 : -1;
+		return RenderBucket_EmitModel(ctx, tex, otEntry, depth) ? 0 : -1;
 	}
 	RenderBucket_LoadPrimColors(ctx, otEntry);
 
@@ -2915,7 +2932,7 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 		CtrGpu_WriteColorCode(&p->r1, (u32)MFC2(21));
 		CtrGpu_WriteColorCode(&p->r2, (u32)MFC2(22));
 		CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
-		RenderBucket_LinkPrimRaw(otEntry, p, 0x06000000);
+		RenderBucket_LinkFace(ctx, otEntry, p, 0x06000000, depth);
 		ctx->primMem->cursor = (char *)p + 0x1c;
 	}
 	else
@@ -2935,7 +2952,7 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 		CtrGpu_WritePackedUVWord(&p->u1, texWord1);
 		CtrGpu_WritePackedUVWord(&p->u2, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET));
 		CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
-		RenderBucket_LinkPrimRaw(otEntry, p, 0x09000000);
+		RenderBucket_LinkFace(ctx, otEntry, p, 0x09000000, depth);
 		ctx->primMem->cursor = (char *)p + 0x28;
 	}
 
@@ -2945,7 +2962,8 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 static int RenderBucket_DrawInstPrim_NormalAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange, int depthMac0)
 {
 	// Native passes the retail scratch/register inputs as explicit context and depth state.
-	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, command, tex, RenderBucket_GetNormalOTEntry(activeRange, depthMac0));
+	(void)command;
+	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, depthMac0, tex, RenderBucket_GetNormalOTEntry(activeRange, depthMac0));
 }
 
 static u32 RenderBucket_LightFlatTextureColor(struct RenderBucketDrawContext *ctx, u32 sourceColor, int signedTest)
@@ -3198,7 +3216,9 @@ static int RenderBucket_DrawInstPrim_ClampDepthAtRange(struct RenderBucketDrawCo
                                                        int depthMac0)
 {
 	// Native passes the scratch active range and MAC0-derived depth as explicit arguments.
-	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, command, tex, RenderBucket_GetClampedOTEntry(ctx, activeRange, depthMac0));
+	(void)command;
+	u32 *slot = RenderBucket_GetClampedOTEntry(ctx, activeRange, &depthMac0);
+	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, depthMac0, tex, slot);
 }
 
 static int RenderBucket_DrawInstPrim_ClampDepth(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int depthMac0)
@@ -3928,7 +3948,8 @@ static int RenderBucket_DrawSplitPrimitiveAtRange(struct RenderBucketDrawContext
 
 	if (prim == RB_RETAIL_INST_PRIM_CLAMP_DEPTH)
 	{
-		return RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(ctx, command, tex, RenderBucket_GetClampedOTEntry(ctx, activeRange, depthMac0), v0, v1, v2);
+		u32 *slot = RenderBucket_GetClampedOTEntry(ctx, activeRange, &depthMac0);
+		return RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(ctx, command, tex, slot, v0, v1, v2);
 	}
 
 	if (prim == RB_RETAIL_INST_PRIM_LIT_TEXTURE)
@@ -4421,21 +4442,25 @@ static struct RenderPoseSlot *RenderBucket_ModelPose(const struct RenderBucketDr
 	});
 }
 
-static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx)
+static void RenderBucket_BeginModel(struct RenderBucketDrawContext *ctx)
 {
 	const u32 prim = (u32)ctx->inst->funcPtr[1];
 	ctx->projectScreen = ctx->models != NULL;
-	if (!ctx->models ||
-	    (prim != RB_RETAIL_INST_PRIM_NORMAL && prim != RB_RETAIL_INST_PRIM_SELECT_RANGE && prim != RB_RETAIL_INST_PRIM_CLAMP_DEPTH))
+	if (prim != RB_RETAIL_INST_PRIM_NORMAL && prim != RB_RETAIL_INST_PRIM_SELECT_RANGE && prim != RB_RETAIL_INST_PRIM_CLAMP_DEPTH)
 	{
 		return;
 	}
-	if (ctx->queueIndex >= ctx->models->transformCount)
+	// Menu previews have a private model OT even when projection stays on the CPU.
+	if (!(ctx->inst->flags & SCREENSPACE_INSTANCE))
+	{
+		ctx->faceOrder = &renderFaceOrder;
+	}
+	if (!ctx->transformWorld || !ctx->models || ctx->queueIndex >= ctx->models->transformCount)
 	{
 		return;
 	}
 	const struct NativeModelTransform *transform = &ctx->models->transforms[ctx->queueIndex];
-	if (!ctx->transformWorld || !transform->lens[2])
+	if (!transform->lens[2])
 	{
 		return;
 	}
@@ -4545,7 +4570,7 @@ static bool RenderBucket_ProjectSpecial(struct RenderBucketDrawContext *ctx, u32
 
 void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 {
-	RenderBucket_BeginModelTransform(ctx);
+	RenderBucket_BeginModel(ctx);
 	struct RenderPoseSlot *pose = RenderBucket_ModelPose(ctx);
 	int depths[3] = {0};
 	u32 *pCmd;
@@ -5395,6 +5420,10 @@ static void RenderBucket_DispatchDrawFunc(struct RenderBucketDrawContext *ctx)
 	{
 	case RB_RETAIL_DRAWFUNC_NORMAL:
 		RenderBucket_DrawFunc_Normal(ctx);
+		if (ctx->faceOrder && ctx->faceOrder->count)
+		{
+			RenderFaceOrder_Flush(ctx->faceOrder);
+		}
 		path = ctx->transform ? NATIVE_DETAIL_INSTANCE_NATIVE : NATIVE_DETAIL_INSTANCE_NORMAL;
 		break;
 
