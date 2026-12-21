@@ -1,4 +1,9 @@
+#include <common.h>
+#include <platform/graphics/native_screen_draw.h>
+#include <platform/native_gpu.h>
 #include "WindowFade.h"
+#include "CameraView.h"
+#include "RenderLevel/ViewProjection.h"
 #include <platform/graphics/native_draw_distance.h>
 #include <platform/native_pgxp.h>
 
@@ -154,6 +159,25 @@ void PushBuffer_SetPsyqGeom(struct PushBuffer *pb)
 
 
 // Upstream CTR-tools/ctr-native cd1a02c13: these arguments are RGB, dtd, isbg.
+static void PushBuffer_WriteView(void *packet, DRAWENV *env)
+{
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		SetDrawEnv(packet, env);
+		return;
+	}
+
+	struct NativeViewCommand *view = packet;
+	*view = (struct NativeViewCommand){
+		.rgb = {env->r0, env->g0, env->b0}, .code = NATIVE_VIEW,
+		.clip = env->clip, .offset = {env->ofs[0], env->ofs[1]},
+		.window = {.x = (env->tw.x >> 3) & 31, .y = (env->tw.y >> 3) & 31,
+		           .w = ((256 - env->tw.w) >> 3) & 31, .h = ((256 - env->tw.h) >> 3) & 31},
+		.page = env->tpage & 0x1ff, .dither = env->dtd != 0, .display = env->dfe != 0, .clear = env->isbg != 0,
+	};
+	CTR_GPU_WriteTagWord(view, NativeCommand_Header(NATIVE_VIEW_WORDS));
+}
+
 void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewport, s16 offsetX, s16 offsetY, u8 r0, u8 g0, u8 b0, s32 dtd, s32 isbg)
 {
 	void *p;
@@ -216,7 +240,7 @@ void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewpo
 	newDrawEnv.ofs[0] = offsetX;
 
 	// DrawEnv just built
-	SetDrawEnv(prim, &newDrawEnv);
+	PushBuffer_WriteView(prim, &newDrawEnv);
 
 	// This doesn't really draw a primitive,
 	// it links the ptrOT from the camera,
@@ -263,7 +287,7 @@ void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *ba
 	{
 		backBuffer->primMem.cursor = (void *)((u32)backBuffer->primMem.cursor + 0x40);
 
-		SetDrawEnv(p, &newDrawEnv);
+		PushBuffer_WriteView(p, &newDrawEnv);
 
 		// This doesn't really draw a primitive,
 		// it links the ptrOT from the camera,
@@ -273,7 +297,23 @@ void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *ba
 	}
 }
 
-void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
+// Confirmed and sampled scenes each build their active views in slot order.
+static struct CameraProjection worldProjections[len(((struct GameTracker *)0)->pushBuffer)];
+static int worldProjectionCount;
+
+const struct CameraProjection *CameraView_Projection(const struct PushBuffer *source)
+{
+	for (int i = 0; i < worldProjectionCount; i++)
+	{
+		if (worldProjections[i].source == source && source)
+		{
+			return &worldProjections[i];
+		}
+	}
+	return NULL;
+}
+
+static void PushBuffer_BuildMatrixVP(struct PushBuffer *pb, struct CameraProjection *out, const struct CameraPose *pose)
 {
 	// CameraMatrix
 	u32 uVar3;
@@ -292,7 +332,14 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	MATRIX *matrixDST = &scratch->matrixVP.cameraMatrix;
 
 	scratch->matrixVP.rot = pb->rot;
-	ConvertRotToMatrix(matrixDST, &scratch->matrixVP.rot);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		CameraView_Rotation(matrixDST, &scratch->matrixVP.rot);
+	}
+	else
+	{
+		ConvertRotToMatrix(matrixDST, &scratch->matrixVP.rot);
+	}
 
 	SVec3 negPos;
 
@@ -303,9 +350,6 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	negPos.x = -pb->pos.x;
 	negPos.y = -pb->pos.y;
 	negPos.z = -pb->pos.z;
-
-	// load inverted camera position
-	CTR_GteLoadSVec3V0(&negPos);
 
 	// CameraMatrix
 	uVar3 = CTR_ReadU32LE(&matrixDST->m[0][0]);
@@ -334,16 +378,19 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[2][0], viewC);
 	pb->matrix_CameraTranspose.m[2][2] = sVar7;
 
-	// load transpose camera matrix
-	// similar to gte_SetLightMatrix
-	gte_SetLightMatrix(&pb->matrix_CameraTranspose);
-
-	// multiply inverted camera position,
-	// by transpose camera matrix
-	gte_llv0();
-
-	CTR_GteStoreMAC(&pb->matrix_CameraTranspose.t[0]);
-	CTR_GteStoreMAC(&pb->matrix_ViewProj.t[0]);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		ViewProjection_Rotate(pb->matrix_CameraTranspose.m, negPos.x, negPos.y, negPos.z, pb->matrix_CameraTranspose.t);
+		memcpy(pb->matrix_ViewProj.t, pb->matrix_CameraTranspose.t, sizeof(pb->matrix_ViewProj.t));
+	}
+	else
+	{
+		CTR_GteLoadSVec3V0(&negPos);
+		gte_SetLightMatrix(&pb->matrix_CameraTranspose);
+		gte_llv0();
+		CTR_GteStoreMAC(&pb->matrix_CameraTranspose.t[0]);
+		CTR_GteStoreMAC(&pb->matrix_ViewProj.t[0]);
+	}
 
 	// start with transpose camera matrix
 	CTR_WriteU32LE(&pb->matrix_ViewProj.m[0][0], view0);
@@ -393,20 +440,29 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	// otherwise oxide intro cutscene bugs out,
 	// when crash is sleeping on the grassy hill
 
-	gte_SetLightMatrix(matrixDST);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		gte_SetLightMatrix(matrixDST);
+	}
 
-	if (NATIVE_PGXP_ACTIVE())
+	if (NativeProjection_Enabled())
 	{
 		// Mirror of the retail matrix setup above, in double and without the Q12
 		// rounding ConvertRotToMatrix and the view-projection scaling apply. The
 		// GTE transforms every level vertex through these matrices, so keeping
 		// the unrounded values is what lets a sub-pixel position and a retail
 		// integer describe the same edge.
-		float pos[3], rot[3];
-		NativePgxp_GetPosition(&pb->pos, &pb->pos.x, pos);
-		NativePgxp_GetPosition(&pb->rot, &pb->rot.x, rot);
+		const bool native = g_config.renderer == RENDERER_NATIVE && pose;
+		float legacyPos[3], legacyRot[3];
+		if (!native)
+		{
+			NativePgxp_GetPosition(&pb->pos, &pb->pos.x, legacyPos);
+			NativePgxp_GetPosition(&pb->rot, &pb->rot.x, legacyRot);
+		}
+		const float *pos = native ? pose->precisePosition : legacyPos;
+		const float *rot = native ? pose->preciseRotation : legacyRot;
 		double camera[9];
-		NativePgxp_CameraRotation(rot, camera);
+		NativeProjection_CameraRotation(rot, camera);
 		double view[9], translation[3];
 		const double cameraPos[3] = {pos[0], pos[1], pos[2]};
 
@@ -419,13 +475,16 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 				translation[row] -= camera[col * 3 + row] * pos[col];
 			}
 		}
-		for (int i = 0; i < 9; i++)
+		if (!native)
 		{
-			camera[i] *= 4096.0;
+			for (int i = 0; i < 9; i++)
+			{
+				camera[i] *= 4096.0;
+			}
+			NativePgxp_SetTransform(&pb->matrix_Camera, &pb->matrix_Camera.m[0][0], pb->matrix_Camera.t, camera, cameraPos);
+			NativePgxp_SetTransform(&pb->matrix_CameraTranspose, &pb->matrix_CameraTranspose.m[0][0], pb->matrix_CameraTranspose.t, view,
+			                        translation);
 		}
-		NativePgxp_SetTransform(&pb->matrix_Camera, &pb->matrix_Camera.m[0][0], pb->matrix_Camera.t, camera, cameraPos);
-		NativePgxp_SetTransform(&pb->matrix_CameraTranspose, &pb->matrix_CameraTranspose.m[0][0], pb->matrix_CameraTranspose.t, view,
-		                        translation);
 
 		// The retail code above scales the same axes; mirror those factors.
 		for (int col = 0; col < 3; col++)
@@ -444,12 +503,45 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 			translation[0] *= (double)ws / r800;
 #undef r800
 		}
-		NativePgxp_SetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, translation);
+		if (out)
+		{
+			out->source = pb;
+			memcpy(out->rotation, view, sizeof(view));
+			memcpy(out->translation, translation, sizeof(translation));
+			out->pose = *pose;
+		}
+		if (!native)
+		{
+			NativePgxp_SetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, translation);
+		}
 	}
 
 	return;
 }
 
+
+// The HUD, its offscreen fruit and their redraw copies share one lens.
+// Unlike world views it survives successive frames and camera rebuilds.
+static struct CameraProjection uiProjection;
+
+const struct CameraProjection *CameraView_UIProjection(void)
+{
+	return uiProjection.source ? &uiProjection : NULL;
+}
+
+void PushBuffer_SetUIProjection(struct PushBuffer *pb)
+{
+	uiProjection.source = NULL;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const struct CameraPose pose = CameraPose_FromVectors(&pb->pos, &pb->rot);
+		PushBuffer_BuildMatrixVP(pb, &uiProjection, &pose);
+	}
+	else
+	{
+		PushBuffer_BuildMatrixVP(pb, NULL, NULL);
+	}
+}
 
 static void PushBuffer_SetFrustumPlane_LoadAxisVector(int x, int y, int z)
 {
@@ -467,6 +559,16 @@ static void PushBuffer_SetFrustumPlane_LoadIRVector(int x, int y, int z)
 
 static int PushBuffer_SetFrustumPlane_ReadLeadingZeroes(u32 value)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		int count = 32;
+		while (value)
+		{
+			value >>= 1;
+			count--;
+		}
+		return count;
+	}
 	MTC2(value, 30);
 	return MFC2_S(31);
 }
@@ -487,14 +589,25 @@ int PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, stru
 	int cameraPosY = camPos->y;
 	int cameraPosZ = camPos->z;
 
-	PushBuffer_SetFrustumPlane_LoadAxisVector(fc2->pos.x - cameraPosX, fc2->pos.y - cameraPosY, fc2->pos.z - cameraPosZ);
-	PushBuffer_SetFrustumPlane_LoadIRVector(fc1->pos.x - cameraPosX, fc1->pos.y - cameraPosY, fc1->pos.z - cameraPosZ);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const s16 ax = fc2->pos.x - cameraPosX, ay = fc2->pos.y - cameraPosY, az = fc2->pos.z - cameraPosZ;
+		const s16 bx = fc1->pos.x - cameraPosX, by = fc1->pos.y - cameraPosY, bz = fc1->pos.z - cameraPosZ;
+		normalX = ay * bz - az * by;
+		normalY = az * bx - ax * bz;
+		normalZ = ax * by - ay * bx;
+	}
+	else
+	{
+		PushBuffer_SetFrustumPlane_LoadAxisVector(fc2->pos.x - cameraPosX, fc2->pos.y - cameraPosY, fc2->pos.z - cameraPosZ);
+		PushBuffer_SetFrustumPlane_LoadIRVector(fc1->pos.x - cameraPosX, fc1->pos.y - cameraPosY, fc1->pos.z - cameraPosZ);
 
-	gte_op0();
+		gte_op0();
 
-	normalX = MFC2_S(25);
-	normalY = MFC2_S(26);
-	normalZ = MFC2_S(27);
+		normalX = MFC2_S(25);
+		normalY = MFC2_S(26);
+		normalZ = MFC2_S(27);
+	}
 
 	leadingZeroBits = PushBuffer_SetFrustumPlane_ReadLeadingZeroes((u32)PushBuffer_SetFrustumPlane_Abs(normalX));
 
@@ -547,20 +660,26 @@ int PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, stru
 }
 
 
-static void PushBuffer_UpdateFrustum_LoadV0(int xy, int z)
+static void PushBuffer_FrustumDirection(const struct PushBuffer *pb, s16 vx, s16 vy, s16 vz, s32 *x, s32 *y, s32 *z)
 {
-	MTC2((u32)xy, 0);
-	MTC2((u32)(s32)z, 1);
-}
-
-static void PushBuffer_UpdateFrustum_ReadMAC(s32 *x, s32 *y, s32 *z)
-{
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		int out[3];
+		ViewProjection_Rotate(pb->matrix_Camera.m, vx, vy, vz, out);
+		*x = out[0];
+		*y = out[1];
+		*z = out[2];
+		return;
+	}
+	MTC2(CTR_PackS16Pair(vx, vy), 0);
+	MTC2((u32)(s32)vz, 1);
+	gte_llv0();
 	*x = MFC2_S(25);
 	*y = MFC2_S(26);
 	*z = MFC2_S(27);
 }
 
-void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
+void PushBuffer_UpdateFrustum(struct PushBuffer *pb, int viewIndex, const struct CameraPose *pose)
 {
 	int cameraPosX;
 	int cameraPosY;
@@ -590,7 +709,10 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 	int max_Z;
 
 	struct ScratchpadFrustum *spf = CTR_SCRATCHPAD_PTR(struct ScratchpadFrustum, 0);
-	PushBuffer_SetMatrixVP(pb);
+	worldProjectionCount = viewIndex + 1;
+	struct CameraProjection *projection = &worldProjections[viewIndex];
+	projection->source = NULL;
+	PushBuffer_BuildMatrixVP(pb, projection, pose);
 
 	cameraPosX = pb->pos.x;
 	cameraPosY = pb->pos.y;
@@ -636,12 +758,7 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 		// multiply corner of screen,
 		// by view-projection matrix,
 		// to get frustum plane world-pos
-		PushBuffer_UpdateFrustum_LoadV0(CTR_PackS16Pair(frustumCorner[i].x, frustumCorner[i].y), pb->distanceToScreen_PREV);
-		gte_llv0();
-
-		// this is ViewProj matrix, loaded into GTE
-		// from end of PushBuffer_SetMatrixVP (called earlier)
-		PushBuffer_UpdateFrustum_ReadMAC(&tx, &ty, &tz);
+		PushBuffer_FrustumDirection(pb, frustumCorner[i].x, frustumCorner[i].y, pb->distanceToScreen_PREV, &tx, &ty, &tz);
 
 		// far clip: pos + dir*farClip
 		posX = CTR_MipsAddLo(CTR_MipsMulLo(tx, farClip), cameraPosX);
@@ -809,13 +926,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 	val_Y = PushBuffer_SetFrustumPlane(&pb->frustumPlanes[3], &spf->fc[2], &spf->camPos, &spf->fc[0]);
 	pb->RenderListJmpIndex[3] = ~val_Y & 7;
 
-	PushBuffer_UpdateFrustum_LoadV0(0, 0x1000);
-	gte_llv0();
-
-	int retX;
-	int retY;
-	int retZ;
-	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
+	int retX, retY, retZ;
+	PushBuffer_FrustumDirection(pb, 0, 0, FP_ONE, &retX, &retY, &retZ);
 
 	pb->frustumPlanes[4].normal.x = -retX;
 	pb->frustumPlanes[4].normal.y = -retY;
@@ -848,10 +960,7 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 	pb->RenderListJmpIndex[4] = ~flags & 7;
 	pb->RenderListJmpIndex[5] = flags;
 
-	PushBuffer_UpdateFrustum_LoadV0(0, distToScreen / 2);
-	gte_llv0();
-
-	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
+	PushBuffer_FrustumDirection(pb, 0, 0, distToScreen / 2, &retX, &retY, &retZ);
 
 	pb->frustumReferencePoint.x = retX + cameraPosX;
 	pb->frustumReferencePoint.y = retY + cameraPosY;
@@ -895,38 +1004,25 @@ static void PushBuffer_DrawWindowFade(const struct PushBuffer *pb, struct PrimMe
 {
 	if (currValue != FP_ONE)
 	{
-		int fadeStrength;
+		const bool black = currValue < FP_ONE;
+		const u8 fadeStrength = (black ? FP_ONE - 1 - currValue : currValue - FP_ONE) >> 4;
 		struct WindowFadePacket *p = mem->cursor;
-
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			struct NativeScreenBox *fade = mem->cursor;
+			*fade = (struct NativeScreenBox){.code = NATIVE_SCREEN_CLEAR, .blend = black ? 2 : 1,
+			                                 .rgb = {fadeStrength, fadeStrength, fadeStrength}, .to = {pb->rect.w, pb->rect.h}};
+			CTR_GPU_WriteTagWord(fade, NativeCommand_Header(NATIVE_SCREEN_BOX_WORDS));
+			AddPrim(pb->ptrOT, fade);
+			mem->cursor = fade + 1;
+			return;
+		}
 		setlen(p, 7);
 		p->f4.tag = 0;
 		p->f4.code = 0x2a;
 		p->f4.x0 = 0;
 		p->f4.y0 = 0;
-
-		// if we are fading to black
-		if (currValue < FP_ONE)
-		{
-			p->tpage = 0xe1000a40;
-
-			// get strength of fade (0 to 0x1000)
-			fadeStrength = FP_ONE - 1 - currValue;
-		}
-		else
-		{
-			// fade to white
-			p->tpage = 0xe1000a20;
-
-			// get strength of fade (0 to 0x1000)
-			fadeStrength = currValue - FP_ONE;
-		}
-
-		// NOTE(aalhendi): Native PsyCross needs dfe=1 for this full-window fade.
-		p->tpage |= 0x400; // set dfe=1
-
-		// strength of fade
-		fadeStrength = fadeStrength >> 4;
-
+		p->tpage = black ? 0xe1000e40 : 0xe1000e20;
 		p->f4.r0 = (u8)fadeStrength;
 		p->f4.g0 = (u8)fadeStrength;
 		p->f4.b0 = (u8)fadeStrength;

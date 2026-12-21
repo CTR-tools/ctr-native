@@ -1,4 +1,5 @@
 #include "VehCommon.h"
+#include "../RenderLevel/ViewProjection.h"
 #include "VehPickState.h"
 
 enum
@@ -307,11 +308,21 @@ DamageApplied:
 			worldPosition.x = (s16)attackDriver->instSelf->matrix.t[0];
 			worldPosition.y = (s16)attackDriver->instSelf->matrix.t[1];
 			worldPosition.z = (s16)attackDriver->instSelf->matrix.t[2];
-			VehGteSetRotTransMatrix(&viewport->matrix_ViewProj);
-			CTR_GteLoadPositionV0(&worldPosition);
-			gte_rtps();
 			screenPosition = CTR_VECTOR_DATA(&posScreen);
-			CTR_GteStorePositionXY(screenPosition);
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				const u32 xy = CTR_PackS16Pair(worldPosition.x, worldPosition.y);
+				const struct LevelPoint point = ViewProjection_World(viewport, xy, worldPosition.z);
+				screenPosition[0] = (s16)point.screen.value;
+				screenPosition[1] = (s16)(point.screen.value >> 16);
+			}
+			else
+			{
+				VehGteSetRotTransMatrix(&viewport->matrix_ViewProj);
+				CTR_GteLoadPositionV0(&worldPosition);
+				gte_rtps();
+				CTR_GteStorePositionXY(screenPosition);
+			}
 			attackDriver->BattleHUD.startX = screenPosition[0] + viewport->rect.x;
 			attackDriver->BattleHUD.startY = screenPosition[1] + viewport->rect.y - VEH_PICK_BATTLE_HUD_OFFSET_Y;
 		}

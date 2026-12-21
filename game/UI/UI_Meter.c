@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
@@ -34,7 +35,6 @@ enum
 	UI_JUMP_METER_NUMBER_FILL_RIGHT_OFFSET = 14,
 	UI_JUMP_METER_BAR_W = 0xc,
 	UI_JUMP_METER_BAR_H = 38,
-	UI_JUMP_METER_POLY_F4_OT_TAG = 0x5000000,
 	UI_JUMP_METER_NUMBER_FILL_COLOR = 0x28ffffff,
 	UI_JUMP_METER_BAR_RED = 0x28ff0000,
 	UI_JUMP_METER_BAR_GREEN = 0x2800ff00,
@@ -182,20 +182,10 @@ void UI_JumpMeter_Draw(s16 posX, s16 posY, struct Driver *driver)
 
 	if (p != 0)
 	{
-		CtrGpu_WriteColorCode(&p->r0, UI_JUMP_METER_NUMBER_FILL_COLOR);
-		p->x1 = posX + Widescreen_ScaleWidth(UI_JUMP_METER_NUMBER_FILL_RIGHT_OFFSET);
-		p->x3 = p->x1;
-		p->x0 = box.x;
-		p->y0 = box.y;
-		p->y1 = box.y;
-		p->x2 = box.x;
-		p->y2 = box.y + UI_JUMP_METER_NUMBER_BOX_H;
-		p->y3 = box.y + UI_JUMP_METER_NUMBER_BOX_H;
-
-		primMemCursor = gGT->pushBuffer_UI.ptrOT;
-
-		p->tag = CtrGpu_PackOTTag(*primMemCursor, UI_JUMP_METER_POLY_F4_OT_TAG);
-		*primMemCursor = CtrGpu_PrimToOTLink24(p);
+		ScreenPanel_Bar(p, (Point){box.x, box.y},
+		                (Point){posX + Widescreen_ScaleWidth(UI_JUMP_METER_NUMBER_FILL_RIGHT_OFFSET), box.y + UI_JUMP_METER_NUMBER_BOX_H},
+		                UI_JUMP_METER_NUMBER_FILL_COLOR);
+		AddPrimitive(p, gGT->pushBuffer_UI.ptrOT);
 
 		box2.y = posY - UI_JUMP_METER_BAR_H;
 		box2.w = Widescreen_ScaleWidth(UI_JUMP_METER_BAR_W);
@@ -237,23 +227,11 @@ void UI_JumpMeter_Draw(s16 posX, s16 posY, struct Driver *driver)
 					}
 				}
 			}
-			CtrGpu_WriteColorCode(&p->r0, barColorAndCode);
 			jumpMeterHeight = (int)currentJumpMeter * UI_JUMP_METER_BAR_H;
 			barRightX = posX + box2.w;
-			p->x0 = posX;
-			p->x1 = barRightX;
-			p->x2 = posX;
-			p->y2 = posY;
-			p->x3 = barRightX;
-			p->y3 = posY;
 			barTopY = posY - ((s16)(jumpMeterHeight / UI_JUMP_METER_MAX));
-			p->y0 = barTopY;
-			p->y1 = barTopY;
-
-			primMemCursor = gGT->pushBuffer_UI.ptrOT;
-
-			p->tag = CtrGpu_PackOTTag(*primMemCursor, UI_JUMP_METER_POLY_F4_OT_TAG);
-			*primMemCursor = CtrGpu_PrimToOTLink24(p);
+			ScreenPanel_Bar(p, (Point){posX, barTopY}, (Point){barRightX, posY}, barColorAndCode);
+			AddPrimitive(p, gGT->pushBuffer_UI.ptrOT);
 
 			backDB = gGT->backBuffer;
 			primMemCursor = backDB->primMem.cursor;
@@ -268,20 +246,8 @@ void UI_JumpMeter_Draw(s16 posX, s16 posY, struct Driver *driver)
 
 			if (p != 0)
 			{
-				CtrGpu_WriteColorCode(&p->r0, UI_JUMP_METER_BAR_EMPTY_COLOR);
-				p->x0 = posX;
-				p->y0 = posY - UI_JUMP_METER_BAR_H;
-				p->x1 = barRightX;
-				p->y1 = posY - UI_JUMP_METER_BAR_H;
-				p->x2 = posX;
-				p->y2 = posY;
-				p->x3 = barRightX;
-				p->y3 = posY;
-
-				primMemCursor = gGT->pushBuffer_UI.ptrOT;
-
-				p->tag = CtrGpu_PackOTTag(*primMemCursor, UI_JUMP_METER_POLY_F4_OT_TAG);
-				*primMemCursor = CtrGpu_PrimToOTLink24(p);
+				ScreenPanel_Bar(p, (Point){posX, posY - UI_JUMP_METER_BAR_H}, (Point){barRightX, posY}, UI_JUMP_METER_BAR_EMPTY_COLOR);
+				AddPrimitive(p, gGT->pushBuffer_UI.ptrOT);
 			}
 		}
 	}
@@ -335,19 +301,8 @@ void UI_DrawSlideMeter(s16 posX, s16 posY, struct Driver *driver)
 			return;
 		}
 
-		p->colorCode = colorCode;
-
-		p->v[0].pos.y = topY;
-		p->v[1].pos.y = topY;
-		p->v[2].pos.y = posY;
-		p->v[3].pos.y = posY;
-
-		int leftX = posX - meterLength + Widescreen_FixedEdgeShift(meterLength);
-		p->v[0].pos.x = leftX;
-		p->v[1].pos.x = posX;
-		p->v[2].pos.x = leftX;
-		p->v[3].pos.x = posX;
-
+		const int leftX = posX - meterLength + Widescreen_FixedEdgeShift(meterLength);
+		ScreenPanel_Bar(p, (Point){leftX, topY}, (Point){posX, posY}, ColorCode_GetPacked(&colorCode));
 		ScreenElement(&gGT->backBuffer->primMem, p, driver, SCREEN_TURBO, i);
 		AddPrimitive(p, gGT->pushBuffer_UI.ptrOT);
 		colorCode = MakeColorCode(UI_SLIDE_METER_EMPTY_R, UI_SLIDE_METER_EMPTY_G, UI_SLIDE_METER_EMPTY_B, primCode);
@@ -394,17 +349,8 @@ void UI_DrawReservesMeter(s16 posX, s16 posY, struct Driver *driver)
 			return;
 		}
 
-		p->colorCode = colorCode;
-		p->v[0].pos.y = topY;
-		p->v[1].pos.y = topY;
-		p->v[2].pos.y = posY;
-		p->v[3].pos.y = posY;
-		int leftX = posX - meterLength + Widescreen_FixedEdgeShift(meterLength);
-		p->v[0].pos.x = leftX;
-		p->v[1].pos.x = posX;
-		p->v[2].pos.x = leftX;
-		p->v[3].pos.x = posX;
-
+		const int leftX = posX - meterLength + Widescreen_FixedEdgeShift(meterLength);
+		ScreenPanel_Bar(p, (Point){leftX, topY}, (Point){posX, posY}, ColorCode_GetPacked(&colorCode));
 		ScreenElement(&gGT->backBuffer->primMem, p, driver, SCREEN_RESERVES, i);
 		AddPrimitive(p, gGT->pushBuffer_UI.ptrOT);
 		colorCode = MakeColorCode(0x80, 0x80, 0x80, primCode);

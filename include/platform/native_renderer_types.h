@@ -45,10 +45,23 @@ typedef struct
 
 	// format: the texture's TexFormat, chosen per vertex so one split can mix them.
 	s8 tcx, tcy, format, _p1;
-	u16 _pad;
+	s16 levelOffset[2];
 } GrVertex;
 
 CTR_STATIC_ASSERT(sizeof(GrVertex) == 32);
+
+// Three pairs of 32-bit words per triangle, in shader fetch order.
+struct NativeLevelTriangle
+{
+	u32 base;
+	u8 corners[3];
+	s8 format;
+	u16 page, clut;
+	s16 offsetX, offsetY;
+	u16 uv[3];
+	u8 dither, source; // bit 0 selects generated points, bits 1-2 select the view
+};
+CTR_STATIC_ASSERT(sizeof(struct NativeLevelTriangle) == 24);
 
 typedef enum
 {
@@ -57,6 +70,7 @@ typedef enum
 	a_color,
 	a_extra,
 	a_page_clut,
+	a_levelOffset,
 } ShaderAttrib;
 
 typedef enum
@@ -65,8 +79,21 @@ typedef enum
 	BM_AVERAGE,
 	BM_ADD,
 	BM_SUBTRACT,
-	BM_ADD_QUATER_SOURCE
+	BM_ADD_QUATER_SOURCE,
+	BM_AVERAGE_STP
 } BlendMode;
+
+// Shift formats (including decoded -1 and base-only -2) into a separate range for mixed STP draws.
+#define NATIVE_STP_FORMAT_OFFSET 8
+
+// Values shared with discardForSemiTransPass in the PSX fragment shader.
+enum NativeStpPass
+{
+	NATIVE_STP_ALL,
+	NATIVE_STP_OPAQUE,
+	NATIVE_STP_BLENDED,
+	NATIVE_STP_COMBINED
+};
 
 typedef enum
 {

@@ -1,6 +1,8 @@
+#include "RenderBucket/ScreenPanel.h"
 #include "RenderBucket/ScreenElements.h"
 #include "RaceFlagFrame.h"
 #include <ctr_gte_transfer.h>
+#include "RenderLevel/ViewProjection.h"
 #include <widescreen.h>
 
 #define RACE_FLAG_MATRIX data.matrixTitleFlag
@@ -614,6 +616,17 @@ static void RaceFlag_DrawFade(u32 *ot, s32 position)
 		return;
 	}
 	strength = (RACE_FLAG_POSITION_OFFSCREEN - position) * 255 / RACE_FLAG_POSITION_OFFSCREEN;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeScreenBox *fade = (void *)packet;
+		*fade = (struct NativeScreenBox){.code = NATIVE_SCREEN_CLEAR, .blend = 2,
+		                                 .rgb = {strength, strength, strength}, .to = {512, 240}};
+		CTR_GPU_WriteTagWord(fade, NativeCommand_Header(NATIVE_SCREEN_BOX_WORDS));
+		AddPrim(ot, fade);
+		ScreenElement(primMem, fade, NULL, SCREEN_FLAG_FADE, 0);
+		primMem->cursor = packet + 1;
+		return;
+	}
 	setlen(packet, 7);
 	packet->tpage = 0xe1000e40;
 	packet->quad.tag = 0;
@@ -646,6 +659,23 @@ static void RaceFlag_ScaleScreenX(u32 *points, int count, int factor)
 		int x = (s16)points[i];
 		x = centerX + (x - centerX) * factor / 1000;
 		points[i] = (points[i] & 0xffff0000u) | (u16)x;
+	}
+}
+
+static void RaceFlag_ProjectRow(const MATRIX *matrix, SVECTOR *positions, u32 *out)
+{
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
+		gte_rtpt();
+		CTR_GteStorePositionsXY(out, out + 1, out + 2);
+		return;
+	}
+	static const struct PushBuffer view = {.rect = {.w = 512, .h = 240}, .distanceToScreen_PREV = 256};
+	for (int i = 0; i < RACE_FLAG_SCREEN_POINTS_PER_ROW; i++)
+	{
+		const u32 xy = CTR_PackS16Pair(positions[i].vx, positions[i].vy);
+		out[i] = ViewProjection_Local(&view, matrix->m, matrix->t, xy, positions[i].vz).screen.value;
 	}
 }
 
@@ -684,10 +714,13 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 	const int pointsPerColumn = screenRows * RACE_FLAG_SCREEN_POINTS_PER_ROW;
 	// Reduce horizontal recession so the compressed flag still spans the viewport.
 	flagMatrix.m[2][0] = flagMatrix.m[2][0] * aspectFactor / 1000;
-	CTR_GteSetRotMatrix(&flagMatrix);
-	CTR_GteSetTransMatrix(&flagMatrix);
-	CTR_GteSetGeomOffset(256, 120);
-	gte_SetGeomScreen(256);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTR_GteSetRotMatrix(&flagMatrix);
+		CTR_GteSetTransMatrix(&flagMatrix);
+		CTR_GteSetGeomOffset(256, 120);
+		gte_SetGeomScreen(256);
+	}
 	poly = 0;
 	writeScreen = RACE_FLAG_SCREEN_BASE;
 	toggle = 1;
@@ -712,12 +745,10 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 			rippleAngle += RACE_FLAG_RIPPLE_STEP;
 		}
 
-		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
-		gte_rtpt();
+		RaceFlag_ProjectRow(&flagMatrix, positions, writeScreen);
 		positions[0].vy += RACE_FLAG_ROW_HEIGHT;
 		positions[1].vy += RACE_FLAG_ROW_HEIGHT;
 		positions[2].vy += RACE_FLAG_ROW_HEIGHT;
-		CTR_GteStorePositionsXY(writeScreen, writeScreen + 1, writeScreen + 2);
 		RaceFlag_ScaleScreenX(writeScreen, RACE_FLAG_SCREEN_POINTS_PER_ROW, aspectFactor);
 		writeScreen += 3;
 	}
@@ -751,8 +782,6 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 			rippleAngle += RACE_FLAG_RIPPLE_STEP;
 		}
 
-		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
-		gte_rtpt();
 		segment = 0;
 		row = 0;
 		do
@@ -764,7 +793,7 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 			++row;
 			if (row < screenRows + 1)
 			{
-				CTR_GteStorePositionsXY(writeScreen + 1, writeScreen + 2, writeScreen + 3);
+				RaceFlag_ProjectRow(&flagMatrix, positions, writeScreen + 1);
 				RaceFlag_ScaleScreenX(writeScreen + 1, RACE_FLAG_SCREEN_POINTS_PER_ROW, aspectFactor);
 				if (row < screenRows)
 				{
@@ -778,8 +807,6 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 					positions[0].vy += RACE_FLAG_ROW_HEIGHT;
 					positions[1].vy += RACE_FLAG_ROW_HEIGHT;
 					positions[2].vy += RACE_FLAG_ROW_HEIGHT;
-					CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
-					gte_rtpt();
 				}
 			}
 			{
@@ -803,7 +830,6 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 						struct DB *back = GAME_TRACKER->backBuffer;
 						POLY_G4 *next = back->primMem.cursor;
 						register u32 packedLeft CTR_PSX_REGISTER("$3");
-						u32 packed;
 						if (next <= ((POLY_G4 *)back->primMem.guardEnd))
 						{
 							poly = next;
@@ -833,20 +859,20 @@ static bool RaceFlag_DrawFlag(u32 *ot, const struct RaceFlagFrame *frame)
 							colors[0] = ((rightLight * 130) + (inverseRight * 255)) >> 13;
 							colors[1] = ((left * 130) + ((shadeScale - left) * 255)) >> 13;
 						}
-						CtrGpu_WritePackedXY(&poly->x0, *(readScreen++));
-						CtrGpu_WritePackedXY(&poly->x2, *readScreen);
-						CtrGpu_WritePackedXY(&poly->x1, *(writeScreen++));
-						CtrGpu_WritePackedXY(&poly->x3, *writeScreen);
-						packedLeft = (colors[0] | (colors[0] << 16)) | (colors[0] << 8);
-						CTR_WriteU32AlignedLE(&poly->r0, packedLeft);
-						CTR_WriteU32AlignedLE(&poly->r2, packedLeft);
-						packedRight = (colors[1] | (colors[1] << 16)) | (colors[1] << 8);
-						setlen(poly, 8);
-						packed = packedRight;
-						setcode(poly, 0x38);
-						CTR_WriteU32AlignedLE(&poly->r1, packed);
-						CTR_WriteU32AlignedLE(&poly->r3, packed);
-						// NOTE(aalhendi): Preserve both tag length bytes while linking through native GPU tokens.
+						const u32 xy[] = {readScreen[0], writeScreen[0], readScreen[1], writeScreen[1]};
+						++readScreen;
+						++writeScreen;
+						Point points[4];
+						memcpy(points, xy, sizeof(points));
+						packedLeft = colors[0] * 0x010101u;
+						packedRight = colors[1] * 0x010101u;
+						const u32 rgb[] = {packedLeft, packedRight, packedLeft, packedRight};
+						ScreenPanel_Write(poly, points, rgb);
+						if (g_config.renderer == RENDERER_NATIVE)
+						{
+							AddPrim(ot, poly);
+						}
+						else
 						{
 							u32 addressMask = 0xffffffu;
 							register u32 lengthMask CTR_PSX_REGISTER("$4") = 0xff000000u;

@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <game/adventure-rules/AdventureSession.h>
@@ -87,36 +88,14 @@ void AH_Map_LoadSave_Prim(const SVec2 *vertPos, char *vertCol, void *ot, struct 
 		return;
 	}
 
-	setPolyG4(p);
-
-	p->r0 = vertCol[0];
-	p->g0 = vertCol[1];
-	p->b0 = vertCol[2];
-
-	p->r1 = vertCol[4];
-	p->g1 = vertCol[5];
-	p->b1 = vertCol[6];
-
-	p->r2 = vertCol[8];
-	p->g2 = vertCol[9];
-	p->b2 = vertCol[10];
-
-	p->r3 = vertCol[12];
-	p->g3 = vertCol[13];
-	p->b3 = vertCol[14];
-
-	p->x0 = vertPos[0].x;
-	p->y0 = vertPos[0].y;
-
-	p->x1 = vertPos[1].x;
-	p->y1 = vertPos[1].y;
-
-	p->x2 = vertPos[2].x;
-	p->y2 = vertPos[2].y;
-
-	p->x3 = vertPos[3].x;
-	p->y3 = vertPos[3].y;
-
+	Point points[4];
+	u32 colors[4] = {0};
+	for (int i = 0; i < 4; i++)
+	{
+		points[i] = (Point){vertPos[i].x, vertPos[i].y};
+		memcpy(colors + i, vertCol + i * 4, 3);
+	}
+	ScreenPanel_Write(p, points, colors);
 	AddPrim(ot, p);
 }
 

@@ -1,5 +1,7 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
+#include "../RenderLevel/ViewProjection.h"
 #include <widescreen.h>
 
 enum
@@ -49,7 +51,6 @@ enum
 	UI_TRACKER_BG_Y_SHIFT = 0xb,
 	UI_TRACKER_LOCK_ICON = 0x2d,
 	UI_TRACKER_BG_TRANSPARENCY = 1,
-	UI_TRACKER_POLY_G3_OT_TAG = 0x06000000,
 	UI_TRACKER_BORDER_CENTER_COLOR = 0x30ffffff,
 	UI_TRACKER_WARPBALL_BORDER_COLOR0 = 0x309c6900,
 	UI_TRACKER_WARPBALL_BORDER_COLOR2 = 0x30ffff00,
@@ -98,7 +99,6 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 	SVec2 screenPos;
 	u32 gteFlags;
 	u32 *gradient;
-	MATRIX *viewProj;
 	G3_SEMITRANS *arrow;
 	SVECTOR pos;
 
@@ -107,9 +107,12 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 	u8 playerID = player->driverID;
 
 	// pushBuffer ViewProj
-	viewProj = &gGT->pushBuffer[playerID].matrix_ViewProj;
-	gte_SetRotMatrix(viewProj);
-	gte_SetTransMatrix(viewProj);
+	struct PushBuffer *hudView = &gGT->pushBuffer[playerID];
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		gte_SetRotMatrix(&hudView->matrix_ViewProj);
+		gte_SetTransMatrix(&hudView->matrix_ViewProj);
+	}
 
 	u8 numPlyr = gGT->numPlyrCurrGame;
 
@@ -156,14 +159,24 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		pos.vy = currInst->matrix.t[1];
 		pos.vz = currInst->matrix.t[2];
 
-		CTR_GteLoadSV0(&pos);
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const struct LevelPoint v = ViewProjection_World(hudView, CTR_PackS16Pair(pos.vx, pos.vy), pos.vz);
+			screenPos.x = (s16)v.screen.value;
+			screenPos.y = (s16)(v.screen.value >> 16);
+			gteFlags = v.depth ? 0 : UI_BATTLE_HEAD_ARROW_GTE_CLIP_FLAG;
+		}
+		else
+		{
+			CTR_GteLoadSV0(&pos);
 
-		// perspective projection
-		gte_rtps();
+			// perspective projection
+			gte_rtps();
 
-		// get output
-		CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
-		gte_stflg(&gteFlags);
+			// get output
+			CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
+			gte_stflg(&gteFlags);
+		}
 
 		if ((gteFlags & UI_BATTLE_HEAD_ARROW_GTE_CLIP_FLAG) != 0)
 		{
@@ -181,11 +194,6 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		ScreenElement(primMem, arrow, currInst, SCREEN_BATTLE_ARROW, player->driverID);
 		primMem->cursor = arrow + 1;
 
-		arrow->tpage = UI_BATTLE_HEAD_ARROW_DRAW_MODE;
-		arrow->g3.tag = 0;
-
-		arrow->g3.code = UI_BATTLE_HEAD_ARROW_POLY_G3_CODE;
-
 		arrowCenterX = screenPos.x;
 		arrowTipY = screenPos.y + arrowBaseYOffset;
 		distanceScale = (UI_BATTLE_HEAD_ARROW_DISTANCE_BASE -
@@ -195,6 +203,24 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		halfArrowWidth = Widescreen_ScaleWidth(halfArrowWidth);
 		halfArrowHeight = (s16)(distanceScale * UI_BATTLE_HEAD_ARROW_HEIGHT_SCALE >> UI_BATTLE_HEAD_ARROW_HEIGHT_SHIFT) + UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET;
 
+		// Battle Team of this driver
+		currTeam = currDriver->BattleHUD.teamID;
+
+		gradient = data.ptrColor[PLAYER_BLUE + currTeam];
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const Point points[] = {{arrowCenterX - halfArrowWidth, arrowTipY - halfArrowHeight},
+			                        {arrowCenterX, arrowTipY - UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET},
+			                        {arrowCenterX + halfArrowWidth, arrowTipY - halfArrowHeight}};
+			ScreenPanel_Triangle(arrow, points, gradient, NATIVE_SCREEN_ARROW);
+			AddPrim(gGT->pushBuffer[playerID].ptrOT, arrow);
+			continue;
+		}
+		arrow->tpage = UI_BATTLE_HEAD_ARROW_DRAW_MODE;
+		arrow->g3.tag = 0;
+
+		arrow->g3.code = UI_BATTLE_HEAD_ARROW_POLY_G3_CODE;
+
 		arrow->g3.x0 = arrowCenterX - halfArrowWidth;
 		arrow->g3.y0 = arrowTipY - halfArrowHeight;
 		arrow->g3.x1 = arrowCenterX;
@@ -202,10 +228,6 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		arrow->g3.x2 = arrowCenterX + halfArrowWidth;
 		arrow->g3.y2 = arrowTipY - halfArrowHeight;
 
-		// Battle Team of this driver
-		currTeam = currDriver->BattleHUD.teamID;
-
-		gradient = data.ptrColor[PLAYER_BLUE + currTeam];
 		CtrGpu_WriteColorCode(&arrow->g3.r0, (gradient[0] & UI_BATTLE_HEAD_ARROW_COLOR_MASK) | UI_BATTLE_HEAD_ARROW_SEMITRANS_MASK);
 		CtrGpu_WriteColorCode(&arrow->g3.r1, gradient[1] | UI_BATTLE_HEAD_ARROW_SEMITRANS_MASK);
 		CtrGpu_WriteColorCode(&arrow->g3.r2, gradient[2] | UI_BATTLE_HEAD_ARROW_SEMITRANS_MASK);
@@ -330,17 +352,29 @@ UpdateTrackerState:
 		data.trackerTimer[driverID]--;
 	}
 
-	MATRIX *viewProj = &gGT->pushBuffer[driverID].matrix_ViewProj;
-	gte_SetRotMatrix(viewProj);
-	gte_SetTransMatrix(viewProj);
+	struct PushBuffer *hudView = &gGT->pushBuffer[driverID];
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		gte_SetRotMatrix(&hudView->matrix_ViewProj);
+		gte_SetTransMatrix(&hudView->matrix_ViewProj);
+	}
 
 	pos.vx = (s16)d->instSelf->matrix.t[0];
 	pos.vy = (s16)d->instSelf->matrix.t[1];
 	pos.vz = (s16)d->instSelf->matrix.t[2];
 
-	CTR_GteLoadSV0(&pos);
-	gte_rtps();
-	CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const struct LevelPoint v = ViewProjection_World(hudView, CTR_PackS16Pair(pos.vx, pos.vy), pos.vz);
+		screenPos.x = (s16)v.screen.value;
+		screenPos.y = (s16)(v.screen.value >> 16);
+	}
+	else
+	{
+		CTR_GteLoadSV0(&pos);
+		gte_rtps();
+		CTR_GteStoreSXY(CTR_VECTOR_DATA(&(screenPos)));
+	}
 
 	// red?
 	bgColor = UI_TRACKER_BG_RED;
@@ -461,28 +495,16 @@ UpdateTrackerState:
 			ScreenElement(primMem, poly, d, SCREEN_TRACKER_EDGE, side);
 			primMem->cursor = poly + 1;
 
-			CtrGpu_WriteColorCode(&poly->r0, color0);
-			CtrGpu_WriteColorCode(&poly->r1, UI_TRACKER_BORDER_CENTER_COLOR);
-			CtrGpu_WriteColorCode(&poly->r2, color2);
-
 			orientedX = orientation * sideOuterX;
-			poly->x0 = screenPosX + orientedX;
-			poly->x2 = screenPosX + orientedX;
-
+			const s16 edgeX = screenPosX + orientedX;
 			orientedX = orientation * Widescreen_ScaleWidth(trackerDistance);
-			poly->x1 = screenPosX + orientedX;
-
-			poly->y0 = screenPosY - (sideHalfHeight + UI_TRACKER_SIDE_TIP_OFFSET);
-			poly->y1 = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
-			poly->y2 = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
-
+			const s16 tipX = screenPosX + orientedX;
+			const s16 tipY = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
+			const Point edge[] = {{edgeX, tipY - sideHalfHeight}, {tipX, tipY}, {edgeX, tipY}};
+			ScreenPanel_Triangle(poly, edge, (u32[]){color0, UI_TRACKER_BORDER_CENTER_COLOR, color2}, NATIVE_SCREEN_TRIANGLE);
 			ot = gGT->pushBuffer[driverID].ptrOT;
+			AddPrim(ot, poly);
 
-			poly->tag = CtrGpu_PackOTTag(*ot, UI_TRACKER_POLY_G3_OT_TAG);
-			*ot = CtrGpu_PrimToOTLink24(poly);
-
-			// next Prim
-			POLY_G3 *borderPoly = poly;
 			poly = primMem->cursor;
 			if (poly > (POLY_G3 *)primMem->guardEnd)
 			{
@@ -511,19 +533,9 @@ UpdateTrackerState:
 				color2 = UI_TRACKER_MISSILE_FILL_COLOR2;
 			}
 
-			CtrGpu_WriteColorCode(&poly->r0, color0);
-			CtrGpu_WriteColorCode(&poly->r1, color1);
-			CtrGpu_WriteColorCode(&poly->r2, color2);
-
-			poly->x0 = borderPoly->x0;
-			poly->y0 = screenPosY - UI_TRACKER_SIDE_TIP_OFFSET;
-			CtrGpu_WritePackedXY(&poly->x1, CTR_ReadU32LE(&borderPoly->x1));
-			poly->x2 = borderPoly->x2;
-
-			poly->y2 = screenPosY + sideHalfHeight - UI_TRACKER_SIDE_TIP_OFFSET;
-
-			poly->tag = CtrGpu_PackOTTag(*ot, UI_TRACKER_POLY_G3_OT_TAG);
-			*ot = CtrGpu_PrimToOTLink24(poly);
+			const Point fill[] = {{edgeX, tipY}, {tipX, tipY}, {edgeX, tipY + sideHalfHeight}};
+			ScreenPanel_Triangle(poly, fill, (u32[]){color0, color1, color2}, NATIVE_SCREEN_TRIANGLE);
+			AddPrim(ot, poly);
 		}
 	}
 

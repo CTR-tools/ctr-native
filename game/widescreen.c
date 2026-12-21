@@ -52,21 +52,14 @@ void Widescreen_CompressFT4(POLY_FT4 *p)
 	p->x3 -= len;
 }
 
-void Widescreen_CompressGT4(POLY_GT4 *p)
-{
-	int len = Widescreen_CenteredEdgeShift(p->x1 - p->x0);
-	p->x0 += len;
-	p->x2 += len;
-	p->x1 -= len;
-	p->x3 -= len;
-}
-
-void Widescreen_CompressGT4Scaled(POLY_GT4 *p, int unscaledWidth, int scale)
+void Widescreen_CompressEdges(s16 *x0, s16 *x1, int unscaledWidth, int scale)
 {
 	const int factor = Widescreen_GetFactor();
 	if (scale <= 0 || scale >= FP(1.0) || factor == 1000)
 	{
-		Widescreen_CompressGT4(p);
+		const int shift = Widescreen_CenteredEdgeShift(*x1 - *x0);
+		*x0 += shift;
+		*x1 -= shift;
 		return;
 	}
 
@@ -74,9 +67,9 @@ void Widescreen_CompressGT4Scaled(POLY_GT4 *p, int unscaledWidth, int scale)
 	// widescreen correction entirely on small glyphs.
 	const s64 divisor = (s64)FP(1.0) * 1000;
 	const int width = ((s64)unscaledWidth * scale * factor + divisor / 2) / divisor;
-	const int left = p->x0 + (p->x1 - p->x0 - width) / 2;
-	p->x0 = p->x2 = left;
-	p->x1 = p->x3 = left + width;
+	const int left = *x0 + (*x1 - *x0 - width) / 2;
+	*x0 = left;
+	*x1 = left + width;
 }
 
 void Widescreen_CompressNative(PolyFT4 *p)

@@ -15,6 +15,8 @@ struct WaterMotion
 	struct WaterChange *changes;
 	size_t capacity, changeCapacity, count;
 	struct mesh_info *source;
+	const struct LevVertex *base;
+	int vertexCount;
 	bool copied;
 };
 
@@ -27,8 +29,22 @@ static inline void WaterMotion_Reset(struct WaterMotion *motion)
 
 static inline void WaterMotion_Begin(struct WaterMotion *motion, struct mesh_info *mesh, int animated)
 {
+	// Restore the last sample's changing vertices before visibility changes.
+	// Never dereference a mesh from a previous view after a replacement.
+	if (mesh && motion->copied && motion->source == mesh && motion->base == mesh->ptrVertexArray &&
+	    motion->vertexCount == mesh->numVertex)
+	{
+		for (size_t i = 0; i < motion->count; i++)
+		{
+			size_t index = motion->changes[i].index;
+			motion->vertices[index] = mesh->ptrVertexArray[index];
+		}
+	}
+	else
+	{
+		motion->copied = false;
+	}
 	motion->source = NULL;
-	motion->copied = false;
 	motion->count = 0;
 	if (!mesh || !mesh->ptrVertexArray || mesh->numVertex <= 0 || animated <= 0 ||
 	    (size_t)mesh->numVertex > SIZE_MAX / sizeof(*motion->vertices) ||
@@ -57,6 +73,8 @@ static inline void WaterMotion_Begin(struct WaterMotion *motion, struct mesh_inf
 		motion->changeCapacity = animated;
 	}
 	motion->source = mesh;
+	motion->base = mesh->ptrVertexArray;
+	motion->vertexCount = mesh->numVertex;
 }
 
 // Called after the visibility check and before the tick writes the vertex.
@@ -82,7 +100,7 @@ static inline struct mesh_info WaterMotion_Sample(struct WaterMotion *motion, st
 	{
 		return sampled;
 	}
-	// Static vertices only need copying once for all views and samples of this tick.
+	// Copy the static mesh once, then update only recorded vertices.
 	if (!motion->copied)
 	{
 		memcpy(motion->vertices, mesh->ptrVertexArray, mesh->numVertex * sizeof(*motion->vertices));
@@ -95,6 +113,7 @@ static inline struct mesh_info WaterMotion_Sample(struct WaterMotion *motion, st
 		const struct LevVertex *a = &change->before;
 		const struct LevVertex *b = &mesh->ptrVertexArray[change->index];
 		struct LevVertex *out = &motion->vertices[change->index];
+		*out = *b;
 		out->pos.x = RenderPose_Lerp(a->pos.x, b->pos.x, phase);
 		out->pos.y = RenderPose_Lerp(a->pos.y, b->pos.y, phase);
 		out->pos.z = RenderPose_Lerp(a->pos.z, b->pos.z, phase);

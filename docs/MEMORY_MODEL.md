@@ -168,9 +168,32 @@ u32 addr : 24;
 u32 size : 8;
 ```
 
-Native keeps the retail packet layout and routes primitive/OT links through the
-native GPU link bridge. The 24-bit field is a bridge token, not a truncated
-host pointer.
+Classic and PGXP use a bridge token for each 24-bit link. Keep these
+packets retail-shaped and use the link bridge for host pointers.
 
-Keep game-visible primitive packets retail-shaped; do not reintroduce
-PsyCross's widened primitive packets.
+Native records one-based scene entry indices in ordering slots and collects
+command pointers in draw order. The first word of each native command holds
+a signature and a 16-bit payload word count. The opcode stays in byte 7.
+View and HUD boundary entries point to slots and carry no payload. Confirmed
+and sampled scenes share this format. When a compatibility list receives a
+native command, AddPrim converts its size to the legacy length before linking
+it. PGXP binds the current draw buffers at level load and renderer changes
+and releases its region metadata when tracking ends.
+
+Native rejects linked ordering tables and unmarked commands. A view or HUD
+marker is valid only inside the scene slot range. Native and Classic use the
+affine path for ordinary packet coordinates. Commands that carry projected
+positions supply their own depth.
+
+## Texture storage
+
+Asset uploads and snapshots retain 16-bit words. OpenGL converts those words
+to an RGBA8 image at transfer time. RGB carries the five-bit color channels
+and alpha carries the mask bit. Framebuffer feedback samples this image
+directly. Indexed draws normally reuse decoded color and coverage layers.
+When GPU writes make the CPU mirror stale or both cache sets are busy, the
+shader reconstructs indices from the live image and reads palette colors
+there. This preserves draw order without waiting for CPU readback.
+
+The image retains page coordinates for overlapping writes, copies, palette
+animation and feedback. Keep those address semantics when changing storage.

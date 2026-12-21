@@ -1,16 +1,10 @@
+#include "../RenderLevel/ProjectedEffects.h"
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
 void RB_Spider_DrawWebs(struct Thread *t, struct PushBuffer *pb)
 {
 	int numPlyr;
-	typedef struct
-	{
-		u32 tag;
-		u32 tpage;
-		LINE_F2 f2;
-	} multiCmdPacket;
-
 	typedef struct
 	{
 		u32 topXY;
@@ -21,18 +15,12 @@ void RB_Spider_DrawWebs(struct Thread *t, struct PushBuffer *pb)
 	struct GameTracker *gGT;
 	struct DB *db;
 	struct Thread *current;
-	multiCmdPacket *p;
-	multiCmdPacket *nextPrim;
-
-	s32 lineColor;
-	u32 *ot;
-	int depth;
+	void *p;
 	WebLine *scratchpad;
 	WebLine *line;
 	int numSpiders;
 	int i, j;
 
-	CTR_STATIC_ASSERT(sizeof(multiCmdPacket) == 0x18);
 	CTR_STATIC_ASSERT(sizeof(WebLine) == 0xc);
 
 	if (t == NULL)
@@ -71,56 +59,33 @@ void RB_Spider_DrawWebs(struct Thread *t, struct PushBuffer *pb)
 
 	p = db->primMem.cursor;
 	// Reserve the worst case before projecting, even if some webs are out of range.
-	nextPrim = p + (numSpiders * numPlyr);
-	if (nextPrim >= (multiCmdPacket *)db->primMem.guardEnd)
+	if (!ProjectedEffects_HasRoom(p, db->primMem.guardEnd, numSpiders * numPlyr * ProjectedEffects_LineBytes()))
 	{
 		return;
 	}
 
 	for (i = numPlyr - 1; i >= 0; i--)
 	{
-		CTR_GteSetRotMatrix(&pb->matrix_ViewProj);
-		CTR_GteSetTransMatrix(&pb->matrix_ViewProj);
+		if (g_config.renderer != RENDERER_NATIVE)
+		{
+			CTR_GteSetRotMatrix(&pb->matrix_ViewProj);
+			CTR_GteSetTransMatrix(&pb->matrix_ViewProj);
+		}
 
 		line = scratchpad;
 
 		for (j = numSpiders; j != 0; j--)
 		{
-			CTR_GteLoadLineV0V1(line);
-			gte_rtpt_b();
-			// NOTE(aalhendi): Retail writes XY before rejecting a web by its roof
-			// depth. Rejected webs leave the primitive cursor at this same slot.
-			CTR_GteStoreLineXY(&p->f2.x0);
-			depth = CTR_GteReadDepthZ1();
-
-			if ((u32)(depth - 1) < (0x1200 - 1))
+			if (g_config.renderer == RENDERER_NATIVE)
 			{
-				p->tpage = 0xe1000a20;
-				p->f2.tag = 0;
-
-				lineColor = 0x3f;
-				if (depth > 0xa00)
-				{
-					lineColor = ((0x1200 - depth) * lineColor) / 0x800;
-				}
-
-				CtrGpu_WriteColorCode(&p->f2.r0, lineColor | (lineColor << 8) | (lineColor << 16) | 0x42000000);
-
-				depth = depth >> 6;
-				if (depth > 0x3ff)
-				{
-					depth = 0x3ff;
-				}
-
-				ot = pb->ptrOT;
-				ot += depth;
-
-				// The OT already holds a 24-bit link; the packet adds five command words.
-				p->tag = *ot | 0x5000000;
-				*ot = CtrGpu_PrimToOTLink24(p);
-				p++;
+				p = ProjectedEffects_WorldLine(p, pb, line->topXY, line->z, line->bottomXY, line->z);
 			}
-
+			else
+			{
+				CTR_GteLoadLineV0V1(line);
+				gte_rtpt_b();
+				p = ProjectedEffects_FadeLine(p, pb->ptrOT, CTR_GteReadDepthZ1(), NULL);
+			}
 			line++;
 		}
 

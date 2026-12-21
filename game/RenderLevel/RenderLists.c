@@ -1,3 +1,4 @@
+#include "../CameraView.h"
 #include <common.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include "RenderLevelLod.h"
@@ -45,12 +46,10 @@ static void RenderLists_SelectBoxCorner(const struct BoundingBox *box, int corne
 
 static void RenderLists_Load1P2PGteState(struct PushBuffer *pb)
 {
-	if (pb == 0)
+	if (!pb || g_config.renderer == RENDERER_NATIVE)
 	{
 		return;
 	}
-
-	// NOTE(aalhendi): Retail 0x8006fecc loads RT/TR/OFX/OFY/H once before traversal; frustum helpers only touch the light-matrix/RBK controls.
 	gte_SetRotMatrix(&pb->matrix_ViewProj);
 	gte_SetTransMatrix(&pb->matrix_ViewProj);
 	// Retain the half-pixel origin of odd-sized split-screen viewports.
@@ -61,6 +60,12 @@ static void RenderLists_Load1P2PGteState(struct PushBuffer *pb)
 
 static int RenderLists_FrustumRejectsCorner(const struct PushBufferFrustumPlane *plane, const s16 *point)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const s64 dot = (s64)plane->normal.x * point[0] + (s64)plane->normal.y * point[1] + (s64)plane->normal.z * point[2];
+		return (dot >> 12) > 2 * plane->halfDistance;
+	}
+
 	// NOTE(aalhendi): Retail 0x80070290 tests the selected BSP corner with llv0bk and rejects when IR1 is positive.
 	MTC2(CTR_PackS16Pair(point[0], point[1]), 0);
 	MTC2((u32)(s32)point[2], 1);
@@ -109,6 +114,13 @@ static int RenderLists_ProjectDistance(struct PushBuffer *pb, const struct Bound
 
 	RenderLists_SelectBoxCorner(box, pb->RenderListJmpIndex[5] & 7, point);
 
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const MATRIX *view = &pb->matrix_ViewProj;
+		const s16 *z = view->m[2];
+		const s64 depth = view->t[2] + (((s64)z[0] * point[0] + (s64)z[1] * point[1] + (s64)z[2] * point[2]) >> 12);
+		return depth < 0 ? 0 : depth > UINT16_MAX ? UINT16_MAX : (int)depth;
+	}
 	CTR_GteLoadS16TripletV0(point);
 	gte_rtps();
 	gte_stsz(&distance);

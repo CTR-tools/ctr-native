@@ -1,4 +1,6 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "VehCommon.h"
+#include "../RenderLevel/ViewProjection.h"
 
 enum
 {
@@ -1633,7 +1635,6 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 		gte_SetTransMatrix(matrix);      \
 	} while (0)
 #define VehWarpDust_LoadV3(left, point, right)  CTR_GteLoadSV3((const SVECTOR *)(left), (const SVECTOR *)(point), (const SVECTOR *)(right))
-#define VehWarpDust_LoadFirstV3(scratch, point) VehWarpDust_LoadV3((scratch) + 0x88, (point), (scratch) + 0x90)
 #define VehWarpDust_StoreProjection(output)          \
 	do                                               \
 	{                                                \
@@ -1642,8 +1643,7 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 		VEH_WARP_DUST_WORD((output), 8) = MFC2(14);  \
 		VEH_WARP_DUST_WORD((output), 12) = MFC2(17); \
 	} while (0)
-#define VehWarpDust_StoreInitialProjection(output, scratch) VehWarpDust_StoreProjection(output)
-#define VehWarpDust_LinkPacket(ot, prim)                    CtrGpu_LinkPacket24((ot), (u32 *)(prim), (prim), VEH_WARP_DUST_PACKET_TAG)
+#define VehWarpDust_LinkPacket(ot, prim)                    CtrGpu_SubmitPacket((ot), (prim), VEH_WARP_DUST_PACKET_TAG)
 #define VehWarpDust_SetupCameraOffsets(pb, scratch, cameraZ, offsetX, offsetY)                                                       \
 	do                                                                                                                               \
 	{                                                                                                                                \
@@ -1725,7 +1725,46 @@ typedef u32 VehWarpDustWord CTR_MAY_ALIAS;
 		(current) = (previous);                                                                              \
 		(previous) = swapProjection;                                                                         \
 	} while (0)
-#define VehWarpDust_LoadNextV3(scratch, point) VehWarpDust_LoadV3((scratch) + 0x88, (point), (scratch) + 0x90)
+static void VehWarpDust_Project(const struct PushBuffer *pb, u8 *scratch, const void *point, u8 *output)
+{
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		VehWarpDust_LoadV3(scratch + 0x88, point, scratch + 0x90);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		gte_rtpt_b();
+		VehWarpDust_StoreProjection(output);
+		return;
+	}
+	const void *points[] = {scratch + 0x88, point, scratch + 0x90};
+	for (int i = 0; i < 3; i++)
+	{
+		const SVECTOR *pos = points[i];
+		const struct LevelPoint v = ViewProjection_World(pb, CTR_PackS16Pair(pos->vx, pos->vy), pos->vz);
+		VEH_WARP_DUST_WORD(output, i * 4) = v.screen.value;
+		if (i == 0)
+		{
+			VEH_WARP_DUST_WORD(output, 12) = v.depth;
+		}
+	}
+}
+
+static void VehWarpDust_DrawNative(u8 *prim, const u8 *previous, const u8 *current, u32 edge, struct PushBuffer *pb)
+{
+	struct NativeScreenPanel *panels = (void *)prim;
+	const u32 colors[] = {0, edge, 0, edge};
+	u32 *ot = pb->ptrOT + CTR_MipsSra((s32)CTR_ReadU32LE(previous + 12), VEH_WARP_DUST_OT_DEPTH_SHIFT);
+	for (int side = 1; side >= 0; side--)
+	{
+		const u32 xy[] = {CTR_ReadU32LE(previous + side * 8), CTR_ReadU32LE(previous + 4),
+		                  CTR_ReadU32LE(current + side * 8), CTR_ReadU32LE(current + 4)};
+		Point points[4];
+		memcpy(points, xy, sizeof(points));
+		ScreenPanel_Write(&panels[side], points, colors);
+		panels[side].code = NATIVE_SCREEN_ADDITIVE_PANEL;
+		AddPrim(ot, &panels[side]);
+	}
+}
+
 #define VehWarpDust_EmitNextSegment(packetEnd, previous, current, edgeColor, pb, prim, segment)                \
 	do                                                                                                         \
 	{                                                                                                          \
@@ -1781,7 +1820,10 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 		CTR_PSX_OBSERVE_VALUE(pushBufferOffset);
 		pb = (struct PushBuffer *)((u8 *)gGT + pushBufferOffset);
 	}
-	VehWarpDust_LoadMatrices(&pb->matrix_ViewProj);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		VehWarpDust_LoadMatrices(&pb->matrix_ViewProj);
+	}
 
 	VehWarpDust_SetupCameraOffsets(pb, scratch, cameraZ, offsetX, offsetY);
 	CTR_PSX_KEEP_VALUE(offsetX);
@@ -1855,22 +1897,25 @@ void VehStuckProc_Warp_AddDustPuff2(struct Driver *d, struct DriverWarpState *wa
 		} while (waveIndex < VEH_WARP_DUST_SEGMENTS);
 
 		VehWarpDust_SetupFirstProjection(scratch, point, previousProjection, currentProjection, offsetX, offsetY, offsetZ);
-		VehWarpDust_LoadFirstV3(scratch, point);
-		CTR_PSX_GTE_PIPELINE_DELAY();
-		gte_rtpt_b();
-		VehWarpDust_StoreInitialProjection(previousProjection, scratch);
+		VehWarpDust_Project(pb, scratch, point, previousProjection);
 
 		VehWarpDust_InitSegments(segment, packetEnd, prim, scratch);
 		do
 		{
 			VehWarpDust_ProjectNext(scratch, point, previousProjection, currentProjection, offsetX, offsetY, offsetZ);
-			VehWarpDust_LoadNextV3(scratch, point);
-			CTR_PSX_GTE_PIPELINE_DELAY();
-			gte_rtpt_b();
-			VehWarpDust_StoreProjection(previousProjection);
+			VehWarpDust_Project(pb, scratch, point, previousProjection);
 
-			VehWarpDust_EmitNextSegment(packetEnd, previousProjection, currentProjection, edgeColor, pb, prim, segment);
-			prim += 72;
+			if (g_config.renderer == RENDERER_NATIVE)
+			{
+				VehWarpDust_DrawNative(prim, previousProjection, currentProjection, edgeColor, pb);
+				segment++;
+			}
+			else
+			{
+				VehWarpDust_EmitNextSegment(packetEnd, previousProjection, currentProjection, edgeColor, pb, prim, segment);
+			}
+			CTR_STATIC_ASSERT(2 * sizeof(struct NativeScreenPanel) == 72);
+			prim += 2 * sizeof(struct NativeScreenPanel);
 		} while (segment < VEH_WARP_DUST_SEGMENTS);
 
 		{

@@ -233,6 +233,8 @@ int main(int argc, char *argv[])
 	}
 #endif
 
+	NativeBench_ConfigureFromArgs(argc, argv);
+	NativeConfig_BeginRenderFrame();
 	if (capturingPreview)
 	{
 		// These stay in memory: a helper never saves settings.
@@ -262,7 +264,7 @@ int main(int argc, char *argv[])
 	}
 
 #if defined(CTR_INTERNAL)
-	NativeBench_ConfigureFromArgs(argc, argv);
+	NativeBench_StartTiming();
 	if (!NativeTickTrace_Open(argc, argv) || NativePerf_ConfigureFromArgs(argc, argv) != 0)
 	{
 		Platform_LogFlush();
@@ -310,6 +312,13 @@ int main(int argc, char *argv[])
 		fprintf(stderr, "[Custom Tracks] Asset path is too long.\n");
 	}
 
+	if (!NativeBench_ResolveLevel(NativeTrackLibrary_Current()))
+	{
+		fprintf(stderr, "[Bench] Unknown --bench-level ID or track identity.\n");
+		NativeTrackLibrary_Shutdown();
+		Platform_Shutdown();
+		return NativeConsole_Return(1);
+	}
 	NativeCharacterLibrary_RefreshAssets();
 	atexit(SceneRedraw_Shutdown);
 	const int result = CTR_Main();

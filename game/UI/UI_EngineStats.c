@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <widescreen.h>
@@ -82,16 +83,11 @@ static void UI_EngineStats_DrawBar(int x, int y, int length, int scale)
 		buffer->primMem.cursor = p + 1;
 		const u32 left = CS_GARAGE_STAT_COLORS[segment] | ENGINE_STATS_POLY_CODE;
 		const u32 right = CS_GARAGE_STAT_COLORS[segment + 1] | ENGINE_STATS_POLY_CODE;
-		CtrGpu_WriteColorCode(&p->r0, left);
-		CtrGpu_WriteColorCode(&p->r1, right);
-		CtrGpu_WriteColorCode(&p->r2, left);
-		CtrGpu_WriteColorCode(&p->r3, right);
-		p->x0 = p->x2 = x + Widescreen_ScaleWidth(start * scale / ENGINE_STATS_SCALE_ONE);
-		p->x1 = p->x3 = x + Widescreen_ScaleWidth(end * scale / ENGINE_STATS_SCALE_ONE);
-		p->y0 = p->y1 = y;
-		p->y2 = p->y3 = y + height;
-		p->tag = *ot | 0x08000000;
-		*ot = CtrGpu_PrimToOTLink24(p);
+		const int x0 = x + Widescreen_ScaleWidth(start * scale / ENGINE_STATS_SCALE_ONE);
+		const int x1 = x + Widescreen_ScaleWidth(end * scale / ENGINE_STATS_SCALE_ONE);
+		const Point points[] = {{x0, y}, {x1, y}, {x0, y + height}, {x1, y + height}};
+		ScreenPanel_Write(p, points, (u32[]){left, right, left, right});
+		AddPrim(ot, p);
 	}
 }
 

@@ -1,5 +1,6 @@
-#include "RenderBucket/ScreenElements.h"
 #include <common.h>
+#include <platform/graphics/native_screen_draw.h>
+#include "RenderBucket/ScreenElements.h"
 #include <platform/native_gpu.h>
 
 #define FONT_ICON_GROUP        data.font_IconGroupID
@@ -100,11 +101,23 @@ static void DecalFont_SetGlyphGeometry(POLY_GT4 *glyph, const struct Icon *icon,
 	int iconWidth = icon->texLayout.u1 - icon->texLayout.u0;
 	s64 right = ((s64)glyphOffset * FP(1.0) + (s64)iconWidth * iconScale) * scale * aspectFactor;
 	int rightX = startX + right / ((s64)FP(1.0) * FP(1.0) * 1000);
+	const float left = preciseStartX + glyphOffset * horizontalScale;
+	const float glyphWidth = (float)iconWidth * iconScale / FP(1.0);
+	const float preciseRight = preciseStartX + (glyphOffset + glyphWidth) * horizontalScale;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeScreenImage *image = (void *)glyph;
+		const float top = image->points[0].y, bottom = image->points[2].y;
+		image->code = NATIVE_SCREEN_GLYPH;
+		image->glyph.left = left;
+		image->glyph.right = preciseRight;
+		image->glyph.top = top;
+		image->glyph.bottom = bottom;
+		return;
+	}
 	glyph->x0 = glyph->x2 = glyphX;
 	glyph->x1 = glyph->x3 = rightX;
-	float left = preciseStartX + glyphOffset * horizontalScale;
-	float glyphWidth = (float)iconWidth * iconScale / FP(1.0);
-	NativeGpu_SetTextX(glyph, left, preciseStartX + (glyphOffset + glyphWidth) * horizontalScale);
+	NativeGpu_SetTextX(glyph, left, preciseRight);
 }
 
 
@@ -272,7 +285,7 @@ static void DecalFont_DrawLineStrlenScaled(char *str, s16 len, s16 posX, s16 pos
 							FONT_DRAW_POLY_GT4(icons[iconID], glyphX, glyphY, &gGT->backBuffer->primMem,
 							                   gGT->pushBuffer_UI.ptrOT, colors[0], colors[1], colors[2], colors[3],
 							                   0, iconScale * scale / FP(1.0));
-							if (icons[iconID] != NULL && (aspectFactor != 1000 || scale != FP(1.0)))
+							if (gGT->backBuffer->primMem.cursor == glyph + 1 && (aspectFactor != 1000 || scale != FP(1.0)))
 							{
 								DecalFont_SetGlyphGeometry(glyph, icons[iconID], glyphX, glyphOffset, startX, preciseStartX,
 								                           horizontalScale, iconScale, scale, aspectFactor);

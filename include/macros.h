@@ -48,10 +48,8 @@ CTR_STATIC_ASSERT(sizeof(void *) == 4);
 #define local_persist                            static
 #define global_variable                          static
 
-// SSE floating point for one hot function. The 32-bit default is x87, which is
-// much slower, but gameplay float rounding depends on it: do not enable SSE
-// globally, and keep this off code that feeds the simulation. Clang and MSVC
-// already default to SSE.
+// SSE2 intrinsics are available globally. Keep GCC's default x87 rounding
+// for gameplay and opt into SSE floating-point math only for rendering.
 #if defined(__GNUC__) && !defined(__clang__) && defined(__i386__)
 #define CTR_SSE_MATH __attribute__((target("sse2,fpmath=sse")))
 #else

@@ -3,6 +3,7 @@
 
 #include <platform/native_libgpu.c>
 #include <game/PushBuffer.c>
+#include <game/DecalMP.c>
 
 DRAWENV activeDrawEnv;
 DISPENV activeDispEnv;
@@ -21,11 +22,16 @@ int MFC2_S(int reg) { (void)reg; CtrTest_Bail("unexpected GTE read"); return 0; 
 int doCOP2(int op) { (void)op; CtrTest_Bail("unexpected GTE operation"); return 0; }
 int SquareRoot0_stub(int value) { (void)value; CtrTest_Bail("unexpected frustum calculation"); return 0; }
 int Widescreen_GetFactor(void) { CtrTest_Bail("unexpected projection calculation"); return 1000; }
+void CameraView_Rotation(MATRIX *matrix, const SVec3 *rot)
+{
+	ConvertRotToMatrix(matrix, rot);
+}
+
 void ConvertRotToMatrix(MATRIX *matrix, const SVec3 *rot)
 {
 	(void)matrix; (void)rot; CtrTest_Bail("unexpected matrix calculation");
 }
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+void NativeProjection_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
 {
 	(void)key; (void)rotation; (void)translation; (void)bank; CtrTest_Bail("unexpected PGXP transform");
 }
@@ -33,7 +39,7 @@ int NativePgxp_GetPosition(const void *key, const s16 *vector, float *out)
 {
 	(void)key; (void)vector; (void)out; CtrTest_Bail("unexpected PGXP position"); return 0;
 }
-void NativePgxp_CameraRotation(const float *angles, double *rotation)
+void NativeProjection_CameraRotation(const float *angles, double *rotation)
 {
 	(void)angles; (void)rotation; CtrTest_Bail("unexpected PGXP rotation");
 }
@@ -76,6 +82,8 @@ void ParsePrimitivesLinkedList(u32 *p, int single)
 	(void)p; (void)single;
 	CtrTest_Bail("packet construction must not submit primitives");
 }
+void NativeGpu_DecodeScene(void) { CtrTest_Bail("packet construction must not submit a scene"); }
+void NativeProjection_Reset(void) { CtrTest_Bail("packet construction must not reset projection"); }
 void NativePgxp_EndFrame(void) { CtrTest_Bail("packet construction must not end a frame"); }
 void NativeTextVertices_EndFrame(void) { CtrTest_Bail("packet construction must not end a text frame"); }
 uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file, int line, const char *function)
@@ -116,6 +124,20 @@ static void CheckBackground(int x, int y, int width, int height, int offsetX, in
 	CTR_TEST_CHECK_EQ((s16)(packet->code[7] >> 16) + offsetY, y, "clear top edge includes the drawing offset");
 	CTR_TEST_CHECK_EQ((int)(packet->code[8] & 0xffff), width, "clear width matches the viewport");
 	CTR_TEST_CHECK_EQ((int)(packet->code[8] >> 16), height, "clear height matches the viewport");
+
+	db.primMem.cursor = &primitiveMemory;
+	SceneOrder_Begin(&ot, 1);
+	g_config.renderer = RENDERER_NATIVE;
+	PushBuffer_SetDrawEnv_DecalMP(&ot, &db, &viewport, offsetX, offsetY, 1, 2, 3, 0, 1);
+	const struct NativeViewCommand *view = (const void *)&primitiveMemory;
+	CTR_TEST_CHECK(SceneOrder_Command(&ot) == (const void *)view, "native view recorded without a packed link");
+	SceneOrder_Shutdown();
+	CTR_TEST_CHECK(view->code == NATIVE_VIEW && CTR_GPU_ReadTagWord(view) == NativeCommand_Header(NATIVE_VIEW_WORDS) && !view->display && view->clear,
+	               "native view selects offscreen target with clear");
+	CTR_TEST_CHECK(view->clip.x == x && view->clip.y == y && view->clip.w == width && view->clip.h == height &&
+	               view->offset[0] == offsetX && view->offset[1] == offsetY && view->rgb[2] == 3,
+	               "native view keeps clip, draw offset and background color");
+	g_config.renderer = RENDERER_CLASSIC;
 }
 
 static void CheckFades(void)
@@ -152,6 +174,15 @@ static void CheckFades(void)
 		CTR_TEST_CHECK_EQ(packets[0].f4.r0, 255, "black starts opaque");
 		CTR_TEST_CHECK_EQ(packets[1].tpage, 0xe1000e20u, "white uses additive blending");
 	}
+	struct NativeScreenBox fades[2] = {0};
+	db.primMem.cursor = fades;
+	g_config.renderer = RENDERER_NATIVE;
+	memset(ot, 0, sizeof(ot));
+	PushBuffer_DrawFades(&game, &frame);
+	CTR_TEST_CHECK(db.primMem.cursor == fades + 2 && fades[0].code == NATIVE_SCREEN_CLEAR &&
+	               fades[0].blend == 2 && fades[0].rgb[0] == 255 && fades[1].blend == 1 && !ot[2],
+	               "native view fades retain subtractive black and additive white");
+	g_config.renderer = RENDERER_CLASSIC;
 	db.primMem.cursor = packets;
 	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE / 2, "drawing never advances the fade");
 	const struct WindowFadeFrame next = PushBuffer_AdvanceFades(&game);
@@ -166,8 +197,64 @@ static void CheckFades(void)
 	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE, "zero step still clamps upward during pause");
 }
 
+void NativePgxp_BindWrittenXY(const void *dst, u32 value)
+{
+	(void)dst;
+	(void)value;
+	CtrTest_Bail("unexpected PGXP binding");
+}
+
+static void CheckKartDecal(void)
+{
+	static struct GameTracker game;
+	static struct DB db;
+	static struct
+	{
+		struct Instance inst;
+		struct InstDrawPerPlayer draws[2];
+	} kart;
+	POLY_FT4 packet = {0};
+	u32 ot = 0;
+	game.numPlyrCurrGame = 2;
+	game.backBuffer = &db;
+	game.pushBuffer[1].ptrOT = &ot;
+	struct DecalMPEntry *entry = &game.DecalMP[0];
+	entry->inst = &kart.inst;
+	entry->pb.cameraID = 1;
+	entry->renderW = entry->pb.renderBucketScreenSize.size.w = 32;
+	entry->renderH = entry->pb.renderBucketScreenSize.size.h = 24;
+	kart.draws[1].instFlags = 0x140;
+
+	db.primMem.cursor = &packet;
+	g_config.renderer = RENDERER_NATIVE;
+	SceneOrder_Begin(&ot, 1);
+	DecalMP_03(&game);
+	CTR_TEST_CHECK(SceneOrder_Command(&ot) == (const void *)&packet &&
+	               CTR_GPU_ReadTagWord(&packet) == NativeCommand_Header(NATIVE_SCREEN_FLAT_WORDS),
+	               "cached kart decal retains its native command header");
+	SceneOrder_Shutdown();
+
+	ot = 0;
+	db.primMem.cursor = &packet;
+	g_config.renderer = RENDERER_CLASSIC;
+	DecalMP_03(&game);
+	CTR_TEST_CHECK(getlen(&packet) == 9 && packet.code == 0x2d, "classic kart decal retains its FT4 packet");
+}
+
 int main(void)
 {
+	CTR_TEST_SECTION("split screen kart decals");
+	CheckKartDecal();
+	CTR_TEST_SECTION("host texture command headers");
+	DR_PSYX_TEX bind = {0};
+	g_config.renderer = RENDERER_NATIVE;
+	SetPsyXTexture(&bind, 42, 64, 32);
+	CTR_TEST_CHECK(CTR_GPU_ReadTagWord(&bind) == NativeCommand_Header(NATIVE_SCREEN_TEXTURE_WORDS), "bind replaces stale link bytes");
+	SetPsyXTexture(&bind, 0, 0, 0);
+	CTR_TEST_CHECK(NativeCommand_IsHeader(CTR_GPU_ReadTagWord(&bind)), "reset has a native header");
+	g_config.renderer = RENDERER_CLASSIC;
+	SetPsyXTexture(&bind, 42, 64, 32);
+	CTR_TEST_CHECK(getlen(&bind) == 2, "classic retains the linked texture command");
 	CTR_TEST_SECTION("window fades");
 	CheckFades();
 	CTR_TEST_SECTION("multiplayer Wumpa and kart offscreen backgrounds");

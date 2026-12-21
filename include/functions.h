@@ -70,6 +70,7 @@ void CTR_EmptyFunc_MainFrame_ResetDB(void);
 void CTR_MatrixToRot(SVECTOR *rot, MATRIX *matrix, u32 flags);
 void CTR_ScrambleGhostString(char *dst, const char *src);
 void CTR_unknownMaybeThunk1(void *dst, void *src);
+void CTR_OrPackedVisList(int *dst, void *src, int byteCount);
 void CTR_unknownMaybeThunk2(void *dst, void *src);
 void CTR_unknownMaybeThunk3(void *dst, void *src, int byteCount);
 u32 PSX_BIOS_GetRandSeed(void);
@@ -419,7 +420,6 @@ bool LOAD_KeepsSoundBanks(int levelID);
 void MainDB_OTMem(struct OTMem *otMem, u32 size);
 void MainDB_PrimMem(struct PrimMem *primMem, u32 size);
 void MainDB_PrimMemAt(struct PrimMem *primMem, void *start, u32 size);
-void MainDB_BindPrimMemRegion(int index, const void *start, size_t size);
 
 void MainDrawCb_Vsync(void);
 void MainDrawCb_DrawSync(void);
@@ -434,11 +434,11 @@ void RenderAllHUD(struct GameTracker *gGT);
 void RenderAllBoxSceneSplitLines(struct GameTracker *gGT);
 void RenderBucket_QueueAllInstances(struct GameTracker *gGT);
 void RenderAllNormalParticles(struct GameTracker *gGT);
-void RenderDispEnv_World(struct GameTracker *gGT);
 void RenderBucket_ShareRange(struct Instance *child, struct Instance *owner);
 void RenderAllFlag0x40(struct GameTracker *gGT);
 struct NativeScreenGroup;
 void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_t count);
+void RenderHistory_CameraCut(void);
 bool RenderAllTitleDPP(struct GameTracker *gGT, struct Instance *(*sample)(struct Instance *));
 void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT);
 void RenderAllTires(struct GameTracker *gGT);
@@ -448,7 +448,6 @@ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Level *level1, struc
 void RenderStars(struct PushBuffer *pb, struct PrimMem *primMem, struct Stars *stars, u8 numPlyr);
 void *RenderBucket_QueueLevInstances(struct CameraDC *cDC, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
 void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otMem, void *rbi, u32 lodMask, u8 numPlyr, int gameMode1);
-void RenderBucket_Execute(void *param_1, struct PrimMem *param_2);
 void DrawTires_Solid(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
 void DrawTires_Reflection(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
 // Extra tire threads drawn with the drivers'; level initialization clears them.
@@ -667,10 +666,9 @@ void PROC_StartSearch_Self(struct ScratchpadStruct *sps);
 void ThTick_SetAndExec(struct Thread *thread, void (*funcThTick)(struct Thread *));
 
 void PushBuffer_Init(struct PushBuffer *pb, int id, int total);
-void PushBuffer_UpdateFrustum(struct PushBuffer *pb);
 s32 PushBuffer_GetFrustumSavedCameraZ(void);
 void PushBuffer_SetPsyqGeom(struct PushBuffer *pb);
-void PushBuffer_SetMatrixVP(struct PushBuffer *pb);
+void PushBuffer_SetUIProjection(struct PushBuffer *pb);
 s32 PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, struct FrustumCornerOUT *fc1, const SVec3 *camPos, struct FrustumCornerOUT *fc2);
 
 void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewport, s16 offsetX, s16 offsetY, u8 r0, u8 g0, u8 b0, s32 dtd, s32 isbg);
@@ -933,6 +931,7 @@ bool MM_Title_SetTrophyDPP(struct Instance *(*sample)(struct Instance *));
 void MM_Title_CameraMove(struct Title *title, s16 frameIndex);
 u16 MM_Title_ThTick(struct Thread *title);
 void MM_Title_Init(void);
+void MM_Title_SkipIntro(void);
 void MM_Title_CameraReset(void);
 void MM_Title_KillThread(void);
 void MM_ParseCheatCodes(void);

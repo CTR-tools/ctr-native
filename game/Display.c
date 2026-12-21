@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenImage.h"
 #include <common.h>
 
 u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
@@ -80,17 +81,25 @@ u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
 	int dstW = tile->dstW;
 	int dstH = tile->dstH;
 	u32 tpage = getTPage(TEXPAGE_COLOR_15BIT, TRANS_50, (u32)srcX, (u32)srcY);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeScreenFlat *flat = (void *)prim;
+		ScreenImage_Rect(flat, (Point){dstX, dstY}, (Point){dstX + dstW, dstY + dstH}, tpage, true, 0x808080,
+		                 u0, v0 >> 8, u1, v1 >> 8);
+		flat->image.link = NativeCommand_Header(NATIVE_SCREEN_FLAT_WORDS);
+		return (u32 *)(flat + 1);
+	}
 	POLY_FT4 *poly = (POLY_FT4 *)prim;
 
 	CtrGpu_WritePackedUVWord(&poly->u0, u0 | v0);
-	CtrGpu_WritePackedXY(&poly->x0, CTR_PackS16Pair(dstX, dstY));
-	CtrGpu_WritePackedXY(&poly->x1, CTR_PackS16Pair(dstX + dstW, dstY));
-	CtrGpu_WritePackedXY(&poly->x2, CTR_PackS16Pair(dstX, dstY + dstH));
-	CtrGpu_WritePackedXY(&poly->x3, CTR_PackS16Pair(dstX + dstW, dstY + dstH));
+	CtrGpu_WriteScreenXY(&poly->x0, CTR_PackS16Pair(dstX, dstY));
+	CtrGpu_WriteScreenXY(&poly->x1, CTR_PackS16Pair(dstX + dstW, dstY));
+	CtrGpu_WriteScreenXY(&poly->x2, CTR_PackS16Pair(dstX, dstY + dstH));
+	CtrGpu_WriteScreenXY(&poly->x3, CTR_PackS16Pair(dstX + dstW, dstY + dstH));
 	CtrGpu_WritePackedUV(&poly->u2, (u16)(u0 | v1));
 	CtrGpu_WritePackedUV(&poly->u3, (u16)(u1 | v1));
 	poly->code = 0x2f;
-	poly->tag = CtrGpu_PackOTTag(CtrGpu_PrimToOTLink24(poly + 1), 0x09000000);
+	poly->tag = 0x09000000;
 	CtrGpu_WritePackedUVWord(&poly->u1, u1 | v0 | (tpage << 16));
 
 	return (u32 *)(poly + 1);
@@ -116,18 +125,30 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		int w = pb->rect.w;
 		int h = pb->rect.h;
 
-		packet->drawModeEnd = 0xe1000a00;
-		packet->drawModeStart = 0xe1000a20;
-		packet->maskBitEnable = 0xe6000001;
-		packet->maskBitDisable = 0xe6000000;
-		packet->xy0 = CTR_PackS16Pair(x, y);
-		packet->xy1 = CTR_PackS16Pair(x + w, y);
-		packet->xy2 = CTR_PackS16Pair(x, y + h);
-		packet->xy3 = CTR_PackS16Pair(x + w, y + h);
-		packet->colorAndCode = (strength < 0) ? 0x2affffff : 0x2a000000;
-
 		ot = gGT->otSwapchainDB[gGT->swapchainIndex];
-		CtrGpu_LinkPacket24(ot, &packet->tag, packet, 0x09000000);
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const u8 value = strength < 0 ? 255 : 0;
+			struct NativeScreenBox *mask = (void *)packet;
+			*mask = (struct NativeScreenBox){.code = NATIVE_SCREEN_MASK, .rgb = {value, value, value},
+			                                 .from = {x, y}, .to = {x + w, y + h}, .blend = 1};
+			mask->link = NativeCommand_Header(NATIVE_SCREEN_BOX_WORDS);
+			AddPrim(ot, mask);
+		}
+		else
+		{
+			packet->drawModeEnd = 0xe1000a00;
+			packet->drawModeStart = 0xe1000a20;
+			packet->maskBitEnable = 0xe6000001;
+			packet->maskBitDisable = 0xe6000000;
+			packet->xy0 = CTR_PackS16Pair(x, y);
+			packet->xy1 = CTR_PackS16Pair(x + w, y);
+			packet->xy2 = CTR_PackS16Pair(x, y + h);
+			packet->xy3 = CTR_PackS16Pair(x + w, y + h);
+			packet->colorAndCode = (strength < 0) ? 0x2affffff : 0x2a000000;
+
+			CtrGpu_SubmitPacket(ot, packet, 0x09000000);
+		}
 		nextPrim = (u32 *)(packet + 1);
 	}
 	else
@@ -135,7 +156,6 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		int wave = CTR_MipsAddLo(gGT->timer, cameraID);
 		struct DisplayBlurTile *scratch = CTR_SCRATCHPAD_PTR(struct DisplayBlurTile, 0);
 		struct DisplayBlurTile *tile = &scratch[0];
-		u32 oldTag;
 		int blur;
 		int insetX;
 		int insetY;
@@ -158,8 +178,6 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		}
 
 		ot = gGT->otSwapchainDB[gGT->swapchainIndex];
-		oldTag = *ot;
-		*ot = (u32)CtrGpu_PrimToOTLink24(prim);
 
 		tile->dstX = pb->rect.x;
 		tile->dstY = pb->rect.y;
@@ -175,7 +193,10 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 		tile->srcH = pb->rect.h - (insetY * 2);
 
 		nextPrim = DISPLAY_Blur_SubFunc(prim, tile);
-		((POLY_FT4 *)nextPrim - 1)->tag = CtrGpu_PackOTTag(oldTag, 0x09000000);
+		for (POLY_FT4 *end = (POLY_FT4 *)nextPrim; end > (POLY_FT4 *)prim;)
+		{
+			AddPrim(ot, --end);
+		}
 	}
 
 	backBuffer->primMem.cursor = nextPrim;

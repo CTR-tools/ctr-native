@@ -1,3 +1,4 @@
+#include "RenderLevel/ProjectedEffects.h"
 #include "RenderWeather/WeatherFrame.h"
 
 static const u8 sDrawConfettiColorTable8008a2a0[36] = {
@@ -134,7 +135,7 @@ static int DrawConfetti_BoundsVisible(u32 sxy0, u32 sxy1, u32 sxy2, u32 sxy3, u3
 
 static void DrawConfetti_LinkPrimitive(POLY_F4 *poly, u32 *ot)
 {
-	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x05000000);
+	CtrGpu_SubmitPacket(ot, poly, 0x05000000);
 }
 
 void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCount, u32 timer, s32 velocityY)
@@ -157,28 +158,30 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores callee
 	// registers in scratchpad 0x00-0x2c. Native C relies on the host ABI; the
 	// retail data scratch range starts at 0x30 and is explicit below.
-	CTC2(0, 5);
-	CTC2(0, 6);
-	CTC2(0, 7);
-
 	for (int i = 0; i < (int)sizeof(sDrawConfettiColorTable8008a2a0); i++)
 	{
 		scratch->colorTable[i] = sDrawConfettiColorTable8008a2a0[i];
 	}
 
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-	CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
-
 	cameraTrig = DrawConfetti_TrigAngleSinCos(pb->rot.y);
 	centerX = (cameraTrig.sin >> 2) + 0x400;
 	centerZ = (cameraTrig.cos >> 2) + 0x400;
 
-	CTC2((u32)(s32)pb->rect.w << 15, 24);
-	CTC2((u32)(s32)pb->rect.h << 15, 25);
-	CTC2((u32)pb->distanceToScreen_PREV, 26);
+	const struct EffectView view = EffectView_Begin(pb);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTC2(0, 5);
+		CTC2(0, 6);
+		CTC2(0, 7);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
+		CTC2(DrawConfetti_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+		CTC2((u32)(s32)pb->rect.w << 15, 24);
+		CTC2((u32)(s32)pb->rect.h << 15, 25);
+		CTC2((u32)pb->distanceToScreen_PREV, 26);
+	}
 
 	screenBounds = DrawConfetti_ReadWord(pb, 0x20);
 	otBase = pb->ptrOT;
@@ -271,6 +274,37 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 		xy3 = DrawConfetti_PackXY(x + halfX + skewX, y + halfY);
 		z3 = z + halfZ - skewZ;
 
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const u32 xy[] = {xy0, xy1, xy3, xy2};
+			const s16 z[] = {z0, z1, z3, z2};
+			struct NativeEffectQuad face = {.code = NATIVE_EFFECT_QUAD};
+			u32 packed[4], flags = 0, depthSum = 0;
+			for (int k = 0; k < 4; k++)
+			{
+				const struct LevelPoint point = EffectView_ProjectPoint(&view, xy[k], z[k], &flags);
+				depthSum += point.depth;
+				const NativeProjectionVertex v = point.screen;
+				packed[k] = v.value;
+				face.points[k] = (struct NativeEffectPoint){v.x, v.y};
+			}
+			rng = DrawConfetti_NextRng(&state0, &state1);
+			if (!(flags & (1u << 17)) && DrawConfetti_BoundsVisible(packed[0], packed[1], packed[3], packed[2], screenBounds))
+			{
+				if (!ProjectedEffects_HasRoom((u32 *)prim, primMem->guardEnd, sizeof(face)))
+				{
+					break;
+				}
+				// Confetti uses 64 depth units per bin.
+				memcpy(face.rgb, &scratch->color, sizeof(face.rgb));
+				memcpy(prim, &face, sizeof(face));
+				CtrGpu_SubmitPacket(otBase + depthSum / (4 * 64), prim, NativeCommand_Header(NATIVE_EFFECT_QUAD_WORDS));
+				prim = (POLY_F4 *)((u8 *)prim + sizeof(face));
+			}
+			particleCount = scratch->remainingParticles;
+			continue;
+		}
+
 		MTC2(xy0, 0);
 		MTC2((u32)z0, 1);
 		MTC2(xy1, 2);
@@ -285,8 +319,6 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 		flag0 = CFC2(31);
 		sxy1 = MFC2(13);
 		sxy2 = MFC2(14);
-		CtrGpu_WritePackedXY(&prim->x0, sxy0);
-
 		MTC2(xy3, 0);
 		MTC2((u32)z3, 1);
 
@@ -304,12 +336,17 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, u32 particleCo
 					u32 depth;
 					u32 *ot;
 
+					depth = MFC2(24);
+					ot = (u32 *)(void *)((char *)otBase + ((depth >> 18) << 2));
+					if (!ProjectedEffects_HasRoom((u32 *)prim, primMem->guardEnd, sizeof(*prim)))
+					{
+						break;
+					}
+					CtrGpu_WritePackedXY(&prim->x0, sxy0);
 					CtrGpu_WritePackedXY(&prim->x1, MFC2(12));
 					CtrGpu_WritePackedXY(&prim->x2, MFC2(13));
 					CtrGpu_WritePackedXY(&prim->x3, MFC2(14));
-					depth = MFC2(24);
 					CtrGpu_WriteColorCode(&prim->r0, scratch->color);
-					ot = (u32 *)(void *)((char *)otBase + ((depth >> 18) << 2));
 					DrawConfetti_LinkPrimitive(prim, ot);
 					particleCount = scratch->remainingParticles;
 					prim++;

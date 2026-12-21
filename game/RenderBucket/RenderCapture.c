@@ -1,9 +1,11 @@
 #include "ScreenElements.h"
-#include <platform/native_bench.h>
+#include "RenderPoseCache.h"
 #include <platform/native_gpu.h>
 #include "../MAIN/ScenePackets.h"
+#include "../MAIN/SceneRenderer.h"
 
 struct ScreenElementCapture screenElements;
+static struct RenderPoseCache renderPoseCache;
 
 // Borrowed data is usable only inside this tick, before DrawOTag consumes it.
 struct RenderCandidate
@@ -20,6 +22,7 @@ struct RenderCandidate
 
 static struct
 {
+	struct SceneRenderer renderer;
 	struct RenderCandidate *items, *shared;
 	struct SceneLayers layers;
 	struct NativeScreenLayers screen;
@@ -43,6 +46,8 @@ void RenderCapture_SetScreenGroups(const struct NativeScreenGroup *groups, size_
 
 static void RenderCapture_Begin(const struct GameTracker *game)
 {
+	renderCapture.renderer = SceneRenderer_Select(game, g_config.renderer);
+	RenderPoseCache_BeginTick(&renderPoseCache);
 	renderCapture.hudOnly = (game->gameMode1 & PAUSE_ALL) != 0;
 	renderCapture.adventureDigits = false;
 	renderCapture.valid = false;

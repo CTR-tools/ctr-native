@@ -1,3 +1,4 @@
+#include "RenderBucket/ScreenImage.h"
 
 #include <common.h>
 
@@ -99,8 +100,7 @@ void DecalMP_02(struct GameTracker *gGT)
 				if ((entry->pb.ptrOT != NULL) && (entry->pb.renderBucketOTRangeEnd != NULL))
 				{
 					u32 *cameraOT = gGT->pushBuffer[cameraID].ptrOT;
-					*entry->pb.ptrOT = cameraOT[0x3ff];
-					cameraOT[0x3ff] = CtrGpu_PrimToOTLink24(entry->pb.renderBucketOTRangeEnd);
+					SceneOrder_AttachRange(cameraOT + 0x3ff, entry->pb.ptrOT, entry->pb.renderBucketOTRangeEnd);
 				}
 			}
 
@@ -166,17 +166,11 @@ void DecalMP_03(struct GameTracker *gGT)
 		}
 
 		POLY_FT4 *poly = gGT->backBuffer->primMem.cursor;
-		poly->code = 0x2d;
 
 		s16 x = entry->pb.renderBucketScreenPos.pos.x;
 		s16 y = entry->pb.renderBucketScreenPos.pos.y;
 		s16 w = entry->pb.renderBucketScreenSize.size.w;
 		s16 h = entry->pb.renderBucketScreenSize.size.h;
-
-		CtrGpu_WritePackedXY(&poly->x0, (u16)x | ((u32)(u16)y << 16));
-		CtrGpu_WritePackedXY(&poly->x1, (u16)(x + w) | ((u32)(u16)y << 16));
-		CtrGpu_WritePackedXY(&poly->x2, (u16)x | ((u32)(u16)(y + h) << 16));
-		CtrGpu_WritePackedXY(&poly->x3, (u16)(x + w) | ((u32)(u16)(y + h) << 16));
 
 		int u0 = texX & 0x3f;
 		int v0 = texY & 0xff;
@@ -187,16 +181,29 @@ void DecalMP_03(struct GameTracker *gGT)
 			v1 = 0xff;
 		}
 
-		CtrGpu_WritePackedUV(&poly->u0, (u16)(u0 | (v0 << 8)));
-		CtrGpu_WritePackedUV(&poly->u1, (u16)(u1 | (v0 << 8)));
-		CtrGpu_WritePackedUV(&poly->u2, (u16)(u0 | (v1 << 8)));
-		CtrGpu_WritePackedUV(&poly->u3, (u16)(u1 | (v1 << 8)));
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			ScreenImage_Rect((void *)poly, (Point){x, y}, (Point){x + w, y + h},
+			                 getTPage(TEXPAGE_COLOR_15BIT, TRANS_50, (u32)texX, (u32)texY), false, 0x808080, u0, v0, u1, v1);
+		}
+		else
+		{
+			poly->tag = 0x09000000;
+			poly->code = 0x2d;
+			CtrGpu_WriteScreenXY(&poly->x0, (u16)x | ((u32)(u16)y << 16));
+			CtrGpu_WriteScreenXY(&poly->x1, (u16)(x + w) | ((u32)(u16)y << 16));
+			CtrGpu_WriteScreenXY(&poly->x2, (u16)x | ((u32)(u16)(y + h) << 16));
+			CtrGpu_WriteScreenXY(&poly->x3, (u16)(x + w) | ((u32)(u16)(y + h) << 16));
 
-		poly->tpage = (u16)getTPage(TEXPAGE_COLOR_15BIT, TRANS_50, (u32)texX, (u32)texY);
+			CtrGpu_WritePackedUV(&poly->u0, (u16)(u0 | (v0 << 8)));
+			CtrGpu_WritePackedUV(&poly->u1, (u16)(u1 | (v0 << 8)));
+			CtrGpu_WritePackedUV(&poly->u2, (u16)(u0 | (v1 << 8)));
+			CtrGpu_WritePackedUV(&poly->u3, (u16)(u1 | (v1 << 8)));
 
+			poly->tpage = (u16)getTPage(TEXPAGE_COLOR_15BIT, TRANS_50, (u32)texX, (u32)texY);
+		}
 		u32 *ot = gGT->pushBuffer[cameraID].ptrOT + (entry->pb.renderBucketOTByteOffset >> 2);
-		poly->tag = CtrGpu_PackOTTag(*ot, 0x09000000);
-		CtrGpu_LinkPrimToOT(ot, poly);
+		AddPrim(ot, poly);
 		gGT->backBuffer->primMem.cursor = poly + 1;
 	}
 }

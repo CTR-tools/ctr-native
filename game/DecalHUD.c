@@ -2,15 +2,7 @@
 #include <common.h>
 #include <widescreen.h>
 #include "DecalGlobal.h"
-
-enum
-{
-	DECAL_HUD_GPU_CODE_SEMI_TRANS = 0x02000000u,
-	DECAL_HUD_GPU_CODE_POLY_GT4 = 0x3c000000u,
-	DECAL_HUD_GPU_TAG_LENGTH_POLY_GT4 = 0x0c000000u,
-	DECAL_HUD_TPAGE_TRANSPARENCY_MASK = 0xff9fffffu,
-};
-
+#include "RenderBucket/ScreenImage.h"
 
 static void DecalHUD_IconTextureCommand(u32 texture, int width, int height, struct PrimMem *primMem, u32 *ot)
 {
@@ -42,260 +34,133 @@ void DecalHUD_EndIcon(struct Icon *icon, u32 texture, struct PrimMem *primMem, u
 	}
 }
 
-void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale)
+static void DecalHUD_EmitImage(struct Icon *icon, struct PrimMem *memory, u32 *ot, const Point *points,
+                               const Color *colors, u8 transparency, enum ScreenPart kind)
 {
-	// NOTE(aalhendi): Keep the packed UV snapshots in their retail registers across blending.
-	u32 uvTopRight;
-	register u32 uvBottomLeft CTR_PSX_REGISTER("$10");
-	register u32 uvTopLeft CTR_PSX_REGISTER("$6");
-	s32 width, height;
-
-	POLY_FT4 *p;
-
-	u32 texture;
-	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_FT4), &texture)) { return; }
-	uvTopRight = CTR_ReadU32LE(&icon->texLayout.u1);
-	uvTopLeft = CTR_ReadU32LE(&icon->texLayout.u0);
-	width = (s32)(((uvTopRight & 0xff) - (uvTopLeft & 0xff)) * scale) >> 12;
-	height = (s32)((icon->texLayout.v2 - ((s32)uvTopLeft >> 8 & 0xff)) * scale) >> 12;
-	// NOTE(aalhendi): Retail leaves X unmasked, so its upper bits can spill into packed Y.
-	posY = (u32)posY << 16;
-	uvBottomLeft = CTR_ReadU32LE(&icon->texLayout.u2);
-	p = (POLY_FT4 *)primMem->cursor;
-	if (transparency)
+	void *start = memory->cursor;
+	const u32 uv0 = CTR_ReadU32LE(&icon->texLayout.u0);
+	const u16 page = ScreenImage_Page(icon, transparency);
+	const u32 uv1 = CTR_ReadU16LE(&icon->texLayout.u1) | ((u32)page << 16);
+	if (g_config.renderer == RENDERER_NATIVE)
 	{
-		p->code = 0x2f;
-
-		CtrGpu_WritePackedUVWord(&p->u1, (uvTopRight & DECAL_HUD_TPAGE_TRANSPARENCY_MASK) | (((u32)transparency - 1) << 21));
+		struct NativeScreenImage *image = ScreenImage_Init(start, icon, points, page, transparency != 0,
+		                                                    colors ? NATIVE_SCREEN_TINTED : NATIVE_SCREEN_IMAGE);
+		if (colors)
+		{
+			struct NativeScreenTinted *tinted = start;
+			memcpy(tinted->colors, colors, sizeof(tinted->colors));
+			memory->cursor = tinted + 1;
+		}
+		else
+		{
+			memory->cursor = image + 1;
+		}
+		CTR_GPU_WriteTagWord(start, NativeCommand_Header(colors ? NATIVE_SCREEN_TINTED_WORDS : NATIVE_SCREEN_IMAGE_WORDS));
+	}
+	else if (colors)
+	{
+		POLY_GT4 *p = start;
+		u8 *rgb[] = {&p->r0, &p->r1, &p->r2, &p->r3};
+		VERTTYPE *xy[] = {&p->x0, &p->x1, &p->x2, &p->x3};
+		for (int i = 0; i < 4; i++)
+		{
+			CtrGpu_WriteColorCode(rgb[i], ColorCode_GetPacked(&colors[i]));
+			CtrGpu_WritePackedXY(xy[i], CTR_PackS16Pair(points[i].x, points[i].y));
+		}
+		p->code = transparency ? 0x3e : 0x3c;
+		CtrGpu_WritePackedUVWord(&p->u0, uv0);
+		CtrGpu_WritePackedUVWord(&p->u1, uv1);
+		CtrGpu_WritePackedUV(&p->u2, CTR_ReadU16LE(&icon->texLayout.u2));
+		CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
+		setlen(p, 12);
+		memory->cursor = p + 1;
 	}
 	else
 	{
-		p->code = 0x2d;
-
-		CtrGpu_WritePackedUVWord(&p->u1, uvTopRight);
-		// NOTE(aalhendi): Keep the opaque UV store in this branch instead of merging both paths.
-		CTR_PSX_OBSERVE_VALUE(uvTopRight);
+		POLY_FT4 *p = start;
+		setPolyFT4(p);
+		p->code = transparency ? 0x2f : 0x2d;
+		CtrGpu_WritePackedUVWord(&p->u0, uv0);
+		CtrGpu_WritePackedUVWord(&p->u1, uv1);
+		CtrGpu_WritePackedUV(&p->u2, CTR_ReadU16LE(&icon->texLayout.u2));
+		CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
+		VERTTYPE *xy[] = {&p->x0, &p->x1, &p->x2, &p->x3};
+		for (int i = 0; i < 4; i++)
+		{
+			CtrGpu_WritePackedXY(xy[i], CTR_PackS16Pair(points[i].x, points[i].y));
+		}
+		memory->cursor = p + 1;
 	}
-
-	CtrGpu_WritePackedUVWord(&p->u0, uvTopLeft);
-	CtrGpu_WritePackedUV(&p->u2, uvBottomLeft);
-	CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
-	CtrGpu_WritePackedXY(&p->x0, posX | posY);
-	CtrGpu_WritePackedXY(&p->x1, ((u32)posX + width) | posY);
-	CtrGpu_WritePackedXY(&p->x2, posX | (posY + ((u32)height << 16)));
-	CtrGpu_WritePackedXY(&p->x3, ((u32)posX + width) | (posY + ((u32)height << 16)));
-
-        Widescreen_CompressFT4(p);
-	p->tag = *ot | 0x09000000;
-	*ot = CtrGpu_PrimToOTLink24(p);
-	ScreenElement(primMem, p, icon, SCREEN_ICON, 0);
-	primMem->cursor = p + 1;
-	DecalHUD_EndIcon(icon, texture, primMem, ot);
+	AddPrim(ot, start);
+	ScreenElement(memory, start, icon, kind, 0);
 }
 
+static Point DecalHUD_Point(u32 packed)
+{
+	return (Point){(s16)packed, (s16)(packed >> 16)};
+}
+
+static void DecalHUD_IconQuad(struct Icon *icon, s32 x, s32 y, struct PrimMem *memory, u32 *ot, const Color *colors,
+                              u8 transparency, s16 scale, int rotation, enum ScreenPart kind)
+{
+	u32 texture;
+	if (!DecalHUD_BeginIcon(icon, memory, ot, colors ? sizeof(POLY_GT4) : sizeof(POLY_FT4), &texture))
+	{
+		return;
+	}
+	const int sourceWidth = icon->texLayout.u1 - icon->texLayout.u0;
+	const int width = (sourceWidth * scale) >> 12;
+	const int height = ((icon->texLayout.v2 - icon->texLayout.v0) * scale) >> 12;
+	// Preserve the original carry into Y on negative or overflowing X.
+	const u32 left = colors ? (u16)x : (u32)x;
+	const u32 right = left + ((rotation & 1) ? height : width);
+	const u32 top = (u32)y << 16;
+	const u32 bottom = top + ((u32)((rotation & 1) ? width : height) << 16);
+	Point corners[] = {DecalHUD_Point(left | top), DecalHUD_Point(right | top),
+	                   DecalHUD_Point(left | bottom), DecalHUD_Point(right | bottom)};
+	if (colors)
+	{
+		Widescreen_CompressEdges(&corners[0].x, &corners[1].x, sourceWidth, scale);
+	}
+	else
+	{
+		const int shift = Widescreen_CenteredEdgeShift(corners[1].x - corners[0].x);
+		corners[0].x += shift;
+		corners[1].x -= shift;
+	}
+	corners[2].x = corners[0].x;
+	corners[3].x = corners[1].x;
+	Point points[4];
+	ScreenImage_Rotate(points, corners, rotation);
+	DecalHUD_EmitImage(icon, memory, ot, points, colors, transparency, kind);
+	DecalHUD_EndIcon(icon, texture, memory, ot);
+}
+
+void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale)
+{
+	DecalHUD_IconQuad(icon, posX, posY, primMem, ot, NULL, transparency, scale, 0, SCREEN_ICON);
+}
 
 void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale, s16 rot)
 {
-	u32 uvTopRight;
-	register u32 uvBottomLeft CTR_PSX_REGISTER("$11");
-	u32 uvTopLeft;
-	s32 width, height;
-	u32 right, bottom, topLeft, topRight, bottomLeft, bottomRight;
-
-	POLY_FT4 *p;
-
-	u32 texture;
-	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_FT4), &texture)) { return; }
-	uvTopRight = CTR_ReadU32LE(&icon->texLayout.u1);
-	uvTopLeft = CTR_ReadU32LE(&icon->texLayout.u0);
-	width = (s32)(((uvTopRight & 0xff) - (uvTopLeft & 0xff)) * scale) >> 12;
-	height = (s32)((icon->texLayout.v2 - ((s32)uvTopLeft >> 8 & 0xff)) * scale) >> 12;
-
-	posY = (u32)posY << 16;
-	uvBottomLeft = CTR_ReadU32LE(&icon->texLayout.u2);
-	p = (POLY_FT4 *)primMem->cursor;
-	if (transparency)
-	{
-		p->code = 0x2f;
-
-		CtrGpu_WritePackedUVWord(&p->u1, (uvTopRight & DECAL_HUD_TPAGE_TRANSPARENCY_MASK) | (((u32)transparency - 1) << 21));
-	}
-	else
-	{
-		p->code = 0x2d;
-
-		CtrGpu_WritePackedUVWord(&p->u1, uvTopRight);
-		CTR_PSX_OBSERVE_VALUE(uvTopRight);
-	}
-
-	CtrGpu_WritePackedUVWord(&p->u0, uvTopLeft);
-	CtrGpu_WritePackedUV(&p->u2, uvBottomLeft);
-	CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
-
-	// Rotate the corner assignment in quarter turns, swapping width and height for odd turns.
-	if (rot & 1)
-	{
-		right = (u32)posX + height;
-		bottom = posY + ((u32)width << 16);
-		topLeft = posX | posY;
-		topRight = right | posY;
-		bottomLeft = posX | bottom;
-		bottomRight = right | bottom;
-		if (rot == 1)
-		{
-			CtrGpu_WritePackedXY(&p->x1, topLeft);
-			CtrGpu_WritePackedXY(&p->x3, topRight);
-			CtrGpu_WritePackedXY(&p->x0, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x2, bottomRight);
-		}
-		else
-		{
-			CtrGpu_WritePackedXY(&p->x2, topLeft);
-			CtrGpu_WritePackedXY(&p->x0, topRight);
-			CtrGpu_WritePackedXY(&p->x3, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x1, bottomRight);
-		}
-	}
-	else
-	{
-		right = (u32)posX + width;
-		bottom = posY + ((u32)height << 16);
-		topLeft = posX | posY;
-		topRight = right | posY;
-		bottomLeft = posX | bottom;
-		bottomRight = right | bottom;
-		if (rot == 0)
-		{
-			CtrGpu_WritePackedXY(&p->x0, topLeft);
-			CtrGpu_WritePackedXY(&p->x1, topRight);
-			CtrGpu_WritePackedXY(&p->x2, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x3, bottomRight);
-		}
-		else
-		{
-			CtrGpu_WritePackedXY(&p->x3, topLeft);
-			CtrGpu_WritePackedXY(&p->x2, topRight);
-			CtrGpu_WritePackedXY(&p->x1, bottomLeft);
-			CtrGpu_WritePackedXY(&p->x0, bottomRight);
-		}
-	}
-        int len;
-
-        if (rot == 0)
-        {
-          Widescreen_CompressFT4(p);
-        }
-        else if (rot == 1)
-        {
-          len = Widescreen_CenteredEdgeShift(p->x2 - p->x0);
-          p->x0 += len;
-          p->x1 += len;
-          p->x2 -= len;
-          p->x3 -= len;
-        }
-        else if (rot == 2)
-        {
-          len = Widescreen_CenteredEdgeShift(p->x2 - p->x3);
-          p->x3 += len;
-          p->x1 += len;
-          p->x2 -= len;
-          p->x0 -= len;
-        }
-        else
-        {
-          len = Widescreen_CenteredEdgeShift(p->x0 - p->x2);
-          p->x2 += len;
-          p->x3 += len;
-          p->x0 -= len;
-          p->x1 -= len;
-        }
-	p->tag = *ot | 0x09000000;
-	*ot = CtrGpu_PrimToOTLink24(p);
-	ScreenElement(primMem, p, icon, SCREEN_WEAPON, 0);
-	primMem->cursor = p + 1;
-	DecalHUD_EndIcon(icon, texture, primMem, ot);
+	DecalHUD_IconQuad(icon, posX, posY, primMem, ot, NULL, transparency, scale, rot, SCREEN_WEAPON);
 }
 
-
-void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
+void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                           u8 transparency, s16 scale)
 {
-	u32 uv0, uv1, uv2;
-	u32 posY = inputY;
-	s32 width, height;
-	POLY_GT4 *p;
-	u32 tint, right, bottom, xy0, xy1, xy2, xy3;
-	register u32 code CTR_PSX_REGISTER("$3");
-
-	u32 texture;
-	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_GT4), &texture)) { return; }
-
-	uv1 = CTR_ReadU32LE(&icon->texLayout.u1);
-	uv0 = CTR_ReadU32LE(&icon->texLayout.u0);
-	width = (s32)(((uv1 & 0xff) - (uv0 & 0xff)) * scale) >> 12;
-	height = (s32)((icon->texLayout.v2 - ((s32)uv0 >> 8 & 0xff)) * scale) >> 12;
-	posX &= 0xffff;
-	posY <<= 16;
-	uv2 = CTR_ReadU32LE(&icon->texLayout.u2);
-	p = (POLY_GT4 *)primMem->cursor;
-	if (transparency)
-	{
-		// NOTE(aalhendi): Retail reuses the blending register for the packet command.
-		register u32 page CTR_PSX_REGISTER("$4");
-		code = transparency;
-		CTR_PSX_OBSERVE_VALUE(code);
-		page = uv1 & DECAL_HUD_TPAGE_TRANSPARENCY_MASK;
-		page |= (code - 1) << 21;
-		tint = ColorCode_GetPacked(&color0);
-		code = DECAL_HUD_GPU_CODE_POLY_GT4 | DECAL_HUD_GPU_CODE_SEMI_TRANS;
-		CtrGpu_WritePackedUVWord(&p->u1, page);
-	}
-	else
-	{
-		tint = ColorCode_GetPacked(&color0);
-		code = DECAL_HUD_GPU_CODE_POLY_GT4;
-		CtrGpu_WritePackedUVWord(&p->u1, uv1);
-		CTR_PSX_OBSERVE_VALUE(uv1);
-	}
-	CtrGpu_WriteColorCode(&p->r0, ((tint << 8) >> 8) | code);
-	CtrGpu_WritePackedUVWord(&p->u0, uv0);
-	CtrGpu_WritePackedUV(&p->u2, uv2);
-	CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
-
-	// NOTE(aalhendi): Only the initial X is masked; the scaled right edge can carry into Y.
-	right = (u32)posX + width;
-	bottom = posY + ((u32)height << 16);
-	xy0 = posX | posY;
-	xy1 = right | posY;
-	xy2 = posX | bottom;
-	xy3 = right | bottom;
-	CtrGpu_WritePackedXY(&p->x0, xy0);
-	CtrGpu_WritePackedXY(&p->x1, xy1);
-	CtrGpu_WritePackedXY(&p->x2, xy2);
-	CtrGpu_WritePackedXY(&p->x3, xy3);
-	Widescreen_CompressGT4Scaled(p, (uv1 & 0xff) - (uv0 & 0xff), scale);
-	CtrGpu_WriteColorCode(&p->r1, ColorCode_GetPacked(&color1));
-	CtrGpu_WriteColorCode(&p->r2, ColorCode_GetPacked(&color2));
-	CtrGpu_WriteColorCode(&p->r3, ColorCode_GetPacked(&color3));
-
-	p->tag = *ot | DECAL_HUD_GPU_TAG_LENGTH_POLY_GT4;
-	*ot = CtrGpu_PrimToOTLink24(p);
-	ScreenElement(primMem, p, icon, SCREEN_SHADED_ICON, 0);
-	primMem->cursor = p + 1;
-	DecalHUD_EndIcon(icon, texture, primMem, ot);
+	DecalHUD_IconQuad(icon, posX, posY, primMem, ot, (Color[]){color0, color1, color2, color3}, transparency, scale, 0, SCREEN_SHADED_ICON);
 }
-
 
 void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                       u8 transparency, s16 scale, u16 rot)
 {
-	u32 uv1;
-	u32 uv2;
-	u32 uv0;
-	u32 tint;
-	register u32 code CTR_PSX_REGISTER("$3");
-	s32 width;
-	s32 height;
+	if (!icon)
+	{
+		return;
+	}
+	const int width = ((icon->texLayout.u1 - icon->texLayout.u0) * scale) >> 12;
+	const int height = ((icon->texLayout.v2 - icon->texLayout.v0) * scale) >> 12;
 	s32 halfWidth, halfHeight;
 	s32 cosine;
 	register s32 sine CTR_PSX_REGISTER("$8");
@@ -305,45 +170,9 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	register s32 rightSin CTR_PSX_REGISTER("$24");
 	s32 lowerLeftCos, lowerLeftSin, lowerRightCos, lowerRightSin, bottomCos, bottomSin;
 	u32 xy0, xy1, xy2, xy3;
-	POLY_GT4 *p;
-	const struct TrigTable *table;
-	if (!icon)
-		return;
-
-	uv1 = CTR_ReadU32LE(&icon->texLayout.u1);
-	uv0 = CTR_ReadU32LE(&icon->texLayout.u0);
-	width = (s32)(((uv1 & 0xff) - (uv0 & 0xff)) * scale) >> 12;
-	height = (s32)((icon->texLayout.v2 - ((s32)uv0 >> 8 & 0xff)) * scale) >> 12;
-	uv2 = CTR_ReadU32LE(&icon->texLayout.u2);
-	p = (POLY_GT4 *)primMem->cursor;
-	if (transparency)
-	{
-		register u32 page CTR_PSX_REGISTER("$4");
-		code = transparency;
-		CTR_PSX_OBSERVE_VALUE(code);
-		page = uv1 & DECAL_HUD_TPAGE_TRANSPARENCY_MASK;
-		page |= ((code - 1) << 21);
-		tint = ColorCode_GetPacked(&color0);
-		code = (DECAL_HUD_GPU_CODE_POLY_GT4 | DECAL_HUD_GPU_CODE_SEMI_TRANS);
-		CtrGpu_WritePackedUVWord(&p->u1, page);
-	}
-	else
-	{
-		tint = ColorCode_GetPacked(&color0);
-		code = DECAL_HUD_GPU_CODE_POLY_GT4;
-		CtrGpu_WritePackedUVWord(&p->u1, uv1);
-		CTR_PSX_OBSERVE_VALUE(uv1);
-	}
-	CtrGpu_WriteColorCode(&p->r0, ((tint << 8) >> 8) | code);
-
-	// NOTE(aalhendi): Finish the command/color store before setting up the rotated vertices.
-	CTR_PSX_OBSERVE_MEMORY(p->r0);
 	posX &= 0xffff;
-	table = data.trigApprox;
-	CtrGpu_WritePackedUVWord(&p->u0, uv0);
-	CtrGpu_WritePackedUV(&p->u2, uv2);
+	const struct TrigTable *table = data.trigApprox;
 	halfHeight = height >> 1;
-	CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
 	sine = CTR_ReadU32LE(&table[rot & 0x3ff]);
 	// NOTE(aalhendi): Keep full width alive through the trig lookup, then halve it separately.
 	CTR_PSX_OBSERVE_VALUE(width);
@@ -354,9 +183,13 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 		cosine = (s16)sine;
 		sine >>= 16;
 		if (!(rot & 0x800))
+		{
 			cosine = -cosine;
+		}
 		else
+		{
 			sine = -sine;
+		}
 	}
 	else
 	{
@@ -393,25 +226,10 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	xy1 = ((posX + (rightCos >> 12) + (topSin >> 12)) & 0xffff) | ((u32)((u32)posY + (topCos >> 12) - (rightSin >> 12)) << 16);
 	xy2 = ((posX + (lowerLeftCos >> 12) + (bottomSin >> 12)) & 0xffff) | ((u32)((u32)posY + (bottomCos >> 12) - (lowerLeftSin >> 12)) << 16);
 	xy3 = ((posX + (lowerRightCos >> 12) + (bottomSin >> 12)) & 0xffff) | ((u32)((u32)posY + (bottomCos >> 12) - (lowerRightSin >> 12)) << 16);
-	CtrGpu_WritePackedXY(&p->x0, xy0);
-	CtrGpu_WritePackedXY(&p->x1, xy1);
-	CtrGpu_WritePackedXY(&p->x2, xy2);
-	CtrGpu_WritePackedXY(&p->x3, xy3);
-	// NOTE(aalhendi): Retain raw products through the XY stores so their shifts use scratch registers.
-	p->x0 = (s16)posX + Widescreen_ScaleWidth(p->x0 - (s16)posX);
-	p->x1 = (s16)posX + Widescreen_ScaleWidth(p->x1 - (s16)posX);
-	p->x2 = (s16)posX + Widescreen_ScaleWidth(p->x2 - (s16)posX);
-	p->x3 = (s16)posX + Widescreen_ScaleWidth(p->x3 - (s16)posX);
-	CTR_PSX_OBSERVE_VALUE(rightSin);
+	Point points[] = {DecalHUD_Point(xy0), DecalHUD_Point(xy1), DecalHUD_Point(xy2), DecalHUD_Point(xy3)};
+	for (int i = 0; i < 4; i++)
 	{
-		register s32 bottomRightSin CTR_PSX_REGISTER("$8") = lowerRightSin;
-		CTR_PSX_OBSERVE_VALUE(bottomRightSin);
+		points[i].x = (s16)posX + Widescreen_ScaleWidth(points[i].x - (s16)posX);
 	}
-	CtrGpu_WriteColorCode(&p->r1, ColorCode_GetPacked(&color1));
-	CtrGpu_WriteColorCode(&p->r2, ColorCode_GetPacked(&color2));
-	CtrGpu_WriteColorCode(&p->r3, ColorCode_GetPacked(&color3));
-	p->tag = *ot | DECAL_HUD_GPU_TAG_LENGTH_POLY_GT4;
-	*ot = CtrGpu_PrimToOTLink24(p);
-	ScreenElement(primMem, p, icon, SCREEN_ARROW, 0);
-	primMem->cursor = p + 1;
+	DecalHUD_EmitImage(icon, primMem, ot, points, (Color[]){color0, color1, color2, color3}, transparency, SCREEN_ARROW);
 }

@@ -68,7 +68,7 @@ void MTC2(u32 value, s32 reg) { (void)value; (void)reg; }
 u32 MFC2(int reg) { (void)reg; return 0; }
 s32 MFC2_S(s32 reg) { (void)reg; return 0; }
 s32 doCOP2(s32 op) { (void)op; return 0; }
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+void NativeProjection_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
 {
 	(void)key; (void)rotation; (void)translation; (void)bank;
 }

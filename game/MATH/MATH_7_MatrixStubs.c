@@ -279,6 +279,36 @@ void ConvertRotToMatrix_InverseTranspose(MATRIX *m, const SVec3 *rot)
 	MATH_Matrix_InverseTransposeBody(m, (s32)rot->x, (s32)rot->z, (s32)rot->y);
 }
 
+// Keep the same Q12 rounding after each axis for integer visibility tests.
+void CameraView_Rotation(MATRIX *matrix, const SVec3 *rot)
+{
+	u32 sine, cosine;
+	MATH_Matrix_TrigSinCos(rot->y, &sine, &cosine);
+	s16 yaw[3][3] = {{(s16)cosine, 0, (s16)sine}, {0, FP_ONE, 0}, {-(s16)sine, 0, (s16)cosine}};
+	memcpy(matrix->m, yaw, sizeof(yaw));
+
+	if (rot->x)
+	{
+		MATH_Matrix_TrigSinCos(rot->x, &sine, &cosine);
+		for (int i = 0; i < 3; i++)
+		{
+			int y = matrix->m[i][1], z = matrix->m[i][2];
+			matrix->m[i][1] = (y * (s16)cosine + z * (s16)sine) >> 12;
+			matrix->m[i][2] = (z * (s16)cosine - y * (s16)sine) >> 12;
+		}
+	}
+	if (rot->z)
+	{
+		MATH_Matrix_TrigSinCos(rot->z, &sine, &cosine);
+		for (int i = 0; i < 3; i++)
+		{
+			int x = matrix->m[i][0], y = matrix->m[i][1];
+			matrix->m[i][0] = (x * (s16)cosine + y * (s16)sine) >> 12;
+			matrix->m[i][1] = (y * (s16)cosine - x * (s16)sine) >> 12;
+		}
+	}
+}
+
 void ConvertRotToMatrix(MATRIX *m, const SVec3 *rot)
 {
 	u32 sine;

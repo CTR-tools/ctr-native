@@ -13,6 +13,12 @@ u8 *gCTRNativeScratchpadBase;
 
 static u8 scratchpad[0x400];
 static u32 gteData[32];
+NativeConfig g_config;
+NativeProjectionVertex NativeProjection_Read(int slot)
+{
+	const u32 xy = gteData[12 + slot];
+	return (NativeProjectionVertex){(s16)xy + 0.25f, (s16)(xy >> 16) + 0.5f, 1024, xy};
+}
 static u32 gteControl[32];
 static int corners;
 static int lightTransforms;
@@ -91,12 +97,12 @@ int doCOP2(int op)
 static struct
 {
 	struct Instance inst;
-	struct InstDrawPerPlayer view;
-} sampledKart;
+	struct InstDrawPerPlayer views[len(((struct GameTracker *)0)->pushBuffer)];
+} sampledKart, retainedKart;
 
 static struct Instance *ResolveKart(struct Instance *inst)
 {
-	return inst ? &sampledKart.inst : NULL;
+	return inst && inst != &retainedKart.inst ? &sampledKart.inst : NULL;
 }
 
 int main(void)
@@ -111,6 +117,8 @@ int main(void)
 	{
 		u32 words[128];
 		POLY_FT4 quad;
+		struct NativeProjectedQuad nativeQuad;
+		struct NativeEffectLine nativeLine;
 		struct ParticleSpecialPacket line;
 	} packets;
 	u32 *prim = packets.words;
@@ -194,14 +202,112 @@ int main(void)
 	exhaust.owner.driverInst = &original;
 	struct Particle saved = exhaust;
 	u32 privateOT[2] = {0x00ffffff, 0x00ffffff};
-	sampledKart.view.instFlags = DRAW_SUCCESSFUL;
-	sampledKart.view.depthOffset[1] = 1;
-	sampledKart.view.otRangeNormal = (int)(uintptr_t)privateOT;
+	sampledKart.views[0].instFlags = DRAW_SUCCESSFUL;
+	sampledKart.views[0].depthOffset[1] = 1;
+	sampledKart.views[0].otRangeNormal = (int)(uintptr_t)privateOT;
 	backBuffer.primMem.guardEnd = prim + 128;
 	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
 	CHECK(privateOT[1] == NativeGpuLinks_FromHostPointer(prim));
 	CHECK(ot[4] == 0x00ffffff);
 	CHECK(memcmp(&saved, &exhaust, sizeof(saved)) == 0);
+
+	CTR_TEST_SECTION("retained multiplayer karts keep their exhaust in sampled views");
+	retainedKart.inst.flags = PUSHBUFFER_EXISTS | PIXEL_LOD;
+	retainedKart.views[0].instFlags = DRAW_SUCCESSFUL;
+	retainedKart.views[0].otRangeNormal = (int)(uintptr_t)privateOT;
+	privateOT[0] = privateOT[1] = 0x00ffffff;
+	exhaust.owner.driverInst = &retainedKart.inst;
+	game.JitPools.particle = (struct JitPool){.ptrPoolData = &exhaust, .maxItems = 1, .itemSize = sizeof(exhaust)};
+	game.particleList_ordinary = &exhaust;
+	ParticleMotion_Begin(&game);
+	backBuffer.primMem.cursor = prim;
+	Particle_RenderList(&pushBuffer, &exhaust);
+	CHECK(privateOT[0] == NativeGpuLinks_FromHostPointer(prim));
+	uintptr_t end = (uintptr_t)backBuffer.primMem.cursor;
+	CHECK(ParticleMotion_PrepareReplay((uintptr_t)prim, end));
+	struct Particle *sample = ParticleMotion_Sample(&exhaust, FP_ONE / 2);
+	u32 *replacement = backBuffer.primMem.cursor;
+	Particle_RenderView(&game, &pushBuffer, sample, ResolveKart);
+	CHECK(particleMotion.words && particleMotion.replacements[0] == replacement);
+	CHECK(getlen(replacement) == getlen(prim) && ot[4] == 0x00ffffff);
+	CHECK(privateOT[0] == NativeGpuLinks_FromHostPointer(prim));
+	CHECK(ParticleMotion_PrepareReplay((uintptr_t)prim, end) && !particleMotion.replacements[0]);
+	ParticleMotion_Reset();
+
+	// The other camera uses a flat kart image, without a private depth range.
+	retainedKart.views[0].instFlags |= PUSHBUFFER_EXISTS;
+	privateOT[0] = 0x00ffffff;
+	backBuffer.primMem.cursor = prim;
+	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+	CHECK(ot[4] == NativeGpuLinks_FromHostPointer(prim));
+	CHECK(privateOT[0] == 0x00ffffff && privateOT[1] == 0x00ffffff);
+	ot[4] = 0x00ffffff;
+	retainedKart.views[0].instFlags = 0;
+	backBuffer.primMem.cursor = prim;
+	Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+	CHECK(backBuffer.primMem.cursor == prim);
+	exhaust = saved;
+
+	CTR_TEST_SECTION("native particles retain precise corners and line colours");
+	g_config.renderer = RENDERER_NATIVE;
+	backBuffer.primMem.cursor = prim;
+	particle.flagsSetColor = 0;
+	corners = 0;
+	pushBuffer.rect.w = 512;
+	pushBuffer.rect.h = 240;
+	pushBuffer.distanceToScreen_PREV = 256;
+	pushBuffer.matrix_ViewProj.m[0][1] = 0;
+	for (int axis = 0; axis < 3; axis++)
+	{
+		pushBuffer.matrix_ViewProj.m[axis][axis] = FP_ONE;
+	}
+	pushBuffer.matrix_Camera.t[2] = -256;
+	particle.axis[PARTICLE_AXIS_POS_X].startVal = 64;
+	particle.axis[PARTICLE_AXIS_SCALE_Y_OR_LINE_PREV_Y].startVal = 128;
+	icon.texLayout.v3 = 20;
+	Particle_RenderList(&pushBuffer, &particle);
+	CHECK(backBuffer.primMem.cursor == prim + NATIVE_QUAD_WORDS + 1);
+	CHECK(packets.nativeQuad.points[0].x == 240.25f && packets.nativeQuad.points[2].x == 272.25f);
+	CHECK(packets.nativeQuad.points[3].w == 1024);
+	backBuffer.primMem.cursor = prim;
+	particle.flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
+	particle.axis[PARTICLE_AXIS_ICON_FRAME_OR_LINE_COLOR].startVal = 0x11223344;
+	Particle_RenderList(&pushBuffer, &particle);
+	CHECK(backBuffer.primMem.cursor == prim + NATIVE_EFFECT_LINE_WORDS + 1);
+	CHECK(packets.nativeLine.points[0].x == 256.25f && packets.nativeLine.points[1].y == 120.5f);
+	CHECK(corners == 0);
+	particle.axis[PARTICLE_AXIS_POS_X].startVal = 0;
+	particle.axis[PARTICLE_AXIS_SCALE_Y_OR_LINE_PREV_Y].startVal = 0;
+	pushBuffer.matrix_Camera.t[2] = 0;
+	CHECK(packets.nativeLine.endColor == 0x11223344 && packets.nativeLine.drawMode == PARTICLE_GPU_DRAWMODE_BASE);
+	backBuffer.primMem.cursor = prim;
+	backBuffer.primMem.guardEnd = prim + NATIVE_EFFECT_LINE_WORDS;
+	Particle_RenderList(&pushBuffer, &particle);
+	CHECK(backBuffer.primMem.cursor == prim);
+	backBuffer.primMem.guardEnd = prim + len(packets.words);
+	g_config.renderer = RENDERER_CLASSIC;
+	ot[4] = 0x00ffffff;
+
+	CTR_TEST_SECTION("each camera links exhaust only into its own sampled kart range");
+	for (size_t camera = 1; camera < len(sampledKart.views); camera++)
+	{
+		struct InstDrawPerPlayer *view = &sampledKart.views[camera];
+		u32 otherOT[2] = {0x00ffffff, 0x00ffffff};
+		view->instFlags = DRAW_SUCCESSFUL;
+		view->otRangeNormal = (int)(uintptr_t)otherOT;
+		view->depthOffset[0] = view->depthOffset[1] = 0;
+		pushBuffer.cameraID = (u16)camera;
+		privateOT[1] = 0x00ffffff;
+		backBuffer.primMem.cursor = prim;
+		Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+		CHECK(otherOT[0] == NativeGpuLinks_FromHostPointer(prim));
+		CHECK(privateOT[1] == 0x00ffffff && ot[4] == 0x00ffffff);
+		view->instFlags = 0;
+		backBuffer.primMem.cursor = prim;
+		Particle_RenderView(&game, &pushBuffer, &exhaust, ResolveKart);
+		CHECK(backBuffer.primMem.cursor == prim && memcmp(&saved, &exhaust, sizeof(saved)) == 0);
+	}
+	pushBuffer.cameraID = 0;
 
 	CTR_TEST_SECTION("oscillator configuration and fork particle update guards");
 	struct ParticleEmitter emitter = {0};
@@ -230,3 +336,5 @@ int main(void)
 
 	return CtrTest_Summary();
 }
+
+#include <platform/native_prim.c>

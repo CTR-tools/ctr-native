@@ -454,6 +454,8 @@ ctr_add_test_suite(test_draw_distance
     SOURCES graphics/test_draw_distance.c
 )
 
+ctr_add_test_suite(test_level_mesh SOURCES graphics/test_level_mesh.c)
+target_compile_definitions(test_level_mesh PRIVATE CTR_DIAGNOSTICS)
 ctr_add_test_suite(test_level_lod
     SOURCES test_level_lod.c
 )

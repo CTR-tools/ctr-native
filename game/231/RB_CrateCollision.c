@@ -142,10 +142,7 @@ int RB_CrateWeapon_ThCollide(struct Thread *crateThread, struct Thread *collidin
 				posWorld.x = (s16)crateInst->matrix.t[0];
 				posWorld.y = (s16)crateInst->matrix.t[1];
 				posWorld.z = (s16)crateInst->matrix.t[2];
-				RB_Pickup_SetCamera(driver);
-				CTR_GteLoadPositionV0(&posWorld);
-				gte_rtps();
-				CTR_GteStorePositionXY(posScreen.coords);
+				RB_Pickup_Project(driver, &posWorld, &posScreen);
 
 				driver->PickupTimeboxHUD.startX = posScreen.coords[0] + GAME_TRACKER->pushBuffer[driver->driverID].rect.x;
 				driver->PickupTimeboxHUD.startY = posScreen.coords[1] + GAME_TRACKER->pushBuffer[driver->driverID].rect.y;
@@ -261,10 +258,7 @@ int RB_CrateFruit_ThCollide(struct Thread *crateThread, struct Thread *colliding
 				posWorld.x = (s16)driver->instSelf->matrix.t[0];
 				posWorld.y = (s16)driver->instSelf->matrix.t[1];
 				posWorld.z = (s16)driver->instSelf->matrix.t[2];
-				RB_Pickup_SetCamera(driver);
-				CTR_GteLoadPositionV0(&posWorld);
-				gte_rtps();
-				CTR_GteStorePositionXY(playerScreen.coords);
+				RB_Pickup_Project(driver, &posWorld, &playerScreen);
 
 				driver->PickupWumpaHUD.startX = playerScreen.coords[0] + GAME_TRACKER->pushBuffer[driver->driverID].rect.x;
 				driver->PickupWumpaHUD.startY = playerScreen.coords[1] + GAME_TRACKER->pushBuffer[driver->driverID].rect.y - 0x14;
@@ -279,10 +273,7 @@ int RB_CrateFruit_ThCollide(struct Thread *crateThread, struct Thread *colliding
 				posWorld.x = (s16)driver->instSelf->matrix.t[0];
 				posWorld.y = (s16)driver->instSelf->matrix.t[1];
 				posWorld.z = (s16)driver->instSelf->matrix.t[2];
-				RB_Pickup_SetCamera(driver);
-				CTR_GteLoadPositionV0(&posWorld);
-				gte_rtps();
-				CTR_GteStorePositionXY(weaponScreen.coords);
+				RB_Pickup_Project(driver, &posWorld, &weaponScreen);
 
 				driver->PickupWumpaHUD.startX = weaponScreen.coords[0] + GAME_TRACKER->pushBuffer[driver->driverID].rect.x;
 				driver->PickupWumpaHUD.startY = weaponScreen.coords[1] + GAME_TRACKER->pushBuffer[driver->driverID].rect.y - 0x14;
@@ -432,10 +423,7 @@ int RB_CrateTime_ThCollide(struct Thread *crateThread, struct Thread *driverTh, 
 			posWorld.x = (s16)crateInst->matrix.t[0];
 			posWorld.y = (s16)crateInst->matrix.t[1];
 			posWorld.z = (s16)crateInst->matrix.t[2];
-			RB_Pickup_SetCamera(driver);
-			CTR_GteLoadPositionV0(&posWorld);
-			gte_rtps();
-			CTR_GteStorePositionXY(posScreen.coords);
+			RB_Pickup_Project(driver, &posWorld, &posScreen);
 
 			driver->PickupTimeboxHUD.startX = posScreen.coords[0] + GAME_TRACKER->pushBuffer[driver->driverID].rect.x;
 			driver->PickupTimeboxHUD.startY = posScreen.coords[1] + GAME_TRACKER->pushBuffer[driver->driverID].rect.y;

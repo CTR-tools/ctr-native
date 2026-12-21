@@ -1,3 +1,5 @@
+#include "../RenderBucket/ScreenPanel.h"
+#include "../RenderBucket/ScreenImage.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <custom-tracks/track_map_view.h>
@@ -814,23 +816,10 @@ void UI_RenderFrame_Racing()
 					return;
 				}
 
-				CtrGpu_WriteColorCode(&TurboCounterBar->r0, 0x3800c8ff);
-				CtrGpu_WriteColorCode(&TurboCounterBar->r1, 0x3800c8ff);
-				CtrGpu_WriteColorCode(&TurboCounterBar->r2, 0x380000ff);
-				CtrGpu_WriteColorCode(&TurboCounterBar->r3, 0x380000ff);
-				TurboCounterBar->x0 = turboCountPos.x - 0xaa;
-				TurboCounterBar->y0 = turboCountPos.y + 9;
-				TurboCounterBar->x1 = turboCountPos.x + 0x32;
-				TurboCounterBar->y1 = turboCountPos.y + 9;
-				TurboCounterBar->x2 = turboCountPos.x - 0x96;
-				TurboCounterBar->y2 = turboCountPos.y + 0x12;
-				TurboCounterBar->x3 = turboCountPos.x + 0x32;
-				TurboCounterBar->y3 = turboCountPos.y + 0x12;
-
-				// pointer to OT memory
-				primMemCurr = gGT->pushBuffer_UI.ptrOT;
-
-				addPolyG4(primMemCurr, TurboCounterBar);
+				const Point points[] = {{turboCountPos.x - 0xaa, turboCountPos.y + 9}, {turboCountPos.x + 0x32, turboCountPos.y + 9},
+				                        {turboCountPos.x - 0x96, turboCountPos.y + 0x12}, {turboCountPos.x + 0x32, turboCountPos.y + 0x12}};
+				ScreenPanel_Write(TurboCounterBar, points, (u32[]){0x00c8ff, 0x00c8ff, 0x0000ff, 0x0000ff});
+				AddPrim(gGT->pushBuffer_UI.ptrOT, TurboCounterBar);
 			}
 		}
 	}
@@ -1310,13 +1299,25 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 		u8 u1 = u0 + (u8)viewport->w;
 		u8 v1 = v0 + (u8)viewport->h;
 
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const u8 shade = driver->numWumpas >= DRIVER_WUMPA_JUICED_COUNT ? (u8)sdata->wumpaShineResult : 0x80;
+			struct NativeScreenFlat *flat = (void *)prim;
+			ScreenImage_Rect(flat, (Point){posX, posY}, (Point){posX + viewport->w, posY + viewport->h},
+			                 getTPage(TEXPAGE_COLOR_15BIT, TRANS_50, (u32)viewport->x, (u32)viewport->y),
+			                 false, shade * 0x010101u, u0, v0, u1, v1);
+			ScreenElement(&gGT->backBuffer->primMem, flat, driver, SCREEN_WUMPA, 0);
+			gGT->backBuffer->primMem.cursor = flat + 1;
+			AddPrim(gGT->pushBuffer_UI.ptrOT, flat);
+			continue;
+		}
 		prim->tag = 0x09000000;
 		CtrGpu_WriteColorCode(&prim->r0, 0x2c808080);
 
-		CtrGpu_WritePackedXY(&prim->x0, (u16)posX | ((u32)(u16)posY << 16));
-		CtrGpu_WritePackedXY(&prim->x1, (u16)(posX + viewport->w) | ((u32)(u16)posY << 16));
-		CtrGpu_WritePackedXY(&prim->x2, (u16)posX | ((u32)(u16)(posY + viewport->h) << 16));
-		CtrGpu_WritePackedXY(&prim->x3, (u16)(posX + viewport->w) | ((u32)(u16)(posY + viewport->h) << 16));
+		CtrGpu_WriteScreenXY(&prim->x0, (u16)posX | ((u32)(u16)posY << 16));
+		CtrGpu_WriteScreenXY(&prim->x1, (u16)(posX + viewport->w) | ((u32)(u16)posY << 16));
+		CtrGpu_WriteScreenXY(&prim->x2, (u16)posX | ((u32)(u16)(posY + viewport->h) << 16));
+		CtrGpu_WriteScreenXY(&prim->x3, (u16)(posX + viewport->w) | ((u32)(u16)(posY + viewport->h) << 16));
 
 		CtrGpu_WritePackedUV(&prim->u0, (u16)u0 | ((u16)v0 << 8));
 		CtrGpu_WritePackedUV(&prim->u1, (u16)u1 | ((u16)v0 << 8));

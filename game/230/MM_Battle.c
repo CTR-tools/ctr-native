@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenImage.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <character_icon.h>
@@ -193,6 +194,21 @@ void MM_Battle_DrawIcon_Weapon(struct Icon *icon, u32 posX, s32 posY, struct Pri
 	packedY = (u32)posY << 0x10;
 	uv2 = CTR_ReadU32AlignedLE(&drawIcon->texLayout.u2);
 	packet = (CtrPackedU32 *)packetMem->cursor;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const int w = (iconRotation & 1) ? scaledHeight : scaledWidth;
+		const int h = (iconRotation & 1) ? scaledWidth : scaledHeight;
+		const int inset = Widescreen_CenteredEdgeShift(w);
+		const Point a = {drawX + inset, posY}, b = {drawX + w - inset, posY + h};
+		const Point corners[] = {a, {b.x, a.y}, {a.x, b.y}, b};
+		struct NativeScreenFlat *flat = packetMem->cursor;
+		ScreenImage_Flat(flat, drawIcon, a, b, ScreenImage_Page(drawIcon, iconTransparency), iconTransparency != 0, *iconColor);
+		ScreenImage_Rotate(flat->image.points, corners, iconRotation);
+		AddPrim(orderingTable, flat);
+		ScreenElement(packetMem, flat, icon, SCREEN_BATTLE_ICON, 0);
+		packetMem->cursor = flat + 1;
+		return;
+	}
 
 	{
 		register u32 code CTR_PSX_REGISTER("$2");

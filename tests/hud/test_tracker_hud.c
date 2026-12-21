@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <common.h>
+#include <platform/graphics/native_order.h>
 #include <math.h>
 
 NativeConfig g_config;
@@ -103,6 +104,7 @@ int main(void)
 {
 	struct Driver driver;
 
+	g_config.renderer = RENDERER_CLASSIC;
 	sdata->gGT = &s_tracker;
 	s_tracker.backBuffer = &s_backBuffer;
 	s_backBuffer.primMem.guardEnd = s_prims + TEST_PRIM_COUNT - 1;
@@ -135,6 +137,10 @@ int main(void)
 		u32 root = (u32)pixelOffsets[i] * TEST_TRACKER_DIVISOR;
 		int prims = DrawTracker(&driver, root * root, DYNAMIC_ROCKET);
 		CTR_TEST_CHECK_EQ(prims, UI_TRACKER_SIDE_COUNT * 2, "each side draws its border and fill triangles");
+		for (int j = 0; j < prims; j++)
+		{
+			CTR_TEST_CHECK_EQ(getlen(&s_prims[j]), 6, "classic tracker keeps the G3 length");
+		}
 		CTR_TEST_CHECK_EQ(s_lockSquares, 1, "the square accompanies the brackets");
 	}
 
@@ -155,7 +161,23 @@ int main(void)
 	CTR_TEST_CHECK_EQ(prims, 0, "an orb more than 16000 units behind draws no brackets");
 	CTR_TEST_CHECK_EQ(s_lockSquares, 1, "the orb still shows the lock-on square");
 
+	CTR_TEST_SECTION("native tracker triangles retain their command headers");
+	g_config.renderer = RENDERER_NATIVE;
+	SceneOrder_Begin(&s_ot, 1);
+	ResetTracker(&driver);
+	u32 root = TEST_ON_SCREEN_PIXELS * TEST_TRACKER_DIVISOR;
+	prims = DrawTracker(&driver, root * root, DYNAMIC_ROCKET);
+	CTR_TEST_CHECK_EQ(prims, UI_TRACKER_SIDE_COUNT * 2, "both sides draw");
+	for (int i = 0; i < prims; i++)
+	{
+		CTR_TEST_CHECK_EQ(CTR_GPU_ReadTagWord(&s_prims[i]), NativeCommand_Header(NATIVE_SCREEN_TRIANGLE_WORDS),
+		                  "native tracker keeps the triangle header");
+	}
+	SceneOrder_Shutdown();
+
 	return CtrTest_Summary();
 }
 
 struct ScreenElementCapture screenElements;
+
+#include <platform/native_prim.c>

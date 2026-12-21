@@ -1,6 +1,6 @@
+#include "../RenderBucket/ScreenPanel.h"
 #include <common.h>
-#include <platform/graphics/native_draw_distance.h>
-#include "../RenderLevel/RenderLevelLod.h"
+#include <platform/native_bench.h>
 #include "../UI/UI_FinalLap.h"
 #include "../UI/UI_CupStandings.h"
 #include "../DotLights.h"
@@ -25,19 +25,31 @@
 volatile int gCtrDebugSkipLevelGeometry = 0;
 #endif
 
+static struct RenderSpan RenderDispEnv_World(struct GameTracker *gGT);
+static bool RenderLevel_StartSectors(struct GameTracker *game, struct Level *level, struct mesh_info *mesh);
+static void RenderLevel_FinishSectors(void);
+
 static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 {
 	static int lastAspectRatio = -1;
-	if (lastAspectRatio != g_config.aspectRatio)
+	static int lastRenderer = -1;
+	if (lastAspectRatio != g_config.aspectRatio || lastRenderer != g_config.renderer)
 	{
-		PushBuffer_SetMatrixVP(&gGT->pushBuffer_UI);
+		PushBuffer_SetUIProjection(&gGT->pushBuffer_UI);
 		if (sdata->ptrPushBufferUI != 0)
 		{
 			struct PushBuffer *wumpa = (struct PushBuffer *)(u32)sdata->ptrPushBufferUI;
 			wumpa->matrix_ViewProj = gGT->pushBuffer_UI.matrix_ViewProj;
 		}
 		lastAspectRatio = g_config.aspectRatio;
+		lastRenderer = g_config.renderer;
 	}
+}
+
+static bool MainFrame_GridBenchmark(const struct GameTracker *game)
+{
+	return NativeBench_Grid16() && game->boolDemoMode && game->levelID == NativeBench_LevelID() &&
+	       (game->levelID == DINGO_CANYON || NativeBench_SunsetGrid()) && sdata->Loading.stage == LOAD_IDLE;
 }
 
 bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepads, struct Level *lev)
@@ -99,6 +111,43 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 
 	MainFrame_UpdateUIProjection(gGT);
 
+	if (MainFrame_GridBenchmark(gGT))
+	{
+		// The opening straights face opposite directions along Z.
+		enum {
+			TRAILING_DISTANCE = 800, CAMERA_PITCH = 1740, HALF_TURN = 2048,
+			DINGO_CENTER = 770, DINGO_HEIGHT = 3020, SUNSET_CENTER = -2140, SUNSET_HEIGHT = -300,
+		};
+		const bool sunset = NativeBench_SunsetGrid();
+		const int direction = sunset ? -1 : 1;
+		struct PushBuffer *view = &gGT->pushBuffer[0];
+		int rear = INT16_MIN;
+		for (size_t i = 0; i < len(gGT->drivers); i++)
+		{
+			const struct Driver *driver = gGT->drivers[i];
+			if (driver)
+			{
+				int depth = direction * (driver->posCurr.z >> 8);
+				if (depth > rear)
+				{
+					rear = depth;
+				}
+			}
+		}
+		if (rear != INT16_MIN)
+		{
+			view->pos = (SVec3){sunset ? SUNSET_CENTER : DINGO_CENTER,
+			                    sunset ? SUNSET_HEIGHT : DINGO_HEIGHT,
+			                    direction * (rear + TRAILING_DISTANCE)};
+			view->rot = (SVec3){CAMERA_PITCH, sunset ? HALF_TURN : 0, 0};
+			view->distanceToScreen_PREV = 256;
+			if (NATIVE_PGXP_ACTIVE())
+			{
+				NativePgxp_ClearPosition(&view->pos);
+				NativePgxp_ClearPosition(&view->rot);
+			}
+		}
+	}
 	CameraView_PrepareTick(gGT);
 	WeatherFrame_UpdateIntensity(gGT);
 	DropRain_MakeSound(gGT);
@@ -145,6 +194,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	RenderAllBoxSceneSplitLines(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
+	bool sectorsStarted = RenderLevel_StartSectors(gGT, lev, ptr_mesh_info);
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_QUEUE_INSTANCES);
 	RenderBucket_QueueAllInstances(gGT);
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_QUEUE_INSTANCES);
@@ -162,7 +212,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		renderCapture.layers.particles = (struct RenderSpan){particleStart, (uintptr_t)gGT->backBuffer->primMem.cursor};
 	}
 
-	RenderDispEnv_World(gGT); // == RenderDispEnv_World ==
+	renderCapture.layers.worldResume = RenderDispEnv_World(gGT);
 
 	if (useMultiplayerDecals)
 	{
@@ -193,6 +243,11 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 	renderCapture.screen.fades.end = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_EFFECTS);
 
+	if (sectorsStarted)
+	{
+		RenderLevel_FinishSectors();
+	}
+
 	if (((gGT->renderFlags & RENDER_FLAG_DRAW_LEVEL) != 0) && (ptr_mesh_info != 0))
 	{
 #ifdef CTR_INTERNAL
@@ -207,7 +262,7 @@ bool MainFrame_BuildScene(struct GameTracker *gGT, struct GamepadSystem *gGamepa
 		}
 
 		MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_POST_LEVEL);
-		RenderDispEnv_World(gGT); // == RenderDispEnv_World ==
+		renderCapture.layers.worldStart = RenderDispEnv_World(gGT);
 
 		if (((gGT->hudFlags & HUD_FLAG_RACE_HUD) != 0) && (gGT->numPlyrCurrGame > 1) &&
 		    ((gGT->gameMode1 & PAUSE_ALL) == 0 || !g_config.livePauseBackground))
@@ -592,6 +647,10 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 		lod |= 4;
 	}
 
+	if (renderCapture.renderer.nativeModels)
+	{
+		NativeModels_Begin(false);
+	}
 	RBI = RenderBucket_QueueLevInstances(&gGT->cameraDC[0], &gGT->backBuffer->otMem, gGT->ptrRenderBucketInstance, (u8)sdata->LOD[lod], numPlyrCurrGame,
 	                                     gGT->gameMode1 & PAUSE_ALL);
 
@@ -617,8 +676,9 @@ void RenderAllNormalParticles(struct GameTracker *gGT)
 	}
 }
 
-void RenderDispEnv_World(struct GameTracker *gGT)
+static struct RenderSpan RenderDispEnv_World(struct GameTracker *gGT)
 {
+	uintptr_t first = (uintptr_t)gGT->backBuffer->primMem.cursor;
 	int i;
 	struct PushBuffer *pb;
 	for (i = 0; i < gGT->numPlyrCurrGame; i++)
@@ -626,6 +686,7 @@ void RenderDispEnv_World(struct GameTracker *gGT)
 		pb = &gGT->pushBuffer[i];
 		PushBuffer_SetDrawEnv_Normal(&pb->ptrOT[0x3ff], pb, gGT->backBuffer, 0, 0);
 	}
+	return (struct RenderSpan){first, (uintptr_t)gGT->backBuffer->primMem.cursor};
 }
 
 // I need a better name
@@ -694,7 +755,7 @@ void RenderBucket_ExecuteAllInstances(struct GameTracker *gGT)
 		return;
 	}
 
-	RenderBucket_Execute(gGT->ptrRenderBucketInstance, &gGT->backBuffer->primMem);
+	RenderBucket_Execute(gGT, gGT->ptrRenderBucketInstance, false, MainFrame_GridBenchmark(gGT));
 }
 
 void RenderAllTires(struct GameTracker *gGT)
@@ -752,208 +813,6 @@ void RenderAllHeatParticles(struct GameTracker *gGT)
 	Torch_Main(gGT->particleList_heatWarp, &gGT->pushBuffer[0], &gGT->backBuffer->primMem, gGT->numPlyrCurrGame, gGT->swapchainIndex * 0x128);
 }
 
-static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
-{
-	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
-	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
-	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance,
-	                      NATIVE_PGXP_TEXTURES_ACTIVE());
-
-	RenderLists_PreInit();
-}
-
-static void RenderLevel_DrawViews(struct GameTracker *gGT, struct Level *level1, struct mesh_info *ptr_mesh_info, bool prepare)
-{
-	int i;
-	int numPlyrCurrGame;
-	struct PushBuffer *pushBuffer;
-
-	if (level1 == 0)
-	{
-		return;
-	}
-
-	if (ptr_mesh_info == 0)
-	{
-		return;
-	}
-
-	numPlyrCurrGame = gGT->numPlyrCurrGame;
-	if ((numPlyrCurrGame == 1) || sdata->highDetailSplitScreenLevel)
-	{
-		RenderAllLevelGeometry_Init1PLodScratch(gGT);
-	}
-
-	if (numPlyrCurrGame == 1)
-	{
-		CTR_ClearRenderLists_1P2P(gGT, 1);
-
-		// if no SCVert
-		if (prepare && (level1->configFlags & 4) == 0)
-		{
-			// assume OVert (no primitives generated here)
-			AnimateWater1P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0]);
-		}
-
-		else if (prepare)
-		{
-			// draw SCVert (no primitives generated here
-			AnimateQuad(gGT->timer << 7, level1->numSCVert, level1->ptrSCVert, gGT->visMem1->visSCVertList[0]);
-		}
-
-		// camera of player 1
-		pushBuffer = &gGT->pushBuffer[0];
-		gGT->bspLeafsDrawn = 0;
-
-		gGT->bspLeafsDrawn += RenderLists_Init1P2P(ptr_mesh_info->bspRoot, gGT->visMem1->visLeafList[0], pushBuffer, (u32)&gGT->LevRenderLists[0],
-		                                           gGT->visMem1->bspList[0], numPlyrCurrGame);
-
-		// 226-229
-		DrawLevelOvr1P(&gGT->LevRenderLists[0], pushBuffer, (struct BSP *)ptr_mesh_info, &gGT->backBuffer->primMem, gGT->visMem1->visFaceList[0],
-		               level1->ptr_tex_waterEnvMap); // waterEnvMap?
-
-		DrawSky_Full(level1->ptr_skybox, pushBuffer, &gGT->backBuffer->primMem);
-
-		// skybox gradient
-		if ((level1->configFlags & 1) != 0)
-		{
-			goto SkyboxGlow;
-		}
-
-		return;
-	}
-
-	if (numPlyrCurrGame == 2)
-	{
-		const int *visFaceLists[2] = {gGT->visMem1->visFaceList[0], gGT->visMem1->visFaceList[1]};
-
-		CTR_ClearRenderLists_1P2P(gGT, 2);
-
-		// if no SCVert
-		if (prepare && (level1->configFlags & 4) == 0)
-		{
-			// assume OVert (no primitives generated here)
-			AnimateWater2P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0],
-			               gGT->visMem1->visOVertList[1]);
-		}
-
-		RenderLists_PreInit();
-		gGT->bspLeafsDrawn = 0;
-
-		for (i = 0; i < numPlyrCurrGame; i++)
-		{
-			gGT->bspLeafsDrawn += RenderLists_Init1P2P(ptr_mesh_info->bspRoot, gGT->visMem1->visLeafList[i], &gGT->pushBuffer[i], (u32)&gGT->LevRenderLists[i],
-			                                           gGT->visMem1->bspList[i], sdata->highDetailSplitScreenLevel ? 1 : numPlyrCurrGame);
-		}
-
-		// 226-229
-		if (sdata->highDetailSplitScreenLevel)
-		{
-			DrawLevelOvr1P_DrawMultiViewport(&gGT->LevRenderLists[0], &gGT->pushBuffer[0], (struct BSP *)ptr_mesh_info, &gGT->backBuffer->primMem,
-			                                  visFaceLists, 2, level1->ptr_tex_waterEnvMap);
-		}
-		else
-		{
-			DrawLevelOvr2P(&gGT->LevRenderLists[0], &gGT->pushBuffer[0], (struct BSP *)ptr_mesh_info, &gGT->backBuffer->primMem, visFaceLists[0],
-			               visFaceLists[1], level1->ptr_tex_waterEnvMap);
-		}
-
-		goto SkyboxGlow;
-	}
-
-	// 3P or 4P
-	const int *visFaceLists[4] = {gGT->visMem1->visFaceList[0], gGT->visMem1->visFaceList[1], gGT->visMem1->visFaceList[2],
-	                              gGT->visMem1->visFaceList[3]};
-	if (sdata->highDetailSplitScreenLevel)
-	{
-		CTR_ClearRenderLists_1P2P(gGT, numPlyrCurrGame);
-	}
-	else
-	{
-		CTR_ClearRenderLists_3P4P(gGT, numPlyrCurrGame);
-	}
-
-	// if no SCVert
-	if (prepare && (level1->configFlags & 4) == 0)
-	{
-		if (numPlyrCurrGame == 3)
-		{
-			// assume OVert (no primitives generated here)
-			AnimateWater3P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0],
-			               gGT->visMem1->visOVertList[1], gGT->visMem1->visOVertList[2]);
-		}
-
-		else // 4P mode
-		{
-			// assume OVert (no primitives generated here)
-			AnimateWater4P(gGT->timer, level1->numWaterVertices, level1->ptr_water, level1->ptr_tex_waterEnvMap, gGT->visMem1->visOVertList[0],
-			               gGT->visMem1->visOVertList[1], gGT->visMem1->visOVertList[2], gGT->visMem1->visOVertList[3]);
-		}
-	}
-
-	RenderLists_PreInit();
-	gGT->bspLeafsDrawn = 0;
-
-	for (i = 0; i < numPlyrCurrGame; i++)
-	{
-		if (sdata->highDetailSplitScreenLevel)
-		{
-			gGT->bspLeafsDrawn += RenderLists_Init1P2P(ptr_mesh_info->bspRoot, gGT->visMem1->visLeafList[i], &gGT->pushBuffer[i],
-			                                           (u32)&gGT->LevRenderLists[i], gGT->visMem1->bspList[i], 1);
-		}
-		else
-		{
-			gGT->bspLeafsDrawn += RenderLists_Init3P4P(ptr_mesh_info->bspRoot, gGT->visMem1->visLeafList[i], &gGT->pushBuffer[i],
-			                                           (u32)&gGT->LevRenderLists[i], gGT->visMem1->bspList[i]);
-		}
-	}
-
-	if (sdata->highDetailSplitScreenLevel)
-	{
-		DrawLevelOvr1P_DrawMultiViewport(&gGT->LevRenderLists[0], &gGT->pushBuffer[0], (struct BSP *)ptr_mesh_info, &gGT->backBuffer->primMem,
-		                                  visFaceLists, numPlyrCurrGame, level1->ptr_tex_waterEnvMap);
-		goto SkyboxGlow;
-	}
-
-	if (numPlyrCurrGame == 3)
-	{
-		// 226-229
-		DrawLevelOvr3P(&gGT->LevRenderLists[0], &gGT->pushBuffer[0], (struct BSP *)ptr_mesh_info, &gGT->backBuffer->primMem, visFaceLists[0],
-		               visFaceLists[1], visFaceLists[2],
-		               level1->ptr_tex_waterEnvMap); // waterEnvMap?
-	}
-
-	else // 4P mode
-	{
-		// 226-229
-		DrawLevelOvr4P(&gGT->LevRenderLists[0], &gGT->pushBuffer[0], (struct BSP *)ptr_mesh_info, &gGT->backBuffer->primMem, visFaceLists[0],
-		               visFaceLists[1], visFaceLists[2], visFaceLists[3],
-		               level1->ptr_tex_waterEnvMap); // waterEnvMap?
-	}
-
-SkyboxGlow:
-
-	// skybox gradient
-	for (i = 0; i < numPlyrCurrGame; i++)
-	{
-		pushBuffer = &gGT->pushBuffer[i];
-		CAM_SkyboxGlow(&level1->glowGradient[0], pushBuffer, &gGT->backBuffer->primMem, &pushBuffer->ptrOT[0x3ff]);
-	}
-
-	return;
-}
-
-void RenderAllLevelGeometry(struct GameTracker *game, struct Level *level, struct mesh_info *mesh)
-{
-	int animated = 0;
-	if (level && !renderCapture.hudOnly && renderCapture.valid && renderHistory.consecutive)
-	{
-		animated = (level->configFlags & 4) ? level->numSCVert : level->numWaterVertices;
-	}
-	WaterMotion_Begin(&renderHistory.water, mesh, animated);
-	RenderLevel_DrawViews(game, level, mesh, true);
-}
-
 void WindowBoxLines(struct GameTracker *gGT)
 {
 	int i;
@@ -999,26 +858,7 @@ void WindowDivsionLines(struct GameTracker *gGT)
 	{
 		p = gGT->backBuffer->primMem.cursor;
 
-		// set R, G, B, CODE, all to zero,
-		// this makes black color, and invalid CODE
-		CtrGpu_WriteColorCode(&p->r0, 0);
-
-		// this sets CODE to the proper value
-		setPolyF4(p);
-
-		// Make four (x,y) coordinates
-		p->y0 = 0x6a;
-		p->y1 = 0x6a;
-		p->x0 = 0;
-		p->x1 = 0x200;
-
-		p->x2 = 0;
-		p->y2 = 0x6e;
-		p->x3 = 0x200;
-		p->y3 = 0x6e;
-
-		// Draw a bar from left to right,
-		// dividing the screen in half on top and bottom
+		ScreenPanel_Bar(p, (Point){0, 0x6a}, (Point){0x200, 0x6e}, 0);
 		AddPrim(&gGT->pushBuffer_UI.ptrOT[3], p);
 
 		gGT->backBuffer->primMem.cursor = (void *)(p + 1);
@@ -1030,26 +870,7 @@ void WindowDivsionLines(struct GameTracker *gGT)
 
 		p = gGT->backBuffer->primMem.cursor;
 
-		// set R, G, B, CODE, all to zero,
-		// this makes black color, and invalid CODE
-		CtrGpu_WriteColorCode(&p->r0, 0);
-
-		// this sets CODE to the proper value
-		setPolyF4(p);
-
-		// Make four (x,y) coordinates
-		p->x0 = 0xfd;
-		p->x2 = 0xfd;
-		p->y0 = 0;
-		p->x1 = 0x103;
-
-		p->y1 = 0;
-		p->y2 = 0xd8;
-		p->x3 = 0x103;
-		p->y3 = 0xd8;
-
-		// Draw a bar from left to right,
-		// dividing the screen in half on top and bottom
+		ScreenPanel_Bar(p, (Point){0xfd, 0}, (Point){0x103, 0xd8}, 0);
 		AddPrim(&gGT->pushBuffer_UI.ptrOT[3], p);
 
 		// backBuffer->primMem.cursor
@@ -1065,25 +886,7 @@ void WindowDivsionLines(struct GameTracker *gGT)
 
 		p = gGT->backBuffer->primMem.cursor;
 
-		// set R, G, B, CODE, all to zero,
-		// this makes black color, and invalid CODE
-		CtrGpu_WriteColorCode(&p->r0, 0);
-
-		// this sets CODE to the proper value
-		setPolyF4(p);
-
-		// xy0
-		p->x0 = 0x100;
-		p->x2 = 0x100;
-		p->y0 = 0x6c;
-		p->y1 = 0x6c;
-		p->x1 = 0x200;
-		p->y2 = 0xd8;
-		p->x3 = 0x200;
-		p->y3 = 0xd8;
-
-		// Draw a bar from left to right,
-		// dividing the screen in half on top and bottom
+		ScreenPanel_Bar(p, (Point){0x100, 0x6c}, (Point){0x200, 0xd8}, 0);
 		AddPrim(&gGT->pushBuffer_UI.ptrOT[3], p);
 
 		// backBuffer->primMem.cursor
@@ -1140,6 +943,8 @@ void RenderVSYNC(struct GameTracker *gGT)
 	context = ScreenKey(context, gGT->gameMode1 & (PAUSE_ALL | MAIN_MENU | GAME_CUTSCENE | LOADING | END_OF_RACE));
 	screen->context = ScreenKey(context, (uintptr_t)sdata->ptrActiveMenu);
 	NativeGpu_PrepareScreenMotion(screen);
+	// The first wait can already replay this frame before RenderSubmit.
+	SceneOrder_Prepare(gGT->backBuffer);
 	gGT->clockDurationStall = Timer_GetTime_Total();
 
 	// render checkered flag
@@ -1157,7 +962,7 @@ void RenderVSYNC(struct GameTracker *gGT)
 		// Host sync needs DrawSync polling in the loop, or else it wont properly
 		// sync. Retail instead fell through to a BreakDraw guard that gave up
 		// once more than 6 VSYNCs passed without a flip.
-		DrawSync(0);
+		NativeGpu_Flush();
 
 		if (ReadyToFlip(gGT))
 		{
@@ -1192,21 +997,22 @@ void RenderSubmit(struct GameTracker *gGT)
 
 	sdata->vsyncTillFlip = 2;
 
-	// Native still renders immediately through PsyCross, so keep the host GPU's
-	// active draw/display envs in step with the retail DB selected this frame.
-	PutDrawEnv(&gGT->backBuffer->drawEnv);
 	gGT->frontBuffer = &gGT->db[1 - gGT->swapchainIndex];
-	PutDispEnv(&gGT->frontBuffer->dispEnv);
-
+	NativeGpu_SetFrameEnvironments(&gGT->backBuffer->drawEnv, &gGT->frontBuffer->dispEnv);
 	gGT->bool_DrawOTag_InProgress = 1;
-
-	void *ot = &gGT->pushBuffer[0].ptrOT[0x3ff];
 
 	bool captureScreen = !(gGT->gameMode1 & LOADING) &&
 	                     (renderCapture.screen.elementCount || (renderCapture.valid && renderCapture.epoch == renderHistoryEpoch));
 	SceneRedraw_Validate(gGT);
 	NativeGpu_BeginScreenMotion(captureScreen ? &renderCapture.screen : NULL, FP_ONE);
-	DrawOTag(ot);
+	if (sceneOrder.root)
+	{
+		NativeGpu_SubmitScene();
+	}
+	else
+	{
+		DrawOTag(&gGT->pushBuffer[0].ptrOT[SCENE_VIEW_WORDS - 1]);
+	}
 	NativeGpu_EndScreenMotion();
 
 	gGT->frameTimer_notPaused = gGT->frameTimer_VsyncCallback;

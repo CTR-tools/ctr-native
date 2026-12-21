@@ -1,3 +1,4 @@
+#include "../RenderLevel/ProjectedEffects.h"
 #include <common.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <ctr_gte_transfer.h>
@@ -63,16 +64,6 @@ enum CsThreadConstants
 	CS_RANDOM_ALPHA_BASE = 0x400,
 	CS_MODEL_LOD_DISTANCE_VISIBLE = 20000,
 	CS_RANDOM_CLEAR_BOX_MASK = 0xf,
-	CS_INTERPOLATE_LINE_COLOR_CODE = 0x42000000,
-	CS_INTERPOLATE_LINE_OT_TAG = 0x05000000,
-	CS_INTERPOLATE_LINE_DEPTH_MIN = 1,
-	CS_INTERPOLATE_LINE_DEPTH_RANGE = 0x11ff,
-	CS_INTERPOLATE_LINE_FADE_START_DEPTH = 0xa00,
-	CS_INTERPOLATE_LINE_FADE_END_DEPTH = 0x1200,
-	CS_INTERPOLATE_LINE_MAX_COLOR = 0x3f,
-	CS_INTERPOLATE_LINE_FADE_SHIFT = 11,
-	CS_INTERPOLATE_LINE_OT_SHIFT = 6,
-	CS_INTERPOLATE_LINE_MAX_OT_INDEX = 0x3ff,
 	CS_SUBTITLE_TEXT_MAX_WIDTH = 460,
 	CS_SUBTITLE_BOX_HALF_WIDTH = 236,
 	CS_SUBTITLE_BOX_Y_OFFSET = 4,
@@ -95,12 +86,10 @@ CTR_STATIC_ASSERT(CS_DANCE_MODEL_SCRIPT_COUNT == sizeof(D233.danceFirstScripts) 
 CTR_STATIC_ASSERT(CS_DANCE_MODEL_SCRIPT_COUNT == sizeof(D233.danceOtherScripts) / sizeof(D233.danceOtherScripts[0]));
 CTR_STATIC_ASSERT(CS_KART_FRAME_OVERRIDE_COUNT ==
                   sizeof(((struct OverlayDATA_233 *)0)->cs_initMatrixTable) / sizeof(((struct OverlayDATA_233 *)0)->cs_initMatrixTable[0]));
-CTR_STATIC_ASSERT(CS_INTERPOLATE_LINE_FADE_END_DEPTH - CS_INTERPOLATE_LINE_FADE_START_DEPTH == 0x800);
 CTR_STATIC_ASSERT(OFFSETOF(struct CsOpcodeMeta, animIndex) == CS_AUDIO_VOLUME_FX_BYTE_OFFSET);
 CTR_STATIC_ASSERT(OFFSETOF(struct CsOpcodeMeta, frameStart) == CS_AUDIO_VOLUME_MUSIC_BYTE_OFFSET);
 CTR_STATIC_ASSERT(OFFSETOF(struct CsOpcodeMeta, frameEnd) == CS_AUDIO_VOLUME_VOICE_BYTE_OFFSET);
 
-#define CS_INTERPOLATE_LINE_DRAW_MODE 0xe1000a20u
 
 int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 {
@@ -1277,35 +1266,15 @@ void CS_Thread_Particles(struct Thread *t)
 	}
 }
 
-struct CSInterpolateLinePacket
-{
-	u32 tag;
-	u32 drawMode;
-	u32 pad;
-	u32 colorAndCode;
-	u32 xy0;
-	u32 xy1;
-};
-
-CTR_STATIC_ASSERT(sizeof(struct CSInterpolateLinePacket) == 0x18);
-CTR_STATIC_ASSERT(offsetof(struct CSInterpolateLinePacket, tag) == 0x00);
-CTR_STATIC_ASSERT(offsetof(struct CSInterpolateLinePacket, drawMode) == 0x04);
-CTR_STATIC_ASSERT(offsetof(struct CSInterpolateLinePacket, pad) == 0x08);
-CTR_STATIC_ASSERT(offsetof(struct CSInterpolateLinePacket, colorAndCode) == 0x0C);
-CTR_STATIC_ASSERT(offsetof(struct CSInterpolateLinePacket, xy0) == 0x10);
-CTR_STATIC_ASSERT(offsetof(struct CSInterpolateLinePacket, xy1) == 0x14);
-
 void CS_Thread_InterpolateFramesMS(struct Thread *t)
 {
 	struct GameTracker *gGT;
 	struct PushBuffer *pb;
 	struct Instance *inst = t->inst;
 	struct DB *db;
-	struct CSInterpolateLinePacket *packet;
-	void *end;
+	void *packet;
 	SVec3 curr;
 	SVec3 next;
-	s32 depth;
 
 	CS_Instance_GetFrameData(inst, inst->animIndex, inst->animFrame, &curr, NULL, 0);
 	CS_Instance_GetFrameData(inst, inst->animIndex, inst->animFrame, &next, NULL, 1);
@@ -1322,54 +1291,24 @@ void CS_Thread_InterpolateFramesMS(struct Thread *t)
 	gGT = GAME_TRACKER;
 	db = gGT->backBuffer;
 	packet = db->primMem.cursor;
-	end = db->primMem.guardEnd;
-
-	if ((u32)(packet + 1) >= (u32)end)
+	if (!ProjectedEffects_HasRoom(packet, db->primMem.guardEnd, ProjectedEffects_LineBytes()))
 	{
 		return;
 	}
 
 	pb = &gGT->pushBuffer[0];
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		db->primMem.cursor = ProjectedEffects_WorldLine(packet, pb, CTR_PackS16Pair(curr.x, curr.y), curr.z,
+		                                               CTR_PackS16Pair(next.x, next.y), next.z);
+		return;
+	}
 	CTR_GteSetRotMatrix(&pb->matrix_ViewProj);
 	CTR_GteSetTransMatrix(&pb->matrix_ViewProj);
 	CTR_GteLoadPositionsV0V1(&curr, &next);
 	gte_rtpt();
 
-	CTR_GteStoreLineXY(&packet->xy0);
-
-	depth = CTR_GteReadDepthZ1();
-	if (((u32)depth - CS_INTERPOLATE_LINE_DEPTH_MIN) < CS_INTERPOLATE_LINE_DEPTH_RANGE)
-	{
-		s32 color;
-		u32 *ot;
-
-		packet->drawMode = CS_INTERPOLATE_LINE_DRAW_MODE;
-		color = CS_INTERPOLATE_LINE_MAX_COLOR;
-		packet->pad = 0;
-
-		if (depth > CS_INTERPOLATE_LINE_FADE_START_DEPTH)
-		{
-			s32 fade = (CS_INTERPOLATE_LINE_FADE_END_DEPTH - depth) * color;
-
-			color = fade / (1 << CS_INTERPOLATE_LINE_FADE_SHIFT);
-		}
-
-		packet->colorAndCode = color | (color << 8) | (color << 16) | CS_INTERPOLATE_LINE_COLOR_CODE;
-
-		depth >>= CS_INTERPOLATE_LINE_OT_SHIFT;
-		if (depth > CS_INTERPOLATE_LINE_MAX_OT_INDEX)
-		{
-			depth = CS_INTERPOLATE_LINE_MAX_OT_INDEX;
-		}
-
-		// OT entries already contain a 24-bit link, including on native.
-		ot = (u32 *)&pb->ptrOT[depth];
-		packet->tag = *ot | CS_INTERPOLATE_LINE_OT_TAG;
-		*ot = CtrGpu_PrimToOTLink24(packet);
-		packet++;
-	}
-
-	GAME_TRACKER->backBuffer->primMem.cursor = packet;
+	db->primMem.cursor = ProjectedEffects_FadeLine(packet, pb->ptrOT, CTR_GteReadDepthZ1(), NULL);
 }
 
 void CS_Thread_LInB(struct Instance *inst)

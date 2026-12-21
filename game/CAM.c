@@ -1,4 +1,6 @@
+#include "RenderLevel/ProjectedEffects.h"
 #include <common.h>
+#include "CameraView.h"
 #include <platform/config/native_config.h>
 #include <platform/config/native_camera_preferences.h>
 
@@ -8,11 +10,6 @@ enum
 	CAM_FOLLOW_DRIVER_QUAD_FLAGS_SKIP_TERRAIN_HEIGHT = 0x4100,
 };
 
-
-static u32 CAM_SkyboxGlow_PrimAddr(const void *prim)
-{
-	return CtrGpu_PrimToOTLink24(prim);
-}
 
 static u32 CAM_SkyboxGlow_PackXY(s32 x, s32 y)
 {
@@ -74,6 +71,13 @@ static s32 CAM_SkyboxGlow_CalcTilt(struct PushBuffer *pb)
 
 static void CAM_SkyboxGlow_EmitG3(struct PrimMem *primMem, u32 *ot, u32 color0, u32 xy0, u32 color1, u32 xy1, u32 color2, u32 xy2)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const u32 xy[] = {xy0, xy1, xy2};
+		const u32 colors[] = {color0, color1, color2};
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_GRADIENT, NULL);
+		return;
+	}
 	POLY_G3 *poly = primMem->cursor;
 
 	CtrGpu_WriteColorCode(&poly->r0, CtrGpu_PackColorCode(color0, 0x30));
@@ -82,14 +86,20 @@ static void CAM_SkyboxGlow_EmitG3(struct PrimMem *primMem, u32 *ot, u32 color0, 
 	CtrGpu_WritePackedXY(&poly->x1, xy1);
 	CtrGpu_WriteColorCode(&poly->r2, color2 & 0xffffff);
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x06000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x06000000);
 
 	primMem->cursor = poly + 1;
 }
 
 static void CAM_SkyboxGlow_EmitG4(struct PrimMem *primMem, u32 *ot, u32 color0, u32 xy0, u32 color1, u32 xy1, u32 color2, u32 xy2, u32 color3, u32 xy3)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const u32 xy[] = {xy0, xy1, xy2, xy3};
+		const u32 colors[] = {color0, color1, color2, color3};
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_GRADIENT | NATIVE_SKY_QUAD, NULL);
+		return;
+	}
 	POLY_G4 *poly = primMem->cursor;
 
 	CtrGpu_WriteColorCode(&poly->r0, CtrGpu_PackColorCode(color0, 0x38));
@@ -100,28 +110,40 @@ static void CAM_SkyboxGlow_EmitG4(struct PrimMem *primMem, u32 *ot, u32 color0, 
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
 	CtrGpu_WriteColorCode(&poly->r3, color3 & 0xffffff);
 	CtrGpu_WritePackedXY(&poly->x3, xy3);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x08000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x08000000);
 
 	primMem->cursor = poly + 1;
 }
 
 static void CAM_SkyboxGlow_EmitF3(struct PrimMem *primMem, u32 *ot, u32 color, u32 xy0, u32 xy1, u32 xy2)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const u32 xy[] = {xy0, xy1, xy2};
+		const u32 colors[] = {color};
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, 0, NULL);
+		return;
+	}
 	POLY_F3 *poly = primMem->cursor;
 
 	CtrGpu_WriteColorCode(&poly->r0, CtrGpu_PackColorCode(color, 0x20));
 	CtrGpu_WritePackedXY(&poly->x0, xy0);
 	CtrGpu_WritePackedXY(&poly->x1, xy1);
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x04000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x04000000);
 
 	primMem->cursor = poly + 1;
 }
 
 static void CAM_SkyboxGlow_EmitF4(struct PrimMem *primMem, u32 *ot, u32 color, u32 xy0, u32 xy1, u32 xy2, u32 xy3)
 {
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		const u32 xy[] = {xy0, xy1, xy2, xy3};
+		const u32 colors[] = {color};
+		primMem->cursor = ProjectedEffects_Sky(primMem->cursor, primMem->guardEnd, ot, xy, colors, NATIVE_SKY_QUAD, NULL);
+		return;
+	}
 	POLY_F4 *poly = primMem->cursor;
 
 	CtrGpu_WriteColorCode(&poly->r0, CtrGpu_PackColorCode(color, 0x28));
@@ -129,8 +151,7 @@ static void CAM_SkyboxGlow_EmitF4(struct PrimMem *primMem, u32 *ot, u32 color, u
 	CtrGpu_WritePackedXY(&poly->x1, xy1);
 	CtrGpu_WritePackedXY(&poly->x2, xy2);
 	CtrGpu_WritePackedXY(&poly->x3, xy3);
-	poly->tag = CtrGpu_PackOTTag(*ot, 0x05000000);
-	*ot = CAM_SkyboxGlow_PrimAddr(poly);
+	CtrGpu_SubmitPacket(ot, poly, 0x05000000);
 
 	primMem->cursor = poly + 1;
 }
@@ -297,6 +318,28 @@ void CAM_SkyboxGlow(struct SkyboxGlowGradient *grad, struct PushBuffer *pb, stru
 	}
 }
 
+static void CAM_ClearRegion(void *cursor, u32 *ot, const void *rgb, RECT16 rect)
+{
+	CTR_STATIC_ASSERT(sizeof(struct NativeSkyClear) == sizeof(TILE));
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		struct NativeSkyClear *clear = cursor;
+		memcpy(clear->rgb, rgb, sizeof(clear->rgb));
+		clear->code = NATIVE_SKY_CLEAR;
+		clear->rect = rect;
+		CtrGpu_SubmitPacket(ot, clear, NativeCommand_Header(NATIVE_SKY_CLEAR_WORDS));
+		return;
+	}
+	TILE *tile = cursor;
+	tile->x0 = rect.x;
+	tile->y0 = rect.y;
+	tile->w = rect.w;
+	tile->h = rect.h;
+	memcpy(&tile->r0, rgb, 3);
+	tile->code = 0x2;
+	CtrGpu_SubmitPacket(ot, tile, 0x03000000);
+}
+
 void CAM_ClearScreen(struct GameTracker *gGT)
 {
 	s8 numPlyr = gGT->numPlyrCurrGame;
@@ -333,34 +376,14 @@ void CAM_ClearScreen(struct GameTracker *gGT)
 		// top half
 		if ((level1->clearColor[0].enable != 0) && (0 < topHeight))
 		{
-			tile->x0 = x;
-			tile->y0 = y;
-			tile->w = w;
-			tile->h = topHeight;
-
-			*(s32 *)&tile->r0 = *(s32 *)&level1->clearColor[0].rgb[0];
-			tile->code = 0x2;
-
-			tile->tag = CtrGpu_PackOTTag(*(u32 *)endOT, 0x3000000);
-			*(u32 *)endOT = CtrGpu_PrimToOTLink24(tile);
-
+			CAM_ClearRegion(tile, endOT, level1->clearColor[0].rgb, (RECT16){x, y, w, topHeight});
 			tile++;
 		}
 
 		// bottom half
 		if ((level1->clearColor[1].enable != 0) && (topHeight < h))
 		{
-			tile->x0 = x;
-			tile->y0 = y + topHeight;
-			tile->w = w;
-			tile->h = h - topHeight;
-
-			*(s32 *)&tile->r0 = *(s32 *)&level1->clearColor[1].rgb[0];
-			tile->code = 0x2;
-
-			tile->tag = CtrGpu_PackOTTag(*(u32 *)endOT, 0x3000000);
-			*(u32 *)endOT = CtrGpu_PrimToOTLink24(tile);
-
+			CAM_ClearRegion(tile, endOT, level1->clearColor[1].rgb, (RECT16){x, y + topHeight, w, h - topHeight});
 			tile++;
 		}
 	}
@@ -1591,7 +1614,7 @@ LAB_8001ab04:
 	}
 
 	// use camera pos+rot, TransitionTo pos+rot, camera pos+rot, and interpolation
-	CAM_ProcessTransition(&pb->pos, &pb->rot, &local_40, &local_38, &pb->pos, &pb->rot, x);
+	CameraView_TransitionDriver(gGT, pb, &local_40, &local_38, x);
 
 	cam->pos.x = (s32)pb->pos.x;
 	cam->pos.y = (s32)pb->pos.y;

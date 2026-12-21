@@ -51,8 +51,9 @@ int VehPhysForce_ScaleValue(const struct Driver *driver, int value)
 	return value;
 }
 
-void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
+static void VehPhysForce_BuildAxisAngle(MATRIX *m, s16 *normVec, s32 angle, bool direct)
 {
+	(void)direct;
 	(void)normVec;
 	(void)angle;
 	memset(m, 0, sizeof(*m));
@@ -94,13 +95,14 @@ static struct VehGroundShadowFootprint Setup(int distance)
 	s_hasFootprint = true;
 	MATRIX view = {0};
 	view.m[0][0] = view.m[1][1] = view.m[2][2] = 0x1000;
+	static const struct PushBuffer pb = {.distanceToScreen_PREV = TEST_PROJECTION_DISTANCE};
 	static MATRIX storedView;
 	storedView = view;
 	gte_SetGeomScreen(TEST_PROJECTION_DISTANCE);
 	gte_SetGeomOffset(0, 0);
 	static const u32 texture[4] = {0x00001020, 0x00402030, 0x00004050, 0x00006070};
 	return (struct VehGroundShadowFootprint){.driver = &s_driver, .x = 0, .y = 0, .z = (s16)distance, .color = 0x00404040,
-	                                         .depthBias = 0, .texture = texture, .ot = s_ot, .view = &storedView, .memory = &s_back.primMem};
+	                                         .depthBias = 0, .texture = texture, .ot = s_ot, .view = &storedView, .memory = &s_back.primMem, .pb = &pb};
 }
 
 static void TestHelpers(void)
@@ -125,6 +127,16 @@ static void TestDraw(void)
 	                   (s_prims[1] & 0xff000000u) == VEH_GROUND_SHADOW_FOOTPRINT_CODE_GT3_SEMI,
 	               "every triangle is a semi-transparent Gouraud primitive linked into the ordering table");
 
+	g_config.renderer = RENDERER_NATIVE;
+	draw = Setup(TEST_PROJECTION_DISTANCE);
+	cursor = s_prims;
+	CTR_TEST_CHECK(VehGroundShadow_DrawFootprint(&draw, &cursor) && cursor == s_prims + TEST_TRIANGLES * (NATIVE_CLIPPED_WORDS + 1),
+	               "native footprint reserves a full command per triangle");
+	struct NativeClippedFace face;
+	memcpy(&face, s_prims, sizeof(face));
+	CTR_TEST_CHECK(face.geometry.points[0].w > 0 && face.geometry.code == (NATIVE_CLIPPED_FACE | NATIVE_CLIPPED_TRIANGLE | NATIVE_QUAD_BLEND),
+	               "native footprint preserves depth and subtractive blending");
+	g_config.renderer = RENDERER_CLASSIC;
 	draw = Setup(TEST_PROJECTION_DISTANCE);
 	s_hasFootprint = false;
 	cursor = s_prims;
@@ -155,3 +167,5 @@ int main(void)
 	TestDraw();
 	return CtrTest_Summary();
 }
+
+#include <platform/native_prim.c>

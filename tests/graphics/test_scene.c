@@ -49,8 +49,9 @@ void NativeRenderer_PresentVRAMRect4x3(int x, int y, int w, int h)
 	draws++;
 }
 void NativeRenderer_EndGpuFrame(void) { gpuEnds++; }
-void NativeRenderer_SwapWindow(void)
+void NativeRenderer_SwapWindow(int samplePhase)
 {
+	CTR_TEST_CHECK_EQ(samplePhase, 0, "confirmed scene has no intermediate phase");
 	swaps++;
 	CTR_TEST_CHECK_EQ(swaps + skipped, gpuEnds, "the GPU timer closes before the swap");
 }

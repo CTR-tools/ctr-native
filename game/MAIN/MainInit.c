@@ -245,7 +245,6 @@ static void MainInit_PrimMemFromArena(struct GameTracker *gGT)
 		void *start = Platform_GetPrimArena(i, &size);
 
 		MainDB_PrimMemAt(&gGT->db[i].primMem, start, size);
-		MainDB_BindPrimMemRegion(i, start, size);
 	}
 }
 
@@ -265,16 +264,13 @@ void MainInit_PrimMem(struct GameTracker *gGT)
 	if (NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL)
 	{
 		MainInit_PrimMemFromArena(gGT);
-		return;
 	}
-
-	MainDB_PrimMem(&gGT->db[0].primMem, size);
-	MainDB_PrimMem(&gGT->db[1].primMem, size);
-
-	// Both allocations move on every level load, so the PGXP shadow tables only
-	// stay valid if they are re-registered here rather than once at startup.
-	MainDB_BindPrimMemRegion(0, gGT->db[0].primMem.start, size);
-	MainDB_BindPrimMemRegion(1, gGT->db[1].primMem.start, size);
+	else
+	{
+		MainDB_PrimMem(&gGT->db[0].primMem, size);
+		MainDB_PrimMem(&gGT->db[1].primMem, size);
+	}
+	NativePgxp_BindDrawBuffers(gGT->db);
 }
 
 void MainInit_OTMem(struct GameTracker *gGT)
@@ -499,7 +495,7 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 
 	pb->rot.x = 0x800;
 	PushBuffer_SetPsyqGeom(pb);
-	PushBuffer_SetMatrixVP(pb);
+	PushBuffer_SetUIProjection(pb);
 
 	if ((gGT->hudFlags & HUD_FLAG_INIT_UI_INSTANCES) != 0)
 	{
@@ -675,64 +671,11 @@ int MainInit_StringToLevID(char *str)
 
 void MainInit_VRAMClear()
 {
-	DRAWENV drawEnv;
-
-	struct
-	{
-		int a;
-		s16 b1, b2, c, d, e, f;
-	} commands;
-
-	SetDefDrawEnv(&drawEnv, 0, 0, 0x400, 0x200);
-	drawEnv.dfe = '\x01';
-	PutDrawEnv(&drawEnv);
-
-	commands.a = 0x3ffffff;
-	commands.b1 = 0;
-	commands.b2 = 0x200;
-	commands.c = 0;
-	commands.d = 0;
-	commands.e = 0x3ff;
-	commands.f = 0x1ff;
-	DrawOTag(&commands);
-
-	commands.d = 0x1ff;
-	commands.f = 1;
-	DrawOTag(&commands);
+	NativeGpu_ClearDisplayPages();
 }
 
-// Native wraps the VRAM page moves in a platform frame for presentation.
 void MainInit_VRAMDisplay()
 {
-	RECT r;
-	DR_MOVE move;
-
-	s16 x[2];
-	s16 y[2];
-
-	x[0] = 0;
-	x[1] = 0x100;
-
-	y[0] = 0;
-	y[1] = 0x128;
-
-	for (int i = 0; i < 2; i++)
-	{
-		for (int j = 0; j < 2; j++)
-		{
-			r.x = x[i] + 0x200;
-			r.y = 0x10c;
-			r.w = 0x100;
-			r.h = 0xd8;
-
-			SetDrawMove(&move, &r, x[i], y[j]);
-
-			move.tag |= 0xffffff;
-
-			DrawOTag(&move);
-			DrawSync(0);
-		}
-	}
-
+	NativeGpu_CopyIntroPages();
 	Platform_PresentVRAMDisplay();
 }

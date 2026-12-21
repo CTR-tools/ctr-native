@@ -40,6 +40,12 @@ s32 MixRNG_Particles(s32 range)
 	CtrTest_Bail("particle axis regression must not randomize emitters");
 	return 0;
 }
+void AddPrim(void *ot, void *packet)
+{
+	(void)ot;
+	(void)packet;
+	CtrTest_Bail("particle axis regression must not submit legacy primitives");
+}
 void PushBuffer_SetPsyqGeom(struct PushBuffer *buffer)
 {
 	(void)buffer;

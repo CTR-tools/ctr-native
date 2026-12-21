@@ -1,3 +1,4 @@
+#include "../../RenderBucket/ScreenImage.h"
 #include "../../RenderBucket/ScreenElements.h"
 #ifndef CTR_MM_TRACK_PREVIEW_IMAGE_C
 #define CTR_MM_TRACK_PREVIEW_IMAGE_C
@@ -52,12 +53,20 @@ static void TrackPreviewImage_DrawCustom(const RECT *target, const struct Native
 	left = centerX + Widescreen_ScaleWidth(left - centerX);
 	right = centerX + Widescreen_ScaleWidth(right - centerX);
 	POLY_FT4 *poly = memory->cursor;
-	setPolyFT4(poly);
-	setRGB0(poly, MM_TRACK_PREVIEW_NEUTRAL_COLOR, MM_TRACK_PREVIEW_NEUTRAL_COLOR, MM_TRACK_PREVIEW_NEUTRAL_COLOR);
-	setXY4(poly, left, top, right, top, left, bottom, right, bottom);
-	setUV4(poly, 0, 0, MM_TRACK_PREVIEW_UV_MAX, 0, 0, MM_TRACK_PREVIEW_UV_MAX, MM_TRACK_PREVIEW_UV_MAX, MM_TRACK_PREVIEW_UV_MAX);
-	poly->tpage = MM_TRACK_PREVIEW_TPAGE;
-	poly->clut = 0;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		ScreenImage_Rect((void *)poly, (Point){left, top}, (Point){right, bottom}, MM_TRACK_PREVIEW_TPAGE, false,
+		                 MM_TRACK_PREVIEW_NEUTRAL_COLOR * 0x010101u, 0, 0, MM_TRACK_PREVIEW_UV_MAX, MM_TRACK_PREVIEW_UV_MAX);
+	}
+	else
+	{
+		setPolyFT4(poly);
+		setRGB0(poly, MM_TRACK_PREVIEW_NEUTRAL_COLOR, MM_TRACK_PREVIEW_NEUTRAL_COLOR, MM_TRACK_PREVIEW_NEUTRAL_COLOR);
+		setXY4(poly, left, top, right, top, left, bottom, right, bottom);
+		setUV4(poly, 0, 0, MM_TRACK_PREVIEW_UV_MAX, 0, 0, MM_TRACK_PREVIEW_UV_MAX, MM_TRACK_PREVIEW_UV_MAX, MM_TRACK_PREVIEW_UV_MAX);
+		poly->tpage = MM_TRACK_PREVIEW_TPAGE;
+		poly->clut = 0;
+	}
 	AddPrim(ot, poly);
 	ScreenElement(memory, poly, NULL, SCREEN_PREVIEW, image->texture);
 	memory->cursor = poly + 1;
@@ -79,12 +88,10 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 {
 	u32 *prim;
 	u32 *ot;
-	u32 oldTag;
 	u32 *nextPrim;
 	struct GameTracker *gGT = sdata_static.gGT;
 	prim = (u32 *)gGT->backBuffer->primMem.cursor;
 	ot = gGT->pushBuffer_UI.ptrOT;
-	oldTag = (u32)*ot;
 	struct DisplayBlurTile tile[2] = {
 	    {
 	        .srcX = (s16)srcX,
@@ -101,17 +108,29 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 	// NOTE(aalhendi): Retail copies decoded MDEC output with MoveImage. Native
 	// presents menus from queued primitives, so draw the same VRAM rectangle as
 	// a 16-bit textured quad instead of relying on a CPU-side VRAM copy.
-	*ot = (u32)CtrGpu_PrimToOTLink24(prim);
 	nextPrim = DISPLAY_Blur_SubFunc(prim, &tile[0]);
 	for (POLY_FT4 *poly = (POLY_FT4 *)prim; poly < (POLY_FT4 *)nextPrim; poly++)
 	{
 		ScreenElement(&gGT->backBuffer->primMem, poly, NULL, SCREEN_PREVIEW, poly - (POLY_FT4 *)prim);
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			struct NativeScreenFlat *flat = (void *)poly;
+			for (int i = 0; i < 4; i++)
+			{
+				Point *corner = &flat->image.points[i];
+				corner->x = centerX + Widescreen_ScaleWidth(corner->x - centerX);
+			}
+			continue;
+		}
 		poly->x0 = centerX + Widescreen_ScaleWidth(poly->x0 - centerX);
 		poly->x1 = centerX + Widescreen_ScaleWidth(poly->x1 - centerX);
 		poly->x2 = centerX + Widescreen_ScaleWidth(poly->x2 - centerX);
 		poly->x3 = centerX + Widescreen_ScaleWidth(poly->x3 - centerX);
 	}
-	((POLY_FT4 *)nextPrim - 1)->tag = CtrGpu_PackOTTag(oldTag, 0x09000000);
+	for (POLY_FT4 *end = (POLY_FT4 *)nextPrim; end > (POLY_FT4 *)prim;)
+	{
+		AddPrim(ot, --end);
+	}
 	gGT->backBuffer->primMem.cursor = nextPrim;
 }
 

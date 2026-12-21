@@ -81,12 +81,11 @@ static const ConfigEnumValue kRenderScaleValues[] = {
 };
 #define NUM_RENDER_SCALES (sizeof(kRenderScaleValues) / sizeof(kRenderScaleValues[0]))
 
-static const ConfigEnumValue kPgxpModeValues[] = {
-    {"Off", PGXP_MODE_OFF, LNG_EXPANDED_OFF},
-    {"Geometry", PGXP_MODE_GEOMETRY, LNG_EXPANDED_CONFIG_GEOMETRY},
-    {"Perspective", PGXP_MODE_PERSPECTIVE, LNG_EXPANDED_CONFIG_PERSPECTIVE},
+static const ConfigEnumValue kRendererValues[] = {
+    {"Classic", RENDERER_CLASSIC, LNG_EXPANDED_CONFIG_CLASSIC},
+    {"PGXP", RENDERER_PGXP, LNG_EXPANDED_CONFIG_PGXP},
+    {"Native", RENDERER_NATIVE, LNG_EXPANDED_CONFIG_RENDERER_NATIVE},
 };
-#define NUM_PGXP_MODES (sizeof(kPgxpModeValues) / sizeof(kPgxpModeValues[0]))
 
 NativeConfig g_config = {
 #include "native_config_defaults.inc"
@@ -658,13 +657,14 @@ const ConfigEntry g_configEntries[] = {
     },
     {
         .section = "Graphics",
-        .key = "pgxp",
+        .key = "renderer",
+        .validateEnum = true,
         .availableDuringPause = true,
-        .lngKey = LNG_EXPANDED_CONFIG_SUBPIXEL,
+        .lngKey = LNG_EXPANDED_CONFIG_RENDERER,
         .type = CFG_ENUM,
-        .valuePtr = &g_config.pgxpMode,
-        .enumValues = kPgxpModeValues,
-        .numEnumValues = NUM_PGXP_MODES
+        .valuePtr = &g_config.requestedRenderer,
+        .enumValues = kRendererValues,
+        .numEnumValues = sizeof(kRendererValues) / sizeof(kRendererValues[0])
     },
     {
         .section = CONFIG_SECTION_DEVELOPER_HACKS,

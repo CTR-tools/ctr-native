@@ -1,7 +1,9 @@
 #include <common.h>
+#include "RenderLevel/ProjectedEffects.h"
 
 struct DrawSkyContext
 {
+	struct EffectView view;
 	const struct ShortVertex *verts;
 	u32 *ot;
 	u32 screenBounds;
@@ -73,7 +75,7 @@ static void DrawSky_EmitPrimitive(u32 **primCursor, u32 *ot)
 	CtrGpu_WritePackedXY(&poly->x1, MFC2(13));
 	CtrGpu_WriteColorCode(&poly->r2, MFC2(22));
 	CtrGpu_WritePackedXY(&poly->x2, MFC2(14));
-	CtrGpu_LinkPacket24(ot, &poly->tag, poly, 0x06000000);
+	CtrGpu_SubmitPacket(ot, poly, 0x06000000);
 
 	*primCursor = (u32 *)(poly + 1);
 }
@@ -92,7 +94,8 @@ static u32 *DrawSky_Piece(struct Skybox *skybox, struct DrawSkyContext *ctx, int
 	{
 		// Custom skies can exceed retail's per-level primitive budget. Stop before
 		// projecting more faces once no complete packet fits (CTR Archipelago).
-		if ((u8 *)prim > ctx->primGuardEnd || (size_t)(ctx->primGuardEnd - (u8 *)prim) < sizeof(POLY_G3))
+		size_t bytes = g_config.renderer == RENDERER_NATIVE ? (NATIVE_SKY_TRI_WORDS + 1) * sizeof(u32) : sizeof(POLY_G3);
+		if (!ProjectedEffects_HasRoom(prim, ctx->primGuardEnd, bytes))
 		{
 			break;
 		}
@@ -102,6 +105,28 @@ static u32 *DrawSky_Piece(struct Skybox *skybox, struct DrawSkyContext *ctx, int
 		u32 sxy2;
 		u32 gteFlag;
 
+		if (g_config.renderer == RENDERER_NATIVE)
+		{
+			const int offsets[] = {face->A, face->B, face->C};
+			struct NativeEffectPoint points[3];
+			u32 xy[3], colors[3];
+			gteFlag = 0;
+			for (int k = 0; k < 3; k++)
+			{
+				const struct ShortVertex *vertex = (const void *)((const char *)ctx->verts + offsets[k]);
+				const NativeProjectionVertex v = EffectView_Project(&ctx->view, DrawSky_ReadWord(&vertex->Position, 0),
+				                                                    (s16)DrawSky_ReadWord(&vertex->Position, 4), &gteFlag);
+				xy[k] = v.value;
+				colors[k] = DrawSky_ReadWord(&vertex->Color, 0);
+				points[k] = (struct NativeEffectPoint){v.x, v.y};
+			}
+			if (DrawSky_IsVisible(gteFlag, xy[0], xy[1], xy[2], ctx->screenBounds))
+			{
+				const unsigned flags = NATIVE_SKY_GRADIENT | ((colors[0] >> 24) & NATIVE_SKY_BLEND);
+				prim = ProjectedEffects_Sky(prim, ctx->primGuardEnd, ot, xy, colors, flags, points);
+			}
+			continue;
+		}
 		DrawSky_LoadFaceVertices(ctx, face);
 		gte_rtpt_b();
 
@@ -135,14 +160,19 @@ void DrawSky_Full(void *skybox, struct PushBuffer *pb, struct PrimMem *primMem)
 		int faceIndex;
 		int countIndex;
 
-		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-		CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
-		CTC2(0, 5);
-		CTC2(0, 6);
-		CTC2(0, 7);
+		ctx.view = EffectView_Begin(pb);
+		ctx.view.camera = NULL;
+		if (g_config.renderer != RENDERER_NATIVE)
+		{
+			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
+			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
+			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
+			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
+			CTC2(DrawSky_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+			CTC2(0, 5);
+			CTC2(0, 6);
+			CTC2(0, 7);
+		}
 
 		baseFaceOffset = ((DrawSky_ReadWord(pb, 0x08) + 0x500) >> 7) & 0x1c;
 		baseCountOffset = (baseFaceOffset >> 1) & 0xe;

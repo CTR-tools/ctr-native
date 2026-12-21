@@ -1,3 +1,4 @@
+#include "../RenderLevel/ProjectedEffects.h"
 #include "WeatherFrame.h"
 #include <platform/native_pgxp.h>
 
@@ -113,6 +114,10 @@ static int RenderWeather_IsVisible(u32 gteFlag, u32 sxy0, u32 sxy1, u32 screenBo
 void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct RainFrame *rainBuffer)
 {
 	u32 *prim = (u32 *)primMem->cursor;
+	if (!ProjectedEffects_HasRoom(prim, primMem->guardEnd, sizeof(struct CtrGpuDrawModePacket)))
+	{
+		return;
+	}
 	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores callee
 	// registers in scratchpad 0x00-0x2c. Native C relies on the host ABI; restore
 	// the scratchpad register-save prologue/epilogue before PSX backfeed.
@@ -142,17 +147,21 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 	u32 rngXY;
 	u32 rngZ;
 
-	CTC2(0, 5);
-	CTC2(0, 6);
-	CTC2(0, 7);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTC2(0, 5);
+		CTC2(0, 6);
+		CTC2(0, 7);
 
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
-	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 0);
-	CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+		CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x00), 0);
+		CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
+		CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
+		CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
+		CTC2(RenderWeather_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
+	}
 
+	const struct EffectView effectView = EffectView_Begin(pb);
+	const struct EffectView *view = &effectView;
 	trig = RenderWeather_TrigAngleSinCos(pb->rot.y);
 	centerX = (u32)((trig.sin >> 2) + 0x400);
 	scratch->packedCenterXY = 0x04000000u | centerX;
@@ -161,9 +170,12 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 	screenBounds = RenderWeather_ReadWord(pb, 0x20);
 	ot = &pb->ptrOT[rainBuffer->offsetOT];
 
-	CTC2((u32)(s32)pb->rect.w << 15, 24);
-	CTC2((u32)(s32)pb->rect.h << 15, 25);
-	CTC2((u32)pb->distanceToScreen_PREV, 26);
+	if (g_config.renderer != RENDERER_NATIVE)
+	{
+		CTC2((u32)(s32)pb->rect.w << 15, 24);
+		CTC2((u32)(s32)pb->rect.h << 15, 25);
+		CTC2((u32)pb->distanceToScreen_PREV, 26);
+	}
 
 	cameraXY = CTR_PackS16Pair(pb->pos.x, pb->pos.y) & RENDER_WEATHER_XY_MASK;
 	cameraZ = pb->pos.z;
@@ -209,10 +221,6 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 			xy0 &= RENDER_WEATHER_XY_MASK;
 			xy1 &= RENDER_WEATHER_XY_MASK;
 
-			MTC2(xy0, 0);
-			MTC2(xy1, 2);
-			MTC2(xy1, 4);
-
 			z0 = ((rngZ + (u32)startZ) & 0x7ff);
 			z1 = ((rngZ + (u32)endZ) & 0x7ff);
 			if ((u32)(z1 - z0) == spanZ)
@@ -224,27 +232,17 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 				z0 -= scratch->centerZ;
 				z1 -= scratch->centerZ;
 
-				MTC2(z0, 1);
-				MTC2(z1, 3);
-				MTC2(z1, 5);
-
-				gte_rtpt_b();
+				struct NativeEffectPoint points[2] = {0};
+				gteFlag = ProjectedEffects_ProjectRain(view, xy0, z0, xy1, z1, &sxy0, &sxy1, points);
 				RenderWeather_NextRng(&state0, &state1, &rngXY, &rngZ);
-
-				sxy0 = MFC2(12);
-				gteFlag = CFC2(31);
-				sxy1 = MFC2(13);
 
 				if (RenderWeather_IsVisible(gteFlag, sxy0, sxy1, screenBounds))
 				{
-					LINE_G2 *line = (LINE_G2 *)prim;
-
-					CtrGpu_WriteColorCode(&line->r0, scratch->colorTop);
-					CtrGpu_WritePackedXY(&line->x0, sxy0);
-					CtrGpu_WriteColorCode(&line->r1, scratch->colorBottom);
-					CtrGpu_WritePackedXY(&line->x1, sxy1);
-					CtrGpu_LinkPacket24(ot, &line->tag, line, 0x04000000);
-					prim = (u32 *)(line + 1);
+					const size_t bytes = g_config.renderer == RENDERER_NATIVE ? sizeof(struct NativeEffectLine) : sizeof(LINE_G2);
+					if (ProjectedEffects_HasRoom(prim, primMem->guardEnd, bytes + sizeof(struct CtrGpuDrawModePacket)))
+					{
+						ProjectedEffects_Rain(&prim, ot, scratch->colorTop, scratch->colorBottom, sxy0, sxy1, points);
+					}
 				}
 
 				continue;
@@ -254,11 +252,7 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, const struct 
 		RenderWeather_NextRng(&state0, &state1, &rngXY, &rngZ);
 	}
 
-	struct CtrGpuDrawModePacket *drawMode = (struct CtrGpuDrawModePacket *)prim;
-	drawMode->drawMode = fillMode;
-	drawMode->terminator = 0;
-	CtrGpu_LinkPacket24(ot, &drawMode->tag, drawMode, 0x02000000);
-	prim = (u32 *)(drawMode + 1);
+	ProjectedEffects_Mode(&prim, ot, fillMode);
 
 	primMem->cursor = prim;
 }

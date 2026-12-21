@@ -14,12 +14,17 @@ u32 MFC2(int reg) { (void)reg; return 0; }
 unsigned int CFC2(int reg) { (void)reg; return 0; }
 int doCOP2(int op) { (void)op; return 0; }
 void NativePgxp_BindWrittenXY(const void *dst, u32 value) { (void)dst; (void)value; }
-void NativePgxp_LoadTransform(const void *key, const s16 *rotation, const s32 *translation, int bank)
+NativeConfig g_config;
+NativeProjectionVertex NativeProjection_Read(int slot)
 {
-	(void)key;
+	return (NativeProjectionVertex){0.25f, slot + 0.5f, 1, 0};
+}
+const struct CameraProjection *CameraView_Projection(const struct PushBuffer *pb) { (void)pb; return NULL; }
+void NativeProjection_LoadBank(int bank, const double *rotation, const double *translation)
+{
+	(void)bank;
 	(void)rotation;
 	(void)translation;
-	(void)bank;
 }
 
 uint32_t NativeGpuLinks_FromHostPointerAt(const void *pointer, const char *file, int line, const char *function)
@@ -82,10 +87,35 @@ int main(void)
 	{
 		memset(ot, 0, sizeof(ot));
 		db.primMem.cursor = packets[i];
+		db.primMem.guardEnd = packets[i] + len(packets[i]);
 		RedBeaker_DrawRain(&game, &frame);
 		CTR_TEST_CHECK(ot[0][0] && !ot[1][0] && ot[2][0] && ot[3][0], "only visible clouds emit packets");
 		CTR_TEST_CHECK_EQ(rain.scroll.x, 12, "redrawing does not advance the pool");
 	}
 	CTR_TEST_CHECK(memcmp(packets[0], packets[1], sizeof(packets[0])) == 0, "same frame emits identical packets");
+	g_config.renderer = RENDERER_NATIVE;
+	struct NativeEffectLine line;
+	u32 *cursor = packets[0];
+	const struct NativeEffectPoint points[] = {{0.25f, 0.5f}, {0.25f, 1.5f}, {0.25f, 2.5f}};
+	ProjectedEffects_Rain(&cursor, ot[0], 0x52000000, 0x112233, 0, 0, points);
+	memcpy(&line, packets[0], sizeof(line));
+	CTR_TEST_CHECK(line.points[0].x == 0.25f && line.points[1].y == 1.5f && line.endColor == 0x112233, "native rain preserves subpixel endpoints");
+	db.primMem.cursor = packets[0];
+	db.primMem.guardEnd = packets[0] + 1;
+	RedBeaker_DrawRain(&game, &frame);
+	CTR_TEST_CHECK(db.primMem.cursor == packets[0], "no room for rain mode");
+	u32 depthSlots[1024] = {0};
+	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0x1200, points) == &line, "far webs are culled");
+	CTR_TEST_CHECK(ProjectedEffects_FadeLine(&line, depthSlots, 0xe00, points) == &line + 1 &&
+	               line.rgb[0] == 31 && line.points[1].y == 1.5f && depthSlots[0xe00 >> 6], "web depth fade and subpixel projection");
+	struct NativeSkyFace face;
+	const u32 xy[] = {0, 0, 0}, colors[] = {11, 22, 33};
+	u8 *stop = (u8 *)&face + NATIVE_SKY_TRI_WORDS * sizeof(u32);
+	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop, depthSlots, xy, colors, NATIVE_SKY_GRADIENT, points) == &face &&
+	               !depthSlots[0], "no partial sky command");
+	CTR_TEST_CHECK(ProjectedEffects_Sky(&face, stop + sizeof(u32), depthSlots, xy, colors, NATIVE_SKY_GRADIENT, points) == stop + sizeof(u32) &&
+	               face.points[2].y == 2.5f && face.colors[1] == 33, "exact sky buffer fit");
 	return CtrTest_Summary();
 }
+
+#include <platform/native_prim.c>

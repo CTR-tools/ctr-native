@@ -67,6 +67,12 @@ int main(void)
 	CTR_unknownMaybeThunk2(decoded, encoded);
 	CTR_TEST_CHECK(decoded[0] == 0x82 && decoded[1] == 3 && decoded[4] == 0x42 && decoded[5] == 2,
 	               "visibility union preserves existing bits and stops before the sentinel");
+	int visible = 0;
+	int raw = 0x04;
+	_Alignas(int) u8 packed[] = {(u8)-3, 0x10, 0};
+	CTR_OrPackedVisList(&visible, &raw, sizeof(visible));
+	CTR_OrPackedVisList(&visible, (void *)((uintptr_t)packed | 1), sizeof(visible));
+	CTR_TEST_CHECK_EQ(visible, 0x10101014, "raw and compressed visibility retain shared exclusions");
 	static struct GameTracker tracker;
 	int destination;
 	data.ptrRenderedQuadblockDestination_forEachPlayer[0] = &destination;

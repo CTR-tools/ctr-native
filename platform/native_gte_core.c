@@ -5,6 +5,12 @@
  */
 
 #include <macros.h>
+#include <stdlib.h>
+#include <ctr_gte.h>
+#pragma push_macro("memmove")
+#undef memmove
+#include <SDL3/SDL_bits.h>
+#pragma pop_macro("memmove")
 #include <platform/native_pgxp.h>
 #include <psx/gtereg.h>
 #include <psx/libgte.h>
@@ -42,23 +48,9 @@ global_variable s64 m_mac3;
 
 u32 gte_leadingzerocount(u32 lzcs)
 {
-	u32 lzcr = ((s32)lzcs < 0) ? ~lzcs : lzcs;
-	local_persist const char debruijn32[32] = {0, 31, 9, 30, 3, 8,  13, 29, 2,  5,  7,  21, 12, 24, 28, 19,
-	                                           1, 10, 4, 14, 6, 22, 25, 20, 11, 15, 23, 26, 16, 27, 17, 18};
-
-	if (!lzcr)
-	{
-		return 32;
-	}
-
-	lzcr |= lzcr >> 1;
-	lzcr |= lzcr >> 2;
-	lzcr |= lzcr >> 4;
-	lzcr |= lzcr >> 8;
-	lzcr |= lzcr >> 16;
-	lzcr++;
-
-	return debruijn32[lzcr * 0x076be629 >> 27];
+	// LZCR counts leading sign bits. SDL returns -1 for an all-zero word.
+	const u32 magnitude = (s32)lzcs < 0 ? ~lzcs : lzcs;
+	return 31 - SDL_MostSignificantBitIndex32(magnitude);
 }
 
 int LIM(int value, int max, int min, unsigned int flag)
@@ -306,8 +298,9 @@ internal int Lm_H(s64 value, int sf)
 // retail result so the polygon shape matches what the game culled and sorted.
 // Screen saturation does not: SXY still clamps for the game, but the precise
 // vertex keeps its real position and depth.
-#define NATIVE_PGXP_SCREEN_GUARD 16384.0
-CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm)
+#define GTE_SCREEN_GUARD 16384.0
+enum { GTE_SXY0_REG = 12, GTE_SZ1_REG = 17 };
+CTR_SSE_MATH internal void GTE_ProjectPrecise(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm, int slot, bool triple)
 {
 	const double irScale = m_sf ? (1.0 / 4096.0) : 1.0;
 	const double irMin = lm ? 0.0 : -32768.0;
@@ -340,8 +333,8 @@ CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, doub
 	// position and its depth. Only a vertex without usable depth, or one too far
 	// out for float precision, keeps the retail clamp.
 	const b32 unprojected = !(w > 0.0f);
-	const b32 outsideGuard = (screenX < -NATIVE_PGXP_SCREEN_GUARD) || (screenX > NATIVE_PGXP_SCREEN_GUARD) || (screenY < -NATIVE_PGXP_SCREEN_GUARD) ||
-	                         (screenY > NATIVE_PGXP_SCREEN_GUARD);
+	const b32 outsideGuard = (screenX < -GTE_SCREEN_GUARD) || (screenX > GTE_SCREEN_GUARD) || (screenY < -GTE_SCREEN_GUARD) ||
+	                         (screenY > GTE_SCREEN_GUARD);
 	if ((unprojected || outsideGuard) && ((screenX < -1024.0) || (screenX > 1023.0) || (screenY < -1024.0) || (screenY > 1023.0)))
 	{
 		screenX = screenX < -1024.0 ? -1024.0 : (screenX > 1023.0 ? 1023.0 : screenX);
@@ -349,30 +342,37 @@ CTR_SSE_MATH internal void GTE_PgxpRotTransPers(double viewX, double viewY, doub
 		w = 0.0f;
 	}
 
-	NativePgxp_GteProject((float)screenX, (float)screenY, w, (u32)C2_SXY2);
+	if (triple)
+	{
+		NativeProjection_ProjectAt(slot, (float)screenX, (float)screenY, w, gteRegs.CP2D.p[GTE_SXY0_REG + slot].d);
+	}
+	else
+	{
+		NativeProjection_Project((float)screenX, (float)screenY, w, (u32)C2_SXY2);
+	}
 }
 
-CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm)
+static inline void GTE_ShiftProjection(void)
 {
-	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
-	const s64 viewY = (s64)C2_TRY * 4096 + (s64)C2_R21 * vx + (s64)C2_R22 * vy + (s64)C2_R23 * vz;
-	const s64 viewZ = (s64)C2_TRZ * 4096 + (s64)C2_R31 * vx + (s64)C2_R32 * vy + (s64)C2_R33 * vz;
-	C2_MAC1 = A1(viewX);
-	C2_MAC2 = A2(viewY);
-	C2_MAC3 = A3(viewZ);
-	C2_IR1 = Lm_B1(C2_MAC1, lm);
-	C2_IR2 = Lm_B2(C2_MAC2, lm);
-	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
 	C2_SZ0 = C2_SZ1;
 	C2_SZ1 = C2_SZ2;
 	C2_SZ2 = C2_SZ3;
-	C2_SZ3 = Lm_D(m_mac3, 1);
-	int h_over_sz3 = Lm_E(gte_divide(C2_H, C2_SZ3));
 	C2_SXY0 = C2_SXY1;
 	C2_SXY1 = C2_SXY2;
-	C2_SX2 = Lm_G1(F((s64)C2_OFX + ((s64)C2_IR1 * h_over_sz3)) >> 16);
-	C2_SY2 = Lm_G2(F((s64)C2_OFY + ((s64)C2_IR2 * h_over_sz3)) >> 16);
-	if (NATIVE_PGXP_ACTIVE())
+}
+
+CTR_SSE_MATH internal int GTE_ProjectTransformed(s32 vx, s32 vy, s32 vz, int idx, int lm, bool triple, u16 depth)
+{
+	if (!triple)
+	{
+		GTE_ShiftProjection();
+	}
+	const int slot = triple ? idx : 2;
+	gteRegs.CP2D.p[GTE_SZ1_REG + slot].w.l = depth;
+	int h_over_sz3 = Lm_E(gte_divide(C2_H, depth));
+	gteRegs.CP2D.p[GTE_SXY0_REG + slot].sw.l = Lm_G1(F((s64)C2_OFX + ((s64)C2_IR1 * h_over_sz3)) >> 16);
+	gteRegs.CP2D.p[GTE_SXY0_REG + slot].sw.h = Lm_G2(F((s64)C2_OFY + ((s64)C2_IR2 * h_over_sz3)) >> 16);
+	if (NativeProjection_Enabled())
 	{
 		// Rebuild the view-space point through the unrounded matrix, so the
 		// projection starts sub-pixel instead of at the truncated integer.
@@ -386,25 +386,40 @@ CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx,
 		input[2] = (double)vz;
 		if (idx >= 0)
 		{
-			NativePgxp_GteGetInput(idx, (s16)vx, (s16)vy, (s16)vz, input);
+			NativeProjection_GetInput(idx, (s16)vx, (s16)vy, (s16)vz, input);
 		}
-		if (!NativePgxp_TransformPrecise(0, 0, input, result))
+		if (!NativeProjection_TransformPrecise(0, 0, input, result))
 		{
 			const double rotation[9] = {C2_R11, C2_R12, C2_R13, C2_R21, C2_R22, C2_R23, C2_R31, C2_R32, C2_R33};
 			const double translation[3] = {C2_TRX, C2_TRY, C2_TRZ};
 
-			NativePgxp_Transform(0, 0, rotation, translation, input, result);
+			NativeProjection_Transform(0, 0, rotation, translation, input, result);
 		}
 
-		GTE_PgxpRotTransPers(result[0], result[1], result[2], (u32)h_over_sz3, lm);
+		GTE_ProjectPrecise(result[0], result[1], result[2], (u32)h_over_sz3, lm, slot, triple);
 	}
 
 	return h_over_sz3;
 }
 
-internal int GTE_RotTransPers(int idx, int lm)
+CTR_SSE_MATH internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm, bool triple)
 {
-	return GTE_RotTransPersInput(VX(idx), VY(idx), VZ(idx), idx, lm);
+	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
+	const s64 viewY = (s64)C2_TRY * 4096 + (s64)C2_R21 * vx + (s64)C2_R22 * vy + (s64)C2_R23 * vz;
+	const s64 viewZ = (s64)C2_TRZ * 4096 + (s64)C2_R31 * vx + (s64)C2_R32 * vy + (s64)C2_R33 * vz;
+	C2_MAC1 = A1(viewX);
+	C2_MAC2 = A2(viewY);
+	C2_MAC3 = A3(viewZ);
+	C2_IR1 = Lm_B1(C2_MAC1, lm);
+	C2_IR2 = Lm_B2(C2_MAC2, lm);
+	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
+	return GTE_ProjectTransformed(vx, vy, vz, idx, lm, triple, Lm_D(m_mac3, 1));
+}
+
+static void GTE_FinishProjection(int ratio)
+{
+	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * ratio);
+	C2_IR0 = Lm_H(m_mac0, 1);
 }
 
 void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
@@ -413,9 +428,231 @@ void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
 	// through rotation, then use the same projection, depth FIFO and PGXP path.
 	m_sf = 1;
 	C2_FLAG = 0;
-	int h_over_sz3 = GTE_RotTransPersInput(x, y, z, -1, 0);
-	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * h_over_sz3);
-	C2_IR0 = Lm_H(m_mac0, 1);
+	int h_over_sz3 = GTE_RotTransPersInput(x, y, z, -1, 0, false);
+	GTE_FinishProjection(h_over_sz3);
+}
+
+// Grid and subdivision projections share the same view lifetime, but only
+// subdivision vertices need a fractional key. Clip points use ordinary RTPS.
+enum { LEVEL_PROJECTION_COUNT = 2048 };
+typedef struct
+{
+	s64 mac3;
+	NativeProjectionVertex screen;
+	u32 view, xy, flags;
+	s32 mac[3];
+	int ratio;
+	s16 ir[3], z;
+	u16 depth;
+} LevelProjection;
+
+static LevelProjection s_levelProjections[LEVEL_PROJECTION_COUNT];
+enum { MIDPOINT_HASH_BITS = 9 };
+static struct MidpointProjection
+{
+	LevelProjection projection;
+	float position[3];
+} s_midpoints[1u << MIDPOINT_HASH_BITS];
+static u32 s_levelView = 1;
+
+// A level view keeps the same camera for all signed 16-bit grid points and midpoints.
+static bool s_levelFits32;
+
+static bool GTE_LevelRowFits32(s16 x, s16 y, s16 z, s32 translation)
+{
+	const s64 limit = (s64)(abs(x) + abs(y) + abs(z)) * 32768;
+	const s64 offset = (s64)translation * 4096;
+	return offset - limit >= INT32_MIN && offset + limit <= INT32_MAX;
+}
+
+static int GTE_ProjectLevelPoint(s16 x, s16 y, s16 z, int slot, bool triple)
+{
+	if (!s_levelFits32)
+	{
+		return GTE_RotTransPersInput(x, y, z, slot, 0, triple);
+	}
+
+	// Level projections always shift by 12, with signed IR saturation.
+	const s32 viewX = C2_TRX * 4096 + C2_R11 * x + C2_R12 * y + C2_R13 * z;
+	const s32 viewY = C2_TRY * 4096 + C2_R21 * x + C2_R22 * y + C2_R23 * z;
+	const s32 viewZ = C2_TRZ * 4096 + C2_R31 * x + C2_R32 * y + C2_R33 * z;
+	m_mac3 = viewZ;
+	C2_MAC1 = viewX >> 12;
+	C2_MAC2 = viewY >> 12;
+	C2_MAC3 = viewZ >> 12;
+	C2_IR1 = Lm_B1(C2_MAC1, 0);
+	C2_IR2 = Lm_B2(C2_MAC2, 0);
+	C2_IR3 = Lm_B3(C2_MAC3, 0);
+	return GTE_ProjectTransformed(x, y, z, slot, 0, triple, Lm_D(viewZ, 1));
+}
+
+void NativeGte_BeginLevelView(void)
+{
+	s_levelFits32 = GTE_LevelRowFits32(C2_R11, C2_R12, C2_R13, C2_TRX) &&
+	                GTE_LevelRowFits32(C2_R21, C2_R22, C2_R23, C2_TRY) &&
+	                GTE_LevelRowFits32(C2_R31, C2_R32, C2_R33, C2_TRZ);
+	if (++s_levelView == 0)
+	{
+		memset(s_levelProjections, 0, sizeof(s_levelProjections));
+		memset(s_midpoints, 0, sizeof(s_midpoints));
+		s_levelView = 1;
+	}
+}
+
+static inline void GTE_SaveProjection(LevelProjection *p, u32 xy, s16 z, int slot)
+{
+	p->view = s_levelView;
+	p->xy = xy;
+	p->z = z;
+	p->flags = C2_FLAG;
+	p->depth = gteRegs.CP2D.p[GTE_SZ1_REG + slot].w.l;
+	p->screen.value = gteRegs.CP2D.p[GTE_SXY0_REG + slot].d;
+	if (NativeProjection_Enabled())
+	{
+		p->screen = NativeProjection_Read(slot);
+	}
+	p->mac3 = m_mac3;
+	p->mac[0] = C2_MAC1;
+	p->mac[1] = C2_MAC2;
+	p->mac[2] = C2_MAC3;
+	p->ir[0] = C2_IR1;
+	p->ir[1] = C2_IR2;
+	p->ir[2] = C2_IR3;
+}
+
+static inline void GTE_RestoreAccumulators(const LevelProjection *p)
+{
+	m_mac3 = p->mac3;
+	C2_MAC1 = p->mac[0];
+	C2_MAC2 = p->mac[1];
+	C2_MAC3 = p->mac[2];
+	C2_IR1 = p->ir[0];
+	C2_IR2 = p->ir[1];
+	C2_IR3 = p->ir[2];
+}
+
+static inline bool GTE_MatchesLevelPoint(const LevelProjection *p, u32 xy, s16 z)
+{
+	return p->view == s_levelView && p->xy == xy && p->z == z;
+}
+
+static inline void GTE_ProjectLevelSingle(LevelProjection *p, bool hit)
+{
+	m_sf = 1;
+	if (hit)
+	{
+		GTE_ShiftProjection();
+		C2_SXY2 = p->screen.value;
+		C2_SZ3 = p->depth;
+		if (NativeProjection_Enabled())
+		{
+			NativeProjection_Project(p->screen.x, p->screen.y, p->screen.w, p->screen.value);
+		}
+		GTE_RestoreAccumulators(p);
+		C2_FLAG = p->flags;
+	}
+	else
+	{
+		C2_FLAG = 0;
+		p->ratio = GTE_ProjectLevelPoint(VX(0), VY(0), VZ(0), 0, false);
+		GTE_SaveProjection(p, gteRegs.CP2D.p[0].d, VZ(0), 2);
+	}
+	GTE_FinishProjection(p->ratio);
+}
+
+void NativeGte_ProjectLevelVertex(u16 index)
+{
+	// RTPS consumes V0 and shifts the FIFO even when an earlier RTPT supplied the point.
+	LevelProjection *p = &s_levelProjections[index % LEVEL_PROJECTION_COUNT];
+	GTE_ProjectLevelSingle(p, GTE_MatchesLevelPoint(p, gteRegs.CP2D.p[0].d, VZ(0)));
+}
+
+void NativeGte_ProjectLevelMidpoint(const s16 *vector, const float *position)
+{
+	CTR_GteLoadS16TripletV0(vector);
+	if (position)
+	{
+		NativeProjection_SetInput(0, vector, position);
+	}
+	const u32 xy = CTR_PackS16Pair(vector[0], vector[1]);
+	const s16 z = vector[2];
+	// Mix all three integer axes. Fractional differences are checked on a hit.
+	const u32 hash = (xy ^ (u32)z * 2246822519u) * 2654435761u;
+	struct MidpointProjection *entry = &s_midpoints[hash >> (32 - MIDPOINT_HASH_BITS)];
+	LevelProjection *p = &entry->projection;
+	const bool hit = GTE_MatchesLevelPoint(p, xy, z) &&
+	                 (!position || !memcmp(entry->position, position, sizeof(entry->position)));
+	GTE_ProjectLevelSingle(p, hit);
+	if (!hit && position)
+	{
+		memcpy(entry->position, position, sizeof(entry->position));
+	}
+}
+
+void NativeGte_ProjectLevelTriple(u16 a, u16 b, u16 c)
+{
+	const u16 indices[] = {a, b, c};
+	u32 flags = 0;
+	m_sf = 1;
+	C2_SZ0 = C2_SZ3;
+	for (int i = 0; i < 3; i++)
+	{
+		LevelProjection *p = &s_levelProjections[indices[i] % LEVEL_PROJECTION_COUNT];
+		const u32 xy = gteRegs.CP2D.p[i * 2].d;
+		const s16 z = VZ(i);
+		if (!GTE_MatchesLevelPoint(p, xy, z))
+		{
+			C2_FLAG = 0;
+			p->ratio = GTE_ProjectLevelPoint(VX(i), VY(i), z, i, true);
+			GTE_SaveProjection(p, xy, z, i);
+		}
+		else
+		{
+			gteRegs.CP2D.p[GTE_SZ1_REG + i].w.l = p->depth;
+			gteRegs.CP2D.p[GTE_SXY0_REG + i].d = p->screen.value;
+			if (NativeProjection_Enabled())
+			{
+				NativeProjection_ProjectAt(i, p->screen.x, p->screen.y, p->screen.w, p->screen.value);
+			}
+			// Only the final vertex leaves accumulator state visible after RTPT.
+			if (i == 2)
+			{
+				GTE_RestoreAccumulators(p);
+			}
+		}
+		flags |= p->flags;
+		if (i == 2)
+		{
+			C2_FLAG = flags;
+			GTE_FinishProjection(p->ratio);
+		}
+	}
+}
+
+static s32 GTE_Nclip(void)
+{
+	s64 nclip;
+	if (!NativeProjection_Enabled() || !NativeProjection_Nclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip))
+	{
+		nclip = (s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) -
+		        (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1);
+	}
+	C2_MAC0 = (int)F(nclip);
+	C2_FLAG = 0;
+	return C2_MAC0;
+}
+
+s32 NativeGte_NclipProjectedTriangle(const s16 *a, const s16 *b, const s16 *c)
+{
+	C2_SXY0 = CTR_PackS16Pair(a[0], a[1]);
+	C2_SXY1 = CTR_PackS16Pair(b[0], b[1]);
+	C2_SXY2 = CTR_PackS16Pair(c[0], c[1]);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_LoadTriangle(a, b, c, C2_SXY0, C2_SXY1, C2_SXY2);
+	}
+	m_sf = 0;
+	return GTE_Nclip();
 }
 
 int GTE_operator(int op)
@@ -434,25 +671,15 @@ int GTE_operator(int op)
 	{
 	case 0x00:
 	case 0x01:
-		h_over_sz3 = GTE_RotTransPers(0, lm);
+		h_over_sz3 = GTE_RotTransPersInput(VX(0), VY(0), VZ(0), 0, lm, false);
 
-		C2_MAC0 = (int)(F((s64)C2_DQB + ((s64)C2_DQA * h_over_sz3)));
-		C2_IR0 = Lm_H(m_mac0, 1);
+		GTE_FinishProjection(h_over_sz3);
 
 		return 1;
 
 	case 0x06:
-	{
-		s64 nclip = (s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) -
-		            (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1);
-		if (NATIVE_PGXP_GEOMETRY_ACTIVE())
-		{
-			NativePgxp_GteNclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip);
-		}
-		C2_MAC0 = (int)(F(nclip));
-		C2_FLAG = 0;
+		GTE_Nclip();
 		return 1;
-	}
 
 	case 0x0c:
 
@@ -527,7 +754,7 @@ int GTE_operator(int op)
 		// MVMVA counterpart: the clip record transforms through LLV0BK and keeps
 		// only the saturated IR vector, so the exact product is kept here for it
 		// to read back.
-		if (NATIVE_PGXP_ACTIVE() && cv != 2 && mx < 3 && v < 3)
+		if (NativeProjection_Enabled() && cv != 2 && mx < 3 && v < 3)
 		{
 			double input[3] = {(double)VX(v), (double)VY(v), (double)VZ(v)};
 			double result[3];
@@ -536,8 +763,8 @@ int GTE_operator(int op)
 			const double rotation[9] = {MX11(mx), MX12(mx), MX13(mx), MX21(mx), MX22(mx), MX23(mx), MX31(mx), MX32(mx), MX33(mx)};
 			const double translation[3] = {CV1(cv), CV2(cv), CV3(cv)};
 
-			NativePgxp_GteGetInput(v, (s16)VX(v), (s16)VY(v), (s16)VZ(v), input);
-			NativePgxp_Transform(mx, cv, rotation, translation, input, result);
+			NativeProjection_GetInput(v, (s16)VX(v), (s16)VY(v), (s16)VZ(v), input);
+			NativeProjection_Transform(mx, cv, rotation, translation, input, result);
 
 			const double scale = m_sf ? 1.0 / 4096.0 : 1.0;
 			const double minIr = lm ? 0.0 : -32768.0;
@@ -546,7 +773,7 @@ int GTE_operator(int op)
 				const double ir = result[axis] * scale;
 				result[axis] = ir < minIr ? minIr : (ir > 32767.0 ? 32767.0 : ir);
 			}
-			NativePgxp_GteSetMvmvaResult(result, C2_IR1, C2_IR2, C2_IR3);
+			NativeProjection_SetMvmvaResult(result, C2_IR1, C2_IR2, C2_IR3);
 		}
 		return 1;
 
@@ -786,14 +1013,14 @@ int GTE_operator(int op)
 		return 1;
 
 	case 0x30:
-
+		// RTPT replaces all three projected points. Only the previous SZ3 survives.
+		C2_SZ0 = C2_SZ3;
 		for (v = 0; v < 3; v++)
 		{
-			h_over_sz3 = GTE_RotTransPers(v, lm);
+			h_over_sz3 = GTE_RotTransPersInput(VX(v), VY(v), VZ(v), v, lm, true);
 		}
 
-		C2_MAC0 = (int)(F((s64)C2_DQB + ((s64)C2_DQA * h_over_sz3)));
-		C2_IR0 = Lm_H(m_mac0, 1);
+		GTE_FinishProjection(h_over_sz3);
 		return 1;
 
 	case 0x3d:

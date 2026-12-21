@@ -63,7 +63,8 @@ typedef struct {
     bool fxaa;                  // Apply FXAA to the scene before drawing the UI.
     bool textureFiltering;      // true = bilinear PSX texture sampling
     bool anisotropicFiltering;  // true = hardware anisotropy up to 16x
-    int pgxpMode;               // PGXP_MODE_OFF (default), GEOMETRY, or PERSPECTIVE
+    int requestedRenderer;      // Menu and persisted NativeRendererMode
+    int renderer;               // Fixed for the entire frame, including redraws
     bool saveAnywhere;          // false = off (default), true = save anywhere in adventure mode by pressing select or from the pause menu
     int missileSpeedMultiplier; // percent, 20%..500%, 100 = 1.0x (default)
     int audioFxVolume;          // 0..255
@@ -139,17 +140,12 @@ enum
     BOSS_CUTSCENES_SKIP = 2,
 };
 
-// Sub-pixel vertex precision, implemented in platform/native_pgxp.c. The PS1
-// GTE truncates every RTPS/RTPT projection to an integer SXY before the CPU
-// stores it into a GPU packet; keeping the fractional position and view depth
-// next to that integer removes the polygon wobble as the camera moves.
-enum
+enum NativeRendererMode
 {
-    PGXP_MODE_OFF = 0,
-    // Sub-pixel vertex positions, retail affine texture mapping.
-    PGXP_MODE_GEOMETRY = 1,
+    RENDERER_CLASSIC,
     // Sub-pixel vertex positions and perspective-correct texture mapping.
-    PGXP_MODE_PERSPECTIVE = 2,
+    RENDERER_PGXP,
+    RENDERER_NATIVE,
 };
 
 typedef enum { CFG_BOOL, CFG_INT, CFG_ENUM, CFG_ACTION, CFG_SUBSECTION } ConfigType;
@@ -166,7 +162,7 @@ typedef enum { CFG_BOOL, CFG_INT, CFG_ENUM, CFG_ACTION, CFG_SUBSECTION } ConfigT
 #define CONFIG_SECTION_LANGUAGE      "Language"
 #define CONFIG_SECTION_CUSTOM_TRACKS "Custom Tracks"
 
-typedef struct {
+typedef struct ConfigEntry {
     const char *section;
     const char *key;
     int lngKey;                 // Expanded LNG ID for the menu label
@@ -175,6 +171,7 @@ typedef struct {
     int min, max, step;         // slider bounds, ignored for CFG_BOOL/CFG_ENUM
     const ConfigEnumValue *enumValues;  // value-name pairs for CFG_ENUM
     int numEnumValues;                  // number of entries in enumValues
+    bool validateEnum;         // Require a listed value even in user configuration.
     bool availableDuringPause; // false = visible but read-only while a session is paused
     const char *intSuffix; // CFG_INT display suffix; NULL uses "%"
 } ConfigEntry;
@@ -188,6 +185,12 @@ typedef struct {
 extern NativeConfig g_config;
 extern const ConfigEntry g_configEntries[];
 extern const int g_numConfigEntries;
+
+// A frame must use the same command format from buffer reset through presentation.
+static inline void NativeConfig_BeginRenderFrame(void)
+{
+    g_config.renderer = g_config.requestedRenderer;
+}
 
 void NativeConfig_Save(void);
 // Makes saving a no-op, for a run whose settings are only borrowed.

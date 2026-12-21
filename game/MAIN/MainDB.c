@@ -105,15 +105,6 @@ void MainDB_PrimMemAt(struct PrimMem *primMem, void *start, u32 size)
 	primMem->guardEnd = (void *)((int)pvVar1 - 0x100);
 }
 
-// Registers a primitive memory allocation with the PGXP shadow tables so a
-// precise vertex bound to a packet address in it can be found without hashing.
-// MEMPACK hands the address back per level load, so a moved region reallocates
-// its own table and leaves the other one alone.
-void MainDB_BindPrimMemRegion(int index, const void *start, size_t size)
-{
-	NativePgxp_SetPrimRegion(index, start, size);
-}
-
 void MainDB_OTMem(struct OTMem *otMem, u32 size)
 {
 	u32 alignedSize;

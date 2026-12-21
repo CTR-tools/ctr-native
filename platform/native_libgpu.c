@@ -10,6 +10,7 @@
 
 #include <platform/native_renderer.h>
 #include <platform/native_gpu.h>
+#include <platform/graphics/native_screen_draw.h>
 #include <platform/graphics/native_text_vertices.h>
 #include <platform/native_perf.h>
 #include <platform/native_pgxp.h>
@@ -37,10 +38,8 @@ int ClearImage2(RECT16 *rect, uint8_t r, uint8_t g, uint8_t b)
 	return ClearImage(rect, r, g, b);
 }
 
-int DrawSync(int mode)
+void NativeGpu_Flush(void)
 {
-	(void)mode;
-
 	NativeRenderer_UpdateVRAM();
 	if (NativeGpu_HasPendingSplits())
 	{
@@ -55,7 +54,12 @@ int DrawSync(int mode)
 	{
 		drawsync_callback();
 	}
+}
 
+int DrawSync(int mode)
+{
+	(void)mode;
+	NativeGpu_Flush();
 	return 0;
 }
 
@@ -298,9 +302,16 @@ void SetDrawMove(DR_MOVE *p, RECT16 *rect, int x, int y)
 
 void SetPsyXTexture(DR_PSYX_TEX *p, u32 texture, int width, int height)
 {
-	p->code[0] = 0xb1000000 | (texture & 0xffffff);
+	p->code[0] = ((u32)NATIVE_SCREEN_TEXTURE << 24) | (texture & 0xffffff);
 	p->code[1] = ((u32)width & 0xfff) | (((u32)height & 0xfff) << 16);
-	setlen(p, 2);
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		CTR_GPU_WriteTagWord(p, NativeCommand_Header(NATIVE_SCREEN_TEXTURE_WORDS));
+	}
+	else
+	{
+		setlen(p, NATIVE_SCREEN_TEXTURE_WORDS);
+	}
 }
 
 uint32_t DrawSyncCallback(void (*func)(void))
@@ -311,7 +322,74 @@ uint32_t DrawSyncCallback(void (*func)(void))
 	return old;
 }
 
-void DrawOTag(void *p)
+static bool NativeGpu_BeginTransfer(void)
+{
+	if (g_GPUDisabledState)
+	{
+		return false;
+	}
+	if (Platform_BeginScene())
+	{
+		ClearSplits();
+	}
+	if (NativeGpu_HasPendingSplits())
+	{
+		DrawAllSplits();
+	}
+	return true;
+}
+
+void NativeGpu_ClearDisplayPages(void)
+{
+	if (NativeGpu_BeginTransfer())
+	{
+		// Keep the last column and extended texture pages intact.
+		SetDefDrawEnv(&activeDrawEnv, 0, 0, 1024, 512);
+		activeDrawEnv.dfe = 1;
+		RECT16 rect = {0, 0, 1023, 512};
+		ClearImage(&rect, 0, 0, 0);
+	}
+}
+
+void NativeGpu_CopyIntroPages(void)
+{
+	if (NativeGpu_BeginTransfer())
+	{
+		RECT16 source = {512, 268, 256, 216};
+		const int offsets[] = {0, 296};
+		for (int x = 0; x < 2; x++)
+		{
+			for (int y = 0; y < 2; y++)
+			{
+				MoveImage(&source, x * source.w, offsets[y]);
+				NativeGpu_Flush();
+			}
+		}
+	}
+}
+
+void NativeGpu_SetFrameEnvironments(const DRAWENV *draw, const DISPENV *display)
+{
+	activeDrawEnv = *draw;
+	activeDispEnv = *display;
+}
+
+void NativeGpu_ClearPage(RECT16 rect, u8 r, u8 g, u8 b)
+{
+	if (g_GPUDisabledState)
+	{
+		ClearSplits();
+		return;
+	}
+	if (Platform_BeginScene())
+	{
+		ClearSplits();
+	}
+	NativeGpu_Flush();
+	ClearImage(&rect, r, g, b);
+}
+
+static void NativeGpu_Submit(void *legacyRoot)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG);
 	do
@@ -328,13 +406,40 @@ void DrawOTag(void *p)
 			ClearSplits();
 		}
 
-		ParsePrimitivesLinkedList((uint32_t *)p, 0);
+		if (legacyRoot)
+		{
+			ParsePrimitivesLinkedList(legacyRoot, 0);
+		}
+		else
+		{
+			NativeGpu_DecodeScene();
+		}
 		DrawAllSplits();
 	} while (g_dbg_emulatorPaused);
 	// The OT is consumed, so every precise vertex bound to it is now stale.
-	NativePgxp_EndFrame();
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_EndFrame();
+	}
+	else
+	{
+		NativeProjection_Reset();
+	}
 	NativeTextVertices_EndFrame();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG);
+}
+
+void NativeGpu_SubmitScene(void)
+{
+	NativeGpu_Submit(NULL);
+}
+
+void DrawOTag(void *p)
+{
+	if (p)
+	{
+		NativeGpu_Submit(p);
+	}
 }
 
 void DrawPrim(void *p)
@@ -353,11 +458,4 @@ void DrawPrim(void *p)
 	ParsePrimitivesLinkedList((uint32_t *)p, 1);
 }
 
-void AddPrim(void *ot, void *p)
-{
-	u32 otTag = CTR_GPU_ReadTagWord(ot);
-	u32 primTag = CTR_GPU_ReadTagWord(p);
-
-	CTR_GPU_WriteTagWord(p, CtrGpu_PackOTTag(otTag, primTag & 0xff000000u));
-	CTR_GPU_WriteTagWord(ot, CtrGpu_PrimToOTLink24(p));
-}
+#include "native_prim.c"

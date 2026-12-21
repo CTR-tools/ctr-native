@@ -1,3 +1,4 @@
+#include "../RenderBucket/ScreenImage.h"
 #include "../RenderBucket/ScreenElements.h"
 #include <common.h>
 #include <character_defaults.h>
@@ -30,6 +31,36 @@ enum UIMapConstants
 	UI_MAP_ICON_SCALE = 0x1000,
 	UI_MAP_ADV_ARROW_SCALE = 0x800,
 };
+static void UI_Map_DrawHalf(struct Icon *icon, Point a, Point b, struct PrimMem *memory, u32 *ot, u32 color, u8 colorID, int part)
+{
+	void *start = memory->cursor;
+	const u16 page = colorID ? (icon->texLayout.tpage & UI_MAP_TPAGE_BLEND_MASK) | (colorID << UI_MAP_TPAGE_BLEND_SHIFT)
+	                         : icon->texLayout.tpage;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		memory->cursor = ScreenImage_Flat(start, icon, a, b, page, true, color) + 1;
+	}
+	else
+	{
+		POLY_FT4 *p = start;
+		CtrGpu_WriteColorCode(&p->r0, color);
+		CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&icon->texLayout.u0));
+		CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&icon->texLayout.u1));
+		CtrGpu_WritePackedUVWord(&p->u2, CTR_ReadU32LE(&icon->texLayout.u2));
+		CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&icon->texLayout.u3));
+		setPolyFT4(p);
+		p->x0 = p->x2 = a.x;
+		p->x1 = p->x3 = b.x;
+		p->y0 = p->y1 = a.y;
+		p->y2 = p->y3 = b.y;
+		p->tpage = page;
+		p->code |= UI_MAP_SEMI_TRANS_CODE_BIT;
+		memory->cursor = p + 1;
+	}
+	AddPrim(ot, start);
+	ScreenElement(memory, start, icon, SCREEN_MAP, part);
+}
+
 void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 posY, struct PrimMem *primMem, u32 *otMem, u8 colorID)
 {
 	s32 mapBottomWidth;
@@ -83,29 +114,7 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 		}
 		leftX = Widescreen_ScaleXFromAnchor(posX - (mapTop->texLayout.u1 - mapTop->texLayout.u0), posX);
 		topY = posY - (mapTop->texLayout.v2 - mapTop->texLayout.v0 + mapBottomHeight);
-		// r0, g0, b0 (vertex color)
-		CtrGpu_WriteColorCode(&p->r0, color);
-		CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&mapTop->texLayout.u0));
-		CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&mapTop->texLayout.u1));
-		CtrGpu_WritePackedUVWord(&p->u2, CTR_ReadU32LE(&mapTop->texLayout.u2));
-		CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&mapTop->texLayout.u3));
-		p->y2 = posY - mapBottomHeight;
-		p->y3 = posY - mapBottomHeight;
-		setPolyFT4(p);
-		p->x0 = leftX;
-		p->y0 = topY;
-		p->x1 = posX;
-		p->y1 = topY;
-		p->x2 = leftX;
-		p->x3 = posX;
-		if (colorID != 0)
-		{
-			p->tpage = (p->tpage & UI_MAP_TPAGE_BLEND_MASK) | ((u8)colorID << UI_MAP_TPAGE_BLEND_SHIFT);
-		}
-		p->code |= UI_MAP_SEMI_TRANS_CODE_BIT;
-		AddPrim(otMem, p);
-		ScreenElement(primMem, p, mapTop, SCREEN_MAP, 0);
-		primMem->cursor = (u8 *)primMem->cursor + sizeof(*p);
+		UI_Map_DrawHalf(mapTop, (Point){leftX, topY}, (Point){posX, posY - mapBottomHeight}, primMem, otMem, color, colorID, 0);
 	}
 
 	p = (POLY_FT4 *)primMem->cursor;
@@ -113,30 +122,8 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 	{
 		return;
 	}
-	// r0, g0, b0 (vertex color)
-	CtrGpu_WriteColorCode(&p->r0, color);
-	CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&mapBottom->texLayout.u0));
-	CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&mapBottom->texLayout.u1));
-	CtrGpu_WritePackedUVWord(&p->u2, CTR_ReadU32LE(&mapBottom->texLayout.u2));
-	CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&mapBottom->texLayout.u3));
 	bottomX = Widescreen_ScaleXFromAnchor(posX - mapBottomWidth, posX);
-	p->y0 = posY - mapBottomHeight;
-	p->y1 = posY - mapBottomHeight;
-	setPolyFT4(p);
-	p->x0 = bottomX;
-	p->x1 = posX;
-	p->x2 = bottomX;
-	p->y2 = posY;
-	p->x3 = posX;
-	p->y3 = posY;
-	if (colorID != 0)
-	{
-		p->tpage = (p->tpage & UI_MAP_TPAGE_BLEND_MASK) | ((u8)colorID << UI_MAP_TPAGE_BLEND_SHIFT);
-	}
-	p->code |= UI_MAP_SEMI_TRANS_CODE_BIT;
-	AddPrim(otMem, p);
-	ScreenElement(primMem, p, mapBottom, SCREEN_MAP, 1);
-	primMem->cursor = (u8 *)primMem->cursor + sizeof(*p);
+	UI_Map_DrawHalf(mapBottom, (Point){bottomX, posY - mapBottomHeight}, (Point){posX, posY}, primMem, otMem, color, colorID, 1);
 }
 
 void UI_Map_GetIconPos(struct UIMap *map, s32 *posX, s32 *posY)

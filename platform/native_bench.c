@@ -1,4 +1,6 @@
 #include <platform/native_bench.h>
+#include <race_field_limits.h>
+#include <platform/custom-tracks/native_track_registry.h>
 #include <platform/native_audio.h>
 #include <platform.h>
 
@@ -14,6 +16,26 @@ enum
 static int s_benchRedraws;
 static enum NativePresentationMode s_presentation;
 static bool s_benchActive;
+static bool s_benchGrid16;
+static bool s_benchParallelSectors;
+
+bool NativeBench_ParallelSectors(void)
+{
+	return s_benchParallelSectors;
+}
+
+bool NativeBench_Grid16(void)
+{
+	return s_benchGrid16;
+}
+static const char *s_benchLevel;
+
+bool NativeBench_SunsetGrid(void)
+{
+	return s_benchGrid16 && s_benchLevel && strcmp(s_benchLevel, "local:sunset-vista") == 0;
+}
+
+static bool s_benchFullDetail;
 
 enum NativePresentationMode NativePresentation_Mode(void)
 {
@@ -81,7 +103,11 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 	const char *frames = NativeBench_ArgValue(argc, argv, "--bench-frames");
 
 	const char *redraws = NativeBench_ArgValue(argc, argv, "--bench-redraws");
+	s_benchLevel = level;
 	s_benchActive = level != NULL;
+	s_benchGrid16 = false;
+	s_benchParallelSectors = false;
+	s_benchFullDetail = false;
 	s_benchRedraws = 0;
 	s_presentation = NATIVE_PRESENT_ORIGINAL;
 	s_benchUnpaced = false;
@@ -107,23 +133,69 @@ void NativeBench_ConfigureFromArgs(int argc, char **argv)
 			s_presentation = NATIVE_PRESENT_ORIGINAL;
 		}
 	}
-	s_benchLevelID = atoi(level);
 	for (int i = 1; i < argc; i++)
 	{
-		if (strcmp(argv[i], "--bench-unpaced") == 0)
+		if (strcmp(argv[i], "--bench-parallel-sectors") == 0)
+		{
+			s_benchParallelSectors = true;
+		}
+		if (strcmp(argv[i], "--bench-grid16") == 0)
+		{
+			NativeConfig_DisableSave();
+			s_benchGrid16 = true;
+			g_config.raceKartCount = RACE_FIELD_CONFIG_MAX_RACERS;
+			g_config.botSelectionMode = BOT_SELECTION_RANDOM_ALL;
+		}
+		if (strcmp(argv[i], "--bench-full-detail") == 0)
+		{
+			s_benchFullDetail = true;
+		}
+		if (strcmp(argv[i], "--bench-no-vsync") == 0)
+		{
+			NativeConfig_DisableSave();
+			g_config.vsync = false;
+		}
+		if (!s_benchUnpaced && strcmp(argv[i], "--bench-unpaced") == 0)
 		{
 			s_presentation = NATIVE_PRESENT_ORIGINAL;
 			s_benchUnpaced = true;
-			Platform_RequestUnpacedVBlanks();
-			// Voice availability affects audio RNG even when the host cannot drain PCM in time.
-			NativeAudio_SetDeterministicRenderMode(1);
-			break;
 		}
 	}
 	if (frames != NULL && atoi(frames) > 0)
 	{
 		s_benchRaceFrames = atoi(frames);
 	}
+}
+
+void NativeBench_StartTiming(void)
+{
+	if (s_benchUnpaced)
+	{
+		Platform_RequestUnpacedVBlanks();
+		// Voice availability affects audio RNG even when the host cannot drain PCM in time.
+		NativeAudio_SetDeterministicRenderMode(1);
+	}
+}
+
+bool NativeBench_ResolveLevel(const struct NativeTrackRegistry *registry)
+{
+	if (!s_benchActive)
+	{
+		return true;
+	}
+	char *end;
+	long id = strtol(s_benchLevel, &end, 10);
+	if (end != s_benchLevel && *end == '\0' && id >= 0 && id <= NATIVE_TRACK_CUSTOM_ID_MAX)
+	{
+		s_benchLevelID = (int)id;
+		return true;
+	}
+	return NativeTrackRegistry_Find(registry, s_benchLevel, &s_benchLevelID) != 0;
+}
+
+bool NativeBench_FullDetail(void)
+{
+	return s_benchFullDetail;
 }
 
 bool NativeBench_Active(void)

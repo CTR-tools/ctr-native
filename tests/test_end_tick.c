@@ -63,7 +63,7 @@ void PlayLevel_FinishRaceNow(struct Driver *driver, bool coop)
 	Record(driver == &drivers[0] ? "p1 " : "p2 ");
 }
 void PlayLevel_UpdateLapStats(void) { Record("laps "); }
-void NativePgxp_SetWorldPhase(int active)
+void NativePgxp_TrackWorldPhase(int active)
 {
 	CTR_TEST_CHECK(!active, "world projection ends before the final UI pass");
 	Record("ui ");
@@ -105,6 +105,10 @@ int main(void)
 	level.cnt_restart_points = 1;
 	postLevel = true;
 
+	CTR_TEST_SECTION("Native ends the scene without changing PGXP state");
+	g_config.renderer = RENDERER_NATIVE;
+	CheckTick(0, START "bots laps " FINISH);
+	g_config.renderer = RENDERER_PGXP;
 	CTR_TEST_SECTION("the original level pass gates race progress");
 	CheckTick(0, START "bots laps ui " FINISH);
 	postLevel = false;

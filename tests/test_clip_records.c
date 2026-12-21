@@ -18,7 +18,9 @@ static u32 s_ot[16];
 static struct PushBuffer s_pb;
 static struct QuadBlock s_block;
 static u32 s_resolvedDepth;
-static int s_pgxpCopies;
+struct Data data;
+u8 *gCTRNativeScratchpadBase;
+#include "platform/native_pgxp.c"
 
 static struct DrawLevelOvr1PStableScratch *DrawLevelOvr1P_Scratch(void) { return &s_scratch; }
 static u8 *DrawLevelOvr1P_GetClipRecordStart(void) { return s_start; }
@@ -29,14 +31,6 @@ static void DrawLevelOvr1P_SetClipRecordCursor(u8 *cursor) { s_cursor = cursor; 
 static void DrawLevelOvr1P_CopyColorWord(u8 *dst, const u8 *src)
 {
 	memcpy(dst, src, 4);
-}
-
-void NativePgxp_CopyPosition(const void *dstKey, const void *srcKey, const s16 *vector)
-{
-	(void)dstKey;
-	(void)srcKey;
-	(void)vector;
-	s_pgxpCopies++;
 }
 
 static int DrawLevelOvr1P_ResolveProjectedOtIndex(const struct QuadBlock *block, const struct DrawLevelOvr1PScratchVertex *projected,
@@ -103,7 +97,6 @@ static void Reset(size_t capacity)
 	s_scratch.clipRecordHeader = 0x40000000u;
 	s_scratch.uv.uv0.halves.high = 0x1234;
 	s_scratch.uv.uv1.halves.high = 0x5678;
-	s_pgxpCopies = 0;
 	s_resolvedDepth = 0;
 }
 
@@ -246,8 +239,47 @@ int main(void)
 	struct DrawLevelOvr1PScratchVertex vertices[4];
 	Reset(60);
 	MakeVertices(vertices, 0);
-	g_config.pgxpMode = PGXP_MODE_GEOMETRY;
+	g_config.renderer = RENDERER_PGXP;
+	const float exact[] = {1.25f, -2.5f, 3.75f};
+	float out[3];
+	const s16 *source = vertices[s_indices[0]].pos;
+	NativePgxp_SetPosition(source, source, exact);
 	Write(WRITER_WATER, vertices, 4, &s_ot[7]);
-	CTR_TEST_CHECK(s_pgxpCopies == 4, "PGXP forwards every queued vertex position");
+	const s16 *queued = ((struct DrawLevelOvr1PClipRecord *)s_start)->vertex[0].pos;
+	CTR_TEST_CHECK(NativePgxp_GetPosition(queued, queued, out) && !memcmp(out, exact, sizeof(out)), "PGXP forwards queued positions");
+
+	CTR_TEST_SECTION("Native clip positions survive scratch reuse and viewport changes");
+	Reset(60);
+	g_config.renderer = RENDERER_NATIVE;
+	static u32 scratch[CTR_SCRATCHPAD_SIZE / sizeof(u32)];
+	gCTRNativeScratchpadBase = (u8 *)scratch;
+	struct DrawLevelOvr1PScratchVertex *grid = (void *)scratch;
+	MakeVertices(grid, 0);
+	source = grid[s_indices[0]].pos;
+	struct DrawLevelOvr1PClipRecord second;
+	data.PtrClipBuffer[0] = s_start;
+	data.PtrClipBuffer[1] = &second;
+	LevelPositions_Begin(60, 2);
+	s16 outside[3] = {1, 2, 3};
+	NativePgxp_SetPosition(outside, outside, exact);
+	CTR_TEST_CHECK(!LevelPositions_Get(outside, outside, out) && out[0] == 1 && out[1] == 2 && out[2] == 3,
+	               "native clip records ignore stale PGXP entries outside the active view");
+	LevelPositions_Set(source, source, exact);
+	Write(WRITER_WATER, grid, 4, &s_ot[7]);
+	LevelPositions_Clear(source);
+	LevelPositions_Select(&second);
+	LevelPositions_Clear(second.vertex[0].pos);
+	LevelPositions_Select(s_start);
+	NativePgxp_ClearPosition(queued);
+	CTR_TEST_CHECK(LevelPositions_Get(queued, queued, out) && !memcmp(out, exact, sizeof(out)), "queued precision is independent of PGXP");
+	LevelPositions_End();
+	LevelPositions_Begin(0, 1);
+	CTR_TEST_CHECK(!LevelPositions_Get(outside, outside, out) && out[0] == 1,
+	               "a native view without clip storage uses integer coordinates");
+	LevelPositions_Clear(outside);
+	LevelPositions_End();
+	CTR_TEST_CHECK(NativePgxp_GetPosition(outside, outside, out) && !memcmp(out, exact, sizeof(out)),
+	               "a native view without clip storage leaves PGXP untouched");
+	LevelPositions_Release();
 	return CtrTest_Summary();
 }

@@ -6,17 +6,22 @@
 #include "platform/native_audio.h"
 #include "platform/native_log.h"
 #include "platform/native_path.h"
+#include "platform/native_renderer.h"
 
 #include <SDL3/SDL.h>
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(_WIN32)
+#include "platform/native_win32.h"
 #include <direct.h>
 #include <sys/stat.h>
 #else
+#include <time.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #endif
@@ -62,6 +67,10 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
     {"mainframe_queue_instances_ms", 1},
     {"mainframe_execute_instances_ms", 1},
     {"mainframe_level_geometry_ms", 1},
+    {"sample_level_geometry_ms", 1},
+    {"level_visibility_1p_ms", 1},
+    {"level_draw_1p_ms", 1},
+    {"sector_wait_ms", 1},
     {"mainframe_post_level_ms", 1},
     {"mainframe_refreshcard_ms", 1},
     {"mainframe_clear_screen_ms", 1},
@@ -74,6 +83,9 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
     {"draw_otag_ms", 0},
     {"draw_otag_parse_ms", 1},
     {"draw_all_splits_ms", 1},
+    {"vertex_formats_ms", 1},
+    {"anisotropy_ms", 1},
+    {"submit_splits_ms", 1},
     {"renderer_begin_scene_ms", 1},
     {"renderer_update_vram_ms", 1},
     {"renderer_vertex_upload_ms", 1},
@@ -87,10 +99,15 @@ global_variable const struct NativePerfBucketInfo s_bucketInfo[NATIVE_PERF_BUCKE
 
 global_variable FILE *s_csvFile;
 global_variable FILE *s_gpuCsvFile;
+global_variable FILE *s_presentCsvFile;
+global_variable u64 s_lastPresent;
 global_variable s32 s_enabled;
 global_variable s32 s_frameOpen;
 global_variable s32 s_rowsSinceFlush;
 global_variable u32 s_frameIndex;
+global_variable int s_referenceFrame = -1;
+static bool captureSampleImages;
+static unsigned referenceSample;
 global_variable u32 s_framesOverBudget;
 global_variable u32 s_workFramesOverBudget;
 global_variable u32 s_framesOver40;
@@ -109,6 +126,16 @@ global_variable u32 s_frameVertices;
 global_variable u32 s_frameSplits;
 global_variable u32 s_frameBatches;
 global_variable u32 s_framePresents;
+global_variable u32 s_frameDraws;
+global_variable u32 s_frameEmptyPasses;
+global_variable u32 s_gridSpawned, s_gridSubmitted, s_gridMoving;
+
+void NativePerf_RecordGrid(u32 spawned, u32 submitted, u32 moving)
+{
+	s_gridSpawned = spawned;
+	s_gridSubmitted = submitted;
+	s_gridMoving = moving;
+}
 global_variable u64 s_scopeStartCounter[NATIVE_PERF_BUCKET_COUNT];
 global_variable s32 s_scopeDepth[NATIVE_PERF_BUCKET_COUNT];
 global_variable struct NativePerfFrameInfo s_frameBeginInfo;
@@ -132,6 +159,78 @@ internal f64 NativePerf_CounterToMs(u64 counterDelta)
 	}
 
 	return ((f64)counterDelta * 1000.0) / (f64)freq;
+}
+
+static const char *const detailNames[] = {
+	[NATIVE_DETAIL_INSTANCE_PREPARE] = "instance_prepare",
+	[NATIVE_DETAIL_INSTANCE_SETUP] = "instance_setup",
+	[NATIVE_DETAIL_INSTANCE_NATIVE] = "instance_native",
+	[NATIVE_DETAIL_INSTANCE_NORMAL] = "instance_normal",
+	[NATIVE_DETAIL_INSTANCE_SPECIAL] = "instance_special",
+	[NATIVE_DETAIL_INSTANCE_KART] = "instance_kart",
+	[NATIVE_DETAIL_INSTANCE_OTHER] = "instance_other",
+	[NATIVE_DETAIL_INSTANCE_SAMPLE] = "instance_sample",
+	[NATIVE_DETAIL_GL_DRAW] = "gl_draw",
+	[NATIVE_DETAIL_GL_VERTICES] = "gl_vertices",
+	[NATIVE_DETAIL_GL_INDICES] = "gl_indices",
+	[NATIVE_DETAIL_GL_MODELS] = "gl_models",
+	[NATIVE_DETAIL_GL_MIP] = "gl_mip",
+	[NATIVE_DETAIL_GL_TEXTURE] = "gl_texture",
+	[NATIVE_DETAIL_GL_PROGRAM] = "gl_program",
+	[NATIVE_DETAIL_GL_UNIFORM] = "gl_uniform",
+	[NATIVE_DETAIL_GL_BLEND] = "gl_blend",
+	[NATIVE_DETAIL_GL_VRAM] = "gl_vram",
+	[NATIVE_DETAIL_GL_READBACK] = "gl_readback",
+	[NATIVE_DETAIL_GL_PRESENT_BLIT] = "gl_present_blit",
+	[NATIVE_DETAIL_GL_QUERY_POLL] = "gl_query_poll",
+	[NATIVE_DETAIL_GL_BARS] = "gl_bars",
+	[NATIVE_DETAIL_GL_TARGET] = "gl_target",
+	[NATIVE_DETAIL_GL_SEED] = "gl_seed",
+	[NATIVE_DETAIL_MODEL_INDEX] = "model_index",
+};
+CTR_STATIC_ASSERT(len(detailNames) == NATIVE_DETAIL_COUNT);
+
+struct NativePerfTiming
+{
+	u64 ticks, longest;
+	u32 calls;
+};
+
+static bool detailEnabled;
+static bool gpuPhasesEnabled;
+static const char *const phaseNames[NATIVE_PHASE_COUNT] = {
+	"prepare", "feed", "upload", "submit", "present",
+};
+
+bool NativePerf_GpuPhasesEnabled(void)
+{
+	return gpuPhasesEnabled;
+}
+
+static struct NativePerfTiming detailTimings[NATIVE_DETAIL_COUNT];
+
+u64 NativePerf_DetailStart(void)
+{
+	return detailEnabled && s_frameOpen ? SDL_GetPerformanceCounter() : 0;
+}
+
+static void NativePerf_AddTiming(enum NativePerfDetail detail, u64 elapsed)
+{
+	struct NativePerfTiming *timing = &detailTimings[detail];
+	timing->calls++;
+	timing->ticks += elapsed;
+	if (elapsed > timing->longest)
+	{
+		timing->longest = elapsed;
+	}
+}
+
+void NativePerf_DetailEnd(enum NativePerfDetail detail, u64 start)
+{
+	if (start)
+	{
+		NativePerf_AddTiming(detail, SDL_GetPerformanceCounter() - start);
+	}
 }
 
 internal const char *NativePerf_BucketName(enum NativePerfBucket bucket)
@@ -262,7 +361,15 @@ internal void NativePerf_WriteCsvHeader(FILE *file)
 		fprintf(file, ",%s", NativePerf_BucketName((enum NativePerfBucket)bucket));
 	}
 
-	fprintf(file, ",frame_vertices,frame_splits,frame_batches,frame_presents");
+	fprintf(file, ",frame_vertices,frame_splits,frame_batches,frame_presents,frame_draws,frame_empty_passes,thread_cpu_total_ms,process_cpu_total_ms,grid_spawned,grid_submitted,grid_moving");
+	if (detailEnabled)
+	{
+		for (int i = 0; i < NATIVE_DETAIL_COUNT; i++)
+		{
+			const char *name = detailNames[i];
+			fprintf(file, ",%s_calls,%s_ms,%s_max_ms", name, name, name);
+		}
+	}
 
 	fprintf(file, "\n");
 }
@@ -390,8 +497,24 @@ internal s32 NativePerf_ArgPresent(int argc, char **argv, const char *name)
 
 int NativePerf_ConfigureFromArgs(int argc, char **argv)
 {
+	if (NativePerf_ArgPresent(argc, argv, "--perf-reference"))
+	{
+		const char *index = NativePerf_ArgValue(argc, argv, "--perf-reference");
+		char *end = NULL;
+		errno = 0;
+		long value = index ? strtol(index, &end, 10) : -1;
+		if (!index || value < 0 || value > INT_MAX || errno || end == index || *end)
+		{
+			fprintf(stderr, "[CTR Perf] --perf-reference requires a nonnegative frame index\n");
+			return 1;
+		}
+		s_referenceFrame = (int)value;
+		captureSampleImages = NativePerf_ArgPresent(argc, argv, "--perf-sample-images");
+	}
 	const char *outputDir = NativePerf_ArgValue(argc, argv, "--perf-dir");
-	const s32 perfEnabled = NativePerf_ArgPresent(argc, argv, "--perf") || (outputDir != NULL);
+	gpuPhasesEnabled = NativePerf_ArgPresent(argc, argv, "--perf-gpu-phases");
+	detailEnabled = gpuPhasesEnabled || NativePerf_ArgPresent(argc, argv, "--perf-detail");
+	const s32 perfEnabled = detailEnabled || NativePerf_ArgPresent(argc, argv, "--perf") || outputDir != NULL || s_referenceFrame >= 0;
 
 	if (!perfEnabled)
 	{
@@ -433,7 +556,29 @@ int NativePerf_ConfigureFromArgs(int argc, char **argv)
 		s_csvFile = NULL;
 		return 1;
 	}
-	fprintf(s_gpuCsvFile, "renderer_frame_index,gpu_ms\n");
+	char presentPath[NATIVE_PERF_PATH_MAX];
+	if (!NativePath_Join(presentPath, sizeof(presentPath), NativeStr8_FromCString(s_outputDir), NATIVE_STR8_LIT("present_times.csv")) ||
+	    !(s_presentCsvFile = fopen(presentPath, "wb")))
+	{
+		fprintf(stderr, "[CTR Perf] failed to open presentation CSV in %s\n", s_outputDir);
+		fclose(s_gpuCsvFile);
+		s_gpuCsvFile = NULL;
+		fclose(s_csvFile);
+		s_csvFile = NULL;
+		return 1;
+	}
+	s_lastPresent = 0;
+	fprintf(s_presentCsvFile, "frame_index,phase,interval_ms,width,height\n");
+	fprintf(s_gpuCsvFile, "renderer_frame_index,gpu_ms,frame_index");
+	if (gpuPhasesEnabled)
+	{
+		fprintf(s_gpuCsvFile, ",unready_polls,phases_valid");
+		for (int i = 0; i < NATIVE_PHASE_COUNT; i++)
+		{
+			fprintf(s_gpuCsvFile, ",gpu_%s_ms,cpu_%s_ms", phaseNames[i], phaseNames[i]);
+		}
+	}
+	fputc('\n', s_gpuCsvFile);
 	fflush(s_gpuCsvFile);
 	s_enabled = 1;
 
@@ -447,6 +592,41 @@ int NativePerf_IsEnabled(void)
 	return s_enabled;
 }
 
+// Opt in separately: synchronous readback affects the measured frame.
+void NativePerf_SaveSampleImage(void)
+{
+	if (!captureSampleImages || s_referenceFrame < 0 || s_frameIndex != (u32)s_referenceFrame)
+	{
+		return;
+	}
+	char path[NATIVE_PERF_PATH_MAX], name[48];
+	snprintf(name, sizeof(name), "sample-%02u.bmp", ++referenceSample);
+	SDL_Surface *image = NativeRenderer_ReadFrame(false);
+	bool saved = image && NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_outputDir), NativeStr8_FromCString(name)) &&
+	             SDL_SaveBMP(image, path);
+	SDL_DestroySurface(image);
+	if (!saved)
+	{
+		Platform_Log("[CTR Perf] failed to save %s\n", name);
+	}
+}
+
+internal void NativePerf_SaveReference(void)
+{
+	char imagePath[NATIVE_PERF_PATH_MAX];
+	char vramPath[NATIVE_PERF_PATH_MAX];
+	const int size = NativeRenderer_GetVRAMStateSize();
+	void *vram = SDL_malloc(size);
+	SDL_Surface *frame = NativeRenderer_ReadFrame(false);
+	bool saved = frame && vram &&
+	             NativePath_Join(imagePath, sizeof(imagePath), NativeStr8_FromCString(s_outputDir), NATIVE_STR8_LIT("reference.bmp")) &&
+	             NativePath_Join(vramPath, sizeof(vramPath), NativeStr8_FromCString(s_outputDir), NATIVE_STR8_LIT("reference.vram")) &&
+	             NativeRenderer_CaptureVRAMState(vram, size) && SDL_SaveBMP(frame, imagePath) && SDL_SaveFile(vramPath, vram, size);
+	SDL_DestroySurface(frame);
+	SDL_free(vram);
+	Platform_Log("[CTR Perf] reference frame %u: %s\n", s_frameIndex, saved ? "saved" : "failed");
+}
+
 void NativePerf_Shutdown(void)
 {
 	if (!s_enabled)
@@ -457,6 +637,11 @@ void NativePerf_Shutdown(void)
 	if (s_frameOpen)
 	{
 		NativePerf_EndFrame(&s_frameBeginInfo);
+	}
+
+	if (s_referenceFrame >= 0)
+	{
+		Platform_Log("[CTR Perf] reference frame %d was not presented\n", s_referenceFrame);
 	}
 
 	if (s_csvFile != NULL)
@@ -473,6 +658,8 @@ void NativePerf_Shutdown(void)
 		s_gpuCsvFile = NULL;
 	}
 
+	fclose(s_presentCsvFile);
+	s_presentCsvFile = NULL;
 	FILE *summaryFile = fopen(s_summaryPath, "wb");
 	if (summaryFile != NULL)
 	{
@@ -492,14 +679,28 @@ void NativePerf_Shutdown(void)
 	s_enabled = 0;
 }
 
-void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs)
+u32 NativePerf_CurrentFrameIndex(void)
+{
+	return s_frameIndex;
+}
+
+void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs, u32 tick, const struct NativeGpuPhases *phases)
 {
 	if (!s_enabled || (s_gpuCsvFile == NULL))
 	{
 		return;
 	}
 
-	fprintf(s_gpuCsvFile, "%u,%.3f\n", frameIndex, gpuMs);
+	fprintf(s_gpuCsvFile, "%u,%.3f,%u", frameIndex, gpuMs, tick);
+	if (gpuPhasesEnabled)
+	{
+		fprintf(s_gpuCsvFile, ",%u,%d", phases->polls, phases->valid);
+		for (int i = 0; i < NATIVE_PHASE_COUNT; i++)
+		{
+			fprintf(s_gpuCsvFile, ",%.6f,%.6f", phases->gpuMs[i], phases->cpuMs[i]);
+		}
+	}
+	fputc('\n', s_gpuCsvFile);
 	s_gpuFrameCount++;
 	s_totalGpuFrameMs += gpuMs;
 	if (gpuMs > s_maxGpuFrameMs)
@@ -508,13 +709,49 @@ void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs)
 	}
 }
 
-void NativePerf_CountPresent(void)
+// Include every successful swap, even outside a profiled frame. Extra redraws
+// and loading screens can present without advancing the simulation.
+static unsigned s_windowPresents;
+
+void NativePerf_CountTick(void)
 {
+	enum { REPORT_TICKS = 2000 };
+	static unsigned ticks;
+	static u64 start;
+	if (start && ++ticks < REPORT_TICKS)
+	{
+		return;
+	}
+
+	const u64 now = SDL_GetPerformanceCounter();
+	if (start && now > start)
+	{
+		const double scale = (double)SDL_GetPerformanceFrequency() / (now - start);
+		Platform_Log(NATIVE_LOG_PREFIX "Simulation: %.2f ticks/s | Presentation: %.2f FPS (last %u ticks)\n",
+		             ticks * scale, s_windowPresents * scale, ticks);
+	}
+	start = now;
+	ticks = 0;
+	s_windowPresents = 0;
+}
+
+void NativePerf_CountPresent(int phase, int width, int height)
+{
+	s_windowPresents++;
+	if (!s_enabled || !s_frameOpen)
+	{
+		return;
+	}
+	u64 now = SDL_GetPerformanceCounter();
+	f64 interval = s_lastPresent ? NativePerf_CounterToMs(now - s_lastPresent) : 0;
+	s_lastPresent = now;
+	fprintf(s_presentCsvFile, "%u,%d,%.3f,%d,%d\n", s_frameIndex, phase, interval, width, height);
 	s_framePresents++;
 }
 
-void NativePerf_CountBatch(u32 vertices, u32 splits)
+void NativePerf_CountBatch(u32 vertices, u32 splits, u32 emptyPasses)
 {
+	s_frameEmptyPasses += emptyPasses;
 	s_frameVertices += vertices;
 	s_frameSplits += splits;
 	s_frameBatches++;
@@ -536,6 +773,13 @@ void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info)
 	s_frameSplits = 0;
 	s_frameBatches = 0;
 	s_framePresents = 0;
+	s_frameDraws = 0;
+	s_frameEmptyPasses = 0;
+	s_gridSpawned = s_gridSubmitted = s_gridMoving = 0;
+	if (detailEnabled)
+	{
+		memset(detailTimings, 0, sizeof(detailTimings));
+	}
 	memset(s_frameBucketMs, 0, sizeof(s_frameBucketMs));
 	memset(s_scopeDepth, 0, sizeof(s_scopeDepth));
 	memset(s_scopeStartCounter, 0, sizeof(s_scopeStartCounter));
@@ -544,6 +788,40 @@ void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info)
 	NativeAudio_GetOutputStats(&s_beginUnderrunFrames, &s_beginOverflowFrames, &s_beginQueuedFrames);
 	s_frameStartCounter = SDL_GetPerformanceCounter();
 	s_frameOpen = 1;
+}
+
+// Cumulative counters avoid rounding short frames to the OS accounting quantum.
+// Compare endpoint differences over the same interval across all threads.
+static void NativePerf_WriteCpuTimes(FILE *file)
+{
+#if defined(_WIN32)
+	FILETIME created, exited, kernel, user;
+	for (int i = 0; i < 2; i++)
+	{
+		BOOL ok = i ? GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)
+		            : GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user);
+		fputc(',', file);
+		if (ok)
+		{
+			u64 k = ((u64)kernel.dwHighDateTime << 32) | kernel.dwLowDateTime;
+			u64 u = ((u64)user.dwHighDateTime << 32) | user.dwLowDateTime;
+			fprintf(file, "%.3f", (k + u) / 10000.0);
+		}
+	}
+#elif defined(CLOCK_THREAD_CPUTIME_ID) && defined(CLOCK_PROCESS_CPUTIME_ID)
+	const clockid_t clocks[] = {CLOCK_THREAD_CPUTIME_ID, CLOCK_PROCESS_CPUTIME_ID};
+	for (int i = 0; i < 2; i++)
+	{
+		struct timespec value;
+		fputc(',', file);
+		if (clock_gettime(clocks[i], &value) == 0)
+		{
+			fprintf(file, "%.3f", value.tv_sec * 1000.0 + value.tv_nsec / 1000000.0);
+		}
+	}
+#else
+	fputs(",,", file);
+#endif
 }
 
 void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
@@ -585,7 +863,19 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 		fprintf(s_csvFile, ",%.3f", s_frameBucketMs[bucket]);
 		s_bucketTotals[bucket] += s_frameBucketMs[bucket];
 	}
-	fprintf(s_csvFile, ",%u,%u,%u,%u\n", s_frameVertices, s_frameSplits, s_frameBatches, s_framePresents);
+	fprintf(s_csvFile, ",%u,%u,%u,%u,%u,%u", s_frameVertices, s_frameSplits, s_frameBatches, s_framePresents, s_frameDraws, s_frameEmptyPasses);
+	NativePerf_WriteCpuTimes(s_csvFile);
+	fprintf(s_csvFile, ",%u,%u,%u", s_gridSpawned, s_gridSubmitted, s_gridMoving);
+	if (detailEnabled)
+	{
+		for (int i = 0; i < NATIVE_DETAIL_COUNT; i++)
+		{
+			const struct NativePerfTiming *timing = &detailTimings[i];
+			fprintf(s_csvFile, ",%u,%.5f,%.5f", timing->calls, NativePerf_CounterToMs(timing->ticks),
+			        NativePerf_CounterToMs(timing->longest));
+		}
+	}
+	fputc('\n', s_csvFile);
 
 	s_rowsSinceFlush++;
 	if (s_rowsSinceFlush >= NATIVE_PERF_FLUSH_INTERVAL)
@@ -634,8 +924,13 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 	worstFrame.audioQueuedFrames = endQueuedFrames;
 	NativePerf_InsertWorstFrame(&worstFrame);
 
-	s_frameIndex++;
 	s_frameOpen = 0;
+	if (s_referenceFrame >= 0 && s_frameIndex == (u32)s_referenceFrame && s_framePresents)
+	{
+		NativePerf_SaveReference();
+		s_referenceFrame = -1;
+	}
+	s_frameIndex++;
 }
 
 void NativePerf_BeginScope(enum NativePerfBucket bucket)
@@ -647,6 +942,10 @@ void NativePerf_BeginScope(enum NativePerfBucket bucket)
 
 	if (s_scopeDepth[bucket]++ == 0)
 	{
+		if (bucket == NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES)
+		{
+			s_frameDraws++;
+		}
 		s_scopeStartCounter[bucket] = SDL_GetPerformanceCounter();
 	}
 }
@@ -666,7 +965,12 @@ void NativePerf_EndScope(enum NativePerfBucket bucket)
 	s_scopeDepth[bucket]--;
 	if (s_scopeDepth[bucket] == 0)
 	{
-		s_frameBucketMs[bucket] += NativePerf_CounterToMs(SDL_GetPerformanceCounter() - s_scopeStartCounter[bucket]);
+		const u64 elapsed = SDL_GetPerformanceCounter() - s_scopeStartCounter[bucket];
+		s_frameBucketMs[bucket] += NativePerf_CounterToMs(elapsed);
+		if (detailEnabled && bucket == NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES)
+		{
+			NativePerf_AddTiming(NATIVE_DETAIL_GL_DRAW, elapsed);
+		}
 	}
 }
 #endif

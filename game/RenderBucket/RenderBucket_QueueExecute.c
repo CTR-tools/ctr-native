@@ -1,9 +1,13 @@
 #include <common.h>
+#include <platform/native_perf.h>
+#include <platform/graphics/native_model_stream.h>
 #include <platform/config/native_config.h>
 #include <platform/graphics/native_draw_distance.h>
 #include <render_bucket_scratch.h>
-#include "RenderBucket_PgxpTranslation.h"
-#include "RenderVertex.h"
+#include "RenderBucket_ModelProjection.h"
+#include "RenderPoseCache.h"
+#include "RenderFace.h"
+#include "../ProjectionEye.h"
 #include <widescreen.h>
 
 
@@ -16,6 +20,7 @@ struct RenderBucketEntry
 struct RenderBucketQueueState
 {
 	const struct RenderPose *sample;
+	bool sampleUI;
 	struct PushBuffer *lastPushBuffer;
 	u32 *otBase;
 	u32 *otCurr;
@@ -194,11 +199,16 @@ struct RenderBucketSplitVertex
 	u32 color;
 	u16 uv;
 	s16 splitDist;
-	u32 sxy;
-	u32 sz;
+	union
+	{
+		struct
+		{
+			u32 sxy;
+			u32 sz;
+		};
+		NativeProjectionVertex point;
+	};
 };
-
-CTR_STATIC_ASSERT(sizeof(struct RenderBucketSplitVertex) == 0x18);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketSplitVertex, xy) == 0x0);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketSplitVertex, z) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketSplitVertex, color) == 0x8);
@@ -315,7 +325,9 @@ struct RenderBucketSplitState
 
 struct RenderBucketMatrixState
 {
-	int scratch74;
+	const struct CameraProjection *projection;
+	double rotation[9], translation[3];
+	bool composed;
 	int scratch76;
 	int scratch78;
 	u32 m0;
@@ -327,6 +339,7 @@ struct RenderBucketMatrixState
 
 struct RenderBucketProjectedRegs
 {
+	bool saved;
 	u32 sxy0;
 	u32 sz1;
 	u32 sxy1;
@@ -337,6 +350,13 @@ struct RenderBucketProjectedRegs
 
 struct RenderBucketDrawContext
 {
+	struct NativeModelStream *models;
+	bool transformWorld;
+	bool projectScreen;
+	u32 fadeTarget;
+	NativeProjectionVertex screen[3];
+	u32 queueIndex, transform;
+	double eye[4];
 	struct Instance *inst;
 	struct InstDrawPerPlayer *idpp;
 	struct PushBuffer *pb;
@@ -345,13 +365,10 @@ struct RenderBucketDrawContext
 	struct ModelFrame *mf;
 	char *vertData;
 	char *nextVertData;
-	RenderBucketVertex tempCoords[4];
 	struct RenderBucketPackedVertex tempPacked[4];
 	struct RenderBucketSplitVertex tempSplit[4];
 	struct RenderBucketProjectedRegs specialMirrorRegs;
 	int tempColor[4];
-	RenderBucketVertex stack[RENDER_BUCKET_STACK_ENTRIES];
-	struct RenderBucketPackedVertex packedStack[RENDER_BUCKET_STACK_ENTRIES];
 	int bitIndex;
 	int nextBitIndex;
 	int x_alu;
@@ -596,13 +613,22 @@ static void RenderBucket_AdjustDepthBiasForNormal(struct Instance *inst, int pla
 	// tests the compressed ground normal against the pre-view-transform vector
 	// and biases both OT ranges by +10 when MAC2 is positive.
 	rawView = &RenderBucket_Scratch()->rawView;
-	CTC2((u16)normalX | ((u32)(u16)normalY << 16), 16);
-	CTC2(normalZ, 17);
-	MTC2(CTR_PackS16Pair(rawView->x, rawView->y), 0);
-	MTC2(CTR_PackS16Pair(rawView->z, rawView->w), 1);
-	doCOP2(0x04c6012);
+	s32 distance;
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		distance = (normalX * (s16)rawView->x + normalY * (s16)rawView->y + normalZ * (s16)rawView->z) >> 12;
+	}
+	else
+	{
+		CTC2((u16)normalX | ((u32)(u16)normalY << 16), 16);
+		CTC2(normalZ, 17);
+		MTC2(CTR_PackS16Pair(rawView->x, rawView->y), 0);
+		MTC2(CTR_PackS16Pair(rawView->z, rawView->w), 1);
+		doCOP2(0x04c6012);
+		distance = (s32)MFC2(25);
+	}
 
-	if ((s32)MFC2(25) > 0)
+	if (distance > 0)
 	{
 		*normalBias += 10;
 		*reflectBias += 10;
@@ -621,8 +647,8 @@ static void RenderBucket_LinkPrimRaw(u32 *otEntry, void *prim, u32 lenWord)
 {
 	// NOTE(aalhendi): Source-backs DrawInstPrim_Normal's retail OT tag write at
 	// 0x8006ae50-0x8006ae64.
-	RenderBucket_WritePackedWord(prim, CtrGpu_PackOTTag(*otEntry, lenWord));
-	*otEntry = RenderBucket_OTAddress(prim);
+	RenderBucket_WritePackedWord(prim, lenWord);
+	AddPrim(otEntry, prim);
 }
 
 static const u32 sRenderBucketDispatchTable8008a428[8] = {
@@ -996,6 +1022,33 @@ static void RenderBucket_ProjectFrameBounds(SVec3 origin, struct PushBuffer *pb,
 	u32 minXMaxY = RenderBucket_MipsAdd(minXY, 0x03fc0000);
 	u32 maxZ = RenderBucket_MipsAdd(minZ, 0x3fc);
 
+	if (renderCapture.renderer.nativeModels)
+	{
+		const u32 corners[] = {minXY, maxXMinY, maxXMaxY, minXMaxY};
+		const int lens = (u16)pb->distanceToScreen_PREV;
+		*geomScreenHalf = lens / 2;
+		for (int side = 0; side < 2; side++)
+		{
+			for (size_t i = 0; i < len(corners); i++)
+			{
+				const struct RenderBucketPackedVertex v = {corners[i], side ? maxZ : minZ};
+				const int depth = RenderFace_Depth(projectionMvp, v);
+				const int x = RenderFace_BoundPixel(RenderFace_ViewAxis(projectionMvp, v, 0), pb->rect.w >> 1, lens, depth);
+				const int y = RenderFace_BoundPixel(RenderFace_ViewAxis(projectionMvp, v, 1), pb->rect.h >> 1, lens, depth);
+				const u32 xy = CTR_PackS16Pair(x, y);
+				if (!side && !i)
+				{
+					RenderBucket_BoundsInit(bounds, xy, depth);
+				}
+				else
+				{
+					RenderBucket_BoundsUpdate_80071524(bounds, xy, depth);
+				}
+			}
+		}
+		return;
+	}
+
 	// NOTE(aalhendi): Retail projects the bbox through packed GTE VXY/VZ
 	// registers at 0x80071054-0x80071164 and folds min/max through helper
 	// 0x80071524. Native keeps the register tuple as explicit bounds fields.
@@ -1080,6 +1133,13 @@ static void RenderBucket_GetViewPosition(const struct RenderPose *pose, struct P
 	pos.vy = RenderBucket_MipsSub(pose->matrix.t[1], pb->pos.y);
 	pos.vz = RenderBucket_MipsSub(pose->matrix.t[2], pb->pos.z);
 	RenderBucket_StoreRawViewScratch(&pos);
+	if (renderCapture.renderer.nativeModels)
+	{
+		viewPos->vx = RenderMatrix_Dot(pb->matrix_ViewProj.m[0], pos.vx, pos.vy, pos.vz);
+		viewPos->vy = RenderMatrix_Dot(pb->matrix_ViewProj.m[1], pos.vx, pos.vy, pos.vz);
+		viewPos->vz = RenderMatrix_Dot(pb->matrix_ViewProj.m[2], pos.vx, pos.vy, pos.vz);
+		return;
+	}
 
 	// NOTE(aalhendi): Source-backs QueueDraw's view-space position transform at
 	// 0x80070a1c-0x80070ae0. Retail routes the camera-relative vector through the
@@ -1122,9 +1182,12 @@ static void RenderBucket_StoreMvpTranslation(struct InstDrawPerPlayer *idpp, con
 	idpp->mvp.t[0] = viewPos->vx;
 	idpp->mvp.t[1] = viewPos->vy;
 	idpp->mvp.t[2] = viewPos->vz;
-	CTC2(viewPos->vx, 5);
-	CTC2(viewPos->vy, 6);
-	CTC2(viewPos->vz, 7);
+	if (!renderCapture.renderer.nativeModels)
+	{
+		CTC2(viewPos->vx, 5);
+		CTC2(viewPos->vy, 6);
+		CTC2(viewPos->vz, 7);
+	}
 }
 
 static struct ModelHeader *RenderBucket_SelectModelHeader(struct Instance *inst, struct PushBuffer *pb, int *lodIndexOut, int *lodExhaustedOut, int viewDepth)
@@ -1247,27 +1310,10 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 	u32 scaledY;
 	u32 scaledZ;
 
-	// NOTE(aalhendi): Retail 0x80070b38-0x80070c18 computes the m3x3 tuple
-	// through t3/t4/t5/t6/t7, ModelHeader scale, and helper 0x8006c49c. The
-	// later IDPP store happens after frame selection at 0x80070dfc.
-	// NOTE(aalhendi): Retail treats MATRIX halfwords as packed GTE register words here.
-	m0 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[0][0]));
-	m1 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[0][2]));
-	m2 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[1][1]));
-	m3 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[2][0]));
-	m4 = RenderBucket_ReadMatrixWord(&pose->matrix, offsetof(MATRIX, m[2][2]));
-	RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
-
 	depthShift = (RenderBucket_MipsSub(viewDepth, 0x1000) < 0) ? 2 : 0;
 	scaleXYShift = 0x12 - depthShift;
 	scaleZShift = 2 - depthShift;
 	packedScaleXY = RenderBucket_ReadPackedWord(&mh->scale.x);
-
-	CTC2((packedScaleXY << 16) >> scaleXYShift, 16);
-	CTC2(0, 17);
-	CTC2(packedScaleXY >> scaleXYShift, 18);
-	CTC2(0, 19);
-	CTC2((u16)mh->scale.z >> scaleZShift, 20);
 
 	scaleX = pose->scale.x;
 	scaleY = pose->scale.y;
@@ -1281,6 +1327,27 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 		scaleZ = RenderBucket_MipsMulLoSra12(pixelScale, scaleZ);
 	}
 
+	if (renderCapture.renderer.nativeModels)
+	{
+		const s16 x = RenderMatrix_Component((s16)((u16)mh->scale.x >> scaleZShift) * (s16)scaleX);
+		const s16 y = RenderMatrix_Component((s16)((u16)mh->scale.y >> scaleZShift) * (s16)scaleY);
+		const s16 z = RenderMatrix_Component((s16)((u16)mh->scale.z >> scaleZShift) * (s16)scaleZ);
+		matrixState->scratch76 = y;
+		matrixState->scratch78 = z;
+		MATRIX model = {0};
+		RenderMatrix_Scale(&model, &pose->matrix, x, y, z);
+		RenderBucket_LoadMatrixWords(&model, &matrixState->m0, &matrixState->m1, &matrixState->m2, &matrixState->m3, &matrixState->m4);
+		return;
+	}
+
+	RenderBucket_LoadMatrixWords(&pose->matrix, &m0, &m1, &m2, &m3, &m4);
+	RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
+	CTC2((packedScaleXY << 16) >> scaleXYShift, 16);
+	CTC2(0, 17);
+	CTC2(packedScaleXY >> scaleXYShift, 18);
+	CTC2(0, 19);
+	CTC2((u16)mh->scale.z >> scaleZShift, 20);
+
 	MTC2(RenderBucket_PackXY(scaleX, scaleY), 0);
 	MTC2(scaleZ, 1);
 	doCOP2(0x04c6012);
@@ -1288,7 +1355,6 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 	scaledX = MFC2(9);
 	scaledY = MFC2(10);
 	scaledZ = MFC2(11);
-	matrixState->scratch74 = (s16)scaledX;
 	matrixState->scratch76 = (s16)scaledY;
 	matrixState->scratch78 = (int)scaledZ;
 	// NOTE(aalhendi): Retail passes the lcv0 result as a diagonal matrix into helper 0x8006c49c.
@@ -1305,7 +1371,8 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 	matrixState->m4 = m4;
 }
 
-static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlayer *idpp, MATRIX *projectionMvp)
+static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlayer *idpp, MATRIX *projectionMvp,
+                                  struct RenderBucketMatrixState *state)
 {
 	u32 m0;
 	u32 m1;
@@ -1313,23 +1380,29 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 	u32 m3;
 	u32 m4;
 
-	// NOTE(aalhendi): Source-backs QueueDraw's normal MVP rotation path through
-	// helper 0x8006c558. Split/reflection variants keep a separate projection
-	// matrix because retail projects bounds through live GTE state while storing
-	// a different matrix in IDPP for Execute.
-	RenderBucket_LoadMatrixWords(&idpp->m3x3, &m0, &m1, &m2, &m3, &m4);
-	RenderBucket_GteLoadLightMatrixWords(&pb->matrix_ViewProj);
-	RenderBucket_GteMulLightMatrixColumns(&m0, &m1, &m2, &m3, &m4);
-	RenderBucket_StoreMatrixWords(&idpp->mvp, m0, m1, m2, m3, m4);
-
-	if (NATIVE_PGXP_ACTIVE())
+	if (renderCapture.renderer.nativeModels)
 	{
-		// Exact counterpart of the view-by-model rotation the GTE just did in
-		// integers, so a model vertex's sub-pixel position is not re-rounded by
-		// the matrix that carries it. The translation shadow was bound by
-		// RenderBucket_StoreMvpTranslationPrecise and is left alone here.
-		double view[9], unused[3], result[9];
-		NativePgxp_GetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, unused);
+		RenderMatrix_Compose(&idpp->mvp, &pb->matrix_ViewProj, &idpp->m3x3);
+	}
+	else
+	{
+		RenderBucket_LoadMatrixWords(&idpp->m3x3, &m0, &m1, &m2, &m3, &m4);
+		RenderBucket_GteLoadLightMatrixWords(&pb->matrix_ViewProj);
+		RenderBucket_GteMulLightMatrixColumns(&m0, &m1, &m2, &m3, &m4);
+		RenderBucket_StoreMatrixWords(&idpp->mvp, m0, m1, m2, m3, m4);
+	}
+
+	if (state->projection || NATIVE_PGXP_ACTIVE())
+	{
+		// Keep the unrounded product for the queue. Legacy consumers still
+		// receive the same matrix through the GTE banks.
+		double legacy[9], unused[3];
+		const double *view = state->projection ? state->projection->rotation : legacy;
+		if (!state->projection)
+		{
+			NativePgxp_GetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, legacy, unused);
+		}
+		double *result = state->rotation;
 		for (int row = 0; row < 3; row++)
 		{
 			for (int col = 0; col < 3; col++)
@@ -1341,11 +1414,18 @@ static void RenderBucket_BuildMvp(struct PushBuffer *pb, struct InstDrawPerPlaye
 				}
 			}
 		}
-		RenderBucket_StoreMvpRotationPrecise(idpp, result);
+		state->composed = true;
+		if (!state->projection)
+		{
+			RenderBucket_StoreMvpRotationPrecise(idpp, result, state->translation);
+		}
 	}
 
 	*projectionMvp = idpp->mvp;
-	RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
+	if (!renderCapture.renderer.nativeModels)
+	{
+		RenderBucket_GteLoadRotMatrixWords(m0, m1, m2, m3, m4);
+	}
 }
 
 static void RenderBucket_BuildSplitViewMvp(struct PushBuffer *pb, struct InstDrawPerPlayer *idpp, MATRIX *projectionMvp)
@@ -1355,6 +1435,16 @@ static void RenderBucket_BuildSplitViewMvp(struct PushBuffer *pb, struct InstDra
 	u32 m2;
 	u32 m3;
 	u32 m4;
+
+	if (renderCapture.renderer.nativeModels)
+	{
+		// Bounds use the full product. Split vertices are already rotated
+		// in model space when the draw pass applies the camera.
+		*projectionMvp = idpp->mvp;
+		RenderMatrix_Compose(projectionMvp, &pb->matrix_ViewProj, &idpp->m3x3);
+		memcpy(idpp->mvp.m, pb->matrix_ViewProj.m, sizeof(idpp->mvp.m));
+		return;
+	}
 
 	// NOTE(aalhendi): Source-backs QueueDraw 0x80070ea4-0x80070ed8. Retail
 	// composes the projection matrix, stores the PushBuffer view matrix in IDPP,
@@ -1417,10 +1507,18 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 		viewX = RenderBucket_MipsSub(0, viewX);
 	}
 
-	MTC2(viewX, 9);
-	MTC2(viewZ, 10);
-	doCOP2(0x0a00428);
-	length = SquareRoot0_stub(RenderBucket_MipsAdd(MFC2(25), MFC2(26)));
+	if (renderCapture.renderer.nativeModels)
+	{
+		const double x = (s16)viewX, z = (s16)viewZ;
+		length = (int)sqrt(x * x + z * z);
+	}
+	else
+	{
+		MTC2(viewX, 9);
+		MTC2(viewZ, 10);
+		doCOP2(0x0a00428);
+		length = SquareRoot0_stub(RenderBucket_MipsAdd(MFC2(25), MFC2(26)));
+	}
 	// NOTE(aalhendi): Retail falls through to raw divs by this value; native
 	// keeps the host from trapping on impossible/degenerate camera-facing input.
 	if (length == 0)
@@ -1433,6 +1531,24 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 	m2 = 0x1000;
 	m3 = (u16)RenderBucket_MipsSub(0, m1);
 	m4 = m0;
+
+	if (renderCapture.renderer.nativeModels)
+	{
+		const MATRIX facing = {.m = {{(s16)m0, 0, (s16)m1}, {0, FP_ONE, 0}, {(s16)m3, 0, (s16)m4}}};
+		// The packed tilt word 0xfffff600 supplies both Y and Z coefficients.
+		const MATRIX tilt = {.m = {{FP_ONE, 0, 0}, {0, -5 * FP_ONE / 8, -1}, {0, 0, FP_ONE}}};
+		RenderMatrix_Compose(&idpp->mvp, &idpp->m3x3, &facing);
+		RenderMatrix_Compose(&idpp->mvp, &tilt, &idpp->mvp);
+		if (Widescreen_GetFactor() != 1000)
+		{
+			for (int col = 0; col < 3; col++)
+			{
+				idpp->mvp.m[0][col] = Widescreen_ScaleWidth(idpp->mvp.m[0][col]);
+			}
+		}
+		*projectionMvp = idpp->mvp;
+		return;
+	}
 
 	RenderBucket_GteLoadRotMatrixWords(matrixState->m0, matrixState->m1, matrixState->m2, matrixState->m3, matrixState->m4);
 	RenderBucket_GteScaleMatrixColumns(&m0, &m1, &m2, &m3, &m4);
@@ -1449,7 +1565,7 @@ static void RenderBucket_BuildCustomMatrix(struct InstDrawPerPlayer *idpp, u32 i
 
 static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct RenderPose *pose, struct ModelHeader *mh, SVec3 origin,
                                                                   struct ModelFrame *nextFrame, struct PushBuffer *pb, struct InstDrawPerPlayer *idpp,
-                                                                  int viewDepth, u32 *instFlags, const struct RenderBucketMatrixState *matrixState,
+                                                                  int viewDepth, u32 *instFlags, struct RenderBucketMatrixState *matrixState,
                                                                   MATRIX *projectionMvp)
 {
 	struct RenderBucketSplitState split = RenderBucket_InitSplitState(nextFrame);
@@ -1467,7 +1583,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1488,7 +1604,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 			// NOTE(aalhendi): Source-backs the 0x80070edc-0x80070f48 special
 			// split producer: retail stores the live composed matrix in IDPP
 			// m3x3, but keeps bbox projection on the live GTE matrix.
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 			RenderBucket_LoadMatrixWords(projectionMvp, &m0, &m1, &m2, &m3, &m4);
 			RenderBucket_StoreMatrixWords(&idpp->m3x3, m0, m1, m2, m3, m4);
 			RenderBucket_StoreMatrixWords(&idpp->mvp, 0x1000, 0, 0x1000, 0, 0x1000);
@@ -1500,7 +1616,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 
 		return split;
@@ -1531,7 +1647,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1553,7 +1669,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1568,7 +1684,7 @@ static struct RenderBucketSplitState RenderBucket_BuildSplitState(const struct R
 		}
 		else
 		{
-			RenderBucket_BuildMvp(pb, idpp, projectionMvp);
+			RenderBucket_BuildMvp(pb, idpp, projectionMvp, matrixState);
 		}
 		return split;
 	}
@@ -1595,7 +1711,6 @@ static int RenderBucket_AllocateOTRange(struct RenderBucketQueueState *queueStat
 	u32 *rangeEnd;
 	u32 *newCurr;
 	u32 *otSlot;
-	u32 prevOtSlotHead;
 	int range;
 	int byteOffset;
 
@@ -1635,13 +1750,14 @@ static int RenderBucket_AllocateOTRange(struct RenderBucketQueueState *queueStat
 		return 0;
 	}
 
-	// NOTE(aalhendi): Retail 0x80071218-0x800712f4 links per-instance OT ranges
-	// by writing raw 24-bit primitive tags. Native uses the same tag-chain shape
-	// with explicit C pointer masking.
 	queueState->otCurr = newCurr;
 
 	byteOffset = RenderBucket_ClampOTByteOffset(RenderBucket_MipsAdd(viewDepth >> 6, depthBias));
 
+	if (sceneOrder.root)
+	{
+		SceneOrder_Clear(rangeStart, range + 1);
+	}
 	if (usePushBuffer != 0)
 	{
 		// NOTE(aalhendi): Source-backs QueueDraw 0x800712bc-0x800712c8.
@@ -1655,15 +1771,15 @@ static int RenderBucket_AllocateOTRange(struct RenderBucketQueueState *queueStat
 	else
 	{
 		otSlot = RenderBucket_OTSlotAtByteOffset(queueState->otBase, byteOffset);
-		prevOtSlotHead = otSlot[0];
-		// NOTE(aalhendi): Retail stores the OT slot before rangeStart[0].
-		otSlot[0] = RenderBucket_OTAddress(rangeEnd);
-		rangeStart[0] = prevOtSlotHead;
+		SceneOrder_AttachRange(otSlot, rangeStart, rangeEnd);
 	}
 
-	for (u32 *entry = rangeStart; entry != rangeEnd; entry++)
+	if (!sceneOrder.root)
 	{
-		entry[1] = RenderBucket_OTAddress(entry);
+		for (u32 *entry = rangeStart; entry != rangeEnd; entry++)
+		{
+			entry[1] = RenderBucket_OTAddress(entry);
+		}
 	}
 
 	return RenderBucket_AddressSubOffset(rangeStart, RenderBucket_MipsSll(minDepth, 2));
@@ -1884,7 +2000,15 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 
 	RenderBucket_AdjustViewPositionForMvp(&pose, &viewPos);
 	RenderBucket_StoreMvpTranslation(idpp, &viewPos);
-	RenderBucket_StoreMvpTranslationPrecise(pb, &pose, idpp, viewDepth);
+	matrixState.composed = false;
+	matrixState.projection = NULL;
+	if (renderCapture.renderer.nativeModels)
+	{
+		const bool ui = queueState->sample ? queueState->sampleUI :
+		    pb == &renderCapture.game->pushBuffer_UI || pb == &sdata->pushBuffer_DecalMP;
+		matrixState.projection = ui ? CameraView_UIProjection() : CameraView_Projection(pb);
+	}
+	RenderBucket_StoreMvpTranslationPrecise(pb, &pose, idpp, viewDepth, matrixState.projection, matrixState.translation);
 	mh = RenderBucket_SelectModelHeader(inst, pb, &lodIndex, &lodExhausted, viewDepth);
 	if (mh == 0)
 	{
@@ -1937,6 +2061,38 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	RenderBucket_SelectRetailHandlers(&queuedFlags, &split, &drawFunc, &uncompressFunc);
 	rbi->inst = inst;
 	rbi->instPlayerBase = instPlayerBase;
+	if (renderCapture.renderer.nativeModels)
+	{
+		// One slot per admitted queue entry. The retail entry ABI is eight bytes.
+		struct NativeModelTransform transform = {0};
+		if (renderCapture.renderer.nativeWorld && matrixState.projection && matrixState.composed && !(inst->flags & SCREENSPACE_INSTANCE))
+		{
+			CameraProjection_Rows(transform.rows, matrixState.rotation, matrixState.translation);
+			transform.lens[0] = pb->rect.w >> 1;
+			transform.lens[1] = pb->rect.h >> 1;
+			transform.lens[2] = (u16)pb->distanceToScreen_PREV;
+		}
+		struct NativeModelStream *stream = &nativeModels[queueState->sample != NULL];
+		const u32 index = NativeModels_AddTransform(stream, &transform);
+		if (matrixState.projection && index)
+		{
+			struct NativeModelProjection *queued = &stream->projections[index - 1];
+			queued->active = true;
+			memcpy(queued->translation, matrixState.translation, sizeof(queued->translation));
+			// A split can replace the composed rotation with identity for Execute.
+			if (matrixState.composed && !memcmp(projectionMvp.m, idpp->mvp.m, sizeof(projectionMvp.m)))
+			{
+				memcpy(queued->rotation, matrixState.rotation, sizeof(queued->rotation));
+			}
+			else
+			{
+				for (int i = 0; i < 9; i++)
+				{
+					queued->rotation[i] = idpp->mvp.m[i / 3][i % 3];
+				}
+			}
+		}
+	}
 	if (candidate)
 	{
 		candidate->queued = true;
@@ -2023,21 +2179,11 @@ void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otState
 	return entry;
 }
 
-static struct RenderBucketPackedVertex RenderBucket_CachePackedVertex(struct RenderBucketDrawContext *ctx, u16 stackIndex)
-{
-	struct RenderBucketPackedVertex *scratchVertex = RenderBucket_PackedVertexScratch(stackIndex);
-	struct RenderBucketPackedVertex packed = RenderVertex_Pack(ctx->mf, &ctx->stack[stackIndex]);
-	ctx->packedStack[stackIndex] = packed;
-	*scratchVertex = packed;
-	return packed;
-}
-
 static struct RenderBucketPackedVertex RenderBucket_CacheInterpolatedPackedVertex(struct RenderBucketDrawContext *ctx, u16 stackIndex,
                                                                                   const RenderBucketVertex *curr, const RenderBucketVertex *next)
 {
 	struct RenderBucketPackedVertex *scratchVertex = RenderBucket_PackedVertexScratch(stackIndex);
 	struct RenderBucketPackedVertex packed = RenderVertex_Blend(ctx->mf, ctx->idpp->ptrNextFrame, curr, next, ctx->idpp->vertexBlend);
-	ctx->packedStack[stackIndex] = packed;
 	*scratchVertex = packed;
 	return packed;
 }
@@ -2122,6 +2268,7 @@ static void RenderBucket_ReadNextFrameDeltaComponent(struct RenderBucketDrawCont
 
 struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
 {
+	RenderBucketVertex vertex;
 	struct RenderBucketUncompressResult result;
 	u32 *deltaArray = (u32 *)ctx->idpp->ptrDeltaArray;
 	u8 flags = (command >> 24) & 0xff;
@@ -2133,7 +2280,6 @@ struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame(struct
 		// Command bit 0x04000000 returns the cached packed vertex.
 		result.packed = *scratchVertex;
 		result.color = RenderBucket_GetCommandColor(ctx, command);
-		ctx->packedStack[stackIndex] = result.packed;
 		return result;
 	}
 
@@ -2153,26 +2299,28 @@ struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame(struct
 		RenderBucket_ReadDeltaComponent(ctx, zBits, bz, &ctx->y_alu);
 		RenderBucket_ReadDeltaComponent(ctx, yBits, by, &ctx->z_alu);
 
-		ctx->stack[stackIndex].x = ctx->x_alu;
-		ctx->stack[stackIndex].y = ctx->z_alu;
-		ctx->stack[stackIndex].z = ctx->y_alu;
+		vertex.x = ctx->x_alu;
+		vertex.y = ctx->z_alu;
+		vertex.z = ctx->y_alu;
 	}
 	else
 	{
 		RenderBucketCompVertex *ptrVerts = (RenderBucketCompVertex *)ctx->vertData;
 
-		ctx->stack[stackIndex].x = ptrVerts[ctx->vertexIndex].x;
-		ctx->stack[stackIndex].y = ptrVerts[ctx->vertexIndex].y;
-		ctx->stack[stackIndex].z = ptrVerts[ctx->vertexIndex].z;
+		vertex.x = ptrVerts[ctx->vertexIndex].x;
+		vertex.y = ptrVerts[ctx->vertexIndex].y;
+		vertex.z = ptrVerts[ctx->vertexIndex].z;
 	}
 
-	result.packed = RenderBucket_CachePackedVertex(ctx, stackIndex);
+	result.packed = RenderVertex_Pack(ctx->mf, &vertex);
+	*RenderBucket_PackedVertexScratch(stackIndex) = result.packed;
 	result.color = RenderBucket_GetCommandColor(ctx, command);
 	return result;
 }
 
 static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame_NextFrame(struct RenderBucketDrawContext *ctx, u32 command, u16 stackIndex)
 {
+	RenderBucketVertex vertex;
 	struct RenderBucketUncompressResult result;
 	u32 *deltaArray = (u32 *)ctx->idpp->ptrDeltaArray;
 	u8 flags = (command >> 24) & 0xff;
@@ -2192,7 +2340,6 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 		// command bit path with 0x8006a8e0 before returning color.
 		result.packed = *scratchVertex;
 		result.color = RenderBucket_GetCommandColor(ctx, command);
-		ctx->packedStack[stackIndex] = result.packed;
 		return result;
 	}
 
@@ -2221,9 +2368,9 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 		*CTR_SCRATCHPAD_PTR(u8, 0x59) = (u8)ctx->z_alu;
 		*CTR_SCRATCHPAD_PTR(u8, 0x5d) = (u8)ctx->z_next_alu;
 
-		ctx->stack[stackIndex].x = ctx->x_alu;
-		ctx->stack[stackIndex].y = ctx->z_alu;
-		ctx->stack[stackIndex].z = ctx->y_alu;
+		vertex.x = ctx->x_alu;
+		vertex.y = ctx->z_alu;
+		vertex.z = ctx->y_alu;
 		nextVertex.x = ctx->x_next_alu;
 		nextVertex.y = ctx->z_next_alu;
 		nextVertex.z = ctx->y_next_alu;
@@ -2234,15 +2381,15 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 		RenderBucketCompVertex *nextVerts = (RenderBucketCompVertex *)ctx->nextVertData;
 
 		// Both frame vertex streams advance together before the interpolated pack.
-		ctx->stack[stackIndex].x = currVerts[ctx->vertexIndex].x;
-		ctx->stack[stackIndex].y = currVerts[ctx->vertexIndex].y;
-		ctx->stack[stackIndex].z = currVerts[ctx->vertexIndex].z;
+		vertex.x = currVerts[ctx->vertexIndex].x;
+		vertex.y = currVerts[ctx->vertexIndex].y;
+		vertex.z = currVerts[ctx->vertexIndex].z;
 		nextVertex.x = nextVerts[ctx->vertexIndex].x;
 		nextVertex.y = nextVerts[ctx->vertexIndex].y;
 		nextVertex.z = nextVerts[ctx->vertexIndex].z;
 	}
 
-	result.packed = RenderBucket_CacheInterpolatedPackedVertex(ctx, stackIndex, &ctx->stack[stackIndex], &nextVertex);
+	result.packed = RenderBucket_CacheInterpolatedPackedVertex(ctx, stackIndex, &vertex, &nextVertex);
 	result.color = RenderBucket_GetCommandColor(ctx, command);
 	return result;
 }
@@ -2258,6 +2405,13 @@ static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVer
 		return result;
 	}
 
+	if (ctx->models)
+	{
+		result.packed = RenderFace_RotateSplit(&ctx->idpp->m3x3, result.packed);
+		*scratchVertex = result.packed;
+		return result;
+	}
+
 	// The split transform tail at 0x8006bf30-0x8006c124 and
 	// 0x8006cdec-0x8006d094 sends packed VXY/VZ through MVMVA.
 	MTC2(result.packed.xy, 0);
@@ -2265,7 +2419,6 @@ static struct RenderBucketUncompressResult RenderBucket_TransformSplitDecodedVer
 	doCOP2(0x04a6012);
 	result.packed.xy = ((u32)MFC2(10) << 16) | ((u32)MFC2(9) & 0xffff);
 	result.packed.z = MFC2(11);
-	ctx->packedStack[stackIndex] = result.packed;
 	*scratchVertex = result.packed;
 	return result;
 }
@@ -2409,6 +2562,7 @@ static void RenderBucket_LoadPrimRTPS(struct RenderBucketDrawContext *ctx, int r
 
 static void RenderBucket_StoreProjectedRegs(struct RenderBucketProjectedRegs *regs)
 {
+	regs->saved = true;
 	regs->sxy0 = MFC2(12);
 	regs->sz1 = MFC2(17);
 	regs->sxy1 = MFC2(13);
@@ -2419,6 +2573,10 @@ static void RenderBucket_StoreProjectedRegs(struct RenderBucketProjectedRegs *re
 
 static void RenderBucket_LoadProjectedRegs(const struct RenderBucketProjectedRegs *regs)
 {
+	if (!regs->saved)
+	{
+		return;
+	}
 	MTC2(regs->sxy0, 12);
 	MTC2(regs->sz1, 17);
 	MTC2(regs->sxy1, 13);
@@ -2565,6 +2723,10 @@ static struct TextureLayout *RenderBucket_GetCommandTexture(struct RenderBucketD
 
 static int RenderBucket_OTEntryPassesDpctGate(const u32 *otEntry)
 {
+	if (sceneOrder.root)
+	{
+		return 1;
+	}
 	u32 addr = RenderBucket_OTAddress((void *)otEntry);
 
 	// NOTE(aalhendi): Retail tests the post-depth-bin OT entry register with
@@ -2573,12 +2735,16 @@ static int RenderBucket_OTEntryPassesDpctGate(const u32 *otEntry)
 	return (s32)(addr << 7) >= 0;
 }
 
+static bool RenderBucket_ReverseWarmRamp(const struct Instance *inst)
+{
+	return (inst->flags & SCREENSPACE_INSTANCE) && inst->model->id == STATIC_BIG1 && inst->matrix.m[0][0] < 0;
+}
+
 static void RenderBucket_LoadPrimColors(struct RenderBucketDrawContext *ctx, const u32 *otEntry)
 {
 	s16 alpha = ctx->idpp->alphaScale;
 
-	const struct Instance *inst = ctx->inst;
-	const bool rotatedRank = (inst->flags & SCREENSPACE_INSTANCE) != 0 && inst->model->id == STATIC_BIG1 && inst->matrix.m[0][0] < 0;
+	const bool rotatedRank = RenderBucket_ReverseWarmRamp(ctx->inst);
 	for (int i = 1; i <= 3; i++)
 	{
 		const u32 color = (u32)ctx->tempColor[i];
@@ -2607,6 +2773,121 @@ static u8 RenderBucket_SaturateU8(int value)
 	return (u8)value;
 }
 
+static int RenderBucket_NativeFacing(struct RenderBucketDrawContext *ctx, u32 command, const NativeProjectionVertex points[3])
+{
+	const int sign = RenderFace_ScreenArea(points) < 0 ? -1 : 0;
+	return sign ^ (s16)ctx->idpp->instFlags ^ (int)(command << 2);
+}
+
+static int RenderBucket_Facing(struct RenderBucketDrawContext *ctx, u32 command)
+{
+	if (ctx->models)
+	{
+		return RenderBucket_NativeFacing(ctx, command, ctx->screen);
+	}
+	gte_nclip();
+	return MFC2_S(24) ^ (s16)ctx->idpp->instFlags ^ (int)(command << 2);
+}
+
+struct RenderBucketSpecialFace
+{
+	const struct RenderBucketSplitVertex *split[3];
+	u32 colors[3];
+	u32 pageMask;
+	bool blend, ghost;
+};
+
+static int RenderBucket_EmitSpecial(struct RenderBucketDrawContext *ctx, u32 *otEntry, const struct TextureLayout *tex,
+                                    struct RenderBucketSpecialFace face)
+{
+	struct NativeModelCommand *cmd = ctx->primMem->cursor;
+	struct NativeModelTriangle *triangle = NativeModels_Append(ctx->models, cmd);
+	if (!triangle)
+	{
+		return -1;
+	}
+	cmd->code = NATIVE_MODEL_TRI | (face.blend ? NATIVE_MODEL_BLEND : 0);
+	if (tex)
+	{
+		cmd->code |= NATIVE_MODEL_TEXTURE;
+		memcpy(triangle->uv, tex, sizeof(triangle->uv));
+		triangle->uv[1] |= face.pageMask;
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		triangle->color[i] = face.colors[i];
+		const struct RenderBucketSplitVertex *v = face.split[i];
+		if (!v)
+		{
+			triangle->position[i] = ctx->screen[i];
+			continue;
+		}
+		triangle->position[i] = v->point;
+		if (tex)
+		{
+			triangle->uv[i] = (triangle->uv[i] & 0xffff0000u) | v->uv;
+		}
+	}
+	unsigned words = NATIVE_MODEL_WORDS;
+	if (face.ghost)
+	{
+		words = NATIVE_GHOST_WORDS;
+		((struct NativeGhostCommand *)cmd)->mask = RenderBucket_Scratch()->split.fadeColor.word;
+		if (tex)
+		{
+			triangle->uv[1] = (triangle->uv[1] & ~0x00600000u) | 0x00200000u;
+		}
+	}
+	RenderBucket_LinkPrimRaw(otEntry, cmd, NativeCommand_Header(words));
+	ctx->primMem->cursor = (u32 *)cmd + words + 1;
+	return 0;
+}
+
+static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct TextureLayout *tex, u32 *otEntry)
+{
+	struct NativeModelCommand *cmd = ctx->primMem->cursor;
+	struct NativeModelTriangle *triangle = NativeModels_Append(ctx->models, cmd);
+	if (!triangle)
+	{
+		return false;
+	}
+	triangle->transform = ctx->transform;
+	const bool fade = ctx->idpp->alphaScale && RenderBucket_OTEntryPassesDpctGate(otEntry);
+	const bool rotatedRank = (!ctx->transform || ctx->idpp->alphaScale) && RenderBucket_ReverseWarmRamp(ctx->inst);
+	cmd->code = NATIVE_MODEL_TRI;
+	for (int i = 0; i < 3; i++)
+	{
+		triangle->color[i] = (u32)ctx->tempColor[i + 1];
+		if (rotatedRank)
+		{
+			triangle->color[i] = UI_PosSuffix_ReverseWarmRamp(triangle->color[i]);
+		}
+		if (fade)
+		{
+			triangle->color[i] = RenderFace_Fade(triangle->color[i], ctx->fadeTarget, ctx->idpp->alphaScale);
+		}
+		if (ctx->transform)
+		{
+			const struct RenderBucketPackedVertex v = ctx->tempPacked[i + 1];
+			triangle->position[i] = (NativePgxpVertex){(s16)v.xy, (s16)(v.xy >> 16), (s16)v.z, 0};
+			continue;
+		}
+		triangle->position[i] = ctx->screen[i];
+	}
+	if (tex)
+	{
+		memcpy(triangle->uv, tex, sizeof(triangle->uv));
+		cmd->code |= NATIVE_MODEL_TEXTURE;
+		if ((triangle->uv[1] & 0x00600000) != 0x00600000)
+		{
+			cmd->code |= NATIVE_MODEL_BLEND;
+		}
+	}
+	RenderBucket_LinkPrimRaw(otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS));
+	ctx->primMem->cursor = cmd + 1;
+	return true;
+}
+
 static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, u32 *otEntry)
 {
 	(void)command;
@@ -2620,6 +2901,10 @@ static int RenderBucket_DrawInstPrim_NormalAtOTEntry(struct RenderBucketDrawCont
 		return 0;
 	}
 
+	if (ctx->models)
+	{
+		return RenderBucket_EmitModel(ctx, tex, otEntry) ? 0 : -1;
+	}
 	RenderBucket_LoadPrimColors(ctx, otEntry);
 
 	if (tex == 0)
@@ -2663,16 +2948,88 @@ static int RenderBucket_DrawInstPrim_NormalAtRange(struct RenderBucketDrawContex
 	return RenderBucket_DrawInstPrim_NormalAtOTEntry(ctx, command, tex, RenderBucket_GetNormalOTEntry(activeRange, depthMac0));
 }
 
+static u32 RenderBucket_LightFlatTextureColor(struct RenderBucketDrawContext *ctx, u32 sourceColor, int signedTest)
+{
+	u32 litColor;
+	int add;
+	int brightness;
+	int distance;
+	u32 r;
+	u32 g;
+	u32 b;
+
+	if (ctx->models)
+	{
+		// The first and third rows of the instance color matrix determine
+		// diffuse intensity and the specular lookup respectively.
+		const int x = (s8)sourceColor * 32;
+		const int y = (s8)(sourceColor >> 8) * 32;
+		const int z = (s8)(sourceColor >> 16) * 32;
+		const int light = ctx->inst->specLightX;
+		const SVec3 *half = &ctx->idpp->halfVector;
+		const int diffuse = (light * x + (light >> 16) * y + (s16)ctx->inst->reflectionRGBA * z) >> 12;
+		brightness = FP_ONE + (diffuse < INT16_MIN ? INT16_MIN : diffuse > INT16_MAX ? INT16_MAX : diffuse);
+		distance = (half->x * x + half->y * y + half->z * z) >> 15;
+	}
+	else
+	{
+		MTC2((s32)(sourceColor << 24) >> 19, 9);
+		MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
+		MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
+		gte_lcir();
+		brightness = MFC2_S(9) + 0x1000;
+		distance = MFC2_S(11) >> 3;
+	}
+	brightness = (((brightness * 7) + 0x2000) >> 4);
+	if (signedTest < 0)
+	{
+		brightness >>= 1;
+	}
+
+	if (ctx->models)
+	{
+		litColor = RenderFace_Fade(0, ctx->fadeTarget, brightness);
+	}
+	else
+	{
+		MTC2(brightness, 8);
+		gte_dpcs();
+		litColor = (u32)MFC2(22);
+	}
+
+	if (distance < 0)
+	{
+		distance = -distance;
+	}
+
+	add = 0;
+	distance -= 0x180;
+	if (distance >= 0)
+	{
+		if (distance >= 0x80)
+		{
+			distance = 0x7f;
+		}
+
+		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
+	}
+
+	if (signedTest < 0)
+	{
+		add >>= 3;
+	}
+
+	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
+	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
+	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
+	return (b << 16) | (g << 8) | r;
+}
+
 static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDrawContext *ctx, u32 command, struct TextureLayout *tex, int activeRange,
                                                           int depthMac0)
 {
 	u32 *otEntry;
 	int signedTest;
-	u32 litColor;
-	int add;
-	u32 r;
-	u32 g;
-	u32 b;
 	u32 texWord1;
 	u32 codeWord;
 	u32 tpageMask;
@@ -2695,61 +3052,11 @@ static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDra
 		return 0;
 	}
 
-	// Retail inputs live in scratch/GTE registers; native passes the same state
-	// through RenderBucketDrawContext and the current projected GTE FIFO.
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_Facing(ctx, command);
 	if (signedTest < 0)
 	{
 		otEntry++;
 	}
-
-	POLY_FT3 *p = ctx->primMem->cursor;
-	CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
-
-	u32 sourceColor = (u32)ctx->tempColor[1];
-	MTC2((s32)(sourceColor << 24) >> 19, 9);
-	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-	gte_lcir();
-
-	int brightness = MFC2_S(9) + 0x1000;
-	int distance = MFC2_S(11) >> 3;
-	brightness = (((brightness * 7) + 0x2000) >> 4);
-	if (signedTest < 0)
-	{
-		brightness >>= 1;
-	}
-
-	MTC2(brightness, 8);
-	gte_dpcs();
-
-	if (distance < 0)
-	{
-		distance = -distance;
-	}
-
-	add = 0;
-	distance -= 0x180;
-	if (distance >= 0)
-	{
-		if (distance >= 0x80)
-		{
-			distance = 0x7f;
-		}
-
-		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-	}
-
-	litColor = (u32)MFC2(22);
-	if (signedTest < 0)
-	{
-		add >>= 3;
-	}
-
-	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
 
 	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
 	codeWord = 0x24000000;
@@ -2760,7 +3067,16 @@ static int RenderBucket_DrawInstPrim_KeyRelicTokenAtRange(struct RenderBucketDra
 		tpageMask = 0x00200000;
 	}
 
-	CtrGpu_WriteColorCode(&p->r0, codeWord | (b << 16) | (g << 8) | r);
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, ctx->tempColor[1], signedTest);
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
+	POLY_FT3 *p = ctx->primMem->cursor;
+	CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	CtrGpu_WritePackedUVWord(&p->u0, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET));
 	CtrGpu_WritePackedUVWord(&p->u1, texWord1 | tpageMask);
 	CtrGpu_WritePackedUVWord(&p->u2, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD2_OFFSET));
@@ -2787,7 +3103,7 @@ static int RenderBucket_DrawInstPrim_SelectRange(struct RenderBucketDrawContext 
 	return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, activeRange, depthMac0);
 }
 
-static u32 RenderBucket_DepthFadeColor(u32 color, int sz)
+static u32 RenderBucket_DepthFadeColor(struct RenderBucketDrawContext *ctx, u32 color, int sz)
 {
 	int fade;
 
@@ -2803,6 +3119,10 @@ static u32 RenderBucket_DepthFadeColor(u32 color, int sz)
 		return color;
 	}
 
+	if (ctx->models)
+	{
+		return RenderFace_Fade(color, ctx->fadeTarget, fade << 1);
+	}
 	MTC2(color, 22);
 	MTC2(color, 6);
 	MTC2(fade << 1, 8);
@@ -2835,9 +3155,9 @@ static int RenderBucket_DrawInstPrim_DepthFadeAtRange(struct RenderBucketDrawCon
 
 	// Fade each rolling vertex color by SZ1/SZ2/SZ3, skip black triangles, then
 	// emits a textured GT3 with the normal 0x09 OT tag length.
-	color0 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[1], MFC2_S(17));
-	color1 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[2], MFC2_S(18));
-	color2 = RenderBucket_DepthFadeColor((u32)ctx->tempColor[3], MFC2_S(19));
+	color0 = RenderBucket_DepthFadeColor(ctx, (u32)ctx->tempColor[1], ctx->models ? (int)ctx->screen[0].w : MFC2_S(17));
+	color1 = RenderBucket_DepthFadeColor(ctx, (u32)ctx->tempColor[2], ctx->models ? (int)ctx->screen[1].w : MFC2_S(18));
+	color2 = RenderBucket_DepthFadeColor(ctx, (u32)ctx->tempColor[3], ctx->models ? (int)ctx->screen[2].w : MFC2_S(19));
 
 	if ((color0 | color1 | color2) == 0)
 	{
@@ -2849,6 +3169,12 @@ static int RenderBucket_DrawInstPrim_DepthFadeAtRange(struct RenderBucketDrawCon
 		return -1;
 	}
 
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {color0, color1, color2},
+		    .blend = true});
+	}
 	p = ctx->primMem->cursor;
 	CtrGpu_WriteColorCode(&p->r0, 0x36000000 | (color0 & 0x00ffffff));
 	CtrGpu_WriteColorCode(&p->r1, color1);
@@ -2885,14 +3211,6 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 {
 	u32 *otEntry;
 	int signedTest;
-	u32 sourceColor;
-	u32 litColor;
-	int add;
-	int brightness;
-	int distance;
-	u32 r;
-	u32 g;
-	u32 b;
 	u32 texWord1;
 	u32 codeWord;
 	u32 tpageMask;
@@ -2917,61 +3235,16 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 	// NOTE(aalhendi): Source-backs retail primitive writer 0x8006c778-0x8006c920.
 	// It derives side from NCLIP, lights the first rolling RGB word, then emits
 	// a textured FT3 with side-dependent code/tpage bits.
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_Facing(ctx, command);
 	if (signedTest < 0)
 	{
 		otEntry++;
 	}
 
-	sourceColor = (u32)ctx->tempColor[1];
-	MTC2((s32)(sourceColor << 24) >> 19, 9);
-	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-	gte_lcir();
-
-	brightness = MFC2_S(9) + 0x1000;
-	distance = MFC2_S(11) >> 3;
-	brightness = (((brightness * 7) + 0x2000) >> 4);
-	if (signedTest < 0)
-	{
-		brightness >>= 1;
-	}
-
-	MTC2(brightness, 8);
-	gte_dpcs();
-
-	if (distance < 0)
-	{
-		distance = -distance;
-	}
-
-	add = 0;
-	distance -= 0x180;
-	if (distance >= 0)
-	{
-		if (distance >= 0x80)
-		{
-			distance = 0x7f;
-		}
-
-		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-	}
-
-	litColor = (u32)MFC2(22);
-	if (signedTest < 0)
-	{
-		add >>= 3;
-	}
-
-	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
-
 	texWord1 = RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD1_OFFSET);
 	if ((texWord1 & 0x00600000U) != 0)
 	{
-		u32 otSide = RenderBucket_OTAddress(otEntry) << 3;
+		u32 otSide = sceneOrder.root ? 0 : RenderBucket_OTAddress(otEntry) << 3;
 
 		// NOTE(aalhendi): Retail tests raw OT pointer bits here. Native uses the
 		// 24-bit OT/tag address domain so host pointer high bits cannot affect
@@ -2995,8 +3268,15 @@ static int RenderBucket_DrawInstPrim_LitTextureAtRange(struct RenderBucketDrawCo
 		tpageMask = 0x00200000;
 	}
 
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, ctx->tempColor[1], signedTest);
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
 	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | (b << 16) | (g << 8) | r);
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	CTR_GteStoreSXY3(&p->x0, &p->x1, &p->x2);
 	CtrGpu_WritePackedUVWord(&p->u0, RenderBucket_ReadTextureWord(tex, RENDER_BUCKET_TEX_WORD0_OFFSET));
 	CtrGpu_WritePackedUVWord(&p->u1, texWord1 | tpageMask);
@@ -3026,11 +3306,6 @@ static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext
 
 	// Alpha-zero ghosts tail-call the normal primitive writer at retail
 	// 0x8006adc8, which is represented by the shared native normal writer.
-	MTC2(ctx->tempColor[1], 20);
-	MTC2(ctx->tempColor[2], 21);
-	MTC2(ctx->tempColor[3], 22);
-	MTC2(alpha, 8);
-
 	if (alpha == 0)
 	{
 		return RenderBucket_DrawInstPrim_NormalAtRange(ctx, command, tex, activeRange, depthMac0);
@@ -3041,8 +3316,20 @@ static int RenderBucket_DrawInstPrim_GhostAtRange(struct RenderBucketDrawContext
 		return -1;
 	}
 
-	gte_dpct();
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .colors = {RenderFace_Fade(ctx->tempColor[1], ctx->fadeTarget, alpha),
+		                RenderFace_Fade(ctx->tempColor[2], ctx->fadeTarget, alpha),
+		                RenderFace_Fade(ctx->tempColor[3], ctx->fadeTarget, alpha)},
+		    .blend = true, .ghost = true});
+	}
+	MTC2(ctx->tempColor[1], 20);
+	MTC2(ctx->tempColor[2], 21);
+	MTC2(ctx->tempColor[3], 22);
+	MTC2(alpha, 8);
 
+	gte_dpct();
 	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
 	mask->drawMode = 0xe1000a40;
 	mask->pad = 0;
@@ -3219,6 +3506,21 @@ static int RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(struct RenderBucketDra
 		return 0;
 	}
 
+	if (ctx->models)
+	{
+		const int alpha = ctx->idpp->alphaScale;
+		struct RenderBucketSpecialFace face = {
+		    .split = {v0, v1, v2}, .colors = {v0->color, v1->color, v2->color},
+		    .blend = tex && (tex->tpage & 0x60) != 0x60};
+		if (alpha && RenderBucket_OTEntryPassesDpctGate(otEntry))
+		{
+			for (int i = 0; i < 3; i++)
+			{
+				face.colors[i] = RenderFace_Fade(face.colors[i], ctx->fadeTarget, alpha);
+			}
+		}
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, face);
+	}
 	RenderBucket_LoadSplitPrimColors(ctx, otEntry, v0->color, v1->color, v2->color);
 
 	if (tex == 0)
@@ -3272,70 +3574,21 @@ static u32 RenderBucket_TextureWordWithSplitUv(u32 texWord, u16 uv)
 	return (texWord & 0xffff0000U) | uv;
 }
 
-static void RenderBucket_LoadSplitProjectedRegs(const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
+static int RenderBucket_SplitFacing(struct RenderBucketDrawContext *ctx, u32 command, const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
                                                 const struct RenderBucketSplitVertex *v2)
 {
+	if (ctx->models)
+	{
+		const NativeProjectionVertex points[] = {v0->point, v1->point, v2->point};
+		return RenderBucket_NativeFacing(ctx, command, points);
+	}
 	MTC2(v0->sxy, 12);
 	MTC2(v0->sz, 17);
 	MTC2(v1->sxy, 13);
 	MTC2(v1->sz, 18);
 	MTC2(v2->sxy, 14);
 	MTC2(v2->sz, 19);
-}
-
-static u32 RenderBucket_LightFlatTextureColor(u32 sourceColor, int signedTest)
-{
-	u32 litColor;
-	int add;
-	int brightness;
-	int distance;
-	u32 r;
-	u32 g;
-	u32 b;
-
-	MTC2((s32)(sourceColor << 24) >> 19, 9);
-	MTC2((s32)((sourceColor >> 8) << 24) >> 19, 10);
-	MTC2((s32)((sourceColor >> 16) << 24) >> 19, 11);
-	gte_lcir();
-
-	brightness = MFC2_S(9) + 0x1000;
-	distance = MFC2_S(11) >> 3;
-	brightness = (((brightness * 7) + 0x2000) >> 4);
-	if (signedTest < 0)
-	{
-		brightness >>= 1;
-	}
-
-	MTC2(brightness, 8);
-	gte_dpcs();
-
-	if (distance < 0)
-	{
-		distance = -distance;
-	}
-
-	add = 0;
-	distance -= 0x180;
-	if (distance >= 0)
-	{
-		if (distance >= 0x80)
-		{
-			distance = 0x7f;
-		}
-
-		add = sRenderBucketKeyRelicBrightness8008a2c4[distance];
-	}
-
-	litColor = (u32)MFC2(22);
-	if (signedTest < 0)
-	{
-		add >>= 3;
-	}
-
-	r = RenderBucket_SaturateU8((litColor & 0xff) + add);
-	g = RenderBucket_SaturateU8(((litColor >> 8) & 0xff) + add);
-	b = RenderBucket_SaturateU8(((litColor >> 16) & 0xff) + add);
-	return (b << 16) | (g << 8) | r;
+	return RenderBucket_Facing(ctx, command);
 }
 
 static void RenderBucket_WriteSplitFT3(POLY_FT3 *p, const struct RenderBucketSplitVertex *v0, const struct RenderBucketSplitVertex *v1,
@@ -3374,9 +3627,9 @@ static int RenderBucket_DrawSplitPrimitiveDepthFadeAtRange(struct RenderBucketDr
 		return 0;
 	}
 
-	color0 = RenderBucket_DepthFadeColor(v0->color, (int)v0->sz);
-	color1 = RenderBucket_DepthFadeColor(v1->color, (int)v1->sz);
-	color2 = RenderBucket_DepthFadeColor(v2->color, (int)v2->sz);
+	color0 = RenderBucket_DepthFadeColor(ctx, v0->color, ctx->models ? (int)v0->point.w : (int)v0->sz);
+	color1 = RenderBucket_DepthFadeColor(ctx, v1->color, ctx->models ? (int)v1->point.w : (int)v1->sz);
+	color2 = RenderBucket_DepthFadeColor(ctx, v2->color, ctx->models ? (int)v2->point.w : (int)v2->sz);
 	if ((color0 | color1 | color2) == 0)
 	{
 		return 0;
@@ -3389,6 +3642,12 @@ static int RenderBucket_DrawSplitPrimitiveDepthFadeAtRange(struct RenderBucketDr
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006b968:
 	// depth-fade still writes GT3, but generated vertices supply SXY/SZ and UV.
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {color0, color1, color2},
+		    .blend = true});
+	}
 	p = ctx->primMem->cursor;
 	CtrGpu_WriteColorCode(&p->r0, 0x36000000 | (color0 & 0x00ffffff));
 	CtrGpu_WriteColorCode(&p->r1, color1);
@@ -3426,11 +3685,6 @@ static int RenderBucket_DrawSplitPrimitiveGhostAtRange(struct RenderBucketDrawCo
 		return 0;
 	}
 
-	MTC2(v0->color, 20);
-	MTC2(v1->color, 21);
-	MTC2(v2->color, 22);
-	MTC2(alpha, 8);
-
 	if (alpha == 0)
 	{
 		return RenderBucket_DrawSplitPrimitiveNormalAtOTEntry(ctx, command, tex, otEntry, v0, v1, v2);
@@ -3441,10 +3695,20 @@ static int RenderBucket_DrawSplitPrimitiveGhostAtRange(struct RenderBucketDrawCo
 		return -1;
 	}
 
-	gte_dpct();
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {RenderFace_Fade(v0->color, ctx->fadeTarget, alpha),
+		                RenderFace_Fade(v1->color, ctx->fadeTarget, alpha),
+		                RenderFace_Fade(v2->color, ctx->fadeTarget, alpha)},
+		    .blend = true, .ghost = true});
+	}
+	MTC2(v0->color, 20);
+	MTC2(v1->color, 21);
+	MTC2(v2->color, 22);
+	MTC2(alpha, 8);
 
-	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006d670:
-	// same ghost primitive packet, but generated vertices supply SXY and UV.
+	gte_dpct();
 	mask = (struct RenderBucketGhostMaskPacket *)ctx->primMem->cursor;
 	mask->drawMode = 0xe1000a40;
 	mask->pad = 0;
@@ -3523,9 +3787,7 @@ static int RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(struct RenderBuck
 		return 0;
 	}
 
-	RenderBucket_LoadSplitProjectedRegs(v0, v1, v2);
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_SplitFacing(ctx, command, v0, v1, v2);
 	if (signedTest < 0)
 	{
 		otEntry++;
@@ -3545,8 +3807,15 @@ static int RenderBucket_DrawSplitPrimitiveKeyRelicTokenAtRange(struct RenderBuck
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006ae90:
 	// same flat textured writer, with generated SXY/UV and generated color.
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, v0->color, signedTest);
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
 	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | RenderBucket_LightFlatTextureColor(v0->color, signedTest));
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	RenderBucket_WriteSplitFT3(p, v0, v1, v2, texWord0, texWord1 | tpageMask, texWord2);
 
 	RenderBucket_LinkPrimRaw(otEntry, p, 0x07000000);
@@ -3583,9 +3852,7 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 		return 0;
 	}
 
-	RenderBucket_LoadSplitProjectedRegs(v0, v1, v2);
-	gte_nclip();
-	signedTest = MFC2_S(24) ^ ((s16)ctx->idpp->instFlags ^ (int)(command << 2));
+	signedTest = RenderBucket_SplitFacing(ctx, command, v0, v1, v2);
 	if (signedTest < 0)
 	{
 		otEntry++;
@@ -3597,7 +3864,7 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 
 	if ((texWord1 & 0x00600000U) != 0)
 	{
-		u32 otSide = RenderBucket_OTAddress(otEntry) << 3;
+		u32 otSide = sceneOrder.root ? 0 : RenderBucket_OTAddress(otEntry) << 3;
 
 		if ((s32)(otSide & (u32)signedTest) < 0)
 		{
@@ -3620,8 +3887,15 @@ static int RenderBucket_DrawSplitPrimitiveLitTextureAtRange(struct RenderBucketD
 
 	// NOTE(aalhendi): Source-backs generated-split use of retail 0x8006c778:
 	// same side-dependent flat textured writer with generated SXY/UV/color.
+	const u32 color = RenderBucket_LightFlatTextureColor(ctx, v0->color, signedTest);
+	if (ctx->models)
+	{
+		return RenderBucket_EmitSpecial(ctx, otEntry, tex, (struct RenderBucketSpecialFace){
+		    .split = {v0, v1, v2}, .colors = {color, color, color},
+		    .blend = codeWord == 0x26000000, .pageMask = tpageMask});
+	}
 	p = ctx->primMem->cursor;
-	CtrGpu_WriteColorCode(&p->r0, codeWord | RenderBucket_LightFlatTextureColor(v0->color, signedTest));
+	CtrGpu_WriteColorCode(&p->r0, codeWord | color);
 	RenderBucket_WriteSplitFT3(p, v0, v1, v2, texWord0, texWord1 | tpageMask, texWord2);
 
 	RenderBucket_LinkPrimRaw(otEntry, p, 0x07000000);
@@ -3681,17 +3955,30 @@ static void RenderBucket_ProjectSplitVertex(struct RenderBucketDrawContext *ctx,
 	v->sz = MFC2(19);
 }
 
+static void RenderBucket_ProjectIntersection(struct RenderBucketDrawContext *ctx, struct RenderBucketSplitVertex *dst,
+                                              const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to)
+{
+	if (ctx->models)
+	{
+		dst->point = RenderFace_Intersection(from->point, to->point, from->splitDist, to->splitDist);
+	}
+	else
+	{
+		RenderBucket_ProjectSplitVertex(ctx, dst);
+	}
+}
+
 static void RenderBucket_BuildDepthSplitIntersection(struct RenderBucketDrawContext *ctx, struct RenderBucketSplitVertex *dst,
                                                      const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to, int hasTexture)
 {
 	dst->z = (u32)ctx->splitPlane;
 	RenderBucket_SplitInterpolateVertex(dst, from, to, hasTexture);
-	RenderBucket_ProjectSplitVertex(ctx, dst);
+	RenderBucket_ProjectIntersection(ctx, dst, from, to);
 }
 
-static int RenderBucket_SelectDepthSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
+static int RenderBucket_SelectSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
 {
-	if ((u32)(u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
+	if ((u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
 	{
 		return RenderBucket_SelectPrimitiveActiveRange(ctx, command);
 	}
@@ -3708,7 +3995,7 @@ static int RenderBucket_DrawDepthSplitCandidate(struct RenderBucketDrawContext *
 		return 0;
 	}
 
-	activeRange = RenderBucket_SelectDepthSplitHelperRange(ctx, command, activeRange);
+	activeRange = RenderBucket_SelectSplitHelperRange(ctx, command, activeRange);
 	return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, activeRange, depthMac0, v0, v1, v2);
 }
 
@@ -3728,7 +4015,11 @@ static int RenderBucket_DrawSplitClipped(struct RenderBucketDrawContext *ctx, u3
 	int signMask = 0;
 
 	RenderBucket_AssignSplitUvs(ctx, tex);
-	RenderBucket_StoreProjectedRegs(&savedRegs);
+	savedRegs.saved = false;
+	if (!ctx->models)
+	{
+		RenderBucket_StoreProjectedRegs(&savedRegs);
+	}
 
 	a = &ctx->tempSplit[1];
 	b = &ctx->tempSplit[2];
@@ -3864,17 +4155,7 @@ static void RenderBucket_BuildWaterSplitIntersection(struct RenderBucketDrawCont
                                                      const struct RenderBucketSplitVertex *from, const struct RenderBucketSplitVertex *to, int hasTexture)
 {
 	RenderBucket_WaterSplitInterpolateVertex(ctx, dst, from, to, hasTexture, ctx->idpp->splitLine);
-	RenderBucket_ProjectSplitVertex(ctx, dst);
-}
-
-static int RenderBucket_SelectWaterSplitHelperRange(struct RenderBucketDrawContext *ctx, u32 command, int helperRange)
-{
-	if ((u32)(u32)ctx->inst->funcPtr[1] == RB_RETAIL_INST_PRIM_SELECT_RANGE)
-	{
-		return RenderBucket_SelectPrimitiveActiveRange(ctx, command);
-	}
-
-	return helperRange;
+	RenderBucket_ProjectIntersection(ctx, dst, from, to);
 }
 
 static u32 RenderBucket_WaterSplitShiftMaskColor(struct RenderBucketDrawContext *ctx, u32 color)
@@ -3938,9 +4219,18 @@ static int RenderBucket_ApplyWaterSplitSideSelector(struct RenderBucketDrawConte
 			v0->color = RenderBucket_WaterSplitDimColor(v0->color);
 			v1->color = RenderBucket_WaterSplitDimColor(v1->color);
 			v2->color = RenderBucket_WaterSplitDimColor(v2->color);
-			v0->sxy = RenderBucket_WaterSplitOffsetSxyX(v0->sxy);
-			v1->sxy = RenderBucket_WaterSplitOffsetSxyX(v1->sxy);
-			v2->sxy = RenderBucket_WaterSplitOffsetSxyX(v2->sxy);
+			if (ctx->models)
+			{
+				v0->point.x += 3;
+				v1->point.x += 3;
+				v2->point.x += 3;
+			}
+			else
+			{
+				v0->sxy = RenderBucket_WaterSplitOffsetSxyX(v0->sxy);
+				v1->sxy = RenderBucket_WaterSplitOffsetSxyX(v1->sxy);
+				v2->sxy = RenderBucket_WaterSplitOffsetSxyX(v2->sxy);
+			}
 		}
 		return 1;
 	}
@@ -3961,7 +4251,7 @@ static int RenderBucket_DrawWaterSplitCandidate(struct RenderBucketDrawContext *
 		return 0;
 	}
 
-	activeRange = RenderBucket_SelectWaterSplitHelperRange(ctx, command, activeRange);
+	activeRange = RenderBucket_SelectSplitHelperRange(ctx, command, activeRange);
 	return RenderBucket_DrawSplitPrimitiveAtRange(ctx, command, tex, activeRange, depthMac0, &out0, &out1, &out2);
 }
 
@@ -3981,7 +4271,11 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 	int signMask = 0;
 
 	RenderBucket_AssignSplitUvs(ctx, tex);
-	RenderBucket_StoreProjectedRegs(&savedRegs);
+	savedRegs.saved = false;
+	if (!ctx->models)
+	{
+		RenderBucket_StoreProjectedRegs(&savedRegs);
+	}
 
 	a = &ctx->tempSplit[1];
 	b = &ctx->tempSplit[2];
@@ -4112,8 +4406,148 @@ static int RenderBucket_DrawWaterSplitClipped(struct RenderBucketDrawContext *ct
 	return RenderBucket_RestoreProjectedRegsAndReturn(&savedRegs, 0);
 }
 
+static struct RenderPoseSlot *RenderBucket_ModelPose(const struct RenderBucketDrawContext *ctx)
+{
+	const struct InstDrawPerPlayer *draw = ctx->idpp;
+	if (!ctx->transform || (!renderCapture.recording && !renderCapture.valid) ||
+	    (draw->unkF0 != RB_RETAIL_UNCOMPRESS_NORMAL && draw->unkF0 != RB_RETAIL_UNCOMPRESS_NEXTFRAME))
+	{
+		return NULL;
+	}
+	const bool blend = draw->unkF0 == RB_RETAIL_UNCOMPRESS_NEXTFRAME && draw->ptrNextFrame;
+	return RenderPoseCache_Find(&renderPoseCache, (struct RenderPoseKey){
+	    .current = ctx->mf, .next = blend ? draw->ptrNextFrame : NULL, .commands = draw->ptrCommandList,
+	    .deltas = draw->ptrDeltaArray, .blend = blend ? draw->vertexBlend : 0,
+	});
+}
+
+static void RenderBucket_BeginModelTransform(struct RenderBucketDrawContext *ctx)
+{
+	const u32 prim = (u32)ctx->inst->funcPtr[1];
+	ctx->projectScreen = ctx->models != NULL;
+	if (!ctx->models ||
+	    (prim != RB_RETAIL_INST_PRIM_NORMAL && prim != RB_RETAIL_INST_PRIM_SELECT_RANGE && prim != RB_RETAIL_INST_PRIM_CLAMP_DEPTH))
+	{
+		return;
+	}
+	if (ctx->queueIndex >= ctx->models->transformCount)
+	{
+		return;
+	}
+	const struct NativeModelTransform *transform = &ctx->models->transforms[ctx->queueIndex];
+	if (!ctx->transformWorld || !transform->lens[2])
+	{
+		return;
+	}
+	ctx->projectScreen = false;
+	ctx->transform = ctx->queueIndex + 1;
+	ProjectionEye_FromRows(ctx->eye, transform->rows);
+}
+
+// The mixed ordering table still uses integer depth. Face orientation in
+// model space avoids projecting the three vertices just to run NCLIP.
+static bool RenderBucket_ModelFace(struct RenderBucketDrawContext *ctx, u32 command, int *depthMac0,
+                                   int depths[3], bool extend, bool reuseFirst, bool mirror)
+{
+	const MATRIX *m = &ctx->idpp->mvp;
+	const struct RenderBucketPackedVertex *vertices = &ctx->tempPacked[1];
+	struct RenderBucketPackedVertex reflected[3];
+	if (mirror)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			reflected[i] = RenderFace_Reflect(vertices[i], ctx->idpp->splitLine);
+		}
+		vertices = reflected;
+	}
+	// Advance even for rejected triangles. The next strip face shares two points.
+	if (extend)
+	{
+		if (!reuseFirst)
+		{
+			depths[0] = depths[1];
+		}
+		depths[1] = depths[2];
+	}
+	else
+	{
+		depths[0] = RenderFace_Depth(m, vertices[0]);
+		depths[1] = RenderFace_Depth(m, vertices[1]);
+	}
+	depths[2] = RenderFace_Depth(m, vertices[2]);
+	if (ctx->projectScreen)
+	{
+		const struct NativeModelProjection *view = ctx->queueIndex < ctx->models->transformCount
+		    ? &ctx->models->projections[ctx->queueIndex] : NULL;
+		NativeProjectionVertex *p = ctx->screen;
+		if (extend)
+		{
+			if (!reuseFirst)
+			{
+				p[0] = p[1];
+			}
+			p[1] = p[2];
+		}
+		for (int i = extend ? 2 : 0; i < 3; i++)
+		{
+			p[i] = RenderFace_Project(m, view, vertices[i], ctx->pb->rect.w, ctx->pb->rect.h, (u16)ctx->pb->distanceToScreen_PREV);
+		}
+	}
+	const int nearDepth = (u16)ctx->pb->distanceToScreen_PREV / 2;
+	if (depths[0] <= nearDepth || depths[1] <= nearDepth || depths[2] <= nearDepth)
+	{
+		return false;
+	}
+	if (ctx->projectScreen)
+	{
+		const NativeProjectionVertex *p = ctx->screen;
+		if (p[0].w <= 0 || p[1].w <= 0 || p[2].w <= 0 ||
+		    (p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
+		    (p[0].x >= ctx->pb->rect.w && p[1].x >= ctx->pb->rect.w && p[2].x >= ctx->pb->rect.w) ||
+		    (p[0].y >= ctx->pb->rect.h && p[1].y >= ctx->pb->rect.h && p[2].y >= ctx->pb->rect.h))
+		{
+			return false;
+		}
+	}
+	const int sum = depths[0] + depths[1] + depths[2];
+	if (command & (1u << 28))
+	{
+		const NativeProjectionVertex *p = ctx->screen;
+		const double area = ctx->projectScreen
+		    ? RenderFace_ScreenArea(p)
+		    : RenderFace_Area(ctx->eye, vertices[0], vertices[1], vertices[2]);
+		const bool reverse = (s32)((u32)(s32)(s16)ctx->idpp->instFlags ^ (command << 2)) < 0;
+		if ((reverse != mirror) ? area >= 0 : area <= 0)
+		{
+			return false;
+		}
+	}
+	*depthMac0 = sum * (FP_ONE / 3);
+	return true;
+}
+
+static bool RenderBucket_ProjectSpecial(struct RenderBucketDrawContext *ctx, u32 command, bool mirror, int *depth)
+{
+	int depths[3];
+	ctx->projectScreen = true;
+	// The strip already contains the reused model-space corners. Project
+	// each side independently so a rejected mirror cannot disturb the original.
+	if (!RenderBucket_ModelFace(ctx, command, depth, depths, false, false, mirror))
+	{
+		return false;
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		ctx->tempSplit[i + 1].point = ctx->screen[i];
+	}
+	return true;
+}
+
 void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 {
+	RenderBucket_BeginModelTransform(ctx);
+	struct RenderPoseSlot *pose = RenderBucket_ModelPose(ctx);
+	int depths[3] = {0};
 	u32 *pCmd;
 
 	// Native uses the explicit RenderBucketDrawContext command/FIFO ABI.
@@ -4138,17 +4572,26 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			continue;
 		}
 
-		decoded = RenderBucket_DispatchUncompressAnimationFrame(ctx, command, stackIndex);
+		if (pose && pose->ready && !(flags & 4))
+		{
+			decoded.packed = pose->vertices[ctx->vertexIndex];
+			*RenderBucket_PackedVertexScratch(stackIndex) = decoded.packed;
+			decoded.color = RenderBucket_GetCommandColor(ctx, command);
+		}
+		else
+		{
+			decoded = RenderBucket_DispatchUncompressAnimationFrame(ctx, command, stackIndex);
+			if (pose && !(flags & 4) && !RenderPoseCache_Store(pose, ctx->vertexIndex, decoded.packed))
+			{
+				pose = NULL;
+			}
+		}
 		color = decoded.color;
 		if ((flags & 4) == 0)
 		{
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4175,7 +4618,6 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
 		}
@@ -4197,7 +4639,9 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
+			shouldDraw = ctx->transform || ctx->projectScreen
+			    ? RenderBucket_ModelFace(ctx, drawCommand, &depthMac0, depths, useRtps, reuseFirstVertex, false)
+			    : RenderBucket_ProjectPrim_Normal(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
 				ctx->stripLength++;
@@ -4218,6 +4662,19 @@ void RenderBucket_DrawFunc_Normal(struct RenderBucketDrawContext *ctx)
 		}
 
 		ctx->stripLength++;
+	}
+	// Only a complete command stream can be replayed by another instance.
+	if (pose)
+	{
+		if (pose->ready)
+		{
+			renderPoseCache.reused += ctx->vertexIndex;
+		}
+		else
+		{
+			renderPoseCache.decoded += ctx->vertexIndex;
+			pose->ready = true;
+		}
 	}
 }
 
@@ -4285,6 +4742,21 @@ static int RenderBucket_DrawSpecialMirroredPass(struct RenderBucketDrawContext *
 
 static int RenderBucket_DrawSpecialPrimitive(struct RenderBucketDrawContext *ctx, u32 command, int useRtps, int reuseFirstVertex, struct TextureLayout *tex)
 {
+	if (ctx->models)
+	{
+		int depth;
+		if (RenderBucket_ProjectSpecial(ctx, command, true, &depth) &&
+		    RenderBucket_DrawSpecialMirroredPass(ctx, command, tex, depth) < 0)
+		{
+			return -1;
+		}
+		if (RenderBucket_ProjectSpecial(ctx, command, false, &depth))
+		{
+			return RenderBucket_DispatchDrawInstPrimAtRange(ctx, command, tex, ctx->idpp->otRangeNormal, depth);
+		}
+		return 0;
+	}
+
 	struct RenderBucketProjectedRegs originalRegs;
 	u32 mirrorFlag;
 	u32 originalFlag;
@@ -4349,6 +4821,24 @@ static int RenderBucket_DrawReflectionPrimitive(struct RenderBucketDrawContext *
 	u32 originalFlag;
 	int depthMac0;
 	int savedWaterSplitSide = ctx->waterSplitSide;
+	if (ctx->models)
+	{
+		int result = 0;
+		if (RenderBucket_ProjectSpecial(ctx, command, true, &depthMac0))
+		{
+			ctx->waterSplitSide = 0;
+			RenderBucket_SwapActiveRanges(ctx);
+			result = RenderBucket_DrawWaterSplitClipped(ctx, command, tex, depthMac0);
+			RenderBucket_SwapActiveRanges(ctx);
+		}
+		if (result >= 0 && RenderBucket_ProjectSpecial(ctx, command, false, &depthMac0))
+		{
+			ctx->waterSplitSide = -1;
+			result = RenderBucket_DrawWaterSplitClipped(ctx, command, tex, depthMac0);
+		}
+		ctx->waterSplitSide = savedWaterSplitSide;
+		return result;
+	}
 
 	if (useRtps != 0)
 	{
@@ -4434,10 +4924,6 @@ static void RenderBucket_DrawFunc_Special(struct RenderBucketDrawContext *ctx)
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4464,7 +4950,6 @@ static void RenderBucket_DrawFunc_Special(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
 		}
@@ -4530,10 +5015,6 @@ static void RenderBucket_DrawFunc_Reflection(struct RenderBucketDrawContext *ctx
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4564,7 +5045,6 @@ static void RenderBucket_DrawFunc_Reflection(struct RenderBucketDrawContext *ctx
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempSplit[1] = ctx->tempSplit[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
@@ -4631,10 +5111,6 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4665,7 +5141,6 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempSplit[1] = ctx->tempSplit[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
@@ -4685,7 +5160,9 @@ static void RenderBucket_DrawFunc_Split(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
+			shouldDraw = ctx->models
+			    ? RenderBucket_ProjectSpecial(ctx, drawCommand, false, &depthMac0)
+			    : RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
 				ctx->stripLength++;
@@ -4742,10 +5219,6 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 			ctx->vertexIndex++;
 		}
 
-		ctx->tempCoords[0] = ctx->tempCoords[1];
-		ctx->tempCoords[1] = ctx->tempCoords[2];
-		ctx->tempCoords[2] = ctx->tempCoords[3];
-		ctx->tempCoords[3] = ctx->stack[stackIndex];
 		ctx->tempPacked[0] = ctx->tempPacked[1];
 		ctx->tempPacked[1] = ctx->tempPacked[2];
 		ctx->tempPacked[2] = ctx->tempPacked[3];
@@ -4776,7 +5249,6 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 
 		if (reuseFirstVertex != 0)
 		{
-			ctx->tempCoords[1] = ctx->tempCoords[0];
 			ctx->tempPacked[1] = ctx->tempPacked[0];
 			ctx->tempSplit[1] = ctx->tempSplit[0];
 			ctx->tempColor[1] = ctx->tempColor[0];
@@ -4796,7 +5268,9 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 			int isValidTexture;
 			int shouldDraw;
 
-			shouldDraw = RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
+			shouldDraw = ctx->models
+			    ? RenderBucket_ProjectSpecial(ctx, drawCommand, false, &depthMac0)
+			    : RenderBucket_ProjectPrim_Split(ctx, drawCommand, useRtps, reuseFirstVertex, &depthMac0);
 			if (shouldDraw == 0)
 			{
 				ctx->stripLength++;
@@ -4820,9 +5294,14 @@ static void RenderBucket_DrawFunc_NormalAlt(struct RenderBucketDrawContext *ctx)
 	}
 }
 
-static void RenderBucket_SetFarColorFromInstance(struct Instance *inst)
+static void RenderBucket_SetFarColorFromInstance(struct RenderBucketDrawContext *ctx)
 {
-	u32 color = inst->colorRGBA;
+	u32 color = ctx->inst->colorRGBA;
+	if (ctx->models)
+	{
+		ctx->fadeTarget = color;
+		return;
+	}
 
 	MTC2(0, 6);
 	CTC2((color >> 16) & 0xff0, 21);
@@ -4835,18 +5314,28 @@ static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext 
 	switch ((u32)(u32)ctx->inst->funcPtr[0])
 	{
 	case RB_RETAIL_INST_SETUP_LIGHT_COLOR:
+		if (ctx->models)
+		{
+			ctx->fadeTarget = ctx->inst->colorRGBA;
+			return 1;
+		}
 		CTC2(ctx->inst->specLightX, 16);
 		CTC2((u16)ctx->inst->reflectionRGBA, 17);
 		CTC2(RenderBucket_ReadPackedWord(&ctx->idpp->halfVector.x), 19);
 		CTC2((u16)ctx->idpp->halfVector.z, 20);
-		RenderBucket_SetFarColorFromInstance(ctx->inst);
+		RenderBucket_SetFarColorFromInstance(ctx);
 		return 1;
 
 	case RB_RETAIL_INST_SETUP_COLOR:
-		RenderBucket_SetFarColorFromInstance(ctx->inst);
+		RenderBucket_SetFarColorFromInstance(ctx);
 		return 1;
 
 	case RB_RETAIL_INST_SETUP_ZERO_COLOR:
+		if (ctx->models)
+		{
+			ctx->fadeTarget = 0;
+			return 1;
+		}
 		CTC2(0, 21);
 		CTC2(0, 22);
 		CTC2(0, 23);
@@ -4857,7 +5346,7 @@ static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext 
 		// Instance+0x5c setup/fade callback.
 		if (ctx->inst->colorRGBA != 0)
 		{
-			RenderBucket_SetFarColorFromInstance(ctx->inst);
+			RenderBucket_SetFarColorFromInstance(ctx);
 			return 1;
 		}
 
@@ -4875,7 +5364,7 @@ static int RenderBucket_RunInstanceSetupCallback(struct RenderBucketDrawContext 
 			}
 		}
 
-		RenderBucket_SetFarColorFromInstance(ctx->inst);
+		RenderBucket_SetFarColorFromInstance(ctx);
 		return 1;
 
 	default:
@@ -4890,40 +5379,47 @@ static void RenderBucket_DispatchDrawFunc(struct RenderBucketDrawContext *ctx)
 {
 	// NOTE(aalhendi): Retail RenderBucket_Execute copies the per-model color
 	// cache to scratchpad 0x140 before Instance+0x5c setup callback dispatch.
+	const u64 setup = NativePerf_DetailStart();
 	RenderBucket_CopyScratchColorCache(ctx);
 
-	if (RenderBucket_RunInstanceSetupCallback(ctx) == 0)
+	const int ready = RenderBucket_RunInstanceSetupCallback(ctx);
+	NativePerf_DetailEnd(NATIVE_DETAIL_INSTANCE_SETUP, setup);
+	if (!ready)
 	{
 		return;
 	}
 
+	const u64 draw = NativePerf_DetailStart();
+	enum NativePerfDetail path = NATIVE_DETAIL_INSTANCE_SPECIAL;
 	switch ((u32)ctx->idpp->unkEC)
 	{
 	case RB_RETAIL_DRAWFUNC_NORMAL:
 		RenderBucket_DrawFunc_Normal(ctx);
-		return;
+		path = ctx->transform ? NATIVE_DETAIL_INSTANCE_NATIVE : NATIVE_DETAIL_INSTANCE_NORMAL;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_NORMAL_ALT:
 		RenderBucket_DrawFunc_NormalAlt(ctx);
-		return;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_SPLIT:
 		RenderBucket_DrawFunc_Split(ctx);
-		return;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_SPECIAL:
 		RenderBucket_DrawFunc_Special(ctx);
-		return;
+		break;
 
 	case RB_RETAIL_DRAWFUNC_REFLECTION:
 		RenderBucket_DrawFunc_Reflection(ctx);
-		return;
+		break;
 
 	default:
 		// TODO(aalhendi): Port any newly observed draw handlers.
 		// Do not fall through to normal draw; that masks live retail handler rows.
 		return;
 	}
+	NativePerf_DetailEnd(path, draw);
 }
 
 static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, struct Instance *inst, struct Instance *instPlayerBase, struct PrimMem *primMem)
@@ -4986,8 +5482,11 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		scratch->pushBufferPtr32 = (u32)(u32)pb;
 		scratch->geomW = pb->rect.w;
 		scratch->geomH = pb->rect.h;
-		gte_SetGeomOffset(pb->rect.w >> 1, pb->rect.h >> 1);
-		gte_SetGeomScreen(pb->distanceToScreen_PREV);
+		if (!ctx->models)
+		{
+			gte_SetGeomOffset(pb->rect.w >> 1, pb->rect.h >> 1);
+			gte_SetGeomScreen(pb->distanceToScreen_PREV);
+		}
 	}
 	if (nextFrame != 0)
 	{
@@ -5002,13 +5501,19 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		scratch->frameOrigin.z = mf->pos.z;
 	}
 
-	gte_SetRotMatrix(&idpp->mvp);
-	gte_SetTransMatrix(&idpp->mvp);
+	if (!ctx->models)
+	{
+		gte_SetRotMatrix(&idpp->mvp);
+		gte_SetTransMatrix(&idpp->mvp);
+	}
 	scratch->instFlags = idpp->instFlags;
 	scratch->split.alphaScale = idpp->alphaScale;
 	if ((idpp->instFlags & SPLIT_STATE_MASK) != 0)
 	{
-		RenderBucket_GteLoadLightMatrixWords(&idpp->m3x3);
+		if (!ctx->models)
+		{
+			RenderBucket_GteLoadLightMatrixWords(&idpp->m3x3);
+		}
 		// NOTE(aalhendi): Retail Execute owns these split scratch words before
 		// callback dispatch.
 		scratch->splitLinePrimary = idpp->splitLine;
@@ -5019,7 +5524,8 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 		scratch->split.splitFixedLine = ((u32)(s32)idpp->splitLine) << 17;
 		scratch->split.splitCounterPrimary = 0;
 		scratch->split.splitCounterSecondary = 0;
-		ctx->splitPlane = ((s32)CFC2(26) << 1) - (s32)CFC2(7);
+		ctx->splitPlane = ctx->models ? 2 * (u16)pb->distanceToScreen_PREV - idpp->mvp.t[2]
+		                              : ((s32)CFC2(26) << 1) - (s32)CFC2(7);
 	}
 
 	// NOTE(aalhendi): Retail 0x8006ac94 clears scratch 0x58 before setup/draw.
@@ -5040,30 +5546,71 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	return 1;
 }
 
-void RenderBucket_Execute(void *param_1, struct PrimMem *param_2)
+static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEntry *entry, bool sample, bool measureGrid)
 {
-	struct RenderBucketEntry *entry = (struct RenderBucketEntry *)param_1;
+	struct PrimMem *memory = &game->backBuffer->primMem;
+	const struct SceneRenderer *renderer = &renderCapture.renderer;
+	struct NativeModelStream *models = renderer->nativeModels ? &nativeModels[sample] : NULL;
+	const struct RenderBucketEntry *first = entry;
+	// Count a kart once even if multiple entries emit primitives for it.
+	bool submitted[RACE_FIELD_CONFIG_MAX_RACERS] = {false};
 	struct RenderBucketExecuteScratch *scratch = RenderBucket_Scratch();
 
 	// Native uses the explicit RenderBucketDrawContext scratch/register ABI.
-	scratch->primMemPtr32 = (u32)(u32)param_2;
+	scratch->primMemPtr32 = (u32)(u32)memory;
 	scratch->pushBufferPtr32 = 0;
 	for (; entry->inst != 0; entry++)
 	{
-		struct RenderBucketDrawContext ctx = {0};
+		struct RenderBucketDrawContext ctx = {.models = models, .queueIndex = entry - first};
 
 		scratch->nextEntryPtr32 = (u32)(u32)(entry + 1);
 
-		if (RenderBucket_PrepareDrawContext(&ctx, entry->inst, entry->instPlayerBase, param_2) == 0)
+		const u64 prepare = NativePerf_DetailStart();
+		const int ready = RenderBucket_PrepareDrawContext(&ctx, entry->inst, entry->instPlayerBase, memory);
+		NativePerf_DetailEnd(NATIVE_DETAIL_INSTANCE_PREPARE, prepare);
+		if (!ready)
 		{
 			continue;
 		}
 
-		void *start = param_2->cursor;
+		ctx.transformWorld = SceneRenderer_TransformModel(renderer, game, ctx.pb, ctx.inst->flags);
+		void *start = memory->cursor;
+		int kart = -1;
+		if (measureGrid || (prepare && !sample))
+		{
+			for (int i = 0; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
+			{
+				const struct Driver *driver = game->drivers[i];
+				if (driver && driver->instSelf == ctx.inst)
+				{
+					kart = i;
+					break;
+				}
+			}
+		}
+		const u64 dispatch = NativePerf_DetailStart();
 		RenderBucket_DispatchDrawFunc(&ctx);
+		NativePerf_DetailEnd(sample ? NATIVE_DETAIL_INSTANCE_SAMPLE :
+		                     kart >= 0 ? NATIVE_DETAIL_INSTANCE_KART : NATIVE_DETAIL_INSTANCE_OTHER, dispatch);
+		if (measureGrid && kart >= 0 && start != memory->cursor)
+		{
+			submitted[kart] = true;
+		}
 		if (renderCapture.recording)
 		{
-			RenderCapture_MarkModel(ctx.inst, ctx.idpp, start, param_2->cursor);
+			RenderCapture_MarkModel(ctx.inst, ctx.idpp, start, memory->cursor);
 		}
+	}
+	if (measureGrid)
+	{
+		int spawned = 0, drawn = 0, moving = 0;
+		for (int i = 0; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
+		{
+			const struct Driver *driver = game->drivers[i];
+			spawned += driver != NULL;
+			moving += driver && driver->speedApprox != 0 && game->trafficLightsTimer <= 0;
+			drawn += submitted[i];
+		}
+		NativePerf_RecordGrid(spawned, drawn, moving);
 	}
 }

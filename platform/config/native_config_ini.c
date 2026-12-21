@@ -86,7 +86,14 @@ static bool NativeConfig_ParseValue(const ConfigEntry *entry, const char *value,
     {
         case CFG_BOOL: return NativeConfig_ParseBool(value, destination, mode);
         case CFG_INT: return NativeConfig_ParseInt(entry, value, destination, mode);
-        case CFG_ENUM: return NativeConfig_ParseEnum(entry, value, destination, mode);
+        case CFG_ENUM:
+            if (entry->validateEnum && mode == CONFIG_PARSE_COMPATIBLE)
+            {
+                // Ignore invalid overrides so the selected preset stays intact.
+                NativeConfig_ParseEnum(entry, value, destination, CONFIG_PARSE_STRICT);
+                return true;
+            }
+            return NativeConfig_ParseEnum(entry, value, destination, mode);
         case CFG_ACTION:
         case CFG_SUBSECTION:
         default: return false;
@@ -132,7 +139,8 @@ ConfigLoadResult NativeConfig_ReadFile(const char *path, void *context, ConfigDe
         const ConfigEntry *entry = NULL;
         for (int i = 0; i < entryCount; i++)
         {
-            if (strcmp(section, entries[i].section) == 0 && strcmp(line.key, entries[i].key) == 0)
+            if (strcmp(section, entries[i].section) != 0) { continue; }
+            if (strcmp(line.key, entries[i].key) == 0)
             {
                 entry = &entries[i];
                 break;
@@ -143,7 +151,8 @@ ConfigLoadResult NativeConfig_ReadFile(const char *path, void *context, ConfigDe
             if (mode == CONFIG_PARSE_STRICT) { result = CONFIG_LOAD_INVALID; break; }
             continue;
         }
-        if (!NativeConfig_ParseValue(entry, line.value, destination(entry, context), mode, parseOverride))
+        void *target = destination(entry, context);
+        if (!NativeConfig_ParseValue(entry, line.value, target, mode, parseOverride))
         {
             result = CONFIG_LOAD_INVALID;
             break;

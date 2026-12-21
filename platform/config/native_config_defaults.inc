@@ -49,7 +49,7 @@
 .fxaa = false,
 .textureFiltering = false,
 .anisotropicFiltering = false,
-.pgxpMode = PGXP_MODE_OFF,
+.requestedRenderer = RENDERER_CLASSIC,
 .saveAnywhere = false,
 .audioFxVolume = CONFIG_AUDIO_DEFAULT_FX_VOLUME,
 .audioMusicVolume = CONFIG_AUDIO_DEFAULT_MUSIC_VOLUME,

@@ -19,6 +19,55 @@ const char *NativeTextRuntime_LanguageId(int slot) { (void)slot; return NULL; }
 #include <platform/config/native_profile.c>
 #include <platform/config/native_camera_preferences.c>
 
+static void TestRendererOption(void)
+{
+	const NativeConfig initial = g_config;
+	char path[512];
+	NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_testBaseDir), NATIVE_STR8_LIT("config.ini"));
+	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_CLASSIC, "built-in defaults select Classic");
+	for (int mode = RENDERER_CLASSIC; mode <= RENDERER_NATIVE; mode++)
+	{
+		g_config.requestedRenderer = mode;
+		NativeConfig_Save();
+		g_config.requestedRenderer = -1;
+		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.requestedRenderer == mode, "renderer round trip");
+	}
+	static const struct { const char *settings; int expected; } cases[] = {
+		{"renderer = PGXP", RENDERER_PGXP},
+		{"renderer = unknown", RENDERER_PGXP},
+		{"renderer = 3", RENDERER_PGXP},
+		{"renderer = -1", RENDERER_PGXP},
+		{"renderer = 2bad", RENDERER_PGXP},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+	{
+		FILE *file = fopen(path, "w");
+		CTR_TEST_CHECK(file && fprintf(file, "[Graphics]\n%s\n", cases[i].settings) > 0 && fclose(file) == 0, "write renderer");
+		CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.requestedRenderer == cases[i].expected, "renderer name parsing");
+	}
+	g_config.requestedRenderer = RENDERER_NATIVE;
+	NativeConfig_BeginRenderFrame();
+	for (int i = 0; i < g_numConfigEntries; i++)
+	{
+		const ConfigEntry *entry = &g_configEntries[i];
+		if (entry->key && !strcmp(entry->key, "renderer"))
+		{
+			*(int *)entry->valuePtr = RENDERER_PGXP;
+			NativeConfig_ApplyDependencies(entry);
+			break;
+		}
+	}
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_NATIVE, "menu edit keeps the native frame intact");
+	NativeConfig_BeginRenderFrame();
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP, "next frame switches to PGXP");
+	g_config.requestedRenderer = RENDERER_NATIVE;
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_PGXP, "reverse switch also waits");
+	NativeConfig_BeginRenderFrame();
+	CTR_TEST_CHECK_EQ(g_config.renderer, RENDERER_NATIVE, "next frame switches back to native");
+	remove(path);
+	g_config = initial;
+}
+
 static void TestFrameRateOption(void)
 {
 	const NativeConfig initial = g_config;
@@ -477,6 +526,7 @@ static void TestShippedPresets(void)
 	const NativeConfig initial = g_config;
 	g_config.skipIntro = true;
 	g_config.raceKartCount = 8;
+	g_config.requestedRenderer = RENDERER_PGXP;
 	CTR_TEST_CHECK(NativeConfig_ApplyPresetFile(CTR_PRESET_SOURCE_DIR "/expanded.ini") == CONFIG_LOAD_OK,
 	               "shipped Expanded preset is valid");
 	CTR_TEST_CHECK(g_config.fxaa && g_config.expandedModes && g_config.unlockNitrosOxide &&
@@ -485,6 +535,7 @@ static void TestShippedPresets(void)
 	               "Expanded preset applies the agreed options");
 	CTR_TEST_CHECK(g_config.skipIntro, "shipped preset preserves options it does not list");
 	CTR_TEST_CHECK_EQ(g_config.raceKartCount, 16, "Expanded requests the full field");
+	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_NATIVE, "Expanded selects Native");
 	CTR_TEST_CHECK(NativeConfig_ApplyPresetFile(CTR_PRESET_SOURCE_DIR "/vanilla.ini") == CONFIG_LOAD_OK,
 	               "shipped Vanilla preset is valid");
 	CTR_TEST_CHECK(!g_config.fxaa && !g_config.expandedModes && !g_config.unlockNitrosOxide &&
@@ -492,6 +543,7 @@ static void TestShippedPresets(void)
 	               g_config.bossCutscenes == BOSS_CUTSCENES_UNSKIPPABLE && g_config.loadingScreen == LOADING_SCREEN_VANILLA,
 	               "Vanilla preset restores the corresponding options");
 	CTR_TEST_CHECK_EQ(g_config.raceKartCount, 8, "Vanilla restores the default field");
+	CTR_TEST_CHECK_EQ(g_config.requestedRenderer, RENDERER_CLASSIC, "Vanilla restores Classic");
 	g_config = initial;
 }
 
@@ -720,6 +772,7 @@ int main(void)
 	TestIniUpdate();
 	TestCameraPreferenceSaving();
 	CTR_TEST_SECTION("native_config tests");
+	TestRendererOption();
 	TestFrameRateOption();
 	TestExpandedModesOption();
 	TestRaceKartCount();

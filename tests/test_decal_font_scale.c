@@ -103,10 +103,12 @@ void AddPrimitive(void *p, void *ot)
 	AddPrim(ot, p);
 }
 
+static int screenBindings;
 void NativePgxp_BindWrittenXY(const void *destination, u32 value)
 {
 	(void)destination;
 	(void)value;
+	screenBindings++;
 }
 
 void NativeGpu_SetTextX(POLY_GT4 *poly, float left, float right)
@@ -381,6 +383,20 @@ int main(void)
 	data.trigApprox[0].cos = FP(1.0);
 	NativeGpuLinks_RegisterRangeChecked("font test primitives", s_glyphs, sizeof(s_glyphs));
 	NativeGpuLinks_RegisterRangeChecked("tracker test primitives", s_trackerQuads, sizeof(s_trackerQuads));
+
+	CTR_TEST_SECTION("native screen icons bypass projected vertex binding");
+	ResetDrawing();
+	g_config.renderer = RENDERER_NATIVE;
+	DecalHUD_DrawPolyFT4(&s_icon, 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1));
+	CTR_TEST_CHECK_EQ(screenBindings, 0, "native icon uses screen coordinates");
+	const struct NativeScreenImage *image = (const void *)s_glyphs;
+	CTR_TEST_CHECK(image->code == NATIVE_SCREEN_IMAGE && image->blend && image->points[3].y == 50 &&
+	               image->uv[3][0] == 12 && image->uv[3][1] == 10, "raw icon stores native geometry and texture corners");
+	ResetDrawing();
+	g_config.renderer = RENDERER_PGXP;
+	DecalHUD_DrawPolyFT4(&s_icon, 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1));
+	CTR_TEST_CHECK_EQ(screenBindings, 4, "compatibility icon maintains all four shadow entries");
+	g_config.renderer = RENDERER_CLASSIC;
 
 	CTR_TEST_SECTION("rotated menu arrows preserve their center");
 	for (int aspect = 0; aspect < 4; aspect++)

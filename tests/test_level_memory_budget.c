@@ -61,13 +61,6 @@ const struct NativeTrackMetadata *NativeTrackRegistry_Get(const struct NativeTra
 	return s_customTrack ? &track : NULL;
 }
 
-void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
-{
-	(void)index;
-	(void)start;
-	(void)size;
-}
-
 #include "game/MAIN/MainDB.c"
 bool AdventureSession_IsCustom(void)
 {

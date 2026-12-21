@@ -66,7 +66,21 @@ static inline void CtrGpu_WritePackedXY(VERTTYPE *x, u32 xy)
 	CtrGpu_StorePackedXY(x, xy);
 	// World effects write MFC2 results straight into packets; pair them with the
 	// precise GTE vertex they came from (see native_pgxp.h).
-	NativePgxp_BindWrittenXY(x, xy);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_BindWrittenXY(x, xy);
+	}
+}
+
+// Screen coordinates are final. Only compatibility renderers maintain
+// shadow entries for these packet addresses.
+static inline void CtrGpu_WriteScreenXY(VERTTYPE *x, u32 xy)
+{
+	CtrGpu_StorePackedXY(x, xy);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_BindWrittenXY(x, xy);
+	}
 }
 
 // Writes a packed SXY word read from `src`, carrying over the precise vertex that
@@ -74,7 +88,10 @@ static inline void CtrGpu_WritePackedXY(VERTTYPE *x, u32 xy)
 static inline void CtrGpu_CopyPackedXY(VERTTYPE *x, const void *src, u32 xy)
 {
 	CtrGpu_StorePackedXY(x, xy);
-	NativePgxp_CopyXY(x, src, xy);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_CopyXY(x, src, xy);
+	}
 }
 
 static inline void CtrGpu_WritePackedUV(u8 *u, u16 uv)
@@ -132,148 +149,147 @@ CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, tag) == 0x00);
 CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, drawMode) == 0x04);
 CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, terminator) == 0x08);
 
-static inline void CtrGpu_LinkPacket24(u32 *ot, u32 *packetTag, const void *packet, u32 tag)
+// A native command carries its payload size, never an ordering link.
+// The signature is outside the range of valid legacy packet lengths.
+enum
 {
-	*packetTag = CtrGpu_PackOTTag(*ot, tag);
-	*ot = (u32)CtrGpu_PrimToOTLink24(packet);
+	NATIVE_COMMAND_SIGNATURE = 0x4e430000u,
+	NATIVE_COMMAND_SIZE_MASK = 0xffffu
+};
+
+static inline u32 NativeCommand_Header(unsigned words)
+{
+	return NATIVE_COMMAND_SIGNATURE | words;
 }
 
-static inline void CtrGpu_LinkPrimToOT(u32 *ot, const void *prim)
+static inline bool NativeCommand_IsHeader(u32 header)
 {
-	*ot = (u32)CtrGpu_PrimToOTLink24(prim);
+	return (header & ~NATIVE_COMMAND_SIZE_MASK) == NATIVE_COMMAND_SIGNATURE;
+}
+
+static inline unsigned NativeCommand_Words(u32 header)
+{
+	return header & NATIVE_COMMAND_SIZE_MASK;
+}
+
+static inline void CtrGpu_SubmitPacket(u32 *ot, void *packet, u32 tag)
+{
+	CTR_GPU_WriteTagWord(packet, tag);
+	AddPrim(ot, packet);
 }
 
 static inline void addPolyF3(u32 *ot, POLY_F3 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x4000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x4000000);
 	p->code = 0x20;
 }
 
 static inline void addPolyFT3(u32 *ot, POLY_FT3 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x7000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x7000000);
 	p->code = 0x24;
 }
 
 static inline void addPolyG3(u32 *ot, POLY_G3 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x6000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x6000000);
 	p->code = 0x30;
 }
 
 static inline void addPolyGT3(u32 *ot, POLY_GT3 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x9000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x9000000);
 	p->code = 0x34;
 }
 
 static inline void addPolyF4(u32 *ot, POLY_F4 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x5000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x5000000);
 	p->code = 0x28;
 }
 
 static inline void addPolyFT4(u32 *ot, POLY_FT4 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x9000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x9000000);
 	p->code = 0x2c;
 }
 
 static inline void addPolyG4(u32 *ot, POLY_G4 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x8000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x8000000);
 	p->code = 0x38;
 }
 
 static inline void addPolyGT4(u32 *ot, POLY_GT4 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0xc000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0xc000000);
 	p->code = 0x3c;
 }
 
 static inline void addSprt8(u32 *ot, SPRT *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x3000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x3000000);
 	p->code = 0x74;
 }
 
 static inline void addSprt16(u32 *ot, SPRT *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x3000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x3000000);
 	p->code = 0x7c;
 }
 
 static inline void addSprt(u32 *ot, SPRT *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x4000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x4000000);
 	p->code = 0x64;
 }
 
 static inline void addTile1(u32 *ot, TILE *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x2000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x2000000);
 	p->code = 0x68;
 }
 
 static inline void addTile8(u32 *ot, TILE *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x2000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x2000000);
 	p->code = 0x70;
 }
 
 static inline void addTile16(u32 *ot, TILE *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x2000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x2000000);
 	p->code = 0x78;
 }
 
 static inline void addTile(u32 *ot, TILE *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x3000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x3000000);
 	p->code = 0x60;
 }
 
 static inline void addLineF2(u32 *ot, LINE_F2 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x3000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x3000000);
 	p->code = 0x40;
 }
 
 static inline void addLineG2(u32 *ot, LINE_G2 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x4000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x4000000);
 	p->code = 0x50;
 }
 
 static inline void addLineF3(u32 *ot, LINE_F3 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x5000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x5000000);
 	p->code = 0x48;
 	p->pad = 0x55555555;
 }
 
 static inline void addLineG3(u32 *ot, LINE_G3 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x7000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x7000000);
 	p->code = 0x58;
 	p->pad = 0x55555555;
 	p->p1 = 0;
@@ -282,16 +298,14 @@ static inline void addLineG3(u32 *ot, LINE_G3 *p)
 
 static inline void addLineF4(u32 *ot, LINE_F4 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x6000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x6000000);
 	p->code = 0x4c;
 	p->pad = 0x55555555;
 }
 
 static inline void addLineG4(u32 *ot, LINE_G4 *p)
 {
-	p->tag = CtrGpu_PackOTTag(*ot, 0x9000000);
-	CtrGpu_LinkPrimToOT(ot, p);
+	CtrGpu_SubmitPacket(ot, p, 0x9000000);
 	p->code = 0x5c;
 	p->pad = 0x55555555;
 	p->p1 = 0;

@@ -2,6 +2,7 @@
 #define RB_PICKUP_H
 
 #include <common.h>
+#include "../RenderLevel/ViewProjection.h"
 #include <ctr_gte_transfer.h>
 
 // NOTE(aalhendi): GTE screen coordinates are a word-aligned packed pair. The
@@ -13,13 +14,19 @@ union RBPickupScreen
 };
 
 // Pickup HUD effects use the collecting driver's camera.
-static inline void RB_Pickup_SetCamera(struct Driver *driver)
+static inline void RB_Pickup_Project(struct Driver *driver, SVec4 *pos, union RBPickupScreen *screen)
 {
-	MATRIX *m;
-
-	m = &GAME_TRACKER->pushBuffer[driver->driverID].matrix_ViewProj;
-	CTR_GteSetRotMatrix(m);
-	CTR_GteSetTransMatrix(m);
+	struct PushBuffer *pb = &GAME_TRACKER->pushBuffer[driver->driverID];
+	if (g_config.renderer == RENDERER_NATIVE)
+	{
+		screen->packed = ViewProjection_World(pb, CTR_PackS16Pair(pos->x, pos->y), pos->z).screen.value;
+		return;
+	}
+	CTR_GteSetRotMatrix(&pb->matrix_ViewProj);
+	CTR_GteSetTransMatrix(&pb->matrix_ViewProj);
+	CTR_GteLoadPositionV0(pos);
+	gte_rtps();
+	CTR_GteStorePositionXY(screen->coords);
 }
 
 #endif

@@ -1,6 +1,7 @@
 #include <shared/ctr_test.h>
 #include <common.h>
 
+NativeConfig g_config;
 struct sData sdata_static;
 struct Data data;
 static struct GameTracker s_tracker;

@@ -15,7 +15,31 @@ extern DISPENV activeDispEnv;
 extern DRAWENV activeDrawEnv;
 extern int g_GPUDisabledState;
 
+struct NativeViewCommand
+{
+	u32 link;
+	u8 rgb[3], code;
+	RECT16 clip, window;
+	s16 offset[2];
+	u16 page;
+	u8 dither, display, clear, reserved[3];
+};
+
+enum
+{
+	NATIVE_VIEW = 0xfa,
+	NATIVE_VIEW_WORDS = sizeof(struct NativeViewCommand) / sizeof(u32) - 1
+};
+_Static_assert(sizeof(struct NativeViewCommand) <= sizeof(DR_ENV), "view must fit the draw environment slot");
+
 int NativeGpu_HasPendingSplits(void);
+void NativeGpu_Flush(void);
+void NativeGpu_ClearPage(RECT16 rect, u8 r, u8 g, u8 b);
+void NativeGpu_ClearDisplayPages(void);
+void NativeGpu_CopyIntroPages(void);
+void NativeGpu_SetFrameEnvironments(const DRAWENV *draw, const DISPENV *display);
+void NativeGpu_SubmitScene(void);
+void NativeGpu_DecodeScene(void);
 void NativeGpu_SetUiBoundary(const void *boundary, bool timeStop);
 // NULL packets replay the prepared OT exactly. A merged stream keeps its
 // original slot markers while substituting reprojected world packets.

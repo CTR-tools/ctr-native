@@ -10,6 +10,8 @@ void NativeRenderer_RequestHiddenWindow(void);
 int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int fullscreen);
 int NativeRenderer_InitialisePSX(void);
 void NativeRenderer_Shutdown(void);
+bool NativeRenderer_UploadLevelMesh(const void *vertices, int vertexBytes, const void *indices, int indexBytes);
+void NativeRenderer_ReleaseLevelMesh(void);
 void NativeRenderer_ResetDevice(void);
 void NativeRenderer_BeginScene(void);
 void NativeRenderer_EndScene(void);
@@ -17,7 +19,7 @@ void NativeRenderer_ApplyWorldEffects(bool timeStop, bool fxaa);
 void NativeRenderer_EndGpuFrame(void);
 void NativeRenderer_FinishGpuMeasurements(void);
 int NativeRenderer_UpdateSwapIntervalState(int swapInterval);
-void NativeRenderer_SwapWindow(void);
+void NativeRenderer_SwapWindow(int samplePhase);
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h);
 void NativeRenderer_PresentVRAMRect(int x, int y, int w, int h);
 void NativeRenderer_PresentVRAMRect4x3(int x, int y, int w, int h);
@@ -50,6 +52,7 @@ struct SDL_Surface;
 // Keeps a copy of the next finished game frame, cropped to 4:3.
 void NativeRenderer_RequestFrameCapture(void);
 void NativeRenderer_CaptureFrameIfRequested(void);
+struct SDL_Surface *NativeRenderer_ReadFrame(bool cropPreview);
 // Transfers the captured RGB frame to the caller, or NULL if none was taken.
 struct SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height);
 u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels);
@@ -62,6 +65,7 @@ int NativeRenderer_CaptureVRAMState(void *dst, int dstSize);
 int NativeRenderer_RestoreVRAMState(const void *src, int srcSize);
 TextureID NativeRenderer_GetVRAMTexture(void);
 TextureID NativeRenderer_GetWhiteTexture(void);
+bool NativeRenderer_SupportsStpAverage(void);
 void NativeRenderer_SetBlendMode(BlendMode blendMode);
 void NativeRenderer_SetStencilMode(int drawPrim);
 // Line rasterization for one batch; the F1 debug mode keeps it on regardless.
@@ -78,9 +82,12 @@ void NativeRenderer_SetOverrideTextureSize(int width, int height);
 void NativeRenderer_SetPSXTextureSemiTransPass(int pass);
 void NativeRenderer_SetPSXTextureOutputSTP(int enabled);
 void NativeRenderer_SetPSXDrawMaskSet(int maskSet);
-void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count);
-void NativeRenderer_PrepareAnisotropy(GrVertex *vertices, int count);
-void NativeRenderer_DrawTriangles(int startVertex, int triangles);
+void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count, const u16 *indices, int elements,
+                                       const struct NativeLevelTriangle *commands, int commandCount);
+enum NativeClutBlend NativeRenderer_PrepareTextures(GrVertex *vertices, int count, bool baseOnly);
+enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTriangle *commands, int count);
+void NativeRenderer_EndSubmission(void);
+void NativeRenderer_DrawTriangles(int startVertex, int triangles, bool level);
 void NativeRenderer_PushDebugLabel(const char *label);
 void NativeRenderer_PopDebugLabel(void);
 

@@ -1,5 +1,7 @@
 #include <shared/ctr_test.h>
-#include <game/RenderBucket/RenderVertex.h>
+#include <game/RenderBucket/RenderPoseCache.h>
+#include <game/RenderBucket/RenderFace.h>
+#include <game/MAIN/SceneRenderer.h>
 
 #include <game/RenderBucket/RenderHistory.c>
 
@@ -24,9 +26,187 @@ static void TestWaterMotion(void)
 	view = WaterMotion_Sample(&motion, &mesh, FP_ONE / 4);
 	CTR_TEST_CHECK(view.ptrVertexArray[0].pos.x == 5 && view.ptrVertexArray[1].pos.y == 42, "sampling is independent of the last draw");
 	CTR_TEST_CHECK(vertices[0].pos.x == 20 && vertices[0].color_hi[0] == 100, "collision mesh remains canonical");
+	WaterMotion_Begin(&motion, &mesh, 1);
+	WaterMotion_Record(&motion, vertices + 1);
+	vertices[1].pos.y = 62;
+	view = WaterMotion_Sample(&motion, &mesh, FP_ONE / 2);
+	CTR_TEST_CHECK(view.ptrVertexArray[0].pos.x == 20 && view.ptrVertexArray[1].pos.y == 52,
+	               "a vertex leaving visibility returns to its last confirmed position");
+	struct LevVertex replacement[2] = {0};
+	mesh.ptrVertexArray = replacement;
+	WaterMotion_Begin(&motion, &mesh, 1);
+	WaterMotion_Record(&motion, replacement + 1);
+	view = WaterMotion_Sample(&motion, &mesh, FP_ONE / 2);
+	CTR_TEST_CHECK(!view.ptrVertexArray[0].pos.x, "a replaced vertex array rebuilds the static snapshot");
 	WaterMotion_Begin(&motion, &mesh, 0);
-	CTR_TEST_CHECK(WaterMotion_Sample(&motion, &mesh, FP_ONE / 2).ptrVertexArray == vertices, "dry tracks reuse the mesh");
+	CTR_TEST_CHECK(WaterMotion_Sample(&motion, &mesh, FP_ONE / 2).ptrVertexArray == replacement, "dry tracks reuse the mesh");
 	WaterMotion_Reset(&motion);
+}
+
+static void TestSceneRenderer(void)
+{
+	CTR_TEST_SECTION("One renderer selection covers confirmed and sampled models");
+	static struct GameTracker game;
+	game.numPlyrCurrGame = 1;
+	game.gameMode1 = ARCADE_MODE;
+	struct SceneRenderer route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+	CTR_TEST_CHECK(route.nativeWorld && route.nativeModels && SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0),
+	               "single-player world models share the native route");
+	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
+	               !SceneRenderer_TransformModel(&route, &game, game.pushBuffer, SCREENSPACE_INSTANCE),
+	               "HUD and screen instances keep their own projection");
+	game.gameMode1 = MAIN_MENU;
+	game.numPlyrCurrGame = 4;
+	CTR_TEST_CHECK(route.nativeWorld, "a transition cannot change an existing sample");
+	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+	CTR_TEST_CHECK(route.nativeModels && !route.nativeWorld, "title trophy retains its title projection");
+	game.gameMode1 = ADVENTURE_ARENA;
+	game.numPlyrCurrGame = 1;
+	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+	CTR_TEST_CHECK(route.nativeModels && route.nativeWorld, "hub world models use native transforms");
+	for (int players = 2; players <= 4; players++)
+	{
+		game.numPlyrCurrGame = players;
+		route = SceneRenderer_Select(&game, RENDERER_NATIVE);
+		CTR_TEST_CHECK(route.nativeModels && route.nativeWorld, "split models and tracks use the native world route");
+		for (int i = 0; i < (int)len(game.pushBuffer); i++)
+		{
+			CTR_TEST_CHECK(SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),
+			               "each active player owns a world view");
+		}
+		CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
+		               !SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[players - 1], SCREENSPACE_INSTANCE),
+		               "split HUD retains its own projection");
+		for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
+		{
+			route = SceneRenderer_Select(&game, mode);
+			CTR_TEST_CHECK(!route.nativeModels && !route.nativeWorld, "compatibility split routes stay independent");
+		}
+	}
+}
+
+static void TestModelFace(void)
+{
+	const struct RenderBucketPackedVertex a = {CTR_PackS16Pair(-4, 2), 7};
+	const struct RenderBucketPackedVertex b = {CTR_PackS16Pair(-1, 2), 8};
+	const struct RenderBucketPackedVertex c = {CTR_PackS16Pair(-4, 7), 9};
+	// (b-a) x (c-a) = (-5, -6, 15).
+	const double eye[4] = {1, 3, 5, 2};
+	CTR_TEST_CHECK(RenderFace_Area(eye, a, b, c) == 174, "homogeneous face orientation");
+	CTR_TEST_CHECK(RenderFace_Area(eye, b, a, c) == -174, "reversed winding");
+	CTR_TEST_CHECK(RenderFace_Area(eye, a, a, c) == 0, "degenerate triangle");
+	const double onPlane[4] = {-4, 2, 7, 1};
+	CTR_TEST_CHECK(RenderFace_Area(onPlane, a, b, c) == 0, "eye in triangle plane");
+
+	const struct RenderBucketPackedVertex lo = {CTR_PackS16Pair(INT16_MIN, INT16_MIN), (u16)INT16_MIN};
+	const struct RenderBucketPackedVertex right = {CTR_PackS16Pair(INT16_MAX, INT16_MIN), (u16)INT16_MIN};
+	const struct RenderBucketPackedVertex top = {CTR_PackS16Pair(INT16_MIN, INT16_MAX), (u16)INT16_MIN};
+	const double parallel[4] = {0, 0, -1, 0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, lo, right, top) == 65535.0 * 65535.0, "wide edges retain their sign");
+
+	// Cross the fast-path boundary on either side of the signed range.
+	const struct RenderBucketPackedVertex origin = {0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, origin, lo, top) == -2147450880.0, "largest negative signed edge determinant");
+	const struct RenderBucketPackedVertex shift = {CTR_PackS16Pair(1, 0), 0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, shift, lo, top) == -32769.0 * 65535.0, "edge below INT16_MIN");
+	const struct RenderBucketPackedVertex negative = {CTR_PackS16Pair(-1, 0), 0};
+	const struct RenderBucketPackedVertex upper = {CTR_PackS16Pair(INT16_MAX, INT16_MAX), 0};
+	CTR_TEST_CHECK(RenderFace_Area(parallel, negative, right, upper) == 32768.0 * 65535.0, "edge above INT16_MAX");
+
+	MATRIX matrix = {0};
+	CTR_TEST_CHECK(RenderFace_BoundPixel(-1, 256, 256, 512) == 255, "negative fractional bounds round down");
+	CTR_TEST_CHECK(RenderFace_BoundPixel(1, 256, 256, 0) == 257, "eye-plane bounds stay finite");
+	CTR_TEST_CHECK(RenderFace_BoundPixel(INT32_MAX, 256, 256, 1) == INT16_MAX, "large bounds cannot wrap");
+	CTR_TEST_CHECK(RenderFace_Fade(0x102030, 0x12345670, FP_ONE) == 0x674523, "instance fade uses packed target channels");
+	CTR_TEST_CHECK(RenderFace_Fade(0x030507, 0, FP_ONE / 2) == 0x010203, "negative fade deltas round down");
+	CTR_TEST_CHECK(RenderFace_Fade(0, 0x0ffffff0, 2 * FP_ONE) == 0xffffff, "overbright channels saturate");
+	const NativeProjectionVertex left = {.x = 10, .y = 4, .w = 2};
+	const NativeProjectionVertex rightEdge = {.x = 30, .y = 12, .w = 6};
+	const NativeProjectionVertex crossing = RenderFace_Intersection(left, rightEdge, -1, 1);
+	const NativeProjectionVertex backwards = RenderFace_Intersection(rightEdge, left, 1, -1);
+	CTR_TEST_CHECK(crossing.x == 25 && crossing.y == 10 && crossing.w == 4, "split preserves perspective");
+	CTR_TEST_CHECK(crossing.x == backwards.x && crossing.y == backwards.y && crossing.w == backwards.w,
+	               "opposite edge traversal shares the same split point");
+	CTR_TEST_CHECK(RenderFace_Intersection(left, rightEdge, 0, 3).x == left.x, "preserve a corner on the plane");
+	struct RenderBucketPackedVertex corner = {CTR_PackS16Pair(-4, 7), 12};
+	struct RenderBucketPackedVertex reflected = RenderFace_Reflect(corner, -2);
+	CTR_TEST_CHECK((s16)(reflected.xy >> 16) == -11 && RenderFace_Reflect(reflected, -2).xy == corner.xy,
+	               "reflection about an offset plane is reversible");
+	const MATRIX rotation = {.m = {{0, -FP_ONE, 0}, {FP_ONE, 0, 0}, {0, 0, FP_ONE}}, .t = {100, 100, 100}};
+	MATRIX scaled = {.t = {10, 20, 30}};
+	RenderMatrix_Scale(&scaled, &rotation, FP_ONE / 2, -FP_ONE, 2 * FP_ONE);
+	CTR_TEST_CHECK(scaled.m[0][1] == FP_ONE && scaled.m[1][0] == FP_ONE / 2 && scaled.m[2][2] == 2 * FP_ONE,
+	               "model scale applies to columns");
+	RenderMatrix_Compose(&scaled, &rotation, &scaled);
+	CTR_TEST_CHECK(scaled.m[0][0] == -FP_ONE / 2 && scaled.m[1][1] == FP_ONE && scaled.m[2][2] == 2 * FP_ONE &&
+	               scaled.t[0] == 10 && scaled.t[1] == 20 && scaled.t[2] == 30, "view composition preserves translation in place");
+	const s16 row[3] = {INT16_MIN, INT16_MIN, INT16_MIN};
+	CTR_TEST_CHECK(RenderMatrix_Dot(row, INT16_MIN, INT16_MIN, INT16_MIN) == INT16_MAX &&
+	               RenderMatrix_Dot(row, INT16_MAX, INT16_MAX, INT16_MAX) == INT16_MIN, "matrix products saturate after accumulation");
+	CTR_TEST_CHECK(RenderMatrix_Component(-1) == -1, "negative fractional components round down");
+	struct RenderBucketPackedVertex rotated = RenderFace_RotateSplit(&rotation, corner);
+	CTR_TEST_CHECK(rotated.xy == CTR_PackS16Pair(-7, -4) && rotated.z == 12, "split rotation excludes camera translation");
+	matrix.t[2] = 128;
+	matrix.m[0][0] = FP_ONE;
+	const struct RenderBucketPackedVertex point = {CTR_PackS16Pair(2, 0), 0};
+	NativeProjectionVertex p = RenderFace_Project(&matrix, NULL, point, 512, 216, 256);
+	CTR_TEST_CHECK(p.x == 260 && p.y == 108 && p.w == 128, "screen model uses its own viewport");
+	struct NativeModelProjection view = {.active = true, .translation = {0.25, 0, 128}};
+	p = RenderFace_Project(&matrix, &view, point, 512, 216, 256);
+	CTR_TEST_CHECK(p.x == 256.5f && p.w == 128, "screen model preserves fractional translation");
+	view.translation[2] = 0;
+	CTR_TEST_CHECK(!RenderFace_Project(&matrix, &view, point, 512, 216, 256).w, "reject the eye plane");
+	matrix.m[2][0] = 1;
+	matrix.t[2] = 100;
+	CTR_TEST_CHECK(RenderFace_Depth(&matrix, a) == 99, "negative fractional depth rounds down");
+	matrix.m[2][0] = matrix.m[2][1] = matrix.m[2][2] = INT16_MIN;
+	CTR_TEST_CHECK(RenderFace_Depth(&matrix, lo) == UINT16_MAX, "saturate a depth sum beyond INT32_MAX");
+	matrix.t[2] = INT32_MIN;
+	CTR_TEST_CHECK(RenderFace_Depth(&matrix, lo) == 0, "reject a point behind the camera");
+}
+
+static void TestPoseCache(void)
+{
+	CTR_TEST_SECTION("Decoded vertices belong to one tick and one animation pose");
+	struct RenderPoseCache cache = {0};
+	struct ModelFrame frames[2] = {0};
+	struct RenderPoseKey key = {.current = &frames[0], .next = &frames[1], .commands = 4, .deltas = 8, .blend = FP_ONE / 2};
+	struct RenderPoseSlot *slot = RenderPoseCache_Find(&cache, key);
+	for (u32 i = 0; i < 130; i++)
+	{
+		CTR_TEST_CHECK(RenderPoseCache_Store(slot, i, (struct RenderBucketPackedVertex){i, i + 1}), "grow pose storage");
+	}
+	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "an interrupted draw cannot publish a partial pose");
+	slot->ready = true;
+	struct RenderPoseSlot *same = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(same->ready && same->vertices[0].z == 1 && same->vertices[129].xy == 129, "another instance reuses the full pose");
+	const struct RenderPoseKey original = key;
+	key.blend++;
+	slot = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!slot->ready && slot != same, "a different animation fraction needs its own vertices");
+	CTR_TEST_CHECK(RenderPoseCache_Store(slot, 0, (struct RenderBucketPackedVertex){7, 8}), "store a colliding pose");
+	slot->ready = true;
+	CTR_TEST_CHECK(RenderPoseCache_Find(&cache, original) == same && same->ready && same->vertices[0].z == 1,
+	               "a second view can still find the original pose after a collision");
+	CTR_TEST_CHECK(RenderPoseCache_Find(&cache, key) == slot && slot->ready && slot->vertices[0].z == 8,
+	               "a colliding pose is reusable with its own vertices");
+	key.next = NULL;
+	slot = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!slot->ready, "a different frame pair needs new vertices");
+	slot->ready = true;
+	key.deltas++;
+	slot = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!slot->ready, "a different compression table needs new vertices");
+	slot->ready = true;
+	key.blend++;
+	struct RenderPoseSlot *replacement = RenderPoseCache_Find(&cache, key);
+	CTR_TEST_CHECK(!replacement->ready && replacement == same, "a full probe range evicts the first entry without publishing stale vertices");
+	replacement->ready = true;
+	RenderPoseCache_BeginTick(&cache);
+	CTR_TEST_CHECK(!same->ready && !slot->ready, "tick boundaries retire all colliding poses");
+	CTR_TEST_CHECK(!RenderPoseCache_Find(&cache, key)->ready, "recycled model addresses cannot survive a tick boundary");
+	RenderPoseCache_Release(&cache);
+	CTR_TEST_CHECK(!same->vertices && !same->capacity, "release retires pose storage");
 }
 
 static void TestHistory(void)
@@ -117,6 +297,20 @@ static void TestHistory(void)
 	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(renderHistory.consecutive, "stable cutscene resumes interpolation");
+	RenderHistory_Record(inst, &pose);
+	RenderHistory_CameraCut();
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 900;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(!renderHistory.consecutive && RenderHistory_Sample(&game, inst, FP_ONE / 2, &result) && result.matrix.t[0] == 900,
+	               "skipping an animation cuts directly to the new pose without changing camera flags");
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	pose.matrix.t[0] = 1000;
+	RenderHistory_Record(inst, &pose);
+	CTR_TEST_CHECK(renderHistory.consecutive && RenderHistory_Sample(&game, inst, FP_ONE / 2, &result) && result.matrix.t[0] == 950,
+	               "interpolation resumes from the post-skip pose on the next tick");
 	game.levelID++;
 	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);
@@ -148,6 +342,37 @@ static void TestHistory(void)
 	game.frameTimer_MainFrame_ResetDB++;
 	RenderHistory_Begin(&game);
 	CTR_TEST_CHECK(!renderHistory.consecutive, "unpause starts fresh world history");
+	CTR_TEST_SECTION("exhaust animation follows the kart across a model change");
+	models[0].id = STATIC_TURBO_EFFECT7;
+	models[1].id = STATIC_TURBO_EFFECT;
+	effect->model = &models[0];
+	effect->idpp[0].otRangeSecondary = 10;
+	inst->idpp[0].otRangeSecondary = 20;
+	inst->idpp[1].instFlags = PUSHBUFFER_EXISTS;
+	effect->idpp[1].instFlags = DRAW_SUCCESSFUL;
+	effect->idpp[1].otRangeNormal = 789;
+	RenderHistory_CopyRange(effect, inst, 2);
+	CTR_TEST_CHECK_EQ(effect->idpp[0].otRangeSecondary, 20, "flame inherits the second kart range");
+	CTR_TEST_CHECK(effect->idpp[1].otRangeNormal == 789 && (effect->idpp[1].instFlags & DRAW_SUCCESSFUL),
+	               "a detached kart view leaves the flame range and visibility alone");
+	pose = RenderPose_Capture(effect);
+	RenderHistory_Record(effect, &pose);
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	effect->model = &models[1];
+	pose.matrix.t[0] = 80;
+	pose.animFrame = 1;
+	RenderHistory_Record(effect, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, effect, FP_ONE / 2, &result) && result.matrix.t[0] == 40 &&
+	               result.animFrame == 1 && !result.animPhase, "wrap from flame seven to zero interpolates position on the new mesh");
+	game.frameTimer_MainFrame_ResetDB++;
+	RenderHistory_Begin(&game);
+	models[0].id = STATIC_BIG1;
+	effect->model = &models[0];
+	pose.matrix.t[0] = 120;
+	RenderHistory_Record(effect, &pose);
+	CTR_TEST_CHECK(RenderHistory_Sample(&game, effect, FP_ONE / 2, &result) && result.matrix.t[0] == 120,
+	               "unrelated replacement models cannot inherit an exhaust pose");
 	struct InstDrawPerPlayer views[2] = {{.instFlags = DRAW_SUCCESSFUL}, {0}};
 	CTR_TEST_CHECK(!RenderHistory_Suppressed(true, &views[0]) && RenderHistory_Suppressed(true, &views[1]),
 	               "invisible kart or follower stays visible only to its owner");
@@ -438,8 +663,103 @@ static void TestParticleMotion(void)
 	ParticleMotion_Reset();
 }
 
+static int preparations, releases, classicDraws, alternateDraws;
+
+static bool PrepareSingleView(const struct LevelView *view)
+{
+	preparations++;
+	return view->players == 1;
+}
+
+static void ReleaseTestMesh(void)
+{
+	releases++;
+}
+
+static void DrawSingleView(const struct LevelView *view)
+{
+	CTR_TEST_CHECK(view->players == 1, "unsupported views never reach the alternate renderer");
+	alternateDraws++;
+}
+
+static void DrawClassic(const struct LevelView *view)
+{
+	classicDraws += view->players;
+}
+
+static void TestLevelRoute(void)
+{
+	const struct LevelRenderer classic = {.draw = DrawClassic};
+	const struct LevelRenderer alternate = {PrepareSingleView, DrawSingleView, ReleaseTestMesh};
+	struct mesh_info meshes[2] = {0};
+	struct Level level = {0};
+	struct LevelView view = {.level = &level, .mesh = meshes, .players = 1, .highDetail = true};
+	struct LevelRenderRoute *route = &levelRenderRoute;
+	LevelRenderRoute_Begin(route, &view, NULL, &classic);
+	route->active->draw(&view);
+	CTR_TEST_CHECK(classicDraws == 1 && !preparations, "default path needs no preparation");
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	route->active->draw(&view);
+	struct LevelView sample = view;
+	sample.mesh = &meshes[1];
+	CTR_TEST_CHECK(LevelRenderRoute_CanSample(route, &level, meshes, 1), "sample uses the original mesh identity");
+	route->active->draw(&sample);
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	CTR_TEST_CHECK(preparations == 1 && alternateDraws == 2 && !releases, "samples and subsequent ticks reuse preparation");
+	CTR_TEST_CHECK(!LevelRenderRoute_CanSample(route, &level, sample.mesh, 1) &&
+	               !LevelRenderRoute_CanSample(route, &level, meshes, 2), "changed source or view count invalidates samples");
+	view.players = 2;
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	route->active->draw(&view);
+	CTR_TEST_CHECK(preparations == 2 && releases == 1 && classicDraws == 3, "one failed preparation falls back for all views");
+	view.players = 1;
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	LevelRenderRoute_Begin(route, &sample, &alternate, &classic);
+	CTR_TEST_CHECK(preparations == 4 && releases == 2, "replacement mesh releases the previous scene");
+	LevelRenderRoute_Begin(route, &sample, NULL, &classic);
+	CTR_TEST_CHECK(route->active == &classic && releases == 3, "changing preference releases the alternate backend");
+	LevelRenderRoute_Begin(route, &view, &alternate, &classic);
+	RenderHistory_Reset();
+	RenderHistory_Reset();
+	CTR_TEST_CHECK(releases == 4 && !LevelRenderRoute_CanSample(route, &level, meshes, 1), "history reset releases exactly once");
+}
+
+static void TestViewTransitions(void)
+{
+	const struct LevelRenderer classic = {.draw = DrawClassic};
+	const struct LevelRenderer native = {.release = ReleaseTestMesh};
+	struct LevelRenderRoute route = {0};
+	struct Level levels[2] = {0};
+	struct mesh_info meshes[2] = {0};
+	struct LevelView view = {.level = levels, .mesh = meshes, .highDetail = true};
+	const int counts[] = {1, 4, 2, 3, 1};
+	const int initial = releases;
+	for (int i = 0; i < (int)len(counts); i++)
+	{
+		view.players = counts[i];
+		LevelRenderRoute_Begin(&route, &view, &native, &classic);
+		LevelRenderRoute_Begin(&route, &view, &native, &classic);
+		CTR_TEST_CHECK(releases == initial + i && route.active == &native, "release once per changed camera set");
+		for (int players = 1; players <= 4; players++)
+		{
+			CTR_TEST_CHECK(LevelRenderRoute_CanSample(&route, levels, meshes, players) == (players == view.players),
+			               "a redraw cannot reuse a different viewport count");
+		}
+	}
+	view.level = &levels[1];
+	view.mesh = &meshes[1];
+	LevelRenderRoute_Begin(&route, &view, &native, &classic);
+	CTR_TEST_CHECK(!LevelRenderRoute_CanSample(&route, levels, meshes, 1), "track switch retires old samples");
+	LevelRenderRoute_Begin(&route, &view, NULL, &classic);
+	CTR_TEST_CHECK(route.active == &classic && releases == initial + (int)len(counts) + 1, "renderer switch releases the new mesh");
+	LevelRenderRoute_Reset(&route);
+}
+
 int main(void)
 {
+	TestLevelRoute();
+	TestViewTransitions();
 	TestParticleMotion();
 	TestWaterMotion();
 	TestHistory();
@@ -453,6 +773,9 @@ int main(void)
 	CTR_TEST_CHECK(shadow.posCurr.z == 100 && shadow.rotCurr.y == 10, "new kart never inherits a shadow");
 	TestFrameSelection();
 	TestVertexSampling();
+	TestSceneRenderer();
+	TestPoseCache();
+	TestModelFace();
 	TestAdvance();
 	TestPoseSampling();
 	TestRotations();
