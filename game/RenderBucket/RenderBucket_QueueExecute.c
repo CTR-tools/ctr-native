@@ -1162,19 +1162,10 @@ static void RenderBucket_AdjustViewPositionForMvp(const struct RenderPose *pose,
 	// translation at 0x80070a8c-0x80070ac8. Near instances are shifted left by 2
 	// to match the full-scale model matrix; DRAW_HUGE shifts that translation
 	// back down.
-	if ((s32)((u32)viewPos->vz - 0x1000u) < 0)
-	{
-		viewPos->vx = RenderBucket_MipsSll(viewPos->vx, 2);
-		viewPos->vy = RenderBucket_MipsSll(viewPos->vy, 2);
-		viewPos->vz = RenderBucket_MipsSll(viewPos->vz, 2);
-	}
-
-	if ((pose->flags & DRAW_HUGE) != 0)
-	{
-		viewPos->vx >>= 2;
-		viewPos->vy >>= 2;
-		viewPos->vz >>= 2;
-	}
+	const int shift = RenderMatrix_ModelShift(viewPos->vz);
+	viewPos->vx = RenderMatrix_ModelTranslation(viewPos->vx, shift, pose->flags);
+	viewPos->vy = RenderMatrix_ModelTranslation(viewPos->vy, shift, pose->flags);
+	viewPos->vz = RenderMatrix_ModelTranslation(viewPos->vz, shift, pose->flags);
 }
 
 static void RenderBucket_StoreMvpTranslation(struct InstDrawPerPlayer *idpp, const VECTOR *viewPos)
@@ -1312,7 +1303,7 @@ static void RenderBucket_BuildM3x3(const struct RenderPose *pose, struct ModelHe
 	u32 scaledY;
 	u32 scaledZ;
 
-	depthShift = (RenderBucket_MipsSub(viewDepth, 0x1000) < 0) ? 2 : 0;
+	depthShift = RenderMatrix_ModelShift(viewDepth);
 	scaleXYShift = 0x12 - depthShift;
 	scaleZShift = 2 - depthShift;
 	packedScaleXY = RenderBucket_ReadPackedWord(&mh->scale.x);
@@ -4547,7 +4538,7 @@ static bool RenderBucket_ModelFace(struct RenderBucketDrawContext *ctx, u32 comm
 			return false;
 		}
 	}
-	*depthMac0 = sum * (FP_ONE / 3);
+	*depthMac0 = RenderFaceOrder_Average(sum);
 	return true;
 }
 

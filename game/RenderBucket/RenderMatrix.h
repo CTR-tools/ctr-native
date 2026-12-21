@@ -2,6 +2,20 @@
 
 #include <common.h>
 
+// Near models use four times the world precision for both translation and vertices.
+enum { MODEL_COORD_SHIFT = 2, MODEL_COORD_SCALE = 1 << MODEL_COORD_SHIFT, MODEL_FAR_DEPTH = 0x1000 };
+
+static inline int RenderMatrix_ModelShift(int viewDepth)
+{
+	return viewDepth < MODEL_FAR_DEPTH ? MODEL_COORD_SHIFT : 0;
+}
+
+static inline int RenderMatrix_ModelTranslation(int value, int shift, u32 flags)
+{
+	const s32 scaled = (s32)((u32)value << shift);
+	return flags & DRAW_HUGE ? scaled >> MODEL_COORD_SHIFT : scaled;
+}
+
 // Visibility, split planes and depth ordering consume signed Q12 matrices.
 // Keep the full dot product before rounding and saturating each component.
 static inline s16 RenderMatrix_Component(s64 product)

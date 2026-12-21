@@ -2,10 +2,21 @@
 
 #include <common.h>
 #include <stdlib.h>
+#include <platform/graphics/native_order.h>
 
 // The OT selects the high bits of AVSZ3. The next seven distinguish
 // consecutive vertex-depth sums (one step is FP_ONE / 3).
 enum { FACE_OT_SHIFT = 17, FACE_FINE_BITS = 7, FACE_FINE_COUNT = 1 << FACE_FINE_BITS };
+
+static inline int RenderFaceOrder_Average(int sum)
+{
+	return sum * (FP_ONE / 3);
+}
+
+static inline unsigned RenderFaceOrder_FineDepth(u32 depth)
+{
+	return (depth >> (FACE_OT_SHIFT - FACE_FINE_BITS)) & (FACE_FINE_COUNT - 1);
+}
 
 struct RenderFaceLink
 {
@@ -33,7 +44,7 @@ static inline void RenderFaceOrder_Queue(struct RenderFaceOrder *order, u32 *slo
 		order->links = links;
 		order->capacity = capacity;
 	}
-	const unsigned bin = (depth >> (FACE_OT_SHIFT - FACE_FINE_BITS)) & (FACE_FINE_COUNT - 1);
+	const unsigned bin = RenderFaceOrder_FineDepth(depth);
 	order->links[order->count++] = (struct RenderFaceLink){.slot = slot, .prim = prim};
 	if (order->first[bin])
 	{
@@ -46,14 +57,27 @@ static inline void RenderFaceOrder_Queue(struct RenderFaceOrder *order, u32 *slo
 	order->last[bin] = order->count;
 }
 
-// AddPrim prepends. Submit near to far, retaining submission order on ties.
+static inline void RenderFaceOrder_Link(u32 *slot, u32 *prim, unsigned bin)
+{
+	if (sceneOrder.root)
+	{
+		SceneOrder_InsertByDepth(slot, prim, bin);
+	}
+	else
+	{
+		AddPrim(slot, prim);
+	}
+}
+
+// Submit near to far so sorted faces prepend in constant time.
 static inline void RenderFaceOrder_Flush(struct RenderFaceOrder *order)
 {
 	for (unsigned bin = 0; bin < FACE_FINE_COUNT; bin++)
 	{
 		for (size_t i = order->first[bin]; i; i = order->links[i - 1].next)
 		{
-			AddPrim(order->links[i - 1].slot, order->links[i - 1].prim);
+			const struct RenderFaceLink *link = &order->links[i - 1];
+			RenderFaceOrder_Link(link->slot, link->prim, bin);
 		}
 		order->first[bin] = 0;
 	}

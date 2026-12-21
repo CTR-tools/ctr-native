@@ -26,7 +26,8 @@ struct SceneEntry
 {
 	u32 *command;
 	u32 *rangeEnd;
-	size_t previous;
+	u32 previous;
+	unsigned fineDepth;
 };
 
 static struct
@@ -60,7 +61,7 @@ static inline void SceneOrder_Shutdown(void)
 	memset(&sceneOrder, 0, sizeof(sceneOrder));
 }
 
-static inline void SceneOrder_Insert(u32 *slot, u32 *command, u32 *rangeEnd)
+static inline struct SceneEntry *SceneOrder_Allocate(void)
 {
 	if (sceneOrder.count == sceneOrder.capacity)
 	{
@@ -73,7 +74,26 @@ static inline void SceneOrder_Insert(u32 *slot, u32 *command, u32 *rangeEnd)
 		sceneOrder.entries = entries;
 		sceneOrder.capacity = capacity;
 	}
-	sceneOrder.entries[sceneOrder.count++] = (struct SceneEntry){command, rangeEnd, *slot};
+	return &sceneOrder.entries[sceneOrder.count++];
+}
+
+static inline void SceneOrder_Insert(u32 *slot, u32 *command, u32 *rangeEnd)
+{
+	struct SceneEntry *entry = SceneOrder_Allocate();
+	*entry = (struct SceneEntry){command, rangeEnd, *slot, 0};
+	*slot = sceneOrder.count;
+}
+
+// Model faces arrive near to far. Late quads can land inside that chain.
+static inline void SceneOrder_InsertByDepth(u32 *slot, u32 *command, unsigned depth)
+{
+	// Allocate before taking links into the resizable entry array.
+	struct SceneEntry *entry = SceneOrder_Allocate();
+	while (*slot && sceneOrder.entries[*slot - 1].fineDepth > depth)
+	{
+		slot = &sceneOrder.entries[*slot - 1].previous;
+	}
+	*entry = (struct SceneEntry){command, NULL, *slot, depth};
 	*slot = sceneOrder.count;
 }
 
