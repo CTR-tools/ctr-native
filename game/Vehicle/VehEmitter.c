@@ -2499,7 +2499,6 @@ rumbleDone:
 	gte_llv0();
 	distanceX = MFC2_S(25);
 	distanceY = MFC2_S(26);
-	CTR_PSX_GTE_READ_DELAY();
 
 	if (distanceX < distanceY)
 	{

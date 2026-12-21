@@ -482,7 +482,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		goto writeHazardTimer;
 
 	airborneHazard:
-		CTR_PSX_LOAD_STACK_WORD(approximateSpeedRaw, 32, approximateSpeed);
+		approximateSpeedRaw = approximateSpeed;
 		trigForce = approximateSpeedRaw < VEH_PHYS_PROC_HAZARD_LOW_SPEED_THRESHOLD;
 		if (trigForce != 0)
 		{
@@ -512,7 +512,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	goto hazardDone;
 
 applyNormalHazard:
-	CTR_PSX_LOAD_STACK_WORD(approximateSpeedRaw, 32, approximateSpeed);
+	approximateSpeedRaw = approximateSpeed;
 	timerHazard = driver->hazardTimer;
 	trigForce = approximateSpeedRaw < (VEH_PHYS_PROC_HAZARD_MOVING_SPEED_MIN + 1);
 	// Hazard timer will not go down unless you keep moving.

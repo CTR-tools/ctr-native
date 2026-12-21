@@ -273,7 +273,6 @@ void VehGroundShadow_Main(void)
 			CTR_PSX_GTE_PIPELINE_DELAY();
 			gte_rtv0_b();
 			colorOrDistance = MFC2(27);
-			CTR_PSX_GTE_READ_DELAY();
 			colorOrDistance = (s32)colorOrDistance >> 2;
 			if ((s32)colorOrDistance < -0x34)
 				goto next_driver;

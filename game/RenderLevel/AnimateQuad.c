@@ -2,8 +2,7 @@
 
 #ifndef CTR_NATIVE
 // NOTE(aalhendi): Actual entry/loop lanes; the provider changes T5 and preserves
-// the other five. These declarations must precede common.h's inline functions.
-register u32 quadTimer CTR_PSX_REGISTER("$4");
+// the remaining lanes. These declarations must precede common.h's inline functions.
 register u32 quadRemaining CTR_PSX_REGISTER("$5");
 register u32 quadVertexAddress CTR_PSX_REGISTER("$6");
 register const u32 *quadVisList CTR_PSX_REGISTER("$7");

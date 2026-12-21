@@ -175,7 +175,6 @@ int GTE_GetSquaredDistance(s16 *pos1, s16 *pos2)
 	CTR_PSX_GTE_READ_DELAY();
 	squares[0] = value;
 	value = (s32)MFC2(26);
-	CTR_PSX_GTE_READ_DELAY();
 	squares[1] = value;
 	value = (s32)MFC2(27);
 	// NOTE(aalhendi): Keep the stack reads and final MAC copy in the retail delay slots.

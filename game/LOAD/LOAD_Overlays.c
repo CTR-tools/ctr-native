@@ -4,84 +4,41 @@ void *overlayCallbackFuncs[4] = {LOAD_Callback_Overlay_230, LOAD_Callback_Overla
 
 void LOAD_OvrLOD(u32 numPlyrCurrGame)
 {
-	register u32 playerCount CTR_PSX_REGISTER("$6");
+	struct GameTracker *gGT = GAME_TRACKER;
 	// change {1-4} -> {0-3}
-	u32 overlayIndex;
-	struct GameTracker *gGT;
-	struct GameTracker *threadsTracker;
-#ifndef CTR_NATIVE
-	int loadType;
-	int packIndex;
-	struct BigHeader *bigfile;
-	void *destination;
-	void (*callback)(struct LoadQueueSlot *);
-#endif
+	u32 overlayIndex = numPlyrCurrGame - 1;
 
-	// NOTE(aalhendi): Keep the resident tracker reloads and queue arguments in retail instruction order.
-	gGT = GAME_TRACKER;
-	playerCount = numPlyrCurrGame;
-	overlayIndex = playerCount - 1;
 	// if new LOD overlay needs to load
 	if ((u32)gGT->overlayIndex_LOD != overlayIndex)
 	{
 #ifndef CTR_NATIVE
 		// LOD overlay 226-229
 		load_inProgress = 1;
-		callback = LOAD_Callback_Overlay_Generic;
-		CTR_PSX_KEEP_VALUE(playerCount);
-		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
-		CTR_PSX_DEPEND_VALUE(playerCount, loadType);
-		packIndex = BI_OVERLAYSECT2 + playerCount - 1;
-		bigfile = ptrBigfileCdPos_2;
-		destination = &OVR_Region2;
-		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
+		LOAD_AppendQueue(ptrBigfileCdPos_2, LT_SETADDR, BI_OVERLAYSECT2 + overlayIndex, &OVR_Region2, LOAD_Callback_Overlay_Generic);
 #endif
 
 		// save ID, and reload next overlay (sector read invalidation)
-		gGT = GAME_TRACKER;
-		gGT->overlayIndex_LOD = overlayIndex;
-		threadsTracker = GAME_TRACKER;
-		threadsTracker->overlayIndex_Threads = OVERLAY_INDEX_NONE;
+		GAME_TRACKER->overlayIndex_LOD = overlayIndex;
+		GAME_TRACKER->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 	}
-	return;
 }
 
 void LOAD_OvrEndRace(u32 overlayIndex)
 {
-	u32 endRaceIndex;
-	struct GameTracker *gGT;
-	struct GameTracker *lodTracker;
-#ifndef CTR_NATIVE
-	int loadType;
-	int packIndex;
-	struct BigHeader *bigfile;
-	void *destination;
-	void (*callback)(struct LoadQueueSlot *);
-#endif
+	struct GameTracker *gGT = GAME_TRACKER;
 
-	gGT = GAME_TRACKER;
-	endRaceIndex = overlayIndex;
 	// if new EndOfRace overlay needs to load
-	if ((u32)gGT->overlayIndex_EndOfRace != endRaceIndex)
+	if ((u32)gGT->overlayIndex_EndOfRace != overlayIndex)
 	{
 #ifndef CTR_NATIVE
 		// EndOfRace overlay 221-225
 		load_inProgress = 1;
-		callback = LOAD_Callback_Overlay_Generic;
-		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
-		packIndex = BI_OVERLAYSECT1 + endRaceIndex;
-		bigfile = ptrBigfileCdPos_2;
-		destination = &OVR_Region1;
-		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
+		LOAD_AppendQueue(ptrBigfileCdPos_2, LT_SETADDR, BI_OVERLAYSECT1 + overlayIndex, &OVR_Region1, LOAD_Callback_Overlay_Generic);
 #endif
 
-		// NOTE(aalhendi): Retail rereads the tracker after the queue call before resetting both overlay IDs.
-		gGT = GAME_TRACKER;
-		gGT->overlayIndex_EndOfRace = endRaceIndex;
-		lodTracker = GAME_TRACKER;
-		lodTracker->overlayIndex_LOD = OVERLAY_INDEX_NONE;
+		GAME_TRACKER->overlayIndex_EndOfRace = overlayIndex;
+		GAME_TRACKER->overlayIndex_LOD = OVERLAY_INDEX_NONE;
 	}
-	return;
 }
 
 #ifdef CTR_NATIVE
@@ -110,46 +67,30 @@ static void LOAD_NativeResetThreadsOverlay(enum OverlayIndex overlayIndex)
 void LOAD_OvrThreads(u32 overlayIndex)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
-	register u32 threadIndex CTR_PSX_REGISTER("$6");
-#ifndef CTR_NATIVE
-	int loadType;
-	int packIndex;
-	struct BigHeader *bigfile;
-	void *destination;
-	void **callbackBase;
-	register u32 callbackOffset CTR_PSX_REGISTER("$2");
-	register void **callbackSlot CTR_PSX_REGISTER("$2");
-	void (*callback)(struct LoadQueueSlot *);
-#endif
-
-	threadIndex = overlayIndex;
 
 	// if new Threads overlay needs to load
-	if ((u32)gGT->overlayIndex_Threads != threadIndex)
+	if ((u32)gGT->overlayIndex_Threads != overlayIndex)
 	{
 #ifndef CTR_NATIVE
 		// Threads overlay 230-233
+		void **callbackBase;
+		register u32 callbackAddr CTR_PSX_REGISTER("$2");
+
 		load_inProgress = 1;
 		gGT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
-		// NOTE(aalhendi): Keep callback lookup ahead of the queue arguments and load it from the table's zero offset.
-		CTR_PSX_KEEP_VALUE(threadIndex);
-		CTR_PSX_LOAD_SYMBOL_PAGE(callbackBase, "overlayCallbackFuncs");
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(callbackBase, "overlayCallbackFuncs", overlayCallbackFuncs);
-		callbackOffset = threadIndex * sizeof(*callbackSlot);
-		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(callbackSlot, callbackBase, callbackOffset);
-		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
-		CTR_PSX_DEPEND_VALUE(threadIndex, loadType);
-		packIndex = BI_OVERLAYSECT3 + threadIndex;
-		callback = *callbackSlot;
-		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, callback);
-		destination = &OVR_Region3;
-		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
+		// NOTE(aalhendi): Materialize the callback table base separately so
+		// GCC emits addu+lw rather than an indexed symbol load.
+		callbackBase = overlayCallbackFuncs;
+		CTR_PSX_KEEP_VALUE(callbackBase);
+		callbackAddr = overlayIndex * sizeof(*callbackBase);
+		callbackAddr += (u32)callbackBase;
+		LOAD_AppendQueue(ptrBigfileCdPos_2, LT_SETADDR, BI_OVERLAYSECT3 + overlayIndex, &OVR_Region3, *(void (**)(struct LoadQueueSlot *))callbackAddr);
 #else
 		// NOTE(aalhendi): Native overlays are already linked, so reset the
 		// overlay-owned data that retail would refresh by streaming into OVR_Region3.
 		gGT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 		LOAD_NativeResetThreadsOverlay((enum OverlayIndex)overlayIndex);
-		((void (*)(void))overlayCallbackFuncs[threadIndex])();
+		((void (*)(void))overlayCallbackFuncs[overlayIndex])();
 #endif
 	}
 }

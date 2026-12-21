@@ -249,8 +249,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		orderingTable = ((struct GameTracker *)trackerValue)->pushBuffer_UI.ptrOT;
 		iconGroup = ((struct GameTracker *)trackerValue)->iconGroup[MM_HIGHSCORE_ARROW_ICON_GROUP];
 		backBuffer = ((struct GameTracker *)trackerValue)->backBuffer;
-		CTR_PSX_LOAD_SYMBOL_PAGE(trackerValue, "g_ptrColor");
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackerValue, "g_ptrColor", (u32)g_ptrColor);
+		trackerValue = (u32)g_ptrColor;
 		drawSlot += trackerValue;
 		CTR_PSX_KEEP_VALUE(drawSlot);
 		posYShift = *(volatile u32 *)&draw.posY;
@@ -476,8 +475,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 
 		ghostStarIndex = 0;
 		layoutSlot = (u32)&gameSave.progress;
-		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, "mm_highScoreGhostStarFlags");
-		CTR_PSX_ADD_SYMBOL_LOW(displayData, ghostV0, "mm_highScoreGhostStarFlags", (void *)mm_highScoreGhostStarFlags);
+		displayData = (void *)mm_highScoreGhostStarFlags;
 		ghostV0 = (u32)GAME_TRACKER;
 		rowWork = (u32)mm_highScoreTransitions;
 		scoreRowIndex = ((struct GameTracker *)ghostV0)->levelID;
@@ -495,8 +493,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			s32 flagWordIndex;
 			u32 trackPage;
 
-			CTR_PSX_LOAD_SYMBOL_PAGE(trackPage, "mm_arcadeTracks");
-			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackPage, "mm_arcadeTracks", (u32)mm_arcadeTracks);
+			trackPage = (u32)mm_arcadeTracks;
 			setTracker = GAME_TRACKER;
 			setTracker->levelID = ((struct MainMenu_LevelRow *)trackPage)[(s16) * (volatile u16 *)&draw.trackIndex].levID;
 			GAMEPROG_GetPtrHighScoreTrack();
@@ -523,11 +520,9 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 				s32 ghostX;
 				s32 ghostY;
 
-				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, "mm_highScoreGhostStarColors");
-				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, "mm_highScoreGhostStarColors", (u32)mm_highScoreGhostStarColors);
+				colorTablePage = (u32)mm_highScoreGhostStarColors;
 				colorIndex = *(u16 *)((u8 *)colorTablePage + doubledGhostStarIndex);
-				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, "g_ptrColor");
-				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, "g_ptrColor", (u32)g_ptrColor);
+				colorTablePage = (u32)g_ptrColor;
 				orderingTable = drawTracker->pushBuffer_UI.ptrOT;
 				ghostIconGroup = drawTracker->iconGroup[MM_HIGHSCORE_GHOST_STAR_ICON_GROUP];
 				backBuffer = drawTracker->backBuffer;

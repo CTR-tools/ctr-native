@@ -155,7 +155,6 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 	MTC2_S(pointDot, 30);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	BARY_READ_DATA(scale, 31);
-	CTR_PSX_GTE_READ_DELAY();
 	scale -= 2;
 
 	BARY_CLAMP_SHIFT(scale, shiftPastTwelve);

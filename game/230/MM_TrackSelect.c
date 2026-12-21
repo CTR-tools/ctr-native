@@ -1077,8 +1077,7 @@ trackSelectionMenuDone:
 						register u32 gameProgressBase CTR_PSX_REGISTER("$14");
 						starFlagsAddress = (u32)mm_timeTrialStarFlags;
 						starFlagsAddress = (starIndex << 1) + starFlagsAddress;
-						CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(gameProgressBase, "gameSave", starFlagsAddress);
-						CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(gameProgressBase, "gameSave", (u32)&gameSave);
+						gameProgressBase = (u32)&gameSave;
 						beatenFlagBit = *((u16 *)starFlagsAddress);
 						timeTrialFlags = ((u32 *)(gameProgressBase + MM_TRACK_SELECT_TIME_TRIAL_FLAGS_OFFSET))
 						    [((*((struct GameTracker **)(((u32)gameTrackerPage) + MM_GAME_TRACKER_PAGE_OFFSET)))->levelID *

@@ -99,14 +99,14 @@ int VehPhysJoystick_GetStrength(int val, int max, struct RacingWheelData *rwd)
 
 int VehPhysJoystick_GetStrengthAbsolute(int stickVal, int maxSteer, struct RacingWheelData *rwd)
 {
-	register int center CTR_PSX_REGISTER("$2") = RACING_WHEEL_DEFAULT_CENTER;
-	int distFromCenter;
+	int distFromCenter = stickVal;
+	int center = RACING_WHEEL_DEFAULT_CENTER;
 
 	if (rwd != NULL)
 	{
 		center = rwd->gamepadCenter;
 	}
-	distFromCenter = CTR_MipsSubLo(stickVal, center);
+	distFromCenter = CTR_MipsSubLo(distFromCenter, center);
 
 	// if steering right
 	if (distFromCenter < 0)

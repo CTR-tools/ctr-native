@@ -262,7 +262,6 @@ void VehGroundSkids_Main(struct Thread *thread, struct PushBuffer *pb)
 						CTR_PSX_GTE_PIPELINE_DELAY();
 						gte_rtv0();
 						value = MFC2_S(27);
-						CTR_PSX_GTE_READ_DELAY();
 						value >>= VEH_GROUND_SKIDS_DEPTH_SHIFT;
 
 						if (value < VEH_GROUND_SKIDS_FULL_INTENSITY_DEPTH)

@@ -158,7 +158,6 @@ int howl_LoadHeader(char *filename)
 	int howlHeaderSize;
 	int numSector;
 	int ret;
-	u32 magicPage;
 	u32 headerMagic;
 	u32 expectedMagic;
 
@@ -180,10 +179,8 @@ int howl_LoadHeader(char *filename)
 
 		if (ret != 0)
 		{
-			// NOTE(aalhendi): Retail forms the magic address before reading the header word.
-			CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, "s_HOWL");
 			headerMagic = header->magic;
-			CTR_PSX_LOAD_WORD_FROM_PAGE(expectedMagic, magicPage, "s_HOWL", CTR_ReadU32LE(s_HOWL));
+			expectedMagic = CTR_ReadU32LE(s_HOWL);
 			if (headerMagic != expectedMagic || header->version != 0x80)
 				goto invalidHeader;
 

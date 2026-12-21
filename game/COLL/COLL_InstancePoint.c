@@ -136,7 +136,6 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	MTC2_S(dotCenter, 30);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	shift = MFC2_S(31);
-	CTR_PSX_GTE_READ_DELAY();
 	shift = CTR_MipsSubLo(shift, 2);
 	if (shift < 0)
 	{
