@@ -269,6 +269,26 @@ int main(void)
 	CHECK(backBuffer.primMem.cursor == prim + NATIVE_QUAD_WORDS + 1);
 	CHECK(packets.nativeQuad.points[0].x == 240.25f && packets.nativeQuad.points[2].x == 272.25f);
 	CHECK(packets.nativeQuad.points[3].w == 1024);
+	CTR_TEST_SECTION("rotated smoke matches general projection at extended depth");
+	{
+		const s16 rotation[3][3] = {{7141, -4012, 0}, {2006, 3570, 0}, {0, 0, FP_ONE}};
+		struct ParticleRenderListMatrix matrix = {0};
+		memcpy(&matrix, rotation, sizeof(rotation));
+		const int origin[] = {-153, 89, 11357};
+		s32 depth;
+		Particle_RenderList_WriteNormalPrimitive(&packets.quad, &icon, 0, 0, 0, &matrix, &depth, &pushBuffer, origin);
+		CHECK(depth == origin[2]);
+		const int dx = 2 * (icon.texLayout.u1 - icon.texLayout.u0 + 1);
+		const int dy = 2 * (icon.texLayout.v3 - icon.texLayout.v0 + 1);
+		const int order[] = {0, 1, 3, 2};
+		for (int i = 0; i < 4; i++)
+		{
+			const u32 xy = Particle_RenderList_PackXY(i & 1 ? dx : -dx, i & 2 ? dy : -dy);
+			const NativeProjectionVertex expected = ViewProjection_Local(&pushBuffer, rotation, origin, xy, 0).screen;
+			const struct NativeQuadPoint point = packets.nativeQuad.points[order[i]];
+			CHECK(point.x == expected.x && point.y == expected.y && point.w == expected.w);
+		}
+	}
 	backBuffer.primMem.cursor = prim;
 	particle.flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
 	particle.axis[PARTICLE_AXIS_ICON_FRAME_OR_LINE_COLOR].startVal = 0x11223344;
