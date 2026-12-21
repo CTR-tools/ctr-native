@@ -826,17 +826,33 @@ int main(void)
 	const int modelDfe = activeDrawEnv.dfe;
 	activeDrawEnv.dfe = 1;
 	ClearSplits();
-	NativeGpu_DrawModelCommand(&model.command, false);
-	NativeGpu_DrawModelCommand(&sampleModel.command, false);
-	NativeGpu_DrawModelCommand(&model.command, false);
+	bool append = NativeGpu_DrawModelCommand(&model.command, false, false);
+	CTR_TEST_CHECK(append, "an opaque indexed face starts a model run");
+	append = NativeGpu_DrawModelCommand(&sampleModel.command, false, append);
+	CTR_TEST_CHECK(append, "solid faces can extend the same model run");
+	NativeGpu_DrawModelCommand(&model.command, false, append);
 	CTR_TEST_CHECK(s_gpu.splitIndex == 1 && s_gpu.vertexIndex == 9 && s_gpu.splits[1].textureId == VRAM_TEXTURE,
 	               "a solid face between two indexed faces does not break the draw");
 	CTR_TEST_CHECK(v[0].format == TF_4_BIT && v[3].format == NATIVE_SOLID_FORMAT && v[5].format == NATIVE_SOLID_FORMAT &&
 	               v[6].format == TF_4_BIT && v[3].x == offsetX + 11.25f, "the middle triangle retains its position and solid format");
 	sampleModel.command.code |= NATIVE_MODEL_BLEND;
-	NativeGpu_DrawModelCommand(&sampleModel.command, false);
+	CTR_TEST_CHECK(!NativeGpu_DrawModelCommand(&sampleModel.command, false, true), "blending ends an opaque run");
 	CTR_TEST_CHECK(s_gpu.splitIndex == 2 && s_gpu.splits[2].textureId == WHITE_TEXTURE, "blended faces retain their own draw");
 	sampleModel.command.code &= ~NATIVE_MODEL_BLEND;
+	CTR_TEST_SECTION("Opaque runs preserve stream boundaries");
+	ClearSplits();
+	nativeLevelFaces.viewCount = 1;
+	struct NativeLevelCommand face = {.code = NATIVE_LEVEL_TRI};
+	bool run = false;
+	NativeGpu_TryPacket(&model.command, NATIVE_MODEL_WORDS, &run);
+	NativeGpu_TryPacket(&face, NATIVE_LEVEL_WORDS, &run);
+	face.uv[1] = (u32)TF_8_BIT << 23;
+	NativeGpu_TryPacket(&face, NATIVE_LEVEL_WORDS, &run);
+	NativeGpu_TryPacket(&sampleModel.command, NATIVE_MODEL_WORDS, &run);
+	CTR_TEST_CHECK(run && s_gpu.splitIndex == 3 && s_gpu.splits[2].levelTriangles && !s_gpu.splits[3].levelTriangles,
+	               "returning to model vertices after two level faces opens a new split");
+	CTR_TEST_CHECK(t[0].format == TF_4_BIT && t[1].format == TF_8_BIT, "the second level face keeps its own texture depth");
+	nativeLevelFaces.viewCount = 0;
 	activeDrawEnv.dfe = modelDfe;
 	struct NativeModelStream *sampleStream = NativeModels_Begin(true);
 	CTR_TEST_CHECK(!NativeModels_Get(&sampleModel.command) && NativeModels_Get(&model.command), "new sample retains confirmed models");

@@ -268,16 +268,19 @@ internal void NativeGpu_SetCurrentViewStyle(struct NativeGpuViewStyle style)
 	s_gpu.viewClearPending = style.wireframe;
 }
 
-internal void NativeGpu_EnterViewAt(const void *entry)
+internal bool NativeGpu_EnterViewAt(const void *entry)
 {
+	bool changed = false;
 	for (int view = 0; view < NATIVE_GPU_MAX_VIEWS; view++)
 	{
 		if (s_viewStyles[view].firstEntry == entry)
 		{
 			NativeGpu_SetCurrentViewStyle(s_viewStyles[view].style);
 			s_viewStyles[view].firstEntry = NULL;
+			changed = true;
 		}
 	}
+	return changed;
 }
 
 struct NativeGpuSnapshot
@@ -1035,6 +1038,12 @@ static inline bool NativeGpu_CanAppend(const GPUDrawSplit *a, const GPUDrawSplit
 	       !memcmp(&a->display, &b->display, sizeof(RECT16));
 }
 
+static inline bool NativeGpu_HasPrimitiveSpace(void)
+{
+	return s_gpu.vertexIndex <= (int)MAX_VERTEX_BUFFER_SIZE - NATIVE_GPU_MAX_VERTICES_PER_PRIMITIVE &&
+	       s_gpu.levelCount + 2 <= (int)len(s_gpu.levelTriangles);
+}
+
 internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, int clut, bool levelTriangles)
 {
 	int tpage = activeDrawEnv.tpage;
@@ -1051,8 +1060,7 @@ internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebuffer
 	}
 
 	// Finish the batch before the vertex buffer can overflow.
-	if (s_gpu.vertexIndex > (int)MAX_VERTEX_BUFFER_SIZE - NATIVE_GPU_MAX_VERTICES_PER_PRIMITIVE ||
-	    s_gpu.levelCount + 2 > (int)len(s_gpu.levelTriangles))
+	if (!NativeGpu_HasPrimitiveSpace())
 	{
 		NativeGpu_FlushFullBatch();
 	}
@@ -1532,8 +1540,8 @@ internal void NativeGpu_BeginUi(void)
 	}
 }
 
-static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, bool ghost);
-static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd);
+static bool NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, bool ghost, bool append);
+static bool NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd, bool append);
 
 static void NativeGpu_DrawProjectedFace(const struct NativeProjectedQuad *cmd, const u8 (*colors)[4])
 {
@@ -1785,11 +1793,19 @@ static void NativeGpu_BindScreenTexture(const DR_PSYX_TEX *command)
 	s_gpu.overrideTextureHeight = (command->code[1] >> 16) & 0xfff;
 }
 
-static inline bool NativeGpu_TryNativePacket(const void *tag, int words)
+static inline bool NativeGpu_TryPacket(const void *tag, int words, bool *opaqueRun)
 {
 	// Native streams share an eight-byte prefix. The first three bytes
 	// are opaque here, including when a compatibility link occupies them.
 	const u8 code = ((const u8 *)tag)[offsetof(struct NativeLevelCommand, code)];
+	const bool append = *opaqueRun;
+	*opaqueRun = false;
+	if ((words == NATIVE_MODEL_WORDS || (words == NATIVE_GHOST_WORDS && (code & NATIVE_MODEL_BLEND))) &&
+	    (code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
+	{
+		*opaqueRun = NativeGpu_DrawModelCommand(tag, words == NATIVE_GHOST_WORDS, append);
+		return true;
+	}
 	if (words == NATIVE_SCREEN_TEXTURE_WORDS && code == NATIVE_SCREEN_TEXTURE)
 	{
 		NativeGpu_BindScreenTexture(tag);
@@ -1856,12 +1872,6 @@ static inline bool NativeGpu_TryNativePacket(const void *tag, int words)
 		NativeGpu_DrawScreenImage(tag);
 		return true;
 	}
-	if ((words == NATIVE_MODEL_WORDS || (words == NATIVE_GHOST_WORDS && (code & NATIVE_MODEL_BLEND))) &&
-	    (code & ~(NATIVE_MODEL_TEXTURE | NATIVE_MODEL_BLEND)) == NATIVE_MODEL_TRI)
-	{
-		NativeGpu_DrawModelCommand((const struct NativeModelCommand *)tag, words == NATIVE_GHOST_WORDS);
-		return true;
-	}
 	if (words == NATIVE_QUAD_WORDS && (code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW)) == NATIVE_PROJECTED_QUAD)
 	{
 		NativeGpu_DrawProjectedFace((const struct NativeProjectedQuad *)tag, NULL);
@@ -1912,7 +1922,7 @@ static inline bool NativeGpu_TryNativePacket(const void *tag, int words)
 		const int shape = code & ~(NATIVE_LEVEL_BLEND | NATIVE_LEVEL_VIEW_MASK);
 		if (shape == NATIVE_LEVEL_TRI || shape == NATIVE_LEVEL_QUAD)
 		{
-			NativeGpu_DrawLevelCommand((const struct NativeLevelCommand *)tag);
+			*opaqueRun = NativeGpu_DrawLevelCommand(tag, append);
 			return true;
 		}
 	}
@@ -1939,13 +1949,23 @@ static void NativeGpu_ParseLegacyPacket(u8 *basePacket, int tagLength)
 	}
 }
 
-static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength, bool native)
+static inline bool NativeGpu_TryNativePacket(const void *tag, int words)
+{
+	bool opaqueRun = false;
+	return NativeGpu_TryPacket(tag, words, &opaqueRun);
+}
+
+static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength, bool native, bool *opaqueRun)
 {
 	if (basePacket == s_uiBoundary)
 	{
 		NativeGpu_BeginUi();
+		*opaqueRun = false;
 	}
-	NativeGpu_EnterViewAt(basePacket);
+	if (NativeGpu_EnterViewAt(basePacket) || !tagLength)
+	{
+		*opaqueRun = false;
+	}
 	if (tagLength > 0)
 	{
 		if (!native && tagLength > 32)
@@ -1960,7 +1980,7 @@ static bool NativeGpu_DecodeCommand(u8 *basePacket, int tagLength, bool native)
 		}
 
 		const int firstVertex = s_gpu.vertexIndex;
-		if (!NativeGpu_TryNativePacket(basePacket, tagLength))
+		if (!NativeGpu_TryPacket(basePacket, tagLength, opaqueRun))
 		{
 			if (native)
 			{
@@ -2002,6 +2022,7 @@ static bool NativeGpu_DecodeList(u32 *const *items, size_t count)
 {
 	enum { PACKET_LOOKAHEAD = 16 };
 	const bool strict = g_config.renderer == RENDERER_NATIVE;
+	bool opaqueRun = false;
 	bool valid = true;
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
 	NativeGpu_BeginCommands(0);
@@ -2026,7 +2047,7 @@ static bool NativeGpu_DecodeList(u32 *const *items, size_t count)
 			break;
 		}
 		const int words = native ? NativeCommand_Words(header) : header >> 24;
-		if (!NativeGpu_DecodeCommand((u8 *)item, words, native))
+		if (!NativeGpu_DecodeCommand((u8 *)item, words, native, &opaqueRun))
 		{
 			valid = false;
 			break;
@@ -2095,7 +2116,8 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 					NativeGpu_PrefetchPacket(nextPacket);
 				}
 			}
-			if (!NativeGpu_DecodeCommand(basePacket, getlen(basePacket), false))
+			bool opaqueRun = false;
+			if (!NativeGpu_DecodeCommand(basePacket, getlen(basePacket), false, &opaqueRun))
 			{
 				break;
 			}
@@ -2442,12 +2464,29 @@ internal int ProcessFlatPoly(P_TAG *polyTag)
 	return 0;
 }
 
-static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, bool ghost)
+// Opaque world faces share a sampler within each vertex stream. The format,
+// page and CLUT remain per vertex, including solid model faces.
+static inline bool NativeGpu_WorldSplit(bool append, bool level, bool blended, bool textured, int clut)
+{
+	const bool feedback = textured && NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage);
+	const bool opaque = !blended && !feedback && !s_gpu.overrideTexture && !s_gpu.viewStyle.textureless && activeDrawEnv.dfe;
+	if (append && opaque && s_gpu.splits[s_gpu.splitIndex].levelTriangles == level && NativeGpu_HasPrimitiveSpace())
+	{
+		s_gpu.pendingFormat = GetTPageFormat(activeDrawEnv.tpage);
+	}
+	else
+	{
+		NativeGpu_AddSplit(blended, textured || opaque, feedback, clut, level);
+	}
+	return opaque;
+}
+
+static bool NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, bool ghost, bool append)
 {
 	struct NativeModelTriangle *triangle = NativeModels_Get(cmd);
 	if (!triangle)
 	{
-		return;
+		return false;
 	}
 	float x, y;
 	DrawEnvOffset(&x, &y);
@@ -2470,19 +2509,13 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, boo
 		activeDrawEnv.tpage = 0x20;
 	}
 	const bool textured = (cmd->code & NATIVE_MODEL_TEXTURE) != 0;
-	// Use the same sampler state as adjacent textured faces. The vertex format
-	// supplies the white texel without fetching VRAM or changing primitive order.
-	const bool solid = !textured && !ghost && !(cmd->code & NATIVE_MODEL_BLEND) &&
-	                   !s_gpu.overrideTexture && !s_gpu.viewStyle.textureless && activeDrawEnv.dfe;
 	if (textured)
 	{
 		activeDrawEnv.tpage = triangle->uv[1] >> 16;
-		AddSplit(cmd->code & NATIVE_MODEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage), triangle->uv[0] >> 16);
 	}
-	else
-	{
-		AddSplit(cmd->code & NATIVE_MODEL_BLEND, solid, false, -1);
-	}
+	const int clut = textured ? (int)(triangle->uv[0] >> 16) : -1;
+	const bool opaque = NativeGpu_WorldSplit(append, false, cmd->code & NATIVE_MODEL_BLEND, textured, clut);
+	const bool solid = opaque && !textured;
 
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
 	const NativePgxpVertex *p = triangle->position;
@@ -2526,9 +2559,10 @@ static void NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, boo
 	}
 	s_gpu.formatStampedVertex = s_gpu.vertexIndex + 3;
 	s_gpu.vertexIndex += 3;
+	return opaque;
 }
 
-static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
+static bool NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd, bool append)
 {
 	const u16 page = cmd->uv[1] >> 16;
 	const u16 clut = cmd->uv[0] >> 16;
@@ -2543,11 +2577,11 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 			const u32 index = base + (cmd->corners[i] & ~NATIVE_LEVEL_GENERATED);
 			if (index >= nativeLevelFaces.pointCount)
 			{
-				return;
+				return false;
 			}
 		}
 	}
-	NativeGpu_AddSplit(cmd->code & NATIVE_LEVEL_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(page), clut, true);
+	const bool opaque = NativeGpu_WorldSplit(append, true, cmd->code & NATIVE_LEVEL_BLEND, true, clut);
 	float x, y;
 	DrawEnvOffset(&x, &y);
 	struct NativeLevelTriangle *first = &s_gpu.levelTriangles[s_gpu.levelCount++];
@@ -2572,6 +2606,7 @@ static void NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd)
 #if defined(CTR_DIAGNOSTICS)
 	NativeLevelFaces_CountDraw(&nativeLevelFaces);
 #endif
+	return opaque;
 }
 
 internal int ProcessGouraudPoly(P_TAG *polyTag)
