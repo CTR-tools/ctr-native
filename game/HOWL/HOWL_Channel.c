@@ -495,7 +495,7 @@ void Channel_UpdateChannels(void)
 	{
 		register u32 *entry CTR_PSX_REGISTER("$2");
 		// NOTE(aalhendi): Keep indexed traversal and the retail index-before-base operand order.
-		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, flagsBase, vNum * sizeof(u32));
+		entry = (void *)((size_t)(vNum * sizeof(u32)) + (size_t)flagsBase);
 		ptrFlag = entry;
 		updateFlags = *entry;
 		if (updateFlags == 0)

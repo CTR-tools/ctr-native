@@ -2455,7 +2455,6 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 		int rotatedX;
 		register int rotatedY CTR_PSX_REGISTER("$17");
 		int rotatedZ;
-		register u32 entryZ CTR_PSX_REGISTER("$16");
 		MatrixNDOverlapMatrix *matrix;
 		register MATRIX *instMatrix CTR_PSX_REGISTER("$4");
 		register const CtrPackedU32 *facingWords CTR_PSX_REGISTER("$17");
@@ -2480,7 +2479,7 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 
 			CTR_PSX_LOAD_SYMBOL_PAGE(tableBase, "bakedGteMath");
 			CTR_PSX_ADD_SYMBOL_LOW(tableBase, tableBase, "bakedGteMath", (CtrPackedU32 *)bakedGteMath);
-			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(arraySlot, tableBase, matrixArrayIndex);
+			arraySlot = (void *)((size_t)matrixArrayIndex + (size_t)tableBase);
 			entry = &((struct MatrixND *)(u32)*arraySlot)[d->matrixIndex];
 		}
 #endif
@@ -2507,8 +2506,7 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 		}
 
 		MTC2((u32)(u16)entryVec[0] | ((u32)entryVec[1] << 16), 0);
-		entryZ = (u16)entryVec[2];
-		MTC2(entryZ, 1);
+		MTC2((u16)entryVec[2], 1);
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_mvmva(1, 0, 0, 3, 0);
 		rotatedX = MFC2_S(25);

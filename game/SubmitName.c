@@ -76,7 +76,7 @@ static __inline__ char **SubmitName_SaveEntry(char **strings, u32 index)
 	s32 byteOffset = (s16)index * (s32)sizeof(strings[0]);
 	char **entry;
 	CTR_PSX_DEPEND_VALUE(byteOffset, index);
-	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, strings, byteOffset);
+	entry = (void *)((size_t)byteOffset + (size_t)strings);
 	return entry;
 #endif
 }

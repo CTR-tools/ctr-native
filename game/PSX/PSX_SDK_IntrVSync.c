@@ -31,11 +31,10 @@ void *_setIntrVSync(s32 idx, void (*func)(void))
 	// NOTE(aalhendi): Match retail leaf register homes ($v0=table base,
 	// $a0=slot address) and offset-first pointer add order under GCC 2.8.1.
 	void (**base)(void) = psxVSyncCallbacks;
-	register void (**slot)(void) CTR_PSX_REGISTER("$4");
+	void (**slot)(void);
 	void (*old)(void);
 
-	CTR_PSX_KEEP_VALUE(base);
-	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(slot, base, (u32)idx << 2);
+	slot = (void *)((size_t)((u32)idx << 2) + (size_t)base);
 	old = *slot;
 	if (func != old)
 	{

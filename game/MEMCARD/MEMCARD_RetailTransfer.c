@@ -29,12 +29,10 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 load
 	return MEMCARD_ReadFile(0, 128);
 }
 
-s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int saveSize, u32 saveFlags)
+s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int fileSize, u32 saveFlags)
 {
 	u8 *icon;
-	// NOTE(aalhendi): Retail reuses s1 for the path after the file-size checksum call.
-	register int fileSize CTR_PSX_REGISTER("$17") = saveSize;
-	register char *cardPath CTR_PSX_REGISTER("$17");
+	char *cardPath;
 	int invalidFd;
 	char *text = title;
 	u8 *payload = ptrMemcard;

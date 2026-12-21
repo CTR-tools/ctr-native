@@ -34,9 +34,8 @@ void UpdateChannelVol_EngineFX(struct EngineFX *engineFX, struct ChannelAttr *at
 	Channel_SetVolume(attr, (fxVolume * engineFX->volume * vol) >> 10, LR);
 }
 
-void UpdateChannelVol_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *attr, u32 vol, s32 LR)
+void UpdateChannelVol_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *output, u32 vol, s32 LR)
 {
-	register struct ChannelAttr *output CTR_PSX_REGISTER("$8") = attr;
 	u32 otherVol;
 	u32 finalVolume;
 

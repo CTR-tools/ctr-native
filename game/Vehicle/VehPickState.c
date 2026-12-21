@@ -204,7 +204,7 @@ CommonDamageVoice:
 {
 	s16 *characterEntry;
 
-	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(characterEntry, characterIDs, CTR_MipsSll((u32)victimID, voiceType));
+	characterEntry = (void *)((size_t)CTR_MipsSll((u32)victimID, voiceType) + (size_t)characterIDs);
 	Voiceline_RequestPlay(voiceType, *characterEntry, VEH_PICK_VOICELINE_PRIORITY);
 }
 	goto DamageApplied;

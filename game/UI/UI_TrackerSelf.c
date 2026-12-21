@@ -95,11 +95,10 @@ static inline const u8 *UITracker_AnimationPair(const s16 *animation, s32 frame)
 }
 
 // Draw the tracked weapon's distance chevrons and animated lock-on icon.
-void UI_TrackerSelf(struct Driver *driver)
+void UI_TrackerSelf(struct Driver *d)
 {
 	// NOTE(aalhendi): These are internal allocation constraints, not a caller ABI.
-	// Keep the persistent driver/ID and short-lived packet/publication lanes separate.
-	register struct Driver *d CTR_PSX_REGISTER("$17") = driver;
+	// Keep the persistent ID and short-lived packet/publication lanes separate.
 	s16 y, x, orientedX;
 	s32 sideHalfHeight, sideOuterX;
 	s32 sideTopTip, sideBottomTip;

@@ -350,10 +350,9 @@ struct Thread *PROC_SearchForModel(struct Thread *th, s32 modelID)
 	return th;
 }
 
-void PROC_PerBspLeaf_CheckInstances(struct BSP *bspLeaf, struct ScratchpadStruct *sps)
+void PROC_PerBspLeaf_CheckInstances(struct BSP *bspLeaf, struct ScratchpadStruct *params)
 {
-	// NOTE(aalhendi): Retail holds the scratchpad in s2 and the running squared distance in a2.
-	register struct ScratchpadStruct *params CTR_PSX_REGISTER("$18") = sps;
+	// NOTE(aalhendi): Retail holds the running squared distance in a2.
 	s32 distX;
 	s32 distY;
 	s32 distZ;

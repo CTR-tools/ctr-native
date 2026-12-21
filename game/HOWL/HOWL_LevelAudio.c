@@ -699,7 +699,6 @@ void PlaySound3D_Flags(u32 *flags, u32 soundID, struct Instance *inst)
 			u32 cameraOffset = closestCamera * sizeof(struct CameraDC);
 			struct GameTracker *gGT;
 			u32 echo;
-			register u32 packedVolume CTR_PSX_REGISTER("$2");
 			register u32 packedLR CTR_PSX_REGISTER("$5");
 			struct QuadBlock *quad;
 			GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(gGT, cameraOffset);
@@ -708,9 +707,7 @@ void PlaySound3D_Flags(u32 *flags, u32 soundID, struct Instance *inst)
 			// NOTE(aalhendi): Pack distortion in the quad pointer load delay.
 			packedLR |= HOWL_SFX_DISTORTION_NONE << HOWL_SFX_DISTORTION_SHIFT;
 			echo = quad->quadFlags;
-			CTR_PSX_DEPEND_VALUE(volume, echo);
-			packedVolume = (volume & 0xff) << HOWL_SFX_VOLUME_SHIFT;
-			OtherFX_Modify(soundHandle, ((echo & QUADBLOCK_FLAG_ENGINE_ECHO) << HOWL_SFX_ECHO_SHIFT) | packedVolume | packedLR);
+			OtherFX_Modify(soundHandle, ((echo & QUADBLOCK_FLAG_ENGINE_ECHO) << HOWL_SFX_ECHO_SHIFT) | ((volume & 0xff) << HOWL_SFX_VOLUME_SHIFT) | packedLR);
 		}
 	}
 }

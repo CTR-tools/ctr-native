@@ -17,9 +17,8 @@ extern char **lngStrings;
 #include <platform/native_replay_scheduler.h>
 #endif
 
-void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem *gGamepads)
+void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 {
-	register struct GameTracker *gGT CTR_PSX_REGISTER("$21") = frameTracker;
 	u16 wasPausedAtFrameStart;
 	s16 submitMenuStatus;
 	u32 timerOrEndMode;
@@ -39,10 +38,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 	int threadBucketOffset;
 	int stageBucketOffset;
 
-	// NOTE(aalhendi): Observe the mode load before setting the saved pause flag;
-	// otherwise GCC hoists that setup ahead of the load.
 	initialMode = gGT->gameMode1;
-	CTR_PSX_OBSERVE_VALUE(initialMode);
 	wasPausedAtFrameStart = true;
 	if ((initialMode & PAUSE_ALL) == 0)
 	{

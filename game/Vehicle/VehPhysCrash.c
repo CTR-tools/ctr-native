@@ -297,12 +297,11 @@ static inline void VehPhysCrash_RecordFeedbackFrame(void)
 #endif
 }
 
-void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch *searchArg, Vec3 *selfVelArg)
+void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch *searchArg, Vec3 *selfVel)
 {
 	// NOTE(aalhendi): The collision paths intentionally keep their weighted
 	// velocity scratch in separate scopes so GCC 2.8 reuses retail's registers.
 	register struct DriverCollisionSearch *search CTR_PSX_REGISTER("$21") = searchArg;
-	register Vec3 *selfVel CTR_PSX_REGISTER("$19") = selfVelArg;
 	int distance;
 	struct Driver *otherDriver = NULL;
 	struct Driver *selfDriver;

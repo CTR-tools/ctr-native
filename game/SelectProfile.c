@@ -1112,7 +1112,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 				{
 					fontOffset = sizeof(s16) * FONT_SMALL;
 				}
-				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(fontHeight, fontHeights, fontOffset);
+				fontHeight = (const s16 *)((size_t)fontOffset + (size_t)fontHeights);
 				scaledY = lineIndex * (*fontHeight + 2);
 				CTR_PSX_KEEP_VALUE_RELAXED(scaledY);
 				defaultY = scaledY + 0x26;

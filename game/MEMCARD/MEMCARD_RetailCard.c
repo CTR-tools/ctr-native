@@ -52,10 +52,8 @@ s32 MEMCARD_GetInfo(int slotIdx)
 	return 7;
 }
 
-s32 MEMCARD_Format(int slotIdx)
+s32 MEMCARD_Format(int slot)
 {
-	register int slot CTR_PSX_REGISTER("$16") = slotIdx;
-
 	if (memcard_stage == 0)
 	{
 		s32 formatted;

@@ -115,7 +115,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 		levelByteOffset = levelStride * sizeof(u32);
 		CTR_PSX_DEPEND_VALUE(levelByteOffset, levelStride);
 		trophyOffset += levelByteOffset;
-		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(bitBase, progress, trophyOffset);
+		bitBase = (void *)((size_t)trophyOffset + (size_t)progress);
 		bitFlags = *(u32 *)(bitBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags));
 		CTR_PSX_DEPEND_VALUE(levelID, bitFlags);
 		trophyBit &= 0x1f;
@@ -126,7 +126,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 			oxideBit = MAIN_READ_OXIDE_METADATA(oxideMetadata);
 			oxideMask = 1;
 			oxideOffset = ((s16)oxideBit >> 5) * sizeof(u32) + levelByteOffset;
-			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(oxideBase, progress, oxideOffset);
+			oxideBase = (void *)((size_t)oxideOffset + (size_t)progress);
 			oxideFlags = *(u32 *)(oxideBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags)) | (oxideMask << (oxideBit & 0x1f));
 			MAIN_LOAD_TROPY_FLASH_PAGE_AFTER(flashPage, oxideFlags);
 			*(u32 *)(oxideBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags)) = oxideFlags;
@@ -134,7 +134,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 		}
 		else
 		{
-			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(trackBase, progress, levelByteOffset);
+			trackBase = (void *)((size_t)levelByteOffset + (size_t)progress);
 			trialFlags = (u32 *)(trackBase + offsetof(struct GameProgress, highScoreTracks[0].timeTrialFlags));
 			if ((*trialFlags & 1) != 0)
 			{
@@ -274,7 +274,7 @@ void MainGameEnd_Initialize(void)
 					lossIndex = GAME_TRACKER->levelID;
 				}
 
-				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(lossCounter, lossBase, lossIndex);
+				lossCounter = (void *)((size_t)lossIndex + (size_t)lossBase);
 				if (lossCounter[offsetof(struct AdvProgress, timesLostRacePerLev)] < 10)
 				{
 					lossCounter[offsetof(struct AdvProgress, timesLostRacePerLev)]++;

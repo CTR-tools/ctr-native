@@ -26,8 +26,6 @@ void MEMCARD_ChecksumSave(u8 *saveBytes, int len)
 	int i;
 	int crc;
 	int end;
-	// NOTE(aalhendi): Retail recomputes each checksum-byte address in v0.
-	register u8 *checksumByte CTR_PSX_REGISTER("$2");
 
 	crc = 0;
 	// NOTE(aalhendi): Seed the index from the zero CRC register as retail does.
@@ -54,8 +52,6 @@ void MEMCARD_ChecksumSave(u8 *saveBytes, int len)
 	// write checksum to data (last 2 bytes),
 	// swap endians to throw off hackers,
 	// which didn't really throw anyone off at all
-	CTR_PSX_ADD_POINTER_OFFSET(checksumByte, saveBytes, i);
-	checksumByte[0] = (u8)(crc >> 8);
-	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(checksumByte, saveBytes, i);
-	checksumByte[1] = (u8)crc;
+	saveBytes[i++] = (u8)(crc >> 8);
+	saveBytes[i] = (u8)crc;
 }

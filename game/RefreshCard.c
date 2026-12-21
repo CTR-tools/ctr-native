@@ -341,13 +341,12 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	profileCard->ghostProfile_current.trackTime = clampedTime;
 }
 
-int RefreshCard_GhostDecodeByte(int value)
+int RefreshCard_GhostDecodeByte(int rawValue)
 {
 	// NOTE(aalhendi): Retail keeps the unmasked argument in a0 while testing
 	// the byte-sized value in v1, then remasks a0 on each arithmetic path.
 	// The complemented constants preserve its add-and-sign-extend sequence.
-	register int rawValue CTR_PSX_REGISTER("$4") = value;
-	u8 byte = value;
+	u8 byte = rawValue;
 
 	if (byte == '-')
 	{

@@ -231,7 +231,7 @@ stage1:
 			{
 				u16 *spuIndexArr = SBHEADER_GETARR(loopHeader);
 				u32 spuOffset = (u32)spuIndexArr[secondIndex] << 2;
-				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(sae, spuBase, spuOffset);
+				sae = (void *)((size_t)spuOffset + (size_t)spuBase);
 
 				if (sae->spuAddr == 0)
 				{

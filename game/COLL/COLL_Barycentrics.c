@@ -82,10 +82,9 @@
 	} while (0)
 #endif
 
-void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v2, const SVec3 *point)
+void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *output, const SVec3 *v1, const SVec3 *v2, const SVec3 *point)
 {
 	// NOTE(aalhendi): Local bindings anchor operands; native keeps ordinary C values.
-	register SVec3 *output CTR_PSX_REGISTER("$4") = out;
 	const SVec3 *origin = v1;
 	const SVec3 *endpoint = v2;
 	const SVec3 *sample = point;
@@ -102,7 +101,6 @@ void COLL_FIXED_TRIANGL_Barycentrics(SVec3 *out, const SVec3 *v1, const SVec3 *v
 	register s32 shiftPastTwelve CTR_PSX_REGISTER("$10");
 	register s32 negativeShift CTR_PSX_REGISTER("$10");
 
-	CTR_PSX_KEEP_VALUE(output);
 	{
 		register s32 pointX CTR_PSX_REGISTER("$1");
 		s32 pointY;

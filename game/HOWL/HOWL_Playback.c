@@ -99,10 +99,9 @@ void howl_PlayAudio_Update(void)
 	Channel_UpdateChannels();
 }
 
-void howl_InitChannelAttr_EngineFX(struct EngineFX *engineFX, struct ChannelAttr *attr, int vol, int LR, int distort)
+void howl_InitChannelAttr_EngineFX(struct EngineFX *engineFX, struct ChannelAttr *output, int vol, int LR, int distort)
 {
 	register struct EngineFX *source CTR_PSX_REGISTER("$17") = engineFX;
-	register struct ChannelAttr *output CTR_PSX_REGISTER("$18") = attr;
 	u32 volume = vol_FX;
 	register u32 pitch CTR_PSX_REGISTER("$2");
 
@@ -204,8 +203,6 @@ void howl_PauseAudio(void)
 	{
 		struct LinkedList *takenList = &channelTaken;
 		struct Item *member;
-		// NOTE(aalhendi): The clear mask reuses the retail channel-ID scratch.
-		register u32 clearMask CTR_PSX_REGISTER("$3");
 		int backupIndex;
 		struct ChannelStats *snapshot;
 		u32 *updateFlags;
@@ -218,7 +215,6 @@ void howl_PauseAudio(void)
 		updateFlags = &ChannelUpdateFlags[channelID];
 		backupNext = curr->link.links.next;
 		*updateFlags |= HOWL_CHANNEL_UPDATE_OFF;
-		clearMask = ~HOWL_CHANNEL_UPDATE_KEY_ON;
 		oldCount = numBackup_ChannelStats;
 		pendingFlags = &ChannelUpdateFlags[curr->channelID];
 		backupIndex = oldCount;
@@ -226,7 +222,7 @@ void howl_PauseAudio(void)
 		numBackup_ChannelStats = oldCount;
 		snapshot = &channelStatsCurr[backupIndex];
 		// NOTE(aalhendi): Retain the second indexed flag read before the snapshot.
-		*(volatile u32 *)pendingFlags &= clearMask;
+		*(volatile u32 *)pendingFlags &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
 		*snapshot = *curr;
 		LIST_RemoveMember(takenList, member);
 		LIST_AddBack(&channelFree, (struct Item *)curr);

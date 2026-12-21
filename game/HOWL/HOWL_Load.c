@@ -231,8 +231,7 @@ int howl_SetSong(int songID)
 		u16 *songOffsets = howl_songOffsets;
 		u16 *slot;
 		songLoadStage = 0;
-		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(slot, songOffsets, byteOffset);
+		slot = (void *)((size_t)byteOffset + (size_t)songOffsets);
 		offset = *slot;
 	}
 	songSectorOffset = offset;

@@ -256,7 +256,7 @@ void MainFreeze_ConfigDrawNPC105(s16 startX, s16 startY, s16 radius, int angleSt
 		// NOTE(aalhendi): Retail reads one table word for both sine and cosine.
 		trigOffset = ANG_MODULO_HALF_PI(currAngle) * sizeof(struct TrigTable);
 		MAIN_FREEZE_LOAD_TRIG_BASE(trigPage, trigBase, trigOffset);
-		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(trigAddress, trigBase, trigOffset);
+		trigAddress = (void *)((size_t)trigOffset + (size_t)trigBase);
 		trigPacked = CTR_ReadU32LE(trigAddress);
 		if ((currAngle & ANG_QUADRANT_BIT) != 0)
 		{
@@ -486,13 +486,12 @@ void MainFreeze_ConfigSetupEntry(void)
 	{
 		int namcoIndex;
 		s16 ownerIndex;
-		register int textX CTR_PSX_REGISTER("$5") = 0x100;
+		int textX = 0x100;
 		int textY;
-		register char **strings CTR_PSX_REGISTER("$3");
-		CTR_PSX_DEPEND_VALUE(isNamcoArg, textX);
+		char **strings;
 		namcoIndex = isNamcoArg;
 		textY = posY_MultiLine[namcoIndex * 2];
-		CTR_PSX_LOAD_WORD_AFTER(strings, lngStrings, textY);
+		strings = lngStrings;
 
 		DecalFont_DrawMultiLine(strings[LNG_CENTER_THE_CONTROLLER_AND_PRESS_BUTTON], textX, textY, 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 
@@ -1436,9 +1435,9 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	rowOffset = menu->rowSelected * 3;
 	rows = menu->rows;
 	rowOffset <<= 1;
-	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(row, rows, rowOffset);
+	row = (void *)((size_t)rowOffset + (size_t)rows);
 	optionsID = 14;
-	CTR_PSX_LOAD_SIGNED_HALF(signedStringID, row, 0, row->stringIndex);
+	signedStringID = row->stringIndex;
 	CTR_PSX_LOAD_UNSIGNED_HALF(stringID, row, 0, row->stringIndex);
 
 	// stringID 14: "OPTIONS"

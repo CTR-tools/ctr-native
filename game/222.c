@@ -61,7 +61,7 @@ void AA_EndEvent_DrawMenu(void)
 	struct Driver *driver;
 	struct GameTracker **gameTrackerSlot;
 	struct GameTracker *raceGameTracker;
-	register struct GameTracker *adventureGameTracker CTR_PSX_REGISTER("$5");
+	struct GameTracker *adventureGameTracker;
 	register struct PushBuffer *pushBuffer CTR_PSX_REGISTER("$22");
 	struct UiElement2D *hudArray;
 	struct Instance *hudC;
@@ -166,11 +166,7 @@ void AA_EndEvent_DrawMenu(void)
 		}
 		else
 		{
-			register s32 tokenRewardBit CTR_PSX_REGISTER("$3");
-
-			tokenRewardBit = adventureGameTracker->levelID + ADV_REWARD_FIRST_CTR_TOKEN;
-
-			if (CHECK_ADV_BIT(advProgress.rewards, tokenRewardBit))
+			if (CHECK_ADV_BIT(advProgress.rewards, adventureGameTracker->levelID + ADV_REWARD_FIRST_CTR_TOKEN))
 			{
 				ctrAnimationFrame = framesSinceRaceEnded;
 				ctrUnlockedFlyoutStartFrame = AA_CTR_ALREADY_UNLOCKED_FLYOUT_FRAME;
