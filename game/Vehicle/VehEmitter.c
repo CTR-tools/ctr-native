@@ -1,4 +1,6 @@
 #include "VehCommon.h"
+#include <platform/config/native_config.h>
+#include <platform/graphics/native_draw_distance.h>
 
 #define VEH_EMITTER_STRING_INNER(value) #value
 #define VEH_EMITTER_STRING(value)       VEH_EMITTER_STRING_INNER(value)
@@ -160,6 +162,7 @@ struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR
 	}
 
 	VehPhysForce_ScaleParticle(d, p);
+	p->renderDepthLimit = (s16)NativeDrawDistance_ExhaustLimit(p->renderDepthLimit, g_config.increaseDrawDistance);
 	p->axis[0].startVal += exhaustPos->vx - exhaustVel->vx;
 	p->axis[0].velocity = (s16)exhaustVel->vx;
 	p->axis[1].startVal += exhaustPos->vy - exhaustVel->vy;

@@ -884,7 +884,8 @@ static int RenderBucket_WriteAlphaScale(struct Instance *inst, struct InstDrawPe
 	// NOTE(aalhendi): Source-backs QueueDraw's 0x80070a5c depth-fade alpha gate.
 	if ((instFlags & DEPTH_FADE) != 0)
 	{
-		int depthFade = RenderBucket_MipsSll(viewDepth, 1);
+		int fadeDepth = NativeDrawDistance_TurboFadeDepth(viewDepth, g_config.increaseDrawDistance && RenderPose_IsTurboFrame(inst));
+		int depthFade = RenderBucket_MipsSll(fadeDepth, 1);
 		int firstReject = RenderBucket_MipsSub(depthFade, 0x1000);
 
 		if (firstReject > 0)
