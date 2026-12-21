@@ -989,16 +989,6 @@ static void DrawLevelOvr1P_CopySourceVertex(struct DrawLevelOvr1PScratchVertex *
 	DrawLevelOvr1P_CopyColorWord(projected->color_hi, vertex->color_hi);
 }
 
-// Culling must use the same subpixel corners as rasterization. Subdivision
-// reuses scratch slots, so carry the projection alongside each packed corner.
-static NativeProjectionVertex levelScreen[CTR_SCRATCHPAD_SIZE / sizeof(u32)];
-
-static NativeProjectionVertex *LevelScreen_Slot(const void *xy)
-{
-	const uintptr_t offset = (uintptr_t)xy - (uintptr_t)CTR_SCRATCHPAD_BASE;
-	return offset < CTR_SCRATCHPAD_SIZE ? &levelScreen[offset / sizeof(u32)] : NULL;
-}
-
 static u32 LevelScreen_Depth(int slot)
 {
 	return g_config.renderer == RENDERER_NATIVE ? levelProjection.corners[slot].depth : MFC2(17 + slot);
@@ -1027,13 +1017,6 @@ static void LevelScreen_Copy(void *dst, const void *src)
 	{
 		*to = *from;
 	}
-}
-
-static NativeProjectionVertex LevelScreen_Read(const s16 *xy)
-{
-	const NativeProjectionVertex *point = LevelScreen_Slot(xy);
-	const u32 packed = CTR_PackS16Pair(xy[0], xy[1]);
-	return point && point->value == packed ? *point : (NativeProjectionVertex){xy[0], xy[1], 0, packed};
 }
 
 static void DrawLevelOvr1P_CopyProjectedScreenDepth(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src)
@@ -2156,21 +2139,30 @@ static u32 DrawLevelOvr1P_SelectRawPrimitiveCode(u32 uv1Word, u32 semiTransCode,
 	return ((uv1Word & 0x00600000) != 0x00600000) ? semiTransCode : opaqueCode;
 }
 
-static void DrawLevelOvr1P_EmitDirectFace(struct PrimMem *primMem, u32 *otEntry, const struct QuadBlock *block,
+static int DrawLevelOvr1P_SubmitNativeFace(struct PrimMem *primMem, u32 *otEntry, unsigned words)
+{
+	if (!words)
+	{
+		return 0;
+	}
+	u32 *packet = primMem->cursor;
+	DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, NativeCommand_Header(words), otEntry);
+	primMem->cursor = packet + words + 1;
+	return 1;
+}
+
+static int DrawLevelOvr1P_EmitDirectFace(struct PrimMem *primMem, u32 *otEntry, const struct QuadBlock *block,
                                          const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                          int count, u32 code, u32 uv0, u32 uv1, u32 uv2)
 {
 	void *packet = primMem->cursor;
-	if (LevelFaces_Record(packet, block, projected, indices, count, code, projected != DrawLevelOvr1P_GetScratchVertices()))
+	if (g_config.renderer == RENDERER_NATIVE)
 	{
-		struct NativeLevelCommand *cmd = packet;
-		cmd->uv[0] = uv0;
-		cmd->uv[1] = uv1;
-		cmd->uv[2] = uv2;
-		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, NativeCommand_Header(NATIVE_LEVEL_WORDS), otEntry);
-		primMem->cursor = cmd + 1;
+		unsigned words = LevelFaces_PrepareDirect(primMem, block, projected, indices, count, code, uv0, uv1, uv2,
+		                                          projected != DrawLevelOvr1P_GetScratchVertices());
+		return DrawLevelOvr1P_SubmitNativeFace(primMem, otEntry, words);
 	}
-	else if (count == 4)
+	if (count == 4)
 	{
 		DrawLevelOvr1P_WriteProjectedGT4(packet, projected, indices, code, uv0, uv1, uv2);
 		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, 12u << 24, otEntry);
@@ -2182,6 +2174,7 @@ static void DrawLevelOvr1P_EmitDirectFace(struct PrimMem *primMem, u32 *otEntry,
 		DrawLevelOvr1P_AddRawPrimToOt(primMem, packet, 9u << 24, otEntry);
 		primMem->cursor = (POLY_GT3 *)packet + 1;
 	}
+	return 1;
 }
 
 static int DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -2201,8 +2194,7 @@ static int DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(struct PushB
 	(void)texture;
 	u32 code = primCodeOverride >= 0 ? (u32)primCodeOverride : DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x3e, 0x3c);
 
-	DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, indices, 4, code, uv0, uv1, uv2);
-	return 1;
+	return DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, indices, 4, code, uv0, uv1, uv2);
 }
 
 static int DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOt(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -2231,8 +2223,7 @@ static int DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(struct PushBu
 	(void)texture;
 	u32 code = primCodeOverride >= 0 ? (u32)primCodeOverride : DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x36, 0x34);
 
-	DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, indices, 3, code, uv0, uv1, uv2);
-	return 1;
+	return DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, indices, 3, code, uv0, uv1, uv2);
 }
 
 static int DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOt(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -2642,31 +2633,6 @@ static s32 DrawLevelOvr1P_ProjectClipTriangle(struct DrawLevelOvr1PScratchVertex
 	return nclip;
 }
 
-static int DrawLevelOvr1P_EmitNativeClip(struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *emit,
-                                        const struct NativeQuadPoint *points, int count, u32 code, u32 uv0, u32 uv1)
-{
-	struct NativeClippedFace *cmd = primMem->cursor;
-	if ((u8 *)(cmd + 1) > (u8 *)primMem->end)
-	{
-		return 0;
-	}
-	*cmd = (struct NativeClippedFace){.geometry = {
-	    .code = NATIVE_CLIPPED_FACE | (code & NATIVE_QUAD_BLEND) | (count == 3 ? NATIVE_CLIPPED_TRIANGLE : 0),
-	    .page = uv1 >> 16, .clut = uv0 >> 16,
-	}};
-	for (int i = 0; i < count; i++)
-	{
-		const int corner = count == 4 && i >= 2 ? 5 - i : i;
-		cmd->geometry.points[i] = points[corner];
-		cmd->geometry.uv[i][0] = (u8)emit[corner].flags;
-		cmd->geometry.uv[i][1] = (u8)(emit[corner].flags >> 8);
-		memcpy(i ? cmd->colors[i - 1] : cmd->geometry.rgb, emit[corner].color_hi, 3);
-	}
-	DrawLevelOvr1P_AddRawPrimToOt(primMem, cmd, NativeCommand_Header(NATIVE_CLIPPED_WORDS), otEntry);
-	primMem->cursor = cmd + 1;
-	return 1;
-}
-
 static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimMem *primMem, u32 *otEntry, const struct DrawLevelOvr1PScratchVertex *projected,
                                              const int *indices, const struct DrawLevelOvr1PClipRecord *record);
 
@@ -2706,7 +2672,8 @@ static int Ovr226_800aad44_EmitClipRecordGT4(struct PushBuffer *pb, struct PrimM
 
 	if (g_config.renderer == RENDERER_NATIVE)
 	{
-		return DrawLevelOvr1P_EmitNativeClip(primMem, otEntry, emit, points, len(emit), code, uv0, uv1);
+		unsigned words = LevelFaces_PrepareProjected(primMem, emit, NULL, points, len(emit), code, uv0, uv1);
+		return DrawLevelOvr1P_SubmitNativeFace(primMem, otEntry, words);
 	}
 	DrawLevelOvr1P_WriteClipRecordGT4(prim, emit, code, uv0, uv1, uv2);
 	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 12u << 24, otEntry);
@@ -2743,7 +2710,8 @@ static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimM
 
 	if (g_config.renderer == RENDERER_NATIVE)
 	{
-		return DrawLevelOvr1P_EmitNativeClip(primMem, otEntry, emit, points, len(emit), code, uv0, uv1);
+		unsigned words = LevelFaces_PrepareProjected(primMem, emit, NULL, points, len(emit), code, uv0, uv1);
+		return DrawLevelOvr1P_SubmitNativeFace(primMem, otEntry, words);
 	}
 	DrawLevelOvr1P_WriteClipRecordGT3(prim, emit, code, uv0, uv1, uv2);
 	DrawLevelOvr1P_AddRawPrimToOt(primMem, prim, 9u << 24, otEntry);
@@ -4736,8 +4704,7 @@ static int Ovr226_800a4034_EmitGround4x1GT3Raw(struct PushBuffer *pb, struct Pri
 	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
 	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x36, 0x34);
 
-	DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, triIndices, 3, code, uv0, uv1, uv2);
-	return 1;
+	return DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, triIndices, 3, code, uv0, uv1, uv2);
 }
 
 static int Ovr226_800a40b8_EmitGround4x1GT4Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -4760,8 +4727,7 @@ static int Ovr226_800a40b8_EmitGround4x1GT4Raw(struct PushBuffer *pb, struct Pri
 	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
 	u32 code = DrawLevelOvr1P_SelectRawPrimitiveCode(uv1, 0x3e, 0x3c);
 
-	DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, indices, 4, code, uv0, uv1, uv2);
-	return 1;
+	return DrawLevelOvr1P_EmitDirectFace(primMem, otEntry, block, projected, indices, 4, code, uv0, uv1, uv2);
 }
 
 static int Ovr226_800a402c_DispatchGround4x1DirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -9192,8 +9158,7 @@ static int Ovr226_800a27dc_EmitWaterListGT3Raw(struct PushBuffer *pb, struct Pri
 	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
 	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
 
-	DrawLevelOvr1P_EmitDirectFace(primMem, inheritedOtEntry, block, projected, triIndices, 3, 0x36, uv0, uv1, uv2);
-	return 1;
+	return DrawLevelOvr1P_EmitDirectFace(primMem, inheritedOtEntry, block, projected, triIndices, 3, 0x36, uv0, uv1, uv2);
 }
 
 static int Ovr226_800a2850_EmitWaterListGT4Raw(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
@@ -9212,8 +9177,7 @@ static int Ovr226_800a2850_EmitWaterListGT4Raw(struct PushBuffer *pb, struct Pri
 	u32 uv1 = DrawLevelOvr1P_Scratch()->uv.uv1.packed;
 	u32 uv2 = DrawLevelOvr1P_Scratch()->uv.uv2.packed;
 
-	DrawLevelOvr1P_EmitDirectFace(primMem, inheritedOtEntry, block, projected, indices, 4, 0x3e, uv0, uv1, uv2);
-	return 1;
+	return DrawLevelOvr1P_EmitDirectFace(primMem, inheritedOtEntry, block, projected, indices, 4, 0x3e, uv0, uv1, uv2);
 }
 
 static int Ovr226_800a27b8_EmitWaterListDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,

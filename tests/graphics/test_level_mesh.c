@@ -360,6 +360,11 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	grid[3].depth = 0;
 	CTR_TEST_CHECK(!LevelFaces_Record(&cmd, block, grid, corners, 4, 0x3c, false) && nativeLevelFaces.pointCount == 8,
 	               "a later clipped corner rejects the entire displaced face before allocating points");
+	struct NativeClippedFace projected;
+	struct PrimMem mem = {.cursor = &projected, .end = &projected + 1};
+	CTR_TEST_CHECK(LevelFaces_PrepareDirect(&mem, block, grid, corners, 4, 0x3c, 0, 0, 0, false) == NATIVE_CLIPPED_WORDS &&
+	               projected.geometry.code == NATIVE_CLIPPED_FACE && nativeLevelFaces.pointCount == 8,
+	               "zero depth uses a projected native face without allocating grid points");
 	grid[3].depth = 100;
 	grid[2].color_hi[1] = 0;
 	residentMesh.animated[0] = true;
@@ -377,8 +382,48 @@ static void TestOpaqueFaces(struct mesh_info *source)
 	drawingMesh = NULL;
 }
 
+u8 *gCTRNativeScratchpadBase;
+
+static void TestProjectedFaces(void)
+{
+	struct DrawLevelOvr1PScratchVertex grid[4] = {0};
+	const int indices[] = {2, 0, 3, 1};
+	struct NativeClippedFace cmd;
+	struct PrimMem mem = {.cursor = &cmd, .end = &cmd + 1};
+	gCTRNativeScratchpadBase = (u8 *)grid;
+	for (int i = 0; i < 4; i++)
+	{
+		grid[i].posScreen[0] = i;
+		grid[i].flags = 0x1000 + i;
+		grid[i].color_hi[0] = 50 + i;
+		*LevelScreen_Slot(grid[i].posScreen) = (NativeProjectionVertex){i + 0.25f, 0, 100 + i, i};
+	}
+	CTR_TEST_CHECK_EQ(LevelFaces_PrepareDirect(&mem, NULL, grid, indices, 4, 0x3e, 0x12341002, 0x56781000, 0x10011003, false),
+	                  NATIVE_CLIPPED_WORDS, "a view without a resident mesh retains a native quad");
+	CTR_TEST_CHECK(cmd.geometry.code == (NATIVE_CLIPPED_FACE | NATIVE_QUAD_BLEND) &&
+	               cmd.geometry.clut == 0x1234 && cmd.geometry.page == 0x5678, "texture and blend survive");
+	const int order[] = {2, 0, 1, 3};
+	for (int i = 0; i < 4; i++)
+	{
+		int source = order[i];
+		const u8 *rgb = i ? cmd.colors[i - 1] : cmd.geometry.rgb;
+		CTR_TEST_CHECK(cmd.geometry.points[i].x == source + 0.25f && cmd.geometry.points[i].w == 100 + source &&
+		               rgb[0] == 50 + source && cmd.geometry.uv[i][0] == source && cmd.geometry.uv[i][1] == 16,
+		               "quad strip preserves subpixel positions, depth, shading and UVs together");
+	}
+	CTR_TEST_CHECK_EQ(LevelFaces_PrepareDirect(&mem, NULL, grid, indices, 3, 0x34, 0x1002, 0x1000, 0x1003, true),
+	                  NATIVE_CLIPPED_WORDS, "unregistered triangle stays native");
+	CTR_TEST_CHECK(cmd.geometry.code == (NATIVE_CLIPPED_FACE | NATIVE_CLIPPED_TRIANGLE) &&
+	               cmd.geometry.points[2].x == 3.25f, "triangle keeps its third corner");
+	mem.end = (u8 *)(&cmd + 1) - 1;
+	CTR_TEST_CHECK(!LevelFaces_PrepareDirect(&mem, NULL, grid, indices, 4, 0x3c, 0, 0, 0, false) &&
+	               cmd.geometry.code == (NATIVE_CLIPPED_FACE | NATIVE_CLIPPED_TRIANGLE), "short buffer rejects the entire face");
+	gCTRNativeScratchpadBase = NULL;
+}
+
 int main(void)
 {
+	TestProjectedFaces();
 	TestGridTextureLod();
 	TestSurfaceUvSeams();
 	TestSurfaceRepeat();

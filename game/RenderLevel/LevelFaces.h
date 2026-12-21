@@ -4,6 +4,8 @@
 #include "LevelMesh.h"
 #include "LevelPositions.h"
 #include <platform/graphics/native_level_faces.h>
+#include <platform/graphics/native_projected_quad.h>
+#include <platform/native_projection.h>
 
 static struct LevelMesh residentMesh;
 static struct LevVertex *residentVertices;
@@ -292,6 +294,77 @@ static inline bool LevelFaces_Record(void *packet, const struct QuadBlock *block
 	nativeLevelFaces.matched++;
 #endif
 	return true;
+}
+
+// Culling must use the same subpixel corners as rasterization. Subdivision
+// reuses scratch slots, so carry the projection alongside each packed corner.
+static NativeProjectionVertex levelScreen[CTR_SCRATCHPAD_SIZE / sizeof(u32)];
+
+static NativeProjectionVertex *LevelScreen_Slot(const void *xy)
+{
+	const uintptr_t offset = (uintptr_t)xy - (uintptr_t)CTR_SCRATCHPAD_BASE;
+	return offset < CTR_SCRATCHPAD_SIZE ? &levelScreen[offset / sizeof(u32)] : NULL;
+}
+
+static NativeProjectionVertex LevelScreen_Read(const s16 *xy)
+{
+	const NativeProjectionVertex *point = LevelScreen_Slot(xy);
+	const u32 packed = CTR_PackS16Pair(xy[0], xy[1]);
+	return point && point->value == packed ? *point : (NativeProjectionVertex){xy[0], xy[1], 0, packed};
+}
+
+// Clipping supplies newly projected points in face order. Direct faces already
+// have projected corners in the indexed scratch grid.
+static inline unsigned LevelFaces_PrepareProjected(struct PrimMem *primMem, const struct DrawLevelOvr1PScratchVertex *emit,
+                                                    const int *indices, const struct NativeQuadPoint *points,
+                                                    int count, u32 code, u32 uv0, u32 uv1)
+{
+	struct NativeClippedFace *cmd = primMem->cursor;
+	if ((u8 *)(cmd + 1) > (u8 *)primMem->end)
+	{
+		return 0;
+	}
+	*cmd = (struct NativeClippedFace){.geometry = {
+	    .code = NATIVE_CLIPPED_FACE | (code & NATIVE_QUAD_BLEND) | (count == 3 ? NATIVE_CLIPPED_TRIANGLE : 0),
+	    .page = uv1 >> 16, .clut = uv0 >> 16,
+	}};
+	for (int i = 0; i < count; i++)
+	{
+		const int corner = count == 4 && i >= 2 ? 5 - i : i;
+		const struct DrawLevelOvr1PScratchVertex *vertex = &emit[indices ? indices[corner] : corner];
+		if (points)
+		{
+			cmd->geometry.points[i] = points[corner];
+		}
+		else
+		{
+			const NativeProjectionVertex v = LevelScreen_Read(vertex->posScreen);
+			cmd->geometry.points[i] = (struct NativeQuadPoint){v.x, v.y, v.w};
+		}
+		cmd->geometry.uv[i][0] = (u8)vertex->flags;
+		cmd->geometry.uv[i][1] = (u8)(vertex->flags >> 8);
+		memcpy(i ? cmd->colors[i - 1] : cmd->geometry.rgb, vertex->color_hi, 3);
+	}
+	return NATIVE_CLIPPED_WORDS;
+}
+
+static inline unsigned LevelFaces_PrepareDirect(struct PrimMem *primMem, const struct QuadBlock *block,
+                                                 const struct DrawLevelOvr1PScratchVertex *grid, const int *indices,
+                                                 int count, u32 code, u32 uv0, u32 uv1, u32 uv2, bool subdivided)
+{
+	struct NativeLevelCommand *cmd = primMem->cursor;
+	if ((u8 *)(cmd + 1) > (u8 *)primMem->end)
+	{
+		return 0;
+	}
+	if (!LevelFaces_Record(cmd, block, grid, indices, count, code, subdivided))
+	{
+		return LevelFaces_PrepareProjected(primMem, grid, indices, NULL, count, code, uv0, uv1);
+	}
+	cmd->uv[0] = uv0;
+	cmd->uv[1] = uv1;
+	cmd->uv[2] = uv2;
+	return NATIVE_LEVEL_WORDS;
 }
 
 #endif
