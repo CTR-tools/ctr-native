@@ -4392,6 +4392,7 @@ static bool DrawLevelOvr1P_SubmitTiles(struct PrimMem *memory, u32 *ot, const st
 		cmd->corners[1] = corner + 1;
 		cmd->corners[2] = corner + LEVEL_TILE_STRIDE + 1;
 		cmd->corners[3] = corner + LEVEL_TILE_STRIDE;
+		LevelFaces_ApplyPriority(cmd, block);
 		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), ot);
 	}
 	memory->cursor = cmd;
@@ -8001,6 +8002,7 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		static const u8 columns[2][4] = {{0, 4, 8, 2}, {4, 1, 3, 8}};
 		const u8 (*tiles)[4] = repeat == LEVEL_REPEAT_ROWS ? rows : columns;
 		memcpy(cmd->corners, tiles[0], sizeof(cmd->corners));
+		LevelFaces_ApplyPriority(cmd, block);
 		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), LevelOrder_Slot(pb, block, slot));
 		cmd[1] = cmd[0];
 		cmd++;
@@ -8009,6 +8011,7 @@ static bool DrawLevelOvr1P_SubmitSurface(struct PushBuffer *pb, struct PrimMem *
 		residentMesh.surfaceDraws++;
 #endif
 	}
+	LevelFaces_ApplyPriority(cmd, block);
 	DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), LevelOrder_Slot(pb, block, slot));
 	memory->cursor = cmd + 1;
 #if defined(CTR_DIAGNOSTICS)
@@ -8596,6 +8599,7 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 		const struct TextureLayout *texture = mid + LevelSurface_MidLod(lod, farthest, inlineDetail);
 		struct NativeLevelCommand *cmd = memory->cursor;
 		LevelFaces_GridCommand(cmd, base, corners, texture, first, second, mirror, DrawLevelOvr1P_SurfaceBlend(texture));
+		LevelFaces_ApplyPriority(cmd, block);
 		if (animated)
 		{
 			cmd->corners[0] |= NATIVE_LEVEL_GENERATED;

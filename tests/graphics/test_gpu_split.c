@@ -771,12 +771,13 @@ int main(void)
 	level.command.code = NATIVE_LEVEL_QUAD | NativeLevel_ViewBits(3);
 	memset(level.command.base, 0, sizeof(level.command.base));
 	level.command.corners[0] = NATIVE_LEVEL_GENERATED | 2;
-	level.command.corners[1] = 0;
+	level.command.corners[1] = 4 << NATIVE_LEVEL_PRIORITY_SHIFT;
 	level.command.corners[2] = 3;
 	level.command.corners[3] = 1;
 	int start = s_gpu.levelCount;
 	NativeGpu_TryNativePacket(tag, tag->len);
-	CTR_TEST_CHECK(t[start].source == 7 && t[start + 1].source == 7 && t[start + 1].format == TF_8_BIT, "generated quad copies format and source");
+	CTR_TEST_CHECK(t[start].source == (7 | (4 << 3)) && t[start + 1].source == t[start].source && t[start + 1].format == TF_8_BIT,
+	               "both sign triangles retain priority, camera, generated source and format");
 	CTR_TEST_CHECK(!memcmp(t[start].corners, (u8[]){2,0,1}, 3) && !memcmp(t[start+1].corners, (u8[]){0,1,3}, 3),
 	               "generated triangles retain point indices and winding");
 	level.command.corners[3] = 4;
