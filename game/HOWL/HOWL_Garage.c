@@ -34,8 +34,6 @@ void Garage_Enter(int charId)
 	s32 charRight;
 	s32 charLeft;
 	s32 volume;
-	// NOTE(aalhendi): Keep the count argument in a0 across the signed volume reload.
-	register u32 *arg CTR_PSX_REGISTER("$4");
 	s32 LR;
 	s32 gone;
 	if (charId >= 8)
@@ -67,10 +65,9 @@ void Garage_Enter(int charId)
 			garageSounds->LR = LR;
 			if (*soundIDs != 0)
 			{
-				arg = &countSlot->soundIDCount;
 				volume = garageSounds->volume;
 				// NOTE(aalhendi): The retail word combines the signed volume low word with pan/distortion.
-				OtherFX_RecycleNew(arg, *soundIDs, ((u32)volume << 16) | 0x8080);
+				OtherFX_RecycleNew(&countSlot->soundIDCount, *soundIDs, ((u32)volume << 16) | 0x8080);
 				continue;
 			}
 		}
@@ -82,9 +79,8 @@ void Garage_Enter(int charId)
 			garageSounds->LR = 0x3c;
 			if (*soundIDs != 0)
 			{
-				arg = &countSlot->soundIDCount;
 				volume = garageSounds->volume;
-				OtherFX_RecycleNew(arg, *soundIDs, ((u32)volume << 16) | 0x803c);
+				OtherFX_RecycleNew(&countSlot->soundIDCount, *soundIDs, ((u32)volume << 16) | 0x803c);
 				continue;
 			}
 		}
@@ -96,9 +92,8 @@ void Garage_Enter(int charId)
 			garageSounds->LR = 0xc3;
 			if (*soundIDs != 0)
 			{
-				arg = &countSlot->soundIDCount;
 				volume = garageSounds->volume;
-				OtherFX_RecycleNew(arg, *soundIDs, ((u32)volume << 16) | 0x80c3);
+				OtherFX_RecycleNew(&countSlot->soundIDCount, *soundIDs, ((u32)volume << 16) | 0x80c3);
 				continue;
 			}
 		}

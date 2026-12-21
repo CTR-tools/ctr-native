@@ -1,5 +1,11 @@
 #include <common.h>
 
+#if defined(CTR_NATIVE)
+#define BOTS_ADD_POINTER_OFFSET(result, base, offset) ((result) = (void *)((char *)(base) + (offset)))
+#else
+#define BOTS_ADD_POINTER_OFFSET(result, base, offset) __asm__("addu %0,%1,%2" : "=r"(result) : "r"(base), "r"(offset))
+#endif
+
 #define AS(x) ((s16)(x))
 struct BotsData
     g_botsData =
@@ -1233,7 +1239,7 @@ static inline void BOTS_Adv_LerpDifficulty(s16 **dstSlot, s16 factor, s16 initia
 		s32 blend;
 		s32 quotient;
 		hiPointer = (void *)((char *)((const u8 *)hi) + (offset));
-		CTR_PSX_ADD_POINTER_OFFSET(loPointer, (const u8 *)lo, offset);
+		BOTS_ADD_POINTER_OFFSET(loPointer, (const u8 *)lo, offset);
 		hiValue = BOTS_ReadDifficultyHalf((const s16 *)hiPointer);
 		loValue = BOTS_ReadDifficultyHalf((const s16 *)loPointer);
 		hiValue = hiValue - loValue;
@@ -1242,7 +1248,7 @@ static inline void BOTS_Adv_LerpDifficulty(s16 **dstSlot, s16 factor, s16 initia
 		quotient = blend / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 		next = i + 1;
 		i = next;
-		CTR_PSX_ADD_POINTER_OFFSET(output, loopDst, offset);
+		BOTS_ADD_POINTER_OFFSET(output, loopDst, offset);
 		*output = BOTS_ReadDifficultyUnsignedHalf((const s16 *)loPointer) + quotient;
 	} while (next < BOTS_MAX_KARTS);
 }
@@ -1274,7 +1280,7 @@ static inline void BOTS_Adv_LerpCupDifficulty(s16 factor, s16 *sourceHi, s16 *so
 		s32 blend;
 		s32 quotient;
 		hiPointer = (void *)((char *)((const u8 *)hi) + (offset));
-		CTR_PSX_ADD_POINTER_OFFSET(loPointer, (const u8 *)lo, offset);
+		BOTS_ADD_POINTER_OFFSET(loPointer, (const u8 *)lo, offset);
 		hiValue = BOTS_ReadDifficultyHalf((const s16 *)hiPointer);
 		loValue = BOTS_ReadDifficultyHalf((const s16 *)loPointer);
 		hiValue = hiValue - loValue;
@@ -1283,7 +1289,7 @@ static inline void BOTS_Adv_LerpCupDifficulty(s16 factor, s16 *sourceHi, s16 *so
 		quotient = blend / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 		next = i + 1;
 		i = next;
-		CTR_PSX_ADD_POINTER_OFFSET(output, loopDst, offset);
+		BOTS_ADD_POINTER_OFFSET(output, loopDst, offset);
 		*output = BOTS_ReadDifficultyUnsignedHalf((const s16 *)loPointer) + quotient;
 	} while (next < BOTS_MAX_KARTS);
 }

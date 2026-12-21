@@ -33,7 +33,6 @@ static void MainFrame_RegisterGpuLinkRanges(struct GameTracker *gGT)
 void MainFrame_ResetDB(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 {
 	s32 i;
-	register struct GameTracker *frameTracker CTR_PSX_REGISTER("$6");
 	(void)gGamepads;
 
 	LOAD_Hub_Main(ptrBigfile1);
@@ -50,12 +49,9 @@ void MainFrame_ResetDB(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	CTR_EmptyFunc_MainFrame_ResetDB();
 	DecalGlobal_EmptyFunc_MainFrame_ResetDB(gGT);
 	ClearOTagR(gGT->otSwapchainDB[gGT->swapchainIndex], GAME_TRACKER->numPlyrCurrGame << 10 | 6);
-	// NOTE(aalhendi): Keep retail's tracker register and per-iteration player-count load.
-	frameTracker = GAME_TRACKER;
-	for (i = 0; i < frameTracker->numPlyrCurrGame; i++)
+	for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
 	{
-		CTR_PSX_RELOAD(frameTracker->numPlyrCurrGame);
-		gGT->pushBuffer[i].ptrOT = (u32 *)((u8 *)gGT->otSwapchainDB[gGT->swapchainIndex] + ((frameTracker->numPlyrCurrGame - i - 1) * 0x1000 + 0x18));
+		gGT->pushBuffer[i].ptrOT = (u32 *)((u8 *)gGT->otSwapchainDB[gGT->swapchainIndex] + ((GAME_TRACKER->numPlyrCurrGame - i - 1) * 0x1000 + 0x18));
 	}
 	for (; i < 4; i++)
 	{

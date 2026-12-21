@@ -2267,7 +2267,6 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 	register s32 posX CTR_PSX_REGISTER("$16");
 	register s32 posY CTR_PSX_REGISTER("$17");
 	register s32 posZ CTR_PSX_REGISTER("$18");
-	register s32 gteValue CTR_PSX_REGISTER("$7");
 	int speed;
 	int flags;
 
@@ -2314,28 +2313,20 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 		switch (numTires)
 		{
 		case 4:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_LEFT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_FRONT_Z;
-			MTC2(gteValue, 1);
+			MTC2(CTR_PackS16Pair(VEH_EMITTER_TIRE_LEFT_X, VEH_EMITTER_TERRAIN_TIRE_Y), 0);
+			MTC2(VEH_EMITTER_TIRE_FRONT_Z, 1);
 			break;
 		case 3:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_RIGHT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_FRONT_Z;
-			MTC2(gteValue, 1);
+			MTC2(CTR_PackS16Pair(VEH_EMITTER_TIRE_RIGHT_X, VEH_EMITTER_TERRAIN_TIRE_Y), 0);
+			MTC2(VEH_EMITTER_TIRE_FRONT_Z, 1);
 			break;
 		case 2:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_LEFT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_BACK_Z;
-			MTC2(gteValue, 1);
+			MTC2(CTR_PackS16Pair(VEH_EMITTER_TIRE_LEFT_X, VEH_EMITTER_TERRAIN_TIRE_Y), 0);
+			MTC2(VEH_EMITTER_TIRE_BACK_Z, 1);
 			break;
 		default:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_RIGHT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_BACK_Z;
-			MTC2(gteValue, 1);
+			MTC2(CTR_PackS16Pair(VEH_EMITTER_TIRE_RIGHT_X, VEH_EMITTER_TERRAIN_TIRE_Y), 0);
+			MTC2(VEH_EMITTER_TIRE_BACK_Z, 1);
 			break;
 		}
 
@@ -2363,8 +2354,7 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 				velocityY = CTR_MipsSll(velocityY, 16);
 				packedVelocity |= (u32)velocityY;
 				MTC2(packedVelocity, 0);
-				gteValue = (u16)p->axis[2].velocity;
-				MTC2(gteValue, 1);
+				MTC2((u16)p->axis[2].velocity, 1);
 				CTR_PSX_GTE_PIPELINE_DELAY();
 				gte_rtv0();
 				posX = MFC2_S(25);

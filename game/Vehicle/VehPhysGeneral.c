@@ -994,15 +994,12 @@ int VehPhysGeneral_LerpQuarterStrength(int current, int desired)
 	return result;
 }
 
-int VehPhysGeneral_LerpToForwards(struct Driver *d, int currentAngle, int currentVelocity, int targetAngle)
+int VehPhysGeneral_LerpToForwards(struct Driver *driver, int currentAngle, int currentVelocity, int targetAngle)
 {
-	register struct Driver *driver CTR_PSX_REGISTER("$17") = d;
 	int velocity = currentVelocity;
 	int target = targetAngle;
 	b32 mirrored = false;
 	int desiredVelocity;
-
-	CTR_PSX_KEEP_VALUE(driver);
 
 	driver->turnAngleLerpTarget = 0;
 	if ((target < 0) || ((target == 0 && (currentAngle < 0))))

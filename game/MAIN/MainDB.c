@@ -2,9 +2,6 @@
 
 int MainDB_GetClipSize(u32 levelID, int numPlyrCurrGame)
 {
-	// NOTE(aalhendi): Keep the shared result in v0 so GCC retains the retail return join.
-	register s32 clipSize CTR_PSX_REGISTER("$2");
-
 	switch (levelID)
 	{
 	case ADVENTURE_GARAGE:
@@ -17,18 +14,15 @@ int MainDB_GetClipSize(u32 levelID, int numPlyrCurrGame)
 		return 2500;
 	case PAPU_PYRAMID:
 	case POLAR_PASS:
-		clipSize = 2500;
 		if (numPlyrCurrGame < 3)
 		{
-			clipSize = 3000;
+			break;
 		}
-		break;
+		return 2500;
 	default:
-		clipSize = 3000;
 		break;
 	}
-	CTR_PSX_KEEP_VALUE_RELAXED(clipSize);
-	return clipSize;
+	return 3000;
 }
 
 void MainDB_PrimMem(struct PrimMem *primMem, u32 sizeInput)

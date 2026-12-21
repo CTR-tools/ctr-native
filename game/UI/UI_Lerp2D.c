@@ -36,17 +36,9 @@ void UI_Lerp2D_Angular(SVec2 *pos, s16 drawnPosition, s16 absolutePosition, s16 
 
 void UI_Lerp2D_HUD(s16 *pos, s16 startX, s16 startY, s16 endX, s16 endY, s32 curFrame, s16 endFrame)
 {
-	// NOTE(aalhendi): Keep the divisor live and split Y sign extension around the endpoint's retail word load.
-	register s32 duration CTR_PSX_REGISTER("$3") = endFrame;
-	s32 deltaX = curFrame * ((s32)startX - (s32)endX) / duration;
-	u32 startYHigh = (u32)startY << 16;
-	s32 deltaY;
-	CTR_PSX_OBSERVE_VALUE(endY);
-	deltaY = curFrame * ((s16)(startYHigh >> 16) - (s32)endY) / duration;
-
 	// NOTE(aalhendi): HUD timers count down, so zero is the destination rather than the starting point.
-	pos[0] = endX + deltaX;
-	pos[1] = endY + deltaY;
+	pos[0] = endX + (curFrame * (startX - endX)) / endFrame;
+	pos[1] = endY + (curFrame * (startY - endY)) / endFrame;
 }
 
 void UI_Lerp2D_Linear(s16 *pos, s16 startX, s16 startY, s16 endX, s16 endY, s32 curFrame, s16 endFrame)
