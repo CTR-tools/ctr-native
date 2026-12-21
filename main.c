@@ -234,14 +234,6 @@ int main(int argc, char *argv[])
 #endif
 
 	NativeBench_ConfigureFromArgs(argc, argv);
-	for (int i = 1; i < argc; i++)
-	{
-		if (strcmp(argv[i], "--native-renderer") == 0)
-		{
-			NativeConfig_StartNativeTrial();
-			Platform_Log("Native renderer trial, config.ini saving disabled for this session.\n");
-		}
-	}
 	NativeConfig_BeginRenderFrame();
 	if (capturingPreview)
 	{

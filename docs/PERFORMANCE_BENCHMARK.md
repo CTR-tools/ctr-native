@@ -150,7 +150,7 @@ preparation, vertex upload and split submission. Submission includes the
 triangle draw calls. CPU timings can include driver waits and do not measure
 GPU execution directly.
 
-Use `--bench-parallel-sectors` with `--native-renderer` to test a single
+Use `--bench-parallel-sectors` with `renderer = Native` to test a single
 worker on one-player tracks with more than 3,072 blocks. It prepares depths
 while the main thread draws models. Each interpolated camera gets a separate
 job. Check the log for parallel batches and compare `sector_wait_ms` and
@@ -159,6 +159,9 @@ work moved to the worker. With `--bench-redraws`, work is measured per tick
 including the extra draws. This does not measure monitor refresh rate.
 
 ## Comparing
+
+For `--grid16` and `--suite`, select Native in the graphics menu or set
+`renderer = Native` in the graphics section of `config.ini` before running the baseline.
 
 ### 16-kart race start on Windows
 

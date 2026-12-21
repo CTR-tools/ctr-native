@@ -28,7 +28,7 @@ TRACKS = {
 
 def suite_args():
     return {name: ["--bench-level", level, "--bench-frames", "250", "--bench-no-vsync",
-                   "--bench-unpaced", "--native-renderer"] for name, level in TRACKS.items()}
+                   "--bench-unpaced"] for name, level in TRACKS.items()}
 
 
 def window(grid16):
@@ -37,7 +37,7 @@ def window(grid16):
 
 def grid_args():
     return {name: ["--bench-level", TRACKS[name], "--bench-frames", "360",
-                   "--bench-no-vsync", "--bench-unpaced", "--native-renderer",
+                   "--bench-no-vsync", "--bench-unpaced",
                    "--bench-grid16", "--perf-reference", "645"]
             for name in ("dingo-canyon", "sunset-vista")}
 
@@ -80,6 +80,17 @@ def variant_args(snapshot):
     if snapshot.get("settings", {}).get("detail"):
         args.append("--perf-detail")
     return args
+
+
+def verified_log(path, raster):
+    log = (path / "run.log").read_text(errors="replace")
+    # Only the standalone raster benchmark requests a mesh independently of the renderer.
+    if "[LevelMesh] verified" not in log:
+        hint = "check the diagnostics build" if raster else "check renderer = Native and the diagnostics build"
+        raise ValueError(f"{path}: missing native mesh; {hint}")
+    if raster and "[Projection] raster=GPU fp32" not in log:
+        raise ValueError(f"{path}: missing native raster")
+    return log.splitlines()
 
 
 def run(name, previous, repeats, suite=False, grid16=False, parallel_sectors=False, detail=False):
@@ -125,6 +136,7 @@ def run(name, previous, repeats, suite=False, grid16=False, parallel_sectors=Fal
                            stderr=subprocess.STDOUT, check=True, timeout=180)
         if not (out / "summary.txt").exists() or inputs() != settings["inputs"]:
             raise ValueError(f"{out}: missing summary or changed inputs")
+        verified_log(out, raster=not track)
 
 
 def rows(path):
@@ -214,14 +226,11 @@ def measure(path, level=None, grid16=False, detail=False):
         raise ValueError(f"{path}: inconsistent presentation")
     gpu = [r for r in rows(path/"gpu_frame_times.csv") if start <= int(r["frame_index"]) < start+count]
     gpu_ms = stats.mean(float(r["gpu_ms"]) for r in gpu) if sorted(int(r["frame_index"]) for r in gpu) == ids else None
-    log = (path/"run.log").read_text(errors="replace").splitlines()
+    log = verified_log(path, raster=level is None)
     def line(key):
         return next(v for v in log if key in v)
     if level is not None and level.isdecimal() and any(r["level_id"] != level for r in frames):
         raise ValueError(f"{path}: wrong track, expected {level}")
-    marker = "[Projection] raster=GPU fp32" if level is None else "Native renderer trial,"
-    if not any(marker in v for v in log) or not any("[LevelMesh] verified" in v for v in log):
-        raise ValueError(f"{path}: missing native raster or mesh")
     scene = [[r[k] for k in ("timer", "level_id", "game_mode1", "num_plyr")] for r in frames]
     env = [line("*Video adapter:"), line("*OpenGL version:"), list(sizes.pop()),
            hashlib.sha256(json.dumps(scene).encode()).hexdigest()]

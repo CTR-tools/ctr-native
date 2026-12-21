@@ -37,7 +37,6 @@ class SeriesTests(unittest.TestCase):
         self.assertEqual(len(runs), 4 * len(tracks))
         for track, flags in tracks.items():
             self.assertEqual([v for _, t, v in runs if t == track], list("abba"))
-            self.assertIn("--native-renderer", flags)
             self.assertNotIn("--bench-full-detail", flags)
             self.assertEqual(flags[flags.index("--bench-level") + 1], series.TRACKS[track])
 
@@ -116,13 +115,15 @@ class SeriesTests(unittest.TestCase):
             self.assertEqual((result["mean"], result["p95"], result["gpu"]), (4, 5, 2))
             with self.assertRaisesRegex(ValueError, "wrong track"):
                 series.measure(root, "7")
-            with self.assertRaisesRegex(ValueError, "missing native"):
-                series.measure(root, "local:sunset-vista")
-            with (root / "run.log").open("a") as log:
-                log.write("Native renderer trial, config.ini saving disabled for this session.\n")
             self.assertEqual(series.measure(root, "local:sunset-vista")["geometry_ms"], 2.5)
             write("gpu_frame_times.csv", [dict(frame_index=1, gpu_ms=1)])
             self.assertIsNone(series.measure(root)["gpu"])
+            (root / "run.log").write_text("[LevelMesh] verified\n")
+            with self.assertRaisesRegex(ValueError, "missing native raster"):
+                series.measure(root)
+            (root / "run.log").write_text("")
+            with self.assertRaisesRegex(ValueError, "missing native mesh"):
+                series.measure(root, "local:sunset-vista")
             write("frame_times.csv", frames[:-1])
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 series.measure(root)

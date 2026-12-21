@@ -375,7 +375,6 @@ The renderer can skip overdue images, but sustained work beyond the simulation b
 PGXP combines subpixel motion with perspective-correct textures.
 The experimental `Native` renderer offers smooth subpixel motion and perspective-correct textures
 in single-player and split-screen for up to four players.
-Launch with `--native-renderer` to try Native without saving changes to `config.ini` for that session.
 Menu text, highlights, HUD icons, gauges, race lights, final lap banners and fades can animate between ticks.
 The pause menu continues animating over the frozen scene. New or ambiguous elements and changed glyphs
 use the current artwork immediately. Prerecorded frames keep their original cadence. Extra frames pause during loading and debug replay
