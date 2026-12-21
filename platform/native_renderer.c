@@ -530,7 +530,8 @@ static void NativeRenderer_PrepareScene(void)
 	}
 	else
 	{
-		glClear(GL_STENCIL_BUFFER_BIT);
+		NativeRenderer_SetScissorState(0);
+		glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 	}
 	NativePerf_DetailEnd(NATIVE_DETAIL_GL_SEED, seedStart);
 	NativeRenderer_SetViewPort(0, 0, s_mainRenderTarget.width, s_mainRenderTarget.height);
@@ -720,6 +721,12 @@ internal void NativeRenderer_UpdatePresentationViewport(void)
 	s_presentViewport.y = (g_windowHeight - viewportH) / 2;
 }
 
+// Only the confirmed and interpolated scenes draw the level mesh.
+static GLenum NativeRenderer_StencilFormat(const struct NativeRenderTarget *target)
+{
+	return target == &s_mainRenderTarget || target == &s_sampleTarget ? GL_DEPTH24_STENCIL8 : GL_STENCIL_INDEX8;
+}
+
 internal void NativeRenderer_InitRenderTarget(struct NativeRenderTarget *target)
 {
 	target->texture = (TextureID)-1;
@@ -732,13 +739,15 @@ internal void NativeRenderer_InitRenderTarget(struct NativeRenderTarget *target)
 
 	glGenRenderbuffers(1, &target->stencilBuffer);
 	glBindRenderbuffer(GL_RENDERBUFFER, target->stencilBuffer);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, 1, 1);
+	const GLenum format = NativeRenderer_StencilFormat(target);
+	glRenderbufferStorage(GL_RENDERBUFFER, format, 1, 1);
 	glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
 	glGenFramebuffers(1, &target->framebuffer);
 	glBindFramebuffer(GL_FRAMEBUFFER, target->framebuffer);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target->texture, 0);
-	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, target->stencilBuffer);
+	const GLenum attachment = format == GL_DEPTH24_STENCIL8 ? GL_DEPTH_STENCIL_ATTACHMENT : GL_STENCIL_ATTACHMENT;
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER, target->stencilBuffer);
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 	{
 		NATIVE_RENDERER_ERROR("%s\n", "failed to create RGBA/stencil render target");
@@ -776,7 +785,7 @@ internal void NativeRenderer_EnsureRenderTarget(struct NativeRenderTarget *targe
 	glBindTexture(GL_TEXTURE_2D, 0);
 
 	glBindRenderbuffer(GL_RENDERBUFFER, target->stencilBuffer);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, width, height);
+	glRenderbufferStorage(GL_RENDERBUFFER, NativeRenderer_StencilFormat(target), width, height);
 	glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
 	target->width = width;
@@ -876,7 +885,7 @@ internal void NativeRenderer_LoadRenderTargetFromVRAM(struct NativeRenderTarget 
 		sourceHeight = 1;
 	}
 	NativeRenderer_DrawVRAMRegion(x, y, sourceWidth, sourceHeight);
-	glClear(GL_STENCIL_BUFFER_BIT);
+	glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 	glEnable(GL_STENCIL_TEST);
 
 	if (s_boundVertexBuffer >= 0)
@@ -1188,9 +1197,12 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 // divide but makes the rasteriser interpolate varyings in perspective, which is
 // the perspective-correct texture mapping the option asks for. Affine polygons
 // keep w at 0 and multiply by 1, so this is a no-op in Classic.
+// Level commands map eye distance to 1 - 1/w in the depth buffer, clamping
+// the first unit to the near plane without clipping already projected faces.
 #define GTE_PERSPECTIVE_CORRECTION                                                                          \
 	"	gl_Position = Projection * vec4(screen.xy, 0.0, 1.0);\n" \
-	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n"
+	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n" \
+	"	if (gl_VertexID >= COMMAND_FIRST) gl_Position.z = gl_Position.w - 2.0 * min(gl_Position.w, 1.0);\n"
 
 #define GTE_VERTEX_SHADER                                                                                          \
 	"	attribute vec4 a_position; // x, y, PGXP w, unused\n"                                                       \
@@ -2547,7 +2559,7 @@ void NativeRenderer_Clear(int x, int y, int w, int h, u8 r, u8 g, u8 b)
 	NativeRenderer_SetScissorState(1);
 	glScissor(scissorX, scissorY, scissorW, scissorH);
 	glClearColor(NativeRenderer_PSXColorComponentFloat(r), NativeRenderer_PSXColorComponentFloat(g), NativeRenderer_PSXColorComponentFloat(b), 0.0f);
-	glClear(GL_COLOR_BUFFER_BIT);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	if (previousScissorEnabled)
 	{
@@ -2725,6 +2737,7 @@ void NativeRenderer_SetOffscreenState(const RECT16 *offscreenRect, int enable)
 		return;
 	}
 
+	NativeRenderer_EnableDepth(0);
 	if (enable)
 	{
 		if (s_previousOffscreenState)
@@ -3072,7 +3085,14 @@ internal void NativeRenderer_EnableDepth(int enable)
 
 	s_previousDepthMode = enable;
 
-	glDisable(GL_DEPTH_TEST);
+	if (enable)
+	{
+		glEnable(GL_DEPTH_TEST);
+	}
+	else
+	{
+		glDisable(GL_DEPTH_TEST);
+	}
 }
 
 void NativeRenderer_SetStencilMode(int drawPrim)
@@ -3145,7 +3165,6 @@ void NativeRenderer_SetBlendMode(BlendMode blendMode)
 	if (blendMode == BM_NONE)
 	{
 		glDisable(GL_BLEND);
-		NativeRenderer_EnableDepth(1);
 	}
 	else
 	{
@@ -3153,7 +3172,6 @@ void NativeRenderer_SetBlendMode(BlendMode blendMode)
 		{
 			glEnable(GL_BLEND);
 		}
-		NativeRenderer_EnableDepth(0);
 		if (blendMode != s_configuredBlend)
 		{
 			NativeRenderer_ConfigureBlend(blendMode);
@@ -3253,12 +3271,16 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertice
 
 void NativeRenderer_EndSubmission(void)
 {
+	NativeRenderer_EnableDepth(0);
 	NativeRenderer_MarkPhase(NATIVE_PHASE_SUBMIT);
 }
 
 void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
+	// Retail depth biases can reverse disjoint surfaces. Keep OT order for
+	// equal depths, blended passes and everything outside the level mesh.
+	NativeRenderer_EnableDepth(level && !s_previousOffscreenState && s_previousBlendMode == BM_NONE);
 	if (commandBound != level)
 	{
 		glBindVertexArray(level ? commandArray : s_glVertexArray[s_boundVertexBuffer]);
