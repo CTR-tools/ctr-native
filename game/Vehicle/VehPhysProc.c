@@ -1,5 +1,13 @@
 #include "VehCommon.h"
 
+#if defined(CTR_NATIVE)
+#define VEH_PHYS_PROC_LOAD_STACK_WORD(result, byteOffset, nativeValue) ((result) = (nativeValue))
+#define VEH_PHYS_PROC_NEGATE(result, value)                            ((result) = CTR_MipsNegLo(value))
+#else
+#define VEH_PHYS_PROC_LOAD_STACK_WORD(result, byteOffset, nativeValue) __asm__ volatile("lw %0," #byteOffset "($sp)" : "=r"(result) : : "memory")
+#define VEH_PHYS_PROC_NEGATE(result, value)                            __asm__("subu %0,$0,%1" : "=r"(result) : "r"(value))
+#endif
+
 // budget: 4624
 // curr: 4380
 
@@ -429,7 +437,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 			goto airborneHazard;
 		}
 
-		CTR_PSX_LOAD_STACK_WORD(approximateSpeedRaw, 32, approximateSpeed);
+		VEH_PHYS_PROC_LOAD_STACK_WORD(approximateSpeedRaw, 32, approximateSpeed);
 		trigForce = approximateSpeedRaw < VEH_PHYS_PROC_HAZARD_LOW_SPEED_THRESHOLD;
 		// Touching the ground at speed applies the clock-waddle feedback.
 		if (trigForce != 0)
@@ -1055,7 +1063,7 @@ CheckJumpDone:
 	gasSquareNoCross:
 		CTR_PSX_FORGET_VALUE(approximateSpeedRaw);
 		trigForce = VehPhysJoystick_ReturnToRest(stickRY, VEH_PHYS_PROC_STICK_CENTER, 0);
-		CTR_PSX_NEGATE(gasScratchValue, trigForce);
+		VEH_PHYS_PROC_NEGATE(gasScratchValue, trigForce);
 		if (gasScratchValue <= 0)
 		{
 			goto gasSquareNonPositive;
@@ -1107,7 +1115,7 @@ CheckJumpDone:
 	gasNoBrakeNoCross:
 		CTR_PSX_FORGET_VALUE(approximateSpeedRaw);
 		trigForce = VehPhysJoystick_ReturnToRest((int)buttonsTapped, VEH_PHYS_PROC_STICK_CENTER, 0);
-		CTR_PSX_NEGATE(gasScratchValue, trigForce);
+		VEH_PHYS_PROC_NEGATE(gasScratchValue, trigForce);
 		if (gasScratchValue < 0)
 		{
 			goto gasPositiveStick;

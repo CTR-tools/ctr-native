@@ -1,4 +1,12 @@
 #include <common.h>
+
+#if defined(CTR_NATIVE)
+#define UI_CUP_STANDINGS_OBSERVE_LO_GR(value) ((void)(value))
+#else
+// NOTE(aalhendi): Observe the actual multiply result in LO and a general
+// register. Reload owns the transfer; this empty contract emits no CPU opcode.
+#define UI_CUP_STANDINGS_OBSERVE_LO_GR(value) __asm__ volatile("" : : "l"(value), "r"(value))
+#endif
 extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
 
 int cupPositionPerPlayer[8] = {0, 1, 2, 3, 4, 5, 6, 7};
@@ -272,7 +280,7 @@ void UI_CupStandings_InputAndDraw(void)
 						s32 rowStep = (viewport->rect.w - 128) >> 2;
 						s32 rowProduct = rowStep * i;
 						iconTargetX = (u16)viewport->rect.x;
-						CTR_PSX_OBSERVE_LO_GR(rowProduct);
+						UI_CUP_STANDINGS_OBSERVE_LO_GR(rowProduct);
 						iconColumnOffset = rowProduct + UI_CUP_STANDINGS_ICON_LEFT_MARGIN;
 						goto AddIconColumnOffset;
 					}

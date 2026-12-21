@@ -1,5 +1,16 @@
 #include <common.h>
 
+#if defined(CTR_NATIVE)
+#define LOAD_TEN_STAGES_AND_MASK_NONZERO(result, mask, value) ((result) = ((mask) & (value)), (result) != 0)
+#else
+#define LOAD_TEN_STAGES_AND_MASK_NONZERO(result, mask, value) \
+	({                                                        \
+		(result) = (mask);                                    \
+		__asm__ volatile("and %0,%1,%0" : "+r"(result) : "r"(value)); \
+		(result) != 0;                                        \
+	})
+#endif
+
 struct Model *g_podiumModels[8];
 
 char s_HUB_ALLOC[0xC] = "HUB ALLOC";
@@ -237,7 +248,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			lod = LOAD_LEVEL_LOD_1P;
 		}
 		// if relic, or time trial
-		else if (CTR_PSX_AND_MASK_NONZERO(lodMaskResult, TIME_TRIAL | RELIC_RACE, lodGameMode1))
+		else if (LOAD_TEN_STAGES_AND_MASK_NONZERO(lodMaskResult, TIME_TRIAL | RELIC_RACE, lodGameMode1))
 		{
 			lod = LOAD_LEVEL_LOD_RELIC;
 		}

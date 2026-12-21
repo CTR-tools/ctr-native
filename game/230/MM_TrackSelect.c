@@ -1,5 +1,18 @@
 #include <common.h>
 
+#if defined(CTR_NATIVE)
+#define MM_TRACK_SELECT_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
+	do                                                                                                           \
+	{                                                                                                            \
+		(void)(page);                                                                                            \
+		(void)(dependency);                                                                                      \
+		(value) = (s16)(nativeValue);                                                                            \
+	} while (0)
+#else
+#define MM_TRACK_SELECT_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
+	__asm__("lh %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page), "r"(dependency))
+#endif
+
 static char s_mm_loadedGhostData[0x18] = "loaded ghost data";
 
 struct MainMenu_LevelRow mm_arcadeTracks[0x12] = {
@@ -560,7 +573,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		enteringTransitions = mm_trackTransitions;
 		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(enteringFramePage, "mm_trackTransitionFrame", enteringTransitions);
 		slideFrames = MM_TRACK_SELECT_SLIDE_FRAMES;
-		CTR_PSX_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(enteringFrame, enteringFramePage, "mm_trackTransitionFrame", mm_trackTransitionFrame, slideFrames);
+		MM_TRACK_SELECT_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(enteringFrame, enteringFramePage, "mm_trackTransitionFrame", mm_trackTransitionFrame, slideFrames);
 		MM_TransitionInOut(enteringTransitions, enteringFrame, slideFrames);
 		if (CTR_PSX_PAGE_LVALUE(s16, enteringFramePage, MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET, mm_trackTransitionFrame) != 0)
 		{

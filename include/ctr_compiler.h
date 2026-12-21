@@ -70,12 +70,9 @@
 #define CTR_PSX_CLOBBER(registerName)                   ((void)0)
 #define CTR_PSX_KEEP_VALUE(value)                       ((void)(value))
 #define CTR_PSX_KEEP_VALUE_RELAXED(value)               ((void)(value))
-#define CTR_PSX_T9_OPERAND(value)                       ((void)(value))
 #define CTR_PSX_OBSERVE_VALUE(value)                    ((void)(value))
-#define CTR_PSX_OBSERVE_LO_GR(value)                    ((void)(value))
 #define CTR_PSX_OBSERVE_MEMORY(value)                   ((void)sizeof(value))
 #define CTR_PSX_ZERO_VALUE(value)                       ((value) = 0)
-#define CTR_PSX_AND_MASK_NONZERO(result, mask, value)   ((result) = ((mask) & (value)), (result) != 0)
 #define CTR_PSX_ZERO_VALUE_AFTER(value, first, second)  ((void)(first), (void)(second), (value) = 0)
 #define CTR_PSX_MEMORY_BARRIER()                        ((void)0)
 #define CTR_PSX_FORGET_VALUE(value)                     ((void)(value))
@@ -109,13 +106,6 @@
 		(void)(dependency);                                                                       \
 		(value) = (nativeValue);                                                                  \
 	} while (0)
-#define CTR_PSX_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
-	do                                                                                                   \
-	{                                                                                                    \
-		(void)(page);                                                                                    \
-		(void)(dependency);                                                                              \
-		(value) = (s16)(nativeValue);                                                                    \
-	} while (0)
 #define CTR_PSX_ADD_POINTER_OFFSET(result, base, offset)                         ((result) = (void *)((char *)(base) + (offset)))
 #define CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(result, base, offset)            ((result) = (void *)((char *)(base) + (offset)))
 #define CTR_PSX_ADD_POINTER_IMMEDIATE(result, base, byteOffset, nativeValue)     ((result) = (nativeValue))
@@ -128,29 +118,14 @@
 		(result) = (nativeValue);                                  \
 	} while (0)
 #define CTR_PSX_ADD_U32(result, lhs, rhs)                                        ((result) = (u32)(lhs) + (u32)(rhs))
-#define CTR_PSX_NEGATE_CHECKED(value)     \
-	do                                    \
-	{                                     \
-		if ((value) == (-2147483647 - 1)) \
-			CTR_TRAP();                   \
-		(value) = -(value);               \
-	} while (0)
 #define CTR_PSX_NEGATE_IN_PLACE(value)                                           ((value) = CTR_MipsNegLo(value))
-#define CTR_PSX_NEGATE(result, value)                                            ((result) = CTR_MipsNegLo(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                    ((result) = (value))
-#define CTR_PSX_LOAD_STACK_WORD(result, byteOffset, nativeValue)                 ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD(result, nativeValue)                                   ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_AFTER(result, nativeValue, dependency)                 ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_DELAYED(result, nativeValue)                           ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_VOLATILE(result, nativeValue)                          ((result) = (nativeValue))
 #define CTR_PSX_LOAD_SIGNED_BYTE(result, base, byteOffset, nativeValue)          ((result) = (s8)(nativeValue))
 #define CTR_PSX_LOAD_SIGNED_HALF(result, base, byteOffset, nativeValue)          ((result) = (s16)(nativeValue))
-#define CTR_PSX_LOAD_SIGNED_HALF_AFTER(result, base, byteOffset, nativeValue, dependency) \
-	do                                                                                    \
-	{                                                                                     \
-		(result) = (s16)(nativeValue);                                                    \
-		(void)(dependency);                                                               \
-	} while (0)
 #define CTR_PSX_LOAD_UNSIGNED_BYTE(result, base, byteOffset, nativeValue) ((result) = (u8)(nativeValue))
 #define CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, gpOffset, nativeValue, dependency) \
 	do                                                                                 \
@@ -168,7 +143,6 @@
 #define CTR_PSX_SHIFT_LEFT_IN_PLACE(value, shift)                         ((value) = CTR_MipsSll((value), (shift)))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              ((result) = CTR_MipsSra((value), (shift)))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 ((lvalue) = (s16)(value))
-#define CTR_PSX_SUBTRACT(result, lhs, rhs)                                ((result) = CTR_MipsSubLo((lhs), (rhs)))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register)                    CTR_WriteU32LE((address), (u32)MFC2_S(cop2Register))
 #define CTR_PSX_STORE_COP2_VEC3(address, xRegister, yRegister, zRegister) \
 	do                                                                    \
@@ -228,15 +202,9 @@
 #define CTR_PSX_CLOBBER(registerName)                                           __asm__ volatile("" : : : registerName)
 #define CTR_PSX_KEEP_VALUE(value)                                               __asm__ volatile("" : "+r"(value))
 #define CTR_PSX_KEEP_VALUE_RELAXED(value)                                       __asm__("" : "+r"(value))
-// NOTE(aalhendi): Constrain this operand only; the compiler still owns later moves and call preservation.
-#define CTR_PSX_T9_OPERAND(value)                                               __asm__("" : "+c"(value))
 #define CTR_PSX_OBSERVE_VALUE(value)                                            __asm__ volatile("" : : "r"(value))
-// NOTE(aalhendi): Observe the actual multiply result in LO and a general
-// register. Reload owns the transfer; this empty contract emits no CPU opcode.
-#define CTR_PSX_OBSERVE_LO_GR(value)                                            __asm__ volatile("" : : "l"(value), "r"(value))
 #define CTR_PSX_OBSERVE_MEMORY(value)                                           __asm__("" : : "m"(value))
 #define CTR_PSX_ZERO_VALUE(value)                                               __asm__("move %0,$0" : "=r"(value))
-#define CTR_PSX_AND_MASK_NONZERO(result, mask, value)                            ({ (result) = (mask); __asm__ volatile("and %0,%1,%0" : "+r"(result) : "r"(value)); (result) != 0; })
 #define CTR_PSX_ZERO_VALUE_AFTER(value, first, second)                          __asm__("move %0,$0" : "=r"(value) : "r"(first), "r"(second))
 #define CTR_PSX_MEMORY_BARRIER()                                                __asm__ volatile("" : : : "memory")
 #define CTR_PSX_FORGET_VALUE(value)                                             __asm__ volatile("" : "=r"(value) : "0"(value))
@@ -255,26 +223,19 @@
 #define CTR_PSX_LOAD_WORD_FROM_PAGE(value, page, symbolExpression, nativeValue) __asm__("lw %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page))
 #define CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
 	__asm__("lw %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page), "r"(dependency))
-#define CTR_PSX_LOAD_SIGNED_HALF_FROM_PAGE_AFTER(value, page, symbolExpression, nativeValue, dependency) \
-	__asm__("lh %0,%%lo(" symbolExpression ")(%1)" : "=r"(value) : "r"(page), "r"(dependency))
 #define CTR_PSX_ADD_POINTER_OFFSET(result, base, offset)                     __asm__("addu %0,%1,%2" : "=r"(result) : "r"(base), "r"(offset))
 #define CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(result, base, offset)        __asm__("addu %0,%2,%1" : "=r"(result) : "r"(base), "r"(offset))
 #define CTR_PSX_ADD_POINTER_IMMEDIATE(result, base, byteOffset, nativeValue) __asm__("addiu %0,%1,%2" : "=r"(result) : "r"(base), "I"(byteOffset))
 #define CTR_PSX_ADD_PAGE_OFFSET(result, page, offset, nativeValue)                 ((result) = (void *)((u32)(page) + (offset)))
 #define CTR_PSX_ADD_U32(result, lhs, rhs)                                    __asm__("addu %0,%z1,%z2" : "=r"(result) : "rJ"(lhs), "rJ"(rhs))
-#define CTR_PSX_NEGATE_CHECKED(value)                                              __asm__("sub %0,$0,%0" : "+r"(value))
 #define CTR_PSX_NEGATE_IN_PLACE(value)                                       __asm__("negu %0,%0" : "+r"(value))
-#define CTR_PSX_NEGATE(result, value)                                        __asm__("subu %0,$0,%1" : "=r"(result) : "r"(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                __asm__("li %0,%1" : "=r"(result) : "I"(value))
-#define CTR_PSX_LOAD_STACK_WORD(result, byteOffset, nativeValue)             __asm__ volatile("lw %0," #byteOffset "($sp)" : "=r"(result) : : "memory")
 #define CTR_PSX_LOAD_WORD(result, nativeValue)                               __asm__("lw %0,%1" : "=r"(result) : "m"(nativeValue))
 #define CTR_PSX_LOAD_WORD_AFTER(result, nativeValue, dependency)                   __asm__("lw %0,%1" : "=r"(result) : "m"(nativeValue), "r"(dependency))
 #define CTR_PSX_LOAD_WORD_DELAYED(result, nativeValue)                       __asm__ volatile("lw %0,%1\n\tnop" : "=r"(result) : "m"(nativeValue))
 #define CTR_PSX_LOAD_WORD_VOLATILE(result, nativeValue)                      __asm__ volatile("lw %0,%1" : "=r"(result) : "m"(nativeValue))
 #define CTR_PSX_LOAD_SIGNED_BYTE(result, base, byteOffset, nativeValue) __asm__("lb %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "m"(nativeValue))
 #define CTR_PSX_LOAD_SIGNED_HALF(result, base, byteOffset, nativeValue) __asm__("lh %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "m"(nativeValue))
-#define CTR_PSX_LOAD_SIGNED_HALF_AFTER(result, base, byteOffset, nativeValue, dependency) \
-	__asm__("lh %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "r"(dependency), "m"(nativeValue))
 #define CTR_PSX_LOAD_UNSIGNED_BYTE(result, base, byteOffset, nativeValue) __asm__("lbu %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "m"(nativeValue))
 // NOTE(aalhendi): This scheduling seam is used before any write to the loaded byte.
 #define CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, gpOffset, nativeValue, dependency) __asm__("lbu %0,%2($gp)" : "=r"(result) : "r"(dependency), "I"(gpOffset))
@@ -284,7 +245,6 @@
 #define CTR_PSX_SHIFT_LEFT_IN_PLACE(value, shift)                         __asm__("sll %0,%0,%1" : "+r"(value) : "I"(shift))
 #define CTR_PSX_SHIFT_RIGHT_ARITHMETIC(result, value, shift)              __asm__("sra %0,%1,%2" : "=r"(result) : "r"(value), "I"(shift))
 #define CTR_PSX_STORE_HALF(lvalue, value)                                 __asm__ volatile("sh %1,%0" : "=m"(lvalue) : "r"(value))
-#define CTR_PSX_SUBTRACT(result, lhs, rhs)             __asm__("subu %0,%1,%2" : "=r"(result) : "r"(lhs), "r"(rhs))
 #define CTR_PSX_STORE_COP2_WORD(address, cop2Register) __asm__ volatile("swc2 $" #cop2Register ",0(%0)" : : "r"(address) : "memory")
 #define CTR_PSX_STORE_COP2_VEC3(address, xRegister, yRegister, zRegister) \
 	__asm__ volatile("swc2 $" #xRegister ",0(%0)\n\t"                     \

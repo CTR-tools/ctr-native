@@ -1,5 +1,12 @@
 #include <common.h>
 
+#if defined(CTR_NATIVE)
+#define UI_ICON_T9_OPERAND(value) ((void)(value))
+#else
+// NOTE(aalhendi): Constrain this operand only; the compiler still owns later moves and call preservation.
+#define UI_ICON_T9_OPERAND(value) __asm__("" : "+c"(value))
+#endif
+
 char s_token[8] = "token";
 char s_relic1[8] = "relic1";
 char s_key1[8] = "key1";
@@ -163,7 +170,7 @@ void UI_WeaponBG_DrawShine(struct Icon *icon, s32 posX, s32 posY, struct PrimMem
 	topY = bottomY - stepY;
 	// NOTE(aalhendi): Keep the zero-translation operand in T9; GCC owns its preservation across AddPrim.
 	zeroX = 0;
-	CTR_PSX_T9_OPERAND(zeroX);
+	UI_ICON_T9_OPERAND(zeroX);
 	quadIndex = 0;
 	startX = posX;
 	startY = posY;

@@ -1,5 +1,19 @@
 #include "VehCommon.h"
 
+#if defined(CTR_NATIVE)
+#define VEH_PHYS_GEN_LOAD_SIGNED_HALF_AFTER(result, base, byteOffset, nativeValue, dependency) \
+	do                                                                                         \
+	{                                                                                          \
+		(result) = (s16)(nativeValue);                                                         \
+		(void)(dependency);                                                                    \
+	} while (0)
+#define VEH_PHYS_GEN_SUBTRACT(result, lhs, rhs) ((result) = CTR_MipsSubLo((lhs), (rhs)))
+#else
+#define VEH_PHYS_GEN_LOAD_SIGNED_HALF_AFTER(result, base, byteOffset, nativeValue, dependency) \
+	__asm__("lh %0,%2(%1)" : "=r"(result) : "r"(base), "I"(byteOffset), "r"(dependency), "m"(nativeValue))
+#define VEH_PHYS_GEN_SUBTRACT(result, lhs, rhs) __asm__("subu %0,%1,%2" : "=r"(result) : "r"(lhs), "r"(rhs))
+#endif
+
 char RNG_itemSetRace1[0x14] = {
     // 8/20 potion
     // 8/20 tnt
@@ -1167,7 +1181,7 @@ void VehPhysGeneral_JumpAndFriction(struct Thread *t, struct Driver *driverArg)
 		if (baseSpeed < 0)
 		{
 			turnDecrease = CTR_MipsNegLo(turnDecrease);
-			CTR_PSX_SUBTRACT(nextBaseSpeed, baseSpeedBits, turnDecrease);
+			VEH_PHYS_GEN_SUBTRACT(nextBaseSpeed, baseSpeedBits, turnDecrease);
 		}
 		d->baseSpeed = (s16)nextBaseSpeed;
 	}
@@ -2006,7 +2020,7 @@ int VehPhysGeneral_GetBaseSpeed(struct Driver *driver)
 	                             VEH_BASE_SPEED_STAT_OFFSET);
 #else
 	scaledSpeedStat = d->const_AccelSpeed_ClassStat;
-	CTR_PSX_LOAD_SIGNED_HALF_AFTER(statAdditional, d, offsetof(struct Driver, const_Speed_ClassStat), d->const_Speed_ClassStat, scaledSpeedStat);
+	VEH_PHYS_GEN_LOAD_SIGNED_HALF_AFTER(statAdditional, d, offsetof(struct Driver, const_Speed_ClassStat), d->const_Speed_ClassStat, scaledSpeedStat);
 	divideMagic |= 0x6667;
 	scaledSpeedStat = CTR_MipsSll(CTR_MipsSubLo(scaledSpeedStat, statAdditional), VEH_BASE_SPEED_STAT_BLEND_SHIFT);
 	__asm__("mult %1,%2" : "=h"(productHigh) : "r"(scaledSpeedStat), "r"(divideMagic));
