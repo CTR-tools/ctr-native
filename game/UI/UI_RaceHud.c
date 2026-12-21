@@ -51,7 +51,6 @@ enum
 	UI_TRACKER_BG_Y_SHIFT = 0xb,
 	UI_TRACKER_LOCK_ICON = 0x2d,
 	UI_TRACKER_BG_TRANSPARENCY = 1,
-	UI_TRACKER_POLY_G3_OT_TAG = 0x06000000,
 	UI_TRACKER_BORDER_CENTER_COLOR = 0x30ffffff,
 	UI_TRACKER_WARPBALL_BORDER_COLOR0 = 0x309c6900,
 	UI_TRACKER_WARPBALL_BORDER_COLOR2 = 0x30ffff00,
@@ -214,7 +213,6 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 			                        {arrowCenterX, arrowTipY - UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET},
 			                        {arrowCenterX + halfArrowWidth, arrowTipY - halfArrowHeight}};
 			ScreenPanel_Triangle(arrow, points, gradient, NATIVE_SCREEN_ARROW);
-			arrow->tag = NativeCommand_Header(NATIVE_SCREEN_TRIANGLE_WORDS);
 			AddPrim(gGT->pushBuffer[playerID].ptrOT, arrow);
 			continue;
 		}
@@ -505,7 +503,6 @@ UpdateTrackerState:
 			const Point edge[] = {{edgeX, tipY - sideHalfHeight}, {tipX, tipY}, {edgeX, tipY}};
 			ScreenPanel_Triangle(poly, edge, (u32[]){color0, UI_TRACKER_BORDER_CENTER_COLOR, color2}, NATIVE_SCREEN_TRIANGLE);
 			ot = gGT->pushBuffer[driverID].ptrOT;
-			poly->tag = UI_TRACKER_POLY_G3_OT_TAG;
 			AddPrim(ot, poly);
 
 			poly = primMem->cursor;
@@ -538,7 +535,6 @@ UpdateTrackerState:
 
 			const Point fill[] = {{edgeX, tipY}, {tipX, tipY}, {edgeX, tipY + sideHalfHeight}};
 			ScreenPanel_Triangle(poly, fill, (u32[]){color0, color1, color2}, NATIVE_SCREEN_TRIANGLE);
-			poly->tag = UI_TRACKER_POLY_G3_OT_TAG;
 			AddPrim(ot, poly);
 		}
 	}
