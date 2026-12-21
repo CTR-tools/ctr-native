@@ -3,6 +3,7 @@
 
 #include <platform/native_libgpu.c>
 #include <game/PushBuffer.c>
+#include <game/DecalMP.c>
 
 DRAWENV activeDrawEnv;
 DISPENV activeDispEnv;
@@ -196,8 +197,54 @@ static void CheckFades(void)
 	CTR_TEST_CHECK_EQ(first->fadeFromBlack_currentValue, FP_ONE, "zero step still clamps upward during pause");
 }
 
+void NativePgxp_BindWrittenXY(const void *dst, u32 value)
+{
+	(void)dst;
+	(void)value;
+	CtrTest_Bail("unexpected PGXP binding");
+}
+
+static void CheckKartDecal(void)
+{
+	static struct GameTracker game;
+	static struct DB db;
+	static struct
+	{
+		struct Instance inst;
+		struct InstDrawPerPlayer draws[2];
+	} kart;
+	POLY_FT4 packet = {0};
+	u32 ot = 0;
+	game.numPlyrCurrGame = 2;
+	game.backBuffer = &db;
+	game.pushBuffer[1].ptrOT = &ot;
+	struct DecalMPEntry *entry = &game.DecalMP[0];
+	entry->inst = &kart.inst;
+	entry->pb.cameraID = 1;
+	entry->renderW = entry->pb.renderBucketScreenSize.size.w = 32;
+	entry->renderH = entry->pb.renderBucketScreenSize.size.h = 24;
+	kart.draws[1].instFlags = 0x140;
+
+	db.primMem.cursor = &packet;
+	g_config.renderer = RENDERER_NATIVE;
+	SceneOrder_Begin(&ot, 1);
+	DecalMP_03(&game);
+	CTR_TEST_CHECK(SceneOrder_Command(&ot) == (const void *)&packet &&
+	               CTR_GPU_ReadTagWord(&packet) == NativeCommand_Header(NATIVE_SCREEN_FLAT_WORDS),
+	               "cached kart decal retains its native command header");
+	SceneOrder_Shutdown();
+
+	ot = 0;
+	db.primMem.cursor = &packet;
+	g_config.renderer = RENDERER_CLASSIC;
+	DecalMP_03(&game);
+	CTR_TEST_CHECK(getlen(&packet) == 9 && packet.code == 0x2d, "classic kart decal retains its FT4 packet");
+}
+
 int main(void)
 {
+	CTR_TEST_SECTION("split screen kart decals");
+	CheckKartDecal();
 	CTR_TEST_SECTION("host texture command headers");
 	DR_PSYX_TEX bind = {0};
 	g_config.renderer = RENDERER_NATIVE;
