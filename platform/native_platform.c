@@ -396,6 +396,7 @@ void Platform_BeginFrame(void)
 }
 
 static bool s_skipPresentation;
+static u64 s_confirmedAt;
 static void NativeScene_Finish(bool present);
 
 void Platform_EndFrame(void)
@@ -403,6 +404,7 @@ void Platform_EndFrame(void)
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_END_FRAME);
 	NativeGpu_SkipScreenRaster(false);
 	NativeScene_Finish(!s_skipPresentation);
+	s_confirmedAt = s_skipPresentation ? 0 : SDL_GetPerformanceCounter();
 	s_skipPresentation = false;
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_FRAME);
 }
@@ -566,6 +568,7 @@ void Platform_RebaseVBlanks(void)
 {
 	s_vblankClock = (struct NativeFrameClock){0};
 	s_sampleBudget = 0;
+	s_confirmedAt = 0;
 	s_paceQueuedSwap = false;
 	s_tickFrames.carry = 0;
 	s_skipPresentation = false;
@@ -749,7 +752,7 @@ static void Native_RefreshPresentation(void)
 }
 
 static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample draw, int phase,
-                                 u64 now, u64 target, u64 margin)
+                                 u64 now, u64 target, u64 margin, u64 deadline)
 {
 	if (!draw(game, phase))
 	{
@@ -768,7 +771,7 @@ static bool Native_PresentSample(struct GameTracker *game, PlatformDrawSample dr
 		Native_WaitUntilCounter(submit);
 	}
 	const u64 before = SDL_GetPerformanceCounter();
-	if (before > s_vblankClock.next + margin)
+	if (before > deadline)
 	{
 #if defined(CTR_DIAGNOSTICS)
 		s_sampleDropped++;
@@ -805,20 +808,27 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 	const u64 step = s_vblankClock.step;
 	const u64 start = s_vblankClock.next - (3 - remaining) * step;
 	const unsigned count = s_tickFrames.count;
+	const bool softwarePaced = !s_unlocked && !s_visualVsync && count > 2;
+	// Allow an in-flight draw to straddle the intermediate callback by at
+	// most a quarter of a display interval. Never wait past the callback.
+	const u64 slack = softwarePaced && remaining == 2 ? step / (2 * count) : 0;
+	const u64 deadline = s_vblankClock.next + slack + margin;
+	const u64 reserve = softwarePaced ? 0 : margin;
 	const bool retry = !s_unlocked && NativeFrameClock_RetryMidpoint(count, remaining, s_lastAttemptedSlot,
-	                                                               s_sampleBudget + margin, step, s_visualVsync);
+	                                                               s_sampleBudget + reserve, step, s_visualVsync);
 	unsigned slot = remaining == 2 ? 1 : count / 2 + !retry;
 	const unsigned end = remaining == 2 && count > 1 ? count / 2 + 1 : count;
 	int previousPhase = 0;
 	while (s_unlocked || slot < end)
 	{
 		const u64 now = SDL_GetPerformanceCounter();
-		if (!NativeFrameClock_CanSample(&s_vblankClock, now, s_sampleBudget + margin))
+		if (!NativeFrameClock_CanSample(&s_vblankClock, now, s_sampleBudget + reserve, slack))
 		{
 			break;
 		}
 		const u64 offset = s_unlocked ? now + s_sampleBudget - start : 2 * step * slot / count;
-		const u64 target = start + offset;
+		const u64 target = softwarePaced ? NativeFrameClock_SampleTarget(start, step, offset, count, s_confirmedAt)
+		                                 : start + offset;
 		if (!s_unlocked && !(retry && slot == count / 2) && now > target + margin)
 		{
 			slot++;
@@ -826,7 +836,7 @@ static void Native_TryPresent(struct GameTracker *game, unsigned remaining, Plat
 		}
 		s_lastAttemptedSlot = slot++;
 		const int phase = (int)(offset * FP_ONE / (2 * step));
-		if (phase <= previousPhase || phase >= FP_ONE || !Native_PresentSample(game, draw, phase, now, target, margin))
+		if (phase <= previousPhase || phase >= FP_ONE || !Native_PresentSample(game, draw, phase, now, target, margin, deadline))
 		{
 			break;
 		}

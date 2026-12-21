@@ -2000,12 +2000,18 @@ static void NativeGpu_EndCommands(void)
 
 static bool NativeGpu_DecodeList(u32 *const *items, size_t count)
 {
+	enum { PACKET_LOOKAHEAD = 16 };
 	const bool strict = g_config.renderer == RENDERER_NATIVE;
 	bool valid = true;
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_DRAW_OTAG_PARSE);
 	NativeGpu_BeginCommands(0);
 	for (size_t i = 0; i < count; i++)
 	{
+		// The list is contiguous, but depth sorting scatters the packet reads.
+		if (i + PACKET_LOOKAHEAD < count)
+		{
+			_mm_prefetch((const char *)items[i + PACKET_LOOKAHEAD], _MM_HINT_T0);
+		}
 		u32 *item = items[i];
 		// View and UI boundaries point at ordering slots. Their indices are
 		// not headers, even when the scene contains millions of entries.
