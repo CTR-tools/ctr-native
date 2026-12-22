@@ -31,6 +31,8 @@ mkdir -p "${DIST_DIR}"
 
 cmake -DPLATFORM=linux "-DDESTINATION=$PACKAGE_DIR" -P cmake/PackageResources.cmake
 cp "${BINARY_PATH}" "${PACKAGE_DIR}/"
+install -m 644 packaging/ctr-expanded.desktop "${PACKAGE_DIR}/"
+install -m 755 packaging/install-launcher.sh "${PACKAGE_DIR}/"
 
 cat >"${PACKAGE_DIR}/README.txt" <<EOF
 Crash Team Racing Expanded Linux x86 ${VERSION} build
@@ -46,6 +48,11 @@ assets/
 - Run:
 
 ./crash_team_racing_expanded
+
+Optional application menu shortcut:
+Run ./install-launcher.sh from the extracted folder without sudo.
+Run it again if you move the folder or extract a new release elsewhere.
+To uninstall the shortcut, remove the .desktop file printed by the script.
 
 The disc image must be the common single-track raw PSX BIN layout:
 MODE2/2352 sectors, with the data track starting at byte 0.

@@ -269,6 +269,29 @@ void NativeRenderer_RequestHiddenWindow(void)
 	s_hiddenWindow = true;
 }
 
+internal void NativeRenderer_SetWindowIcon(SDL_Window *window)
+{
+	// Windows uses the icon embedded in the executable.
+	if (SDL_strcmp(SDL_GetPlatform(), "Windows") == 0)
+	{
+		return;
+	}
+
+	const char *base = SDL_GetBasePath();
+	char *path = NULL;
+	if (!base || SDL_asprintf(&path, "%sresources/ctr-expanded.png", base) < 0)
+	{
+		return;
+	}
+	SDL_Surface *icon = SDL_LoadPNG(path);
+	SDL_free(path);
+	if (!icon || !SDL_SetWindowIcon(window, icon))
+	{
+		Platform_Log("[CTR Renderer] Could not set window icon: %s\n", SDL_GetError());
+	}
+	SDL_DestroySurface(icon);
+}
+
 internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen)
 {
 	SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
@@ -289,6 +312,11 @@ internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen
 	{
 		NATIVE_RENDERER_ERROR("%s\n", "Failed to initialise SDL window!");
 		return 0;
+	}
+
+	if (!s_hiddenWindow)
+	{
+		NativeRenderer_SetWindowIcon(g_window);
 	}
 
 	int major_version = 3;

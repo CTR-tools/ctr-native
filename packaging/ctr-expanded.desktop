@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Crash Team Racing Expanded
+Comment=Play Crash Team Racing Expanded
+Exec=crash_team_racing_expanded
+Icon=ctr-expanded
+Terminal=false
+Categories=Game;SportsGame;
+Keywords=CTR;Kart;Racing;

@@ -75,6 +75,9 @@ crash_team_racing_expanded/
 data track starting at byte 0. A 2048-byte ISO lacks the XA/STR data needed for audio
 and video. Renaming it to `.bin` won't restore that data.
 
+**Linux application menu.** Run `./install-launcher.sh` from the extracted folder to add the game
+and its icon to your application menu. Run it again if you move the folder or switch to a new release.
+
 **Linux requirements.** The 32-bit game requires glibc 2.34 or newer, 32-bit OpenGL,
 32-bit X11 or Wayland libraries and a 32-bit audio library. Both packages include xdelta3
 for offline patch import. On Linux the decoder runs as a separate x86-64 process.

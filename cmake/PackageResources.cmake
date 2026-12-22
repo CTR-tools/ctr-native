@@ -4,6 +4,9 @@ if(NOT DESTINATION)
     message(FATAL_ERROR "Set DESTINATION to the package staging directory.")
 endif()
 get_filename_component(SOURCE "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+if(PLATFORM STREQUAL "linux")
+    file(COPY "${SOURCE}/resources/ctr-expanded.png" DESTINATION "${DESTINATION}/resources")
+endif()
 file(COPY "${SOURCE}/LICENSE" "${SOURCE}/THIRD_PARTY_NOTICES.md"
     DESTINATION "${DESTINATION}")
 file(COPY "${SOURCE}/resources/presets/vanilla.ini" "${SOURCE}/resources/presets/expanded.ini"

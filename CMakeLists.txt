@@ -128,6 +128,15 @@ add_executable(crash_team_racing_expanded
     platform/native_glad.c
     platform/native_build_info.c
 )
+if(WIN32)
+    enable_language(RC)
+    # SDL uses the first icon group in the executable for the window class.
+    target_sources(crash_team_racing_expanded PRIVATE resources/ctr-expanded.rc)
+    set_source_files_properties(resources/ctr-expanded.rc PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/ctr-expanded.ico")
+else()
+    configure_file(resources/ctr-expanded.png resources/ctr-expanded.png COPYONLY)
+endif()
 file(GLOB_RECURSE CTR_SHIPPED_TEXT_CATALOGS CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/resources/text/*/expanded.toml"
     "${CMAKE_SOURCE_DIR}/resources/text/*/retail.toml"
