@@ -41,6 +41,63 @@ static void TestFaceOrder(void)
 	CTR_TEST_CHECK(slot == (u32)&faces[FACE_FINE_COUNT] && faces[FACE_FINE_COUNT] == (u32)&faces[FACE_FINE_COUNT - 1] && !faces[0],
 	               "reuse and growth preserve ties without linking the previous model");
 	RenderFaceOrder_Release(&order);
+
+	CTR_TEST_SECTION("Native depth-tested faces precede blended faces within one slot");
+	SceneOrder_Begin(&slot, 1);
+	const u32 step = FP_ONE / 3;
+	RenderFaceOrder_Queue(&order, &slot, &near, depth);
+	SceneOrder_PrependOpaque(&slot, &faces[0]);
+	RenderFaceOrder_Queue(&order, &slot, &far, depth + step);
+	SceneOrder_PrependOpaque(&slot, &faces[1]);
+	RenderFaceOrder_Queue(&order, &slot, &tie, depth + step);
+	RenderFaceOrder_Flush(&order);
+	u32 *expected[] = {&faces[1], &faces[0], &tie, &far, &near};
+	for (size_t i = 0; i < len(expected); i++)
+	{
+		CTR_TEST_CHECK(SceneOrder_Command(&slot) == expected[i], "opaque prepend, then far-to-near blends with stable OT ties");
+		if (!slot)
+		{
+			break;
+		}
+		slot = sceneOrder.entries[slot - 1].previous;
+	}
+	CTR_TEST_CHECK(!slot, "all faces occur exactly once");
+	CTR_TEST_SECTION("Close faces retain fine ordering at saturated GPU depth");
+	CTR_TEST_CHECK(!RenderFaceOrder_CanUseDepth(5, 0.25f) && !RenderFaceOrder_CanUseDepth(8, 0.25f) &&
+	               RenderFaceOrder_CanUseDepth(9, 0.25f), "scaled slot lower bound must exceed the shader clamp");
+	RenderFaceOrder_Queue(&order, &slot, &far, 184 * FP_ONE);
+	RenderFaceOrder_Queue(&order, &slot, &near, 168 * FP_ONE);
+	RenderFaceOrder_Flush(&order);
+	CTR_TEST_CHECK(SceneOrder_Command(&slot) == &far && SceneOrder_Command(&sceneOrder.entries[slot - 1].previous) == &near,
+	               "world depths 46 and 42 share one slot but draw far first");
+
+	CTR_TEST_SECTION("Dense mixed model slot with a late quad");
+	SceneOrder_Begin(&slot, 1);
+	u32 opaque[2 * FACE_FINE_COUNT], blends[2 * FACE_FINE_COUNT], wheel;
+	for (size_t i = 0; i < len(opaque); i++)
+	{
+		SceneOrder_PrependOpaque(&slot, &opaque[i]);
+		const unsigned bin = FACE_FINE_COUNT - 1 - i % FACE_FINE_COUNT;
+		RenderFaceOrder_Queue(&order, &slot, &blends[i], bin << (FACE_OT_SHIFT - FACE_FINE_BITS));
+	}
+	RenderFaceOrder_Flush(&order);
+	SceneOrder_InsertByDepth(&slot, &wheel, FACE_FINE_COUNT - 1);
+	CTR_TEST_CHECK(sceneOrder.entries[slot - 1].depthOrTail == -1, "opaque head links directly to the tail");
+	for (size_t i = len(opaque); i && slot; i--)
+	{
+		CTR_TEST_CHECK(SceneOrder_Command(&slot) == &opaque[i - 1], "opaque prefix stays intact");
+		slot = sceneOrder.entries[slot - 1].previous;
+	}
+	CTR_TEST_CHECK(slot && SceneOrder_Command(&slot) == &wheel, "late quad precedes equal-depth blends");
+	for (size_t i = 0; i < len(blends) && slot; i++)
+	{
+		slot = sceneOrder.entries[slot - 1].previous;
+		const size_t index = i / 2 + (i % 2 ? 0 : FACE_FINE_COUNT);
+		CTR_TEST_CHECK(slot && SceneOrder_Command(&slot) == &blends[index], "descending blend depth and prepend ties");
+	}
+	CTR_TEST_CHECK(slot && !sceneOrder.entries[slot - 1].previous, "dense chain ends exactly once");
+	RenderFaceOrder_Release(&order);
+	SceneOrder_Shutdown();
 }
 
 static void TestWaterMotion(void)
@@ -83,17 +140,17 @@ static void TestSceneRenderer(void)
 	game.numPlyrCurrGame = 1;
 	game.gameMode1 = ARCADE_MODE;
 	struct SceneRenderer route = SceneRenderer_Select(&game, RENDERER_NATIVE);
-	CTR_TEST_CHECK(route.nativeWorld && route.nativeModels && SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0),
+	CTR_TEST_CHECK(route.nativeWorld && route.nativeModels && SceneRenderer_DepthModel(&route, &game, game.pushBuffer, 0),
 	               "single-player world models share the native route");
-	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
-	               !SceneRenderer_TransformModel(&route, &game, game.pushBuffer, SCREENSPACE_INSTANCE),
+	CTR_TEST_CHECK(!SceneRenderer_DepthModel(&route, &game, &game.pushBuffer_UI, 0) &&
+	               !SceneRenderer_DepthModel(&route, &game, game.pushBuffer, SCREENSPACE_INSTANCE),
 	               "HUD and screen instances keep their own projection");
 	game.gameMode1 = MAIN_MENU;
 	game.numPlyrCurrGame = 4;
 	CTR_TEST_CHECK(route.nativeWorld, "a transition cannot change an existing sample");
 	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
 	CTR_TEST_CHECK(route.nativeModels && !route.nativeWorld, "title trophy retains its title projection");
-	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0), "character previews keep menu projection");
+	CTR_TEST_CHECK(SceneRenderer_DepthModel(&route, &game, game.pushBuffer, 0), "projected menu models retain depth testing");
 	game.gameMode1 = ADVENTURE_ARENA;
 	game.numPlyrCurrGame = 1;
 	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
@@ -105,17 +162,17 @@ static void TestSceneRenderer(void)
 		CTR_TEST_CHECK(route.nativeModels && route.nativeWorld, "split models and tracks use the native world route");
 		for (int i = 0; i < (int)len(game.pushBuffer); i++)
 		{
-			CTR_TEST_CHECK(SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),
+			CTR_TEST_CHECK(SceneRenderer_DepthModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),
 			               "each active player owns a world view");
 		}
-		CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
-		               !SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[players - 1], SCREENSPACE_INSTANCE),
+		CTR_TEST_CHECK(!SceneRenderer_DepthModel(&route, &game, &game.pushBuffer_UI, 0) &&
+		               !SceneRenderer_DepthModel(&route, &game, &game.pushBuffer[players - 1], SCREENSPACE_INSTANCE),
 		               "split HUD retains its own projection");
 		for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 		{
 			route = SceneRenderer_Select(&game, mode);
 			CTR_TEST_CHECK(!route.nativeModels && !route.nativeWorld, "compatibility split routes stay independent");
-			CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0), "compatibility models retain their projection");
+			CTR_TEST_CHECK(!SceneRenderer_DepthModel(&route, &game, game.pushBuffer, 0), "compatibility models retain their projection");
 		}
 	}
 }
@@ -179,6 +236,15 @@ static void TestModelFace(void)
 	CTR_TEST_CHECK(RenderMatrix_Dot(row, INT16_MIN, INT16_MIN, INT16_MIN) == INT16_MAX &&
 	               RenderMatrix_Dot(row, INT16_MAX, INT16_MAX, INT16_MAX) == INT16_MIN, "matrix products saturate after accumulation");
 	CTR_TEST_CHECK(RenderMatrix_Component(-1) == -1, "negative fractional components round down");
+	for (int z = MODEL_FAR_DEPTH - MODEL_COORD_SCALE; z <= MODEL_FAR_DEPTH; z += MODEL_COORD_SCALE)
+	{
+		for (int huge = 0; huge <= 1; huge++)
+		{
+			const u32 flags = huge ? DRAW_HUGE : 0;
+			const int modelZ = RenderMatrix_ModelTranslation(z, RenderMatrix_ModelShift(z), flags);
+			CTR_TEST_CHECK(modelZ * RenderMatrix_DepthScale(z, flags) == z, "near and far models share track depth units");
+		}
+	}
 	struct RenderBucketPackedVertex rotated = RenderFace_RotateSplit(&rotation, corner);
 	CTR_TEST_CHECK(rotated.xy == CTR_PackS16Pair(-7, -4) && rotated.z == 12, "split rotation excludes camera translation");
 	matrix.t[2] = 128;

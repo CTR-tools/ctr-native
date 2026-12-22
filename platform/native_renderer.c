@@ -1201,16 +1201,16 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 // divide but makes the rasteriser interpolate varyings in perspective, which is
 // the perspective-correct texture mapping the option asks for. Affine polygons
 // keep w at 0 and multiply by 1, so this is a no-op in Classic.
-// Use a 64-unit near distance for the level's 24-bit depth buffer. At 16k
+// Use a 64-unit near distance for the shared 24-bit depth buffer. At 16k
 // units a one-unit near plane loses about 16 world units per depth step.
 // Clamp closer corners to the near plane without clipping projected faces.
 #define GTE_PERSPECTIVE_CORRECTION                                                                          \
 	"	gl_Position = Projection * vec4(screen.xy, 0.0, 1.0);\n" \
 	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n" \
-	"	if (gl_VertexID >= COMMAND_FIRST) {\n" \
+	"	if (screen.z > 0.0) {\n" \
 	"		float w = gl_Position.w;\n" \
-	"		gl_Position.z = w - 2.0 * min(w, 64.0);\n" \
-	"		if (priority > 0.0) gl_Position.z = w * (1.0 - 128.0 / max(64.0, w - priority * 64.0));\n" \
+	"		gl_Position.z = w - 2.0 * min(w, DEPTH_NEAR);\n" \
+	"		if (priority != 0.0) { gl_Position.z = w * (1.0 - 2.0 * DEPTH_NEAR / max(DEPTH_NEAR, w - priority * 64.0)); }\n" \
 	"	}\n"
 
 #define GTE_VERTEX_SHADER                                                                                          \
@@ -1280,13 +1280,18 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"            p = residentPoint(slot, v_color);\n" \
 	"        }\n" \
 	"        vec3 levelPoint = projectPoint(p, int((c.y >> 25) & 3u));\n" \
-	"        priority = float(c.y >> 27);\n" \
+	"        priority = float((c.y >> 27) & 7u);\n" \
+	"        if ((c.y & 0x40000000u) != 0u) { priority = -priority; }\n" \
 	"        screen = vec3(levelPoint.xy + offset, levelPoint.z);\n" \
 	"    } else\n" \
 	"    {\n" \
 	"        screen = a_position.xyz;\n" \
 	"        pageClut = a_page_clut;\n" \
 	"        formatCode = a_extra.z;\n" \
+	"        if (psxSemiTransPass == LEVEL_BLENDED && !mixedStpFormat(formatCode)) {\n" \
+	"            gl_Position = vec4(2.0, 0.0, 0.0, 1.0);\n" \
+	"            return;\n" \
+	"        }\n" \
 	"        v_texcoord = a_texcoord;\n" \
 	"        v_texcoord.xy += a_extra.xy * 0.5;\n" \
 	"        v_color = a_color;\n" \
@@ -1296,8 +1301,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"            vec3 eye = vec3(dot(texelFetch(modelTransforms, base), p),\n" \
 	"                            dot(texelFetch(modelTransforms, base + 1), p),\n" \
 	"                            dot(texelFetch(modelTransforms, base + 2), p));\n" \
-	"            vec3 camera = texelFetch(modelTransforms, base + 3).xyz;\n" \
-	"            screen = vec3(camera.xy + a_levelOffset + clamp(eye.xy, -32768.0, 32767.0) * (camera.z / max(eye.z, 0.00001)), eye.z);\n" \
+	"            vec4 camera = texelFetch(modelTransforms, base + 3);\n" \
+	"            screen = vec3(camera.xy + a_levelOffset + clamp(eye.xy, -32768.0, 32767.0) * (camera.z / max(eye.z, 0.00001)), eye.z * camera.w);\n" \
 	"            v_color.a = 1.0;\n" \
 	"        }\n" \
 	"    }\n" \
@@ -1399,7 +1404,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	if (isPsxShader)
 	{
 		snprintf(extra_vs_defines + strlen(extra_vs_defines), sizeof(extra_vs_defines) - strlen(extra_vs_defines),
-		         "#define COMMAND_FIRST %d\n#define LEVEL_BLENDED %d\n", (int)MAX_VERTEX_BUFFER_SIZE, NATIVE_STP_LEVEL_BLENDED);
+		         "#define COMMAND_FIRST %d\n#define LEVEL_BLENDED %d\n#define DEPTH_NEAR %d.0\n",
+		         (int)MAX_VERTEX_BUFFER_SIZE, NATIVE_STP_LEVEL_BLENDED, NATIVE_DEPTH_NEAR);
 		snprintf(extra_fs_defines + strlen(extra_fs_defines), sizeof(extra_fs_defines) - strlen(extra_fs_defines),
 		         "#define LEVEL_OPAQUE %d\n#define LEVEL_BLENDED %d\n", NATIVE_STP_LEVEL_OPAQUE, NATIVE_STP_LEVEL_BLENDED);
 	}
@@ -3326,12 +3332,13 @@ void NativeRenderer_EndSubmission(void)
 	NativeRenderer_MarkPhase(NATIVE_PHASE_SUBMIT);
 }
 
-void NativeRenderer_DrawTriangles(int start_vertex, int triangles, bool level)
+void NativeRenderer_DrawTriangles(int start_vertex, int triangles, enum NativeGeometry geometry)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_DRAW_TRIANGLES);
-	const bool levelDepth = level && !s_previousOffscreenState;
-	const bool readOnlyDepth = levelDepth && s_previousBlendMode != BM_NONE;
-	NativeRenderer_EnableDepth(levelDepth);
+	const bool level = geometry == NATIVE_GEOMETRY_LEVEL;
+	const bool depthTest = geometry != NATIVE_GEOMETRY_FLAT && !s_previousOffscreenState;
+	const bool readOnlyDepth = depthTest && s_previousBlendMode != BM_NONE;
+	NativeRenderer_EnableDepth(depthTest);
 	if (readOnlyDepth)
 	{
 		glDepthMask(GL_FALSE);

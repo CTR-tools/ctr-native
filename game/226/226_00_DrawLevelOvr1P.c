@@ -8522,6 +8522,7 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 	const struct LevVertex *vertices = animated ? drawingMesh->ptrVertexArray : residentVertices;
 	u16 localDepth[len(block->index)];
 	const u16 *depth = localDepth;
+	int nearest = 0;
 	const struct MainRenderLevelGeometryScratch *lod = DrawLevelOvr1P_RenderScratch();
 	bool inlineDetail = surface->nearGrid && !animated;
 	struct TextureLayout *textures[4];
@@ -8538,6 +8539,7 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 			return false;
 		}
 		depth = result->depth;
+		nearest = result->minimum;
 	}
 	else if (!DrawLevelOvr1P_GridDepths(pb, vertices, indices, minimum, localDepth))
 	{
@@ -8604,7 +8606,8 @@ static bool DrawLevelOvr1P_SubmitGrid(struct PushBuffer *pb, struct PrimMem *mem
 		{
 			cmd->corners[0] |= NATIVE_LEVEL_GENERATED;
 		}
-		const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, farthest, face);
+		const int orderDepth = LevelSurface_GridOrderDepth(block, texture->tpage, depth, farthest, &nearest);
+		const int slot = DrawLevelOvr1P_GetProjectedOtIndex(block, NULL, orderDepth, face);
 		DrawLevelOvr1P_AddRawPrimToOt(memory, cmd, NativeCommand_Header(NATIVE_LEVEL_WORDS), LevelOrder_Slot(pb, block, slot));
 		memory->cursor = cmd + 1;
 #if defined(CTR_DIAGNOSTICS)

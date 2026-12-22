@@ -495,6 +495,10 @@ static int DrawTiresSolid_EmitProjectedWheel(struct DrawTiresScratch *scratch, s
 	}
 
 	ProjectedQuad_Write(p, scratch->projectedSxy, precise, order);
+	if (g_config.renderer == RENDERER_NATIVE && !(scratch->instFlags & SCREENSPACE_INSTANCE))
+	{
+		p->code |= NATIVE_QUAD_DEPTH;
+	}
 
 	DrawTires_LinkPrimitive(scratch, p, selectedOTSlot, selected->fineDepth);
 	primMem->cursor = (char *)primMem->cursor + ProjectedQuad_Size();
@@ -630,7 +634,7 @@ static struct DrawTiresProjectedWheel DrawTires_ProjectNative(struct DrawTiresSc
 		}
 		const struct LevelPoint point = ViewProjection_Screen(pb, eye, precise);
 		const NativeProjectionVertex v = point.screen;
-		points[corner ^ reflected] = (struct NativeQuadPoint){v.x, v.y, v.w};
+		points[corner ^ reflected] = (struct NativeQuadPoint){v.x, v.y, v.w / MODEL_COORD_SCALE};
 	}
 	const int angle = ((s16)normal[0] * rim[0] + (s16)normal[1] * (reflected ? -rim[1] : rim[1]) + (s16)normal[2] * rim[2]) >> 12;
 	const int slot = reflected || center[1] <= split ? scratch->otRangeSecondary : scratch->otRangeNormal;

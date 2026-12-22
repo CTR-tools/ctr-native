@@ -23,6 +23,16 @@ static void TestGridTextureLod(void)
 	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 700, true) == 2, "farthest corner on the detail boundary");
 	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 699, true) == 3, "inline detail below the boundary");
 	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 699, false) == 2, "never sample a mosaic pointer as UVs");
+
+	struct QuadBlock panel = {.draw_order_low = 0x018c6300};
+	const u16 depths[] = {8700, 9500, 8100, 9000, 9100, 8400, 8900, 9200, 8500};
+	int nearest = 0;
+	CTR_TEST_CHECK(LevelSurface_GridOrderDepth(&panel, 0x3e, depths, 9500, &nearest) == 8100 &&
+	               LevelSurface_GridOrderDepth(&panel, 0x3f, depths, 9000, &nearest) == 8100,
+	               "Tiny Arena LED tiles sort together ahead of a wall at depth 8800");
+	CTR_TEST_CHECK(LevelSurface_GridOrderDepth(&panel, 0x7e, depths, 9500, &nearest) == 9500, "opaque walls retain farthest depth");
+	panel.draw_order_high = 4;
+	CTR_TEST_CHECK(LevelSurface_GridOrderDepth(&panel, 0x3e, depths, 9500, &nearest) == 9500, "explicit face orders retain their depth");
 }
 
 static void TestSurfaceUvSeams(void)
@@ -421,8 +431,92 @@ static void TestProjectedFaces(void)
 	gCTRNativeScratchpadBase = NULL;
 }
 
+static void TestPadOverlay(void)
+{
+	CTR_TEST_SECTION("Turbo overlays change depth only");
+	static struct GameTracker game;
+	sdata->gGT = &game;
+	struct QuadBlock blocks[] = {
+	    {.index = {0, 1, 2, 3, 4, 5, 6, 7, 8}},
+	    {.index = {9, 10, 11, 12, 13, 14, 15, 16, 17}, .quadFlags = QUADBLOCK_FLAG_TRIGGER,
+	     .terrain_type = COLL_STEP_TRIGGER_TURBO_PAD},
+	    {.index = {0, 1, 2, 3, 4, 5, 6, 7, 8}, .draw_order_low = 12, .draw_order_high = 0x000c0c0c},
+	};
+	struct LevVertex original[18] = {0}, copy[18];
+	for (int i = 0; i < 9; i++)
+	{
+		original[i].pos = (SVec3){i, i, i};
+		original[i + 9].pos = (SVec3){i, i + 12, i};
+	}
+	struct mesh_info source = {.ptrQuadBlockArray = blocks, .numQuadBlock = len(blocks),
+	                           .ptrVertexArray = original, .numVertex = len(original)};
+	struct Level level = {0};
+	memcpy(copy, original, sizeof(copy));
+	original[17].pos.z++;
+	CTR_TEST_CHECK(!LevelMesh_IsPadOverlay(original, blocks[0].index, blocks[1].index), "reject a partial grid match");
+	original[17] = copy[17];
+	CTR_TEST_CHECK(LevelMesh_Build(&residentMesh, &level, &source), "build pad fixture");
+	drawingMesh = &source;
+	CTR_TEST_CHECK(!memcmp(original, copy, sizeof(copy)) && residentMesh.surfaces[0].bounds[0][1] == 0,
+	               "pad vertices and culling bounds retain the authored height");
+	struct NativeLevelCommand direct = {.corners = {0, 4}};
+	struct NativeLevelCommand generated = {.corners = {NATIVE_LEVEL_GENERATED, 4}};
+	LevelFaces_ApplyPriority(&direct, blocks + 2);
+	LevelFaces_ApplyPriority(&generated, blocks + 2);
+	CTR_TEST_CHECK(direct.corners[1] == (4 | (1 << NATIVE_LEVEL_PRIORITY_SHIFT)) &&
+	               generated.corners[1] == direct.corners[1] && direct.corners[0] == NATIVE_LEVEL_BACKGROUND &&
+	               generated.corners[0] == (NATIVE_LEVEL_GENERATED | NATIVE_LEVEL_BACKGROUND),
+	               "resident and subdivided road faces get identical background priority");
+	struct NativeLevelCommand other = {0};
+	LevelFaces_ApplyPriority(&other, blocks + 1);
+	LevelFaces_ApplyPriority(&other, blocks);
+	CTR_TEST_CHECK(!other.corners[1], "the trigger and pad retain their own depth");
+	blocks[2].draw_order_low = 0;
+	blocks[2].draw_order_high = 0xfefefefeu;
+	LevelFaces_ApplyPriority(&other, blocks + 2);
+	CTR_TEST_CHECK(other.corners[1] == (2 << NATIVE_LEVEL_PRIORITY_SHIFT), "explicit road priority wins");
+	drawingMesh = NULL;
+	LevelMesh_Free(&residentMesh);
+}
+
+static void TestWallOverlays(void)
+{
+	CTR_TEST_SECTION("Neutral signs on positively ordered walls");
+	struct QuadBlock blocks[] = {
+	    {.draw_order_low = 0x039c0005, .draw_order_high = 0x05050505},
+	    {.draw_order_low = 0x01082000},
+	};
+	struct mesh_info source = {.ptrQuadBlockArray = blocks, .numQuadBlock = len(blocks)};
+	struct LevelSurface surfaces[] = {
+	    {.bounds = {{0, 0, 50}, {100, 100, 50}}},
+	    {.bounds = {{10, 20, 50}, {80, 90, 50}}},
+	};
+	bool animated[] = {false, false};
+	struct LevelMesh mesh = {.surfaces = surfaces, .animated = animated};
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(surfaces[0].behindOverlay && !surfaces[1].behindOverlay, "only the wall yields depth to the sign");
+	surfaces[0].behindOverlay = false;
+	surfaces[1].bounds[1][2]++;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "a protruding panel retains geometric depth");
+	surfaces[1].bounds[1][2]--;
+	surfaces[1].bounds[0][0] = 0;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "a shared edge is not an inset sign");
+	surfaces[1].bounds[0][0] = 10;
+	animated[1] = true;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "animated geometry cannot mark a permanent backdrop");
+	animated[1] = false;
+	blocks[0].draw_order_high = 0x05050005;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "mixed wall orders retain geometric depth");
+}
+
 int main(void)
 {
+	TestWallOverlays();
+	TestPadOverlay();
 	CTR_TEST_SECTION("Foreground signs keep their authored priority across LODs");
 	struct QuadBlock sign = {.draw_order_low = 0xfc, .draw_order_high = 0xfcfcfcfc};
 	struct NativeLevelCommand panel = {.corners = {0, 24, 2, 3}};
@@ -432,6 +526,43 @@ int main(void)
 	sign.draw_order_high = 0xfcfcfc00;
 	LevelFaces_ApplyPriority(&panel, &sign);
 	CTR_TEST_CHECK(panel.corners[1] == 24, "mixed face orders do not shift an entire wall");
+	struct QuadBlock window = {.draw_order_high = 0xffffffffu};
+	LevelFaces_ApplyPriority(&panel, &window);
+	CTR_TEST_CHECK(panel.corners[1] == (24 | (1 << NATIVE_LEVEL_PRIORITY_SHIFT)), "a neutral low LOD preserves the common foreground order of window panes");
+	panel.corners[1] = 24;
+	window.draw_order_high = 0x00ffffff;
+	LevelFaces_ApplyPriority(&panel, &window);
+	CTR_TEST_CHECK(panel.corners[1] == 24, "a partial overlay does not move the whole block");
+	window.draw_order_high = 0x04040404;
+	LevelFaces_ApplyPriority(&panel, &window);
+	CTR_TEST_CHECK(panel.corners[1] == 24, "a neutral low LOD does not push the supporting wall back");
+	CTR_TEST_SECTION("Hub tunnel backdrops stay behind the masonry");
+	static struct GameTracker game;
+	sdata->gGT = &game;
+	struct QuadBlock tunnel = {.draw_order_low = 0x839ca50f, .draw_order_high = 0x0f0f0a0a};
+	struct NativeLevelCommand roof = {.corners = {NATIVE_LEVEL_GENERATED | 2, 24}};
+	LevelFaces_ApplyPriority(&roof, &tunnel);
+	CTR_TEST_CHECK(roof.corners[0] == (NATIVE_LEVEL_GENERATED | NATIVE_LEVEL_BACKGROUND | 2) &&
+	               roof.corners[1] == (24 | (7 << NATIVE_LEVEL_PRIORITY_SHIFT)), "Lost Ruins ceiling uses a capped backward bias");
+	struct NativeLevelCommand wall = {0};
+	tunnel.draw_order_high = 0x0f0f000a;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(!wall.corners[0] && !wall.corners[1], "one neutral face keeps the wall at its original depth");
+	tunnel.draw_order_low &= ~QUADBLOCK_DRAW_ORDER_LOW_DOUBLE_SIDED;
+	tunnel.draw_order_high = 0x0f0f0f0f;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(!wall.corners[0] && !wall.corners[1], "one-sided track surfaces keep their geometric depth");
+	game.gameMode1 = ADVENTURE_MODE | ADVENTURE_ARENA;
+	tunnel.draw_order_low = 0x0180410a;
+	tunnel.draw_order_high = 0x0a0a0a0a;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(wall.corners[0] == NATIVE_LEVEL_BACKGROUND && wall.corners[1] == (7 << NATIVE_LEVEL_PRIORITY_SHIFT),
+	               "Gem Stone Valley's one-sided ceiling stays behind the five-slot transition surface");
+	wall = (struct NativeLevelCommand){0};
+	tunnel.draw_order_high = 0;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(!wall.corners[0] && !wall.corners[1], "a low-detail order alone does not move the hub wall");
+	sdata->gGT = NULL;
 	TestProjectedFaces();
 	TestGridTextureLod();
 	TestSurfaceUvSeams();

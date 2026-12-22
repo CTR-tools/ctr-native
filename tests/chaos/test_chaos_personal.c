@@ -313,6 +313,7 @@ static void TestPersonalScaleAndCamera(void)
 		s_humans[player].kartScale = CHAOS_KART_SCALE_NORMAL;
 		s_tracker.cameraDC[player].driverToFollow = &s_humans[player];
 		s_tracker.cameraDC[player].pushBuffer = &s_tracker.pushBuffer[player];
+		s_tracker.pushBuffer[player].cameraID = player;
 	}
 	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_BIG_KART_ENERGY, 100, 0), "one player receives giant scale");
 	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_SMALL_KART_ENERGY, 200, 1), "another player receives small scale without cancelling the giant");

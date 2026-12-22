@@ -29,6 +29,13 @@
 // rather than misplacing it.
 #define MAX_VERTEX_BUFFER_SIZE (1u << 19)
 
+enum NativeGeometry
+{
+	NATIVE_GEOMETRY_FLAT,
+	NATIVE_GEOMETRY_MODEL,
+	NATIVE_GEOMETRY_LEVEL
+};
+
 typedef struct
 {
 	// Sub-pixel when PGXP recovered the GTE vertex, otherwise retail integers.
@@ -59,7 +66,7 @@ struct NativeLevelTriangle
 	u16 page, clut;
 	s16 offsetX, offsetY;
 	u16 uv[3];
-	u8 dither, source; // bit 0 selects generated points, bits 1-2 select the view, bits 3-5 hold foreground priority
+	u8 dither, source; // bit 0 selects generated points, bits 1-2 select the view, bits 3-5 hold depth bias, bit 6 pushes back
 };
 CTR_STATIC_ASSERT(sizeof(struct NativeLevelTriangle) == 24);
 

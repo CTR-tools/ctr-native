@@ -11,6 +11,29 @@ static inline int LevelSurface_MidLod(const struct MainRenderLevelGeometryScratc
 	       (inlineDetail && depth < lod->topLevelNearDepthThreshold);
 }
 
+// Additive panels only read depth. Draw their tiles together at the nearest
+// edge so a later opaque wall cannot overwrite part of the glow.
+static inline int LevelSurface_GridOrderDepth(const struct QuadBlock *block, u16 tpage, const u16 *depth, int farthest, int *nearest)
+{
+	enum { blendMask = getTPage(0, 3, 0, 0) };
+	if ((tpage & blendMask) != getTPage(0, ADD, 0, 0) || block->draw_order_high || (s8)block->draw_order_low)
+	{
+		return farthest;
+	}
+	if (!*nearest)
+	{
+		*nearest = depth[0];
+		for (size_t i = 1; i < len(block->index); i++)
+		{
+			if (depth[i] < *nearest)
+			{
+				*nearest = depth[i];
+			}
+		}
+	}
+	return *nearest;
+}
+
 enum LevelRepeat
 {
 	LEVEL_REPEAT_NONE,
@@ -110,7 +133,7 @@ struct LevelSurface
 	float gridNormal[4][2][3];
 	s16 bounds[2][3];
 	enum LevelRepeat repeat;
-	bool doubleSided, directGrid, animatedTexture, nearGrid;
+	bool doubleSided, directGrid, animatedTexture, nearGrid, behindOverlay;
 };
 
 struct LevelSurfaceView

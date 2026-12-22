@@ -215,7 +215,7 @@ typedef struct
 	bool psxDrawMaskSet;
 	u8 textureSource;
 	bool clearBeforeDraw;
-	bool levelTriangles;
+	u8 geometry; // NativeGeometry
 } GPUDrawSplit;
 
 // Large enough that a heavy frame stays in one batch: a second vertex upload in
@@ -976,7 +976,7 @@ internal void NativeGpu_PrepareFramebufferFeedback(int tpage)
 
 static inline int NativeGpu_StreamEnd(const GPUDrawSplit *split)
 {
-	return split->levelTriangles ? s_gpu.levelCount * 3 : s_gpu.vertexIndex;
+	return split->geometry == NATIVE_GEOMETRY_LEVEL ? s_gpu.levelCount * 3 : s_gpu.vertexIndex;
 }
 
 // Based on CTR Archipelago's split-table flush: preserve parser state which
@@ -1023,7 +1023,7 @@ internal enum NativeClutBlend NativeGpu_TextureBlend(TexFormat format, int clut)
 // Only single-pass primitives can share a draw without reordering STP texels.
 static inline bool NativeGpu_CanAppend(const GPUDrawSplit *a, const GPUDrawSplit *b)
 {
-	return a->levelTriangles == b->levelTriangles && !a->psxTexturedSemiTrans && !b->psxTexturedSemiTrans && !b->clearBeforeDraw &&
+	return a->geometry == b->geometry && !a->psxTexturedSemiTrans && !b->psxTexturedSemiTrans && !b->clearBeforeDraw &&
 	       (a->blendMode == b->blendMode ||
 	        (a->blendMode == BM_NONE && b->blendMode == BM_AVERAGE_STP) ||
 	        (a->blendMode == BM_AVERAGE_STP && b->blendMode == BM_NONE)) &&
@@ -1044,7 +1044,7 @@ static inline bool NativeGpu_HasPrimitiveSpace(void)
 	       s_gpu.levelCount + 2 <= (int)len(s_gpu.levelTriangles);
 }
 
-internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, int clut, bool levelTriangles)
+internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, int clut, enum NativeGeometry geometry)
 {
 	int tpage = activeDrawEnv.tpage;
 
@@ -1114,7 +1114,7 @@ internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebuffer
 	next.textureSource = !resident ? TEXTURE_LIVE : (baseOnly ? TEXTURE_BASE_ONLY : TEXTURE_RESIDENT);
 	next.style = style;
 	next.clearBeforeDraw = clearBeforeDraw;
-	next.levelTriangles = levelTriangles;
+	next.geometry = geometry;
 	next.debugText = s_gpu.currentSplitDebugText;
 	if (s_gpu.splitIndex && NativeGpu_CanAppend(curSplit, &next))
 	{
@@ -1139,7 +1139,7 @@ internal void NativeGpu_AddSplit(bool semiTrans, bool textured, bool framebuffer
 
 internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback, int clut)
 {
-	NativeGpu_AddSplit(semiTrans, textured, framebufferFeedback, clut, false);
+	NativeGpu_AddSplit(semiTrans, textured, framebufferFeedback, clut, NATIVE_GEOMETRY_FLAT);
 }
 
 internal void AddSpriteSplit(bool semiTrans, bool framebufferFeedback)
@@ -1198,18 +1198,18 @@ void DrawSplit(const GPUDrawSplit *split)
 
 	NativeRenderer_SetProjection(&split->clip, &display, !drawOnScreen);
 
-	// A merged level batch can contain fully opaque triangles as well as
+	// A merged depth-tested batch can contain fully opaque triangles as well as
 	// mixed textures. Only the opaque texels may populate the depth buffer.
-	const bool mixedLevel = split->levelTriangles && split->drawOnScreen && split->blendMode == BM_AVERAGE_STP;
-	if (split->psxTexturedSemiTrans || mixedLevel)
+	const bool mixedDepth = split->geometry != NATIVE_GEOMETRY_FLAT && split->drawOnScreen && split->blendMode == BM_AVERAGE_STP;
+	if (split->psxTexturedSemiTrans || mixedDepth)
 	{
 		NativeRenderer_SetBlendMode(BM_NONE);
-		NativeRenderer_SetPSXTextureSemiTransPass(mixedLevel ? NATIVE_STP_LEVEL_OPAQUE : NATIVE_STP_OPAQUE);
-		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->levelTriangles);
+		NativeRenderer_SetPSXTextureSemiTransPass(mixedDepth ? NATIVE_STP_LEVEL_OPAQUE : NATIVE_STP_OPAQUE);
+		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->geometry);
 
-		NativeRenderer_SetBlendMode(mixedLevel ? BM_AVERAGE : split->blendMode);
-		NativeRenderer_SetPSXTextureSemiTransPass(mixedLevel ? NATIVE_STP_LEVEL_BLENDED : NATIVE_STP_BLENDED);
-		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->levelTriangles);
+		NativeRenderer_SetBlendMode(mixedDepth ? BM_AVERAGE : split->blendMode);
+		NativeRenderer_SetPSXTextureSemiTransPass(mixedDepth ? NATIVE_STP_LEVEL_BLENDED : NATIVE_STP_BLENDED);
+		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->geometry);
 
 		NativeRenderer_SetPSXTextureSemiTransPass(NATIVE_STP_ALL);
 	}
@@ -1217,7 +1217,7 @@ void DrawSplit(const GPUDrawSplit *split)
 	{
 		NativeRenderer_SetBlendMode(split->blendMode);
 		NativeRenderer_SetPSXTextureSemiTransPass(split->blendMode == BM_AVERAGE_STP ? NATIVE_STP_COMBINED : NATIVE_STP_ALL);
-		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->levelTriangles);
+		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3, split->geometry);
 	}
 
 	// Presentation and effect passes expect filled triangles.
@@ -1330,7 +1330,7 @@ void DrawAllSplits()
 		GPUDrawSplit *split = &s_gpu.splits[i];
 		if (split->textureSource != TEXTURE_LIVE)
 		{
-			struct NativeLevelTriangle *commands = split->levelTriangles ? s_gpu.levelTriangles + split->startVertex / 3 : NULL;
+			struct NativeLevelTriangle *commands = split->geometry == NATIVE_GEOMETRY_LEVEL ? s_gpu.levelTriangles + split->startVertex / 3 : NULL;
 			const enum NativeClutBlend blend = commands
 			    ? NativeRenderer_PrepareLevelAnisotropy(commands, split->numVerts / 3)
 			    : NativeRenderer_PrepareTextures(s_gpu.vertexBuffer + split->startVertex, split->numVerts, split->textureSource == TEXTURE_BASE_ONLY);
@@ -1546,13 +1546,15 @@ static bool NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd, boo
 static void NativeGpu_DrawProjectedFace(const struct NativeProjectedQuad *cmd, const u8 (*colors)[4])
 {
 	activeDrawEnv.tpage = cmd->page;
-	AddSplit(cmd->code & NATIVE_QUAD_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(cmd->page), cmd->clut);
-	GrVertex *vertices = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
-	float x, y;
-	DrawEnvOffset(&x, &y);
 	const struct NativeQuadPoint *p = cmd->points;
 	const bool triangle = colors && (cmd->code & NATIVE_CLIPPED_TRIANGLE);
 	const bool perspective = p[0].w > 0 && p[1].w > 0 && p[2].w > 0 && (triangle || p[3].w > 0);
+	const bool depth = !colors && perspective && (cmd->code & NATIVE_QUAD_DEPTH);
+	NativeGpu_AddSplit(cmd->code & NATIVE_QUAD_BLEND, true, NativeGpu_TPageOverlapsActiveDrawPage(cmd->page), cmd->clut,
+	                   depth ? NATIVE_GEOMETRY_MODEL : NATIVE_GEOMETRY_FLAT);
+	GrVertex *vertices = &s_gpu.vertexBuffer[s_gpu.vertexIndex];
+	float x, y;
+	DrawEnvOffset(&x, &y);
 	const unsigned count = triangle ? 3 : 4;
 	for (unsigned i = 0; i < count; i++)
 	{
@@ -1872,7 +1874,7 @@ static inline bool NativeGpu_TryPacket(const void *tag, int words, bool *opaqueR
 		NativeGpu_DrawScreenImage(tag);
 		return true;
 	}
-	if (words == NATIVE_QUAD_WORDS && (code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW)) == NATIVE_PROJECTED_QUAD)
+	if (words == NATIVE_QUAD_WORDS && (code & ~(NATIVE_QUAD_BLEND | NATIVE_QUAD_RAW | NATIVE_QUAD_DEPTH)) == NATIVE_PROJECTED_QUAD)
 	{
 		NativeGpu_DrawProjectedFace((const struct NativeProjectedQuad *)tag, NULL);
 		return true;
@@ -2466,17 +2468,17 @@ internal int ProcessFlatPoly(P_TAG *polyTag)
 
 // Opaque world faces share a sampler within each vertex stream. The format,
 // page and CLUT remain per vertex, including solid model faces.
-static inline bool NativeGpu_WorldSplit(bool append, bool level, bool blended, bool textured, int clut)
+static inline bool NativeGpu_WorldSplit(bool append, enum NativeGeometry geometry, bool blended, bool textured, int clut)
 {
 	const bool feedback = textured && NativeGpu_TPageOverlapsActiveDrawPage(activeDrawEnv.tpage);
 	const bool opaque = !blended && !feedback && !s_gpu.overrideTexture && !s_gpu.viewStyle.textureless && activeDrawEnv.dfe;
-	if (append && opaque && s_gpu.splits[s_gpu.splitIndex].levelTriangles == level && NativeGpu_HasPrimitiveSpace())
+	if (append && opaque && s_gpu.splits[s_gpu.splitIndex].geometry == geometry && NativeGpu_HasPrimitiveSpace())
 	{
 		s_gpu.pendingFormat = GetTPageFormat(activeDrawEnv.tpage);
 	}
 	else
 	{
-		NativeGpu_AddSplit(blended, textured || opaque, feedback, clut, level);
+		NativeGpu_AddSplit(blended, textured || opaque, feedback, clut, geometry);
 	}
 	return opaque;
 }
@@ -2514,7 +2516,8 @@ static bool NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, boo
 		activeDrawEnv.tpage = triangle->uv[1] >> 16;
 	}
 	const int clut = textured ? (int)(triangle->uv[0] >> 16) : -1;
-	const bool opaque = NativeGpu_WorldSplit(append, false, cmd->code & NATIVE_MODEL_BLEND, textured, clut);
+	const enum NativeGeometry geometry = NativeModel_UsesDepth(triangle) ? NATIVE_GEOMETRY_MODEL : NATIVE_GEOMETRY_FLAT;
+	const bool opaque = NativeGpu_WorldSplit(append, geometry, cmd->code & NATIVE_MODEL_BLEND, textured, clut);
 	const bool solid = opaque && !textured;
 
 	GrVertex *vertices = s_gpu.vertexBuffer + s_gpu.vertexIndex;
@@ -2571,25 +2574,26 @@ static bool NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd, boo
 	const u32 base = cmd->base[0] | (cmd->base[1] << 8) | (cmd->base[2] << 16);
 	const bool generated = (cmd->corners[0] & NATIVE_LEVEL_GENERATED) != 0;
 	const u8 priority = cmd->corners[1] >> NATIVE_LEVEL_PRIORITY_SHIFT;
+	const u8 background = cmd->corners[0] & NATIVE_LEVEL_BACKGROUND;
 	const u8 corner1 = cmd->corners[1] & NATIVE_LEVEL_CORNER_MASK;
 	if (generated)
 	{
 		for (int i = 0; i < (quad ? 4 : 3); i++)
 		{
-			const u32 index = base + (i == 1 ? corner1 : cmd->corners[i] & ~NATIVE_LEVEL_GENERATED);
+			const u32 index = base + (i < 2 ? cmd->corners[i] & NATIVE_LEVEL_CORNER_MASK : cmd->corners[i]);
 			if (index >= nativeLevelFaces.pointCount)
 			{
 				return false;
 			}
 		}
 	}
-	const bool opaque = NativeGpu_WorldSplit(append, true, cmd->code & NATIVE_LEVEL_BLEND, true, clut);
+	const bool opaque = NativeGpu_WorldSplit(append, NATIVE_GEOMETRY_LEVEL, cmd->code & NATIVE_LEVEL_BLEND, true, clut);
 	float x, y;
 	DrawEnvOffset(&x, &y);
 	struct NativeLevelTriangle *first = &s_gpu.levelTriangles[s_gpu.levelCount++];
 	*first = (struct NativeLevelTriangle){
-		.base = base, .source = (priority << 3) | (NativeLevel_ViewIndex(cmd->code) << 1) | generated,
-		.corners = {cmd->corners[0] & ~NATIVE_LEVEL_GENERATED, corner1, cmd->corners[quad ? 3 : 2]},
+		.base = base, .source = background | (priority << 3) | (NativeLevel_ViewIndex(cmd->code) << 1) | generated,
+		.corners = {cmd->corners[0] & NATIVE_LEVEL_CORNER_MASK, corner1, cmd->corners[quad ? 3 : 2]},
 		.page = GetTPageBase(page), .clut = clut, .format = (s8)s_gpu.pendingFormat,
 		.offsetX = (s16)x, .offsetY = (s16)y, .dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd,
 		.uv = {(u16)cmd->uv[0], (u16)cmd->uv[1], (u16)cmd->uv[2]},

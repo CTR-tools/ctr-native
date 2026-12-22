@@ -66,16 +66,52 @@ enum
 
 CTR_STATIC_ASSERT(LEVEL_TILE_POINTS <= NATIVE_LEVEL_CORNER_MASK + 1);
 
-// Only surfaces consistently marked as foreground at both LODs get a
-// depth bias. Per-face sorting adjustments stay in the ordering table.
+// Hub tunnels layer both one-sided masonry and double-sided backdrops.
+// Only bias a whole block when all four faces agree on the direction.
 static inline void LevelFaces_ApplyPriority(struct NativeLevelCommand *cmd, const struct QuadBlock *block)
 {
-	const int order = (s8)block->draw_order_low;
-	if (order < 0 && block->draw_order_high == (u8)order * 0x01010101u)
+	int order = (s8)block->draw_order_low;
+	// Coplanar overlays can specify foreground priority only on the detailed faces.
+	if (!order && (s8)block->draw_order_high < 0)
 	{
-		const int maximum = UINT8_MAX >> NATIVE_LEVEL_PRIORITY_SHIFT;
-		cmd->corners[1] |= (-order > maximum ? maximum : -order) << NATIVE_LEVEL_PRIORITY_SHIFT;
+		order = (s8)block->draw_order_high;
 	}
+	int bias = -order;
+	if (order > 0 && ((block->draw_order_low & QUADBLOCK_DRAW_ORDER_LOW_DOUBLE_SIDED) || (GAME_TRACKER->gameMode1 & ADVENTURE_ARENA)))
+	{
+		// Adjacent faces of a backdrop can have different positive orders.
+		bias = order;
+		for (int face = 0; face < 4; face++)
+		{
+			const int value = (s8)(block->draw_order_high >> (8 * face));
+			if (value <= 0)
+			{
+				return;
+			}
+			if (value < bias)
+			{
+				bias = value;
+			}
+		}
+		cmd->corners[0] |= NATIVE_LEVEL_BACKGROUND;
+	}
+	else if (order > 0 && drawingMesh)
+	{
+		size_t number;
+		if (!LevelFaces_Block(block, &number) || !residentMesh.surfaces[number].behindOverlay)
+		{
+			return;
+		}
+		// Use the smallest separation for coplanar overlays.
+		bias = 1;
+		cmd->corners[0] |= NATIVE_LEVEL_BACKGROUND;
+	}
+	else if (order >= 0 || block->draw_order_high != (u8)order * 0x01010101u)
+	{
+		return;
+	}
+	const int maximum = UINT8_MAX >> NATIVE_LEVEL_PRIORITY_SHIFT;
+	cmd->corners[1] |= (bias > maximum ? maximum : bias) << NATIVE_LEVEL_PRIORITY_SHIFT;
 }
 
 static inline void LevelFaces_Average(struct NativeLevelPoint *out, const struct NativeLevelPoint *a, const struct NativeLevelPoint *b)

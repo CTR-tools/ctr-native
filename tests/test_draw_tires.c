@@ -189,7 +189,7 @@ static int AxesAndProjectionStayBounded(int reflected)
 				const Vec3 center = scratch.wheelCenters[0];
 				const int depth = center.z + signA * a.z + signB * b.z;
 				const double scale = (double)pb.distanceToScreen_PREV / depth;
-				if (direct[corner].w != depth ||
+				if (direct[corner].w * MODEL_COORD_SCALE != depth ||
 				    fabs(direct[corner].x - (256 + scale * (center.x + signA * a.x + signB * b.x))) > 0.001 ||
 				    fabs(direct[corner].y - (pb.rect.h / 2 + scale * (center.y + signA * a.y + signB * b.y))) > 0.001)
 				{

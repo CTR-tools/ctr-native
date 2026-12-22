@@ -194,9 +194,9 @@ enum NativeClutBlend NativeRenderer_PrepareLevelAnisotropy(struct NativeLevelTri
 	return s_clutBlend;
 }
 void NativeRenderer_EndSubmission(void) {}
-void NativeRenderer_DrawTriangles(int first, int triangles, bool level)
+void NativeRenderer_DrawTriangles(int first, int triangles, enum NativeGeometry geometry)
 {
-	if (level)
+	if (geometry != NATIVE_GEOMETRY_FLAT)
 	{
 		CTR_TEST_CHECK_EQ(s_semiTransPass, s_levelPasses ? NATIVE_STP_LEVEL_BLENDED : NATIVE_STP_LEVEL_OPAQUE,
 		                  "mixed level batches draw opaque texels before blending");
@@ -645,9 +645,14 @@ int main(void)
 	const GrVertex *quad = s_gpu.vertexBuffer;
 	CTR_TEST_CHECK(quad[0].x == x + 1.25f && quad[2].y == y + 6 && quad[2].w == 102 && quad[5].w == 103 &&
 	               quad[5].u == 7 && quad[5].g == 60, "strip preserves fractional positions, depth and material");
+	CTR_TEST_CHECK(s_gpu.splits[1].geometry == NATIVE_GEOMETRY_FLAT, "projected shadows retain their ordering table");
+	projected.cmd.code |= NATIVE_QUAD_DEPTH;
+	NativeGpu_DecodeList(commands, len(commands));
+	CTR_TEST_CHECK(s_gpu.splits[2].geometry == NATIVE_GEOMETRY_MODEL, "wheel sprites share the kart depth buffer");
 	projected.cmd.points[1].w = 0;
 	NativeGpu_DecodeList(commands, len(commands));
-	CTR_TEST_CHECK(!quad[6].w && !quad[11].w, "invalid depth keeps the full quad affine");
+	CTR_TEST_CHECK(!quad[12].w && !quad[17].w && s_gpu.splits[3].geometry == NATIVE_GEOMETRY_FLAT,
+	               "invalid depth keeps the full quad affine and disables depth writes");
 	CTR_TEST_SECTION("Clipped native faces preserve per-corner attributes");
 	ClearSplits();
 	union { P_TAG tag; struct NativeClippedFace cmd; } clipped = {.cmd = {
@@ -749,7 +754,7 @@ int main(void)
 	CTR_TEST_CHECK(t->clut == 0x4000 && t[1].uv[2] == 0x0807 && t[1].uv[1] == 0x0605, "UVs follow strip triangulation");
 	CTR_TEST_CHECK(!memcmp(t->corners, (u8[]){1,2,3}, 3) && !memcmp(t[1].corners, (u8[]){2,3,4}, 3), "resident triangle order");
 	GPUDrawSplit regular = s_gpu.splits[s_gpu.splitIndex];
-	regular.levelTriangles = false;
+	regular.geometry = NATIVE_GEOMETRY_FLAT;
 	CTR_TEST_CHECK(!NativeGpu_CanAppend(&regular, &s_gpu.splits[s_gpu.splitIndex]), "streams cannot merge");
 	level.command.code = NATIVE_LEVEL_TRI;
 	level.command.uv[1] |= (u32)TF_8_BIT << 23;
@@ -780,6 +785,11 @@ int main(void)
 	               "both sign triangles retain priority, camera, generated source and format");
 	CTR_TEST_CHECK(!memcmp(t[start].corners, (u8[]){2,0,1}, 3) && !memcmp(t[start+1].corners, (u8[]){0,1,3}, 3),
 	               "generated triangles retain point indices and winding");
+	level.command.corners[0] |= NATIVE_LEVEL_BACKGROUND;
+	start = s_gpu.levelCount;
+	NativeGpu_TryNativePacket(tag, tag->len);
+	CTR_TEST_CHECK(t[start].source == (7 | (4 << 3) | NATIVE_LEVEL_BACKGROUND) && t[start + 1].source == t[start].source &&
+	               t[start].corners[0] == 2, "both backdrop triangles carry the bias direction separately from the point index");
 	level.command.corners[3] = 4;
 	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.levelCount == start + 2, "a missing last point rejects the whole quad");
@@ -842,6 +852,13 @@ int main(void)
 	sampleModel.command.code &= ~NATIVE_MODEL_BLEND;
 	CTR_TEST_SECTION("Opaque runs preserve stream boundaries");
 	ClearSplits();
+	NativeModels_Get(&model.command)->projectedDepth = true;
+	append = NativeGpu_DrawModelCommand(&model.command, false, false);
+	NativeGpu_DrawModelCommand(&sampleModel.command, false, append);
+	CTR_TEST_CHECK(s_gpu.splitIndex == 2 && s_gpu.splits[1].geometry == NATIVE_GEOMETRY_MODEL &&
+	               s_gpu.splits[2].geometry == NATIVE_GEOMETRY_FLAT, "projected models cannot share depth state with overlays");
+	NativeModels_Get(&model.command)->projectedDepth = false;
+	ClearSplits();
 	nativeLevelFaces.viewCount = 1;
 	struct NativeLevelCommand face = {.code = NATIVE_LEVEL_TRI};
 	bool run = false;
@@ -850,7 +867,7 @@ int main(void)
 	face.uv[1] = (u32)TF_8_BIT << 23;
 	NativeGpu_TryPacket(&face, NATIVE_LEVEL_WORDS, &run);
 	NativeGpu_TryPacket(&sampleModel.command, NATIVE_MODEL_WORDS, &run);
-	CTR_TEST_CHECK(run && s_gpu.splitIndex == 3 && s_gpu.splits[2].levelTriangles && !s_gpu.splits[3].levelTriangles,
+	CTR_TEST_CHECK(run && s_gpu.splitIndex == 3 && s_gpu.splits[2].geometry == NATIVE_GEOMETRY_LEVEL && s_gpu.splits[3].geometry == NATIVE_GEOMETRY_FLAT,
 	               "returning to model vertices after two level faces opens a new split");
 	CTR_TEST_CHECK(t[0].format == TF_4_BIT && t[1].format == TF_8_BIT, "the second level face keeps its own texture depth");
 	nativeLevelFaces.viewCount = 0;
@@ -888,6 +905,7 @@ int main(void)
 	sampleTriangle->transform = NativeModels_AddTransform(sampleStream, &matrix);
 	ClearSplits();
 	NativeGpu_TryNativePacket(&sampleModel.tag, sampleModel.tag.len);
+	CTR_TEST_CHECK(s_gpu.splits[1].geometry == NATIVE_GEOMETRY_MODEL, "sampled world transforms use depth testing");
 	CTR_TEST_CHECK(s_gpu.vertexIndex == 3 && v[0].x == 1.25f && v[0].y == 4 && v[0].w == 500 &&
 	               v[0].a == 2 && v[0]._p1 == 0 && v[0].levelOffset[0] == offsetX && v[0].levelOffset[1] == offsetY,
 	               "local coordinates retain the draw offset and carry the matrix index across bytes");
@@ -1076,10 +1094,14 @@ int main(void)
 	CTR_TEST_SECTION("merged level triangles retain opaque depth coverage");
 	GPUDrawSplit levelBatch = MakeSplit(512, 216, VRAM_TEXTURE);
 	levelBatch.drawOnScreen = 1;
-	levelBatch.levelTriangles = true;
+	levelBatch.geometry = NATIVE_GEOMETRY_LEVEL;
 	levelBatch.blendMode = BM_AVERAGE_STP;
 	DrawSplit(&levelBatch);
 	CTR_TEST_CHECK_EQ(s_levelPasses, 2, "one opaque and one blended pass for the entire batch");
+	s_levelPasses = 0;
+	levelBatch.geometry = NATIVE_GEOMETRY_MODEL;
+	DrawSplit(&levelBatch);
+	CTR_TEST_CHECK_EQ(s_levelPasses, 2, "mixed models also separate opaque depth writes from blending");
 	CTR_TEST_CHECK_EQ(s_semiTransPass, NATIVE_STP_ALL, "level coverage does not leak to subsequent draws");
 	s_dualSource = false;
 	CTR_TEST_SECTION("the world is filtered before the UI");

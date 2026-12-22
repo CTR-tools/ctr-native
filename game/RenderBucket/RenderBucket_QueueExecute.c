@@ -352,7 +352,9 @@ struct RenderBucketProjectedRegs
 struct RenderBucketDrawContext
 {
 	struct RenderFaceOrder *faceOrder;
-	bool transformWorld;
+	bool directOpaque;
+	bool depthModel;
+	float projectedDepthScale;
 	struct NativeModelStream *models;
 	bool projectScreen;
 	u32 fadeTarget;
@@ -2059,6 +2061,7 @@ static struct RenderBucketEntry *RenderBucket_QueueDraw(struct Instance *inst, s
 	{
 		// One slot per admitted queue entry. The retail entry ABI is eight bytes.
 		struct NativeModelTransform transform = {0};
+		transform.lens[3] = RenderMatrix_DepthScale(viewDepth, pose.flags);
 		if (renderCapture.renderer.nativeWorld && matrixState.projection && matrixState.composed && !(inst->flags & SCREENSPACE_INSTANCE))
 		{
 			CameraProjection_Rows(transform.rows, matrixState.rotation, matrixState.translation);
@@ -2862,6 +2865,8 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 		return false;
 	}
 	triangle->transform = ctx->transform;
+	triangle->projectedDepth = ctx->projectedDepthScale > 0;
+
 	const bool fade = ctx->idpp->alphaScale && RenderBucket_OTEntryPassesDpctGate(otEntry);
 	const bool rotatedRank = (!ctx->transform || ctx->idpp->alphaScale) && RenderBucket_ReverseWarmRamp(ctx->inst);
 	cmd->code = NATIVE_MODEL_TRI;
@@ -2883,6 +2888,10 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			continue;
 		}
 		triangle->position[i] = ctx->screen[i];
+		if (triangle->projectedDepth)
+		{
+			triangle->position[i].w *= ctx->projectedDepthScale;
+		}
 	}
 	if (tex)
 	{
@@ -2893,7 +2902,15 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			cmd->code |= NATIVE_MODEL_BLEND;
 		}
 	}
-	RenderBucket_LinkFace(ctx, otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS), depth);
+	if (ctx->directOpaque && !(cmd->code & NATIVE_MODEL_BLEND) && NativeModel_UsesDepth(triangle))
+	{
+		cmd->link = NativeCommand_Header(NATIVE_MODEL_WORDS);
+		SceneOrder_PrependOpaque(otEntry, &cmd->link);
+	}
+	else
+	{
+		RenderBucket_LinkFace(ctx, otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS), depth);
+	}
 	ctx->primMem->cursor = cmd + 1;
 	return true;
 }
@@ -4443,17 +4460,20 @@ static void RenderBucket_BeginModel(struct RenderBucketDrawContext *ctx)
 		return;
 	}
 	// Menu previews have a private model OT even when projection stays on the CPU.
-	if (!(ctx->inst->flags & SCREENSPACE_INSTANCE))
+	if (!(ctx->inst->flags & (SCREENSPACE_INSTANCE | PRESERVE_OT_FACE_ORDER)))
 	{
 		ctx->faceOrder = &renderFaceOrder;
 	}
-	if (!ctx->transformWorld || !ctx->models || ctx->queueIndex >= ctx->models->transformCount)
+	if (!ctx->depthModel || !ctx->models || ctx->queueIndex >= ctx->models->transformCount)
 	{
 		return;
 	}
 	const struct NativeModelTransform *transform = &ctx->models->transforms[ctx->queueIndex];
+	ctx->directOpaque = ctx->faceOrder && sceneOrder.root && !(ctx->inst->flags & RB_INSTANCE_SKIP_OT_RANGE) &&
+	                    RenderFaceOrder_CanUseDepth(ctx->idpp->depthOffset[0], transform->lens[3]);
 	if (!transform->lens[2])
 	{
+		ctx->projectedDepthScale = transform->lens[3];
 		return;
 	}
 	ctx->projectScreen = false;
@@ -5594,7 +5614,7 @@ static void RenderBucket_Execute(struct GameTracker *game, struct RenderBucketEn
 			continue;
 		}
 
-		ctx.transformWorld = SceneRenderer_TransformModel(renderer, game, ctx.pb, ctx.inst->flags);
+		ctx.depthModel = SceneRenderer_DepthModel(renderer, game, ctx.pb, ctx.inst->flags);
 		void *start = memory->cursor;
 		int kart = -1;
 		if (measureGrid || (prepare && !sample))
