@@ -1210,7 +1210,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"	if (gl_VertexID >= COMMAND_FIRST) {\n" \
 	"		float w = gl_Position.w;\n" \
 	"		gl_Position.z = w - 2.0 * min(w, 64.0);\n" \
-	"		if (priority > 0.0) gl_Position.z = w * (1.0 - 128.0 / max(64.0, w - priority * 64.0));\n" \
+	"		if (priority != 0.0) { gl_Position.z = w * (1.0 - 128.0 / max(64.0, w - priority * 64.0)); }\n" \
 	"	}\n"
 
 #define GTE_VERTEX_SHADER                                                                                          \
@@ -1280,7 +1280,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"            p = residentPoint(slot, v_color);\n" \
 	"        }\n" \
 	"        vec3 levelPoint = projectPoint(p, int((c.y >> 25) & 3u));\n" \
-	"        priority = float(c.y >> 27);\n" \
+	"        priority = float((c.y >> 27) & 7u);\n" \
+	"        if ((c.y & 0x40000000u) != 0u) { priority = -priority; }\n" \
 	"        screen = vec3(levelPoint.xy + offset, levelPoint.z);\n" \
 	"    } else\n" \
 	"    {\n" \

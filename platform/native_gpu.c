@@ -2571,12 +2571,13 @@ static bool NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd, boo
 	const u32 base = cmd->base[0] | (cmd->base[1] << 8) | (cmd->base[2] << 16);
 	const bool generated = (cmd->corners[0] & NATIVE_LEVEL_GENERATED) != 0;
 	const u8 priority = cmd->corners[1] >> NATIVE_LEVEL_PRIORITY_SHIFT;
+	const u8 background = cmd->corners[0] & NATIVE_LEVEL_BACKGROUND;
 	const u8 corner1 = cmd->corners[1] & NATIVE_LEVEL_CORNER_MASK;
 	if (generated)
 	{
 		for (int i = 0; i < (quad ? 4 : 3); i++)
 		{
-			const u32 index = base + (i == 1 ? corner1 : cmd->corners[i] & ~NATIVE_LEVEL_GENERATED);
+			const u32 index = base + (i < 2 ? cmd->corners[i] & NATIVE_LEVEL_CORNER_MASK : cmd->corners[i]);
 			if (index >= nativeLevelFaces.pointCount)
 			{
 				return false;
@@ -2588,8 +2589,8 @@ static bool NativeGpu_DrawLevelCommand(const struct NativeLevelCommand *cmd, boo
 	DrawEnvOffset(&x, &y);
 	struct NativeLevelTriangle *first = &s_gpu.levelTriangles[s_gpu.levelCount++];
 	*first = (struct NativeLevelTriangle){
-		.base = base, .source = (priority << 3) | (NativeLevel_ViewIndex(cmd->code) << 1) | generated,
-		.corners = {cmd->corners[0] & ~NATIVE_LEVEL_GENERATED, corner1, cmd->corners[quad ? 3 : 2]},
+		.base = base, .source = background | (priority << 3) | (NativeLevel_ViewIndex(cmd->code) << 1) | generated,
+		.corners = {cmd->corners[0] & NATIVE_LEVEL_CORNER_MASK, corner1, cmd->corners[quad ? 3 : 2]},
 		.page = GetTPageBase(page), .clut = clut, .format = (s8)s_gpu.pendingFormat,
 		.offsetX = (s16)x, .offsetY = (s16)y, .dither = GET_TPAGE_DITHER(page) || activeDrawEnv.dtd,
 		.uv = {(u16)cmd->uv[0], (u16)cmd->uv[1], (u16)cmd->uv[2]},

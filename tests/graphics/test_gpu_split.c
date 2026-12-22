@@ -780,6 +780,11 @@ int main(void)
 	               "both sign triangles retain priority, camera, generated source and format");
 	CTR_TEST_CHECK(!memcmp(t[start].corners, (u8[]){2,0,1}, 3) && !memcmp(t[start+1].corners, (u8[]){0,1,3}, 3),
 	               "generated triangles retain point indices and winding");
+	level.command.corners[0] |= NATIVE_LEVEL_BACKGROUND;
+	start = s_gpu.levelCount;
+	NativeGpu_TryNativePacket(tag, tag->len);
+	CTR_TEST_CHECK(t[start].source == (7 | (4 << 3) | NATIVE_LEVEL_BACKGROUND) && t[start + 1].source == t[start].source &&
+	               t[start].corners[0] == 2, "both backdrop triangles carry the bias direction separately from the point index");
 	level.command.corners[3] = 4;
 	NativeGpu_TryNativePacket(tag, tag->len);
 	CTR_TEST_CHECK(s_gpu.levelCount == start + 2, "a missing last point rejects the whole quad");

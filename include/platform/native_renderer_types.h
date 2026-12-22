@@ -59,7 +59,7 @@ struct NativeLevelTriangle
 	u16 page, clut;
 	s16 offsetX, offsetY;
 	u16 uv[3];
-	u8 dither, source; // bit 0 selects generated points, bits 1-2 select the view, bits 3-5 hold foreground priority
+	u8 dither, source; // bit 0 selects generated points, bits 1-2 select the view, bits 3-5 hold depth bias, bit 6 pushes back
 };
 CTR_STATIC_ASSERT(sizeof(struct NativeLevelTriangle) == 24);
 

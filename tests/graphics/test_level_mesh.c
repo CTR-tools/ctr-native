@@ -432,6 +432,33 @@ int main(void)
 	sign.draw_order_high = 0xfcfcfc00;
 	LevelFaces_ApplyPriority(&panel, &sign);
 	CTR_TEST_CHECK(panel.corners[1] == 24, "mixed face orders do not shift an entire wall");
+	CTR_TEST_SECTION("Hub tunnel backdrops stay behind the masonry");
+	static struct GameTracker game;
+	sdata->gGT = &game;
+	struct QuadBlock tunnel = {.draw_order_low = 0x839ca50f, .draw_order_high = 0x0f0f0a0a};
+	struct NativeLevelCommand roof = {.corners = {NATIVE_LEVEL_GENERATED | 2, 24}};
+	LevelFaces_ApplyPriority(&roof, &tunnel);
+	CTR_TEST_CHECK(roof.corners[0] == (NATIVE_LEVEL_GENERATED | NATIVE_LEVEL_BACKGROUND | 2) &&
+	               roof.corners[1] == (24 | (7 << NATIVE_LEVEL_PRIORITY_SHIFT)), "Lost Ruins ceiling uses a capped backward bias");
+	struct NativeLevelCommand wall = {0};
+	tunnel.draw_order_high = 0x0f0f000a;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(!wall.corners[0] && !wall.corners[1], "one neutral face keeps the wall at its original depth");
+	tunnel.draw_order_low &= ~QUADBLOCK_DRAW_ORDER_LOW_DOUBLE_SIDED;
+	tunnel.draw_order_high = 0x0f0f0f0f;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(!wall.corners[0] && !wall.corners[1], "one-sided track surfaces keep their geometric depth");
+	game.gameMode1 = ADVENTURE_MODE | ADVENTURE_ARENA;
+	tunnel.draw_order_low = 0x0180410a;
+	tunnel.draw_order_high = 0x0a0a0a0a;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(wall.corners[0] == NATIVE_LEVEL_BACKGROUND && wall.corners[1] == (7 << NATIVE_LEVEL_PRIORITY_SHIFT),
+	               "Gem Stone Valley's one-sided ceiling stays behind the five-slot transition surface");
+	wall = (struct NativeLevelCommand){0};
+	tunnel.draw_order_high = 0;
+	LevelFaces_ApplyPriority(&wall, &tunnel);
+	CTR_TEST_CHECK(!wall.corners[0] && !wall.corners[1], "a low-detail order alone does not move the hub wall");
+	sdata->gGT = NULL;
 	TestProjectedFaces();
 	TestGridTextureLod();
 	TestSurfaceUvSeams();
