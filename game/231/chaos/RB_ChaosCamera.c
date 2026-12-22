@@ -94,17 +94,20 @@ static const struct Driver *Chaos_TopDownDriver(const struct PushBuffer *pushBuf
 	{
 		return NULL;
 	}
-	for (int i = 0; i < tracker->numPlyrCurrGame && i < (int)len(tracker->cameraDC); i++)
+	// SceneRedraw rebuilds each world view in a separate buffer with the same camera ID.
+	const unsigned view = pushBuffer->cameraID;
+	if (view >= tracker->numPlyrCurrGame || view >= len(tracker->cameraDC))
 	{
-		const struct CameraDC *camera = &tracker->cameraDC[i];
-		const struct Driver *driver = camera->driverToFollow;
-		if (camera->pushBuffer == pushBuffer && Chaos_HasEffectForDriver(CHAOS_EFFECT_CLASSIC_GTA, driver) &&
-		    (driver->actionsFlagSet & ACTION_BOT) == 0)
-		{
-			return driver;
-		}
+		return NULL;
 	}
-	return NULL;
+	const struct CameraDC *camera = &tracker->cameraDC[view];
+	// UI buffers can share player zero's ID.
+	if (!camera->pushBuffer || (camera->pushBuffer != pushBuffer && pushBuffer->rot.x != CHAOS_TOP_DOWN_PITCH))
+	{
+		return NULL;
+	}
+	const struct Driver *driver = camera->driverToFollow;
+	return Chaos_HasEffectForDriver(CHAOS_EFFECT_CLASSIC_GTA, driver) && (driver->actionsFlagSet & ACTION_BOT) == 0 ? driver : NULL;
 }
 
 // Returns whether the view moved overhead, which changes what the camera must see.

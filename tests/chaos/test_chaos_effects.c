@@ -4344,6 +4344,7 @@ static void TestClassicGTA(void)
 	struct CameraDC *secondCamera = &s_tracker.cameraDC[1];
 	struct PushBuffer *view = &s_tracker.pushBuffer[0];
 	struct PushBuffer *secondView = &s_tracker.pushBuffer[1];
+	secondView->cameraID = 1;
 	*camera = (struct CameraDC){.driverToFollow = &human, .pushBuffer = view, .nearOrFar = 1, .cameraMode = 0};
 	*secondCamera = (struct CameraDC){.driverToFollow = &partner, .pushBuffer = secondView};
 	view->distanceToScreen_CURR = 256;
@@ -4373,6 +4374,9 @@ static void TestClassicGTA(void)
 	};
 	const struct QuadBlock originalRoof = roof;
 	CTR_TEST_CHECK(Chaos_HideCameraQuadBlock(view, &roof, vertices), "downward-facing tunnel geometry is cut away");
+	struct PushBuffer sample = *view;
+	sample.pos.x++;
+	CTR_TEST_CHECK(Chaos_HideCameraQuadBlock(&sample, &roof, vertices), "interpolated views retain the tunnel cutaway");
 	CTR_TEST_CHECK(Chaos_HideCameraQuadBlock(secondView, &roof, vertices), "ceiling removal is stable outside the kart's current block footprint");
 	struct QuadBlock road = {
 		.index = {0, 1, 2, 3, 4, 5, 6, 7, 8},
@@ -4453,6 +4457,7 @@ static void TestClassicGTA(void)
 	struct InstDef definition = {0};
 	struct Instance decoration = {.instDef = &definition};
 	CTR_TEST_CHECK(Chaos_HideCameraInstance(view, &decoration, 100, true), "static level models in front of the kart are cut away");
+	CTR_TEST_CHECK(Chaos_HideCameraInstance(&sample, &decoration, 100, true), "interpolated views retain the model cutaway");
 	CTR_TEST_CHECK(!Chaos_HideCameraInstance(view, &decoration, 100, false), "models outside the kart's screen position remain visible");
 	CTR_TEST_CHECK(!Chaos_HideCameraInstance(view, &decoration, CHAOS_TOP_DOWN_HEIGHT * 4, true), "models at road height are not overhead occluders");
 	struct Thread dynamicThread = {0};
@@ -4468,6 +4473,8 @@ static void TestClassicGTA(void)
 	Chaos_ApplyCameraRules(camera);
 	CTR_TEST_CHECK(view->pos.y == 300 + CHAOS_TOP_DOWN_HEIGHT && view->rot.y == 0xb00, "height changes and turns update the top-down pose immediately");
 	secondCamera->driverToFollow = &bot;
+	struct PushBuffer secondSample = *secondView;
+	CTR_TEST_CHECK(!Chaos_HideCameraQuadBlock(&secondSample, &roof, vertices), "a sampled bot view never inherits player one's cutaway");
 	CTR_TEST_CHECK(!Chaos_ApplyCameraRules(secondCamera), "a bot-follow camera does not receive the human-only override");
 	secondCamera->driverToFollow = &partner;
 	partner.actionsFlagSet = ACTION_RACE_FINISHED;
@@ -4476,6 +4483,7 @@ static void TestClassicGTA(void)
 	view->pos = (SVec3){1, 2, 3};
 	CTR_TEST_CHECK(!Chaos_ApplyCameraRules(camera) && view->pos.y == 2, "expiry hands presentation back to the live retail camera");
 	CTR_TEST_CHECK(!Chaos_HideCameraQuadBlock(view, &roof, vertices), "expiry restores roof visibility immediately");
+	CTR_TEST_CHECK(!Chaos_HideCameraQuadBlock(&sample, &roof, vertices), "expiry restores sampled roof visibility too");
 	leafLists[0][0] = 0;
 	faceLists[0][0] = 0;
 	Chaos_ApplyLevelVisibilityRules(view, &visibility, &mesh, 0);
