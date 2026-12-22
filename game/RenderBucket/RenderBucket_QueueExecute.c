@@ -2901,7 +2901,15 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			cmd->code |= NATIVE_MODEL_BLEND;
 		}
 	}
-	RenderBucket_LinkFace(ctx, otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS), depth);
+	if (ctx->faceOrder && sceneOrder.root && (triangle->transform || triangle->projectedDepth))
+	{
+		cmd->link = NativeCommand_Header(NATIVE_MODEL_WORDS);
+		RenderFaceOrder_LinkNative(otEntry, &cmd->link, depth, cmd->code & NATIVE_MODEL_BLEND);
+	}
+	else
+	{
+		RenderBucket_LinkFace(ctx, otEntry, cmd, NativeCommand_Header(NATIVE_MODEL_WORDS), depth);
+	}
 	ctx->primMem->cursor = cmd + 1;
 	return true;
 }

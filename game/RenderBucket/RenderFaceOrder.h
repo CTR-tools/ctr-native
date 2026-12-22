@@ -69,6 +69,13 @@ static inline void RenderFaceOrder_Link(u32 *slot, u32 *prim, unsigned bin)
 	}
 }
 
+// Depth-tested opaque faces prepend in constant time, ahead of blends in
+// the same OT slot. Keep the fine bins for back-to-front transparency.
+static inline void RenderFaceOrder_LinkNative(u32 *slot, u32 *prim, u32 depth, bool blended)
+{
+	SceneOrder_InsertByDepth(slot, prim, blended ? RenderFaceOrder_FineDepth(depth) : FACE_FINE_COUNT);
+}
+
 // Submit near to far so sorted faces prepend in constant time.
 static inline void RenderFaceOrder_Flush(struct RenderFaceOrder *order)
 {

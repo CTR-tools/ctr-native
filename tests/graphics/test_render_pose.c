@@ -41,6 +41,27 @@ static void TestFaceOrder(void)
 	CTR_TEST_CHECK(slot == (u32)&faces[FACE_FINE_COUNT] && faces[FACE_FINE_COUNT] == (u32)&faces[FACE_FINE_COUNT - 1] && !faces[0],
 	               "reuse and growth preserve ties without linking the previous model");
 	RenderFaceOrder_Release(&order);
+
+	CTR_TEST_SECTION("Native depth-tested faces precede blended faces within one slot");
+	SceneOrder_Begin(&slot, 1);
+	const u32 step = FP_ONE / 3;
+	RenderFaceOrder_LinkNative(&slot, &near, depth, true);
+	RenderFaceOrder_LinkNative(&slot, &faces[0], depth + step, false);
+	RenderFaceOrder_LinkNative(&slot, &far, depth + step, true);
+	RenderFaceOrder_LinkNative(&slot, &faces[1], depth, false);
+	RenderFaceOrder_LinkNative(&slot, &tie, depth + step, true);
+	u32 *expected[] = {&faces[1], &faces[0], &tie, &far, &near};
+	for (size_t i = 0; i < len(expected); i++)
+	{
+		CTR_TEST_CHECK(SceneOrder_Command(&slot) == expected[i], "opaque prepend, then far-to-near blends with stable OT ties");
+		if (!slot)
+		{
+			break;
+		}
+		slot = sceneOrder.entries[slot - 1].previous;
+	}
+	CTR_TEST_CHECK(!slot, "all faces occur exactly once");
+	SceneOrder_Shutdown();
 }
 
 static void TestWaterMotion(void)
