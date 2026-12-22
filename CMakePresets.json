@@ -81,7 +81,7 @@
       "name": "linux-gcc-i686-debug",
       "displayName": "Linux GCC i686 Debug",
       "inherits": "common",
-      "generator": "Unix Makefiles",
+      "generator": "Ninja",
       "binaryDir": "${sourceDir}/build-linux-gcc-i686-debug",
       "condition": {
         "type": "equals",
@@ -99,7 +99,7 @@
       "name": "linux-gcc-i686-release",
       "displayName": "Linux GCC i686 Release",
       "inherits": "common",
-      "generator": "Unix Makefiles",
+      "generator": "Ninja",
       "binaryDir": "${sourceDir}/build-linux-gcc-i686-release",
       "condition": {
         "type": "equals",
