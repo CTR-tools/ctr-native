@@ -7,6 +7,7 @@
 // confirmed models. Each link identifies its own stream, even after realloc.
 enum
 {
+	NATIVE_DEPTH_NEAR = 64,
 	NATIVE_MODEL_TRI = 0xd8,
 	NATIVE_MODEL_TEXTURE = 1,
 	NATIVE_MODEL_BLEND = 2,
@@ -49,6 +50,11 @@ struct NativeModelTriangle
 	NativePgxpVertex position[3];
 	u32 color[3], uv[3];
 };
+
+static inline bool NativeModel_UsesDepth(const struct NativeModelTriangle *triangle)
+{
+	return triangle->transform || triangle->projectedDepth;
+}
 
 struct NativeModelStream
 {

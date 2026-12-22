@@ -55,6 +55,65 @@ static inline bool LevelMesh_MarkAnimation(const struct Level *level, const stru
 	return true;
 }
 
+// Match the visible grid to its trigger without assuming a fixed vertical gap.
+static inline bool LevelMesh_IsPadOverlay(const struct LevVertex *vertices, const u16 *pad, const u16 *trigger)
+{
+	const int gap = vertices[trigger[0]].pos.y - vertices[pad[0]].pos.y;
+	for (size_t j = 0; j < len(((struct QuadBlock *)0)->index); j++)
+	{
+		const SVec3 *a = &vertices[pad[j]].pos;
+		const SVec3 *b = &vertices[trigger[j]].pos;
+		if (a->x != b->x || a->z != b->z || b->y - a->y != gap)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// Keep the pad at its true depth against karts. Include road blocks sharing
+// an edge because the road can extend slightly above the pad at that edge.
+static inline void LevelMesh_MarkPadGround(struct LevelMesh *mesh, const struct mesh_info *source, const struct LevelSurface *pad)
+{
+	for (int k = 0; k < source->numQuadBlock; k++)
+	{
+		const struct QuadBlock *block = &source->ptrQuadBlockArray[k];
+		if ((s8)block->draw_order_low <= 0 || mesh->animated[k] || (block->quadFlags & (QUADBLOCK_FLAG_TRIGGER | QUADBLOCK_FLAG_COLLISION_SURFACE)))
+		{
+			continue;
+		}
+		struct LevelSurface *road = &mesh->surfaces[k];
+		if (road->bounds[0][0] <= pad->bounds[1][0] && road->bounds[1][0] >= pad->bounds[0][0] &&
+		    road->bounds[0][2] <= pad->bounds[1][2] && road->bounds[1][2] >= pad->bounds[0][2] &&
+		    road->bounds[0][1] <= pad->bounds[1][1] && road->bounds[1][1] >= pad->bounds[0][1])
+		{
+			road->padGround = true;
+		}
+	}
+}
+
+static inline void LevelMesh_FindPads(struct LevelMesh *mesh, const struct mesh_info *source)
+{
+	for (int i = 0; i < source->numQuadBlock; i++)
+	{
+		const struct QuadBlock *trigger = &source->ptrQuadBlockArray[i];
+		if (!(trigger->quadFlags & QUADBLOCK_FLAG_TRIGGER) || !(trigger->terrain_type & COLL_STEP_TRIGGER_TURBO_PAD_MASK) || mesh->animated[i])
+		{
+			continue;
+		}
+		for (int k = 0; k < source->numQuadBlock; k++)
+		{
+			const struct QuadBlock *pad = &source->ptrQuadBlockArray[k];
+			if (!mesh->animated[k] && !(pad->quadFlags & (QUADBLOCK_FLAG_TRIGGER | QUADBLOCK_FLAG_GROUND | QUADBLOCK_FLAG_COLLISION_SURFACE)) &&
+			    LevelMesh_IsPadOverlay(source->ptrVertexArray, pad->index, trigger->index))
+			{
+				LevelMesh_MarkPadGround(mesh, source, &mesh->surfaces[k]);
+				break;
+			}
+		}
+	}
+}
+
 static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *level, const struct mesh_info *source)
 {
 	if (!source->ptrVertexArray || !source->ptrQuadBlockArray || source->numVertex <= 0 || source->numQuadBlock <= 0 ||
@@ -103,6 +162,7 @@ static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *l
 		LevelMesh_Free(&result);
 		return false;
 	}
+	LevelMesh_FindPads(&result, source);
 	*mesh = result;
 	return true;
 }

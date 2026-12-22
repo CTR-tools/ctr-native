@@ -431,8 +431,57 @@ static void TestProjectedFaces(void)
 	gCTRNativeScratchpadBase = NULL;
 }
 
+static void TestPadOverlay(void)
+{
+	CTR_TEST_SECTION("Turbo overlays change depth only");
+	static struct GameTracker game;
+	sdata->gGT = &game;
+	struct QuadBlock blocks[] = {
+	    {.index = {0, 1, 2, 3, 4, 5, 6, 7, 8}},
+	    {.index = {9, 10, 11, 12, 13, 14, 15, 16, 17}, .quadFlags = QUADBLOCK_FLAG_TRIGGER,
+	     .terrain_type = COLL_STEP_TRIGGER_TURBO_PAD},
+	    {.index = {0, 1, 2, 3, 4, 5, 6, 7, 8}, .draw_order_low = 12, .draw_order_high = 0x000c0c0c},
+	};
+	struct LevVertex original[18] = {0}, copy[18];
+	for (int i = 0; i < 9; i++)
+	{
+		original[i].pos = (SVec3){i, i, i};
+		original[i + 9].pos = (SVec3){i, i + 12, i};
+	}
+	struct mesh_info source = {.ptrQuadBlockArray = blocks, .numQuadBlock = len(blocks),
+	                           .ptrVertexArray = original, .numVertex = len(original)};
+	struct Level level = {0};
+	memcpy(copy, original, sizeof(copy));
+	original[17].pos.z++;
+	CTR_TEST_CHECK(!LevelMesh_IsPadOverlay(original, blocks[0].index, blocks[1].index), "reject a partial grid match");
+	original[17] = copy[17];
+	CTR_TEST_CHECK(LevelMesh_Build(&residentMesh, &level, &source), "build pad fixture");
+	drawingMesh = &source;
+	CTR_TEST_CHECK(!memcmp(original, copy, sizeof(copy)) && residentMesh.surfaces[0].bounds[0][1] == 0,
+	               "pad vertices and culling bounds retain the authored height");
+	struct NativeLevelCommand direct = {.corners = {0, 4}};
+	struct NativeLevelCommand generated = {.corners = {NATIVE_LEVEL_GENERATED, 4}};
+	LevelFaces_ApplyPriority(&direct, blocks + 2);
+	LevelFaces_ApplyPriority(&generated, blocks + 2);
+	CTR_TEST_CHECK(direct.corners[1] == (4 | (1 << NATIVE_LEVEL_PRIORITY_SHIFT)) &&
+	               generated.corners[1] == direct.corners[1] && direct.corners[0] == NATIVE_LEVEL_BACKGROUND &&
+	               generated.corners[0] == (NATIVE_LEVEL_GENERATED | NATIVE_LEVEL_BACKGROUND),
+	               "resident and subdivided road faces get identical background priority");
+	struct NativeLevelCommand other = {0};
+	LevelFaces_ApplyPriority(&other, blocks + 1);
+	LevelFaces_ApplyPriority(&other, blocks);
+	CTR_TEST_CHECK(!other.corners[1], "the trigger and pad retain their own depth");
+	blocks[2].draw_order_low = 0;
+	blocks[2].draw_order_high = 0xfefefefeu;
+	LevelFaces_ApplyPriority(&other, blocks + 2);
+	CTR_TEST_CHECK(other.corners[1] == (2 << NATIVE_LEVEL_PRIORITY_SHIFT), "explicit road priority wins");
+	drawingMesh = NULL;
+	LevelMesh_Free(&residentMesh);
+}
+
 int main(void)
 {
+	TestPadOverlay();
 	CTR_TEST_SECTION("Foreground signs keep their authored priority across LODs");
 	struct QuadBlock sign = {.draw_order_low = 0xfc, .draw_order_high = 0xfcfcfcfc};
 	struct NativeLevelCommand panel = {.corners = {0, 24, 2, 3}};

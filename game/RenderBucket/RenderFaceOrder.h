@@ -3,6 +3,7 @@
 #include <common.h>
 #include <stdlib.h>
 #include <platform/graphics/native_order.h>
+#include <platform/graphics/native_model_stream.h>
 
 // The OT selects the high bits of AVSZ3. The next seven distinguish
 // consecutive vertex-depth sums (one step is FP_ONE / 3).
@@ -69,11 +70,11 @@ static inline void RenderFaceOrder_Link(u32 *slot, u32 *prim, unsigned bin)
 	}
 }
 
-// Depth-tested opaque faces prepend in constant time, ahead of blends in
-// the same OT slot. Keep the fine bins for back-to-front transparency.
-static inline void RenderFaceOrder_LinkNative(u32 *slot, u32 *prim, u32 depth, bool blended)
+// The shader clamps close vertices to the same depth. Use the guarded
+// lower bound of the model OT to keep fine ordering for the whole model.
+static inline bool RenderFaceOrder_CanUseDepth(int firstSlot, float scale)
 {
-	SceneOrder_InsertByDepth(slot, prim, blended ? RenderFaceOrder_FineDepth(depth) : FACE_FINE_COUNT);
+	return firstSlot * ((1 << FACE_OT_SHIFT) / FP_ONE) * scale > NATIVE_DEPTH_NEAR;
 }
 
 // Submit near to far so sorted faces prepend in constant time.

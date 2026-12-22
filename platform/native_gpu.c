@@ -2516,7 +2516,7 @@ static bool NativeGpu_DrawModelCommand(const struct NativeModelCommand *cmd, boo
 		activeDrawEnv.tpage = triangle->uv[1] >> 16;
 	}
 	const int clut = textured ? (int)(triangle->uv[0] >> 16) : -1;
-	const enum NativeGeometry geometry = triangle->transform || triangle->projectedDepth ? NATIVE_GEOMETRY_MODEL : NATIVE_GEOMETRY_FLAT;
+	const enum NativeGeometry geometry = NativeModel_UsesDepth(triangle) ? NATIVE_GEOMETRY_MODEL : NATIVE_GEOMETRY_FLAT;
 	const bool opaque = NativeGpu_WorldSplit(append, geometry, cmd->code & NATIVE_MODEL_BLEND, textured, clut);
 	const bool solid = opaque && !textured;
 

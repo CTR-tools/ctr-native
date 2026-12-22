@@ -27,7 +27,8 @@ struct SceneEntry
 	u32 *command;
 	u32 *rangeEnd;
 	u32 previous;
-	unsigned fineDepth;
+	// Opaque heads store the negated one-based tail index instead of a depth.
+	int depthOrTail;
 };
 
 static struct
@@ -84,12 +85,28 @@ static inline void SceneOrder_Insert(u32 *slot, u32 *command, u32 *rangeEnd)
 	*slot = sceneOrder.count;
 }
 
+static inline void SceneOrder_PrependOpaque(u32 *slot, u32 *command)
+{
+	struct SceneEntry *entry = SceneOrder_Allocate();
+	const int head = *slot ? sceneOrder.entries[*slot - 1].depthOrTail : 0;
+	*entry = (struct SceneEntry){command, NULL, *slot, head < 0 ? head : -(int)sceneOrder.count};
+	*slot = sceneOrder.count;
+}
+
 // Model faces arrive near to far. Late quads can land inside that chain.
-static inline void SceneOrder_InsertByDepth(u32 *slot, u32 *command, unsigned depth)
+static inline void SceneOrder_InsertByDepth(u32 *slot, u32 *command, int depth)
 {
 	// Allocate before taking links into the resizable entry array.
 	struct SceneEntry *entry = SceneOrder_Allocate();
-	while (*slot && sceneOrder.entries[*slot - 1].fineDepth > depth)
+	if (*slot)
+	{
+		const int head = sceneOrder.entries[*slot - 1].depthOrTail;
+		if (head < 0)
+		{
+			slot = &sceneOrder.entries[-head - 1].previous;
+		}
+	}
+	while (*slot && sceneOrder.entries[*slot - 1].depthOrTail > depth)
 	{
 		slot = &sceneOrder.entries[*slot - 1].previous;
 	}

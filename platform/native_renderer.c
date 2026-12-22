@@ -1209,8 +1209,8 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"	gl_Position *= (screen.z > 0.0) ? screen.z : 1.0;\n" \
 	"	if (screen.z > 0.0) {\n" \
 	"		float w = gl_Position.w;\n" \
-	"		gl_Position.z = w - 2.0 * min(w, 64.0);\n" \
-	"		if (priority != 0.0) { gl_Position.z = w * (1.0 - 128.0 / max(64.0, w - priority * 64.0)); }\n" \
+	"		gl_Position.z = w - 2.0 * min(w, DEPTH_NEAR);\n" \
+	"		if (priority != 0.0) { gl_Position.z = w * (1.0 - 2.0 * DEPTH_NEAR / max(DEPTH_NEAR, w - priority * 64.0)); }\n" \
 	"	}\n"
 
 #define GTE_VERTEX_SHADER                                                                                          \
@@ -1404,7 +1404,8 @@ internal ShaderID NativeRenderer_Shader_Compile(const char *source, bool isPsxSh
 	if (isPsxShader)
 	{
 		snprintf(extra_vs_defines + strlen(extra_vs_defines), sizeof(extra_vs_defines) - strlen(extra_vs_defines),
-		         "#define COMMAND_FIRST %d\n#define LEVEL_BLENDED %d\n", (int)MAX_VERTEX_BUFFER_SIZE, NATIVE_STP_LEVEL_BLENDED);
+		         "#define COMMAND_FIRST %d\n#define LEVEL_BLENDED %d\n#define DEPTH_NEAR %d.0\n",
+		         (int)MAX_VERTEX_BUFFER_SIZE, NATIVE_STP_LEVEL_BLENDED, NATIVE_DEPTH_NEAR);
 		snprintf(extra_fs_defines + strlen(extra_fs_defines), sizeof(extra_fs_defines) - strlen(extra_fs_defines),
 		         "#define LEVEL_OPAQUE %d\n#define LEVEL_BLENDED %d\n", NATIVE_STP_LEVEL_OPAQUE, NATIVE_STP_LEVEL_BLENDED);
 	}

@@ -45,11 +45,12 @@ static void TestFaceOrder(void)
 	CTR_TEST_SECTION("Native depth-tested faces precede blended faces within one slot");
 	SceneOrder_Begin(&slot, 1);
 	const u32 step = FP_ONE / 3;
-	RenderFaceOrder_LinkNative(&slot, &near, depth, true);
-	RenderFaceOrder_LinkNative(&slot, &faces[0], depth + step, false);
-	RenderFaceOrder_LinkNative(&slot, &far, depth + step, true);
-	RenderFaceOrder_LinkNative(&slot, &faces[1], depth, false);
-	RenderFaceOrder_LinkNative(&slot, &tie, depth + step, true);
+	RenderFaceOrder_Queue(&order, &slot, &near, depth);
+	SceneOrder_PrependOpaque(&slot, &faces[0]);
+	RenderFaceOrder_Queue(&order, &slot, &far, depth + step);
+	SceneOrder_PrependOpaque(&slot, &faces[1]);
+	RenderFaceOrder_Queue(&order, &slot, &tie, depth + step);
+	RenderFaceOrder_Flush(&order);
 	u32 *expected[] = {&faces[1], &faces[0], &tie, &far, &near};
 	for (size_t i = 0; i < len(expected); i++)
 	{
@@ -61,6 +62,41 @@ static void TestFaceOrder(void)
 		slot = sceneOrder.entries[slot - 1].previous;
 	}
 	CTR_TEST_CHECK(!slot, "all faces occur exactly once");
+	CTR_TEST_SECTION("Close faces retain fine ordering at saturated GPU depth");
+	CTR_TEST_CHECK(!RenderFaceOrder_CanUseDepth(5, 0.25f) && !RenderFaceOrder_CanUseDepth(8, 0.25f) &&
+	               RenderFaceOrder_CanUseDepth(9, 0.25f), "scaled slot lower bound must exceed the shader clamp");
+	RenderFaceOrder_Queue(&order, &slot, &far, 184 * FP_ONE);
+	RenderFaceOrder_Queue(&order, &slot, &near, 168 * FP_ONE);
+	RenderFaceOrder_Flush(&order);
+	CTR_TEST_CHECK(SceneOrder_Command(&slot) == &far && SceneOrder_Command(&sceneOrder.entries[slot - 1].previous) == &near,
+	               "world depths 46 and 42 share one slot but draw far first");
+
+	CTR_TEST_SECTION("Dense mixed model slot with a late quad");
+	SceneOrder_Begin(&slot, 1);
+	u32 opaque[2 * FACE_FINE_COUNT], blends[2 * FACE_FINE_COUNT], wheel;
+	for (size_t i = 0; i < len(opaque); i++)
+	{
+		SceneOrder_PrependOpaque(&slot, &opaque[i]);
+		const unsigned bin = FACE_FINE_COUNT - 1 - i % FACE_FINE_COUNT;
+		RenderFaceOrder_Queue(&order, &slot, &blends[i], bin << (FACE_OT_SHIFT - FACE_FINE_BITS));
+	}
+	RenderFaceOrder_Flush(&order);
+	SceneOrder_InsertByDepth(&slot, &wheel, FACE_FINE_COUNT - 1);
+	CTR_TEST_CHECK(sceneOrder.entries[slot - 1].depthOrTail == -1, "opaque head links directly to the tail");
+	for (size_t i = len(opaque); i && slot; i--)
+	{
+		CTR_TEST_CHECK(SceneOrder_Command(&slot) == &opaque[i - 1], "opaque prefix stays intact");
+		slot = sceneOrder.entries[slot - 1].previous;
+	}
+	CTR_TEST_CHECK(slot && SceneOrder_Command(&slot) == &wheel, "late quad precedes equal-depth blends");
+	for (size_t i = 0; i < len(blends) && slot; i++)
+	{
+		slot = sceneOrder.entries[slot - 1].previous;
+		const size_t index = i / 2 + (i % 2 ? 0 : FACE_FINE_COUNT);
+		CTR_TEST_CHECK(slot && SceneOrder_Command(&slot) == &blends[index], "descending blend depth and prepend ties");
+	}
+	CTR_TEST_CHECK(slot && !sceneOrder.entries[slot - 1].previous, "dense chain ends exactly once");
+	RenderFaceOrder_Release(&order);
 	SceneOrder_Shutdown();
 }
 

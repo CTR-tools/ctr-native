@@ -352,6 +352,7 @@ struct RenderBucketProjectedRegs
 struct RenderBucketDrawContext
 {
 	struct RenderFaceOrder *faceOrder;
+	bool directOpaque;
 	bool depthModel;
 	float projectedDepthScale;
 	struct NativeModelStream *models;
@@ -2901,10 +2902,10 @@ static bool RenderBucket_EmitModel(struct RenderBucketDrawContext *ctx, struct T
 			cmd->code |= NATIVE_MODEL_BLEND;
 		}
 	}
-	if (ctx->faceOrder && sceneOrder.root && (triangle->transform || triangle->projectedDepth))
+	if (ctx->directOpaque && !(cmd->code & NATIVE_MODEL_BLEND) && NativeModel_UsesDepth(triangle))
 	{
 		cmd->link = NativeCommand_Header(NATIVE_MODEL_WORDS);
-		RenderFaceOrder_LinkNative(otEntry, &cmd->link, depth, cmd->code & NATIVE_MODEL_BLEND);
+		SceneOrder_PrependOpaque(otEntry, &cmd->link);
 	}
 	else
 	{
@@ -4468,6 +4469,8 @@ static void RenderBucket_BeginModel(struct RenderBucketDrawContext *ctx)
 		return;
 	}
 	const struct NativeModelTransform *transform = &ctx->models->transforms[ctx->queueIndex];
+	ctx->directOpaque = ctx->faceOrder && sceneOrder.root && !(ctx->inst->flags & RB_INSTANCE_SKIP_OT_RANGE) &&
+	                    RenderFaceOrder_CanUseDepth(ctx->idpp->depthOffset[0], transform->lens[3]);
 	if (!transform->lens[2])
 	{
 		ctx->projectedDepthScale = transform->lens[3];
