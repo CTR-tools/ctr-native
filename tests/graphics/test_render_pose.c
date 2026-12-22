@@ -83,17 +83,17 @@ static void TestSceneRenderer(void)
 	game.numPlyrCurrGame = 1;
 	game.gameMode1 = ARCADE_MODE;
 	struct SceneRenderer route = SceneRenderer_Select(&game, RENDERER_NATIVE);
-	CTR_TEST_CHECK(route.nativeWorld && route.nativeModels && SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0),
+	CTR_TEST_CHECK(route.nativeWorld && route.nativeModels && SceneRenderer_DepthModel(&route, &game, game.pushBuffer, 0),
 	               "single-player world models share the native route");
-	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
-	               !SceneRenderer_TransformModel(&route, &game, game.pushBuffer, SCREENSPACE_INSTANCE),
+	CTR_TEST_CHECK(!SceneRenderer_DepthModel(&route, &game, &game.pushBuffer_UI, 0) &&
+	               !SceneRenderer_DepthModel(&route, &game, game.pushBuffer, SCREENSPACE_INSTANCE),
 	               "HUD and screen instances keep their own projection");
 	game.gameMode1 = MAIN_MENU;
 	game.numPlyrCurrGame = 4;
 	CTR_TEST_CHECK(route.nativeWorld, "a transition cannot change an existing sample");
 	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
 	CTR_TEST_CHECK(route.nativeModels && !route.nativeWorld, "title trophy retains its title projection");
-	CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0), "character previews keep menu projection");
+	CTR_TEST_CHECK(SceneRenderer_DepthModel(&route, &game, game.pushBuffer, 0), "projected menu models retain depth testing");
 	game.gameMode1 = ADVENTURE_ARENA;
 	game.numPlyrCurrGame = 1;
 	route = SceneRenderer_Select(&game, RENDERER_NATIVE);
@@ -105,17 +105,17 @@ static void TestSceneRenderer(void)
 		CTR_TEST_CHECK(route.nativeModels && route.nativeWorld, "split models and tracks use the native world route");
 		for (int i = 0; i < (int)len(game.pushBuffer); i++)
 		{
-			CTR_TEST_CHECK(SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),
+			CTR_TEST_CHECK(SceneRenderer_DepthModel(&route, &game, &game.pushBuffer[i], 0) == (i < players),
 			               "each active player owns a world view");
 		}
-		CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, &game.pushBuffer_UI, 0) &&
-		               !SceneRenderer_TransformModel(&route, &game, &game.pushBuffer[players - 1], SCREENSPACE_INSTANCE),
+		CTR_TEST_CHECK(!SceneRenderer_DepthModel(&route, &game, &game.pushBuffer_UI, 0) &&
+		               !SceneRenderer_DepthModel(&route, &game, &game.pushBuffer[players - 1], SCREENSPACE_INSTANCE),
 		               "split HUD retains its own projection");
 		for (int mode = RENDERER_CLASSIC; mode <= RENDERER_PGXP; mode++)
 		{
 			route = SceneRenderer_Select(&game, mode);
 			CTR_TEST_CHECK(!route.nativeModels && !route.nativeWorld, "compatibility split routes stay independent");
-			CTR_TEST_CHECK(!SceneRenderer_TransformModel(&route, &game, game.pushBuffer, 0), "compatibility models retain their projection");
+			CTR_TEST_CHECK(!SceneRenderer_DepthModel(&route, &game, game.pushBuffer, 0), "compatibility models retain their projection");
 		}
 	}
 }
@@ -179,6 +179,15 @@ static void TestModelFace(void)
 	CTR_TEST_CHECK(RenderMatrix_Dot(row, INT16_MIN, INT16_MIN, INT16_MIN) == INT16_MAX &&
 	               RenderMatrix_Dot(row, INT16_MAX, INT16_MAX, INT16_MAX) == INT16_MIN, "matrix products saturate after accumulation");
 	CTR_TEST_CHECK(RenderMatrix_Component(-1) == -1, "negative fractional components round down");
+	for (int z = MODEL_FAR_DEPTH - MODEL_COORD_SCALE; z <= MODEL_FAR_DEPTH; z += MODEL_COORD_SCALE)
+	{
+		for (int huge = 0; huge <= 1; huge++)
+		{
+			const u32 flags = huge ? DRAW_HUGE : 0;
+			const int modelZ = RenderMatrix_ModelTranslation(z, RenderMatrix_ModelShift(z), flags);
+			CTR_TEST_CHECK(modelZ * RenderMatrix_DepthScale(z, flags) == z, "near and far models share track depth units");
+		}
+	}
 	struct RenderBucketPackedVertex rotated = RenderFace_RotateSplit(&rotation, corner);
 	CTR_TEST_CHECK(rotated.xy == CTR_PackS16Pair(-7, -4) && rotated.z == 12, "split rotation excludes camera translation");
 	matrix.t[2] = 128;

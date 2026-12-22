@@ -1,7 +1,7 @@
 #pragma once
 
 // Self-contained projected geometry survives replay and mixed ordering tables.
-enum { NATIVE_PROJECTED_QUAD = 0xd0, NATIVE_QUAD_RAW = 1, NATIVE_QUAD_BLEND = 2 };
+enum { NATIVE_PROJECTED_QUAD = 0xd0, NATIVE_QUAD_RAW = 1, NATIVE_QUAD_BLEND = 2, NATIVE_QUAD_DEPTH = 4 };
 
 struct NativeQuadPoint
 {

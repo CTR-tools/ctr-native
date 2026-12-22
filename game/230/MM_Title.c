@@ -661,7 +661,8 @@ void MM_Title_Init(void)
 			inst->matrix.t[1] = 0;
 			inst->matrix.t[0] = 0;
 
-			inst->flags |= HIDE_MODEL;
+			// The fixed camera animation layers overlapping faces in model command order.
+			inst->flags |= HIDE_MODEL | PRESERVE_OT_FACE_ORDER;
 
 			for (playerIndex = 1; playerIndex < GAME_TRACKER->numPlyrCurrGame; playerIndex++)
 			{

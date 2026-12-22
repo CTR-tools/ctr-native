@@ -22,14 +22,14 @@ static inline struct SceneRenderer SceneRenderer_Select(const struct GameTracker
 	};
 }
 
-static inline bool SceneRenderer_TransformModel(const struct SceneRenderer *renderer, const struct GameTracker *game,
+static inline bool SceneRenderer_DepthModel(const struct SceneRenderer *renderer, const struct GameTracker *game,
                                                 const struct PushBuffer *view, u32 flags)
 {
-	if (!renderer->nativeWorld || (flags & SCREENSPACE_INSTANCE))
+	if (!renderer->nativeModels || (flags & SCREENSPACE_INSTANCE))
 	{
 		return false;
 	}
-	for (int i = 0; i < game->numPlyrCurrGame; i++)
+	for (int i = 0; i < game->numPlyrCurrGame && i < (int)len(game->pushBuffer); i++)
 	{
 		if (view == &game->pushBuffer[i])
 		{

@@ -30,7 +30,7 @@ struct NativeGhostCommand
 struct NativeModelTransform
 {
 	float rows[3][4];
-	float lens[4];
+	float lens[4]; // Screen center, focal length, model-to-world depth scale.
 };
 
 // CPU projection still drives culling and special model passes. Keep Q12
@@ -44,7 +44,8 @@ struct NativeModelProjection
 struct NativeModelTriangle
 {
 	// Zero keeps projected vertices for effects with their own projection.
-	u32 transform;
+	u16 transform;
+	bool projectedDepth;
 	NativePgxpVertex position[3];
 	u32 color[3], uv[3];
 };
@@ -147,6 +148,7 @@ static inline struct NativeModelTriangle *NativeModels_Append(struct NativeModel
 	cmd->index[1] = (u8)(index >> 8);
 	cmd->index[2] = (u8)(index >> 16);
 	stream->triangles[stream->used].transform = 0;
+	stream->triangles[stream->used].projectedDepth = false;
 	return &stream->triangles[stream->used++];
 }
 

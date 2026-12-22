@@ -29,6 +29,13 @@
 // rather than misplacing it.
 #define MAX_VERTEX_BUFFER_SIZE (1u << 19)
 
+enum NativeGeometry
+{
+	NATIVE_GEOMETRY_FLAT,
+	NATIVE_GEOMETRY_MODEL,
+	NATIVE_GEOMETRY_LEVEL
+};
+
 typedef struct
 {
 	// Sub-pixel when PGXP recovered the GTE vertex, otherwise retail integers.
