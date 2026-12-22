@@ -479,8 +479,43 @@ static void TestPadOverlay(void)
 	LevelMesh_Free(&residentMesh);
 }
 
+static void TestWallOverlays(void)
+{
+	CTR_TEST_SECTION("Neutral signs on positively ordered walls");
+	struct QuadBlock blocks[] = {
+	    {.draw_order_low = 0x039c0005, .draw_order_high = 0x05050505},
+	    {.draw_order_low = 0x01082000},
+	};
+	struct mesh_info source = {.ptrQuadBlockArray = blocks, .numQuadBlock = len(blocks)};
+	struct LevelSurface surfaces[] = {
+	    {.bounds = {{0, 0, 50}, {100, 100, 50}}},
+	    {.bounds = {{10, 20, 50}, {80, 90, 50}}},
+	};
+	bool animated[] = {false, false};
+	struct LevelMesh mesh = {.surfaces = surfaces, .animated = animated};
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(surfaces[0].behindOverlay && !surfaces[1].behindOverlay, "only the wall yields depth to the sign");
+	surfaces[0].behindOverlay = false;
+	surfaces[1].bounds[1][2]++;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "a protruding panel retains geometric depth");
+	surfaces[1].bounds[1][2]--;
+	surfaces[1].bounds[0][0] = 0;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "a shared edge is not an inset sign");
+	surfaces[1].bounds[0][0] = 10;
+	animated[1] = true;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "animated geometry cannot mark a permanent backdrop");
+	animated[1] = false;
+	blocks[0].draw_order_high = 0x05050005;
+	LevelMesh_FindWallOverlays(&mesh, &source);
+	CTR_TEST_CHECK(!surfaces[0].behindOverlay, "mixed wall orders retain geometric depth");
+}
+
 int main(void)
 {
+	TestWallOverlays();
 	TestPadOverlay();
 	CTR_TEST_SECTION("Foreground signs keep their authored priority across LODs");
 	struct QuadBlock sign = {.draw_order_low = 0xfc, .draw_order_high = 0xfcfcfcfc};

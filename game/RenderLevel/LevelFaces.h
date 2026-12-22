@@ -98,11 +98,11 @@ static inline void LevelFaces_ApplyPriority(struct NativeLevelCommand *cmd, cons
 	else if (order > 0 && drawingMesh)
 	{
 		size_t number;
-		if (!LevelFaces_Block(block, &number) || !residentMesh.surfaces[number].padGround)
+		if (!LevelFaces_Block(block, &number) || !residentMesh.surfaces[number].behindOverlay)
 		{
 			return;
 		}
-		// One slot is enough to separate the road from the pad.
+		// Use the smallest separation for coplanar overlays.
 		bias = 1;
 		cmd->corners[0] |= NATIVE_LEVEL_BACKGROUND;
 	}

@@ -133,7 +133,7 @@ struct LevelSurface
 	float gridNormal[4][2][3];
 	s16 bounds[2][3];
 	enum LevelRepeat repeat;
-	bool doubleSided, directGrid, animatedTexture, nearGrid, padGround;
+	bool doubleSided, directGrid, animatedTexture, nearGrid, behindOverlay;
 };
 
 struct LevelSurfaceView

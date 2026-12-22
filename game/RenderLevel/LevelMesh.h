@@ -87,7 +87,7 @@ static inline void LevelMesh_MarkPadGround(struct LevelMesh *mesh, const struct 
 		    road->bounds[0][2] <= pad->bounds[1][2] && road->bounds[1][2] >= pad->bounds[0][2] &&
 		    road->bounds[0][1] <= pad->bounds[1][1] && road->bounds[1][1] >= pad->bounds[0][1])
 		{
-			road->padGround = true;
+			road->behindOverlay = true;
 		}
 	}
 }
@@ -108,6 +108,47 @@ static inline void LevelMesh_FindPads(struct LevelMesh *mesh, const struct mesh_
 			    LevelMesh_IsPadOverlay(source->ptrVertexArray, pad->index, trigger->index))
 			{
 				LevelMesh_MarkPadGround(mesh, source, &mesh->surfaces[k]);
+				break;
+			}
+		}
+	}
+}
+
+// A sign can have neutral order when its supporting wall carries the
+// positive order. Require a common plane and a strict inset on both axes.
+static inline void LevelMesh_FindWallOverlays(struct LevelMesh *mesh, const struct mesh_info *source)
+{
+	for (int i = 0; i < source->numQuadBlock; i++)
+	{
+		const struct QuadBlock *block = &source->ptrQuadBlockArray[i];
+		const int order = (s8)block->draw_order_low;
+		if (mesh->animated[i] || order <= 0 || (block->draw_order_low & QUADBLOCK_DRAW_ORDER_LOW_DOUBLE_SIDED) ||
+		    block->draw_order_high != order * 0x01010101u)
+		{
+			continue;
+		}
+		struct LevelSurface *wall = &mesh->surfaces[i];
+		const int axis = wall->bounds[0][0] == wall->bounds[1][0] ? 0 : 2;
+		const int width = 2 - axis;
+		const int plane = wall->bounds[0][axis];
+		if (wall->bounds[1][axis] != plane)
+		{
+			continue;
+		}
+		for (int j = 0; j < source->numQuadBlock; j++)
+		{
+			const struct LevelSurface *sign = &mesh->surfaces[j];
+			if (sign->bounds[0][axis] != plane || sign->bounds[1][axis] != plane || mesh->animated[j])
+			{
+				continue;
+			}
+			const struct QuadBlock *panel = &source->ptrQuadBlockArray[j];
+			if (!(s8)panel->draw_order_low && !panel->draw_order_high &&
+			    sign->bounds[0][width] < sign->bounds[1][width] && sign->bounds[0][1] < sign->bounds[1][1] &&
+			    wall->bounds[0][width] < sign->bounds[0][width] && wall->bounds[1][width] > sign->bounds[1][width] &&
+			    wall->bounds[0][1] < sign->bounds[0][1] && wall->bounds[1][1] > sign->bounds[1][1])
+			{
+				wall->behindOverlay = true;
 				break;
 			}
 		}
@@ -163,6 +204,7 @@ static inline bool LevelMesh_Build(struct LevelMesh *mesh, const struct Level *l
 		return false;
 	}
 	LevelMesh_FindPads(&result, source);
+	LevelMesh_FindWallOverlays(&result, source);
 	*mesh = result;
 	return true;
 }
