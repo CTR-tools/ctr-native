@@ -23,6 +23,16 @@ static void TestGridTextureLod(void)
 	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 700, true) == 2, "farthest corner on the detail boundary");
 	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 699, true) == 3, "inline detail below the boundary");
 	CTR_TEST_CHECK(LevelSurface_MidLod(&lod, 699, false) == 2, "never sample a mosaic pointer as UVs");
+
+	struct QuadBlock panel = {.draw_order_low = 0x018c6300};
+	const u16 depths[] = {8700, 9500, 8100, 9000, 9100, 8400, 8900, 9200, 8500};
+	int nearest = 0;
+	CTR_TEST_CHECK(LevelSurface_GridOrderDepth(&panel, 0x3e, depths, 9500, &nearest) == 8100 &&
+	               LevelSurface_GridOrderDepth(&panel, 0x3f, depths, 9000, &nearest) == 8100,
+	               "Tiny Arena LED tiles sort together ahead of a wall at depth 8800");
+	CTR_TEST_CHECK(LevelSurface_GridOrderDepth(&panel, 0x7e, depths, 9500, &nearest) == 9500, "opaque walls retain farthest depth");
+	panel.draw_order_high = 4;
+	CTR_TEST_CHECK(LevelSurface_GridOrderDepth(&panel, 0x3e, depths, 9500, &nearest) == 9500, "explicit face orders retain their depth");
 }
 
 static void TestSurfaceUvSeams(void)
