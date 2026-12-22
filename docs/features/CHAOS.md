@@ -111,6 +111,8 @@ Activate one randomly selected enabled effect when a human:
 
 ### External
 
+[CTR Chaos Voting Client](https://github.com/thecodingbob/ctr-chaos-voting-client/releases) is the officially supported external client for Chaos Mode.
+
 Available with Shared distribution only. An external application chooses the effect by placing its name in a local file.
 The game waits one full Interval from GO, then reads the next request. Each
 successful activation starts a fresh interval. With no request, no effect starts.

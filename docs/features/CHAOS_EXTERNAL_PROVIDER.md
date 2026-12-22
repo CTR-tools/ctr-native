@@ -3,6 +3,8 @@
 The game's External trigger accepts one effect request at a time by reading an
 externally written file.
 
+[CTR Chaos Voting Client](https://github.com/thecodingbob/ctr-chaos-voting-client/releases) is the officially supported external client for Chaos Mode.
+
 External supports Shared distribution only. Per player publishes an empty
 catalogue and does not consume commands; personal external targeting is not supported.
 With Shared distribution, the Players selection filters human-scoped effects, including
