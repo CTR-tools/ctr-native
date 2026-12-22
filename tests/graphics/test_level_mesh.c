@@ -442,6 +442,16 @@ int main(void)
 	sign.draw_order_high = 0xfcfcfc00;
 	LevelFaces_ApplyPriority(&panel, &sign);
 	CTR_TEST_CHECK(panel.corners[1] == 24, "mixed face orders do not shift an entire wall");
+	struct QuadBlock window = {.draw_order_high = 0xffffffffu};
+	LevelFaces_ApplyPriority(&panel, &window);
+	CTR_TEST_CHECK(panel.corners[1] == (24 | (1 << NATIVE_LEVEL_PRIORITY_SHIFT)), "a neutral low LOD preserves the common foreground order of window panes");
+	panel.corners[1] = 24;
+	window.draw_order_high = 0x00ffffff;
+	LevelFaces_ApplyPriority(&panel, &window);
+	CTR_TEST_CHECK(panel.corners[1] == 24, "a partial overlay does not move the whole block");
+	window.draw_order_high = 0x04040404;
+	LevelFaces_ApplyPriority(&panel, &window);
+	CTR_TEST_CHECK(panel.corners[1] == 24, "a neutral low LOD does not push the supporting wall back");
 	CTR_TEST_SECTION("Hub tunnel backdrops stay behind the masonry");
 	static struct GameTracker game;
 	sdata->gGT = &game;

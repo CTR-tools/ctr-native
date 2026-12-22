@@ -70,7 +70,12 @@ CTR_STATIC_ASSERT(LEVEL_TILE_POINTS <= NATIVE_LEVEL_CORNER_MASK + 1);
 // Only bias a whole block when all four faces agree on the direction.
 static inline void LevelFaces_ApplyPriority(struct NativeLevelCommand *cmd, const struct QuadBlock *block)
 {
-	const int order = (s8)block->draw_order_low;
+	int order = (s8)block->draw_order_low;
+	// Coplanar overlays can specify foreground priority only on the detailed faces.
+	if (!order && (s8)block->draw_order_high < 0)
+	{
+		order = (s8)block->draw_order_high;
+	}
 	int bias = -order;
 	if (order > 0 && ((block->draw_order_low & QUADBLOCK_DRAW_ORDER_LOW_DOUBLE_SIDED) || (GAME_TRACKER->gameMode1 & ADVENTURE_ARENA)))
 	{
