@@ -309,7 +309,6 @@ enum MODEL_ID
 	STATIC_INTROSPARKS = 0xE0,
 	STATIC_GNORMALZ = 0xE1,
 	NUM_TYPES = 0xE2
-
 };
 
 // see 231: // modelHeader->ptrFrameData[modelHeader->ptrFrameData->vertexOffset]

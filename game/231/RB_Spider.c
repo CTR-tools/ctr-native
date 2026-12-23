@@ -130,12 +130,11 @@ void RB_Spider_DrawWebs(struct Thread *t, struct PushBuffer *pb)
 	GAME_TRACKER->backBuffer->primMem.cursor = p;
 }
 
-s16 spiderArr[] = {
-    // first 13
-    0x4c0, 0x439, 0x3A6, 0x306, 0x266, 0x1c8, 0x139, 0xb9, 0x59, 0x17, 0, 0, 0,
+s16 spiderArr[] = {// first 13
+                   0x4c0, 0x439, 0x3A6, 0x306, 0x266, 0x1c8, 0x139, 0xb9, 0x59, 0x17, 0, 0, 0,
 
-    // next 13
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+                   // next 13
+                   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 
 void RB_Spider_ThTick(struct Thread *t)

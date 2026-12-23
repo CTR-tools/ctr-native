@@ -409,29 +409,29 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			}
 
 		RequestPathOne:
-		{
-			u32 flags = *(volatile u32 *)&boss->botData.botFlags;
-			boss->botData.desiredPath_BossOnly = 1;
-			bossPathRequestTimer = 0;
-			boss->botData.botFlags = flags | BOT_FLAG_BOSS_PATH_REQUESTED;
-		}
+			{
+				u32 flags = *(volatile u32 *)&boss->botData.botFlags;
+				boss->botData.desiredPath_BossOnly = 1;
+				bossPathRequestTimer = 0;
+				boss->botData.botFlags = flags | BOT_FLAG_BOSS_PATH_REQUESTED;
+			}
 			goto PathRequestDone;
 
 		RequestPathZero:
-		{
-			s32 path = boss->botData.botPath;
-			if (path != 1)
 			{
-				goto PathRequestDone;
+				s32 path = boss->botData.botPath;
+				if (path != 1)
+				{
+					goto PathRequestDone;
+				}
+				{
+					u32 flags = *(volatile u32 *)&boss->botData.botFlags;
+					boss->botData.desiredPath_BossOnly = 0;
+					bossPathRequestTimer = 0;
+					bossPathRequestPhase = path;
+					boss->botData.botFlags = flags | BOT_FLAG_BOSS_PATH_REQUESTED;
+				}
 			}
-			{
-				u32 flags = *(volatile u32 *)&boss->botData.botFlags;
-				boss->botData.desiredPath_BossOnly = 0;
-				bossPathRequestTimer = 0;
-				bossPathRequestPhase = path;
-				boss->botData.botFlags = flags | BOT_FLAG_BOSS_PATH_REQUESTED;
-			}
-		}
 		}
 		else if ((boss->botData.botFlags & BOT_FLAG_BOSS_PATH_REQUESTED) == 0)
 		{
@@ -501,16 +501,15 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			// NOTE(aalhendi): Retail sets the TNT ID in this branch's delay slot.
 			// GCC 2.8.1 places the juice copy there instead, so this one PSX
 			// branch targets the reset block while the native path stays in C.
-			__asm__ volatile(
-				"lbu $3,%1\n\t"
-				"li $2,%2\n\t"
-				".set\tnoreorder\n\t"
-				"beq $3,$2,1f\n\t"
-				"addiu %0,$0,%3\n\t"
-				".set\treorder"
-				: "=r"(weaponID)
-				: "m"(bossMeta->throwFlag), "I"(BOSS_WEAPON_NORMAL), "I"(PICKUPBOTS_ITEM_TNT)
-				: "v0", "v1", "memory");
+			__asm__ volatile("lbu $3,%1\n\t"
+			                 "li $2,%2\n\t"
+			                 ".set\tnoreorder\n\t"
+			                 "beq $3,$2,1f\n\t"
+			                 "addiu %0,$0,%3\n\t"
+			                 ".set\treorder"
+			                 : "=r"(weaponID)
+			                 : "m"(bossMeta->throwFlag), "I"(BOSS_WEAPON_NORMAL), "I"(PICKUPBOTS_ITEM_TNT)
+			                 : "v0", "v1", "memory");
 			{
 #endif
 				register u16 newJuice CTR_PSX_REGISTER("v0") = juiceFlag;
@@ -572,9 +571,9 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 		}
 		goto BossJuiceDone;
 
-BossJuiceIncrement:
-	*(volatile s16 *)&bossJuiceCounter = juiceCounterUnsigned + 1;
-	goto BossJuiceDone;
+	BossJuiceIncrement:
+		*(volatile s16 *)&bossJuiceCounter = juiceCounterUnsigned + 1;
+		goto BossJuiceDone;
 
 	BossJuiceNoRandom:
 		bossJuiceCounter = 0;

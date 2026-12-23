@@ -1028,49 +1028,49 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		RECTMENU_DrawInnerRect(&controllerWindow, 1, GAME_TRACKER->backBuffer->otMem.uiOT);
 	}
 DrawFinalLap:
-{
-	s32 i CTR_PSX_GLOBAL_REGISTER_HINT("$17");
-	u16 timerBits;
-	s32 textTimer;
-	struct PushBuffer *pb;
-	s32 startX;
-	s32 endX;
-	s32 posY;
-
-	for (i = 0; i < 4; i++)
 	{
-		pb = &GAME_TRACKER->pushBuffer[i];
-		if ((s16)finalLapTextTimer[i] == 0)
-			continue;
+		s32 i CTR_PSX_GLOBAL_REGISTER_HINT("$17");
+		u16 timerBits;
+		s32 textTimer;
+		struct PushBuffer *pb;
+		s32 startX;
+		s32 endX;
+		s32 posY;
 
-		timerBits = finalLapTextTimer[i];
-		textTimer = (s16)(90 - (s32)timerBits);
+		for (i = 0; i < 4; i++)
+		{
+			pb = &GAME_TRACKER->pushBuffer[i];
+			if ((s16)finalLapTextTimer[i] == 0)
+				continue;
 
-		if (textTimer > 80)
-		{
-			startX = CTR_MipsSra((s32)pb->rect.w, 1);
-			posY = CTR_MipsSra((s32)pb->rect.h, 2);
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&finalLapPosition), (s16)startX, (s16)posY, -100, (s16)posY, textTimer - 80, 10);
-		}
-		else if (textTimer > 10)
-		{
-			startX = CTR_MipsSra((s32)pb->rect.w, 1);
-			posY = CTR_MipsSra((s32)pb->rect.h, 2);
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&finalLapPosition), (s16)startX, (s16)posY, (s16)startX, (s16)posY, textTimer - 10, 10);
-		}
-		else
-		{
-			startX = (u16)pb->rect.w + 100;
-			endX = CTR_MipsSra((s32)pb->rect.w, 1);
-			posY = CTR_MipsSra((s32)pb->rect.h, 2);
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&finalLapPosition), (s16)startX, (s16)posY, (s16)endX, (s16)posY, textTimer, 10);
-		}
+			timerBits = finalLapTextTimer[i];
+			textTimer = (s16)(90 - (s32)timerBits);
 
-		DecalFont_DrawLineOT(lngStrings[LNG_FINAL_LAP], finalLapPosition.x, finalLapPosition.y, FONT_BIG, JUSTIFY_CENTER | ORANGE,
-			                 GAME_TRACKER->pushBuffer[i].ptrOT);
-		finalLapTextTimer[i]--;
+			if (textTimer > 80)
+			{
+				startX = CTR_MipsSra((s32)pb->rect.w, 1);
+				posY = CTR_MipsSra((s32)pb->rect.h, 2);
+				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&finalLapPosition), (s16)startX, (s16)posY, -100, (s16)posY, textTimer - 80, 10);
+			}
+			else if (textTimer > 10)
+			{
+				startX = CTR_MipsSra((s32)pb->rect.w, 1);
+				posY = CTR_MipsSra((s32)pb->rect.h, 2);
+				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&finalLapPosition), (s16)startX, (s16)posY, (s16)startX, (s16)posY, textTimer - 10, 10);
+			}
+			else
+			{
+				startX = (u16)pb->rect.w + 100;
+				endX = CTR_MipsSra((s32)pb->rect.w, 1);
+				posY = CTR_MipsSra((s32)pb->rect.h, 2);
+				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&finalLapPosition), (s16)startX, (s16)posY, (s16)endX, (s16)posY, textTimer, 10);
+			}
+
+			DecalFont_DrawLineOT(lngStrings[LNG_FINAL_LAP], finalLapPosition.x, finalLapPosition.y, FONT_BIG, JUSTIFY_CENTER | ORANGE,
+			                     GAME_TRACKER->pushBuffer[i].ptrOT);
+			finalLapTextTimer[i]--;
+		}
 	}
-}
 
 	ElimBG_HandleState(GAME_TRACKER);
 

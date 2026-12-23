@@ -413,7 +413,7 @@ static inline int MainFreeze_ConfigSin(u32 angle)
 		(sine) = (s32)CTR_ReadU32LE(&(tableBase)[ANG_MODULO_HALF_PI(trigAngle)]); \
 		if ((trigAngle & ANG_QUADRANT_BIT) != 0)                                  \
 		{                                                                         \
-			u32 trigLow = (u32)(sine) << 16;                             \
+			u32 trigLow = (u32)(sine) << 16;                                      \
 			(void)0;                                                              \
 			(cosine) = (s32)trigLow >> 16;                                        \
 			(sine) = (s32)(sine) >> 16;                                           \

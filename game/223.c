@@ -451,24 +451,24 @@ void RR_EndEvent_DrawMenu(void)
 	}
 
 draw_relic_done:
-{
-	s32 elapsedFrames;
-	b16 beforeFlyout;
-
-	ptrRelic->matrix.t[0] = pos.x;
-	elapsedFrames = framesSinceRaceEnded;
-	beforeFlyout = elapsedFrames < RR_FLYOUT_START_FRAME;
-	ptrRelic->matrix.t[1] = pos.y;
-
-	if (!beforeFlyout)
 	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x20, 0x100, -0x44, elapsedFrames - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+		s32 elapsedFrames;
+		b16 beforeFlyout;
+
+		ptrRelic->matrix.t[0] = pos.x;
+		elapsedFrames = framesSinceRaceEnded;
+		beforeFlyout = elapsedFrames < RR_FLYOUT_START_FRAME;
+		ptrRelic->matrix.t[1] = pos.y;
+
+		if (!beforeFlyout)
+		{
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x20, 0x100, -0x44, elapsedFrames - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+		}
+		else
+		{
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x28a, 0x20, 0x100, 0x20, elapsedFrames, RR_LERP_FRAMES);
+		}
 	}
-	else
-	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x28a, 0x20, 0x100, 0x20, elapsedFrames, RR_LERP_FRAMES);
-	}
-}
 
 	// Draw Time Crates
 	// Reset local frame counter

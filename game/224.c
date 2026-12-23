@@ -452,60 +452,59 @@ show_menu:
 	}
 }
 
-struct MenuRow rowsWithSave[6] = {
-    // Retry
-    {
-        .stringIndex = LNG_RETRY,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 1,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    },
+struct MenuRow rowsWithSave[6] = {// Retry
+                                  {
+                                      .stringIndex = LNG_RETRY,
+                                      .rowOnPressUp = 0,
+                                      .rowOnPressDown = 1,
+                                      .rowOnPressLeft = 0,
+                                      .rowOnPressRight = 0,
+                                  },
 
-    // Change Level
-    {
-        .stringIndex = LNG_CHANGE_LEVEL,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 2,
-        .rowOnPressLeft = 1,
-        .rowOnPressRight = 1,
-    },
+                                  // Change Level
+                                  {
+                                      .stringIndex = LNG_CHANGE_LEVEL,
+                                      .rowOnPressUp = 0,
+                                      .rowOnPressDown = 2,
+                                      .rowOnPressLeft = 1,
+                                      .rowOnPressRight = 1,
+                                  },
 
-    // Change Character
-    {
-        .stringIndex = LNG_CHANGE_CHARACTER,
-        .rowOnPressUp = 1,
-        .rowOnPressDown = 3,
-        .rowOnPressLeft = 2,
-        .rowOnPressRight = 2,
-    },
+                                  // Change Character
+                                  {
+                                      .stringIndex = LNG_CHANGE_CHARACTER,
+                                      .rowOnPressUp = 1,
+                                      .rowOnPressDown = 3,
+                                      .rowOnPressLeft = 2,
+                                      .rowOnPressRight = 2,
+                                  },
 
-    // Save Ghost
-    {
-        .stringIndex = LNG_SAVE_GHOST,
-        .rowOnPressUp = 2,
-        .rowOnPressDown = 4,
-        .rowOnPressLeft = 3,
-        .rowOnPressRight = 3,
-    },
+                                  // Save Ghost
+                                  {
+                                      .stringIndex = LNG_SAVE_GHOST,
+                                      .rowOnPressUp = 2,
+                                      .rowOnPressDown = 4,
+                                      .rowOnPressLeft = 3,
+                                      .rowOnPressRight = 3,
+                                  },
 
-    // Quit
-    {
-        .stringIndex = LNG_QUIT,
-        .rowOnPressUp = 3,
-        .rowOnPressDown = 4,
-        .rowOnPressLeft = 4,
-        .rowOnPressRight = 4,
-    },
+                                  // Quit
+                                  {
+                                      .stringIndex = LNG_QUIT,
+                                      .rowOnPressUp = 3,
+                                      .rowOnPressDown = 4,
+                                      .rowOnPressLeft = 4,
+                                      .rowOnPressRight = 4,
+                                  },
 
-    // NULL, end of menu
-    {
-        .stringIndex = RECTMENU_STRING_NONE,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 0,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    }};
+                                  // NULL, end of menu
+                                  {
+                                      .stringIndex = RECTMENU_STRING_NONE,
+                                      .rowOnPressUp = 0,
+                                      .rowOnPressDown = 0,
+                                      .rowOnPressLeft = 0,
+                                      .rowOnPressRight = 0,
+                                  }};
 
 struct RectMenu menu224 = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
@@ -522,51 +521,50 @@ struct RectMenu menu224 = {
     // rest of variables all default zero
 };
 
-struct MenuRow rowsNoSave[5] = {
-    // Retry
-    {
-        .stringIndex = LNG_RETRY,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 1,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    },
+struct MenuRow rowsNoSave[5] = {// Retry
+                                {
+                                    .stringIndex = LNG_RETRY,
+                                    .rowOnPressUp = 0,
+                                    .rowOnPressDown = 1,
+                                    .rowOnPressLeft = 0,
+                                    .rowOnPressRight = 0,
+                                },
 
-    // Change Level
-    {
-        .stringIndex = LNG_CHANGE_LEVEL,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 2,
-        .rowOnPressLeft = 1,
-        .rowOnPressRight = 1,
-    },
+                                // Change Level
+                                {
+                                    .stringIndex = LNG_CHANGE_LEVEL,
+                                    .rowOnPressUp = 0,
+                                    .rowOnPressDown = 2,
+                                    .rowOnPressLeft = 1,
+                                    .rowOnPressRight = 1,
+                                },
 
-    // Change Character
-    {
-        .stringIndex = LNG_CHANGE_CHARACTER,
-        .rowOnPressUp = 1,
-        .rowOnPressDown = 3,
-        .rowOnPressLeft = 2,
-        .rowOnPressRight = 2,
-    },
+                                // Change Character
+                                {
+                                    .stringIndex = LNG_CHANGE_CHARACTER,
+                                    .rowOnPressUp = 1,
+                                    .rowOnPressDown = 3,
+                                    .rowOnPressLeft = 2,
+                                    .rowOnPressRight = 2,
+                                },
 
-    // Quit
-    {
-        .stringIndex = LNG_QUIT,
-        .rowOnPressUp = 2,
-        .rowOnPressDown = 3,
-        .rowOnPressLeft = 3,
-        .rowOnPressRight = 3,
-    },
+                                // Quit
+                                {
+                                    .stringIndex = LNG_QUIT,
+                                    .rowOnPressUp = 2,
+                                    .rowOnPressDown = 3,
+                                    .rowOnPressLeft = 3,
+                                    .rowOnPressRight = 3,
+                                },
 
-    // NULL, end of menu
-    {
-        .stringIndex = RECTMENU_STRING_NONE,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 0,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    }};
+                                // NULL, end of menu
+                                {
+                                    .stringIndex = RECTMENU_STRING_NONE,
+                                    .rowOnPressUp = 0,
+                                    .rowOnPressDown = 0,
+                                    .rowOnPressLeft = 0,
+                                    .rowOnPressRight = 0,
+                                }};
 
 struct RectMenu menu224NoSave = {
     .stringIndexTitle = RECTMENU_STRING_NONE,

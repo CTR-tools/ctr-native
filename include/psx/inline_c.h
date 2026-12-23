@@ -154,10 +154,10 @@ extern int doCOP2(int op);
 	}
 
 // mtc2 12, lwc2 1
-#define gte_ldlv0(r0)                                                                        \
-	{                                                                                        \
+#define gte_ldlv0(r0)                                                                         \
+	{                                                                                         \
 		MTC2(((u32)CTR_ReadU16LE((char *)(r0) + 4) << 16) | CTR_ReadU16LE((char *)(r0)), 12); \
-		MTC2(CTR_ReadU16LE((char *)(r0) + 8), 1);                                            \
+		MTC2(CTR_ReadU16LE((char *)(r0) + 8), 1);                                             \
 	}
 
 // mtc2 8
@@ -709,15 +709,15 @@ extern int doCOP2(int op);
 #else
 // NOTE(aalhendi): Match PsyQ inline_c.h's pipelined gte_stsv on retail MIPS
 // (mfc2 $t4..$t6 followed by sh stores) instead of byte-wise CTR_WriteU16LE.
-#define gte_stsv(r0)                     \
-	__asm__ volatile("mfc2 $12,$9\n\t"   \
-	                 "mfc2 $13,$10\n\t"  \
-	                 "mfc2 $14,$11\n\t"  \
-	                 "sh $12,0(%0)\n\t"  \
-	                 "sh $13,2(%0)\n\t"  \
-	                 "sh $14,4(%0)"      \
-	                 :                   \
-	                 : "r"(r0)           \
+#define gte_stsv(r0)                    \
+	__asm__ volatile("mfc2 $12,$9\n\t"  \
+	                 "mfc2 $13,$10\n\t" \
+	                 "mfc2 $14,$11\n\t" \
+	                 "sh $12,0(%0)\n\t" \
+	                 "sh $13,2(%0)\n\t" \
+	                 "sh $14,4(%0)"     \
+	                 :                  \
+	                 : "r"(r0)          \
 	                 : "$12", "$13", "$14", "memory")
 #endif
 

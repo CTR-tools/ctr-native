@@ -195,7 +195,7 @@ void VehPhysCrash_AI(struct Driver *bot, Vec3 *vel)
 
 	botSpeed =
 	    CTR_MipsSra(CTR_MipsAddLo(CTR_MipsAddLo(CTR_MipsMulLo(forward->x, vel->x), CTR_MipsMulLo(forward->y, vel->y)), CTR_MipsMulLo(forward->z, vel->z)),
-	                VEH_PHYS_CRASH_BOT_SPEED_SHIFT);
+		            VEH_PHYS_CRASH_BOT_SPEED_SHIFT);
 
 	bot->botData.aiPhysics.speedLinear = botSpeed;
 	bot->botData.aiPhysics.accel.x = CTR_MipsSubLo(vel->x, CTR_MipsSra(CTR_MipsMulLo(forward->x, botSpeed), VEH_PHYS_CRASH_BOT_SPEED_SHIFT));
@@ -486,15 +486,15 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 			lhsWeight = selfDriver->const_CollisionWeight;
 			weightedVel.x =
 			    CTR_MipsDiv(CTR_MipsAddLo(CTR_MipsMulLo(selfVel->x, lhsWeight), CTR_MipsMulLo(otherDriver->velocity.x, otherDriver->const_CollisionWeight)),
-			                CTR_MipsAddLo(lhsWeight, otherDriver->const_CollisionWeight));
+				            CTR_MipsAddLo(lhsWeight, otherDriver->const_CollisionWeight));
 			lhsWeight = selfDriver->const_CollisionWeight;
 			weightedVel.y =
 			    CTR_MipsDiv(CTR_MipsAddLo(CTR_MipsMulLo(selfVel->y, lhsWeight), CTR_MipsMulLo(otherDriver->velocity.y, otherDriver->const_CollisionWeight)),
-			                CTR_MipsAddLo(lhsWeight, otherDriver->const_CollisionWeight));
+				            CTR_MipsAddLo(lhsWeight, otherDriver->const_CollisionWeight));
 			lhsWeight = selfDriver->const_CollisionWeight;
 			weightedVel.z =
 			    CTR_MipsDiv(CTR_MipsAddLo(CTR_MipsMulLo(selfVel->z, lhsWeight), CTR_MipsMulLo(otherDriver->velocity.z, otherDriver->const_CollisionWeight)),
-			                CTR_MipsAddLo(lhsWeight, otherDriver->const_CollisionWeight));
+				            CTR_MipsAddLo(lhsWeight, otherDriver->const_CollisionWeight));
 
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherDriver->velocity, 1) < 0)
 			{

@@ -455,78 +455,78 @@ DriverAirborne:
 	}
 
 BlendNormal:
-{
-	Vec3 blended;
-	s32 invWeight = COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_TOTAL_WEIGHT - normalBlendWeight;
-	blended.x =
-	    (s32)((u32)normalBlendWeight * (u32)d->AxisAngle2_normalVec.x + (u32)invWeight * (u32)d->normalVecUP.x) >> COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_SHIFT;
-	blended.y =
-	    (s32)((u32)normalBlendWeight * (u32)d->AxisAngle2_normalVec.y + (u32)invWeight * (u32)d->normalVecUP.y) >> COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_SHIFT;
-	blended.z =
-	    (s32)((u32)normalBlendWeight * (u32)d->AxisAngle2_normalVec.z + (u32)invWeight * (u32)d->normalVecUP.z) >> COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_SHIFT;
-
-	if (d->hazardTimer > 0)
 	{
-		const struct TrigTable *table = g_trigApprox;
-		s32 angle = d->hazardTimer * 12;
-		s32 x = (s32)CTR_ReadU32AlignedLE(&table[ANG_MODULO_HALF_PI(angle)]);
-		s32 z;
-		if (!IS_ANG_FIRST_OR_THIRD_QUADRANT(angle))
+		Vec3 blended;
+		s32 invWeight = COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_TOTAL_WEIGHT - normalBlendWeight;
+		blended.x = (s32)((u32)normalBlendWeight * (u32)d->AxisAngle2_normalVec.x + (u32)invWeight * (u32)d->normalVecUP.x) >>
+		            COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_SHIFT;
+		blended.y = (s32)((u32)normalBlendWeight * (u32)d->AxisAngle2_normalVec.y + (u32)invWeight * (u32)d->normalVecUP.y) >>
+		            COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_SHIFT;
+		blended.z = (s32)((u32)normalBlendWeight * (u32)d->AxisAngle2_normalVec.z + (u32)invWeight * (u32)d->normalVecUP.z) >>
+		            COLL_FIXED_PLAYER_SEARCH_NORMAL_BLEND_SHIFT;
+
+		if (d->hazardTimer > 0)
 		{
-			z = (s16)x;
-			x >>= 16;
-			if (IS_ANG_THIRD_OR_FOURTH_QUADRANT(angle))
+			const struct TrigTable *table = g_trigApprox;
+			s32 angle = d->hazardTimer * 12;
+			s32 x = (s32)CTR_ReadU32AlignedLE(&table[ANG_MODULO_HALF_PI(angle)]);
+			s32 z;
+			if (!IS_ANG_FIRST_OR_THIRD_QUADRANT(angle))
 			{
-				x = -x;
+				z = (s16)x;
+				x >>= 16;
+				if (IS_ANG_THIRD_OR_FOURTH_QUADRANT(angle))
+				{
+					x = -x;
+				}
+				else
+				{
+					z = -z;
+				}
 			}
 			else
 			{
-				z = -z;
+				z = x >> 16;
+				x = (s32)((u32)x << 16);
+				x >>= 16;
+				if (IS_ANG_THIRD_OR_FOURTH_QUADRANT(angle))
+				{
+					z = -z;
+					x = -x;
+				}
 			}
+
+			x = (x * 25) >> 10;
+			z = (z * 25) >> 10;
+			MTC2((u32)(u16)x, 0);
+			// NOTE(aalhendi): Transfer signed scalar Z, not a zero-packed pair of shorts.
+			MTC2_S(z, 1);
+			CTR_GteLoadDelay();
+			gte_rtv0();
+			x = MFC2_S(25);
+			angle = MFC2_S(26);
+			z = MFC2_S(27);
+			blended.x = (s32)((u32)blended.x + (u32)x);
+			blended.y = (s32)((u32)blended.y + (u32)angle);
+			blended.z = (s32)((u32)blended.z + (u32)z);
 		}
-		else
+
 		{
-			z = x >> 16;
-			x = (s32)((u32)x << 16);
-			x >>= 16;
-			if (IS_ANG_THIRD_OR_FOURTH_QUADRANT(angle))
-			{
-				z = -z;
-				x = -x;
-			}
-		}
-
-		x = (x * 25) >> 10;
-		z = (z * 25) >> 10;
-		MTC2((u32)(u16)x, 0);
-		// NOTE(aalhendi): Transfer signed scalar Z, not a zero-packed pair of shorts.
-		MTC2_S(z, 1);
-		CTR_GteLoadDelay();
-		gte_rtv0();
-		x = MFC2_S(25);
-		angle = MFC2_S(26);
-		z = MFC2_S(27);
-		blended.x = (s32)((u32)blended.x + (u32)x);
-		blended.y = (s32)((u32)blended.y + (u32)angle);
-		blended.z = (s32)((u32)blended.z + (u32)z);
-	}
-
-	{
-		u32 sum = (u32)blended.x * (u32)blended.x + (u32)blended.y * (u32)blended.y + (u32)blended.z * (u32)blended.z;
-		work = CollFixed_PlayerSearch_Length(sum);
+			u32 sum = (u32)blended.x * (u32)blended.x + (u32)blended.y * (u32)blended.y + (u32)blended.z * (u32)blended.z;
+			work = CollFixed_PlayerSearch_Length(sum);
 #if defined(CTR_NATIVE)
-		if (work == 0)
-		{
-			CTR_TRAP();
-		}
+			if (work == 0)
+			{
+				CTR_TRAP();
+			}
 #endif
 
-		d->AxisAngle2_normalVec.x = (s16)((s32)((u32)blended.x << 12) / work);
-		d->AxisAngle2_normalVec.y = (s16)((s32)((u32)blended.y << 12) / work);
-		orientationTable = g_trigApprox;
-		d->AxisAngle2_normalVec.z = (s16)((s32)((u32)blended.z << 12) / work);
+			d->AxisAngle2_normalVec.x = (s16)((s32)((u32)blended.x << 12) / work);
+			d->AxisAngle2_normalVec.y = (s16)((s32)((u32)blended.y << 12) / work);
+			orientationTable = g_trigApprox;
+			d->AxisAngle2_normalVec.z = (s16)((s32)((u32)blended.z << 12) / work);
+		}
 	}
-}
 
 	{
 		s32 x, z;

@@ -117,7 +117,7 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 		struct GameTracker *completedGT = GAME_TRACKER;
 		completedGT->currAdvProfile.completionPercent =
 		    goldBonus + (oxidePercent + ((completedGT->currAdvProfile.numRelics + completedGT->currAdvProfile.numTrophies) * 2 +
-		                                 completedGT->currAdvProfile.numKeys + completedGT->currAdvProfile.numCtrTokens.total + numPurple + numGems));
+			                             completedGT->currAdvProfile.numKeys + completedGT->currAdvProfile.numCtrTokens.total + numPurple + numGems));
 	}
 }
 

@@ -217,8 +217,6 @@ enum DramPointerMapConstants
 CTR_STATIC_ASSERT(sizeof(struct DramPointerMap) == 4);
 
 
-
-
 struct VramHeader
 {
 	char data[0xC];

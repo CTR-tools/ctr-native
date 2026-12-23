@@ -302,17 +302,17 @@ void GhostReplay_ThTick(struct Thread *t)
 	return;
 
 finished:
-{
-	struct GhostHeader *gh = tape->gh;
-	d->ySpeed = gh->ySpeed;
-	d->speedApprox = gh->speedApprox;
-	d->actionsFlagSet &= ~ACTION_BOT;
-	BOTS_Driver_Convert(d);
-	BOTS_ThTick_Drive(t);
-	d->actionsFlagSet |= ACTION_RACE_FINISHED;
-	t->flags |= THREAD_FLAG_DISABLE_COLLISION;
-	return;
-}
+	{
+		struct GhostHeader *gh = tape->gh;
+		d->ySpeed = gh->ySpeed;
+		d->speedApprox = gh->speedApprox;
+		d->actionsFlagSet &= ~ACTION_BOT;
+		BOTS_Driver_Convert(d);
+		BOTS_ThTick_Drive(t);
+		d->actionsFlagSet |= ACTION_RACE_FINISHED;
+		t->flags |= THREAD_FLAG_DISABLE_COLLISION;
+		return;
+	}
 
 hidden:
 	inst->flags |= HIDE_MODEL;

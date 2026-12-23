@@ -16,10 +16,10 @@ static inline void RenderBucket_CopyDispatchWindow(const u32 *sourceBegin, u32 *
 copyAgain:
 	remaining--;
 copyBody:
-{
-	register u32 value CTR_PSX_REGISTER("$10") = *source++;
-	*destination++ = value;
-}
+	{
+		register u32 value CTR_PSX_REGISTER("$10") = *source++;
+		*destination++ = value;
+	}
 	// NOTE(aalhendi): Leave the branch slot for the backedge countdown rather
 	// than the completed destination advance. Native observes ordinary C.
 	CTR_PSX_OBSERVE_VALUE(destination);

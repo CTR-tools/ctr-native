@@ -501,7 +501,7 @@ extern s32 ah_maskSpawnFrame;
 #define AH_BOSS_CHARACTER_IDS     4, 0, 1, 2, 3
 #define AH_DOOR_KEY_SHRINK_SCALES 0x1333, 0x1599, 0x1666, 0x14cc, 0x1000, 0xb33, 0x800, 0x666, 0x4cc, 0x333, 0x199
 
-#define AH_HINT_MODEL       modelMaskHints3D
-#define AH_LOAD_IN_PROGRESS load_inProgress
+#define AH_HINT_MODEL             modelMaskHints3D
+#define AH_LOAD_IN_PROGRESS       load_inProgress
 
 #endif

@@ -430,14 +430,14 @@ struct ParticleEmitter emSet_PlantTires[8] = {{.flags = 1,
                                                    {
 
                                                        .AxisInit = {.baseValue =
-                                                                        {
+													                    {
                                                                             .startVal = 1,
                                                                             .velocity = -0x320,
                                                                             .accel = 0,
                                                                         },
 
-                                                                    .rngSeed =
-                                                                        {
+													                .rngSeed =
+													                    {
                                                                             .startVal = 0,
                                                                             .velocity = 0x640,
                                                                             .accel = 0,
@@ -454,14 +454,14 @@ struct ParticleEmitter emSet_PlantTires[8] = {{.flags = 1,
                                                    {
 
                                                        .AxisInit = {.baseValue =
-                                                                        {
+													                    {
                                                                             .startVal = 1,
                                                                             .velocity = -0x320,
                                                                             .accel = 0,
                                                                         },
 
-                                                                    .rngSeed =
-                                                                        {
+													                .rngSeed =
+													                    {
                                                                             .startVal = 0,
                                                                             .velocity = 0x640,
                                                                             .accel = 0,
@@ -478,14 +478,14 @@ struct ParticleEmitter emSet_PlantTires[8] = {{.flags = 1,
                                                    {
 
                                                        .AxisInit = {.baseValue =
-                                                                        {
+													                    {
                                                                             .startVal = 1,
                                                                             .velocity = -0x640,
                                                                             .accel = -0x320,
                                                                         },
 
-                                                                    .rngSeed =
-                                                                        {
+													                .rngSeed =
+													                    {
                                                                             .startVal = 0,
                                                                             .velocity = 0x320,
                                                                             .accel = 0,
@@ -500,8 +500,8 @@ struct ParticleEmitter emSet_PlantTires[8] = {{.flags = 1,
                                                   // Scale
                                                   .initOffset = 5,
                                                   .InitTypes = {.AxisInit =
-                                                                    {.baseValue =
-                                                                         {
+												                    {.baseValue =
+												                         {
 
                                                                              // 100% scale
                                                                              .startVal = 0x1000}}},

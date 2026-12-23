@@ -3,11 +3,11 @@
 #if defined(CTR_NATIVE)
 #define LOAD_TEN_STAGES_AND_MASK_NONZERO(result, mask, value) ((result) = ((mask) & (value)), (result) != 0)
 #else
-#define LOAD_TEN_STAGES_AND_MASK_NONZERO(result, mask, value) \
-	({                                                        \
-		(result) = (mask);                                    \
+#define LOAD_TEN_STAGES_AND_MASK_NONZERO(result, mask, value)         \
+	({                                                                \
+		(result) = (mask);                                            \
 		__asm__ volatile("and %0,%1,%0" : "+r"(result) : "r"(value)); \
-		(result) != 0;                                        \
+		(result) != 0;                                                \
 	})
 #endif
 

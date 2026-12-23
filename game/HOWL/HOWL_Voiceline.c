@@ -573,15 +573,15 @@ queueVoiceline:
 	}
 
 setParams:
-{
-	// NOTE(aalhendi): Retail writes all parameters through the argument register.
-	register struct VoicelineItem *voiceLine CTR_PSX_REGISTER("$5") = (struct VoicelineItem *)item;
+	{
+		// NOTE(aalhendi): Retail writes all parameters through the argument register.
+		register struct VoicelineItem *voiceLine CTR_PSX_REGISTER("$5") = (struct VoicelineItem *)item;
 
-	voiceLine->characterID = characterID;
-	voiceLine->secondaryCharacterID = characterID2;
-	voiceLine->voiceID = voiceID;
-	voiceLine->startFrame = GAME_TRACKER->timer;
-}
+		voiceLine->characterID = characterID;
+		voiceLine->secondaryCharacterID = characterID2;
+		voiceLine->voiceID = voiceID;
+		voiceLine->startFrame = GAME_TRACKER->timer;
+	}
 }
 
 void Voiceline_StartPlay(struct Item *voiceLine)

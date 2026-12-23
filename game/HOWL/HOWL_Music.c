@@ -180,8 +180,7 @@ u32 Music_AsyncParseBanks(void)
 		// NOTE(aalhendi): Keep the separate retail mask tests instead of a combined comparison.
 		if ((mode & ADVENTURE_MODE) != 0)
 		{
-			if (((mode & (ADVENTURE_BOSS | ADVENTURE_ARENA | CRYSTAL_CHALLENGE | RELIC_RACE)) == 0) &&
-			    (((mode & ADVENTURE_CUP) == 0) || gGT->cup.cupID != 4))
+			if (((mode & (ADVENTURE_BOSS | ADVENTURE_ARENA | CRYSTAL_CHALLENGE | RELIC_RACE)) == 0) && (((mode & ADVENTURE_CUP) == 0) || gGT->cup.cupID != 4))
 				goto LOAD_DEFAULT8;
 		}
 		if ((GAME_TRACKER_RELOAD()->gameMode1 & ARCADE_MODE) != 0)
@@ -190,8 +189,8 @@ u32 Music_AsyncParseBanks(void)
 			Bank_Load(54, &thisBank);
 			bankLoad54 = 1;
 		}
-		DEFAULT_DRIVERS_DONE:
-			nextStage = 2;
+	DEFAULT_DRIVERS_DONE:
+		nextStage = 2;
 		goto STORE_STAGE;
 	}
 
@@ -236,28 +235,28 @@ u32 Music_AsyncParseBanks(void)
 				}
 			}
 		ORDINARY_PLAYERS:
-		{
-			s32 characterIndex;
-			u16 *character;
-			s16 *characterBase;
-			struct GameTracker *playerGT = GAME_TRACKER_RELOAD();
-			characterIndex = bankCount;
-			if (characterIndex >= playerGT->numPlyrCurrGame)
 			{
-				nextStage = 3;
-				goto STORE_STAGE;
-			}
-			if (bankLoad54 != 0 && g_characterIDs[characterIndex] < PINSTRIPE)
+				s32 characterIndex;
+				u16 *character;
+				s16 *characterBase;
+				struct GameTracker *playerGT = GAME_TRACKER_RELOAD();
+				characterIndex = bankCount;
+				if (characterIndex >= playerGT->numPlyrCurrGame)
+				{
+					nextStage = 3;
+					goto STORE_STAGE;
+				}
+				if (bankLoad54 != 0 && g_characterIDs[characterIndex] < PINSTRIPE)
+					goto CHARACTER_DONE;
+				characterBase = g_characterIDs;
+				character = (u16 *)&characterBase[characterIndex];
+				bankID = *character;
+				bank = &thisBank;
+				// NOTE(aalhendi): Consume the character address before forming the bank argument.
+				bankID = (u16)(bankID + 0x37);
+				Bank_Load(bankID, &thisBank);
 				goto CHARACTER_DONE;
-			characterBase = g_characterIDs;
-			character = (u16 *)&characterBase[characterIndex];
-			bankID = *character;
-			bank = &thisBank;
-			// NOTE(aalhendi): Consume the character address before forming the bank argument.
-			bankID = (u16)(bankID + 0x37);
-			Bank_Load(bankID, &thisBank);
-			goto CHARACTER_DONE;
-		}
+			}
 		}
 		else if ((u32)level - GEM_STONE_VALLEY < INTRO_RACE_TODAY - GEM_STONE_VALLEY)
 		{

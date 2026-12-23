@@ -321,14 +321,14 @@ void VehBirth_TeleportSelf(struct Driver *driver, u32 spawnFlag, int spawnPosY)
 				}
 
 			VehBirth_DoorLoopDone:
-			{
-				int foundDoor = instIndex < (int)GAME_TRACKER->level1->numInstances;
-
-				if (foundDoor)
 				{
-					goto VehBirth_DoorFound;
+					int foundDoor = instIndex < (int)GAME_TRACKER->level1->numInstances;
+
+					if (foundDoor)
+					{
+						goto VehBirth_DoorFound;
+					}
 				}
-			}
 
 				doorInst = NULL;
 			}
@@ -449,35 +449,35 @@ void VehBirth_TeleportSelf(struct Driver *driver, u32 spawnFlag, int spawnPosY)
 			}
 
 		VehBirth_StartlinePosition:
-		{
-			u8 *spawnOrder;
-			u32 driverID;
-			struct GameTracker *tracker;
-			register u32 spawnIndex CTR_PSX_REGISTER("$5");
+			{
+				u8 *spawnOrder;
+				u32 driverID;
+				struct GameTracker *tracker;
+				register u32 spawnIndex CTR_PSX_REGISTER("$5");
 
-			spawnOrder = (u8 *)kartSpawnOrderArray;
-			driverID = driver->driverID;
-			tracker = GAME_TRACKER;
-			spawnIndex = spawnOrder[driverID];
-			CTR_PSX_KEEP_VALUE(spawnIndex);
+				spawnOrder = (u8 *)kartSpawnOrderArray;
+				driverID = driver->driverID;
+				tracker = GAME_TRACKER;
+				spawnIndex = spawnOrder[driverID];
+				CTR_PSX_KEEP_VALUE(spawnIndex);
 
-			driver->actionsFlagSet |= ACTION_BEHIND_START_LINE;
+				driver->actionsFlagSet |= ACTION_BEHIND_START_LINE;
 #ifdef CTR_NATIVE
-			if (tracker->level1->ptr_restart_points == NULL)
-			{
-				// NOTE(aalhendi): Retail does an unguarded low-address read here;
-				// native cannot dereference PS1 null-space for levels without a restart table.
-				driver->distanceToFinish_checkpoint = CTR_LOW_MEMORY_DIST_TO_FINISH << 3;
-			}
-			else
+				if (tracker->level1->ptr_restart_points == NULL)
+				{
+					// NOTE(aalhendi): Retail does an unguarded low-address read here;
+					// native cannot dereference PS1 null-space for levels without a restart table.
+					driver->distanceToFinish_checkpoint = CTR_LOW_MEMORY_DIST_TO_FINISH << 3;
+				}
+				else
 #endif
-			{
-				driver->distanceToFinish_checkpoint = tracker->level1->ptr_restart_points[0].distToFinish << 3;
+				{
+					driver->distanceToFinish_checkpoint = tracker->level1->ptr_restart_points[0].distToFinish << 3;
+				}
+				posBottom.x = tracker->level1->DriverSpawn[spawnIndex].pos.x;
+				posBottom.y = tracker->level1->DriverSpawn[spawnIndex].pos.y + VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET;
+				posBottom.z = tracker->level1->DriverSpawn[spawnIndex].pos.z;
 			}
-			posBottom.x = tracker->level1->DriverSpawn[spawnIndex].pos.x;
-			posBottom.y = tracker->level1->DriverSpawn[spawnIndex].pos.y + VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET;
-			posBottom.z = tracker->level1->DriverSpawn[spawnIndex].pos.z;
-		}
 		}
 	}
 	else

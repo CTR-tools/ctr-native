@@ -517,8 +517,7 @@ void Platform_PollHostEvents(void)
 					}
 					else
 					{
-						Platform_LogWarn("[CTR Native] Gamepad assigned to player %d: %s\n", player,
-						                 movedName != NULL ? movedName : "Unknown Gamepad");
+						Platform_LogWarn("[CTR Native] Gamepad assigned to player %d: %s\n", player, movedName != NULL ? movedName : "Unknown Gamepad");
 					}
 				}
 				break;

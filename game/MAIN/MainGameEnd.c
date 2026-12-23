@@ -329,7 +329,7 @@ void MainGameEnd_Initialize(void)
 
 			i = 0;
 			{
-			// NOTE(aalhendi): Keep the retail seed-copy pointer lifetime within initialization.
+				// NOTE(aalhendi): Keep the retail seed-copy pointer lifetime within initialization.
 				register struct MainGameEndTieSlots *pointTieTarget CTR_PSX_REGISTER("t1") = &battleTies;
 
 				CTR_PSX_ORDER_VALUES(i, pointTieTarget);

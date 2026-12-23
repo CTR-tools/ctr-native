@@ -15,7 +15,7 @@ struct ParticleEmitter emSet_Fireball[10] = {
         .flags = 1,
         .initOffset = 0xC,
         .InitTypes = {.FuncInit =
-                          {
+		                  {
                               .particle_funcPtr = 0,
                               .particle_colorFlags = 0x4A1,
                               .particle_lifespan = 4,
@@ -27,18 +27,18 @@ struct ParticleEmitter emSet_Fireball[10] = {
     {.flags = 1, .initOffset = 2, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}}},
     {.flags = 3, .initOffset = 1, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1, .velocity = 1}}}},
     {.flags = 9,
-     .initOffset = 4,
-     .InitTypes = {.AxisInit =
-                       {
+	 .initOffset = 4,
+	 .InitTypes = {.AxisInit =
+	                   {
                            .baseValue = {.startVal = 1},
                            .rngSeed = {.startVal = 0x1000},
                        }}},
     // Shrinking scale and fading RGB channels.
     {.flags = 3, .initOffset = 5, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0xA00, .velocity = -0xB0}}}},
     {.flags = 0xB,
-     .initOffset = 7,
-     .InitTypes = {.AxisInit =
-                       {
+	 .initOffset = 7,
+	 .InitTypes = {.AxisInit =
+	                   {
                            .baseValue = {.startVal = 0xFF00, .velocity = 0xC000},
                            .rngSeed = {.startVal = 0x5F00},
                        }}},

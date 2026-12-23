@@ -12,9 +12,9 @@
 // translated back to offsets from the native buffer.
 #if defined(CTR_NATIVE)
 extern u8 *gCTRNativeScratchpadBase;
-#define CTR_SCRATCHPAD_BASE                 (gCTRNativeScratchpadBase)
+#define CTR_SCRATCHPAD_BASE (gCTRNativeScratchpadBase)
 #else
-#define CTR_SCRATCHPAD_BASE                 ((u8 *)CTR_SCRATCHPAD_ADDR)
+#define CTR_SCRATCHPAD_BASE ((u8 *)CTR_SCRATCHPAD_ADDR)
 #endif
 
 #define CTR_SCRATCHPAD_PTR(type, offset) ((type *)(void *)(CTR_SCRATCHPAD_BASE + (offset)))

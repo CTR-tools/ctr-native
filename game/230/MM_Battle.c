@@ -444,33 +444,33 @@ LAB_Battle_DrawMenu:
 		battleSetupRowHighlighted = BATTLE_ROW_WEAPON_BOTTOM;
 	}
 LAB_Battle_ValidSetup:
-{
-	s16 playerIndex;
-	for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 	{
-		if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)
+		s16 playerIndex;
+		for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 		{
-			if ((buttonTapPerPlayer[playerIndex] & BTN_LEFT) != 0)
+			if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)
 			{
-				if (BATTLE_VALID_TEAM_MIN < GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex])
+				if ((buttonTapPerPlayer[playerIndex] & BTN_LEFT) != 0)
 				{
-					OtherFX_Play(0, 1);
-					GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex]--;
+					if (BATTLE_VALID_TEAM_MIN < GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex])
+					{
+						OtherFX_Play(0, 1);
+						GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex]--;
+					}
+					buttonTapPerPlayer[playerIndex] = 0;
 				}
-				buttonTapPerPlayer[playerIndex] = 0;
-			}
-			if ((buttonTapPerPlayer[playerIndex] & BTN_RIGHT) != 0)
-			{
-				if (GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex] < BATTLE_VALID_TEAM_MAX)
+				if ((buttonTapPerPlayer[playerIndex] & BTN_RIGHT) != 0)
 				{
-					OtherFX_Play(0, 1);
-					GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex]++;
+					if (GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex] < BATTLE_VALID_TEAM_MAX)
+					{
+						OtherFX_Play(0, 1);
+						GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex]++;
+					}
+					buttonTapPerPlayer[playerIndex] = 0;
 				}
-				buttonTapPerPlayer[playerIndex] = 0;
 			}
 		}
 	}
-}
 
 	CTR_PSX_CLOBBER("$18");
 	// Process navigation only while the menu is fully in focus.
@@ -852,48 +852,48 @@ LAB_Battle_ValidSetup:
 		lengthMenu = &mm_menuBattleLengthTimeTime;
 
 	LAB_Battle_DrawLength:
-	{
-		register s32 selectedLengthRow CTR_PSX_REGISTER("$5");
-		s32 visibleState;
-		register s32 expandedRow CTR_PSX_REGISTER("$3");
-		s32 highlightedRow;
-#ifdef CTR_NATIVE
-		selectedLengthRow = BATTLE_ROW_LENGTH;
-		visibleState = lengthMenu->state & menuStateMask;
-		expandedRow = battleSetupExpandMenu;
-#else
-		asm("" : "=r"(selectedLengthRow));
-		asm("lw %0,8(%2)\n\tlh %1,%%lo("
-			"battleSetupExpandMenu"
-			")($21)\n\tand %0,%0,$23"
-			: "=&r"(visibleState), "=&r"(expandedRow)
-			: "r"(lengthMenu));
-#endif
-		lengthMenu->state = visibleState;
-		if (expandedRow != selectedLengthRow)
 		{
-			lengthMenu->state |= SHOW_ONLY_HIGHLIT_ROW;
-		}
+			register s32 selectedLengthRow CTR_PSX_REGISTER("$5");
+			s32 visibleState;
+			register s32 expandedRow CTR_PSX_REGISTER("$3");
+			s32 highlightedRow;
 #ifdef CTR_NATIVE
-		highlightedRow = battleSetupRowHighlighted;
+			selectedLengthRow = BATTLE_ROW_LENGTH;
+			visibleState = lengthMenu->state & menuStateMask;
+			expandedRow = battleSetupExpandMenu;
 #else
-		asm("lh %0,%%lo("
-			"battleSetupRowHighlighted"
-			")($30)"
-			: "=r"(highlightedRow));
+			asm("" : "=r"(selectedLengthRow));
+			asm("lw %0,8(%2)\n\tlh %1,%%lo("
+			    "battleSetupExpandMenu"
+			    ")($21)\n\tand %0,%0,$23"
+			    : "=&r"(visibleState), "=&r"(expandedRow)
+			    : "r"(lengthMenu));
 #endif
-		if (highlightedRow != selectedLengthRow)
-		{
-			lengthMenu->state |= HIDE_ROW_HIGHLIGHT;
+			lengthMenu->state = visibleState;
+			if (expandedRow != selectedLengthRow)
+			{
+				lengthMenu->state |= SHOW_ONLY_HIGHLIT_ROW;
+			}
+#ifdef CTR_NATIVE
+			highlightedRow = battleSetupRowHighlighted;
+#else
+			asm("lh %0,%%lo("
+			    "battleSetupRowHighlighted"
+			    ")($30)"
+			    : "=r"(highlightedRow));
+#endif
+			if (highlightedRow != selectedLengthRow)
+			{
+				lengthMenu->state |= HIDE_ROW_HIGHLIGHT;
+			}
+			defaultMenuHeight = BATTLE_MENU_DEFAULT_HEIGHT;
+			RECTMENU_DrawSelf(lengthMenu, (s16)(((u16)battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currX) + BATTLE_MENU_X_OFFSET),
+			                  (battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currY + lengthRowY) + BATTLE_LENGTH_LABEL_Y_OFFSET, BATTLE_WIDE_MENU_WIDTH);
+			menuHeight = defaultMenuHeight;
+			RECTMENU_GetHeight(lengthMenu, menuHeightPtr, 0);
+			afterLengthY = menuHeight + lengthRowY;
+			goto LAB_Battle_AfterLength;
 		}
-		defaultMenuHeight = BATTLE_MENU_DEFAULT_HEIGHT;
-		RECTMENU_DrawSelf(lengthMenu, (s16)(((u16)battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currX) + BATTLE_MENU_X_OFFSET),
-		                  (battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currY + lengthRowY) + BATTLE_LENGTH_LABEL_Y_OFFSET, BATTLE_WIDE_MENU_WIDTH);
-		menuHeight = defaultMenuHeight;
-		RECTMENU_GetHeight(lengthMenu, menuHeightPtr, 0);
-		afterLengthY = menuHeight + lengthRowY;
-		goto LAB_Battle_AfterLength;
-	}
 
 	LAB_Battle_LifeLength:
 		mm_menuBattleLengthLifeTime.state &= menuStateMask;
@@ -945,123 +945,123 @@ LAB_Battle_ValidSetup:
 			afterLengthY = ((u16)selectedHeight) + lengthRowY;
 		}
 	LAB_Battle_AfterLength:
-	{
-		s32 teamPanelX;
-		s32 accumulatedTeamWidth;
-		s32 remainingTeamWidth;
-		register s32 remainingWidthResult CTR_PSX_REGISTER("$2");
-		s16 teamIndex;
-		u32 sharedTeamPadding;
-		register s32 teamFont CTR_PSX_REGISTER("$7");
-	LAB_Battle_DrawTeams:
-		teamFont = FONT_BIG;
-
-		teamPanelX = BATTLE_TEAM_PANEL_START_X;
-		CTR_PSX_OBSERVE_VALUE(teamFont);
-		DecalFont_DrawLine(lngStrings[LNG_TEAMS], mm_battleTransitions[BATTLE_ROW_TEAM_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
-			               (mm_battleTransitions[BATTLE_ROW_TEAM_LABEL_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_LABEL_Y_OFFSET, teamFont,
-			               BATTLE_LABEL_TEXT_FLAGS);
-		teamIndex = 0;
-		CTR_PSX_COPY_VALUE(accumulatedTeamWidth, teamIndex);
-		// Divide the team panel width among the teams currently in use.
-		do
 		{
-			s16 playerIndex;
-			accumulatedTeamWidth += BATTLE_TEAM_SEGMENT_BASE_WIDTH;
-			teamCountScratch.teamPlayerCounts[teamIndex] = 0;
-			teamWidthScratch.teamSegmentWidths[teamIndex] = BATTLE_TEAM_SEGMENT_BASE_WIDTH;
-			for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
+			s32 teamPanelX;
+			s32 accumulatedTeamWidth;
+			s32 remainingTeamWidth;
+			register s32 remainingWidthResult CTR_PSX_REGISTER("$2");
+			s16 teamIndex;
+			u32 sharedTeamPadding;
+			register s32 teamFont CTR_PSX_REGISTER("$7");
+		LAB_Battle_DrawTeams:
+			teamFont = FONT_BIG;
+
+			teamPanelX = BATTLE_TEAM_PANEL_START_X;
+			CTR_PSX_OBSERVE_VALUE(teamFont);
+			DecalFont_DrawLine(lngStrings[LNG_TEAMS], mm_battleTransitions[BATTLE_ROW_TEAM_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
+			                   (mm_battleTransitions[BATTLE_ROW_TEAM_LABEL_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_LABEL_Y_OFFSET, teamFont,
+			                   BATTLE_LABEL_TEXT_FLAGS);
+			teamIndex = 0;
+			CTR_PSX_COPY_VALUE(accumulatedTeamWidth, teamIndex);
+			// Divide the team panel width among the teams currently in use.
+			do
 			{
-				s32 playerTeam = GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex];
-				if (playerTeam == teamIndex)
+				s16 playerIndex;
+				accumulatedTeamWidth += BATTLE_TEAM_SEGMENT_BASE_WIDTH;
+				teamCountScratch.teamPlayerCounts[teamIndex] = 0;
+				teamWidthScratch.teamSegmentWidths[teamIndex] = BATTLE_TEAM_SEGMENT_BASE_WIDTH;
+				for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 				{
-					teamCountScratch.teamPlayerCounts[playerTeam]++;
-					teamWidthScratch.teamSegmentWidths[playerTeam] += BATTLE_TEAM_PLAYER_WIDTH;
-					accumulatedTeamWidth += BATTLE_TEAM_PLAYER_WIDTH;
+					s32 playerTeam = GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex];
+					if (playerTeam == teamIndex)
+					{
+						teamCountScratch.teamPlayerCounts[playerTeam]++;
+						teamWidthScratch.teamSegmentWidths[playerTeam] += BATTLE_TEAM_PLAYER_WIDTH;
+						accumulatedTeamWidth += BATTLE_TEAM_PLAYER_WIDTH;
+					}
 				}
-			}
 
-			teamIndex++;
-		} while (teamIndex < BATTLE_TEAM_COUNT);
-		remainingWidthResult = BATTLE_TEAM_PANEL_TOTAL_WIDTH - accumulatedTeamWidth;
-		remainingTeamWidth = remainingWidthResult;
-		{
-			s16 truncatedRemainingTeamWidth;
-			s32 paddedRemainingTeamWidth;
+				teamIndex++;
+			} while (teamIndex < BATTLE_TEAM_COUNT);
+			remainingWidthResult = BATTLE_TEAM_PANEL_TOTAL_WIDTH - accumulatedTeamWidth;
+			remainingTeamWidth = remainingWidthResult;
+			{
+				s16 truncatedRemainingTeamWidth;
+				s32 paddedRemainingTeamWidth;
 #ifdef CTR_NATIVE
-			truncatedRemainingTeamWidth = (s16)remainingWidthResult;
+				truncatedRemainingTeamWidth = (s16)remainingWidthResult;
 #else
-			asm("" : "=r"(truncatedRemainingTeamWidth) : "0"(remainingWidthResult));
+				asm("" : "=r"(truncatedRemainingTeamWidth) : "0"(remainingWidthResult));
 #endif
-			paddedRemainingTeamWidth = truncatedRemainingTeamWidth + 3;
-			if (paddedRemainingTeamWidth < 0)
-			{
-				paddedRemainingTeamWidth = truncatedRemainingTeamWidth + 6;
-			}
-			sharedTeamPadding = ((u32)paddedRemainingTeamWidth) >> 2;
-		}
-		for (teamIndex = 0; teamIndex < BATTLE_TEAM_COUNT; teamIndex++)
-		{
-			s32 nextRemainingTeamWidth;
-			teamWidthScratch.teamSegmentWidths[teamIndex] += sharedTeamPadding;
-			nextRemainingTeamWidth = remainingTeamWidth - sharedTeamPadding;
-			remainingTeamWidth = nextRemainingTeamWidth;
-			if (((s32)(sharedTeamPadding << 16)) > ((s32)(((u32)nextRemainingTeamWidth) << 16)))
-			{
-				sharedTeamPadding = nextRemainingTeamWidth;
-			}
-		}
-
-		for (teamIndex = 0; teamIndex < BATTLE_TEAM_COUNT; teamIndex++)
-		{
-			s16 playerIndex;
-			s32 teamSegmentWidth;
-			int playerIconX;
-			teamSegmentWidth = teamWidthScratch.teamSegmentWidths[teamIndex];
-			playerIconX =
-			    (teamPanelX + (((s16)teamSegmentWidth) / 2)) + (((int)teamCountScratch.teamPlayerCounts[teamIndex]) * BATTLE_TEAM_PLAYER_CENTER_OFFSET);
-			for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
-			{
-				if (GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex] == teamIndex)
+				paddedRemainingTeamWidth = truncatedRemainingTeamWidth + 3;
+				if (paddedRemainingTeamWidth < 0)
 				{
-					s32 shiftedIconX = ((u32)playerIconX) << 16;
-					playerIconX = playerIconX + BATTLE_TEAM_PLAYER_WIDTH;
-					MM_Battle_DrawIcon_Character(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[playerIndex]].iconID],
-						                         ((int)mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX) + (shiftedIconX >> 16),
-						                         (((int)mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY) + ((int)afterLengthY)) +
-						                             BATTLE_TEAM_PLAYER_ICON_Y_OFFSET,
-						                         &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, 1, BATTLE_ICON_SCALE);
+					paddedRemainingTeamWidth = truncatedRemainingTeamWidth + 6;
+				}
+				sharedTeamPadding = ((u32)paddedRemainingTeamWidth) >> 2;
+			}
+			for (teamIndex = 0; teamIndex < BATTLE_TEAM_COUNT; teamIndex++)
+			{
+				s32 nextRemainingTeamWidth;
+				teamWidthScratch.teamSegmentWidths[teamIndex] += sharedTeamPadding;
+				nextRemainingTeamWidth = remainingTeamWidth - sharedTeamPadding;
+				remainingTeamWidth = nextRemainingTeamWidth;
+				if (((s32)(sharedTeamPadding << 16)) > ((s32)(((u32)nextRemainingTeamWidth) << 16)))
+				{
+					sharedTeamPadding = nextRemainingTeamWidth;
 				}
 			}
 
-			teamColorRect.w = teamSegmentWidth;
-			teamColorRect.h = BATTLE_TEAM_COLOR_H;
-			teamColorRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + ((s16)teamPanelX);
-			teamColorRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_COLOR_Y_OFFSET;
-			teamPanelX = teamPanelX + ((u32)teamSegmentWidth);
-			CTR_Box_DrawSolidBox(&teamColorRect, (const Color *)g_ptrColor[PLAYER_BLUE + teamIndex], GAME_TRACKER->backBuffer->otMem.uiOT,
-				                 &GAME_TRACKER->backBuffer->primMem);
-		}
+			for (teamIndex = 0; teamIndex < BATTLE_TEAM_COUNT; teamIndex++)
+			{
+				s16 playerIndex;
+				s32 teamSegmentWidth;
+				int playerIconX;
+				teamSegmentWidth = teamWidthScratch.teamSegmentWidths[teamIndex];
+				playerIconX =
+				    (teamPanelX + (((s16)teamSegmentWidth) / 2)) + (((int)teamCountScratch.teamPlayerCounts[teamIndex]) * BATTLE_TEAM_PLAYER_CENTER_OFFSET);
+				for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
+				{
+					if (GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex] == teamIndex)
+					{
+						s32 shiftedIconX = ((u32)playerIconX) << 16;
+						playerIconX = playerIconX + BATTLE_TEAM_PLAYER_WIDTH;
+						MM_Battle_DrawIcon_Character(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[playerIndex]].iconID],
+						                             ((int)mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX) + (shiftedIconX >> 16),
+						                             (((int)mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY) + ((int)afterLengthY)) +
+						                                 BATTLE_TEAM_PLAYER_ICON_Y_OFFSET,
+						                             &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, 1, BATTLE_ICON_SCALE);
+					}
+				}
 
-		if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)
-		{
-			teamHighlightRect.w = BATTLE_TEAM_HIGHLIGHT_W;
-			teamHighlightRect.h = BATTLE_TEAM_HIGHLIGHT_H;
-			teamHighlightRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_MENU_X_OFFSET;
-			teamHighlightRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_HIGHLIGHT_Y_OFFSET;
-			CTR_Box_DrawClearBox(&teamHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
-				                 &GAME_TRACKER->backBuffer->primMem);
+				teamColorRect.w = teamSegmentWidth;
+				teamColorRect.h = BATTLE_TEAM_COLOR_H;
+				teamColorRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + ((s16)teamPanelX);
+				teamColorRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_COLOR_Y_OFFSET;
+				teamPanelX = teamPanelX + ((u32)teamSegmentWidth);
+				CTR_Box_DrawSolidBox(&teamColorRect, (const Color *)g_ptrColor[PLAYER_BLUE + teamIndex], GAME_TRACKER->backBuffer->otMem.uiOT,
+				                     &GAME_TRACKER->backBuffer->primMem);
+			}
+
+			if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)
+			{
+				teamHighlightRect.w = BATTLE_TEAM_HIGHLIGHT_W;
+				teamHighlightRect.h = BATTLE_TEAM_HIGHLIGHT_H;
+				teamHighlightRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_MENU_X_OFFSET;
+				teamHighlightRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_HIGHLIGHT_Y_OFFSET;
+				CTR_Box_DrawClearBox(&teamHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
+				                     &GAME_TRACKER->backBuffer->primMem);
+			}
+			menuPanelRect.w = BATTLE_TEAM_PANEL_W;
+			menuPanelRect.h = BATTLE_TEAM_PANEL_H;
+			menuPanelRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_TEAM_PANEL_X_OFFSET;
+			menuPanelRect.y = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY;
+			teamIndex = afterLengthY + BATTLE_WEAPON_PANEL_Y_OFFSET;
+			weaponPanelY = teamIndex;
+			afterLengthY = weaponPanelY;
+			afterLengthY += 0x4a;
+			RECTMENU_DrawInnerRect(&menuPanelRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 		}
-		menuPanelRect.w = BATTLE_TEAM_PANEL_W;
-		menuPanelRect.h = BATTLE_TEAM_PANEL_H;
-		menuPanelRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_TEAM_PANEL_X_OFFSET;
-		menuPanelRect.y = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY;
-		teamIndex = afterLengthY + BATTLE_WEAPON_PANEL_Y_OFFSET;
-		weaponPanelY = teamIndex;
-		afterLengthY = weaponPanelY;
-		afterLengthY += 0x4a;
-		RECTMENU_DrawInnerRect(&menuPanelRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
-	}
 
 		{
 			s16 flashingErrorColor;

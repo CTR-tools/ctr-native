@@ -239,9 +239,9 @@ void CC_EndEvent_DrawMenu(void)
 #else
 	// NOTE(aalhendi): Retail intentionally indexes this stack table without
 	// bounds checks.
-	    rewardWords = advProgress.rewards;
-	    tokenRewardBit = battleTrackPurpleTokenOffset[GAME_TRACKER->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN;
-	    if (CHECK_ADV_BIT(rewardWords, tokenRewardBit))
+	rewardWords = advProgress.rewards;
+	tokenRewardBit = battleTrackPurpleTokenOffset[GAME_TRACKER->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN;
+	if (CHECK_ADV_BIT(rewardWords, tokenRewardBit))
 #endif
 		{
 			goto DrawAlreadyAwardedMenu;
@@ -307,7 +307,7 @@ void CC_EndEvent_DrawMenu(void)
 #if defined(CTR_NATIVE)
 				CC_EndEvent_UnlockRewardBit(&advProgress, tokenRewardBit);
 #else
-			    UNLOCK_ADV_BIT(advProgress.rewards, battleTrackPurpleTokenOffset[returnGT->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN);
+			UNLOCK_ADV_BIT(advProgress.rewards, battleTrackPurpleTokenOffset[returnGT->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN);
 #endif
 				*addConfig |= ADVENTURE_ARENA;
 				MainRaceTrack_RequestLoad(returnGT->prevLEV); // Adventure hub.
@@ -317,55 +317,54 @@ void CC_EndEvent_DrawMenu(void)
 		}
 
 	DrawAlreadyAwardedMenu:
-	{
-		if ((menuReadyToPass & 1) != 0)
 		{
-			return;
+			if ((menuReadyToPass & 1) != 0)
+			{
+				return;
+			}
+
+			DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+
+			if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
+			{
+				return;
+			}
+
+			RECTMENU_ClearInput();
+			RECTMENU_Show(&menu221); // Retry / Exit To Map menu
+			menuReadyToPass |= 1;
 		}
-
-		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
-
-		if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
-		{
-			return;
-		}
-
-		RECTMENU_ClearInput();
-		RECTMENU_Show(&menu221); // Retry / Exit To Map menu
-		menuReadyToPass |= 1;
-	}
 #if !defined(CTR_NATIVE)
 	}
 #endif
 }
 
-struct MenuRow rows221[3] = {
-    // Retry
-    {
-        .stringIndex = LNG_RETRY,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 1,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    },
+struct MenuRow rows221[3] = {// Retry
+                             {
+                                 .stringIndex = LNG_RETRY,
+                                 .rowOnPressUp = 0,
+                                 .rowOnPressDown = 1,
+                                 .rowOnPressLeft = 0,
+                                 .rowOnPressRight = 0,
+                             },
 
-    // Exit to map
-    {
-        .stringIndex = LNG_EXIT_TO_MAP,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 1,
-        .rowOnPressLeft = 1,
-        .rowOnPressRight = 1,
-    },
+                             // Exit to map
+                             {
+                                 .stringIndex = LNG_EXIT_TO_MAP,
+                                 .rowOnPressUp = 0,
+                                 .rowOnPressDown = 1,
+                                 .rowOnPressLeft = 1,
+                                 .rowOnPressRight = 1,
+                             },
 
-    // NULL, end of menu
-    {
-        .stringIndex = RECTMENU_STRING_NONE,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 0,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    }};
+                             // NULL, end of menu
+                             {
+                                 .stringIndex = RECTMENU_STRING_NONE,
+                                 .rowOnPressUp = 0,
+                                 .rowOnPressDown = 0,
+                                 .rowOnPressLeft = 0,
+                                 .rowOnPressRight = 0,
+                             }};
 
 struct RectMenu menu221 = {
     .stringIndexTitle = RECTMENU_STRING_NONE,

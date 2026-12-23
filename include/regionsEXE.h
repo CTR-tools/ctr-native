@@ -549,5 +549,4 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataLEV) == 0x18);
 CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 
 
-
 #endif

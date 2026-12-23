@@ -303,7 +303,7 @@ void UI_DrawRankedDrivers(void)
 					s32 trackLength = GAME_TRACKER->level1->ptr_restart_points[0].distToFinish * UI_RANK_TRACK_DISTANCE_SCALE;
 					s32 trackProjection =
 					    (s32)(trackLength -
-					          (*(struct Driver **)((u8 *)GAME_TRACKER + driverByteOffset + offsetof(struct GameTracker, drivers)))->distanceToFinish_curr);
+						      (*(struct Driver **)((u8 *)GAME_TRACKER + driverByteOffset + offsetof(struct GameTracker, drivers)))->distanceToFinish_curr);
 					trackProjection /= trackLength / UI_RANK_TRACK_SCREEN_DIVISOR;
 					targetTrackX = trackProjection;
 					CTR_PSX_DEPEND_VALUE(targetTrackX, trackProjection);

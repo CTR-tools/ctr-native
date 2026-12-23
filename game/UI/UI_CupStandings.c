@@ -314,33 +314,33 @@ void UI_CupStandings_InputAndDraw(void)
 
 			HaveIconTargetPos:
 
-			{
-				s32 currentFrame = framesSinceRaceEnded;
-				if (currentFrame > UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
 				{
-					UI_Lerp2D_Linear(drawPos, iconTargetX, iconTargetY, UI_CUP_STANDINGS_TITLE_START_X, iconTargetY,
-					                 currentFrame - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME, UI_CUP_STANDINGS_LERP_FRAMES);
+					s32 currentFrame = framesSinceRaceEnded;
+					if (currentFrame > UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
+					{
+						UI_Lerp2D_Linear(drawPos, iconTargetX, iconTargetY, UI_CUP_STANDINGS_TITLE_START_X, iconTargetY,
+						                 currentFrame - UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME, UI_CUP_STANDINGS_LERP_FRAMES);
+					}
+					else
+					{
+						UI_Lerp2D_Linear(drawPos, UI_CUP_STANDINGS_TITLE_END_X, iconTargetY, iconTargetX, iconTargetY,
+						                 currentFrame - i * UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES, UI_CUP_STANDINGS_LERP_FRAMES);
+					}
 				}
-				else
-				{
-					UI_Lerp2D_Linear(drawPos, UI_CUP_STANDINGS_TITLE_END_X, iconTargetY, iconTargetX, iconTargetY,
-					                 currentFrame - i * UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES, UI_CUP_STANDINGS_LERP_FRAMES);
-				}
-			}
 
 				// %d
-			sprintf(ordinalText, s_int, i + 1);
+				sprintf(ordinalText, s_int, i + 1);
 
-			DecalFont_DrawLine(ordinalText, drawPos[0] + UI_CUP_STANDINGS_PLACE_TEXT_X_OFFSET, drawPos[1] + UI_CUP_STANDINGS_PLACE_TEXT_Y_OFFSET, FONT_SMALL,
-				               RED);
+				DecalFont_DrawLine(ordinalText, drawPos[0] + UI_CUP_STANDINGS_PLACE_TEXT_X_OFFSET, drawPos[1] + UI_CUP_STANDINGS_PLACE_TEXT_Y_OFFSET,
+				                   FONT_SMALL, RED);
 
-			// If this is the first screen of cup standings,
-			// where you see just amount of points added
-			if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
-			{
-				// get driver in order of race rank (for one track)
-				d = GAME_TRACKER->driversInRaceOrder[i];
-			}
+				// If this is the first screen of cup standings,
+				// where you see just amount of points added
+				if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+				{
+					// get driver in order of race rank (for one track)
+					d = GAME_TRACKER->driversInRaceOrder[i];
+				}
 
 				// if this is not the first page,
 				// so now you see total points of drivers

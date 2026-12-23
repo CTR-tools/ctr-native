@@ -33,10 +33,10 @@ void RenderLists_PreInit(void)
 copyAgain:
 	remaining--;
 copyBody:
-{
-	register u32 value CTR_PSX_REGISTER("$3") = *source++;
-	*destination++ = value;
-}
+	{
+		register u32 value CTR_PSX_REGISTER("$3") = *source++;
+		*destination++ = value;
+	}
 	// NOTE(aalhendi): Keep the pointer advance before the loop decision so
 	// GCC fills the branch slot from the backedge countdown instead.
 	CTR_PSX_OBSERVE_VALUE(destination);
@@ -95,7 +95,7 @@ static void RenderLists_InitScratch(struct PushBuffer *pb, u8 numPlyr)
 	{
 		*CTR_SCRATCHPAD_PTR(s32, RENDER_LISTS_LOD_OFFSET) =
 		    (numPlyr == 1) ? CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET)->bspLodDistanceThreshold
-		                   : 0x1540;
+			               : 0x1540;
 		selectedCorners[5] = cornerTable[pb->RenderListJmpIndex[5]];
 	}
 }

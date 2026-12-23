@@ -201,12 +201,12 @@ MaskGrab:
 	VEH_ADD_CHARACTER_IDS_LOW(characterIDs, characterPage);
 
 CommonDamageVoice:
-{
-	s16 *characterEntry;
+	{
+		s16 *characterEntry;
 
-	characterEntry = (void *)((size_t)CTR_MipsSll((u32)victimID, voiceType) + (size_t)characterIDs);
-	Voiceline_RequestPlay(voiceType, *characterEntry, VEH_PICK_VOICELINE_PRIORITY);
-}
+		characterEntry = (void *)((size_t)CTR_MipsSll((u32)victimID, voiceType) + (size_t)characterIDs);
+		Voiceline_RequestPlay(voiceType, *characterEntry, VEH_PICK_VOICELINE_PRIORITY);
+	}
 	goto DamageApplied;
 
 Burn:

@@ -29,10 +29,10 @@ typedef s16 VehGroundShadowSignedHalfword CTR_MAY_ALIAS;
 #define VEH_GROUND_SHADOW_SIGNED_BYTE(base, offset) (*(s8 *)((u8 *)(base) + (offset)))
 
 #ifdef CTR_NATIVE
-#define VehGroundShadow_LoadTransMatrix(vector)          gte_SetTransVector(vector)
-#define VehGroundShadow_LoadRotMatrix(matrix)            VehGroundShadow_LoadGteRotMatrix(matrix)
-#define VehGroundShadow_SetGeomOffset(x, y)              gte_SetGeomOffset(x, y)
-#define VehGroundShadow_SetFirstTexture(texture)         ((texture) = (size_t)CTR_SCRATCHPAD_PTR(struct TextureLayout, 0x224))
+#define VehGroundShadow_LoadTransMatrix(vector)  gte_SetTransVector(vector)
+#define VehGroundShadow_LoadRotMatrix(matrix)    VehGroundShadow_LoadGteRotMatrix(matrix)
+#define VehGroundShadow_SetGeomOffset(x, y)      gte_SetGeomOffset(x, y)
+#define VehGroundShadow_SetFirstTexture(texture) ((texture) = (size_t)CTR_SCRATCHPAD_PTR(struct TextureLayout, 0x224))
 #else
 // NOTE(aalhendi): These matching-only loads intentionally expose only their
 // base register; broader memory constraints perturb retail's instruction order.
@@ -45,7 +45,7 @@ typedef s16 VehGroundShadowSignedHalfword CTR_MAY_ALIAS;
 	                 : "r"(matrix)                                                                                                                          \
 	                 : "$12", "$13", "$14")
 #define VehGroundShadow_SetGeomOffset(x, y) __asm__ volatile("sll $12,%0,16\n\tsll $13,%1,16\n\tctc2 $12,$24\n\tctc2 $13,$25" : : "r"(x), "r"(y) : "$12", "$13")
-#define VehGroundShadow_SetFirstTexture(texture)         __asm__("lui %0,0x1f80\n\tori %0,%0,0x224" : "=r"(texture))
+#define VehGroundShadow_SetFirstTexture(texture) __asm__("lui %0,0x1f80\n\tori %0,%0,0x224" : "=r"(texture))
 #endif
 
 /// @brief Copies texture layout data from icon to arbitrary mem address. Particularly used to copy kart shadow textures to scratchpad.
@@ -564,8 +564,8 @@ void VehGroundShadow_Main(void)
 	} while (playerIndex >= 0);
 
 write_cursor:
-{
-	struct GameTracker *tracker = GAME_TRACKER;
-	tracker->backBuffer->primMem.cursor = prim;
-}
+	{
+		struct GameTracker *tracker = GAME_TRACKER;
+		tracker->backBuffer->primMem.cursor = prim;
+	}
 }

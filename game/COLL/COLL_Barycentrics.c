@@ -24,7 +24,7 @@
 	do                                                                    \
 	{                                                                     \
 		s32 baryPastOne;                                                  \
-		s32 baryQuotient;                                        \
+		s32 baryQuotient;                                                 \
 		(factor) = 0;                                                     \
 		if ((denominator) != 0)                                           \
 		{                                                                 \

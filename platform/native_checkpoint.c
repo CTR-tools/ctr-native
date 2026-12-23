@@ -24,11 +24,11 @@
 
 enum NativeCheckpointRegionKind
 {
-	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'),  // mempack backing store
-	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'),  // PS1 scratchpad RAM
-	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'),  // native pointer-map relocation slots
-	NATIVE_CHECKPOINT_REGION_NATS = NATIVE_CHECKPOINT_FOURCC('N', 'A', 'T', 'S'),  // native subsystem state bundle
-	NATIVE_CHECKPOINT_REGION_GLOB = NATIVE_CHECKPOINT_FOURCC('G', 'L', 'O', 'B'),  // extracted standalone C globals
+	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'), // mempack backing store
+	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'), // PS1 scratchpad RAM
+	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'), // native pointer-map relocation slots
+	NATIVE_CHECKPOINT_REGION_NATS = NATIVE_CHECKPOINT_FOURCC('N', 'A', 'T', 'S'), // native subsystem state bundle
+	NATIVE_CHECKPOINT_REGION_GLOB = NATIVE_CHECKPOINT_FOURCC('G', 'L', 'O', 'B'), // extracted standalone C globals
 };
 
 struct NativeCheckpointRegion

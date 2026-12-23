@@ -3410,114 +3410,114 @@ eraseSkidAudio:
 
 skidAudioDone:
 
-{
-	struct GameTracker *gGT;
-	u32 numPlyr;
-	register TerrainFlags terrainFlagsValue CTR_PSX_REGISTER("$11");
-	register struct Thread *exhaustThread CTR_PSX_REGISTER("$11");
-	int exhaustModelIndex;
-	int robotModelIndex;
-	register int packedPosition CTR_PSX_REGISTER("$3");
-	int packedComponent;
-	int positionZ;
-	VECTOR *exhaustPosPtr;
-	VECTOR *exhaustVelPtr;
-	struct Driver *exhaustDriverArg;
-	VECTOR *exhaustPosArg;
-
-	VEH_EMITTER_TIE_THREAD_ARGUMENT(exhaustThread, thread);
-	exhaustModelIndex = exhaustThread->modelIndex;
-	robotModelIndex = DYNAMIC_ROBOT_CAR;
-	if (exhaustModelIndex == robotModelIndex)
 	{
-		if ((GAME_TRACKER->timer & 3) != (d->driverID & 3))
-		{
-			goto exhaustDone;
-		}
-	}
-	else
-	{
-		if (d->revEngineState == 2)
-		{
-			goto exhaustDone;
-		}
+		struct GameTracker *gGT;
+		u32 numPlyr;
+		register TerrainFlags terrainFlagsValue CTR_PSX_REGISTER("$11");
+		register struct Thread *exhaustThread CTR_PSX_REGISTER("$11");
+		int exhaustModelIndex;
+		int robotModelIndex;
+		register int packedPosition CTR_PSX_REGISTER("$3");
+		int packedComponent;
+		int positionZ;
+		VECTOR *exhaustPosPtr;
+		VECTOR *exhaustVelPtr;
+		struct Driver *exhaustDriverArg;
+		VECTOR *exhaustPosArg;
 
-		gGT = GAME_TRACKER;
-		numPlyr = gGT->numPlyrCurrGame;
-		if (numPlyr >= 2)
+		VEH_EMITTER_TIE_THREAD_ARGUMENT(exhaustThread, thread);
+		exhaustModelIndex = exhaustThread->modelIndex;
+		robotModelIndex = DYNAMIC_ROBOT_CAR;
+		if (exhaustModelIndex == robotModelIndex)
 		{
-			if (numPlyr == 2)
-			{
-				if ((gGT->timer & 1) == d->driverID)
-				{
-					goto exhaustAllowed;
-				}
-			}
-			if ((gGT->timer & 3) != d->driverID)
+			if ((GAME_TRACKER->timer & 3) != (d->driverID & 3))
 			{
 				goto exhaustDone;
 			}
 		}
-
-	exhaustAllowed:
-		if (d->failedBoostExhaustTimer == 0)
+		else
 		{
-			int meterLeft = d->turbo_MeterRoomLeft;
-
-			if ((meterLeft < VEH_EMITTER_TURBO_METER_COLOR_MIN) ||
-			    (((d->const_turboLowRoomWarning + VEH_EMITTER_TURBO_ROOM_WARNING_PAD) * VEH_EMITTER_TURBO_ROOM_WARNING_SCALE) < meterLeft))
+			if (d->revEngineState == 2)
 			{
-				register struct Thread *searchThread CTR_PSX_REGISTER("$11");
+				goto exhaustDone;
+			}
 
-				VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(searchThread, thread, meterLeft);
-				if (PROC_SearchForModel(searchThread->childThread, STATIC_TURBO_EFFECT) != NULL)
+			gGT = GAME_TRACKER;
+			numPlyr = gGT->numPlyrCurrGame;
+			if (numPlyr >= 2)
+			{
+				if (numPlyr == 2)
+				{
+					if ((gGT->timer & 1) == d->driverID)
+					{
+						goto exhaustAllowed;
+					}
+				}
+				if ((gGT->timer & 3) != d->driverID)
 				{
 					goto exhaustDone;
 				}
 			}
+
+		exhaustAllowed:
+			if (d->failedBoostExhaustTimer == 0)
+			{
+				int meterLeft = d->turbo_MeterRoomLeft;
+
+				if ((meterLeft < VEH_EMITTER_TURBO_METER_COLOR_MIN) ||
+				    (((d->const_turboLowRoomWarning + VEH_EMITTER_TURBO_ROOM_WARNING_PAD) * VEH_EMITTER_TURBO_ROOM_WARNING_SCALE) < meterLeft))
+				{
+					register struct Thread *searchThread CTR_PSX_REGISTER("$11");
+
+					VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(searchThread, thread, meterLeft);
+					if (PROC_SearchForModel(searchThread->childThread, STATIC_TURBO_EFFECT) != NULL)
+					{
+						goto exhaustDone;
+					}
+				}
+			}
 		}
+
+		if (d->failedBoostExhaustTimer != 0)
+		{
+			d->failedBoostExhaustTimer--;
+		}
+
+		VehEmitter_SetRotMatrix(&inst->matrix);
+		terrainFlagsValue = CTR_PackS16Pair(0, VEH_EMITTER_EXHAUST_VEL_Y);
+		MTC2(terrainFlagsValue, 0);
+		terrainFlagsValue = VEH_EMITTER_EXHAUST_VEL_Z;
+		MTC2(terrainFlagsValue, 1);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		gte_rtv0();
+		VEH_EMITTER_STORE_EXHAUST_VELOCITY(&exhaustVel);
+
+		packedPosition = ((inst->scale.x * VEH_EMITTER_EXHAUST_POS_X_NUM) >> VEH_EMITTER_EXHAUST_POS_X_SHIFT) & 0xffff;
+		packedComponent = ((inst->scale.y * VEH_EMITTER_EXHAUST_POS_Y_NUM) >> VEH_EMITTER_EXHAUST_POS_Y_SHIFT) << 16;
+		packedPosition |= packedComponent;
+		MTC2(packedPosition, 0);
+		positionZ = (inst->scale.z * VEH_EMITTER_EXHAUST_POS_Z_NUM) >> VEH_EMITTER_EXHAUST_POS_Z_SHIFT;
+		MTC2(positionZ, 1);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		gte_rtv0();
+		exhaustPosPtr = &exhaustPos;
+		VEH_EMITTER_STORE_MAC_DIRECT(exhaustPosPtr);
+		exhaustDriverArg = d;
+		exhaustPosArg = exhaustPosPtr;
+		exhaustVelPtr = &exhaustVel;
+		VehEmitter_Exhaust(exhaustDriverArg, exhaustPosArg, exhaustVelPtr);
+
+		packedPosition = ((inst->scale.x * VEH_EMITTER_EXHAUST_POS_SECOND_X_NUM) >> VEH_EMITTER_EXHAUST_POS_SECOND_X_SHIFT) & 0xffff;
+		packedComponent = ((inst->scale.y * VEH_EMITTER_EXHAUST_POS_Y_NUM) >> VEH_EMITTER_EXHAUST_POS_Y_SHIFT) << 16;
+		packedPosition |= packedComponent;
+		MTC2(packedPosition, 0);
+		positionZ = (inst->scale.z * VEH_EMITTER_EXHAUST_POS_Z_NUM) >> VEH_EMITTER_EXHAUST_POS_Z_SHIFT;
+		MTC2(positionZ, 1);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		gte_rtv0();
+		VEH_EMITTER_STORE_MAC_DIRECT(exhaustPosPtr);
+		VehEmitter_Exhaust(d, exhaustPosPtr, exhaustVelPtr);
 	}
-
-	if (d->failedBoostExhaustTimer != 0)
-	{
-		d->failedBoostExhaustTimer--;
-	}
-
-	VehEmitter_SetRotMatrix(&inst->matrix);
-	terrainFlagsValue = CTR_PackS16Pair(0, VEH_EMITTER_EXHAUST_VEL_Y);
-	MTC2(terrainFlagsValue, 0);
-	terrainFlagsValue = VEH_EMITTER_EXHAUST_VEL_Z;
-	MTC2(terrainFlagsValue, 1);
-	CTR_PSX_GTE_PIPELINE_DELAY();
-	gte_rtv0();
-	VEH_EMITTER_STORE_EXHAUST_VELOCITY(&exhaustVel);
-
-	packedPosition = ((inst->scale.x * VEH_EMITTER_EXHAUST_POS_X_NUM) >> VEH_EMITTER_EXHAUST_POS_X_SHIFT) & 0xffff;
-	packedComponent = ((inst->scale.y * VEH_EMITTER_EXHAUST_POS_Y_NUM) >> VEH_EMITTER_EXHAUST_POS_Y_SHIFT) << 16;
-	packedPosition |= packedComponent;
-	MTC2(packedPosition, 0);
-	positionZ = (inst->scale.z * VEH_EMITTER_EXHAUST_POS_Z_NUM) >> VEH_EMITTER_EXHAUST_POS_Z_SHIFT;
-	MTC2(positionZ, 1);
-	CTR_PSX_GTE_PIPELINE_DELAY();
-	gte_rtv0();
-	exhaustPosPtr = &exhaustPos;
-	VEH_EMITTER_STORE_MAC_DIRECT(exhaustPosPtr);
-	exhaustDriverArg = d;
-	exhaustPosArg = exhaustPosPtr;
-	exhaustVelPtr = &exhaustVel;
-	VehEmitter_Exhaust(exhaustDriverArg, exhaustPosArg, exhaustVelPtr);
-
-	packedPosition = ((inst->scale.x * VEH_EMITTER_EXHAUST_POS_SECOND_X_NUM) >> VEH_EMITTER_EXHAUST_POS_SECOND_X_SHIFT) & 0xffff;
-	packedComponent = ((inst->scale.y * VEH_EMITTER_EXHAUST_POS_Y_NUM) >> VEH_EMITTER_EXHAUST_POS_Y_SHIFT) << 16;
-	packedPosition |= packedComponent;
-	MTC2(packedPosition, 0);
-	positionZ = (inst->scale.z * VEH_EMITTER_EXHAUST_POS_Z_NUM) >> VEH_EMITTER_EXHAUST_POS_Z_SHIFT;
-	MTC2(positionZ, 1);
-	CTR_PSX_GTE_PIPELINE_DELAY();
-	gte_rtv0();
-	VEH_EMITTER_STORE_MAC_DIRECT(exhaustPosPtr);
-	VehEmitter_Exhaust(d, exhaustPosPtr, exhaustVelPtr);
-}
 
 exhaustDone:
 

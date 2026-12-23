@@ -76,8 +76,7 @@ static inline void CTR_GteComposeRotationWords(u32 *r0, u32 *r1, u32 *r2, u32 *r
 #ifdef CTR_NATIVE
 #define CTR_GteStoreFlagsWord(destination) gte_stflg(destination)
 #else
-#define CTR_GteStoreFlagsWord(destination) \
-	__asm__ volatile("cfc2 $12,$31\n\tnop\n\tsw $12,0(%0)" : : "r"(destination) : "$12", "memory")
+#define CTR_GteStoreFlagsWord(destination) __asm__ volatile("cfc2 $12,$31\n\tnop\n\tsw $12,0(%0)" : : "r"(destination) : "$12", "memory")
 #endif
 
 // The MAC2 read fills MAC1's CPU load delay. A caller using MAC2 must delay too.

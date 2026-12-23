@@ -785,47 +785,46 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	return;
 }
 
-struct MenuRow rows222[5] = {
-    // Retry
-    {
-        .stringIndex = LNG_RETRY,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 1,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    },
-    // Change Level
-    {
-        .stringIndex = LNG_CHANGE_LEVEL,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 2,
-        .rowOnPressLeft = 1,
-        .rowOnPressRight = 1,
-    },
-    // Change Character
-    {
-        .stringIndex = LNG_CHANGE_CHARACTER,
-        .rowOnPressUp = 1,
-        .rowOnPressDown = 3,
-        .rowOnPressLeft = 2,
-        .rowOnPressRight = 2,
-    },
-    // Quit
-    {
-        .stringIndex = LNG_QUIT,
-        .rowOnPressUp = 2,
-        .rowOnPressDown = 3,
-        .rowOnPressLeft = 3,
-        .rowOnPressRight = 3,
-    },
-    // NULL, end of menu
-    {
-        .stringIndex = RECTMENU_STRING_NONE,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 0,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    }};
+struct MenuRow rows222[5] = {// Retry
+                             {
+                                 .stringIndex = LNG_RETRY,
+                                 .rowOnPressUp = 0,
+                                 .rowOnPressDown = 1,
+                                 .rowOnPressLeft = 0,
+                                 .rowOnPressRight = 0,
+                             },
+                             // Change Level
+                             {
+                                 .stringIndex = LNG_CHANGE_LEVEL,
+                                 .rowOnPressUp = 0,
+                                 .rowOnPressDown = 2,
+                                 .rowOnPressLeft = 1,
+                                 .rowOnPressRight = 1,
+                             },
+                             // Change Character
+                             {
+                                 .stringIndex = LNG_CHANGE_CHARACTER,
+                                 .rowOnPressUp = 1,
+                                 .rowOnPressDown = 3,
+                                 .rowOnPressLeft = 2,
+                                 .rowOnPressRight = 2,
+                             },
+                             // Quit
+                             {
+                                 .stringIndex = LNG_QUIT,
+                                 .rowOnPressUp = 2,
+                                 .rowOnPressDown = 3,
+                                 .rowOnPressLeft = 3,
+                                 .rowOnPressRight = 3,
+                             },
+                             // NULL, end of menu
+                             {
+                                 .stringIndex = RECTMENU_STRING_NONE,
+                                 .rowOnPressUp = 0,
+                                 .rowOnPressDown = 0,
+                                 .rowOnPressLeft = 0,
+                                 .rowOnPressRight = 0,
+                             }};
 
 struct RectMenu menu222 = {
     .stringIndexTitle = RECTMENU_STRING_NONE,

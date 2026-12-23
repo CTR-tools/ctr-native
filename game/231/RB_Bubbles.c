@@ -120,14 +120,14 @@ struct ParticleEmitter emSet_TubeBubbles[7] = {{.flags = 1,
                                                     {
 
                                                         .AxisInit = {.baseValue =
-                                                                         {
+														                 {
                                                                              .startVal = -0x200,
                                                                              .velocity = -0x200,
                                                                              .accel = 0,
                                                                          },
 
-                                                                     .rngSeed =
-                                                                         {
+														             .rngSeed =
+														                 {
                                                                              .startVal = 0x400,
                                                                              .velocity = 0x400,
                                                                              .accel = 0,
@@ -144,14 +144,14 @@ struct ParticleEmitter emSet_TubeBubbles[7] = {{.flags = 1,
                                                     {
 
                                                         .AxisInit = {.baseValue =
-                                                                         {
+														                 {
                                                                              .startVal = 0,
                                                                              .velocity = 0,
                                                                              .accel = 0x64,
                                                                          },
 
-                                                                     .rngSeed =
-                                                                         {
+														             .rngSeed =
+														                 {
                                                                              .startVal = 0,
                                                                              .velocity = 0,
                                                                              .accel = 0xC8,
@@ -168,14 +168,14 @@ struct ParticleEmitter emSet_TubeBubbles[7] = {{.flags = 1,
                                                     {
 
                                                         .AxisInit = {.baseValue =
-                                                                         {
+														                 {
                                                                              .startVal = -0x200,
                                                                              .velocity = -0x200,
                                                                              .accel = 0,
                                                                          },
 
-                                                                     .rngSeed =
-                                                                         {
+														             .rngSeed =
+														                 {
                                                                              .startVal = 0x400,
                                                                              .velocity = 0x400,
                                                                              .accel = 0,
@@ -190,8 +190,8 @@ struct ParticleEmitter emSet_TubeBubbles[7] = {{.flags = 1,
                                                    // Scale
                                                    .initOffset = 5,
                                                    .InitTypes = {.AxisInit =
-                                                                     {.baseValue =
-                                                                          {
+												                     {.baseValue =
+												                          {
 
                                                                               // 20% scale
                                                                               .startVal = 0x200}}},
@@ -205,8 +205,8 @@ struct ParticleEmitter emSet_TubeBubbles[7] = {{.flags = 1,
                                                    // rotY
                                                    .initOffset = 4,
                                                    .InitTypes = {.AxisInit =
-                                                                     {.baseValue =
-                                                                          {
+												                     {.baseValue =
+												                          {
 
                                                                               .startVal = 1}}},
 

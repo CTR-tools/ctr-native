@@ -371,12 +371,12 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 	goto afterCameraAndSkipChecks;
 // NOTE(aalhendi): Keep this exit outside the interpreter loop; both script paths share their final call.
 reselectCreditsScript:
-{
-	s32 scriptIndex;
-	cutsceneOpcodes = cs_creditsCutsceneOpcodes;
-	scriptIndex = gGT->levelID - CREDITS_CRASH;
-	CS_ScriptCmd_OpcodeAt(cs, cutsceneOpcodes[scriptIndex]);
-}
+	{
+		s32 scriptIndex;
+		cutsceneOpcodes = cs_creditsCutsceneOpcodes;
+		scriptIndex = gGT->levelID - CREDITS_CRASH;
+		CS_ScriptCmd_OpcodeAt(cs, cutsceneOpcodes[scriptIndex]);
+	}
 	goto updateInstanceAndReturn;
 
 afterCameraAndSkipChecks:
@@ -785,7 +785,7 @@ afterCameraAndSkipChecks:
 				opcodeChanged = 0;
 				opcodeDuration =
 				    ((s32)(((rng >> CS_RANDOM_DURATION_SHIFT) & CS_RANDOM_DURATION_MASK) * (((s32)opcodeMeta->frameEnd - (s32)opcodeMeta->frameStart) + 1)) >>
-				     FRACTIONAL_BITS) +
+					 FRACTIONAL_BITS) +
 				    (s32)opcodeMeta->frameStart;
 			}
 

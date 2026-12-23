@@ -142,79 +142,79 @@ void VehFrameProc_Driving(struct Thread *t, struct Driver *d)
 		goto OtherAnimation;
 
 	DriveAnimation:
-	{
-		int targetFrame;
-
-		if (d->instTntRecv != NULL)
 		{
-			targetFrame = numFrames >> 1;
-		}
-		else
-		{
-			s16 burnTimer = d->burnTimer;
+			int targetFrame;
 
-			if ((burnTimer != 0) && (burnTimer < VEH_FRAME_BURN_TIMER_LIMIT))
+			if (d->instTntRecv != NULL)
 			{
-				targetFrame = CTR_MipsAddLo(
-				    CTR_MipsSubLo(CTR_MipsSll((burnTimer >> VEH_FRAME_BURN_TIMER_SHIFT) % VEH_FRAME_BURN_FRAME_PERIOD, VEH_FRAME_BURN_FRAME_SHIFT),
-				                  VEH_FRAME_BURN_FRAME_BIAS),
-				    CTR_MipsSra(numFrames, 1));
-				inst->animFrame = targetFrame;
-				VehFrameProc_Driving_SpawnBurnSmoke(d);
+				targetFrame = numFrames >> 1;
 			}
 			else
 			{
-				if ((d->actionsFlagSet & ACTION_ACCEL_PREVENTION) != 0)
+				s16 burnTimer = d->burnTimer;
+
+				if ((burnTimer != 0) && (burnTimer < VEH_FRAME_BURN_TIMER_LIMIT))
 				{
-					targetFrame =
-					    VehCalc_MapToRange(-d->ampTurnState, -VEH_FRAME_TURN_ACCEL_PREVENTION_LIMIT, VEH_FRAME_TURN_ACCEL_PREVENTION_LIMIT, 0, numFrames - 1);
+					targetFrame = CTR_MipsAddLo(
+					    CTR_MipsSubLo(CTR_MipsSll((burnTimer >> VEH_FRAME_BURN_TIMER_SHIFT) % VEH_FRAME_BURN_FRAME_PERIOD, VEH_FRAME_BURN_FRAME_SHIFT),
+						              VEH_FRAME_BURN_FRAME_BIAS),
+					    CTR_MipsSra(numFrames, 1));
+					inst->animFrame = targetFrame;
+					VehFrameProc_Driving_SpawnBurnSmoke(d);
 				}
 				else
 				{
-					int turnInput = d->simpTurnState;
-					int turnMax = (u8)d->const_TurnRate;
+					if ((d->actionsFlagSet & ACTION_ACCEL_PREVENTION) != 0)
+					{
+						targetFrame = VehCalc_MapToRange(-d->ampTurnState, -VEH_FRAME_TURN_ACCEL_PREVENTION_LIMIT, VEH_FRAME_TURN_ACCEL_PREVENTION_LIMIT, 0,
+						                                 numFrames - 1);
+					}
+					else
+					{
+						int turnInput = d->simpTurnState;
+						int turnMax = (u8)d->const_TurnRate;
 
-					targetFrame = VehCalc_MapToRange(-turnInput, -turnMax, turnMax, 0, numFrames - 1);
+						targetFrame = VehCalc_MapToRange(-turnInput, -turnMax, turnMax, 0, numFrames - 1);
+					}
 				}
 			}
-		}
 
-		inst->animFrame = VehCalc_InterpBySpeed(inst->animFrame, VEH_FRAME_INTERP_SPEED_NORMAL, targetFrame);
-		return;
-	}
-
-	AirborneAnimation:
-	{
-		s32 characterID;
-		s32 matrixArray;
-
-		inst->animFrame = VehCalc_InterpBySpeed(inst->animFrame, VEH_FRAME_INTERP_SPEED_NORMAL, numFrames - 1);
-
-		if (d->kartState == KS_MASK_GRABBED)
-		{
+			inst->animFrame = VehCalc_InterpBySpeed(inst->animFrame, VEH_FRAME_INTERP_SPEED_NORMAL, targetFrame);
 			return;
 		}
 
-		characterID = g_characterIDs[d->driverID];
-		if (characterID == PENTA_PENGUIN)
+	AirborneAnimation:
 		{
-			characterID = COCO_BANDICOOT;
-		}
-		if (characterID == FAKE_CRASH)
-		{
-			characterID = CRASH_BANDICOOT;
-		}
+			s32 characterID;
+			s32 matrixArray;
 
-		if (characterID == NITROS_OXIDE)
-		{
-			characterID = VEH_FRAME_OXIDE_MATRIX_ARRAY - VEH_FRAME_AIRBORNE_MATRIX_BASE;
-		}
-		matrixArray = characterID + VEH_FRAME_AIRBORNE_MATRIX_BASE;
+			inst->animFrame = VehCalc_InterpBySpeed(inst->animFrame, VEH_FRAME_INTERP_SPEED_NORMAL, numFrames - 1);
 
-		d->matrixArray = matrixArray;
-		d->matrixIndex = (u8)inst->animFrame;
-		return;
-	}
+			if (d->kartState == KS_MASK_GRABBED)
+			{
+				return;
+			}
+
+			characterID = g_characterIDs[d->driverID];
+			if (characterID == PENTA_PENGUIN)
+			{
+				characterID = COCO_BANDICOOT;
+			}
+			if (characterID == FAKE_CRASH)
+			{
+				characterID = CRASH_BANDICOOT;
+			}
+
+			if (characterID == NITROS_OXIDE)
+			{
+				characterID = VEH_FRAME_OXIDE_MATRIX_ARRAY - VEH_FRAME_AIRBORNE_MATRIX_BASE;
+			}
+			matrixArray = characterID + VEH_FRAME_AIRBORNE_MATRIX_BASE;
+
+			d->matrixArray = matrixArray;
+			d->matrixIndex = (u8)inst->animFrame;
+			return;
+		}
 
 	OtherAnimation:
 		inst->animFrame = VehCalc_InterpBySpeed(inst->animFrame, VEH_FRAME_INTERP_SPEED_NORMAL, numFrames - 1);
