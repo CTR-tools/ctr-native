@@ -111,14 +111,10 @@ internal void Platform_UpdateCursorVisibility(void)
 		return;
 	}
 
-	if ((SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0)
-	{
-		SDL_HideCursor();
-	}
-	else
-	{
-		SDL_ShowCursor();
-	}
+	// NOTE(aalhendi): CTR does not use mouse input. Keep the cursor hidden over
+	// the game window so fullscreen, windowed, and Gamescope / Steam Deck
+	// touchscreen sessions do not leave a stray pointer on top of the frame.
+	SDL_HideCursor();
 }
 
 internal void Platform_HandleFullscreenToggle(void)
@@ -450,6 +446,7 @@ void Platform_PollHostEvents(void)
 			break;
 		case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
 		case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+		case SDL_EVENT_FINGER_DOWN:
 			Platform_UpdateCursorVisibility();
 			break;
 		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
