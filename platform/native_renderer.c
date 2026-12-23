@@ -168,6 +168,8 @@ global_variable int s_curVertexBuffer = 0;
 global_variable int s_boundVertexBuffer = -1;
 
 global_variable GLuint s_glVramFramebuffer;
+global_variable SDL_GLContext s_glContext = NULL;
+global_variable int s_rendererPsxInitialized = 0;
 
 
 internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen)
@@ -183,7 +185,7 @@ internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen
 
 	if (g_window == NULL)
 	{
-		NATIVE_RENDERER_ERROR("%s\n", "Failed to initialise SDL window!");
+		NATIVE_RENDERER_ERROR("Failed to initialise SDL window: %s\n", SDL_GetError());
 		return 0;
 	}
 
@@ -198,7 +200,8 @@ internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, minor_version);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, profile);
 
-		if (SDL_GL_CreateContext(g_window))
+		s_glContext = SDL_GL_CreateContext(g_window);
+		if (s_glContext != NULL)
 		{
 			break;
 		}
@@ -209,7 +212,7 @@ internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen
 
 	if (minor_version == -1)
 	{
-		NATIVE_RENDERER_ERROR("%s\n", "Failed to initialise - OpenGL 3.x is not supported. Please update video drivers.");
+		NATIVE_RENDERER_ERROR("Failed to initialise - OpenGL 3.x is not supported (%s). Please update video drivers.\n", SDL_GetError());
 		return 0;
 	}
 
@@ -267,21 +270,31 @@ int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int
 
 void NativeRenderer_Shutdown(void)
 {
-	glDeleteVertexArrays(2, s_glVertexArray);
-	glDeleteBuffers(2, s_glVertexBuffer);
+	if (s_rendererPsxInitialized != 0)
+	{
+		glDeleteVertexArrays(2, s_glVertexArray);
+		glDeleteBuffers(2, s_glVertexBuffer);
 
-	NativeRenderer_DestroyRenderTarget(&s_mainRenderTarget);
-	NativeRenderer_DestroyRenderTarget(&s_offscreenRenderTarget);
-	glDeleteFramebuffers(1, &s_glVramFramebuffer);
+		NativeRenderer_DestroyRenderTarget(&s_mainRenderTarget);
+		NativeRenderer_DestroyRenderTarget(&s_offscreenRenderTarget);
+		glDeleteFramebuffers(1, &s_glVramFramebuffer);
 
-	NativeRenderer_DestroyTexture(s_vram.texture);
+		NativeRenderer_DestroyTexture(s_vram.texture);
 
-	NativeRenderer_DestroyTexture(s_whiteTexture);
-	NativeRenderer_DestroyTexture(s_rgLutTexture);
-	glDeleteProgram(s_packShader);
-	glDeleteProgram(s_presentVramShader);
-	glDeleteVertexArrays(1, &s_vramQuadVAO);
-	glDeleteBuffers(1, &s_vramQuadVBO);
+		NativeRenderer_DestroyTexture(s_whiteTexture);
+		NativeRenderer_DestroyTexture(s_rgLutTexture);
+		glDeleteProgram(s_packShader);
+		glDeleteProgram(s_presentVramShader);
+		glDeleteVertexArrays(1, &s_vramQuadVAO);
+		glDeleteBuffers(1, &s_vramQuadVBO);
+		s_rendererPsxInitialized = 0;
+	}
+
+	if (s_glContext != NULL)
+	{
+		SDL_GL_DestroyContext(s_glContext);
+		s_glContext = NULL;
+	}
 }
 
 #if defined(CTR_INTERNAL)
@@ -1250,6 +1263,7 @@ int NativeRenderer_InitialisePSX(void)
 	}
 
 	NativeRenderer_ResetDevice();
+	s_rendererPsxInitialized = 1;
 
 	return 1;
 }

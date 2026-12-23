@@ -182,10 +182,16 @@ int main(int argc, char *argv[])
 
 #ifdef USE_16BY9
 	printf("[CTR Native] Widescreen\n");
-	Platform_Init("Crash Team Racing", 1280, 720);
+	if (!Platform_Init("Crash Team Racing", 1280, 720))
+	{
+		return NativeConsole_Return(1);
+	}
 #else
 	printf("[CTR Native] 4:3\n");
-	Platform_Init("Crash Team Racing", 800, 600);
+	if (!Platform_Init("Crash Team Racing", 800, 600))
+	{
+		return NativeConsole_Return(1);
+	}
 #endif
 
 #if defined(CTR_INTERNAL)
