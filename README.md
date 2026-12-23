@@ -120,7 +120,7 @@ rm -rf build/        # Linux: delete cached libraries
 
 ### PlayStation (PS1 NTSC-U 926)
 
-On Linux x86_64, the vendored MIPS compiler, `maspsx`, and binutils are included in `externals/` (only `python3` is required):
+On Linux x86_64 (or Windows via WSL2), the vendored MIPS compiler, `maspsx`, and binutils are included in `externals/` (only `python3` is required):
 
 ```
 ./build-psx.sh                    # Build SCUS_944.26 + overlays 221-233 (no retail disc needed)
@@ -128,9 +128,9 @@ On Linux x86_64, the vendored MIPS compiler, `maspsx`, and binutils are included
 ./build-psx.sh --disc /path/ctr-u.bin
 ```
 
-Outputs are written to `build/matching/ntsc-u-926/reconstructed/` and verified against the committed retail SHA-256 hashes.
+Outputs are written to `build/matching/ntsc-u-926/reconstructed/` and verified against the committed retail SHA-256 hashes (no retail disc is needed for `./build-psx.sh` or `./match.sh status`).
 
-For byte-matching verification and MIPS disassembly diffs while modifying shared game code:
+For byte-level matching verification and MIPS disassembly diffs while modifying shared game code (requires `assets/ctr-u.bin`):
 
 ```
 ./match.sh verify                 # Verify your retail disc image
