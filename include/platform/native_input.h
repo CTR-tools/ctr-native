@@ -22,6 +22,7 @@ void Platform_InputControllerAdded(int deviceIndex);
 void Platform_InputControllerRemoved(int instanceId);
 int Platform_InputCycleKeyboardController(void);
 int Platform_InputCycleGamepadController(void);
+const char *Platform_InputGetGamepadName(int player);
 
 void Platform_InputPadInit(int slot, unsigned char *padData);
 int Platform_InputPadGetState(int port);

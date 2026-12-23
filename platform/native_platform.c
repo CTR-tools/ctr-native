@@ -495,15 +495,12 @@ void Platform_PollHostEvents(void)
 
 			if ((key == SDL_SCANCODE_F4) && (down == 0))
 			{
-#ifdef CTR_INTERNAL
 				Platform_LogWarn("[CTR Native] Keyboard assigned to player %d\n", Platform_InputCycleKeyboardController());
-#endif
 				break;
 			}
 
 			if ((key == SDL_SCANCODE_F6) && (down == 0))
 			{
-#ifdef CTR_INTERNAL
 				int player = Platform_InputCycleGamepadController();
 				if (player == 0)
 				{
@@ -511,9 +508,21 @@ void Platform_PollHostEvents(void)
 				}
 				else
 				{
-					Platform_LogWarn("[CTR Native] Gamepad assigned to player %d\n", player);
+					int prevPlayer = (player == 1) ? PLATFORM_INPUT_PAD_COUNT : (player - 1);
+					const char *movedName = Platform_InputGetGamepadName(player);
+					const char *swappedName = Platform_InputGetGamepadName(prevPlayer);
+
+					if (swappedName != NULL)
+					{
+						Platform_LogWarn("[CTR Native] Gamepad assigned to player %d: %s (swapped with player %d: %s)\n", player,
+						                 movedName != NULL ? movedName : "Unknown Gamepad", prevPlayer, swappedName);
+					}
+					else
+					{
+						Platform_LogWarn("[CTR Native] Gamepad assigned to player %d: %s\n", player,
+						                 movedName != NULL ? movedName : "Unknown Gamepad");
+					}
 				}
-#endif
 				break;
 			}
 

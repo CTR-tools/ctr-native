@@ -1,4 +1,5 @@
 #include <platform/native_input.h>
+#include <platform/native_log.h>
 
 #include <macros.h>
 #include "psx/libpad.h"
@@ -616,6 +617,32 @@ internal void NativeInput_SwapControllerSlots(s32 slotA, s32 slotB)
 	}
 }
 
+internal const char *NativeInput_GetControllerName(const struct NativeInputController *controller)
+{
+	const char *name;
+
+	if ((controller == NULL) || (controller->controller == NULL))
+	{
+		return NULL;
+	}
+
+	name = SDL_GetGamepadName(controller->controller);
+	return ((name != NULL) && (name[0] != '\0')) ? name : "Unknown Gamepad";
+}
+
+internal s32 NativeInput_FindSlotByInstanceId(SDL_JoystickID instanceId)
+{
+	for (s32 slot = 0; slot < NATIVE_INPUT_MAX_CONTROLLERS; slot++)
+	{
+		if ((s_controllers[slot].controller != NULL) && (s_controllers[slot].instanceId == instanceId))
+		{
+			return slot;
+		}
+	}
+
+	return -1;
+}
+
 internal s32 NativeInput_FindSlotForDeviceIndex(Sint32 deviceIndex)
 {
 	s32 slot;
@@ -675,6 +702,13 @@ internal void NativeInput_OpenController(SDL_JoystickID instanceId, s32 slot)
 		return;
 	}
 
+	// NOTE(aalhendi): SDL3 queues SDL_EVENT_GAMEPAD_ADDED for devices already
+	// opened during Platform_InputInit. Skip any gamepad already assigned.
+	if (NativeInput_FindSlotByInstanceId(instanceId) >= 0)
+	{
+		return;
+	}
+
 	struct NativeInputController *controller = &s_controllers[slot];
 	if (controller->controller != NULL)
 	{
@@ -692,6 +726,8 @@ internal void NativeInput_OpenController(SDL_JoystickID instanceId, s32 slot)
 	controller->analogEnabled = 1;
 	controller->switchingAnalog = 0;
 	NativeInput_MoveKeyboardOffControllerSlot(slot);
+	const char *name = NativeInput_GetControllerName(controller);
+	Platform_Log("[CTR Native] Gamepad connected (P%d): %s\n", slot + 1, name != NULL ? name : "Unknown Gamepad");
 }
 
 internal void NativeInput_OpenKnownControllers(void)
@@ -805,22 +841,27 @@ void Platform_InputControllerAdded(int deviceIndex)
 		return;
 	}
 
+	if (NativeInput_FindSlotByInstanceId((SDL_JoystickID)deviceIndex) >= 0)
+	{
+		return;
+	}
+
 	s32 slot = NativeInput_FindSlotForDeviceIndex(deviceIndex);
 	if (slot >= 0)
 	{
-		NativeInput_OpenController(deviceIndex, slot);
+		NativeInput_OpenController((SDL_JoystickID)deviceIndex, slot);
 	}
 }
 
 void Platform_InputControllerRemoved(int instanceId)
 {
-	for (s32 slot = 0; slot < NATIVE_INPUT_MAX_CONTROLLERS; slot++)
+	s32 slot = NativeInput_FindSlotByInstanceId((SDL_JoystickID)instanceId);
+
+	if (slot >= 0)
 	{
-		if (s_controllers[slot].instanceId == (SDL_JoystickID)instanceId)
-		{
-			NativeInput_CloseController(slot);
-			return;
-		}
+		const char *name = NativeInput_GetControllerName(&s_controllers[slot]);
+		Platform_Log("[CTR Native] Gamepad disconnected (P%d): %s\n", slot + 1, name != NULL ? name : "Unknown Gamepad");
+		NativeInput_CloseController(slot);
 	}
 }
 
@@ -843,6 +884,16 @@ int Platform_InputCycleGamepadController(void)
 	NativeInput_SwapControllerSlots(slot, nextSlot);
 	NativeInput_WritePadBus();
 	return nextSlot + 1;
+}
+
+const char *Platform_InputGetGamepadName(int player)
+{
+	if ((player < 1) || (player > NATIVE_INPUT_MAX_CONTROLLERS))
+	{
+		return NULL;
+	}
+
+	return NativeInput_GetControllerName(&s_controllers[player - 1]);
 }
 
 void Platform_InputPadInit(int slot, unsigned char *padData)
