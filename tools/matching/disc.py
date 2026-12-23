@@ -436,7 +436,10 @@ def load_cdxa_accelerator(build_dir: Path | None = None) -> ctypes.CDLL | None:
             ]
         )
         tmp_path.replace(so_path)
-    lib = ctypes.CDLL(str(so_path))
+    try:
+        lib = ctypes.CDLL(str(so_path))
+    except OSError:
+        return None
     lib.cdxa_encode_m2f1_batch.argtypes = [
         ctypes.c_uint,
         ctypes.c_uint,
