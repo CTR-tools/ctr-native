@@ -215,8 +215,10 @@ static inline void Main_StateZeroBody(void)
 	{
 #ifdef CTR_NATIVE
 		// NOTE(aalhendi): Retail hardware interrupts keep XA/audio moving while
-		// this loop spins. Native owns VBlank in VSync(), so pump it here.
+		// this loop spins. Native owns VBlank in VSync(), so pump it here and
+		// keep presenting the SCEA splash across host swapchain buffers.
 		VSync(0);
+		Platform_PresentVRAMDisplay();
 #endif
 		CDSYS_XAPauseAtEnd();
 	}

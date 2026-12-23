@@ -10,11 +10,13 @@
 
 #define NATIVE_STR_EXTRACTED_SECTOR_SIZE    0x800
 #define NATIVE_STR_CD_SECTOR_SIZE           0x920
+#define NATIVE_STR_CD_RAW_SECTOR_SIZE       0x930
+#define NATIVE_STR_CD_RAW_SYNC_HEADER_SIZE  0x10
 #define NATIVE_STR_CD_SUBHEADER_SIZE        0x8
 #define NATIVE_STR_SECTOR_HEADER            0x20
 #define NATIVE_STR_EXTRACTED_SECTOR_PAYLOAD (NATIVE_STR_EXTRACTED_SECTOR_SIZE - NATIVE_STR_SECTOR_HEADER)
 #define NATIVE_STR_CD_SECTOR_PAYLOAD        NATIVE_STR_EXTRACTED_SECTOR_PAYLOAD
-#define NATIVE_STR_MAX_RECORD_SIZE          NATIVE_STR_CD_SECTOR_SIZE
+#define NATIVE_STR_MAX_RECORD_SIZE          NATIVE_STR_CD_RAW_SECTOR_SIZE
 #define NATIVE_STR_MAX_FRAME_SECTORS        10
 #define NATIVE_STR_MAX_FRAME_BYTES          (NATIVE_STR_MAX_FRAME_SECTORS * NATIVE_STR_CD_SECTOR_PAYLOAD)
 #define NATIVE_STR_MAX_WIDTH                512
@@ -49,6 +51,8 @@ struct NativeSTRState
 	s32 source;
 	s32 loop;
 	s32 bigfileSector;
+	s32 cdRecordSize;
+	s32 cdHeaderOffset;
 	u32 fileBaseOffset;
 	u32 fileBaseSector;
 	u32 currentSector;
@@ -496,11 +500,49 @@ internal s32 NativeSTR_ReadExtractedSector(u8 *sector)
 	return 0;
 }
 
+internal s32 NativeSTR_DetectHostCdLayout(FILE *file, s32 *recordSizeOut, s32 *headerOffsetOut)
+{
+	static const u8 s_cdSyncPattern[12] = {0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00};
+	u8 syncBytes[12];
+	long fileSize;
+	s32 hasRawSync = 0;
+
+	if ((file == NULL) || (fseek(file, 0, SEEK_END) != 0) || ((fileSize = ftell(file)) <= 0) || (fseek(file, 0, SEEK_SET) != 0))
+	{
+		return 0;
+	}
+
+	if (fread(syncBytes, 1, sizeof(syncBytes), file) == sizeof(syncBytes))
+	{
+		hasRawSync = memcmp(syncBytes, s_cdSyncPattern, sizeof(syncBytes)) == 0;
+	}
+	if (fseek(file, 0, SEEK_SET) != 0)
+	{
+		return 0;
+	}
+
+	if (((fileSize % NATIVE_STR_CD_RAW_SECTOR_SIZE) == 0) && (hasRawSync || ((fileSize % NATIVE_STR_CD_SECTOR_SIZE) != 0)))
+	{
+		*recordSizeOut = NATIVE_STR_CD_RAW_SECTOR_SIZE;
+		*headerOffsetOut = NATIVE_STR_CD_RAW_SYNC_HEADER_SIZE + NATIVE_STR_CD_SUBHEADER_SIZE;
+		return 1;
+	}
+
+	if ((fileSize % NATIVE_STR_CD_SECTOR_SIZE) == 0)
+	{
+		*recordSizeOut = NATIVE_STR_CD_SECTOR_SIZE;
+		*headerOffsetOut = NATIVE_STR_CD_SUBHEADER_SIZE;
+		return 1;
+	}
+
+	return 0;
+}
+
 internal s32 NativeSTR_ReadCdRecord(u8 *sector)
 {
 	if (s_str.source == NATIVE_STR_SOURCE_HOST_FILE)
 	{
-		return fread(sector, 1, NATIVE_STR_CD_SECTOR_SIZE, s_str.file) == NATIVE_STR_CD_SECTOR_SIZE;
+		return fread(sector, 1, (size_t)s_str.cdRecordSize, s_str.file) == (size_t)s_str.cdRecordSize;
 	}
 
 	if (s_str.source == NATIVE_STR_SOURCE_DISC)
@@ -565,11 +607,12 @@ internal s32 NativeSTR_ReadNextCdRecord(u8 *sector, struct NativeSTRSectorHeader
 	while (NativeSTR_ReadCdRecord(sector))
 	{
 		// NOTE(aalhendi): TEST.STR is the raw CD/XA scrapbook stream. Each
-		// 0x920-byte record has an XA subheader before the STR chunk header,
-		// unlike extracted track-preview STR files. The video chunk still only
+		// 0x920-byte Mode2 record (or 0x930-byte raw sector with 16-byte sync
+		// + header) has an XA subheader before the STR chunk header, unlike
+		// extracted track-preview STR files. The video chunk still only
 		// carries the logical 0x800-byte STR sector, so payload copies stay at
 		// 0x7e0 after that header.
-		if (NativeSTR_ParseSectorHeader(sector, NATIVE_STR_CD_SUBHEADER_SIZE, header) != 0)
+		if (NativeSTR_ParseSectorHeader(sector, s_str.cdHeaderOffset, header) != 0)
 		{
 			return 1;
 		}
@@ -595,7 +638,7 @@ internal s32 NativeSTR_ReadNextFrameFromCdStream(void)
 	s_str.width = firstHeader.width;
 	s_str.height = firstHeader.height;
 	s_str.frameSize = (s32)firstHeader.frameSize;
-	NativeSTR_CopySectorPayload(sector, NATIVE_STR_CD_SUBHEADER_SIZE, &firstHeader, NATIVE_STR_CD_SECTOR_PAYLOAD, &copied);
+	NativeSTR_CopySectorPayload(sector, s_str.cdHeaderOffset, &firstHeader, NATIVE_STR_CD_SECTOR_PAYLOAD, &copied);
 
 	for (s32 expectedChunk = 1; expectedChunk < firstHeader.chunkCount; expectedChunk++)
 	{
@@ -610,7 +653,7 @@ internal s32 NativeSTR_ReadNextFrameFromCdStream(void)
 
 			if ((header.frameIndex == firstHeader.frameIndex) && (header.frameSize == firstHeader.frameSize) && (header.chunkIndex == expectedChunk))
 			{
-				NativeSTR_CopySectorPayload(sector, NATIVE_STR_CD_SUBHEADER_SIZE, &header, NATIVE_STR_CD_SECTOR_PAYLOAD, &copied);
+				NativeSTR_CopySectorPayload(sector, s_str.cdHeaderOffset, &header, NATIVE_STR_CD_SECTOR_PAYLOAD, &copied);
 				break;
 			}
 
@@ -732,6 +775,8 @@ s32 NativeSTR_StartTrackPreviewFromBigfileSector(s32 bigfileSector, s32 frameCou
 s32 NativeSTR_StartScrapbook(void)
 {
 	struct NativeDiscImageFile discFile;
+	s32 cdRecordSize = NATIVE_STR_CD_SECTOR_SIZE;
+	s32 cdHeaderOffset = NATIVE_STR_CD_SUBHEADER_SIZE;
 
 	if ((s_str.active != 0) && (s_str.format == NATIVE_STR_FORMAT_CD_STREAM))
 	{
@@ -743,6 +788,11 @@ s32 NativeSTR_StartScrapbook(void)
 	s_str.file = NativeAssets_OpenHost(NATIVE_STR_SCRAPBOOK_PATH, "rb");
 	if (s_str.file != NULL)
 	{
+		if (NativeSTR_DetectHostCdLayout(s_str.file, &cdRecordSize, &cdHeaderOffset) == 0)
+		{
+			NativeSTR_Stop();
+			return 0;
+		}
 		s_str.source = NATIVE_STR_SOURCE_HOST_FILE;
 	}
 	else if (NativeDiscImage_FindFile(NATIVE_STR_SCRAPBOOK_PATH, &discFile))
@@ -759,6 +809,8 @@ s32 NativeSTR_StartScrapbook(void)
 	s_str.format = NATIVE_STR_FORMAT_CD_STREAM;
 	s_str.loop = 0;
 	s_str.bigfileSector = -1;
+	s_str.cdRecordSize = cdRecordSize;
+	s_str.cdHeaderOffset = cdHeaderOffset;
 	s_str.frameIndex = 0;
 	s_str.frameLimit = NATIVE_STR_SCRAPBOOK_FRAME_COUNT;
 	s_str.fileBaseOffset = 0;
@@ -780,6 +832,8 @@ void NativeSTR_Stop(void)
 	s_str.source = NATIVE_STR_SOURCE_NONE;
 	s_str.loop = 0;
 	s_str.bigfileSector = -1;
+	s_str.cdRecordSize = 0;
+	s_str.cdHeaderOffset = 0;
 	s_str.fileBaseOffset = 0;
 	s_str.fileBaseSector = 0;
 	s_str.currentSector = 0;

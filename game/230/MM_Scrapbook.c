@@ -93,14 +93,20 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		{
 			// NOTE(aalhendi): Native video decoding skips interleaved XA records;
 			// play the Scrapbook CD-XA channel from the same raw STR file.
-			if (NativeAudio_PlayXAFile(SCRAPBOOK_NATIVE_XA_PATH, SCRAPBOOK_NATIVE_XA_CHANNEL, vol_Music << 7, vol_Music << 7) == 0)
-			{
-				NativeSTR_Stop();
-				goto GO_BACK;
-			}
+			// Keep playing silently if host audio or XA playback is unavailable.
+			NativeAudio_PlayXAFile(SCRAPBOOK_NATIVE_XA_PATH, SCRAPBOOK_NATIVE_XA_CHANNEL, vol_Music << 7, vol_Music << 7);
 			s_scrapbookNativeNextVBlank = Platform_GetVBlankCount() + SCRAPBOOK_FRAME_VBLANKS;
 			mm_scrapbookState = SCRAP_PLAY;
 			return;
+		}
+
+		// NOTE(aalhendi): Retail's GO_BACK path skips RaceFlag_BeginTransition(1)
+		// because TEST.STR is always present on disc. Native allows missing or
+		// unreadable TEST.STR, so start bringing the flag back on-screen to avoid
+		// locking SCRAP_EXIT on a black screen.
+		if (RaceFlag_IsFullyOffScreen() == 1)
+		{
+			RaceFlag_BeginTransition(1);
 		}
 #else
 		// \TEST.STR;1
