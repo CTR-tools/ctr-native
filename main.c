@@ -6,8 +6,12 @@
 #include <string.h>
 
 #if defined(_WIN32)
+#include <direct.h>
 #include <io.h>
 #include "platform/native_win32.h"
+#if defined(_MSC_VER)
+#define chdir _chdir
+#endif
 #else
 #include <unistd.h>
 #endif

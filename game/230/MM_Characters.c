@@ -488,7 +488,7 @@ void MM_Characters_DrawWindows(b32 showDrivers)
 {
 	struct InstanceWithIDPP
 	{
-		struct Instance instance;
+		u8 instance[sizeof(struct Instance)];
 		struct InstDrawPerPlayer idpp[4];
 	};
 	b32 boolShowDrivers;
