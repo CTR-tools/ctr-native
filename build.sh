@@ -6,8 +6,8 @@ set -e
 
 if ! command -v gcc &>/dev/null; then
     echo "ERROR: gcc not found"
-    echo "Install: sudo apt install gcc-multilib"
-    echo "         sudo apt install libx11-dev libxext-dev libgl1-mesa-dev libasound2-dev libudev-dev libdbus-1-dev"
+    echo "Install: sudo apt install cmake gcc-multilib"
+    echo "         sudo apt install libx11-dev libxext-dev libgl1-mesa-dev libasound2-dev libudev-dev libdbus-1-dev libwayland-dev libxkbcommon-dev"
     exit 1
 fi
 

@@ -1,19 +1,19 @@
 # CTR Native
 
-A native PC port of Crash Team Racing (PS1, 1999), built on top of the [CTR-ModSDK](https://github.com/CTR-tools/CTR-ModSDK) decompilation project.
+A native PC port and 100% byte-matching PS1 NTSC-U 926 decompilation of Crash Team Racing (PS1, 1999), built on top of the [CTR-ModSDK](https://github.com/CTR-tools/CTR-ModSDK) decompilation project.
 
 ## Philosophy
 
-- **No byte budget.** Game source lives in `game/` as our own copies. Edit freely.
-- **No PSX toolchain.** Targets Windows and Linux with SDL3. No MIPS compiler needed.
+- **Single shared codebase.** `game/` builds both the native PC port and byte-identical retail PS1 NTSC-U 926 binaries (`SCUS_944.26` + overlays `221`–`233`).
+- **No PSX toolchain needed for PC.** Native builds target Windows and Linux (32-bit x86) with SDL3. The vendored MIPS toolchain is only used by `./build-psx.sh` and `./match.sh`.
 - **Clean platform layer.** `main.c` owns process startup; host details stay in `platform/native_*`.
-- **No build system nonsense.** Just `build.bat` / `build.sh`.
-- **Fully static build.** Single executable, zero dependencies. SDL3 is compiled from vendored source and linked statically.
+- **No build system nonsense.** Just `build-msvc.bat` / `build.bat` / `build.sh`.
+- **Fully static build.** Single executable, zero bundled DLLs. SDL3 is compiled from vendored source and linked statically.
 
 ## Directory Layout
 
 ```
-ctr_native/
+ctr-native/
   main.c              Entrypoint and native platform boundary
   platform/           Native-owned audio, input, memcard, CD, and PSX facade glue
   build-msvc.bat      Windows build (MSVC x86)
@@ -23,11 +23,14 @@ ctr_native/
   match.sh            PS1 byte-matching verification and diff diagnostics
   CMakePresets.json   Shared CLion/command-line CMake configurations
   README.md           This file
-  game/               Our copies of all decompiled game source (943 files)
-    game_unity.h      Ordered unity include chain for all game source files
+  game/               Shared decompiled game source (native + PS1 matching)
+    game_unity.h      Ordered unity include chain for native builds
   include/            Project headers (structs, globals, declarations, platform facade)
   externals/
     SDL/              SDL3 source (static build)
+    old-gcc/          Vendored MIPS GCC 2.8.1 (PS1 matching builds)
+    maspsx/           MIPS assembly post-processor (PS1 matching builds)
+    psx-binutils/     MIPS binutils (PS1 matching builds)
 ```
 
 ## Prerequisites
@@ -57,9 +60,24 @@ That's it. SDL3 is compiled from vendored source -- no separate install needed.
 
 ### Linux (Debian/Ubuntu)
 
+Build dependencies:
+
+```sh
+sudo apt install cmake gcc-multilib \
+  libx11-dev libxext-dev libgl1-mesa-dev libasound2-dev libudev-dev libdbus-1-dev \
+  libwayland-dev libxkbcommon-dev
 ```
-sudo apt install gcc-multilib
-sudo apt install libx11-dev libxext-dev libgl1-mesa-dev libasound2-dev libudev-dev libdbus-1-dev
+
+32-bit runtime libraries (needed on 64-bit hosts so SDL3 can open display and audio backends):
+
+```sh
+sudo dpkg --add-architecture i386
+sudo apt update
+sudo apt install \
+  libgl1:i386 libgl1-mesa-dri:i386 libegl1:i386 libegl-mesa0:i386 \
+  libx11-6:i386 libxext6:i386 \
+  libwayland-client0:i386 libwayland-cursor0:i386 libwayland-egl1:i386 libxkbcommon0:i386 \
+  libasound2-plugins:i386 libpulse0:i386
 ```
 
 ## Building
@@ -156,6 +174,8 @@ ctr-native/
     ctr-u.bin
 ```
 
+On SteamOS / Steam Deck, add `ctr_native` to Steam as a non-Steam game and force **Steam Linux Runtime 4.0** in the game's Compatibility properties so the required 32-bit runtime libraries are available.
+
 ### Extracted Asset Override
 
 You do not need extracted assets for normal play.
@@ -215,8 +235,8 @@ main.c (entrypoint)
 
 ## Roadmap
 
-- Clean up `game/` copies strip byte budget hacks and route platform-specific code through `CTR_NATIVE`
-- Keep reducing 32-bit host-pointer assumptions in PSX-shaped data, and keep pruning inherited compatibility code now owned in `include/` and `platform/`.
+- Reduce remaining 32-bit host-pointer assumptions in PSX-shaped data toward 64-bit native builds.
+- Continue simplifying PS1 matching hints and pruning inherited compatibility code in `include/` and `platform/`.
 
 ## Credits
 

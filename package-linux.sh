@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-VERSION="${1:-beta-7_1}"
+VERSION="${1:-1.0.0-rc1}"
 BUILD_DIR="${BUILD_DIR:-build}"
 DIST_DIR="${DIST_DIR:-dist}"
 PACKAGE_NAME="ctr-native-${VERSION}-linux-x86"
@@ -68,6 +68,7 @@ Linux requirements:
 - OpenGL 3.3 capable GPU/driver
 - 32-bit X11 or Wayland runtime libraries
 - 32-bit ALSA/PulseAudio/PipeWire runtime libraries
+- SteamOS / Steam Deck: add ctr_native as a non-Steam game and force Steam Linux Runtime 4.0
 
 If the game does not launch, run it from a terminal and include:
 - distro/version
