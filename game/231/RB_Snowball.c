@@ -111,6 +111,15 @@ void RB_Snowball_LInB(struct Instance *inst)
 	snowObj->snowID = inst->name[strlen(inst->name) - 1] - '0';
 
 	snowObj->numPoints = GAME_TRACKER->level1->ptrSpawnType2_PosRot[snowObj->snowID].numCoords - 1;
+#if defined(CTR_NATIVE)
+	// NOTE(aalhendi): Retail leaves pointIndex untouched across pool reuse, which
+	// preserves barrel/snowball cycle phase on Restart Race. Reset only out-of-range
+	// stale bytes so native never reads before ptrSpawnType2_PosRot.
+	if ((snowObj->numPoints <= 0) || (snowObj->pointIndex < 0) || (snowObj->pointIndex >= snowObj->numPoints * 2))
+	{
+		snowObj->pointIndex = 0;
+	}
+#endif
 
 	inst->scale.x = 0x1000;
 	inst->scale.y = 0x1000;
