@@ -33,12 +33,32 @@ void UI_DrawPosSuffix(s16 posX, s16 posY, struct Driver *d, s16 flags)
 	if ((gGT->gameMode1 & BATTLE_MODE) != 0)
 	{
 		// Get the battle team's finishing position.
+#if defined(CTR_NATIVE)
+		if ((d->BattleHUD.teamID < 0) || (d->BattleHUD.teamID >= 4))
+		{
+			return;
+		}
+#endif
 		suffixIndex = gGT->battleSetup.finishedRankOfEachTeam[d->BattleHUD.teamID];
 		CTR_PSX_OBSERVE_VALUE(gGT);
+#if defined(CTR_NATIVE)
+		// NOTE(aalhendi): Unassigned ranks (-1) would index before stringIndexSuffix and
+		// read garbage into lngStrings on native.
+		if ((suffixIndex < 0) || (suffixIndex >= (s32)(sizeof(stringIndexSuffix) / sizeof(stringIndexSuffix[0]))))
+		{
+			return;
+		}
+#endif
 		suffixIndex = stringIndexSuffix[suffixIndex];
 	}
 	else
 	{
+#if defined(CTR_NATIVE)
+		if ((d->driverRank < 0) || (d->driverRank >= (s32)(sizeof(stringIndexSuffix) / sizeof(stringIndexSuffix[0]))))
+		{
+			return;
+		}
+#endif
 		suffixIndex = stringIndexSuffix[d->driverRank];
 	}
 
