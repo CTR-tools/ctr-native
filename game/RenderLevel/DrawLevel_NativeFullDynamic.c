@@ -63,11 +63,37 @@ static struct QuadBlock **DrawLevelOvr1P_GetRenderedListCursor(void)
 	return (struct QuadBlock **)(u32)DrawLevelOvr1P_Scratch()->renderedOverflowPtr32;
 }
 
+static struct QuadBlock **DrawLevelOvr1P_GetRenderedOverflowEnd(struct QuadBlock **base)
+{
+	struct QuadBlock **arrayEnd = &quadBlocksRendered[sizeof(quadBlocksRendered) / sizeof(quadBlocksRendered[0])];
+	struct GameTracker *gGT = GAME_TRACKER;
+
+	if (base == NULL)
+	{
+		return NULL;
+	}
+
+	if ((gGT != NULL) && (gGT->numPlyrCurrGame <= 1) && (base == quadBlocksRendered))
+	{
+		return arrayEnd;
+	}
+
+	struct QuadBlock **sliceEnd = base + 0x40;
+	if ((base >= quadBlocksRendered) && (base < arrayEnd) && (sliceEnd > arrayEnd))
+	{
+		return arrayEnd;
+	}
+
+	return sliceEnd;
+}
+
 static void DrawLevelOvr1P_AppendRenderedQuadBlock(struct QuadBlock *block)
 {
 	struct QuadBlock **renderedList = DrawLevelOvr1P_GetRenderedListCursor();
+	struct QuadBlock **base = DrawLevelOvr1P_GetRenderedOverflowBase();
+	struct QuadBlock **end = DrawLevelOvr1P_GetRenderedOverflowEnd(base);
 
-	if (renderedList == NULL)
+	if ((renderedList == NULL) || (base == NULL) || (renderedList < base) || (renderedList >= end - 1))
 	{
 		return;
 	}
@@ -79,11 +105,21 @@ static void DrawLevelOvr1P_AppendRenderedQuadBlock(struct QuadBlock *block)
 static void DrawLevelOvr1P_TerminateRenderedListCursor(void)
 {
 	struct QuadBlock **renderedList = DrawLevelOvr1P_GetRenderedListCursor();
+	struct QuadBlock **base = DrawLevelOvr1P_GetRenderedOverflowBase();
+	struct QuadBlock **end = DrawLevelOvr1P_GetRenderedOverflowEnd(base);
 
-	if (renderedList != NULL)
+	if ((renderedList == NULL) || (base == NULL) || (renderedList < base))
 	{
-		*renderedList = NULL;
+		return;
 	}
+
+	if (renderedList >= end)
+	{
+		end[-1] = NULL;
+		return;
+	}
+
+	*renderedList = NULL;
 }
 
 static struct TextureLayout *DrawLevelOvr1P_PrepareFullDynamicLowUv(struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
