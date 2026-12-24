@@ -122,7 +122,13 @@ void AA_EndEvent_DrawMenu(void)
 			if (framesSinceRaceEnded < AA_RESULT_MAX_FRAMES)
 			{
 				hudC = ptrHudC;
+#if defined(CTR_NATIVE)
+				// NOTE(aalhendi): Gem Cup and other non-CTR-token Adventure races do not
+				// spawn C/T/R HUD instances; PSX tolerates NULL low-memory reads, native cannot.
+				if ((hudC != NULL) && ((hudC->flags & HIDE_MODEL) == 0) && (hudC->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
+#else
 				if (((hudC->flags & HIDE_MODEL) == 0) && (hudC->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
+#endif
 				{
 					letter = hudC->thread->object;
 					hudC->matrix.t[0] += letter->vel[0];
@@ -136,11 +142,21 @@ void AA_EndEvent_DrawMenu(void)
 				// NOTE(aalhendi): Retail applies T and R horizontal velocity to C
 				// while each letter keeps its own vertical motion.
 				hudT = ptrHudT;
+#if defined(CTR_NATIVE)
+				if ((hudT != NULL) && ((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES) &&
+				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
+#else
 				if (((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
+#endif
 				{
 					letter = hudT->thread->object;
-					ptrHudC->matrix.t[0] += letter->vel[0];
+#if defined(CTR_NATIVE)
+					if (ptrHudC != NULL)
+#endif
+					{
+						ptrHudC->matrix.t[0] += letter->vel[0];
+					}
 					hudT->matrix.t[1] -= letter->vel[1];
 					if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
 					{
@@ -149,11 +165,21 @@ void AA_EndEvent_DrawMenu(void)
 				}
 
 				hudT = ptrHudR;
+#if defined(CTR_NATIVE)
+				if ((hudT != NULL) && ((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES * 2) &&
+				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
+#else
 				if (((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES * 2) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
+#endif
 				{
 					letter = hudT->thread->object;
-					ptrHudC->matrix.t[0] += letter->vel[0];
+#if defined(CTR_NATIVE)
+					if (ptrHudC != NULL)
+#endif
+					{
+						ptrHudC->matrix.t[0] += letter->vel[0];
+					}
 					hudT->matrix.t[1] -= letter->vel[1];
 					if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
 					{
@@ -164,7 +190,11 @@ void AA_EndEvent_DrawMenu(void)
 
 			driver->PickupLetterHUD.numCollected = 0;
 		}
+#if defined(CTR_NATIVE)
+		else if ((ptrHudC != NULL) && (ptrHudT != NULL) && (ptrHudR != NULL) && (ptrToken != NULL))
+#else
 		else
+#endif
 		{
 			if (CHECK_ADV_BIT(advProgress.rewards, adventureGameTracker->levelID + ADV_REWARD_FIRST_CTR_TOKEN))
 			{
