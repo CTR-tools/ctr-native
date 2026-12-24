@@ -133,6 +133,11 @@ static int DrawLevelOvr1P_WriteRenderedClippedRecordAtOtEntry(struct PushBuffer 
 		return 1;
 	}
 
+	if (!DrawLevelOvr1P_CanWriteClipRecord(cursor, recordSize))
+	{
+		return 1;
+	}
+
 	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
 	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
 	record->otEntry = (u32)otEntry;

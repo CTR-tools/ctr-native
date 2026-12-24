@@ -885,6 +885,14 @@ static u32 DrawLevelOvr1P_GetClipRecordSize(int count)
 	return count == 4 ? DRAW_LEVEL_OVR1P_CLIP_RECORD_GT4_SIZE : DRAW_LEVEL_OVR1P_CLIP_RECORD_GT3_SIZE;
 }
 
+static int DrawLevelOvr1P_CanWriteClipRecord(const u8 *cursor, u32 recordSize)
+{
+	u8 *start = DrawLevelOvr1P_GetClipRecordStart();
+	u8 *end = DrawLevelOvr1P_GetClipRecordEnd();
+
+	return (cursor != NULL) && (start != NULL) && (cursor >= start) && (end >= cursor) && ((u32)(end - cursor) >= recordSize);
+}
+
 static u8 DrawLevelOvr1P_MipsSubuSignBit(u32 lhs, u32 rhs)
 {
 	return (u8)((lhs - rhs) >> 31);

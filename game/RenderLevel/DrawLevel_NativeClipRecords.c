@@ -87,6 +87,11 @@ static int DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOtEntry(struct PushBu
 		return 1;
 	}
 
+	if (!DrawLevelOvr1P_CanWriteClipRecord(cursor, recordSize))
+	{
+		return 1;
+	}
+
 	record = (struct DrawLevelOvr1PClipRecord *)cursor;
 	// NOTE(aalhendi): Retail water-rendered clipped-record writers
 	// 0x800a34d4/0x800a3578 store the inherited GP/OT pointer directly.
