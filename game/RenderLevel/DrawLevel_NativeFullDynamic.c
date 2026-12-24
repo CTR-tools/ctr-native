@@ -89,15 +89,33 @@ static void DrawLevelOvr1P_TerminateRenderedListCursor(void)
 static struct TextureLayout *DrawLevelOvr1P_PrepareFullDynamicLowUv(struct QuadBlock *block, struct DrawLevelOvr1PScratchVertex *projected)
 {
 	const int *indices = sDrawLevelOvr1PFullDynamicLowIndices;
-	struct TextureLayout *texture = block->ptr_texture_low;
+	struct TextureLayout *texture = DrawLevelOvr1P_ResolveTexturePointer((u32)block->ptr_texture_low);
 
 	// NOTE(aalhendi): Retail full-dynamic 0x800a0ef4 seeds low-LOD UVs before
 	// choosing either the direct low quad or the near/transition helper table.
+	// Retail cave1/4P leaves one non-water quadblock with ptr_texture_low == NULL
+	// (PS1 silently reads low RAM at 0x00000000); fall back to a mid texture or
+	// zeroed UVs so native never dereferences NULL.
 	DrawLevelOvr1P_Scratch()->selected4x1TableWord = 0;
 
-	u32 uv0 = CTR_ReadU32At(texture, 0);
-	u32 uv1 = CTR_ReadU32At(texture, 4);
-	u32 uv2 = CTR_ReadU32At(texture, 8);
+	if (texture == NULL)
+	{
+		for (int faceIndex = 0; faceIndex < 4 && texture == NULL; faceIndex++)
+		{
+			texture = DrawLevelOvr1P_ResolveMidTexture(block, faceIndex);
+		}
+	}
+
+	u32 uv0 = 0;
+	u32 uv1 = 0;
+	u32 uv2 = 0;
+	if (texture != NULL)
+	{
+		uv0 = CTR_ReadU32At(texture, 0);
+		uv1 = CTR_ReadU32At(texture, 4);
+		uv2 = CTR_ReadU32At(texture, 8);
+	}
+
 	DrawLevelOvr1P_Scratch()->uv.uv0.packed = uv0;
 	DrawLevelOvr1P_Scratch()->uv.uv1.packed = uv1;
 	DrawLevelOvr1P_Scratch()->uv.uv2.packed = uv2;
